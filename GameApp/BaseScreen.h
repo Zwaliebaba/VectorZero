@@ -298,6 +298,9 @@ private:
   /// The ships waiting at the station of _plan (C-18): the base's docked here and the trader's while it calls, kept in
   /// the berths they had, a ship newly flying from here leaving its berth and one newly docked from a flight arriving.
   [[nodiscard]] std::vector<ShipBerth> ReadBerths(const BaseSnapshot& _base, const StationPlan& _plan);
+  /// The drum of the ships framed at rest, eased from the last to _target over DOCK_GLIDE_MILLISECONDS when it changes, so
+  /// that the frame never jumps as a ship comes or goes (C-18).
+  [[nodiscard]] std::optional<StationReach> EaseShipsReach(std::optional<StationReach> _target, const StationPlan& _plan) noexcept;
   /// Whether the camera goes to the Dock: while the Ships panel or a ship's send sheet is open.
   [[nodiscard]] bool AtDock() const noexcept;
   /// Moves the glide to the Dock on, toward the Dock while the Ships panel or a ship's send sheet is open.
@@ -382,6 +385,12 @@ private:
   std::vector<ShipBerth> m_berths;                 // the berths of the last frame, in their order
   std::vector<std::uint32_t> m_flyingHere;         // the base's ships flying here in the last frame
   std::optional<CommonLogic::SimTime> m_berthsNow; // the game's time of the last frame's berths
+  // The ships' drum framed at rest, and its ease when they change (C-18).
+  bool m_reachKnown = false;
+  std::optional<StationReach> m_reachFrom;
+  std::optional<StationReach> m_reachTo;
+  std::optional<StationReach> m_reachShown;
+  std::optional<std::int64_t> m_reachSince;
   BaseLayout m_layout;
 };
 

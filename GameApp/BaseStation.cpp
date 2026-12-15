@@ -705,29 +705,12 @@ StationShot DockShot(const StationPlan& _plan, std::span<const ShipBerth> _berth
   return {target, static_cast<float>(width), static_cast<float>(height)};
 }
 
-StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::span<const ShipBerth> _ships)
+std::optional<StationReach> ShipsReach(std::span<const ShipBerth> _ships)
 {
-  const double boxWidth = std::max(1.0, static_cast<double>(_box.Width()));
-  const double boxHeight = std::max(1.0, static_cast<double>(_box.Height()));
-  const double aspect = boxWidth / boxHeight;
-  // What is framed, whichever way it is turned: each section as a drum of its reach, and each ship waiting at it as the
-  // drum its box sweeps round the axis.
-  struct Drum
-  {
-    float reachMeters = 0.0f;
-    float footMeters = 0.0f;
-    float headMeters = 0.0f;
-  };
-  std::vector<Drum> drums;
-  drums.reserve(_plan.sections.size() + _ships.size());
-  for (const StationSection& section : _plan.sections)
-  {
-    drums.push_back({section.reachMeters, section.footMeters, section.footMeters + section.heightMeters});
-  }
+  std::optional<StationReach> reach;
   for (const ShipBerth& ship : _ships)
   {
     const HullSize size = HullSizeOf(ship.hull);
-    Drum drum = {0.0f, std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest()};
     for (const float x : {-size.halfWidthMeters, size.halfWidthMeters})
     {
       for (const float y : {-size.halfHeightMeters, size.halfHeightMeters})
@@ -735,16 +718,35 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
         for (const float z : {-0.5f * size.lengthMeters, 0.5f * size.lengthMeters})
         {
           const std::array<float, 3> at = NeuronClient::MeshPointAt(ship.world, {x, y, z});
-          drum = {std::max(drum.reachMeters, std::hypot(at[0], at[2])), std::min(drum.footMeters, at[1]), std::max(drum.headMeters, at[1])};
+          const float out = std::hypot(at[0], at[2]);
+          reach = reach.has_value() ? StationReach{std::max(reach->reachMeters, out), std::min(reach->footMeters, at[1]),
+                                                   std::max(reach->headMeters, at[1])}
+                                    : StationReach{out, at[1], at[1]};
         }
       }
     }
-    drums.push_back(drum);
   }
-  double reach = 1.0;
-  for (const Drum& drum : drums)
+  return reach;
+}
+
+StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::optional<StationReach> _ships) noexcept
+{
+  const double boxWidth = std::max(1.0, static_cast<double>(_box.Width()));
+  const double boxHeight = std::max(1.0, static_cast<double>(_box.Height()));
+  const double aspect = boxWidth / boxHeight;
+  // What is framed, whichever way it is turned: each section as a drum of its reach, and the ships waiting at it as the
+  // drum they sweep round the axis.
+  const auto drum = [&](std::size_t _index)
   {
-    reach = std::max(reach, static_cast<double>(drum.reachMeters));
+    return _index < _plan.sections.size() ? StationReach{_plan.sections[_index].reachMeters, _plan.sections[_index].footMeters,
+                                                         _plan.sections[_index].footMeters + _plan.sections[_index].heightMeters}
+                                          : _ships.value_or(StationReach{});
+  };
+  const std::size_t drums = _plan.sections.size() + (_ships.has_value() ? 1 : 0);
+  double reach = 1.0;
+  for (std::size_t index = 0; index < drums; ++index)
+  {
+    reach = std::max(reach, static_cast<double>(drum(index).reachMeters));
   }
   const double height = std::max(1.0, static_cast<double>(_plan.heightMeters));
 
@@ -770,10 +772,11 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   float highX = std::numeric_limits<float>::lowest();
   float lowY = std::numeric_limits<float>::max();
   float highY = std::numeric_limits<float>::lowest();
-  for (const Drum& drum : drums)
+  for (std::size_t index = 0; index < drums; ++index)
   {
-    const float reachMeters = drum.reachMeters;
-    for (const float y : {drum.footMeters, drum.headMeters})
+    const StationReach sweep = drum(index);
+    const float reachMeters = sweep.reachMeters;
+    for (const float y : {sweep.footMeters, sweep.headMeters})
     {
       for (const std::array<float, 3> point : {std::array<float, 3>{reachMeters, y, 0.0f}, std::array<float, 3>{-reachMeters, y, 0.0f},
                                                std::array<float, 3>{0.0f, y, reachMeters}, std::array<float, 3>{0.0f, y, -reachMeters}})
@@ -805,8 +808,8 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   FrameClip();
 }
 
-StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::span<const ShipBerth> _ships,
-                             const StationGlide& _glide)
+StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::optional<StationReach> _ships,
+                             const StationGlide& _glide) noexcept
   : StationCamera(_plan, _box, _frame, _ships)
 {
   const double share = std::clamp(static_cast<double>(_glide.share), 0.0, 1.0);

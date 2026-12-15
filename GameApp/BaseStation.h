@@ -146,9 +146,20 @@ struct HullSize
 inline constexpr float SHIP_LINE_PITCH_METERS = 130.0f;
 [[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships);
 
-/// What the station's camera frames of its ships (C-18): every arm's first place and Command's two, each as the
-/// longest hull, so that the frame does not move as ships come and go; and any of _ships waiting beyond them, in line.
+/// What the Dock's shot frames of its ships (C-18): every arm's first place and Command's two, each as the longest hull,
+/// so that the view at the Dock does not move as ships come and go; and any of _ships waiting beyond them, in line.
 [[nodiscard]] std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships);
+
+/// The drum round the station's axis that ships sweep whichever way it is turned: how far they reach from the axis,
+/// and their lowest and highest points along it, in metres.
+struct StationReach
+{
+  float reachMeters = 0.0f;
+  float footMeters = 0.0f;
+  float headMeters = 0.0f;
+};
+/// The drum _ships take together; nothing without a ship.
+[[nodiscard]] std::optional<StationReach> ShipsReach(std::span<const ShipBerth> _ships);
 
 /// Where the seat's own ship stands while the seat is docked here (README section 4): at Command's lock, nose up the
 /// spire and belly to the lock. Nothing without Command.
@@ -258,14 +269,15 @@ class StationCamera
 {
 public:
   StationCamera() = default;
-  /// _plan framed in _box, a part of _frame, which is the whole frame the mesh pass draws into.
-  /// With _ships, the ships waiting at it are framed with it (C-18): they are of the station's view, at their true scale.
+  /// _plan framed in _box, a part of _frame, which is the whole frame the mesh pass draws into. With _ships, the drum the
+  /// ships waiting at it sweep is framed with it (C-18), so that they never reach over what stands beside the box;
+  /// without, the station alone.
   StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
-                std::span<const ShipBerth> _ships = {});
+                std::optional<StationReach> _ships = std::nullopt) noexcept;
   /// The same, gone _glide's share of the way to the Dock: the station's middle's pixel now shows the shot's middle,
   /// and the shot fills the glide's room round it at the end.
   StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
-                std::span<const ShipBerth> _ships, const StationGlide& _glide);
+                std::optional<StationReach> _ships, const StationGlide& _glide) noexcept;
 
   [[nodiscard]] const NeuronClient::ClipTransform& Clip() const noexcept
   {

@@ -963,7 +963,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   result.pulsing = m_pulsing || m_rail.Marking();
   // D306: the glide to the Dock and a ship leaving or arriving are drawn at the display's pace, then the view rests. A
   // tap on this frame may have opened the Ships panel or a ship's send sheet, so this is asked last.
-  if (m_station != nullptr && m_clockMilliseconds.has_value() && (m_glide != (AtDock() ? 1.0 : 0.0) || !m_shipMoves.empty()))
+  if (m_station != nullptr && m_clockMilliseconds.has_value() &&
+      (m_glide != (AtDock() ? 1.0 : 0.0) || !m_shipMoves.empty() || m_reachSince.has_value()))
   {
     result.redrawAfterMilliseconds = STATION_FRAME_MILLISECONDS;
   }
@@ -1619,6 +1620,51 @@ void BaseScreen::ShowShield(const BaseSnapshot& _base, const StationPlan& _plan,
   SetShieldGlow(_scene, _camera.Eye(), _plan.heightMeters, level, seconds, strike);
 }
 
+std::optional<StationReach> BaseScreen::EaseShipsReach(std::optional<StationReach> _target, const StationPlan& _plan) noexcept
+{
+  const auto same = [](const std::optional<StationReach>& _a, const std::optional<StationReach>& _b)
+  {
+    return _a.has_value() == _b.has_value() && (!_a.has_value() || (_a->reachMeters == _b->reachMeters &&
+                                                                    _a->footMeters == _b->footMeters && _a->headMeters == _b->headMeters));
+  };
+  if (!m_reachKnown || !m_clockMilliseconds.has_value())
+  {
+    // The first frame, or no clock to ease by: as it is.
+    m_reachKnown = true;
+    m_reachTo = _target;
+    m_reachShown = _target;
+    m_reachSince.reset();
+    return m_reachShown;
+  }
+  if (!same(_target, m_reachTo))
+  {
+    m_reachFrom = m_reachShown;
+    m_reachTo = _target;
+    m_reachSince = m_clockMilliseconds;
+  }
+  if (!m_reachSince.has_value())
+  {
+    return m_reachShown;
+  }
+  const double share =
+    std::clamp(static_cast<double>(*m_clockMilliseconds - *m_reachSince) / static_cast<double>(DOCK_GLIDE_MILLISECONDS), 0.0, 1.0);
+  if (share >= 1.0)
+  {
+    m_reachShown = m_reachTo;
+    m_reachSince.reset();
+    return m_reachShown;
+  }
+  // No ship is a drum on the axis at the station's middle, which frames nothing the station does not.
+  const float middle = 0.5f * _plan.heightMeters;
+  const StationReach from = m_reachFrom.value_or(StationReach{0.0f, middle, middle});
+  const StationReach to = m_reachTo.value_or(StationReach{0.0f, middle, middle});
+  const auto eased = static_cast<float>(share * share * (3.0 - 2.0 * share));
+  m_reachShown =
+    StationReach{from.reachMeters + (to.reachMeters - from.reachMeters) * eased,
+                 from.footMeters + (to.footMeters - from.footMeters) * eased, from.headMeters + (to.headMeters - from.headMeters) * eased};
+  return m_reachShown;
+}
+
 bool BaseScreen::AtDock() const noexcept
 {
   const std::optional<SendRequest>& sending = m_send.Request();
@@ -1991,16 +2037,19 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // where it has gone; the body's limb, 200 km below, does not move for a few hundred metres of it.
   const std::vector<ShipBerth> berths = ReadBerths(_base, plan);
   AdvanceGlide();
-  // The camera frames the Dock's places, and not the ships at them, so it does not move as one comes or goes.
   std::vector<ShipBerth> waiting = berths;
   waiting.reserve(berths.size() + m_shipMoves.size());
   for (const ShipMove& move : m_shipMoves)
   {
     waiting.push_back(move.berth);
   }
-  const std::vector<ShipBerth> framed = FramedBerths(plan, waiting);
-  const StationCamera rest(plan, spireBox, _ui.Bounds(), framed);
-  const StationCamera camera(plan, spireBox, _ui.Bounds(), framed, {DockShot(plan, framed, STATION_REST_RADIANS), DockShare(), region});
+  // At rest the camera frames the station and the ships waiting at it, and no more: a station with none is framed as it
+  // was before it had ships. When one comes or goes the frame eases to its new size over the glide's time. At the Dock
+  // the shot frames the Dock's places, empty or not, so the view there stays put as ships come and go.
+  const std::optional<StationReach> ships = EaseShipsReach(ShipsReach(waiting), plan);
+  const std::vector<ShipBerth> places = FramedBerths(plan, waiting);
+  const StationCamera rest(plan, spireBox, _ui.Bounds(), ships);
+  const StationCamera camera(plan, spireBox, _ui.Bounds(), ships, {DockShot(plan, places, STATION_REST_RADIANS), DockShare(), region});
   const bool atRest = DockShare() <= 0.0f;
   // The star where it truly stands over the station: the map's bearing, and the orbit's height (D189, D193), fixed in
   // the world, and seen from where the camera has gone.

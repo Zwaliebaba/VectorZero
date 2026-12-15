@@ -3931,12 +3931,15 @@ public:
     const NeuronClient::MeshTransform berth = worldOf(NeuronClient::StationPart::SurveyShip).value_or(NeuronClient::MeshTransform{});
     const NeuronClient::MeshTransform guard = worldOf(NeuronClient::StationPart::GuardShip).value_or(NeuronClient::MeshTransform{});
     Assert::IsFalse(worldOf(NeuronClient::StationPart::Freighter).has_value(), L"The freighter is still on its way");
-    // The camera frames the Dock's places and not the ships at them, so it stays put as they come and go.
-    const NeuronClient::Rect framed = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
-    const auto same = [&]
+    // The camera at rest frames the ships waiting, and eases to a new frame as they come and go: it never jumps.
+    NeuronClient::Rect framed = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
+    const auto steady = [&]
     {
       const NeuronClient::Rect now = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
-      return now.left == framed.left && now.top == framed.top && now.right == framed.right && now.bottom == framed.bottom;
+      const bool close = std::abs(now.left - framed.left) < 2.0f && std::abs(now.top - framed.top) < 2.0f &&
+                         std::abs(now.right - framed.right) < 2.0f && std::abs(now.bottom - framed.bottom) < 2.0f;
+      framed = now;
+      return close;
     };
 
     // The survey ship sent, and the freighter in.
@@ -3948,7 +3951,7 @@ public:
     const GameApp::BaseScreenResult leaving = harness.Frame();
     Assert::IsTrue(leaving.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS);
     Assert::IsTrue(worldOf(NeuronClient::StationPart::GuardShip) == guard, L"The guard ship keeps its berth");
-    Assert::IsTrue(same(), L"The frame stays as one leaves and one comes");
+    Assert::IsTrue(steady(), L"The frame does not jump as one leaves and one comes");
     Assert::IsTrue(worldOf(NeuronClient::StationPart::Freighter).has_value(), L"The freighter coming in");
     Assert::IsFalse(std::ranges::contains(harness.Screen().Layout().dockShips, 9u, &GameApp::BaseLayout::DockShip::ship),
                     L"Not at its berth until it is in");
@@ -3957,15 +3960,20 @@ public:
     static_cast<void>(harness.Frame());
     const std::optional<NeuronClient::MeshTransform> midway = worldOf(NeuronClient::StationPart::SurveyShip);
     Assert::IsTrue(midway.has_value(), L"Leaving");
+    framed = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
     const NeuronClient::MeshTransform away = midway.value_or(berth);
     Assert::IsTrue(std::hypot(away[3], away[11]) > std::hypot(berth[3], berth[11]) + 50.0f, L"Backed off and away");
     now += 2'600;
     harness.EditScreen().SetClock(now);
-    const GameApp::BaseScreenResult gone = harness.Frame();
+    static_cast<void>(harness.Frame());
     Assert::IsFalse(worldOf(NeuronClient::StationPart::SurveyShip).has_value(), L"The map has it");
     Assert::IsTrue(std::ranges::contains(harness.Screen().Layout().dockShips, 9u, &GameApp::BaseLayout::DockShip::ship), L"In");
-    Assert::IsTrue(gone.redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"Then the view rests");
-    Assert::IsTrue(same(), L"And when it has gone");
+    Assert::IsTrue(steady(), L"Nor when it has gone");
+    // The frame eases to the ships now waiting over the glide's time, and then the view rests.
+    now += GameApp::STATION_FRAME_MILLISECONDS + 1'200;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Frame().redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"Then the view rests");
 
     // Sent while the screen was away, an hour of the game's time: it is simply gone.
     ships[1].status = CommonLogic::ShipStatus::Flying;
@@ -4025,6 +4033,99 @@ public:
                        L"The heading's title and count apart");
       }
     }
+  }
+
+  TEST_METHOD(AtRestAStationWithNoShipIsFramedAsBeforeItHadShips)
+  {
+    // C-18: a station with no ship docked is framed at rest as C-19 framed it, to the hundredth of a pixel: the
+    // station's box and the limb's disc, on the developer's view and the Outpost tab, at the start (Command 1, no Dock).
+    struct Framing
+    {
+      bool system;
+      NeuronClient::Size viewport;
+      NeuronClient::Rect station;
+      NeuronClient::Rect body;
+    };
+    const std::array<Framing, 6> framings = {{
+      {false, BASE_PHONE, {189.548126f, 312.000031f, 520.451904f, 740.789978f}, {-2194.965332f, 733.556885f, 2904.965332f, 5833.487305f}},
+      {false, BASE_TABLET, {961.0f, 455.703247f, 1771.0f, 1519.300049f}, {-7738.727539f, 1749.083008f, 10470.727539f, 19958.539062f}},
+      {false,
+       BASE_DESKTOP,
+       {1841.397217f, 179.999756f, 3561.102783f, 2407.399902f},
+       {-10741.051758f, 2356.791016f, 16143.551758f, 29241.394531f}},
+      {true, BASE_PHONE, {168.999985f, 210.080780f, 541.0f, 697.784546f}, {-3554.830566f, 785.520508f, 4264.830566f, 8605.181641f}},
+      {true, BASE_TABLET, {778.0f, 200.710815f, 1771.0f, 1498.900024f}, {-8281.881836f, 1657.197266f, 10830.881836f, 20769.960938f}},
+      {true, BASE_DESKTOP, {1755.448120f, 59.999756f, 3552.051758f, 2387.0f}, {-11127.083008f, 2334.127930f, 16434.582031f, 29895.792969f}},
+    }};
+    const auto equal = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b, float _tolerance)
+    {
+      return std::abs(_a.left - _b.left) < _tolerance && std::abs(_a.top - _b.top) < _tolerance &&
+             std::abs(_a.right - _b.right) < _tolerance && std::abs(_a.bottom - _b.bottom) < _tolerance;
+    };
+    for (const Framing& framing : framings)
+    {
+      BaseHarness harness(framing.viewport);
+      harness.EditScreen().OfferSystem(framing.system);
+      static_cast<void>(harness.Frame());
+      Assert::IsTrue(equal(harness.Screen().Layout().station.value_or(NeuronClient::Rect{}), framing.station, 0.01f), L"The station's box");
+      // The limb's disc is thousands of pixels across, so a hundredth of a pixel there is a float's rounding.
+      Assert::IsTrue(equal(harness.Screen().Layout().body, framing.body, 0.05f), L"The limb's disc, and so the horizon");
+    }
+  }
+
+  TEST_METHOD(AShipComingOrGoingEasesTheFrameAtRestAndNeverJumps)
+  {
+    // C-18: a ship docking widens the frame at rest only as much as it needs, over the glide's time and never in a step;
+    // gone, the frame eases back to the station's own.
+    BaseHarness harness(BASE_TABLET);
+    std::vector<GameApp::BaseShip> ships;
+    harness.AmendBase(
+      [&ships](BaseSnapshot& _base)
+      {
+        for (GameApp::BaseShip ship : ships)
+        {
+          ship.place = _base.place;
+          _base.ships.push_back(ship);
+        }
+      });
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    const NeuronClient::Rect alone = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
+    const auto box = [&] { return harness.Screen().Layout().station.value_or(NeuronClient::Rect{}); };
+
+    // A settler built at the Shipyard, docked at Command's berth: no flight, so no arrival, and the frame eases.
+    ships.push_back(ShipOf(7, CommonLogic::ShipKind::Settler));
+    NeuronClient::Rect last = alone;
+    for (int step = 0; step <= 14; ++step)
+    {
+      now += 100;
+      harness.EditScreen().SetClock(now);
+      static_cast<void>(harness.Frame());
+      const NeuronClient::Rect seen = box();
+      Assert::IsTrue(std::abs(seen.Width() - last.Width()) < 0.25f * alone.Width(), L"Never a step");
+      last = seen;
+    }
+    const NeuronClient::Rect withShip = box();
+    Assert::IsTrue(withShip.Width() > alone.Width() || withShip.Height() < alone.Height(), L"The frame has made room for it");
+    Assert::IsTrue(harness.Frame().redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"Then it rests");
+
+    // Sent away: it leaves, and then the frame eases back to the station's own.
+    ships[0].status = CommonLogic::ShipStatus::Flying;
+    ships[0].toPlace = L"Veil";
+    for (int step = 0; step <= 70; ++step)
+    {
+      now += 100;
+      harness.EditScreen().SetClock(now);
+      static_cast<void>(harness.Frame());
+      const NeuronClient::Rect seen = box();
+      Assert::IsTrue(std::abs(seen.Width() - last.Width()) < 0.25f * alone.Width(), L"Never a step");
+      last = seen;
+    }
+    const NeuronClient::Rect back = box();
+    Assert::IsTrue(std::abs(back.left - alone.left) < 0.01f && std::abs(back.top - alone.top) < 0.01f &&
+                     std::abs(back.right - alone.right) < 0.01f && std::abs(back.bottom - alone.bottom) < 0.01f,
+                   L"Back to the station's own frame");
   }
 
   TEST_METHOD(WithNoStationNothingOfTheBaseIsDrawn)
