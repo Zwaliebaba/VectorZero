@@ -80,6 +80,14 @@ inline constexpr int SHIELD_TOP_LEVEL = 5;
 [[nodiscard]] std::vector<NeuronClient::MeshInstance> PlaceShield(const NeuronClient::ModelTable& _table, float _stationMeters, int _level,
                                                                   std::optional<std::array<float, 2>> _dockBand);
 
+/// The rim of the coil of a Shield of _level nearest the height _nearMeters, on a station _stationMeters tall whose keel's
+/// foot is at the origin: the point of the coil, as PlaceShield draws it, farthest out along X on _side's side (+1 or
+/// -1), where the coil's edge stands side on to the camera. The Shield's callout ends there (D313). Nothing when the
+/// Shield has no coil or the table no coil part.
+[[nodiscard]] std::optional<std::array<float, 3>> ShieldCoilRim(const NeuronClient::ModelTable& _table, float _stationMeters, int _level,
+                                                                std::optional<std::array<float, 2>> _dockBand, float _nearMeters,
+                                                                float _side);
+
 /// Where a Shield was struck, in the world, and how long ago.
 struct ShieldStrike
 {

@@ -170,12 +170,13 @@ public:
 
   TEST_METHOD(BothStoresStayOnThePhonesTopBar)
   {
-    // 103.3 of 150 materials and 40.5 of 60 propellant: neither leaves the bar on a phone (D201).
+    // 103.3 of 150 materials and 40.5 of 60 propellant: neither leaves the bar on a phone (D201), each in whole units,
+    // rounded down (D313).
     for (const float width : {700.0f, 780.0f, 360.0f})
     {
       const TopBarBench bench(width, 1'600.0f, 1'033, 405);
-      Assert::IsTrue(bench.Shows(L"103.3"), L"The materials stay on the bar");
-      Assert::IsTrue(bench.Shows(L"40.5"), L"The propellant stays on the bar");
+      Assert::IsTrue(bench.Shows(L"103") && !bench.Shows(L"103.3"), L"The materials stay on the bar, in whole units");
+      Assert::IsTrue(bench.Shows(L"40") && !bench.Shows(L"40.5"), L"The propellant stays on the bar, rounded down");
     }
     const TopBarBench tablet(1'600.0f, 1'000.0f, 1'033, 405);
     // The tablet has room for everything, the rate beside each word included (ADR-047).
@@ -286,7 +287,7 @@ public:
   TEST_METHOD(OnAPhoneTheStaffGivesWayBeforeAStoreLosesItsWord)
   {
     const TopBarBench phone(360.0f, 1'600.0f, 1'033, 405, GameApp::StaffReading{2, 6}, 60);
-    Assert::IsTrue(phone.Shows(L"103.3") && phone.Shows(L"40.5"), L"Both stores stay (D201)");
+    Assert::IsTrue(phone.Shows(L"103") && phone.Shows(L"40"), L"Both stores stay (D201)");
     Assert::IsFalse(phone.bar.Layout().staff.has_value());
   }
 

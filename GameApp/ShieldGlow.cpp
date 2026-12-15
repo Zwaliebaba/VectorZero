@@ -124,6 +124,22 @@ std::array<float, 3> ShieldPointAt(float _stationMeters, double _aroundRadians, 
           radius * static_cast<float>(std::sin(_aroundRadians))};
 }
 
+std::optional<std::array<float, 3>> ShieldCoilRim(const NeuronClient::ModelTable& _table, float _stationMeters, int _level,
+                                                  std::optional<std::array<float, 2>> _dockBand, float _nearMeters, float _side)
+{
+  const std::optional<std::size_t> coil = _table.Find(static_cast<std::uint32_t>(NeuronClient::StationPart::ShieldCoil));
+  const std::vector<float> heights = ShieldCoilHeights(_stationMeters, _level, _dockBand);
+  if (!coil.has_value() || heights.empty())
+  {
+    return std::nullopt;
+  }
+  const float height = *std::ranges::min_element(heights, {}, [&](float _height) { return std::abs(_height - _nearMeters); });
+  // The coil's part, stretched across as PlaceShield stretches it: its reach along X on the side asked for.
+  const NeuronClient::ModelPart& part = _table.parts[*coil];
+  const float reach = (_side < 0.0f ? -part.boundsMin[0] : part.boundsMax[0]) * ShieldAcrossShare(_stationMeters);
+  return std::array<float, 3>{_side < 0.0f ? -reach : reach, height, 0.0f};
+}
+
 std::vector<NeuronClient::MeshInstance> PlaceShield(const NeuronClient::ModelTable& _table, float _stationMeters, int _level,
                                                     std::optional<std::array<float, 2>> _dockBand)
 {

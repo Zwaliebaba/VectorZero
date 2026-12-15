@@ -104,6 +104,14 @@ void DrawStaffSign(NeuronClient::DrawList& _draw, Point _center, float _size, Co
 constexpr std::int64_t MILLISECONDS_PER_DAY = 86'400'000;
 constexpr NeuronClient::WidgetId STORE_POPOVER = NeuronClient::MakeId("top-store-popover");
 
+/// An amount on the top bar in whole units, rounded down: what is there to spend (D313). The rate and the detail keep
+/// their tenths.
+[[nodiscard]] std::wstring WholeUnitsText(std::int64_t _tenths)
+{
+  const std::int64_t whole = _tenths >= 0 ? _tenths / 10 : -((-_tenths + 9) / 10);
+  return std::to_wstring(whole);
+}
+
 } // namespace
 
 StoreState StoreStateOf(const GoodReading& _good) noexcept
@@ -389,8 +397,8 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   {
     const StoreState state = StoreStateOf(_good);
     Store store{_name,
-                UnitsText(_good.amountTenths),
-                L" / " + UnitsText(_good.limitTenths),
+                WholeUnitsText(_good.amountTenths),
+                L" / " + WholeUnitsText(_good.limitTenths),
                 StoreRateText(_good),
                 StateColor(theme, state),
                 _good.limitTenths > 0 ? static_cast<float>(_good.amountTenths) / static_cast<float>(_good.limitTenths) : 0.0f,
