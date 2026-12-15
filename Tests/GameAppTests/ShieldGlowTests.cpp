@@ -6,7 +6,10 @@
 #include "ShieldGlow.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using GameApp::StationPace;
@@ -84,7 +87,48 @@ public:
     Assert::IsTrue(scene.glowStrike[3] < 0.0f);
   }
 
+  TEST_METHOD(AShieldHasACoilALevelAlongTheCapsuleAndClearOfTheDock)
+  {
+    // D193: a field needs the currents that make it; D302: a level is seen as a count. The full station is 626 m, its
+    // Dock from 314 m to 374 m, kept clear by 15 m either way. As Tools/StationModels/Assembly.py places them.
+    const std::array<float, 2> dock = {299.0f, 389.0f};
+    const std::vector<float> five = GameApp::ShieldCoilHeights(626.0f, 5, dock);
+    const std::array<float, 5> expected = {149.6f, 208.8f, 268.0f, 417.2f, 476.4f};
+    Assert::AreEqual(expected.size(), five.size());
+    for (std::size_t coil = 0; coil < expected.size(); ++coil)
+    {
+      Assert::AreEqual(expected[coil], five[coil], 0.05f);
+    }
+    for (int level = 1; level <= GameApp::SHIELD_TOP_LEVEL; ++level)
+    {
+      const std::vector<float> heights = GameApp::ShieldCoilHeights(626.0f, level, dock);
+      Assert::AreEqual(static_cast<std::size_t>(level), heights.size());
+      for (const float height : heights)
+      {
+        Assert::IsTrue(height > 115.0f * 626.0f / 600.0f && height < 485.0f * 626.0f / 600.0f, L"along the capsule's straight length");
+        Assert::IsTrue(height < dock[0] || height > dock[1], L"never in the Dock's band");
+      }
+    }
+    // With no Dock, evenly from end to end of the straight length.
+    const std::vector<float> two = GameApp::ShieldCoilHeights(600.0f, 2, std::nullopt);
+    Assert::AreEqual(115.0f + 92.5f, two[0], 1e-3f);
+    Assert::AreEqual(115.0f + 277.5f, two[1], 1e-3f);
+
+    NeuronClient::ModelTable table;
+    for (const std::uint32_t partId : {17U, 18U})
+    {
+      NeuronClient::ModelPart part;
+      part.partId = partId;
+      table.parts.push_back(part);
+    }
+    const std::vector<NeuronClient::MeshInstance> shield = GameApp::PlaceShield(table, 626.0f, 3, dock);
+    Assert::AreEqual(std::size_t{4}, shield.size(), L"the capsule and three coils");
+    Assert::AreEqual(626.0f / 600.0f, shield.front().world[5], 1e-6f, L"the capsule stretched along the spire");
+    Assert::AreEqual(1.0f, shield.back().world[5], 1e-6f, L"a coil not");
+  }
+
   TEST_METHOD(AStrongerShieldHoldsMorePlasmaAndGlowsBrighter)
+
   {
     for (int level = 1; level < GameApp::SHIELD_TOP_LEVEL; ++level)
     {

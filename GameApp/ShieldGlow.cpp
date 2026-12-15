@@ -2,11 +2,14 @@
 
 #include "ShieldGlow.h"
 
+#include "StationParts.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <optional>
+#include <vector>
 
 namespace GameApp
 {
@@ -17,6 +20,12 @@ namespace
 // How bright the shell is face on at rest: at level 1, and what each level above adds.
 constexpr float GLOW_AT_LEVEL_ONE = 0.003f;
 constexpr float GLOW_PER_LEVEL = 0.0005f;
+// The capsule as Tools/StationModels/Shield.py makes it, for a station of 600 m: its straight length is between its
+// two half spheres.
+constexpr float SHIELD_MADE_FOR_METERS = 600.0f;
+constexpr float SHIELD_FIELD_RADIUS_METERS = 140.0f;
+constexpr float SHIELD_FIELD_LOW_METERS = -25.0f;
+constexpr float SHIELD_FIELD_HIGH_METERS = 625.0f;
 
 } // namespace
 
@@ -78,7 +87,47 @@ bool PartInView(const NeuronClient::ClipTransform& _clip, const NeuronClient::Me
   return std::ranges::none_of(allBeyond, [](bool _beyond) { return _beyond; });
 }
 
+std::vector<float> ShieldCoilHeights(float _stationMeters, int _level, std::optional<std::array<float, 2>> _dockBand)
+{
+  const float stretch = _stationMeters / SHIELD_MADE_FOR_METERS;
+  const float low = (SHIELD_FIELD_LOW_METERS + SHIELD_FIELD_RADIUS_METERS) * stretch;
+  const float high = (SHIELD_FIELD_HIGH_METERS - SHIELD_FIELD_RADIUS_METERS) * stretch;
+  const float below = _dockBand.has_value() ? std::max(0.0f, std::min((*_dockBand)[0], high) - low) : high - low;
+  const float above = _dockBand.has_value() ? std::max(0.0f, high - std::max((*_dockBand)[1], low)) : 0.0f;
+  const float resume = _dockBand.has_value() ? std::max((*_dockBand)[1], low) : high;
+  std::vector<float> heights;
+  for (int coil = 0; coil < std::max(_level, 0); ++coil)
+  {
+    const float share = (static_cast<float>(coil) + 0.5f) / static_cast<float>(_level) * (below + above);
+    heights.push_back(share < below ? low + share : resume + share - below);
+  }
+  return heights;
+}
+
+std::vector<NeuronClient::MeshInstance> PlaceShield(const NeuronClient::ModelTable& _table, float _stationMeters, int _level,
+                                                    std::optional<std::array<float, 2>> _dockBand)
+{
+  std::vector<NeuronClient::MeshInstance> shield;
+  const auto add = [&](NeuronClient::StationPart _part, const NeuronClient::MeshTransform& _world)
+  {
+    if (const std::optional<std::size_t> found = _table.Find(static_cast<std::uint32_t>(_part)); found.has_value())
+    {
+      NeuronClient::MeshInstance instance;
+      instance.part = static_cast<std::uint32_t>(*found);
+      instance.world = _world;
+      shield.push_back(instance); // the Shield has no lamp
+    }
+  };
+  add(NeuronClient::StationPart::ShieldField, NeuronClient::MeshStretched(1.0f, _stationMeters / SHIELD_MADE_FOR_METERS, 1.0f));
+  for (const float height : ShieldCoilHeights(_stationMeters, _level, _dockBand))
+  {
+    add(NeuronClient::StationPart::ShieldCoil, NeuronClient::MeshMoved(0.0f, height, 0.0f));
+  }
+  return shield;
+}
+
 float ShieldGlowAtRest(int _level) noexcept
+
 {
   const int level = std::clamp(_level, 1, SHIELD_TOP_LEVEL);
   return GLOW_AT_LEVEL_ONE + GLOW_PER_LEVEL * static_cast<float>(level - 1);

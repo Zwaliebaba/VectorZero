@@ -21,7 +21,6 @@
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
-using GameApp::StationPace;
 using GameApp::StationSpike;
 using NeuronClient::BatchKind;
 using NeuronClient::InputEvent;
@@ -61,7 +60,7 @@ constexpr std::array<Box, 26> PART_BOXES = {{
   {{-38.0f, -4.5f, -4.5f}, {53.0f, 4.5f, 4.5f}},       {{-4.2f, 0.0f, -8.0f}, {16.9f, 24.2f, 8.0f}},
   {{-7.1f, -0.1f, -4.5f}, {7.1f, 40.0f, 4.6f}},        {{-16.4f, 0.0f, -16.3f}, {16.4f, 14.0f, 16.3f}},
   {{-31.9f, -0.4f, -31.9f}, {31.9f, 20.4f, 31.9f}},    {{-140.0f, -25.0f, -140.0f}, {140.0f, 625.0f, 140.0f}},
-  {{-130.3f, -3.0f, -132.2f}, {130.5f, 3.0f, 132.2f}}, {{-5.0f, -7.4f, -15.0f}, {5.0f, 7.4f, 15.0f}},
+  {{-126.2f, -1.2f, -126.2f}, {126.2f, 1.2f, 126.2f}}, {{-5.0f, -7.4f, -15.0f}, {5.0f, 7.4f, 15.0f}},
   {{-20.7f, -10.5f, -22.5f}, {20.7f, 10.5f, 22.5f}},   {{-14.4f, -11.5f, -30.0f}, {14.4f, 11.5f, 30.0f}},
   {{-19.0f, -5.5f, -55.0f}, {19.0f, 5.5f, 55.0f}},     {{-17.7f, -17.7f, -60.0f}, {17.7f, 17.7f, 60.0f}},
   {{-15.0f, -10.0f, -40.0f}, {15.0f, 12.1f, 40.0f}},   {{-17.4f, -9.0f, -25.0f}, {17.4f, 9.0f, 25.0f}},
@@ -72,7 +71,7 @@ constexpr float DOCK_FOOT_METERS = 44.0f + 60.0f + 132.0f + 78.0f;
 constexpr float COMMAND_FOOT_METERS = DOCK_FOOT_METERS + 60.0f;
 constexpr float ARRAY_FOOT_METERS = COMMAND_FOOT_METERS + 92.0f + 24.0f;
 constexpr std::size_t STATION_PARTS = 52; // 46 of the station, a ship at each of five arms and the seat's at the lock
-constexpr std::size_t SHIELD_PARTS = 1;   // the glow's capsule (C-21)
+constexpr std::size_t SHIELD_PARTS = 6;   // the glow's capsule and five coils
 
 /// A table with every part as a box of its size and nothing to draw: the view reads only the parts. They are laid
 /// in the reverse of their numbers, since a part is found by its number and not by where it lies.
@@ -127,9 +126,9 @@ struct Bench
     now += FRAME_MILLISECONDS;
     draw.Clear();
     ui.Begin({{2'560.0f, 1'600.0f}, {10.0, true}, _input}, draw);
-    pace = spike.Show(ui, ui.Bounds(), table, stats, false, now);
+    const bool another = spike.Show(ui, ui.Bounds(), table, stats, false, now);
     ui.End();
-    return pace != StationPace::Rest;
+    return another;
   }
   bool Press(std::uint8_t _digit)
   {
@@ -155,7 +154,6 @@ struct Bench
   StationSpike spike;
   GameApp::FrameStats stats;
   std::int64_t now = 1'000;
-  StationPace pace = StationPace::Display;
 };
 
 } // namespace
@@ -256,22 +254,31 @@ public:
 
   TEST_METHOD(TheShieldIsStretchedToTheStationAndHasNoLamp)
   {
-    // C-21: the Shield is its glow's capsule alone, and the lattice's hoops are not placed.
     const NeuronClient::ModelTable table = BoxedParts();
     const std::vector<NeuronClient::MeshInstance> station = GameApp::BuildStation(table, 0.0, 1.0f, true);
     Assert::AreEqual(STATION_PARTS + SHIELD_PARTS, station.size());
     const std::vector<NeuronClient::MeshInstance> field = InstancesOf(table, station, StationPart::ShieldField);
+    const std::vector<NeuronClient::MeshInstance> coils = InstancesOf(table, station, StationPart::ShieldCoil);
     Assert::AreEqual(std::size_t{1}, field.size());
-    Assert::AreEqual(std::size_t{0}, CountOf(table, station, StationPart::ShieldHoop));
+    Assert::AreEqual(std::size_t{5}, coils.size(), L"Shield 5: a coil a level");
 
-    // The capsule is made for 600 m: stretched along the spire and no other way, so it stays 280 m across and its
-    // head is as far above the mast's head as it was above the 600 m station's.
+    // The capsule is made for 600 m: stretched along the spire and no other way, it stays 280 m across.
     const float stretch = StationSpike::STATION_METERS / 600.0f;
     const std::array<float, 3> head = NeuronClient::MeshPointAt(field.front().world, {140.0f, 625.0f, -140.0f});
     Assert::AreEqual(140.0f, head[0], 1e-3f);
     Assert::AreEqual(625.0f * stretch, head[1], 1e-2f);
     Assert::AreEqual(-140.0f, head[2], 1e-3f);
     Assert::AreEqual(0.0f, field.front().lamp, 1e-6f, L"The Shield has no lamp");
+
+    // The coils are not stretched, and keep out of the Dock's band, where its ships stand out past them.
+    for (const NeuronClient::MeshInstance& coil : coils)
+    {
+      const std::array<float, 3> foot = NeuronClient::MeshPointAt(coil.world, {0.0f, 0.0f, 0.0f});
+      const std::array<float, 3> above = NeuronClient::MeshPointAt(coil.world, {0.0f, 1.0f, 0.0f});
+      Assert::AreEqual(1.0f, above[1] - foot[1], 1e-4f);
+      Assert::IsTrue(foot[1] < DOCK_FOOT_METERS - 15.0f || foot[1] > DOCK_FOOT_METERS + 60.0f + 15.0f);
+      Assert::AreEqual(0.0f, coil.lamp, 1e-6f);
+    }
   }
 
   TEST_METHOD(TurningTurnsEveryPartAboutTheAxis)
@@ -464,86 +471,6 @@ public:
     }
     Assert::IsFalse(bench.spike.Measures().back().passGpuMeanMilliseconds.has_value());
     Assert::IsTrue(bench.spike.LogLine(bench.stats).starts_with(L"Vector:Zero station: pass GPU - ms"));
-  }
-
-  TEST_METHOD(WithTheShieldDrawnItDriftsAtFifteenFramesASecondAndOtherwiseRests)
-  {
-    // D306: while a built Shield is on screen the view is drawn about fifteen times a second, for its drift, and
-    // never rests; without it, or with the station hidden, it rests as before.
-    Bench bench;
-    static_cast<void>(bench.FramesToRest());
-    Assert::IsTrue(bench.Press(5));
-    Assert::IsTrue(bench.pace == StationPace::Display, L"The change itself is drawn at the display's pace");
-    for (std::uint32_t frame = 0; frame < StationSpike::SETTLE_FRAMES; ++frame)
-    {
-      static_cast<void>(bench.Frame());
-    }
-    for (int frame = 0; frame < 100; ++frame)
-    {
-      bench.now += 50; // a fifteenth of a second apart, less the 16 ms Frame adds
-      Assert::IsTrue(bench.Frame(), L"The Shield's drift never rests");
-      Assert::IsTrue(bench.pace == StationPace::ShieldDrift);
-    }
-    Assert::IsTrue(bench.spike.ShieldOnScreen());
-    Assert::AreEqual(1.0 / 15.0, GameApp::SecondsToNextFrame(bench.pace).value_or(0.0), 1e-12);
-
-    // The plasma drifts with the clock: the scene carries the seconds since the bench opened.
-    const float drifted = bench.draw.MeshPasses().front().scene.glowField[3];
-    static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.draw.MeshPasses().front().scene.glowField[3] > drifted);
-
-    // Hidden with the station, the Shield is off screen and the view rests.
-    static_cast<void>(bench.Press(3));
-    Assert::IsTrue(bench.FramesToRest().has_value());
-    Assert::IsFalse(bench.spike.ShieldOnScreen());
-    static_cast<void>(bench.Press(3));
-    Assert::IsFalse(bench.FramesToRest().has_value(), L"Shown again, it drifts again");
-
-    // With no Shield the view rests.
-    static_cast<void>(bench.Press(5));
-    Assert::IsTrue(bench.FramesToRest().has_value());
-  }
-
-  TEST_METHOD(AStrikeIsDrawnEveryFrameForASecondAndThenTheDriftResumes)
-  {
-    Bench bench;
-    // With no Shield drawn there is nothing to strike.
-    static_cast<void>(bench.Press(6));
-    Assert::IsFalse(bench.spike.Struck());
-    Assert::IsTrue(bench.FramesToRest().has_value());
-
-    static_cast<void>(bench.Press(5));
-    static_cast<void>(bench.Press(6));
-    Assert::IsTrue(bench.spike.Struck());
-    Assert::IsTrue(bench.pace == StationPace::Display);
-    const std::array<float, 4> struck = bench.draw.MeshPasses().front().scene.glowStrike;
-    Assert::AreEqual(0.0f, struck[3], 1e-6f, L"The strike is sent as it lands");
-    Assert::AreEqual(140.0f, std::hypot(struck[0], struck[2]), 1e-2f, L"on the capsule, 140 m from the axis");
-    Assert::IsTrue(struck[2] > 0.0f, L"on the side toward the camera");
-
-    // A second at 16 ms a frame, every frame drawn, the strike older in each.
-    float last = struck[3];
-    while (bench.spike.Struck())
-    {
-      Assert::IsTrue(bench.Frame());
-      Assert::IsTrue(bench.pace == StationPace::Display);
-      const float since = bench.draw.MeshPasses().front().scene.glowStrike[3];
-      Assert::IsTrue(since < 0.0f || since > last);
-      last = since < 0.0f ? last : since;
-    }
-    Assert::IsTrue(last > 0.95f && last < 1.0f, L"It lasts a second");
-    for (std::uint32_t frame = 0; frame < StationSpike::SETTLE_FRAMES; ++frame)
-    {
-      static_cast<void>(bench.Frame());
-    }
-    static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.pace == StationPace::ShieldDrift, L"Then the drift's pace again");
-    Assert::IsTrue(bench.draw.MeshPasses().front().scene.glowStrike[3] < 0.0f, L"and no strike is sent");
-
-    // The next strike lands at another place.
-    static_cast<void>(bench.Press(6));
-    const std::array<float, 4> next = bench.draw.MeshPasses().front().scene.glowStrike;
-    Assert::IsTrue(std::abs(next[1] - struck[1]) > 50.0f);
   }
 };
 

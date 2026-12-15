@@ -46,7 +46,7 @@ Indices, indexCount values of uint32
 
 - **Conventions are glTF's:** right-handed, +Y along the spire toward the mast, a front face counter-clockwise. A part that stacks has its origin on the axis at its lower face. A ship's origin is its centre, its nose toward -Z.
 - **The same tool writes `NeuronClient/StationParts.h`,** generated and committed: `enum class StationPart : std::uint32_t` in namespace `NeuronClient`, one name a part, so the C++ and the table cannot disagree.
-- **The tool is C-15's baker,** `Tools/StationModels/Bake.py`, and the table is its: 26 parts, 23,920 vertices and 21,428 triangles in 928,160 bytes, counted by its own `Check.py` after C-21 (before it, 26,292 vertices and 19,940 triangles in 976,720 bytes). `Tools/StationModels/README.md` says how each module is assembled from them.
+- **The tool is C-15's baker,** `Tools/StationModels/Bake.py`, and the table is its: 26 parts, 23,089 vertices and 22,340 triangles in 915,836 bytes, counted by its own `Check.py` after C-21 (before it, 26,292 vertices and 19,940 triangles in 976,720 bytes). `Tools/StationModels/README.md` says how each module is assembled from them.
 - **A lamp's light is not in the table.** The table marks which faces are lamps; the game sets how far a drawn part's lamps are lit.
 - **The budget** for everything together is 100,000 vertices and 3 MB. The baker refuses to write more.
 
@@ -149,7 +149,9 @@ Without the option none of this is made: no second target, no resolve pipeline, 
 
 D305 draws the Shield as a magnetic field seen by the plasma it holds, and D193 holds the picture to the physics. The field cannot be seen, so nothing of it is drawn: what is drawn is the faint emission of the thin plasma shell it holds.
 
-**The capsule.** `ShieldField`, part 17, takes the lattice's envelope: a cylinder between two half spheres, 280 m across and 650 m long, from 25 m below the keel's foot to 25 m above the mast's head on the 600 m station it is made for. The game stretches it along the spire as it stretched the ribs, so on the bench's 626 m station it is 280 m across and 678 m long, its caps a little longer than round. It is 64 faces round and 12 rings a cap: 1,538 vertices and 3,072 triangles. Its every face is the seventh material, glow. The lattice's hoops, part 18, keep their number and are no longer placed: the Shield's level is how bright the glow is drawn, not a count of parts. The Dock's longest ships still reach past it: the settler's nose is about 175 m from the axis.
+**The capsule.** `ShieldField`, part 17, takes the lattice's envelope: a cylinder between two half spheres, 280 m across and 650 m long, from 25 m below the keel's foot to 25 m above the mast's head on the 600 m station it is made for. The game stretches it along the spire as it stretched the ribs, so on the bench's 626 m station it is 280 m across and 678 m long, its caps a little longer than round. It is 64 faces round and 12 rings a cap: 1,538 vertices and 3,072 triangles. Its every face is the seventh material, glow. The Dock's longest ships still reach past it: the settler's nose is about 175 m from the axis.
+
+**The coils.** A field needs the current that makes it (D193), and a level is seen as a count (D302), so part 18, once a hoop of the lattice, is `ShieldCoil`: one superconducting loop 250 m across, round the spire inside the capsule, its winding and cryostat drawn as one tube 2.4 m thick, plain hull and no lamp; 768 vertices and 1,536 triangles. A Shield has a coil a level. They stand along the capsule's straight length, each in the middle of an equal share of it, as a long coil's turns do, which draws the field out along the spire; the shares step over the Dock's sections and 15 m either side, because the docked ships reach out past 125 m (`ShieldCoilHeights`, `GameApp/ShieldGlow.h`, as `Tools/StationModels/Assembly.py`'s `CoilHeights`). On the full station Shield 5's coils stand at 150, 209, 268, 417 and 476 m. The coils carry no support to the spire: a strut from every coil to the axis would cross the sections. The glow is also a little brighter at a higher level, but the count is what reads.
 
 **The pass.** A second pipeline state in `MeshPipeline`, on the same root signature and input layout, draws the parts of glow after every solid of the pass:
 - depth test on, nearest wins, against the solids' depth, and depth write off: the glow is hidden behind a solid and is never a surface;
@@ -177,11 +179,11 @@ D305 draws the Shield as a magnetic field seen by the plasma it holds, and D193 
 - the keel, then Depot 6, Shipyard 3, Habitat 6, Dock 5, Command 5, Lab 3 and Array 4: 626 m from the keel's foot to the mast's head;
 - a ship at each of the Dock's five arms, its tail at the berth and its nose out: the survey ship, the guard ship, the freighter, the trader and the settler, from the topmost arm down;
 - the seat's ship at Command's lock, nose up the spire;
-- with key 5, Shield 5 round it all: the glow's capsule stretched along the spire to the station's height (C-21); key 6 strikes it.
+- with key 5, Shield 5 round it all: the glow's capsule stretched along the spire to the station's height, and five coils (C-21).
 
 It is the heaviest station the table can make, so that what is measured is the most a base can cost. Which ship waits at which arm, and how the seat's ship sits at the lock, are the bench's choices and settle nothing for the game.
 
-Counted from the table: the station with its ships is 52 draws and 34,152 triangles, and with the Shield 53 draws and 37,224: the capsule is one draw of 3,072 triangles. Before C-21 the lattice made it 58 draws and 38,856. The camera looks from near +Z, the side the arms, the radiators and the Lab's booms are seen from, and stands back until the station has two thirds of the view's height.
+Counted from the table: the station with its ships is 52 draws and 34,152 triangles, and with the Shield 58 draws and 44,904: the capsule is one draw of 3,072 triangles and each coil one of 1,536. Before C-21 the lattice made it 58 draws and 38,856. The camera looks from near +Z, the side the arms, the radiators and the Lab's booms are seen from, and stands back until the station has two thirds of the view's height.
 
 | Launch option | What it does |
 |---|---|
@@ -197,8 +199,7 @@ Counted from the table: the station with its ships is 52 draws and 34,152 triang
 | 2 | "2 Turn" or "2 Stop" | turns the station about its axis at 20° a second, or stops it |
 | 3 | "3 Hide" or "3 Show" | leaves the station out, so the frame's GPU time without it can be read |
 | 4 | "4 Measure" | counts 120 frames in the state the view is in, after 30 it lets pass |
-| 5 | "5 Shield" or "5 No Shield" | draws the Shield's glow round the station, or leaves it out |
-| 6 | "6 Strike" | strikes the drawn Shield on the camera's side, at the next of three places in turn; the light is gone in a second |
+| 5 | "5 Shield" or "5 No Shield" | draws the Shield round the station, or leaves it out. The bench sets no glow in its scene, so it shows the coils and the capsule adds no light (D308: the bench is not built on) |
 | Q, E | none | turn by 15° |
 | a drag | none | turns by hand: the whole width is half a turn |
 
@@ -230,7 +231,7 @@ Two cautions for whoever reads the figures:
 - After the last change it says so for four frames more, and then no more.
  The GPU's times come back two frames late, so the four are what it takes for the figures on screen to be those of the picture on screen.
 - Any input is a change. Left alone, the view asks for nothing and the GPU does nothing.
-- **The Shield's drift is the one exception (D306).** `Show` returns a pace, `GameApp::StationPace`: every frame while anything moves or settles, as above; fifteen frames a second while a built Shield is drawn and some of it is in the view and nothing else moves; and none otherwise. The client asks the window for the next frame at once for the first, and sets its frame due a fifteenth of a second on for the second, as it does for a run's clock. A strike is a change, drawn at the display's pace for its second. The rule is `GameApp::PaceOf`, and whether the Shield is in the view is `GameApp::PartInView`, which says no only when every corner of the capsule's box is beyond one and the same plane of the view (`ShieldGlow.h`); the base screen takes both when it draws the Shield. The readout's fifth line says the pace and how many frames the last second had.
+- **The Shield's drift is the one exception (D306),** and it belongs to the station's view on the base screen, not to the bench, which D308 removes. The rule is `GameApp::PaceOf` (`ShieldGlow.h`): every frame while anything moves, settles or is struck; fifteen frames a second while a built Shield is drawn, some of it is in the view and nothing else moves; none otherwise. `SecondsToNextFrame` turns a pace into the time the client sets its next frame due, as it does for a run's clock, and `PartInView` says the Shield is out of the view only when every corner of the capsule's box is beyond one and the same plane of the view. The base screen asks for its next frame through them once C-16's station is on it; until then nothing calls them but their tests.
 - The time since the last frame counts toward a turn only if that frame moved, so a view that rested does not jump when it wakes.
 
 `3DPlan.md` says "stops a second after it settles". The bench stops after four frames. The station's own screen, at C-16, takes its figure from the plan.
@@ -269,7 +270,7 @@ The Shield's lattice is the finest thing in the table. One more measure a device
 
 The owner measured both x64 rows on 15 December 2026 on a Release build of main after #180, at 1920 × 1080; the frame's CPU time, less its waits, was 0.519 ms off and 0.541 ms with 4x. Those are the lattice's, which the Shield's glow replaced (D305, C-21).
 
-**The glow, not yet measured.** The same measure with key 5, at rest, lit, the glow drawn: it is one draw, but the capsule covers most of the station and both its walls are shaded, so its cost is in the pixels, not the triangles. And once a strike (key 6, then key 4 within the second, so the measure counts the frames at the display's pace).
+**The glow, not yet measured.** D308 removes the bench, so the glow is measured on the base screen: a run with the Shield built, launched with `--frame-log`, whose line a frame gives the frame's CPU and GPU times and the station's pass, and a PIX capture of a frame for the glow's draw alone. The capsule is one draw, but it covers most of the station and both its walls are shaded, so its cost is in the pixels, not the triangles. Take the mean of the lines over 120 frames at rest with the Shield on screen, and again during a strike.
 
 | Device | MSAA | Station and glow pass GPU, mean (ms) | Frame GPU, mean (ms) | Frame CPU, mean (ms) |
 |---|---|---|---|---|
@@ -278,9 +279,9 @@ The owner measured both x64 rows on 15 December 2026 on a Release build of main 
 | ARM64 tablet | off | not yet measured | not yet measured | not yet measured |
 | ARM64 tablet | 4x | not yet measured | not yet measured | not yet measured |
 
-**The drift's cost in battery (D306), not yet measured.** On the tablet, on battery, the bench left with the Shield drawn and nothing else moving, for an hour, against an hour with it hidden; the share of the battery each took. The bench draws fifteen frames a second in the first and none in the second.
+**The drift's cost in battery (D306), not yet measured.** On the tablet, on battery, the base screen left with a built Shield on screen and nothing else moving, for an hour, against an hour with the Shield off screen; the share of the battery each took. The view draws fifteen frames a second in the first and none in the second.
 
-| Device | Glow drawn, 15 frames a second: battery an hour | Glow hidden, at rest: battery an hour |
+| Device | Shield on screen, 15 frames a second: battery an hour | Shield off screen, at rest: battery an hour |
 |---|---|---|
 | ARM64 tablet | not yet measured | not yet measured |
 
@@ -349,12 +350,13 @@ The bench draws every triangle of the heaviest station, so these figures are the
 
 ### Done for the Shield's glow (C-21)
 
-- **The table:** `Tools/StationModels/Shield.py` builds the capsule; `Kit.py` names the glow material; `Check.py` refuses a material past 6 and a part half glow, and `TestCheck.py`, a step of the Linux job, tests that it does; the table re-baked, the same bytes on a second bake and under another `PYTHONHASHSEED`; `Render.py` draws the glow for the owner's pictures, `Shield.png` and `StationPhone.png`.
+- **The table:** `Tools/StationModels/Shield.py` builds the capsule and the coil; `Assembly.py` places the coils; `Kit.py` names the glow material; `Check.py` refuses a material past 6 and a part half glow, and `TestCheck.py`, a step of the Linux job, tests that it does; the table re-baked, the same bytes on a second bake and under another `PYTHONHASHSEED`; `Render.py` draws the glow and the coils for the owner's pictures, `Shield.png` and `StationPhone.png`.
 - **The engine:** `ModelTable` with the seventh material, `ModelFault::MixedGlow` and `ModelPart::glow`; `MeshScene`'s four rows; `MeshPipeline`'s second pipeline state; `MeshGlowVS.hlsl` and `MeshGlowPS.hlsl`, registered in the project and its filters.
-- **The game:** `ShieldGlow.h`, `.cpp`: the pace of D306, the test of a part in the view, the line's colour, the brightness by level and the scene's glow; the bench's key 6, its pace and its readout's line; the client's frame due for the drift.
-- **The preview:** `Tools/ScreenPreview/Render.py` mirrors `MeshGlowPS.hlsl` in numpy and draws the glow after the solids, and with `SCREEN_PREVIEW_MSAA=4` draws a pass at four samples a pixel and resolves it as `MeshResolvePS.hlsl` does; the driver's scenarios `station-spike` and `station-spike-msaa` show the bench. The pictures are in `Design/Mockups/ShieldGlow/`.
-- **Tests:** `ModelTableTests.APartAllOfGlowIsMarkedAndOneHalfGlowIsRefused`; `ShieldGlowTests`, four: the pace by what moves and what is seen, the Shield in the view and out of it, the scene's line, drift and strike, and the brightness by level; `StationSpikeTests` with the capsule in place of the lattice, and two more: with the Shield drawn the bench draws fifteen frames a second and never rests, and rests when the Shield is hidden or gone; a strike is drawn every frame for its second and then the drift's pace resumes.
+- **The game:** `ShieldGlow.h`, `.cpp`: the pace of D306, the test of a part in the view, the line's colour, the brightness by level, the coils' heights, the Shield's parts placed, and the scene's glow. The bench only places the Shield through it, as D308 asks.
+- **Tests:** `ModelTableTests.APartAllOfGlowIsMarkedAndOneHalfGlowIsRefused`; `ShieldGlowTests`, five: the pace by what moves and what is seen, the Shield in the view and out of it, the scene's line, drift and strike, a coil a level along the capsule and clear of the Dock, and the brightness by level; `StationSpikeTests` with the capsule and the coils in place of the lattice.
 
-**Verified, and how:** on Linux with g++ 13, the portable build compiles and links, with no warning from `-Wall -Wextra -Wshadow -Wconversion` in the files changed; `ModelTableTests`, `MeshViewTests`, `DrawListTests`, `StationSpikeTests` and `ShieldGlowTests` pass under a stand-in for `CppUnitTest.h`; the two glow shaders and the two they sit beside compile with the DirectX Shader Compiler for Linux at shader model 6.7 with warnings as errors. The pictures were drawn by the preview's mirror. Manual runs of CI on the branch, Debug, built x64 and ARM64.
+**Still to do, after C-16 is on main:** the base screen asks for its next frame through `PaceOf`, with its test there; the software preview's mirror of `MeshGlowPS.hlsl` and the scenarios at rest, struck, and at levels 1 to 5.
+
+**Verified, and how:** on Linux with g++ 13, the portable build compiles and links, with no warning from `-Wall -Wextra -Wshadow -Wconversion` in the files changed; `ModelTableTests`, `MeshViewTests`, `DrawListTests`, `StationSpikeTests` and `ShieldGlowTests` pass under a stand-in for `CppUnitTest.h`; the two glow shaders and the two they sit beside compile with the DirectX Shader Compiler for Linux at shader model 6.7 with warnings as errors. Manual runs of CI on the branch, Debug, built x64 and ARM64.
 
 **Not verified:** no glow has been drawn by a GPU; every figure of the glow and of the drift's battery above.

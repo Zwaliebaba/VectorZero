@@ -17,7 +17,7 @@ from Frames import BUILD_FRAME_HEIGHT, COLLAR_HEIGHT
 from Habitat import HABITAT_RING_HEIGHT
 from Keel import KEEL_HEIGHT
 from Lab import LAB_BOOM_HEIGHTS, LAB_BOOM_YAWS, LAB_CORE_HEIGHT
-from Shield import SHIELD_STATION_HEIGHT
+from Shield import SHIELD_FIELD_HIGH, SHIELD_FIELD_LOW, SHIELD_FIELD_RADIUS, SHIELD_STATION_HEIGHT
 from Shipyard import SHIPYARD_BAY_HEIGHT, SHIPYARD_END_HEIGHT
 
 Placement = namedtuple('Placement', 'part height yawDegrees stretch')
@@ -28,6 +28,9 @@ MAX_LEVELS = {'Depot': 6, 'Shipyard': 3, 'Habitat': 6, 'Dock': 5, 'Command': 5, 
 DOCK_ARM_YAW_STEP = 180.0
 DEPOT_TIER_YAW_STEP = 60.0
 FREE = 0
+# How far the Shield's coils keep from the Dock's sections, above and below: its ships stand out 175 m along their
+# arms and up to 24 m above and 12 m below them, past the coils' 125 m.
+DOCK_CLEARANCE = 15.0
 
 
 def Put(_part, _height=0.0, _yawDegrees=0.0, _stretch=1.0):
@@ -84,18 +87,39 @@ def Station(_levels, _building=(), _shield=0):
   """
   parts = [Put('Keel')]
   height = KEEL_HEIGHT
+  dock = None
   for kind in STACK_ORDER:
     if kind not in _levels:
       continue
     placed, tall = Module(kind, _levels[kind])
+    if kind == 'Dock' and _levels[kind] != FREE:
+      dock = (height - DOCK_CLEARANCE, height + tall + DOCK_CLEARANCE)
     parts += [Put(part.part, height + part.height, part.yawDegrees, part.stretch) for part in placed]
     if kind in _building:
       parts.append(Put('BuildFrame', height, 0.0, tall / BUILD_FRAME_HEIGHT))
     height += tall
   if _shield:
-    # The field's glow, stretched to the station; its level is how bright the game draws it (C-21).
-    parts.append(Put('ShieldField', 0.0, 0.0, height / SHIELD_STATION_HEIGHT))
+    # The field's glow, stretched to the station, and its coils, one a level (C-21).
+    stretch = height / SHIELD_STATION_HEIGHT
+    parts.append(Put('ShieldField', 0.0, 0.0, stretch))
+    parts += [Put('ShieldCoil', at) for at in CoilHeights(height, _shield, dock)]
   return parts, height
+
+
+def CoilHeights(_stationHeight, _level, _dock=None):
+  """Where the Shield's _level coils stand: evenly along the capsule's straight length, as a long coil's turns are,
+  each in the middle of an equal share of it, and none in the Dock's band (_dock, low and high), which the shares
+  step over. The capsule is stretched with the station; a coil is not."""
+  stretch = _stationHeight / SHIELD_STATION_HEIGHT
+  low = (SHIELD_FIELD_LOW + SHIELD_FIELD_RADIUS) * stretch
+  high = (SHIELD_FIELD_HIGH - SHIELD_FIELD_RADIUS) * stretch
+  below = max(0.0, min(_dock[0], high) - low) if _dock else high - low
+  above = max(0.0, high - max(_dock[1], low)) if _dock else 0.0
+  heights = []
+  for coil in range(_level):
+    share = (coil + 0.5) / _level * (below + above)
+    heights.append(low + share if share < below else max(_dock[1], low) + share - below)
+  return heights
 
 
 HOME_AT_COMMAND_1 = {'Depot': FREE, 'Shipyard': FREE, 'Habitat': FREE, 'Command': 1}

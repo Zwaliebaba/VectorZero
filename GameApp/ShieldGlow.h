@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace GameApp
 {
@@ -53,6 +54,18 @@ inline constexpr int SHIELD_TOP_LEVEL = 5;
 /// through both walls, it is about 2.5 of the frame's 255 steps; at its rim, where the path is longest, five times that.
 
 [[nodiscard]] float ShieldGlowAtRest(int _level) noexcept;
+
+/// The heights of a Shield's _level coils (D193: the currents that make its field), on a station _stationMeters
+/// tall: evenly along the capsule's straight length, each in the middle of an equal share of it, stepping over the
+/// Dock's band, _dockLow to _dockHigh, where its ships stand out past the coils. As Tools/StationModels/Assembly.py's
+/// CoilHeights.
+[[nodiscard]] std::vector<float> ShieldCoilHeights(float _stationMeters, int _level, std::optional<std::array<float, 2>> _dockBand);
+
+/// A Shield of _level round a station _stationMeters tall whose keel's foot is at the origin: the glow's capsule,
+/// stretched to the station, and its coils, which are not (Tools/StationModels/README.md, section 4). A part the
+/// table lacks is left out.
+[[nodiscard]] std::vector<NeuronClient::MeshInstance> PlaceShield(const NeuronClient::ModelTable& _table, float _stationMeters, int _level,
+                                                                  std::optional<std::array<float, 2>> _dockBand);
 
 /// Where a Shield was struck, in the world, and how long ago.
 struct ShieldStrike
