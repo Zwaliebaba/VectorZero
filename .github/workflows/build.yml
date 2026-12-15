@@ -248,7 +248,10 @@ jobs:
         id: nuget
         uses: actions/cache@v4
         with:
-          path: packages
+          # Not the C++/WinRT projection the lint generates into the package's folder from the runner's SDK.
+          path: |
+            packages
+            !packages/*/Projection
           key: nuget-${{ hashFiles('**/packages.config') }}
 
       - name: Restore the NuGet packages
@@ -589,7 +592,10 @@ jobs:
         id: nuget
         uses: actions/cache@v4
         with:
-          path: packages
+          # Not the C++/WinRT projection the lint generates into the package's folder from the runner's SDK.
+          path: |
+            packages
+            !packages/*/Projection
           key: nuget-${{ hashFiles('**/packages.config') }}
 
       - name: Restore the NuGet packages

@@ -30,7 +30,7 @@ Four things set the time.
   - Each job uploads what it measured (`clang-tidy-seconds-K`, from `--weights-out`). To refresh the weights, merge the two files of a whole-tree run on main into `Build/ClangTidyWeights.json`.
   - A change to the weights alone does not make a pull request lint the whole tree.
 - **The setup is cached.**
-  - The NuGet `packages` folder is cached on the hash of every `packages.config`; a hit skips the restore, in the Windows legs and the lint jobs.
+  - The NuGet `packages` folder is cached on the hash of every `packages.config`; a hit skips the restore, in the Windows legs and the lint jobs. The cache leaves out the C++/WinRT projection that the lint generates into the CppWinRT package's folder from the runner's Windows SDK, so a new image never lints against an older SDK's projection.
   - The lint jobs cache the generated shader headers (the `CompiledShader` folder of NeuronClient) on the hash of the shaders and `NeuronClient.vcxproj`; a hit skips the shader compile.
   - The lint jobs check out two commits deep. A pull request's checkout is its merge commit, whose first parent is the base, so `--changed-since` needs nothing older; main and a manual run diff nothing.
 - **Only a pull request's runs are cancelled.** The group is the workflow, the event and, for a push, the commit, or otherwise the ref. A newer push to a pull request cancels its older run. Every push to main keeps its own run, and a manual run never cancels a push run.
