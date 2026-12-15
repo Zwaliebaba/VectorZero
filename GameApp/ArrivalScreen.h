@@ -91,8 +91,15 @@ private:
   ArrivalLayout m_layout;
 };
 
-/// The base the arrival comes to: the seat's home outpost as its first report has it, before the run begins. Nothing,
-/// a station of the keel alone, when the seat has heard of none.
+/// The base the arrival comes to: D94's start, built from the rules both halves share (CommonLogic's starting levels and
+/// CommandSites), at the body the seat is docked at. It reads nothing of the run, which has not begun.
 [[nodiscard]] BaseSnapshot ArrivalBase(const SeatFeed& _feed);
+
+/// Whether a launch opens on the arrival (D298): a new run, with a server to run it beside. A run restored from its save
+/// opens on the lit station.
+[[nodiscard]] constexpr bool OpensOnArrival(bool _restored, bool _hasServer) noexcept
+{
+  return !_restored && _hasServer;
+}
 
 } // namespace GameApp

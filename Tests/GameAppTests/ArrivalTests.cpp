@@ -8,10 +8,13 @@
 #include "Input.h"
 #include "RunFile.h"
 #include "RunMarks.h"
+#include "Module.h"
 #include "SimTime.h"
 #include "StationParts.h"
+#include "StarSystem.h"
 #include "StationTable.h"
 #include "SystemBench.h"
+#include "Tuning.h"
 #include "Ui.h"
 #include "WallClock.h"
 
@@ -130,6 +133,7 @@ class ServerHalf
 public:
   void CatchUp(CommonLogic::SimTime _to)
   {
+    ++m_calls;
     if (_to.InMilliseconds() <= m_reached)
     {
       return;
@@ -161,11 +165,18 @@ public:
     return bytes;
   }
 
+  /// How many times the client has caught it up.
+  [[nodiscard]] std::size_t Calls() const noexcept
+  {
+    return m_calls;
+  }
+
 private:
   // The outpost's first report at the first millisecond, and two later events of the first minute.
   static constexpr std::array<std::int64_t, 3> DUE_MILLISECONDS = {1, 400, 30'000};
   std::int64_t m_reached = 0;
   std::vector<std::int64_t> m_fired;
+  std::size_t m_calls = 0;
 };
 
 } // namespace
@@ -274,6 +285,39 @@ public:
     Assert::AreEqual(1.0f, arrival.CollarsShare(DRAWN_BACK + GameApp::ARRIVAL_RISE_MILLISECONDS));
   }
 
+  TEST_METHOD(TheArrivalsStationIsD94sStartFromTheSharedRules)
+  {
+    // The arrival reads nothing of the run, which has not begun: its station is D94's start from CommonLogic's starting
+    // levels and CommandSites, at the body the seat is docked at, and it is the station the base screen then draws.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    GameApp::SeatFeed feed;
+    feed.system = &valen;
+    feed.location = {valen.FindBody("Cradle").value_or(CommonLogic::BodyId{}), std::nullopt};
+    const GameApp::BaseSnapshot base = GameApp::ArrivalBase(feed);
+    Assert::AreEqual(std::wstring(L"Cradle"), base.place);
+    Assert::AreEqual(static_cast<std::size_t>(CommonLogic::CommandSites(CommonLogic::START_COMMAND_LEVEL)), base.sites.size());
+    const GameApp::StationPlan arriving = GameApp::PlanStation(base);
+    const GameApp::StationPlan fixture = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot());
+    Assert::AreEqual(fixture.sections.size(), arriving.sections.size());
+    for (std::size_t section = 0; section < fixture.sections.size(); ++section)
+    {
+      Assert::IsTrue(arriving.sections[section].kind == fixture.sections[section].kind);
+      Assert::IsTrue(arriving.sections[section].module == fixture.sections[section].module);
+      Assert::AreEqual(fixture.sections[section].heightMeters, arriving.sections[section].heightMeters);
+    }
+    Assert::AreEqual(std::size_t{2}, arriving.works.size(), L"The Mine and the Ice works on the ice");
+    Assert::AreEqual(fixture.heightMeters, arriving.heightMeters);
+  }
+
+  TEST_METHOD(OnlyANewRunOpensOnTheArrival)
+  {
+    // D298: a run's first launch opens on the arrival; a later launch, which restores the run from its save, opens on
+    // the lit station; a client with no server to run beside has no run to arrive at.
+    Assert::IsTrue(GameApp::OpensOnArrival(false, true));
+    Assert::IsFalse(GameApp::OpensOnArrival(true, true), L"A later launch opens on the lit station");
+    Assert::IsFalse(GameApp::OpensOnArrival(false, false));
+  }
+
   TEST_METHOD(HollinIsFullAndOppositeTheStar)
   {
     // D193: at the run's start Cradle is in conjunction on Hollin's sunward side, so Hollin is opposite the star, 4.5
@@ -362,6 +406,23 @@ public:
     enter.key = NeuronClient::Key::Enter;
     bench.now += FRAME_MILLISECONDS;
     Assert::IsTrue(bench.Frame({enter}).begun);
+  }
+
+  TEST_METHOD(ALookRoundMovesThePremiseAsideOnceItHasBeenRead)
+  {
+    // The premise is not moved before its reading time; after it, a look round fades it aside so that it hides nothing
+    // the player turns to find, and it is back once the view has eased home.
+    ArrivalBench bench(SYSTEM_PHONE);
+    const std::int64_t read = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_PREMISE_READING_MILLISECONDS;
+    static_cast<void>(bench.RunTo(read - 3'000));
+    bench.Drag(500.0f, 0.0f);
+    Assert::IsTrue(bench.Shows(PREMISE), L"Not before it has been read");
+    static_cast<void>(bench.RunTo(read + 4'000));
+    Assert::IsTrue(bench.Shows(PREMISE), L"Eased home, and read");
+    bench.Drag(500.0f, 0.0f);
+    Assert::IsFalse(bench.Shows(PREMISE), L"Aside for the look round");
+    static_cast<void>(bench.RunTo(bench.now + GameApp::STATION_HOLD_MILLISECONDS + GameApp::STATION_EASE_MILLISECONDS + 100));
+    Assert::IsTrue(bench.Shows(PREMISE), L"Back as the view eases home");
   }
 
   TEST_METHOD(EveryFrameOfTheArrivalDrawsText)
@@ -489,14 +550,13 @@ public:
     ServerHalf plain;
     play(without, plain, BEGINS_WALL);
 
-    // With it: launched 40 s earlier, held at its first moment while the arrival plays (Client::Run catches the server
-    // up to ARRIVAL_HOLD_MILLISECONDS and no further), and begun when the control is pressed.
+    // With it: launched 40 s earlier, the server not stepped at all while the arrival plays (Client::Run steps it only
+    // once the run has begun), and begun when the control is pressed.
     ArrivalBench bench;
     const std::int64_t launchWall = BEGINS_WALL - 40'000;
     const std::int64_t wallFromMonotonic = launchWall - START;
     GameApp::ClockAnchor with = GameApp::RunStartsAt(launchWall); // the clock the client made at launch
     ServerHalf arrived;
-    arrived.CatchUp(CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Milliseconds(GameApp::ARRIVAL_HOLD_MILLISECONDS));
     bool begun = false;
     static_cast<void>(bench.RunTo(START + 6'000));
     bench.Drag(400.0f, -120.0f);
@@ -510,6 +570,7 @@ public:
     const GameApp::ArrivalResult pressed = bench.TapAt(bench.screen.Layout().bringUp.value_or(NeuronClient::Rect{}).Center());
     begun = pressed.begun;
     Assert::IsTrue(begun);
+    Assert::AreEqual(std::size_t{0}, arrived.Calls(), L"Nothing reached the server before the press");
     with = GameApp::RunStartsAt(bench.now + wallFromMonotonic); // Client::BeginRun
     play(with, arrived, BEGINS_WALL);
 

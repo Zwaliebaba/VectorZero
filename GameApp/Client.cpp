@@ -151,18 +151,10 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   }
   // A new run opens on its arrival, and begins when the station is brought up (D298, ADR-073): until then nothing of it
   // is stepped, timed or saved. A run restored from its save opens on the lit station and goes on at once.
-  if (!resumed && m_runHost.seat)
+  if (OpensOnArrival(resumed, static_cast<bool>(m_runHost.seat)))
   {
     m_arrival.emplace(WallClock::MonotonicNow());
     m_runBegun = false;
-    // The run is held at its first moment while the arrival plays, as a launch without it is caught up on its first
-    // frame: the seat has its outpost's first report, whose station the arrival draws, and the server goes no further
-    // until the run begins. A catch-up to a moment already passed fires nothing, so re-anchoring at the start then
-    // changes nothing the server holds (ADR-073).
-    if (m_runHost.catchUp)
-    {
-      m_runHost.catchUp(CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Milliseconds(ARRIVAL_HOLD_MILLISECONDS));
-    }
   }
   else
   {

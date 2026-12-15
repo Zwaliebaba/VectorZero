@@ -3,8 +3,9 @@
 #include "ArrivalScreen.h"
 
 #include "BaseArt.h"
-#include "BaseFeed.h"
+#include "Module.h"
 #include "SeatText.h"
+#include "Tuning.h"
 #include "StationParts.h"
 
 #include <algorithm>
@@ -15,7 +16,6 @@
 #include <numbers>
 #include <optional>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -320,8 +320,14 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
 
   // The premise (D277, D309), low in the frame above the limb, under the ship and the station it closes on, as the stars
-  // come up, and gone as the camera draws back.
-  const float premiseShare = std::min(skyShare, 1.0f - m_arrival.DrawBackShare(now));
+  // come up, and gone as the camera draws back. Once it has stood for its reading time, a look round fades it aside, so
+  // that it hides nothing the player turns to find, Hollin among them; it comes back as the view eases home.
+  float premiseShare = std::min(skyShare, 1.0f - m_arrival.DrawBackShare(now));
+  if (m_arrival.ApproachMilliseconds(now) >= ARRIVAL_PREMISE_READING_MILLISECONDS)
+  {
+    const double looked = std::max(std::abs(m_yaw.Radians()), std::abs(LookPitchRadians())) / ARRIVAL_PREMISE_ASIDE_RADIANS;
+    premiseShare *= 1.0f - Clamp01(static_cast<float>(looked));
+  }
   if (premiseShare > 0.0f && phase != ArrivalPhase::Rising && phase != ArrivalPhase::Done)
   {
     TextStyle style = _ui.Body();
@@ -396,21 +402,20 @@ ArrivalResult ArrivalScreen::ShowOver(NeuronClient::Ui& _ui, const Rect& _area, 
 
 BaseSnapshot ArrivalBase(const SeatFeed& _feed)
 {
-  if (_feed.view == nullptr || _feed.view->Outposts().empty())
+  // D94's start, from the rules both halves share: Command, its Mine and its Ice works at their starting levels, on as
+  // many sites as Command's level gives, the rest free. Site 0 holds Command; the station places each module by its
+  // family whichever site it stands on (D303), so the others' sites change nothing drawn.
+  BaseSnapshot base;
+  base.sites.resize(static_cast<std::size_t>(std::max(3, CommonLogic::CommandSites(CommonLogic::START_COMMAND_LEVEL))));
+  base.sites[0] = {ModuleKind::Command, CommonLogic::START_COMMAND_LEVEL};
+  base.sites[1] = {ModuleKind::Mine, CommonLogic::START_MINE_LEVEL};
+  base.sites[2] = {ModuleKind::IceWorks, CommonLogic::START_ICE_WORKS_LEVEL};
+  // The body the seat is docked at gives the limb its look (D194): Cradle's ice.
+  if (_feed.system != nullptr && _feed.location.body.index < _feed.system->BodyCount())
   {
-    return {};
+    base.place = Widen(_feed.system->BodyAt(_feed.location.body).name);
   }
-  const CommonLogic::OutpostReading& reading = _feed.view->Outposts().front();
-  BaseFeed feed;
-  BaseFeed::Names names;
-  // The body's name gives the limb its look (D194): Cradle's ice.
-  if (_feed.system != nullptr && reading.report.body.index < _feed.system->BodyCount())
-  {
-    names.place = Widen(_feed.system->BodyAt(reading.report.body).name);
-  }
-  feed.SetNames(std::move(names));
-  feed.Read(reading.report, reading.received);
-  return feed.Snapshot(reading.received);
+  return base;
 }
 
 } // namespace GameApp

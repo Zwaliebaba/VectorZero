@@ -819,6 +819,7 @@ struct RunArrivalScene
         seat.view = &system.run.View();
         seat.brief = &system.run.Brief();
         seat.system = &system.system;
+        seat.location = system.run.SeatNow();
         static_cast<void>(arrival.Show(_ui, _ui.Bounds(), GameApp::ArrivalBase(seat), system.wallMilliseconds));
         return;
       }
@@ -922,12 +923,11 @@ int Run(int _argc, char** _argv)
   }
   else if (scenario == "arrival")
   {
-    // A new run at its first launch, before it begins, held at its first moment as the client holds it (C-19).
+    // A new run at its first launch, before it begins: nothing of it caught up, as the client holds it (C-19).
     if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
     {
       return 1;
     }
-    run.CatchUp(now + CommonLogic::SimDuration::Milliseconds(GameApp::ARRIVAL_HOLD_MILLISECONDS));
   }
   else if (scenario == "base-run-shipyard" || scenario == "base-run-ships" || scenario == "system-run-ships")
   {

@@ -27,16 +27,15 @@ enum class ArrivalPhase : std::uint8_t
   Done      // the light is up: the base screen takes over
 };
 
-/// Where the run is held while the arrival plays, in sim milliseconds from its start: its first moment, when the seat,
-/// docked at home, has heard its outpost's first report (light across no distance still takes the clock's one tick), so
-/// that the arrival can draw the station the seat knows. The run begins at sim time's start when the station is brought
-/// up; the server, already a millisecond on, fires nothing again (ADR-073).
-inline constexpr std::int64_t ARRIVAL_HOLD_MILLISECONDS = 1;
-
 /// How long the screen stays black before the stars come up.
 inline constexpr std::int64_t ARRIVAL_DARK_MILLISECONDS = 1'200;
 /// How long the stars, the limb and the premise take to come up out of the black.
 inline constexpr std::int64_t ARRIVAL_FADE_MILLISECONDS = 2'500;
+/// How long the premise stands before a look round may move it aside: its 29 words at some 230 a minute, from when the
+/// stars begin to come up.
+inline constexpr std::int64_t ARRIVAL_PREMISE_READING_MILLISECONDS = 8'000;
+/// How far the player looks round, about the vertical or up and down, before the premise has faded from it whole.
+inline constexpr double ARRIVAL_PREMISE_ASIDE_RADIANS = 0.35;
 /// How long the ship takes from the start of its approach to the lock: with the black, about twenty seconds.
 inline constexpr std::int64_t ARRIVAL_APPROACH_MILLISECONDS = 20'000;
 /// How far out the ship starts, along the lock's face (D193): 2 km, where the station of D94's start, 130 m tall, is a
