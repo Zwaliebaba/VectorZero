@@ -395,6 +395,7 @@ bool MeshPipeline::CreateGeometry(const ModelTable& _table) noexcept
   }
 
   // One upload buffer holds both, the vertices first, until the first pass copies them to the GPU's own buffers.
+  // A buffer is made in COMMON, whatever is asked: the copy promotes it to COPY_DEST, where its barrier starts.
   const D3D12_HEAP_PROPERTIES uploadHeap = {.Type = D3D12_HEAP_TYPE_UPLOAD};
   const D3D12_HEAP_PROPERTIES defaultHeap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
   const D3D12_RESOURCE_DESC stagingDesc = BufferDesc(vertexBytes + indexBytes);
@@ -402,9 +403,9 @@ bool MeshPipeline::CreateGeometry(const ModelTable& _table) noexcept
   const D3D12_RESOURCE_DESC indexDesc = BufferDesc(indexBytes);
   if (FAILED(m_device->CreateCommittedResource(&uploadHeap, D3D12_HEAP_FLAG_NONE, &stagingDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
                                                IID_PPV_ARGS(&m_staging))) ||
-      FAILED(m_device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &vertexDesc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+      FAILED(m_device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &vertexDesc, D3D12_RESOURCE_STATE_COMMON, nullptr,
                                                IID_PPV_ARGS(&m_vertices))) ||
-      FAILED(m_device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &indexDesc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+      FAILED(m_device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &indexDesc, D3D12_RESOURCE_STATE_COMMON, nullptr,
                                                IID_PPV_ARGS(&m_indices))))
   {
     return false;

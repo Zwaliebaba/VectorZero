@@ -173,7 +173,7 @@ Counted from the table: the station with its ships is 52 draws and 34,152 triang
 | Q, E | none | turn by 15° |
 | a drag | none | turns by hand: the whole width is half a turn |
 
-**It shows, top left:** the view's size in pixels and its state; the CPU time and the GPU time of the last frame; the GPU time of the station's pass alone; the parts and triangles drawn; and each measure's means and most, the last six.
+**It shows, top left:** the view's size in pixels and its state; the CPU time and the GPU time of the last frame (the CPU time is the frame's wall time less what it waited for the GPU before recording and for the display in `Present`, so a display's pace does not read as work); the GPU time of the station's pass alone; the parts and triangles drawn; and each measure's means and most, the last six.
 
 **It writes to the frame log,** after the frame's own line, which is unchanged:
 
