@@ -219,11 +219,11 @@ The states of `3DPlan.md` section 3's table are seen on the station, through lig
 | Building, new | the module at its family's place (D303), dark, inside a frame of struts stretched to its height; the progress ring on its mark | `StationState::Rising`, lamp 0, and `BuildFrame` |
 | Building, an upgrade | the module at the level it stands at, lit, inside the frame | `StationState::Upgrading` |
 | Operational | lit, two lights a level, as the parts carry them | lamp 1 |
-| Output lost | a work's point of light on the limb goes out, a faint dot in its place; the mark's edge in `needs` | `SurfaceWork::lit` |
+| Output lost | a work's point of light on the limb goes out, a faint dot in its place; the mark's edge in `warning`, as before (`UIDesignSystem.md`) | `SurfaceWork::lit` |
 | Under siege | the raiders standing off; their fire lands on a built Shield's glow | `BaseScreen::ShowSiege` |
 | Recovering after a sack | every lamp, the works' too, at a quarter until output returns (D284) | `RECOVERY_LAMP_SHARE` |
 
-**Output lost is amber now.** Before, a mark whose output was lost had its edge in `warning`, red. The station's table puts it in `needs`, amber: the store is full and asks for the player, nothing is destroyed. Its status line under the label, "Store full · output lost", keeps `warning` until the owner says otherwise.
+**Output lost keeps `warning`.** The mark's edge and its status line, "Store full · output lost", stay in `warning` as the design system gives them (`UIDesignSystem.md`); the station adds the dark works, not a new colour.
 
 **The siege.** `BaseSnapshot` gains `siegeSince` and `recoveringUntil`, which `ReadRaid` fills from what the seat last heard (`RaidHours`, D284), on the system screen and in the preview. While a siege stands:
 - **three raiders** (part 25, 50 m) stand **3 km beyond the station** (`RAIDER_STANDOFF_METERS`): past the reach of a station's guns and of its field, near enough to strike it. They are drawn at their true scale (D302), each nose toward the station's axis, where the station's box shows them beside the spire (`SIEGE_RAIDER_PLACES`); the camera's far plane reaches past them. A drag turns the station and not them. The count is the screen's: the report carries no siege's strength to the base view.
