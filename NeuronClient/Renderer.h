@@ -6,11 +6,14 @@
 #include <wrl/client.h>
 
 #include "DrawList.h"
+#include "MeshPipeline.h"
+#include "ModelTable.h"
 #include "SwapChain.h"
 #include "UploadRing.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace NeuronClient
@@ -36,6 +39,10 @@ public:
 
   [[nodiscard]] bool Create(GraphicsDevice& _device) noexcept;
 
+  /// Makes the pipeline that draws solids from _table (ADR-072), with four samples a pixel when _multisample and the
+  /// device can. Until it is called the renderer has no depth buffer and draws a list's mesh passes as nothing.
+  [[nodiscard]] bool CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample);
+
   /// Records _draw into the open frame. False when the frame's upload memory could not be had, in
   /// which case nothing was recorded.
   [[nodiscard]] bool Record(const FrameTarget& _frame, const DrawList& _draw, TextSystem& _text);
@@ -44,6 +51,18 @@ public:
   [[nodiscard]] std::size_t LastGlyphCount() const noexcept
   {
     return m_glyphs.size();
+  }
+
+  /// Whether mesh passes are drawn at four samples a pixel.
+  [[nodiscard]] bool MeshesMultisampled() const noexcept
+  {
+    return m_meshes.Multisampled();
+  }
+
+  /// The GPU's time for the first mesh pass of the most recent frame read back, in milliseconds; nothing until one was.
+  [[nodiscard]] std::optional<double> LastMeshGpuMilliseconds() const noexcept
+  {
+    return m_meshes.LastGpuMilliseconds();
   }
 
   /// How many bytes of upload memory the last frame used.
@@ -73,6 +92,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_atlasHeap;
   D3D12_RESOURCE_STATES m_atlasState = D3D12_RESOURCE_STATE_COPY_DEST;
   UploadRing m_ring;
+  MeshPipeline m_meshes; // made by CreateMeshes alone (ADR-072)
   std::vector<GlyphInstance> m_glyphs;
   std::vector<std::size_t> m_firstGlyph;
 };

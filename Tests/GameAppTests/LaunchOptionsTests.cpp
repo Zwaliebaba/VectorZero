@@ -87,6 +87,26 @@ public:
     Assert::IsTrue(Held(ParseLaunchOptions(alone, {}).options).frameLog);
   }
 
+  TEST_METHOD(TheStationsSpikeIsADeveloperViewAndOffByDefault)
+  {
+    // ADR-072: --station shows the spike's view in place of the game, only with --dev, and --station-msaa
+    // draws it at four samples a pixel, only with --station. Neither is on unless asked for.
+    const std::vector<std::wstring> normal = {L"--dev", L"--run", L"review"};
+    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).station);
+    Assert::IsFalse(Held(ParseLaunchOptions({}, LOCAL_APP_DATA).options).station);
+    Assert::IsFalse(Held(ParseLaunchOptions({}, LOCAL_APP_DATA).options).stationMultisample);
+    const std::vector<std::wstring> station = {L"--dev", L"--station", L"--run", L"review"};
+    const GameApp::LaunchOptions plain = Held(ParseLaunchOptions(station, {}).options);
+    Assert::IsTrue(plain.station && !plain.stationMultisample);
+    const std::vector<std::wstring> smoothed = {L"--station-msaa", L"--station", L"--dev", L"--run", L"review"};
+    const GameApp::LaunchOptions both = Held(ParseLaunchOptions(smoothed, {}).options);
+    Assert::IsTrue(both.station && both.stationMultisample);
+    const std::vector<std::wstring> noDev = {L"--station", L"--run", L"review"};
+    Assert::IsFalse(ParseLaunchOptions(noDev, {}).options.has_value());
+    const std::vector<std::wstring> noStation = {L"--dev", L"--station-msaa", L"--run", L"review"};
+    Assert::IsFalse(ParseLaunchOptions(noStation, {}).options.has_value());
+  }
+
   TEST_METHOD(TheDeskIsRetired)
   {
     // SA.9 (D117): --desk launched the Ruler's Desk, and is refused with the reason; --base is the

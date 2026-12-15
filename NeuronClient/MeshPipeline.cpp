@@ -1,0 +1,549 @@
+#include "pch.h"
+
+#include "MeshPipeline.h"
+
+#include "CompiledShader/MeshPS.h"
+#include "CompiledShader/MeshResolvePS.h"
+#include "CompiledShader/MeshResolveVS.h"
+#include "CompiledShader/MeshVS.h"
+#include "GraphicsDevice.h"
+#include "PixMarkers.h"
+
+#include <array>
+#include <climits>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace NeuronClient
+{
+
+namespace
+{
+
+constexpr UINT ROOT_SCENE = 0;    // b0: the MeshScene, a constant buffer in upload memory
+constexpr UINT ROOT_INSTANCE = 1; // b1: the MeshInstance, as root constants
+constexpr UINT ROOT_SAMPLES = 2;  // t0: the multisampled colour target, for the resolve
+constexpr UINT INSTANCE_CONSTANT_COUNT = static_cast<UINT>(sizeof(MeshInstance) / sizeof(std::uint32_t));
+constexpr UINT RESOLVE_VERTICES = 3;
+constexpr UINT QUERIES_PER_FRAME = 2;
+
+// What the multisampled colour target is cleared to: nothing, so that the resolve lays only the solids over the frame.
+constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 0.0f};
+constexpr float CLEAR_DEPTH = 1.0f;
+
+[[nodiscard]] D3D12_RESOURCE_BARRIER Transition(ID3D12Resource* _resource, D3D12_RESOURCE_STATES _before,
+                                                D3D12_RESOURCE_STATES _after) noexcept
+{
+  D3D12_RESOURCE_BARRIER barrier = {};
+  barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+  barrier.Transition.pResource = _resource;
+  barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  barrier.Transition.StateBefore = _before;
+  barrier.Transition.StateAfter = _after;
+  return barrier;
+}
+
+[[nodiscard]] D3D12_RESOURCE_DESC BufferDesc(std::uint64_t _bytes) noexcept
+{
+  D3D12_RESOURCE_DESC desc = {};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+  desc.Width = _bytes;
+  desc.Height = 1;
+  desc.DepthOrArraySize = 1;
+  desc.MipLevels = 1;
+  desc.SampleDesc.Count = 1;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  return desc;
+}
+
+[[nodiscard]] D3D12_RESOURCE_DESC TargetDesc(std::uint32_t _widthPixels, std::uint32_t _heightPixels, DXGI_FORMAT _format,
+                                             std::uint32_t _samples, D3D12_RESOURCE_FLAGS _flags) noexcept
+{
+  D3D12_RESOURCE_DESC desc = {};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  desc.Width = _widthPixels;
+  desc.Height = _heightPixels;
+  desc.DepthOrArraySize = 1;
+  desc.MipLevels = 1;
+  desc.Format = _format;
+  desc.SampleDesc.Count = _samples;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+  desc.Flags = _flags;
+  return desc;
+}
+
+[[nodiscard]] Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> MakeHeap(ID3D12Device* _device, D3D12_DESCRIPTOR_HEAP_TYPE _type,
+                                                                    D3D12_DESCRIPTOR_HEAP_FLAGS _flags) noexcept
+{
+  D3D12_DESCRIPTOR_HEAP_DESC desc = {};
+  desc.Type = _type;
+  desc.NumDescriptors = 1;
+  desc.Flags = _flags;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
+  if (FAILED(_device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&heap))))
+  {
+    heap.Reset();
+  }
+  return heap;
+}
+
+} // namespace
+
+bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample)
+{
+  m_device = _device.Device();
+  m_multisample = false;
+  if (_multisample)
+  {
+    // Four samples of the back buffer's format is asked of every device at the game's feature level; ask all the same.
+    D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS levels = {};
+    levels.Format = SwapChain::BACK_BUFFER_FORMAT;
+    levels.SampleCount = SAMPLE_COUNT;
+    levels.Flags = D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG_NONE;
+    m_multisample = SUCCEEDED(m_device->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &levels, sizeof(levels))) &&
+                    levels.NumQualityLevels > 0;
+  }
+  m_parts = _table.parts;
+  if (!CreateRootSignature() || !CreateGeometry(_table) || !CreateHeaps() || !CreatePipelines())
+  {
+    m_pipeline.Reset();
+    return false;
+  }
+  CreateTimestamps(_device);
+  return true;
+}
+
+void MeshPipeline::BeginFrame(std::uint32_t _frameIndex) noexcept
+{
+  m_timedThisFrame = false;
+  // The upload buffer goes once every frame that could still be copying from it has been waited for.
+  if (m_geometryUploaded && m_staging != nullptr)
+  {
+    ++m_framesSinceUpload;
+    if (m_framesSinceUpload > SwapChain::FRAME_COUNT)
+    {
+      m_staging.Reset();
+    }
+  }
+  if (_frameIndex >= SwapChain::FRAME_COUNT || !m_timestampsWritten[_frameIndex] || m_timestampReadback == nullptr)
+  {
+    return;
+  }
+  m_timestampsWritten[_frameIndex] = false;
+
+  const SIZE_T first = static_cast<SIZE_T>(_frameIndex) * QUERIES_PER_FRAME * sizeof(std::uint64_t);
+  const D3D12_RANGE readRange = {first, first + QUERIES_PER_FRAME * sizeof(std::uint64_t)};
+  void* mapped = nullptr;
+  if (FAILED(m_timestampReadback->Map(0, &readRange, &mapped)))
+  {
+    return;
+  }
+  std::array<std::uint64_t, QUERIES_PER_FRAME> ticks = {};
+  std::memcpy(ticks.data(), static_cast<const std::byte*>(mapped) + first, sizeof(ticks));
+  const D3D12_RANGE nothingWritten = {0, 0};
+  m_timestampReadback->Unmap(0, &nothingWritten);
+
+  if (ticks[1] >= ticks[0])
+  {
+    m_lastGpuMilliseconds = static_cast<double>(ticks[1] - ticks[0]) * 1000.0 / static_cast<double>(m_timestampFrequency);
+  }
+}
+
+void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants,
+                          std::span<const MeshInstance> _instances) noexcept
+{
+  if (!Ready() || _frame.frameIndex >= SwapChain::FRAME_COUNT || !EnsureTargets(_frame.widthPixels, _frame.heightPixels))
+  {
+    return;
+  }
+  ID3D12GraphicsCommandList* commandList = _frame.commandList;
+  UploadGeometry(commandList);
+
+  // Only the frame's first pass is timed: one pair of timestamps a frame in flight.
+  const bool timed = m_timestampHeap != nullptr && !m_timedThisFrame;
+  const UINT firstQuery = _frame.frameIndex * QUERIES_PER_FRAME;
+  if (timed)
+  {
+    commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery);
+  }
+
+  const D3D12_CPU_DESCRIPTOR_HANDLE depth = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
+  D3D12_CPU_DESCRIPTOR_HANDLE target = _frame.renderTarget;
+  commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+  if (m_multisample)
+  {
+    target = m_colorTargetHeap->GetCPUDescriptorHandleForHeapStart();
+    if (m_colorState != D3D12_RESOURCE_STATE_RENDER_TARGET)
+    {
+      const D3D12_RESOURCE_BARRIER toTarget = Transition(m_color.Get(), m_colorState, D3D12_RESOURCE_STATE_RENDER_TARGET);
+      commandList->ResourceBarrier(1, &toTarget);
+      m_colorState = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    }
+    commandList->ClearRenderTargetView(target, CLEAR_COLOR.data(), 0, nullptr);
+    // The resolve's table is set before anything is drawn, so that no draw meets a root parameter that was never set.
+    ID3D12DescriptorHeap* const heaps[] = {m_colorHeap.Get()};
+    commandList->SetDescriptorHeaps(1, heaps);
+    commandList->SetGraphicsRootDescriptorTable(ROOT_SAMPLES, m_colorHeap->GetGPUDescriptorHandleForHeapStart());
+  }
+  commandList->ClearDepthStencilView(depth, D3D12_CLEAR_FLAG_DEPTH, CLEAR_DEPTH, 0, 0, nullptr);
+  commandList->OMSetRenderTargets(1, &target, FALSE, &depth);
+
+  commandList->SetPipelineState(m_pipeline.Get());
+  commandList->SetGraphicsRootConstantBufferView(ROOT_SCENE, _sceneConstants);
+  commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+  commandList->IASetVertexBuffers(0, 1, &m_vertexView);
+  commandList->IASetIndexBuffer(&m_indexView);
+  for (const MeshInstance& instance : _instances)
+  {
+    if (instance.part >= m_parts.size())
+    {
+      continue;
+    }
+    const ModelPart& part = m_parts[instance.part];
+    commandList->SetGraphicsRoot32BitConstants(ROOT_INSTANCE, INSTANCE_CONSTANT_COUNT, &instance, 0);
+    commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, part.baseVertex, 0);
+  }
+
+  commandList->OMSetRenderTargets(1, &_frame.renderTarget, FALSE, nullptr);
+  if (m_multisample)
+  {
+    const GpuScope resolveEvent(commandList, "Mesh Resolve");
+    const D3D12_RESOURCE_BARRIER toSamples = Transition(m_color.Get(), m_colorState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    commandList->ResourceBarrier(1, &toSamples);
+    m_colorState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    commandList->SetPipelineState(m_resolvePipeline.Get());
+    commandList->DrawInstanced(RESOLVE_VERTICES, 1, 0, 0);
+  }
+
+  if (timed)
+  {
+    commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 1);
+    commandList->ResolveQueryData(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery, QUERIES_PER_FRAME,
+                                  m_timestampReadback.Get(), static_cast<UINT64>(firstQuery) * sizeof(std::uint64_t));
+    m_timestampsWritten[_frame.frameIndex] = true;
+    m_timedThisFrame = true;
+  }
+}
+
+bool MeshPipeline::CreateRootSignature() noexcept
+{
+  D3D12_DESCRIPTOR_RANGE samplesRange = {};
+  samplesRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+  samplesRange.NumDescriptors = 1;
+  samplesRange.BaseShaderRegister = 0; // t0
+  samplesRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+
+  std::array<D3D12_ROOT_PARAMETER, 3> parameters = {};
+  parameters[ROOT_SCENE].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  parameters[ROOT_SCENE].Descriptor.ShaderRegister = 0; // b0
+  parameters[ROOT_SCENE].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  parameters[ROOT_INSTANCE].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+  parameters[ROOT_INSTANCE].Constants.ShaderRegister = 1; // b1
+  parameters[ROOT_INSTANCE].Constants.Num32BitValues = INSTANCE_CONSTANT_COUNT;
+  parameters[ROOT_INSTANCE].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  parameters[ROOT_SAMPLES].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[ROOT_SAMPLES].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[ROOT_SAMPLES].DescriptorTable.pDescriptorRanges = &samplesRange;
+  parameters[ROOT_SAMPLES].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+  D3D12_ROOT_SIGNATURE_DESC desc = {};
+  // Without multisampling there is no resolve, and so no table for it.
+  desc.NumParameters = m_multisample ? static_cast<UINT>(parameters.size()) : ROOT_SAMPLES;
+  desc.pParameters = parameters.data();
+  desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT | D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS |
+               D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS | D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
+
+  Microsoft::WRL::ComPtr<ID3DBlob> serialized;
+  Microsoft::WRL::ComPtr<ID3DBlob> errors;
+  if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &errors)))
+  {
+    return false;
+  }
+  return SUCCEEDED(
+    m_device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), IID_PPV_ARGS(&m_rootSignature)));
+}
+
+bool MeshPipeline::CreatePipelines() noexcept
+{
+  // Every state is spelled out, as in Renderer.cpp: a zeroed description is not a default but an invalid one.
+  const D3D12_RENDER_TARGET_BLEND_DESC opaque = {
+    .BlendEnable = FALSE,
+    .LogicOpEnable = FALSE,
+    .SrcBlend = D3D12_BLEND_ONE,
+    .DestBlend = D3D12_BLEND_ZERO,
+    .BlendOp = D3D12_BLEND_OP_ADD,
+    .SrcBlendAlpha = D3D12_BLEND_ONE,
+    .DestBlendAlpha = D3D12_BLEND_ZERO,
+    .BlendOpAlpha = D3D12_BLEND_OP_ADD,
+    .LogicOp = D3D12_LOGIC_OP_NOOP,
+    .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL,
+  };
+  // Premultiplied alpha, for the resolve: the mean of a pixel's samples covers the frame by its own alpha.
+  const D3D12_RENDER_TARGET_BLEND_DESC over = {
+    .BlendEnable = TRUE,
+    .LogicOpEnable = FALSE,
+    .SrcBlend = D3D12_BLEND_ONE,
+    .DestBlend = D3D12_BLEND_INV_SRC_ALPHA,
+    .BlendOp = D3D12_BLEND_OP_ADD,
+    .SrcBlendAlpha = D3D12_BLEND_ONE,
+    .DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA,
+    .BlendOpAlpha = D3D12_BLEND_OP_ADD,
+    .LogicOp = D3D12_LOGIC_OP_NOOP,
+    .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL,
+  };
+  // The table's conventions are glTF's: a front face is counter-clockwise, and the back of a closed part is not drawn.
+  const D3D12_RASTERIZER_DESC solid = {
+    .FillMode = D3D12_FILL_MODE_SOLID,
+    .CullMode = D3D12_CULL_MODE_BACK,
+    .FrontCounterClockwise = TRUE,
+    .DepthBias = D3D12_DEFAULT_DEPTH_BIAS,
+    .DepthBiasClamp = D3D12_DEFAULT_DEPTH_BIAS_CLAMP,
+    .SlopeScaledDepthBias = D3D12_DEFAULT_SLOPE_SCALED_DEPTH_BIAS,
+    .DepthClipEnable = TRUE,
+    .MultisampleEnable = m_multisample ? TRUE : FALSE,
+    .AntialiasedLineEnable = FALSE,
+    .ForcedSampleCount = 0,
+    .ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF,
+  };
+  D3D12_RASTERIZER_DESC flat = solid;
+  flat.CullMode = D3D12_CULL_MODE_NONE;
+  flat.MultisampleEnable = FALSE;
+  const D3D12_DEPTH_STENCILOP_DESC keep = {
+    .StencilFailOp = D3D12_STENCIL_OP_KEEP,
+    .StencilDepthFailOp = D3D12_STENCIL_OP_KEEP,
+    .StencilPassOp = D3D12_STENCIL_OP_KEEP,
+    .StencilFunc = D3D12_COMPARISON_FUNC_ALWAYS,
+  };
+  const D3D12_DEPTH_STENCIL_DESC nearest = {
+    .DepthEnable = TRUE,
+    .DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL,
+    .DepthFunc = D3D12_COMPARISON_FUNC_LESS,
+    .StencilEnable = FALSE,
+    .StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK,
+    .StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK,
+    .FrontFace = keep,
+    .BackFace = keep,
+  };
+  D3D12_DEPTH_STENCIL_DESC noDepth = nearest;
+  noDepth.DepthEnable = FALSE;
+  noDepth.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+  noDepth.DepthFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+
+  // The vertex is the table's record as it lies (ModelVertex): 28 bytes.
+  const std::array<D3D12_INPUT_ELEMENT_DESC, 3> layout = {{
+    {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, static_cast<UINT>(offsetof(ModelVertex, position)),
+     D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+    {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, static_cast<UINT>(offsetof(ModelVertex, normal)),
+     D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+    {"MATERIAL", 0, DXGI_FORMAT_R32_UINT, 0, static_cast<UINT>(offsetof(ModelVertex, material)), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+     0},
+  }};
+
+  const D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {
+    .pRootSignature = m_rootSignature.Get(),
+    .VS = {g_MeshVS, sizeof(g_MeshVS)},
+    .PS = {g_MeshPS, sizeof(g_MeshPS)},
+    .BlendState = {.AlphaToCoverageEnable = FALSE,
+                   .IndependentBlendEnable = FALSE,
+                   .RenderTarget = {opaque, opaque, opaque, opaque, opaque, opaque, opaque, opaque}},
+    .SampleMask = UINT_MAX,
+    .RasterizerState = solid,
+    .DepthStencilState = nearest,
+    .InputLayout = {layout.data(), static_cast<UINT>(layout.size())},
+    .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
+    .NumRenderTargets = 1,
+    .RTVFormats = {SwapChain::BACK_BUFFER_FORMAT},
+    .DSVFormat = DEPTH_FORMAT,
+    .SampleDesc = {m_multisample ? SAMPLE_COUNT : 1, 0},
+  };
+  if (FAILED(m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&m_pipeline))))
+  {
+    return false;
+  }
+  if (!m_multisample)
+  {
+    return true;
+  }
+
+  const D3D12_GRAPHICS_PIPELINE_STATE_DESC resolve = {
+    .pRootSignature = m_rootSignature.Get(),
+    .VS = {g_MeshResolveVS, sizeof(g_MeshResolveVS)},
+    .PS = {g_MeshResolvePS, sizeof(g_MeshResolvePS)},
+    .BlendState = {.AlphaToCoverageEnable = FALSE,
+                   .IndependentBlendEnable = FALSE,
+                   .RenderTarget = {over, over, over, over, over, over, over, over}},
+    .SampleMask = UINT_MAX,
+    .RasterizerState = flat,
+    .DepthStencilState = noDepth,
+    .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
+    .NumRenderTargets = 1,
+    .RTVFormats = {SwapChain::BACK_BUFFER_FORMAT},
+    .SampleDesc = {1, 0},
+  };
+  return SUCCEEDED(m_device->CreateGraphicsPipelineState(&resolve, IID_PPV_ARGS(&m_resolvePipeline)));
+}
+
+bool MeshPipeline::CreateGeometry(const ModelTable& _table) noexcept
+{
+  const std::uint64_t vertexBytes = _table.vertices.size() * sizeof(ModelVertex);
+  const std::uint64_t indexBytes = _table.indices.size() * sizeof(std::uint32_t);
+  if (vertexBytes == 0 || indexBytes == 0 || vertexBytes > UINT_MAX || indexBytes > UINT_MAX)
+  {
+    return false;
+  }
+
+  // One upload buffer holds both, the vertices first, until the first pass copies them to the GPU's own buffers.
+  const D3D12_HEAP_PROPERTIES uploadHeap = {.Type = D3D12_HEAP_TYPE_UPLOAD};
+  const D3D12_HEAP_PROPERTIES defaultHeap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
+  const D3D12_RESOURCE_DESC stagingDesc = BufferDesc(vertexBytes + indexBytes);
+  const D3D12_RESOURCE_DESC vertexDesc = BufferDesc(vertexBytes);
+  const D3D12_RESOURCE_DESC indexDesc = BufferDesc(indexBytes);
+  if (FAILED(m_device->CreateCommittedResource(&uploadHeap, D3D12_HEAP_FLAG_NONE, &stagingDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
+                                               IID_PPV_ARGS(&m_staging))) ||
+      FAILED(m_device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &vertexDesc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                               IID_PPV_ARGS(&m_vertices))) ||
+      FAILED(m_device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &indexDesc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                               IID_PPV_ARGS(&m_indices))))
+  {
+    return false;
+  }
+
+  const D3D12_RANGE nothingRead = {0, 0};
+  void* mapped = nullptr;
+  if (FAILED(m_staging->Map(0, &nothingRead, &mapped)))
+  {
+    return false;
+  }
+  std::memcpy(mapped, _table.vertices.data(), static_cast<std::size_t>(vertexBytes));
+  std::memcpy(static_cast<std::byte*>(mapped) + vertexBytes, _table.indices.data(), static_cast<std::size_t>(indexBytes));
+  m_staging->Unmap(0, nullptr);
+
+  m_vertexView.BufferLocation = m_vertices->GetGPUVirtualAddress();
+  m_vertexView.SizeInBytes = static_cast<UINT>(vertexBytes);
+  m_vertexView.StrideInBytes = static_cast<UINT>(sizeof(ModelVertex));
+  m_indexView.BufferLocation = m_indices->GetGPUVirtualAddress();
+  m_indexView.SizeInBytes = static_cast<UINT>(indexBytes);
+  m_indexView.Format = DXGI_FORMAT_R32_UINT;
+  m_geometryUploaded = false;
+  m_framesSinceUpload = 0;
+  return true;
+}
+
+bool MeshPipeline::CreateHeaps() noexcept
+{
+  m_depthHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE);
+  if (m_depthHeap == nullptr)
+  {
+    return false;
+  }
+  if (!m_multisample)
+  {
+    return true;
+  }
+  m_colorTargetHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE);
+  m_colorHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE);
+  return m_colorTargetHeap != nullptr && m_colorHeap != nullptr;
+}
+
+void MeshPipeline::CreateTimestamps(GraphicsDevice& _device) noexcept
+{
+  // As the swap chain's: a queue that cannot time itself still draws; the pass is only not measured.
+  if (FAILED(_device.Queue()->GetTimestampFrequency(&m_timestampFrequency)) || m_timestampFrequency == 0)
+  {
+    return;
+  }
+  D3D12_QUERY_HEAP_DESC heapDesc = {};
+  heapDesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+  heapDesc.Count = SwapChain::FRAME_COUNT * QUERIES_PER_FRAME;
+  if (FAILED(m_device->CreateQueryHeap(&heapDesc, IID_PPV_ARGS(&m_timestampHeap))))
+  {
+    m_timestampHeap.Reset();
+    return;
+  }
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_READBACK};
+  const D3D12_RESOURCE_DESC buffer = BufferDesc(sizeof(std::uint64_t) * SwapChain::FRAME_COUNT * QUERIES_PER_FRAME);
+  if (FAILED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &buffer, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                               IID_PPV_ARGS(&m_timestampReadback))))
+  {
+    m_timestampHeap.Reset();
+  }
+}
+
+bool MeshPipeline::EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept
+{
+  if (_widthPixels == 0 || _heightPixels == 0)
+  {
+    return false;
+  }
+  if (m_depth != nullptr && _widthPixels == m_widthPixels && _heightPixels == m_heightPixels)
+  {
+    return true;
+  }
+  // The frame's size changes only when the swap chain is resized, which waits for the GPU to finish every frame
+  // before it: nothing in flight still draws into the targets let go of here.
+  m_depth.Reset();
+  m_color.Reset();
+  m_widthPixels = 0;
+  m_heightPixels = 0;
+
+  const std::uint32_t samples = m_multisample ? SAMPLE_COUNT : 1;
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
+  const D3D12_RESOURCE_DESC depthDesc = TargetDesc(_widthPixels, _heightPixels, DEPTH_FORMAT, samples,
+                                                   D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL | D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE);
+  D3D12_CLEAR_VALUE depthClear = {};
+  depthClear.Format = DEPTH_FORMAT;
+  depthClear.DepthStencil.Depth = CLEAR_DEPTH;
+  if (FAILED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &depthDesc, D3D12_RESOURCE_STATE_DEPTH_WRITE, &depthClear,
+                                               IID_PPV_ARGS(&m_depth))))
+  {
+    return false;
+  }
+  m_device->CreateDepthStencilView(m_depth.Get(), nullptr, m_depthHeap->GetCPUDescriptorHandleForHeapStart());
+
+  if (m_multisample)
+  {
+    const D3D12_RESOURCE_DESC colorDesc =
+      TargetDesc(_widthPixels, _heightPixels, SwapChain::BACK_BUFFER_FORMAT, samples, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET);
+    D3D12_CLEAR_VALUE colorClear = {};
+    colorClear.Format = SwapChain::BACK_BUFFER_FORMAT;
+    std::memcpy(colorClear.Color, CLEAR_COLOR.data(), sizeof(colorClear.Color));
+    m_colorState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    if (FAILED(
+          m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &colorDesc, m_colorState, &colorClear, IID_PPV_ARGS(&m_color))))
+    {
+      m_depth.Reset();
+      return false;
+    }
+    m_device->CreateRenderTargetView(m_color.Get(), nullptr, m_colorTargetHeap->GetCPUDescriptorHandleForHeapStart());
+    D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
+    view.Format = SwapChain::BACK_BUFFER_FORMAT;
+    view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
+    view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    m_device->CreateShaderResourceView(m_color.Get(), &view, m_colorHeap->GetCPUDescriptorHandleForHeapStart());
+  }
+  m_widthPixels = _widthPixels;
+  m_heightPixels = _heightPixels;
+  return true;
+}
+
+void MeshPipeline::UploadGeometry(ID3D12GraphicsCommandList* _commandList) noexcept
+{
+  if (m_geometryUploaded || m_staging == nullptr)
+  {
+    return;
+  }
+  const GpuScope uploadEvent(_commandList, "Mesh Upload");
+  _commandList->CopyBufferRegion(m_vertices.Get(), 0, m_staging.Get(), 0, m_vertexView.SizeInBytes);
+  _commandList->CopyBufferRegion(m_indices.Get(), 0, m_staging.Get(), m_vertexView.SizeInBytes, m_indexView.SizeInBytes);
+  const std::array<D3D12_RESOURCE_BARRIER, 2> toDrawn = {
+    Transition(m_vertices.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER),
+    Transition(m_indices.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_INDEX_BUFFER),
+  };
+  _commandList->ResourceBarrier(static_cast<UINT>(toDrawn.size()), toDrawn.data());
+  m_geometryUploaded = true;
+  m_framesSinceUpload = 0;
+}
+
+} // namespace NeuronClient

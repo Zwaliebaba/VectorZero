@@ -26,4 +26,9 @@
       <Filter>Build</Filter>
     </None>
   </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="VectorZero.rc">
+      <Filter>Entry</Filter>
+    </ResourceCompile>
+  </ItemGroup>
 </Project>

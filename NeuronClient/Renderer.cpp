@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <span>
 
 namespace NeuronClient
 {
@@ -42,6 +43,7 @@ constexpr UINT BASIS_CONSTANT_COUNT = 12;
 }
 constexpr UINT QUAD_VERTICES = 4;
 constexpr std::uint64_t INSTANCE_ALIGNMENT = 256;
+constexpr std::uint64_t CONSTANT_BUFFER_ALIGNMENT = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
 
 [[nodiscard]] constexpr std::uint64_t AlignUp(std::uint64_t _value, std::uint64_t _alignment) noexcept
 {
@@ -113,6 +115,11 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
          CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas();
 }
 
+bool Renderer::CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample)
+{
+  return m_meshes.Create(_device, _table, _multisample);
+}
+
 bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSystem& _text)
 {
   const CpuScope cpuEvent("Renderer.Record");
@@ -125,6 +132,12 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   {
     const std::uint64_t pitch = AlignUp(upload.width, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
     bytes += UploadRing::Reserve(pitch * upload.height, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+  }
+  if (m_meshes.Ready())
+  {
+    // A mesh pass's scene is a constant buffer (ADR-072).
+    bytes += UploadRing::Reserve(sizeof(MeshScene), CONSTANT_BUFFER_ALIGNMENT) * _draw.MeshPasses().size();
+    m_meshes.BeginFrame(_frame.frameIndex);
   }
   if (!m_ring.BeginFrame(_frame.frameIndex, bytes))
   {
@@ -169,6 +182,37 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   std::size_t drawGroup = DRAW_GROUP_NAMES.size();
   for (const Batch& batch : _draw.Batches())
   {
+    if (batch.kind == BatchKind::Meshes)
+    {
+      // Solids, by a pipeline of their own with a depth buffer (ADR-072). Without it they are not drawn.
+      if (!m_meshes.Ready())
+      {
+        continue;
+      }
+      drawEvent.reset();
+      drawEvent.emplace(commandList, "Draw Meshes");
+      drawGroup = DRAW_GROUP_NAMES.size();
+      for (std::size_t index = batch.first; index < batch.first + batch.count; ++index)
+      {
+        const MeshPass& pass = _draw.MeshPasses()[index];
+        const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> scene = Upload(m_ring, &pass.scene, 1);
+        if (scene.has_value())
+        {
+          m_meshes.Record(_frame, *scene, std::span(_draw.Meshes()).subspan(pass.first, pass.count));
+        }
+      }
+      // The pass left the command list on its own root signature, heap, pipeline and topology. What the batches
+      // after it need is set again, as it was before the first of them.
+      const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.BasisAt(boundBasis));
+      commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+      commandList->SetDescriptorHeaps(1, heaps);
+      commandList->SetGraphicsRootDescriptorTable(ROOT_ATLAS, m_atlasHeap->GetGPUDescriptorHandleForHeapStart());
+      commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
+      commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
+      commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+      bound = nullptr;
+      continue;
+    }
     if (batch.basis != boundBasis)
     {
       const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.BasisAt(batch.basis));

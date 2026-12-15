@@ -65,7 +65,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 
 ## 4. Band C: before G0's build is cut
 
-None of these changes the save. The order is the producer's from the review, and C-01 leads because a week logged without it cannot be split afterwards. C-03 and C-05 change one function and go in one after the other.
+None of these changes the save. C-14 to C-20 are the base as a station in 3D, which the owner placed before the cut on 15 December (D299); C-12 and C-13 follow them. The order of the rest is the producer's from the review, and C-01 leads because a week logged without it cannot be split afterwards. C-03 and C-05 change one function and go in one after the other.
 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
@@ -80,7 +80,14 @@ None of these changes the save. The order is the producer's from the review, and
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12; D289 | screens | | done, on `claude/plan-c09` |
 | C-10 | The Lab lists only the items whose rule exists | P-02; D266; D287 | screens | | done, `claude/plan-c10` |
 | C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D288 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
-| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md` | the owner, hardware | | open |
+| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-20: the runs are made once, on the build with the station | open |
+| C-14 | The station's spike: a depth buffer, one lit pipeline for triangles, the baked table's layout, and a dark and a lit spire of plain sections. The owner runs it on x64 and on the tablet, and the ADR is written from the measured frame times | D299; `3DPlan.md` section 8 | the renderer | | built, on `claude/c14-station-lead` (ADR-072); the owner's device figures open |
+| C-15 | The Blender scripts and the baker: a section for each module and level, the collar, the trusses, four hulls. Renders for the owner's approval | D297 | tools, the baked table | C-14's layout | done, with C-14 (D302; `Tools/StationModels/`) |
+| C-16 | The station in the base screen behind the same layout, with callouts for the sites | D296 | screens | C-14, C-15 | open |
+| C-17 | The states seen on the station, and the Shield | D296; `3DPlan.md` section 3 | screens | C-16 | open |
+| C-18 | The four hulls at the Dock; a tap sends; leaving and arriving | D296 | screens | C-16 | open |
+| C-19 | The arrival and the switch, and the first hint after it. The run's first save stays byte for byte today's | D298 | screens | C-16 | open |
+| C-20 | The handoff from the map to the station, and the other bases | D296; ADR-050 | screens | C-16 | open |
 | C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
@@ -111,8 +118,8 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `UIImprovementReview.md:99` | screens | Q-16; after C-12 | open |
 | A-08 | What fought in a raid, told; a contact drawn on the Outpost | P-06, P-08 | the save | Q-17 | open |
 | A-09 | The phone's Operations as a sheet behind its bar; the ships panel folded when it says only "NONE" | F2-21; `UIImprovementReview.md:88` | screens | Q-18; C-03 | open |
-| A-10 | The pass on art direction, with mockups for the owner | D173 | screens | see section 8 | open |
-| A-11 | The log moves to `Design/DecisionLog.md` with a State and a Home for every row | P-18, step 4; D295 | documents | N-06 | the move done (D295); States and Homes open |
+| A-10 | The pass on art direction, with mockups for the owner | D173; D301 | screens | | closed by the owner (D301): the art direction is the design system of 9 December and the station |
+| A-11 | The log moves to `Design/DecisionLog.md` with a State and a Home for every row | P-18, step 4; D295 | documents | N-06 | the move done (D295); the State done as D300 has it, what stands in the files and the rest in `Log/Retired.md`; Homes open |
 | A-12 | The pages for governors and colonies, and for economy and supply | P-20 | documents | A-11 | open |
 | A-13 | A warning before a store fills; staffing shown where it binds; the hint folded into the first decision | `UIImprovementReview.md:97`, `:98`, `:100` | the core for the first; screens | Q-12 for the third | open |
 | A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
@@ -136,7 +143,6 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 
 | When | Question | What waits for it |
 |---|---|---|
-| Now, and new | D173 places the art pass "between G0 and B". D237 left no such place. Proposed: it is A-10, the first work after G1B | A-10 |
 | G0's debrief | Q-12, the hints; and whether the tutorial comes next (D174) | A-13 |
 | G1B's close | Q-13, the aim and its gate | S-01 to S-04, S-07 |
 | G1B's close | Q-14, the figures for D121 and for absence | S-05 |

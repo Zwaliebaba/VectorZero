@@ -63,6 +63,18 @@
     <ClInclude Include="MapLabel.h">
       <Filter>Interface</Filter>
     </ClInclude>
+    <ClInclude Include="MeshPipeline.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="MeshView.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="ModelTable.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="StationParts.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="Monitor.h">
       <Filter>Window</Filter>
     </ClInclude>
@@ -128,6 +140,15 @@
     <ClCompile Include="MapLabel.cpp">
       <Filter>Interface</Filter>
     </ClCompile>
+    <ClCompile Include="MeshPipeline.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="MeshView.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="ModelTable.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="Monitor.cpp">
       <Filter>Window</Filter>
     </ClCompile>
@@ -163,6 +184,18 @@
     <FxCompile Include="Shader\BackdropPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
+    <FxCompile Include="Shader\MeshPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshResolvePS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshResolveVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
     <FxCompile Include="Shader\PlanetPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
@@ -185,6 +218,9 @@
   <ItemGroup>
     <None Include="packages.config">
       <Filter>Build</Filter>
+    </None>
+    <None Include="Model\StationParts.bin">
+      <Filter>Rendering</Filter>
     </None>
   </ItemGroup>
 </Project>
