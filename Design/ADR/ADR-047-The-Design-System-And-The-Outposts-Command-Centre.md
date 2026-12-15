@@ -271,7 +271,9 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 - the ships at the arms nose out, and in line beyond by slot;
 - without a Dock, at Command beside the seat's ship;
 - a leaving ship's back-off and drive at its thrust;
-- the glide is a camera move with the orbiting sky (D307), the horizon kept, and the ships larger.
+- the glide is a camera move with the orbiting sky (D307) and the ships larger;
+- the horizon is kept because the orbit is about the spire's axis along Cradle's local vertical: the ray through the horizon's pixel dips by the horizon's depression from the camera at rest and gone round, which fails if the axis is ever tilted;
+- the light stays in the world, so as seen it turns with the orbit and the lit faces move.
 
 `BaseStationScreenTests`:
 - each ship's hull, the seat's at the lock, the trader's for its hour, and a tap at the Dock opens the ship's own send sheet at every size;

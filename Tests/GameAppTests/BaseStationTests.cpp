@@ -524,7 +524,25 @@ public:
     }
     Assert::AreEqual(gone.focalPixels, seen.focalPixels, L"The same focal length: a move, not a zoom");
     Assert::IsTrue(gone.basis.axisOffsetPixels == seen.basis.axisOffsetPixels);
-    Assert::AreEqual(rest.HorizonAt(1000.0f), dock.HorizonAt(1000.0f), 1e-3f, L"The limb, 200 km below, stays");
+    // The limb stays because the camera goes round the spire's axis, which stands along Cradle's local vertical: the ray
+    // through the horizon's pixel, from the camera at rest and gone round, dips below the plane square to the axis by the
+    // horizon's depression. Were the axis ever tilted from the vertical, this would fail.
+    for (const float x : {600.0f, 1000.0f, 1400.0f})
+    {
+      Assert::AreEqual(rest.HorizonAt(x), dock.HorizonAt(x), 1e-3f, L"The limb, 200 km below, stays");
+      for (const GameApp::StationCamera* camera : {&rest, &dock})
+      {
+        const std::array<float, 3> ray = camera->RayAt({x, camera->HorizonAt(x)});
+        Assert::AreEqual(-std::sin(GameApp::HorizonDepressionRadians()), static_cast<double>(ray[1]), 1e-4, L"On the horizon");
+      }
+    }
+    // The light stays in the world, so as seen it turns with the orbit, and the lit faces move as the camera goes round.
+    const std::array<float, 3> light = {-0.5f, 0.6f, 0.62f};
+    const std::array<float, 4> world = rest.WorldToward(light);
+    const std::array<float, 3> seenThere = dock.SeenToward(world);
+    const double turned = std::atan2(static_cast<double>(seenThere[0]), static_cast<double>(seenThere[2])) -
+                          std::atan2(static_cast<double>(rest.SeenToward(world)[0]), static_cast<double>(rest.SeenToward(world)[2]));
+    Assert::IsTrue(std::abs(turned) > 0.3, L"Seen from the Dock, the light has turned with the camera");
 
     const NeuronClient::Point middle = rest.ScreenAt({0.0f, 0.5f * plan.heightMeters, 0.0f});
     const NeuronClient::Point shotMiddle = dock.ScreenAt(shot.target);
