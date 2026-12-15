@@ -497,6 +497,11 @@ public:
             {
               out << ",\"a\":[" << basis.axisOffsetPixels[0] << "," << basis.axisOffsetPixels[1] << "]";
             }
+            // A near surface's eye, its distance from the body's centre in radii (C-19).
+            if (basis.bodyDistanceRadii != 0.0f)
+            {
+              out << ",\"d\":" << basis.bodyDistanceRadii;
+            }
           }
           out << "}";
         }

@@ -2,6 +2,7 @@
 
 #include "Arrival.h"
 #include "ArrivalScreen.h"
+#include "BaseArt.h"
 #include "BaseFixture.h"
 #include "BaseStation.h"
 #include "DrawList.h"
@@ -520,6 +521,87 @@ public:
     // Let go, it eases back to the ship's own view.
     static_cast<void>(looked.RunTo(looked.now + GameApp::STATION_HOLD_MILLISECONDS + GameApp::STATION_EASE_MILLISECONDS + 100));
     Assert::AreEqual(0.0, looked.screen.LookYawRadians(), 1e-9);
+  }
+};
+
+// The light on the ice and off it (C-19 review; ADR-041, ADR-072): the ground lit from its own normal, and the fill
+// the ice gives the station.
+TEST_CLASS(IceLightTests)
+{
+public:
+  /// The star's angle above the ground's own level where the ray of the middle column, _depressionDegrees below the level,
+  /// meets Cradle, looking along _yawRadians; nothing past the horizon.
+  [[nodiscard]] static std::optional<double> SunOverGround(double _yawRadians, double _depressionDegrees)
+  {
+    constexpr double PITCH = 12.0 * 3.141592653589793 / 180.0;
+    const GameApp::ArrivalView view{{0.0, 0.0, 0.0}, _yawRadians, PITCH, 36.0 * 3.141592653589793 / 180.0};
+    const NeuronClient::Rect frame = {0.0f, 0.0f, 1'000.0f, 1'000.0f};
+    const GameApp::ArrivalCamera camera(view, frame);
+    const GameApp::LitNearBody ice = {camera.NearBody(), camera.Seen(GameApp::ArrivalSunToward(0.0)), {1'000.0f, 1'000.0f}};
+    const double below = _depressionDegrees * 3.141592653589793 / 180.0 - PITCH;
+    const NeuronClient::Point pixel = {500.0f, 500.0f + camera.FocalPixels() * static_cast<float>(std::tan(below))};
+    const std::optional<float> facing = GameApp::NearBodyFacing(ice, pixel);
+    return facing.has_value() ? std::optional<double>{std::asin(*facing) * 180.0 / 3.141592653589793} : std::nullopt;
+  }
+
+  TEST_METHOD(TurnedFromTheStarTheIceDimsToASharpTerminatorAndANightBandAtTheHorizon)
+  {
+    // With the star 20 degrees up, looking straight away from it: the ice at the foot of the arrival's frame, 30 degrees
+    // down, sees it some 4.4 degrees up, 40 degrees down some 11; the terminator lies 27.6 degrees down, and from there to
+    // the horizon at 26.5 is night.
+    const std::array<float, 3> sun = GameApp::ArrivalSunToward(0.0);
+    const double away = std::atan2(sun[0], sun[2]); // the yaw whose forward is the star's bearing turned half round
+    Assert::AreEqual(4.4, SunOverGround(away, 30.0).value_or(-90.0), 0.2);
+    Assert::AreEqual(10.9, SunOverGround(away, 40.0).value_or(-90.0), 0.2);
+    Assert::IsTrue(SunOverGround(away, 27.8).value_or(-90.0) > 0.0, L"Day just below the terminator");
+    Assert::IsTrue(SunOverGround(away, 27.4).value_or(90.0) < 0.0, L"Night just above it");
+    Assert::IsTrue(SunOverGround(away, 26.0) == std::nullopt, L"Past the horizon, 26.5 degrees down");
+    // A ray of the frame that meets lit ice looking toward the star meets the night when the camera turns from it.
+    const double toward = away + 3.141592653589793;
+    Assert::IsTrue(SunOverGround(toward, 27.0).value_or(-90.0) > 25.0, L"Lit, looking sunward");
+    Assert::IsTrue(SunOverGround(away, 27.0).value_or(90.0) < 0.0, L"Night, turned away");
+  }
+
+  TEST_METHOD(TheIceFillsTheStationWithTheStarsLightOffTheIce)
+  {
+    // A face looking straight down sees the ice fill (R / (R + h))^2 of its hemisphere, lit at the star's height over it;
+    // the light is the star's off the ice's colour, warm and never blue; a wall takes 0.274 of it and a roof nothing.
+    const std::array<float, 3> sun = GameApp::ArrivalSunToward(0.0);
+    const GameApp::StationFill fill = GameApp::StationIceFill({sun[0], sun[1], sun[2], 0.0f});
+    const double share = (1'700.0 / 1'900.0) * (1'700.0 / 1'900.0);
+    for (std::size_t channel = 0; channel < 3; ++channel)
+    {
+      Assert::AreEqual(static_cast<double>(GameApp::STATION_STAR_COLOR[channel] * GameApp::ICE_MEAN_COLOR[channel]) * sun[1] * share,
+                       static_cast<double>(fill.color[channel]), 1e-5);
+    }
+    Assert::IsTrue(fill.color[0] > fill.color[2], L"Warm white off the ice");
+    Assert::AreEqual(-1.0f, fill.toward[1]);
+    const auto onFace = [&](float _down)
+    {
+      const float linear = fill.toward[3];
+      const float square = fill.color[3];
+      return std::clamp(1.0f - linear - square + linear * _down + square * _down * _down, 0.0f, 1.0f);
+    };
+    Assert::AreEqual(1.0f, onFace(1.0f), 1e-6f, L"A face looking straight down");
+    Assert::AreEqual(0.274f, onFace(0.0f), 0.002f, L"A wall: the integral's 0.282, to the fit's 0.015");
+    Assert::AreEqual(0.0f, onFace(-1.0f), L"A roof");
+    // Nothing from ice in the night.
+    const GameApp::StationFill night = GameApp::StationIceFill({0.0f, -0.2f, -0.98f, 0.0f});
+    Assert::AreEqual(0.0f, night.color[0] + night.color[1] + night.color[2]);
+  }
+
+  TEST_METHOD(TheBaseScreensStarHasTheMapsBearingAndTheOrbitsHeight)
+  {
+    // D189: the map gives the star's bearing; the orbit, at the arrival's moment, its height over the level.
+    const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot());
+    const GameApp::StationCamera camera(plan, {100.0f, 100.0f, 700.0f, 900.0f}, {0.0f, 0.0f, 800.0f, 1'000.0f});
+    const std::array<float, 3> seen = GameApp::StationStarSeen(camera, {-1.0f, 0.0f, 0.0f});
+    const std::array<float, 4> world = camera.WorldToward(seen);
+    Assert::AreEqual(GameApp::STATION_STAR_ELEVATION_DEGREES, std::asin(world[1]) * 180.0 / 3.141592653589793, 1e-3);
+    const std::array<float, 4> bearing = camera.WorldToward({-1.0f, 0.0f, 0.0f});
+    const double across = std::hypot(bearing[0], bearing[2]);
+    Assert::AreEqual(1.0, (world[0] * bearing[0] + world[2] * bearing[2]) / (std::hypot(world[0], world[2]) * across), 1e-5,
+                     L"The map's bearing kept");
   }
 };
 

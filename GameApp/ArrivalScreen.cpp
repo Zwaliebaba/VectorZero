@@ -182,20 +182,17 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const std::optional<Point> hollinCenter = camera.SkyAt(hollinToward);
   const float hollinRadius = camera.FocalPixels() * static_cast<float>(std::tan(HollinAngularRadiusRadians()));
 
-  // The sky (D307), dimmed by what of the view is lit (D193): the limb's day side and Hollin's. A dark station adds
-  // nothing; once its light is up its sections count.
+  // The sky (D307), dimmed by what of the view is lit (D193): the ice's day side, not its night, and Hollin's. A dark
+  // station adds nothing.
+  const LitNearBody ice = {camera.NearBody(), seenSun, NeuronClient::Size{_ui.Bounds().Width(), _ui.Bounds().Height()}};
   {
     std::vector<LitDisc> discs;
-    if (limbCenter.has_value())
-    {
-      discs.push_back({*limbCenter, limbRadius, seenSun, 1.0f});
-    }
     if (hollinCenter.has_value())
     {
       discs.push_back({*hollinCenter, hollinRadius, seenSun, HOLLIN_SHADE});
     }
     StationSky sky = camera.Sky();
-    sky.brightness = SkyBrightness(LitShare(_area, discs, {}));
+    sky.brightness = SkyBrightness(LitShare(_area, discs, {}, &ice));
     DrawStationSky(_ui, _area, sky);
   }
   if (hollinCenter.has_value())
@@ -211,8 +208,9 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     {
       _ui.Draw().FillGlow(*limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f));
     }
-    _ui.Draw().FillSurface(*limbCenter, limbRadius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, seenSun[0], seenSun[1],
-                           seenSun[2]);
+    // The ice below, each pixel lit from the ground's own normal (ADR-041): turned from the star it dims to a sharp
+    // terminator and a black band of night at the horizon, which still hides the stars.
+    _ui.Draw().FillSurfaceNear(_area, ice.view, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, seenSun[0], seenSun[1], seenSun[2]);
   }
 
   // The station and the ship (ADR-072). While the station is dark its only light is reflected sunlight: the star's, at the
@@ -227,8 +225,9 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     scene.clip = camera.Clip();
     scene.starToward = {sun[0], sun[1], sun[2], 0.0f};
     scene.starColor = STATION_STAR_COLOR;
-    scene.fillToward = {0.0f, -1.0f, 0.0f, 0.0f};
-    scene.fillColor = STATION_FILL_COLOR;
+    const StationFill fill = StationIceFill(scene.starToward);
+    scene.fillToward = fill.toward;
+    scene.fillColor = fill.color;
     scene.ambient = {STATION_AMBIENT[0] * climbed, STATION_AMBIENT[1] * climbed, STATION_AMBIENT[2] * climbed, 0.0f};
     scene.materials = StationMaterials(theme);
     std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_table, plan, turn);

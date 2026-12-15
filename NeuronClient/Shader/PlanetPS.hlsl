@@ -6,6 +6,9 @@
 // with the body's air, if it has any. It shares the shapes
 // pipeline's vertex shader and instance record (ShapeVS.hlsl): the quad, the light's parts, and
 //   radius = palette * 4096 + seed, kind 13 with the light in front of the body, 14 behind it.
+// Kinds 19 and 20 are a body seen from close above it (C-19): the quad is the area to cover, the basis's right and up
+// are a pixel long, its toward's fourth part is the eye's distance from the body's centre in radii, and each pixel's
+// ray is followed down to the sphere, whose ground there is lit from its own normal.
 
 struct ShapeVertex
 {
@@ -167,8 +170,54 @@ float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _
   return surface;
 }
 
+// A body seen from close above it (kinds 19 and 20): the eye at the origin, the body's centre g_toward.w radii straight
+// down the frame's -y. Each pixel's ray meets the sphere or passes over its horizon; the ground it meets is laid out by
+// its normal in that frame and lit by Lambert's law. The body has no air (D194): the terminator is sharp, nothing glows
+// at the limb, and the night side is black, lit by nothing brighter than a full Hollin, some 1/1300 of the star.
+float4 NearSurface(ShapeVertex _vertex, float _kind)
+{
+  const float eyeDistance = g_toward.w;
+  const float2 axis = g_viewportPixels * 0.5 + float2(g_right.w, g_up.w);
+  const float2 pixel = _vertex.position.xy - axis;
+  const float3 ray = normalize(pixel.x * g_right.xyz - pixel.y * g_up.xyz - g_toward.xyz);
+  const float focal = 1.0 / max(length(g_right.xyz), 1e-6);
+  // A pixel's coverage by the angle between its ray and the horizon's, so the limb is smoothed over one pixel.
+  const float fromNadir = acos(clamp(-ray.y, -1.0, 1.0));
+  const float coverage = saturate(0.5 + (asin(1.0 / eyeDistance) - fromNadir) * focal);
+  if (coverage <= 0.0)
+  {
+    discard;
+  }
+  // Where the ray meets the sphere, the nearer of the two: t^2 + 2 t D ray.y + D^2 - 1 = 0.
+  const float b = eyeDistance * ray.y;
+  const float t = -b - sqrt(max(b * b - eyeDistance * eyeDistance + 1.0, 0.0));
+  const float3 normal = normalize(float3(ray.x * t, ray.y * t + eyeDistance, ray.z * t));
+
+  const float right = _vertex.parameters.y;
+  const float up = _vertex.parameters.w;
+  const float toward = sqrt(saturate(1.0 - right * right - up * up)) * (_kind < 19.5 ? 1.0 : -1.0);
+  const float3 light = normalize(right * normalize(g_right.xyz) + up * normalize(g_up.xyz) + toward * g_toward.xyz);
+
+  const float packed = floor(_vertex.parameters.x + 0.5);
+  const float palette = floor(packed / SEED_SPAN);
+  const float seed = packed - palette * SEED_SPAN;
+  const float3 seedOffset = frac(float3(seed * 0.1731, seed * 0.3713, seed * 0.5119)) * 97.0;
+  float haze;
+  float3 hazeColor;
+  float3 air;
+  float rimStrength;
+  const float3 ground = Surface(normal, saturate(-dot(ray, normal)), palette, seedOffset, haze, hazeColor, air, rimStrength);
+  const float3 lit = lerp(ground, hazeColor, haze) * saturate(dot(normal, light));
+  return float4(_vertex.color.rgb * saturate(lit), _vertex.color.a) * coverage;
+}
+
 float4 main(ShapeVertex _vertex) : SV_Target
 {
+  const float shapeKind = floor(_vertex.parameters.z + 0.5);
+  if (shapeKind > 18.5)
+  {
+    return NearSurface(_vertex, shapeKind);
+  }
   const float2 low = min(_vertex.ends.xy, _vertex.ends.zw);
   const float2 high = max(_vertex.ends.xy, _vertex.ends.zw);
   const float2 center = (low + high) * 0.5;

@@ -162,6 +162,8 @@ public:
   [[nodiscard]] std::array<float, 3> Seen(const std::array<float, 3>& _world) const noexcept;
   /// The sky laid on this camera (D307), at full brightness: the caller dims it.
   [[nodiscard]] StationSky Sky() const noexcept;
+  /// Cradle below as this camera sees it from the orbit, for its ground lit from its own normal (ADR-041).
+  [[nodiscard]] NeuronClient::NearBodyView NearBody() const noexcept;
   /// How many pixels of the screen a radian is at the middle of the view.
   [[nodiscard]] float FocalPixels() const noexcept
   {

@@ -219,6 +219,30 @@ public:
     Assert::IsTrue(draw.BasisAt(0) == NeuronClient::ViewBasis{} && draw.BasisAt(1) == turned);
   }
 
+  TEST_METHOD(ANearSurfaceCarriesItsCameraOnABasisOfItsOwn)
+  {
+    // C-19 (ADR-041): the ground seen from close is drawn over its area by the planets pipeline, on a basis whose right
+    // and up are a pixel long and which carries the eye's distance, and what follows is laid on the basis before it.
+    NeuronClient::DrawList draw;
+    NeuronClient::NearBodyView view;
+    view.focalPixels = 500.0f;
+    view.distanceRadii = 1.12f;
+    view.axisOffsetPixels = {0.0f, 40.0f};
+    draw.FillSurfaceNear({0, 0, 800, 600}, view, NeuronClient::SurfacePalette::IceShell, 3354u, {1, 1, 1, 1}, -0.5f, 0.3f, -0.8f);
+    Assert::AreEqual(std::size_t{1}, draw.Shapes().size());
+    const NeuronClient::ShapeInstance& shape = draw.Shapes().front();
+    Assert::IsTrue(shape.kind == NeuronClient::ShapeKind::SurfaceNearBehind, L"Its light beyond the view");
+    Assert::AreEqual(800.0f, shape.x1);
+    const NeuronClient::ViewBasis basis = draw.BasisAt(draw.Batches().front().basis);
+    Assert::AreEqual(1.0f / 500.0f, basis.right[0], 1e-9f);
+    Assert::AreEqual(1.0f / 500.0f, basis.up[1], 1e-9f);
+    Assert::AreEqual(1.0f, basis.toward[2]);
+    Assert::AreEqual(1.12f, basis.bodyDistanceRadii);
+    Assert::AreEqual(40.0f, basis.axisOffsetPixels[1]);
+    draw.FillRect({0, 0, 10, 10}, {1, 1, 1, 1});
+    Assert::AreEqual(std::size_t{0}, draw.Batches().back().basis, L"The basis before it is back");
+  }
+
   TEST_METHOD(ColorsArePremultipliedAndInvisibleThingsAreDropped)
   {
     NeuronClient::DrawList draw;

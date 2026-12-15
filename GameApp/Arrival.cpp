@@ -338,6 +338,20 @@ StationSky ArrivalCamera::Sky() const noexcept
   return sky;
 }
 
+NeuronClient::NearBodyView ArrivalCamera::NearBody() const noexcept
+{
+  const StationSky sky = Sky();
+  NeuronClient::NearBodyView view;
+  view.right = sky.basis.right;
+  view.up = sky.basis.up;
+  view.toward = sky.basis.toward;
+  view.axisOffsetPixels = sky.basis.axisOffsetPixels;
+  view.focalPixels = sky.focalPixels;
+  view.distanceRadii =
+    static_cast<float>((STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS + m_eye[1]) / STATION_BODY_RADIUS_METERS);
+  return view;
+}
+
 std::optional<float> ArrivalCamera::HorizonAt(float _x, double _radiusMeters, double _belowMeters) const noexcept
 {
   // A pixel's ray is d = forward + a right + b up, a and b at unit distance. It touches the sphere where its angle to the

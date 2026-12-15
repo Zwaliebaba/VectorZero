@@ -1572,7 +1572,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
-  const std::array<float, 3> light = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
+  const std::array<float, 3> bearing = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
   const StationPlan plan = PlanStation(_base);
 
   // The callouts, from the top of the station down, and to one side and the other in turn (Design/3DPlan.md section
@@ -1779,6 +1779,8 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     std::max(region.left + leftColumns + 1.0f, region.right - (oneSide ? gap : columnWidth(false, columns[1], labels))),
     std::max(region.top + mark + 1.0f, limbTop - spacing)};
   const StationCamera camera(plan, spireBox, _ui.Bounds());
+  // The star where it truly stands over the station: the map's bearing, and the orbit's height (D189, D193).
+  const std::array<float, 3> light = StationStarSeen(camera, bearing);
   m_layout.station = camera.Bounds();
   const float axisX = camera.ScreenAt({0.0f, 0.0f, 0.0f}).x;
   const Point bodyCenter = _area.Center();
@@ -1796,11 +1798,12 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const Point limbCenter = {axisX, horizonTop + limbRadius};
   m_layout.body = {limbCenter.x - limbRadius, limbCenter.y - limbRadius, limbCenter.x + limbRadius, limbCenter.y + limbRadius};
 
-  // The system map's sky, laid on the station's camera (D307), dimmed by what of the view is lit: the limb's day side,
+  // The system map's sky, laid on the station's camera (D307), dimmed by what of the view is lit: the ice's day side,
   // Hollin's at the brightness it is drawn, and the station's sections (D193). A drag turns the station and not the
   // camera, so the sky stays put with Hollin, the limb and the light.
+  const LitNearBody ice = {camera.NearBody(), light, NeuronClient::Size{_ui.Bounds().Width(), _ui.Bounds().Height()}};
   {
-    std::vector<LitDisc> discs = {{limbCenter, limbRadius, light, 1.0f}};
+    std::vector<LitDisc> discs;
     if (!m_offersSystem)
     {
       discs.push_back({hollinCenter, bodyRadius * 1.6f, light, HOLLIN_SHADE});
@@ -1813,7 +1816,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
       sections.push_back({std::min(foot.x, head.x), std::min(foot.y, head.y), std::max(foot.x, head.x), std::max(foot.y, head.y)});
     }
     m_sky = camera.Sky(0.0);
-    m_sky.brightness = SkyBrightness(LitShare(_sky, discs, sections));
+    m_sky.brightness = SkyBrightness(LitShare(_sky, discs, sections, &ice));
     DrawStationSky(_ui, _sky, m_sky);
   }
 
@@ -1829,7 +1832,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   {
     _ui.Draw().FillGlow(limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f));
   }
-  _ui.Draw().FillSurface(limbCenter, limbRadius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, light[0], light[1], light[2]);
+  // The ice below, each pixel lit from the ground's own normal (ADR-041): bright toward the star, through a sharp
+  // terminator to the black of the night side where the view turns from it.
+  _ui.Draw().FillSurfaceNear(_sky, ice.view, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, light[0], light[1], light[2]);
 
   // The station over it, from the baked table (ADR-072): lit by the same star, a little light given back from the body
   // below, and as much everywhere as the planets' night side keeps (ADR-041).
@@ -1837,8 +1842,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   scene.clip = camera.Clip();
   scene.starToward = camera.WorldToward(light);
   scene.starColor = STATION_STAR_COLOR;
-  scene.fillToward = camera.WorldToward({0.0f, -0.98f, 0.20f});
-  scene.fillColor = STATION_FILL_COLOR;
+  const StationFill fill = StationIceFill(scene.starToward);
+  scene.fillToward = fill.toward;
+  scene.fillColor = fill.color;
   scene.ambient = STATION_AMBIENT;
   scene.materials = StationMaterials(theme);
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();

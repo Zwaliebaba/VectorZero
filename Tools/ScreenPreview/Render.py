@@ -103,24 +103,9 @@ def Fractal(_point):
   return total / 0.96875
 
 
-@functools.lru_cache(maxsize=64)
-def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0, 0, 1, 0, 0, 0, 1), _window=None):
-  # The same procedural surface as PlanetPS.hlsl (D181, ADR-041); not a GPU capture. With _window, (left, top, width,
-  # height) in the disc's own square, only that part: a body's limb far larger than the screen (C-16).
-  size = max(1, int(math.ceil(_diameter)))
-  left, top, across, down = _window if _window is not None else (0, 0, size, size)
-  y, x = np.mgrid[top:top + down, left:left + across].astype(float)
-  radius = _diameter / 2
-  x = (x + 0.5 - radius) / radius
-  y = -(y + 0.5 - radius) / radius
-  across = x * x + y * y
-  z = np.sqrt(np.clip(1 - across, 0, 1))
-  view = np.stack([x, y, z], axis=-1)
-  # The surface is laid on the body's frame by the view basis (ADR-045); light and limb stay the view's.
-  basis = np.array(_basis, dtype=float).reshape(3, 3)
-  n = x[..., None] * basis[0] + y[..., None] * basis[1] + z[..., None] * basis[2]
-  toward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 13 else -1)
-  light = np.array([_right, _up, toward])
+def SurfacePattern(n, z, _packed):
+  # PlanetPS.hlsl's Surface: the ground under the normals n, in the body's frame, unlit; z is the cosine between each
+  # line of sight and its normal. It returns the ground with its haze laid over, the air and how strongly the limb glows.
   palette = _packed // 4096
   seed = _packed - palette * 4096
   offset = (np.array([seed * 0.1731, seed * 0.3713, seed * 0.5119]) % 1.0) * 97.0
@@ -191,7 +176,64 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
     surface = surface * (0.30 + 0.70 * np.clip(z, 0, 1) ** 0.45)[..., None]
     air = [0.85, 0.76, 0.60]
     rimStrength = 0.25
-  surface = mix(surface, hazeColor, haze)
+  mix = lambda _a, _b, _t: np.array(_a) + (np.array(_b) - np.array(_a)) * np.asarray(_t)[..., None]
+  return mix(surface, hazeColor, haze), air, rimStrength
+
+
+
+def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _distance, _packed, _right, _up, _kind, _rgba):
+  # PlanetPS.hlsl's near surface (C-19, ADR-041): each pixel's ray followed down to the sphere under the eye, the ground
+  # there laid out and lit by Lambert's law from its own normal, a sharp terminator and a black night. Not a GPU capture.
+  y, x = np.mgrid[_top:_top + _height, _left:_left + _width].astype(float) + 0.5
+  basis = np.array(_basis, dtype=float).reshape(3, 3)
+  across, up, toward = basis[0], basis[1], basis[2]
+  px = x - (_viewport[0] * 0.5 + _axis[0])
+  py = y - (_viewport[1] * 0.5 + _axis[1])
+  ray = px[..., None] * across - py[..., None] * up - toward
+  ray = ray / np.linalg.norm(ray, axis=-1)[..., None]
+  focal = 1.0 / max(np.linalg.norm(across), 1e-9)
+  fromNadir = np.arccos(np.clip(-ray[..., 1], -1, 1))
+  coverage = np.clip(0.5 + (math.asin(1.0 / _distance) - fromNadir) * focal, 0, 1)
+  pixels = np.zeros((_height, _width, 4), dtype=np.uint8)
+  hit = coverage > 0
+  if not hit.any():
+    return Image.fromarray(pixels)
+  r = ray[hit]
+  b = _distance * r[:, 1]
+  t = -b - np.sqrt(np.maximum(b * b - _distance * _distance + 1.0, 0))
+  normal = r * t[:, None] + np.array([0.0, _distance, 0.0])
+  normal = normal / np.linalg.norm(normal, axis=-1)[:, None]
+  lightToward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 19 else -1)
+  light = _right * across / np.linalg.norm(across) + _up * up / np.linalg.norm(up) + lightToward * toward
+  light = light / np.linalg.norm(light)
+  mu = np.clip(-np.sum(r * normal, axis=-1), 0, 1)
+  surface, _, _ = SurfacePattern(normal, mu, _packed)
+  lit = surface * np.clip(normal @ light, 0, 1)[:, None]
+  base = np.array(Color(_rgba)[:3]) / 255
+  pixels[hit, :3] = np.clip(np.clip(lit, 0, 1) * base * 255, 0, 255).astype(np.uint8)
+  pixels[hit, 3] = np.clip(coverage[hit] * _rgba[3] * 255, 0, 255).astype(np.uint8)
+  return Image.fromarray(pixels)
+
+
+@functools.lru_cache(maxsize=64)
+def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0, 0, 1, 0, 0, 0, 1), _window=None):
+  # The same procedural surface as PlanetPS.hlsl (D181, ADR-041); not a GPU capture. With _window, (left, top, width,
+  # height) in the disc's own square, only that part: a body's limb far larger than the screen (C-16).
+  size = max(1, int(math.ceil(_diameter)))
+  left, top, across, down = _window if _window is not None else (0, 0, size, size)
+  y, x = np.mgrid[top:top + down, left:left + across].astype(float)
+  radius = _diameter / 2
+  x = (x + 0.5 - radius) / radius
+  y = -(y + 0.5 - radius) / radius
+  across = x * x + y * y
+  z = np.sqrt(np.clip(1 - across, 0, 1))
+  view = np.stack([x, y, z], axis=-1)
+  # The surface is laid on the body's frame by the view basis (ADR-045); light and limb stay the view's.
+  basis = np.array(_basis, dtype=float).reshape(3, 3)
+  n = x[..., None] * basis[0] + y[..., None] * basis[1] + z[..., None] * basis[2]
+  toward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 13 else -1)
+  light = np.array([_right, _up, toward])
+  surface, air, rimStrength = SurfacePattern(n, z, _packed)
   facing = np.sum(view * light, axis=-1)
   daylight = Smooth(-0.18, 0.45, facing)
   night = np.array([0.62, 0.70, 0.85]) * (0.10 * (1 - daylight))[..., None]  # NIGHT_FILL, as PlanetPS.hlsl (ADR-047)
@@ -647,6 +689,9 @@ def DrawMeshes(_image, _pass):
   fill = np.array(_pass['fill'][:3])
   starColor = np.array(_pass['starColor'][:3])
   fillColor = np.array(_pass['fillColor'][:3])
+  # The ground's fill, as MeshPS.hlsl's: 1 - b - k + b c + k c^2 of a face looking straight down's (ADR-072).
+  fillLinear = _pass['fill'][3]
+  fillSquare = _pass['fillColor'][3]
   ambient = np.array(_pass['ambient'][:3])
   palette = np.array([m[:3] for m in _pass['materials']], dtype=float)
   lampColor = palette[3]
@@ -712,7 +757,9 @@ def DrawMeshes(_image, _pass):
           continue
         n = n / np.maximum(np.linalg.norm(n, axis=-1), 1e-9)[..., None]
         m = int(min(material[t], 5))
-        light = ambient + starColor * np.clip(n @ star, 0, 1)[..., None] + fillColor * np.clip(n @ fill, 0, 1)[..., None]
+        down = n @ fill
+        fillShare = np.clip(1 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down, 0, 1)
+        light = ambient + starColor * np.clip(n @ star, 0, 1)[..., None] + fillColor * fillShare[..., None]
         color = palette[m] * (light + lampColor * (LAMP_SPILL_SHARE * lamp))
         if m == 3:
           color = color + (lampColor - color) * lamp
@@ -778,6 +825,11 @@ def Draw(dump, _withText=True, _until=None):
         sky = BackdropImage(right - left, bottom - top, left, top, (width, height), max(values[4], 1.0), values[5], basis, item['c'],
                             item.get('a', (0, 0)))
         image.paste(Image.fromarray(sky, 'RGBA'), (left, top))
+        continue
+      if values[6] in (19, 20):  # a body seen from close above it, from its view basis (C-19)
+        near = NearSurfaceImage(right - left, bottom - top, left, top, (width, height), item['v'], item.get('a', (0, 0)), item['d'],
+                                int(round(values[4])), values[5], values[7], int(values[6]), item['c'])
+        image.alpha_composite(near, (left, top))
         continue
       if values[6] == 16:  # a corona, added to what is under it by the additive pipeline
         x0, y0, x1, y1, disc = values[:5]
