@@ -74,8 +74,11 @@ struct BaseLayout
   std::vector<NeuronClient::Rect> siteMarks;           // by site
   std::vector<NeuronClient::Rect> siteLabels;          // by site
   NeuronClient::Rect walls;                            // the walls' badge on the rim (D131), or their callout beside the station
+  NeuronClient::Point wallsTarget;                     // where the Shield's hairline ends: a built Shield's coil rim (D313)
   std::optional<NeuronClient::Rect> title;             // inside the system screen: the name and its stats (D179)
   std::optional<NeuronClient::Rect> queueConstruction; // inside the system screen: "+ Queue construction" (D180)
+  std::optional<NeuronClient::Rect> queueResearch;     // inside the system screen: "+ Queue research", to the Lab's sheet (D313)
+  std::optional<NeuronClient::Rect> lightNote;         // the title's "Light to" row, which opens its note when tapped (D313)
   std::optional<NeuronClient::Rect> plan;              // a governed colony's plan, in its place (SB.9)
   std::optional<NeuronClient::Rect> supplyRule;        // home's supply rule, under its ships (SB.4)
 };
@@ -327,6 +330,8 @@ private:
   void DrawWallsQueue(NeuronClient::Ui& _ui, const BaseSnapshot& _base, NeuronClient::Point _at, float _mark);
   /// What the walls' label says.
   [[nodiscard]] std::wstring WallsName(const BaseSnapshot& _base) const;
+  /// The Shield's callout: its name, and under it the time left or "queued" while its job is in the queue (D313).
+  [[nodiscard]] SiteWords WallsWords(const NeuronClient::Ui& _ui, const BaseSnapshot& _base) const;
   /// A drag across the station turns it (Design/3DPlan.md section 3): one that starts on _region and not on a panel.
   void ReadStationDrag(const NeuronClient::Ui& _ui, const NeuronClient::Rect& _region);
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);

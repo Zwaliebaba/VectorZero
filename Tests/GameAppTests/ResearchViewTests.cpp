@@ -306,7 +306,7 @@ public:
       Assert::IsTrue(harness.Shows(item), std::wstring(item).c_str());
     }
     Assert::IsFalse(harness.Shows(L"Low-thrust drive"), L"An item with no rule is not listed");
-    Assert::IsTrue(harness.ShowsStarting(L"3 materials, 2 propellant · " + GameApp::DurationText(SimDuration::Hours(12)) + L" · done "));
+    Assert::IsTrue(harness.ShowsStarting(L"3 materials, 2 propellant · " + GameApp::DurationText(SimDuration::Hours(12)) + L" · ends "));
     Assert::AreEqual(std::size_t{3}, harness.Count(L"Research") - 1, L"A Research button for each branch, and the tab");
     Assert::IsTrue(harness.Interface().PrimaryCount() <= 1, L"A row's Research is not the screen's one Primary (Interface.md 3.3)");
 
@@ -372,8 +372,10 @@ public:
     Assert::IsTrue(rows[1].research && !rows[1].underWay && rows[1].progress == 0.0f);
 
     static_cast<void>(harness.Frame());
-    Assert::IsTrue(harness.Shows(L"Settler ship") && harness.Shows(L"Lab 1 of 2 · in progress"));
-    Assert::IsTrue(harness.Shows(L"Guard ship") && harness.Shows(L"Lab 2 of 2 · waiting"));
+    // In the panel's Research section (D313): its own count, the item under way, and the one waiting its turn "queued".
+    Assert::IsTrue(harness.Shows(L"RESEARCH") && harness.Shows(L"2 / 2 SLOTS"));
+    Assert::IsTrue(harness.Shows(L"Settler ship") && harness.Shows(L"Research in progress"));
+    Assert::IsTrue(harness.Shows(L"Guard ship") && harness.Shows(L"queued"));
     Assert::IsTrue(harness.Shows(GameApp::DurationText(SimDuration::Hours(9))), L"The time left on the item under way");
 
     // A tap on the row opens the Lab's sheet on its research, where each item has Cancel.
@@ -382,7 +384,7 @@ public:
     Assert::IsTrue(harness.Shows(L"LAB 1 QUEUE · 2 OF 2"));
     Assert::AreEqual(std::size_t{2}, harness.Count(L"Cancel"));
     static_cast<void>(harness.TapBeside(
-      L"Researching · done " + GameApp::ClockText(rows[0].finishes, now, harness.Snapshot().startSinceMonday), L"Cancel"));
+      L"Researching · ends " + GameApp::ClockText(rows[0].finishes, now, harness.Snapshot().startSinceMonday), L"Cancel"));
     Assert::AreEqual(std::size_t{1}, harness.sent.size());
     Assert::IsTrue(harness.sent[0].kind == CommonLogic::OrderKind::CancelResearch && harness.sent[0].research == ResearchItem::SettlerShip);
 
@@ -419,9 +421,38 @@ public:
     Assert::IsTrue(GameApp::BaseScreen::QueueRows(feed.Snapshot(later), true).empty());
   }
 
-  TEST_METHOD(OnAPhoneTheQueueShowsWhatFinishesFirst)
+  TEST_METHOD(TheQueuesResearchSectionCountsTheLabsSlotsAndOpensItsSheet)
   {
-    // A build that ends in minutes beside research that ends in hours: the phone's one row is the build.
+    // D313: the Lab's research is a section of its own in the queue panel, with the Lab's slots and its own action, which
+    // opens the Lab's sheet where research is ordered (ADR-031); full, it says so in the action's place.
+    const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
+    for (const NeuronClient::Size viewport : {LAB_PHONE, LAB_TABLET})
+    {
+      LabHarness one(viewport, 1, {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3))});
+      static_cast<void>(one.Frame());
+      Assert::IsTrue(one.Shows(L"RESEARCH"));
+      Assert::IsTrue(one.ShowsStarting(std::format(L"1 / {}", CommonLogic::RESEARCH_QUEUE_SLOTS)), L"The Lab's slots, not the builds'");
+      Assert::IsTrue(one.Shows(L"Queue research") && !one.Shows(L"Research full"));
+      static_cast<void>(one.Tap(L"Queue research"));
+      Assert::IsTrue(one.Screen().SheetSite() == static_cast<std::uint32_t>(LAB_SITE), L"The action opens the Lab's sheet");
+
+      LabHarness full(viewport, 1,
+                      {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3)),
+                       Queued(ResearchItem::GuardShip, now, std::nullopt, now + SimDuration::Hours(9))});
+      static_cast<void>(full.Frame());
+      Assert::IsTrue(full.ShowsStarting(std::format(L"2 / {}", CommonLogic::RESEARCH_QUEUE_SLOTS)));
+      Assert::IsTrue(full.Shows(L"Research full") && !full.Shows(L"Queue research"));
+    }
+    // With no Lab and nothing researched, there is no Research section.
+    LabHarness none(LAB_TABLET, 0);
+    static_cast<void>(none.Frame());
+    Assert::IsFalse(none.Shows(L"RESEARCH") || none.Shows(L"Queue research"));
+  }
+
+  TEST_METHOD(OnAPhoneEachSectionShowsWhatFinishesFirst)
+  {
+    // A build that ends in minutes beside research that ends in hours: the phone lists one row a section, what ends first
+    // in each (D313), the build's first.
     const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
     LabHarness harness(LAB_PHONE, 1, {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3))});
     GameApp::BaseSnapshot snapshot = harness.Snapshot();
@@ -435,8 +466,8 @@ public:
     build.finishes = now + SimDuration::Minutes(5);
     snapshot.queue.push_back(build);
     const std::vector<GameApp::BaseScreen::QueueRow> rows = GameApp::BaseScreen::QueueRows(snapshot, false);
-    Assert::AreEqual(std::size_t{1}, rows.size());
-    Assert::IsFalse(rows[0].research);
+    Assert::AreEqual(std::size_t{2}, rows.size());
+    Assert::IsTrue(!rows[0].research && rows[1].research);
     Assert::AreEqual(std::size_t{2}, GameApp::BaseScreen::QueueRows(snapshot, true).size());
   }
 
