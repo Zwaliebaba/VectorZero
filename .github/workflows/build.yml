@@ -67,7 +67,9 @@ name: Build
 #
 #   clang-tidy on a pull request lints the .cpp files it changes, and the whole tree whenever it
 #   changes a header, a project, .clang-tidy or Build/, or the diff fails (Build/RunClangTidy.py).
-#   On main and on a manual run it lints the whole tree.
+#   On main and on a manual run it lints the whole tree. Except on a push to main, a file found
+#   clean before under the same key -- itself, its headers, its command line, the toolchain -- is
+#   not linted again (ADR-075); main lints every file afresh and writes the keys.
 #
 #   A PULL REQUEST does not run the Ruler's Desk sweeps, GameLogicTests' SweepTests: about half the
 #   test time, for one design guarantee (D57) on a scenario no pull request is likely to move. Main
@@ -635,8 +637,19 @@ jobs:
           $headers = @(Get-ChildItem -Path . -Recurse -Filter '*.h' -File | Where-Object { $_.DirectoryName -match '\\CompiledShader$' })
           Write-Output "$($headers.Count) shader header(s) compiled"
 
+      # The keys of the files found clean before (ADR-075). Not on a push to main: main lints every file afresh and
+      # only writes the cache, so a key that missed something it should have named is caught there.
+      - name: Restore the clean lint results
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@v4
+        with:
+          path: TidyCache/clean.json
+          key: tidy-clean-${{ strategy.job-index }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            tidy-clean-${{ strategy.job-index }}-
+
       # A pull request lints what it changed; main and a manual run lint the whole tree (ADR-039).
-      # Each job lints its half of that (ADR-053).
+      # Each job lints its half of that (ADR-053), less the files clean from the cache (ADR-075).
       - name: Run clang-tidy
         shell: pwsh
         env:
@@ -644,6 +657,8 @@ jobs:
         run: |
           $scope = @('--part', '${{ matrix.part }}')
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { $scope += @('--changed-since', $env:BASE) }
+          if ($env:GITHUB_EVENT_NAME -ne 'push') { $scope += @('--cache-in', 'TidyCache\clean.json') }
+          $scope += @('--cache-out', 'TidyCache\clean.json')
           $tidyOutput = & python Build\RunClangTidy.py @scope --weights-out TidySeconds\part-${{ strategy.job-index }}.json 2>&1
           $tidyExitCode = $LASTEXITCODE
           $tidyOutput | ForEach-Object { Write-Output $_ }
@@ -654,6 +669,14 @@ jobs:
             }
             exit $tidyExitCode
           }
+
+      # Even after a finding: the files that are clean keep their keys (ADR-075).
+      - name: Save the clean lint results
+        if: always() && hashFiles('TidyCache/clean.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: TidyCache/clean.json
+          key: tidy-clean-${{ strategy.job-index }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # What each file took, to refresh Build/ClangTidyWeights.json from a whole-tree run (ADR-074).
       - name: Upload the seconds per file
