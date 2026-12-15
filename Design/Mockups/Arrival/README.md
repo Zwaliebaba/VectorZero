@@ -18,6 +18,10 @@ These are pictures of the screen preview's software render of the draw list (`To
 
 The phone's are at full size, 780 × 1688; the tablet's, 2560 × 1706, and the desktop's, 3200 × 2000, at half size.
 
+**The light (the leader's review of C-19, ADR-041 and ADR-072 amended).** The ice is lit from its own normal: looking toward the star it is grey, lit at 29 to 45 degrees; turned from it, in the look round, it dims through a sharp terminator to a degree of black night at the horizon. The station's fill is the star's light off the ice, warm white and falling on a wall at about 0.06 of the star's, so the dark station's walls read as dark grey against the stars.
+
+`base-before-tablet.png` and `base-before-phone.png` are the base screen at the first week's start, `system-run` a minute in, as C-16 to C-23 left it: the limb a disc shaded face on and a blue fill from below. `base-after-tablet.png` and `base-after-phone.png` are the same with the ground lit from its own normal, the ice's fill, and the star at the map's bearing and the orbit's 20 degrees (`StationStarSeen`).
+
 Hollin is in the look round alone. At the run's start it stands opposite the star (D193), behind a camera that looks toward the star so that the station is lit from behind; the free look finds it, full. The leader kept that under D193 (ADR-073).
 
 To make them again:
