@@ -65,7 +65,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 
 ## 4. Band C: before G0's build is cut
 
-None of these changes the save. C-14 to C-21 are the base as a station in 3D, which the owner placed before the cut on 15 December (D299); C-12 and C-13 follow them. The order of the rest is the producer's from the review, and C-01 leads because a week logged without it cannot be split afterwards. C-03 and C-05 change one function and go in one after the other.
+None of these changes the save. C-14 to C-22 are the base as a station in 3D, which the owner placed before the cut on 15 December (D299); C-12 and C-13 follow them. The order of the rest is the producer's from the review, and C-01 leads because a week logged without it cannot be split afterwards. C-03 and C-05 change one function and go in one after the other.
 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
@@ -80,15 +80,16 @@ None of these changes the save. C-14 to C-21 are the base as a station in 3D, wh
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12; D289 | screens | | done, on `claude/plan-c09` |
 | C-10 | The Lab lists only the items whose rule exists | P-02; D266; D287 | screens | | done, `claude/plan-c10` |
 | C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D288 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
-| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-21: the runs are made once, on the build with the station | open |
+| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-22: the runs are made once, on the build with the station | open |
 | C-14 | The station's spike: a depth buffer, one lit pipeline for triangles, the baked table's layout, and a dark and a lit spire of plain sections. The owner runs it on x64 and on the tablet, and the ADR is written from the measured frame times | D299; `3DPlan.md` section 8 | the renderer | | built, on `claude/c14-station-lead` (ADR-072); the Shield's figures on x64 measured (RTX 4070), the rest of x64 and the tablet open |
 | C-15 | The Blender scripts and the baker: a section for each module and level, the collar, the trusses, four hulls. Renders for the owner's approval | D297 | tools, the baked table | C-14's layout | done, with C-14 (D302; `Tools/StationModels/`) |
 | C-16 | The station in the base screen behind the same layout, with callouts for the sites | D296 | screens | C-14, C-15 | open |
 | C-17 | The states seen on the station, and the Shield's among them | D296; `3DPlan.md` section 3 | screens | C-16, C-21 | open |
-| C-18 | The four hulls at the Dock; a tap sends; leaving and arriving | D296 | screens | C-16 | open |
-| C-19 | The arrival and the switch, and the first hint after it. The run's first save stays byte for byte today's | D298 | screens | C-16 | open |
+| C-18 | The four hulls at the Dock; a tap sends; leaving and arriving | D296 | screens | C-16, C-22 | open |
+| C-19 | The arrival and the switch, and the first hint after it. The run's first save stays byte for byte today's | D298 | screens | C-16, C-22 | open |
 | C-20 | The handoff from the map to the station, and the other bases | D296; ADR-050 | screens | C-16 | open |
 | C-21 | The Shield as a magnetic field's glow: a pass of added light in the mesh pipeline, a rounded capsule in place of the lattice, a slow drift along the field's lines, brighter where struck, redrawn at about 15 frames a second while it is seen; its cost measured on x64 and on the tablet | D305, D306; `3DPlan.md` section 3 | the renderer, the baked table | C-14 | open |
+| C-22 | The system map's sky behind the station's views: the base screen, the developer bench and the arrival, the stars fixed to the sky by direction so they move as the camera turns and glides, and dimmed while a lit body or the station fills the view | D307; `3DPlan.md` section 6 | screens, the renderer | C-16 | open |
 | C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
