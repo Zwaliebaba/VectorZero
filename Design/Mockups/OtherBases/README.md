@@ -6,11 +6,11 @@ ADR-050's and ADR-047's amendments of 15 December 2026 record these. They show:
 - a grown Cradle before and after the horizon was put on Cradle's start line;
 - the handoff from the map to the station, as a strip of frames.
 
-These are pictures of the screen preview's software render of the draw list (`Tools/ScreenPreview`), not GPU captures. Every picture is scaled to half size. The strip is scaled to a quarter.
+These are pictures of the screen preview's software render of the draw list (`Tools/ScreenPreview`), not GPU captures. Every picture is scaled to half size. The strip is scaled to a quarter and was shot on main with C-27's far discs.
 
 | Picture | What | Shot | Size class |
 |---|---|---|---|
-| `veil-tablet.png` | An outpost on Veil: one collar, since a small body has two sites fewer; Veil's rust with its air's rim; 200 km up, its horizon 22.2° below the level | `t-base-veil` | tablet |
+| `veil-tablet.png` | An outpost on Veil: one collar, since an outpost a settler founded has two sites fewer (D314); Veil's rust with its air's rim; 200 km up, its horizon 22.2° below the level | `t-base-veil` | tablet |
 | `veil-desktop.png` | The same | `d-base-veil` | desktop |
 | `marrow-tablet.png` | The colony at Marrow: Marrow's ash, no air; its horizon 31.0° below the level | `t-base-marrow` | tablet |
 | `marrow-desktop.png` | The same | `d-base-marrow` | desktop |

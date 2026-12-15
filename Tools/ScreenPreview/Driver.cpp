@@ -1358,7 +1358,7 @@ int Run(int _argc, char** _argv)
   else if (IsOtherBase(scenario))
   {
     // Another base (C-20, D296), over the start's fixture: its own body under it, by the system's radius, and the sites
-    // of a body the rules count small (SMALL_BODY_FEWER_SITES), so its spire has fewer collars. base-veil is an outpost
+    // of an outpost a settler founded (OUTPOST_FEWER_SITES, D314), so its spire has fewer collars. base-veil is an outpost
     // on Veil; base-marrow the colony at Marrow; base-command4 Cradle itself, grown to Command 4; base-founding Veil while
     // a settler founds there.
     base.emplace(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start));
@@ -1420,7 +1420,7 @@ int Run(int _argc, char** _argv)
         std::erase_if(_base.rail, [](const GameApp::RailItem& _item) { return _item.title.starts_with(L"Outpost founded"); });
         return;
       }
-      for (std::int32_t fewer = 0; fewer < CommonLogic::SMALL_BODY_FEWER_SITES; ++fewer)
+      for (std::int32_t fewer = 0; fewer < CommonLogic::OUTPOST_FEWER_SITES; ++fewer)
       {
         const auto free = std::ranges::find_if(_base.sites, [](const GameApp::BaseSite& _site) { return !_site.kind.has_value(); });
         if (free != _base.sites.end())
