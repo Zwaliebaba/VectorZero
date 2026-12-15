@@ -66,7 +66,13 @@ constexpr float SURFACE_WORK_SHARE = 0.32f;              // how far a work on th
 constexpr float SURFACE_WORK_BELOW_PIXELS = 2.0f;
 constexpr float SURFACE_WORK_LAMP_PIXELS = 1.5f;
 constexpr float SURFACE_WORK_GLOW_PIXELS = 5.0f;
-constexpr float HOLLIN_SHADE = 0.55f; // how bright Hollin is drawn behind the station, and so how much it lights the view
+// A siege (C-17): where its raiders are seen, as shares of the station's box across and down, and how often its fire
+// lands on a built Shield. One strike in six seconds keeps the screen at the drift's pace (D306) but for the second
+// each strike is seen.
+constexpr std::array<std::array<float, 2>, 3> SIEGE_RAIDER_PLACES = {{{0.12f, 0.10f}, {0.86f, 0.24f}, {0.20f, 0.42f}}};
+constexpr std::int64_t SIEGE_STRIKE_MILLISECONDS = 6'000;
+constexpr float SIEGE_STRIKE_LOWEST = 0.2f; // of the capsule's straight length: strikes land between this and its mirror
+constexpr float HOLLIN_SHADE = 0.55f;       // how bright Hollin is drawn behind the station, and so how much it lights the view
 
 /// The body's radius in the area it is given, as the body was drawn before the station: what the body's area keeps clear
 /// of the stats (ADR-047), and where Hollin stands in the developer's view.
@@ -1469,6 +1475,56 @@ void BaseScreen::ReadStationDrag(const NeuronClient::Ui& _ui, const Rect& _regio
   }
 }
 
+void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const StationCamera& _camera,
+                           std::vector<NeuronClient::MeshInstance>& _instances)
+{
+  // A siege's raiders standing off beyond the station at their true scale (D302), at RAIDER_STANDOFF_METERS, placed to
+  // be seen beside the spire in the upper part of its box, each nose toward the station's axis. They do not turn with
+  // the station: a drag turns the station, not the raiders.
+  if (!_base.siegeSince.has_value())
+  {
+    return;
+  }
+  const std::optional<std::size_t> raider = m_station->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Raider));
+  if (!raider.has_value())
+  {
+    return;
+  }
+  std::vector<std::array<float, 3>> standing;
+  for (const std::array<float, 2>& seen : SIEGE_RAIDER_PLACES)
+  {
+    const Point at = {_box.left + _box.Width() * seen[0], _box.top + _box.Height() * seen[1]};
+    const std::array<float, 3> world = _camera.WorldAt(at, RAIDER_STANDOFF_METERS);
+    standing.push_back(world);
+    // A hull's nose is its own -Z: turned about +Y until it points at the axis.
+    const double heading = std::atan2(static_cast<double>(world[0]), static_cast<double>(world[2]));
+    NeuronClient::MeshInstance instance;
+    instance.part = static_cast<std::uint32_t>(*raider);
+    instance.world = NeuronClient::MeshThen(NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, heading),
+                                            NeuronClient::MeshMoved(world[0], world[1], world[2]));
+    instance.lamp = 1.0f;
+    _instances.push_back(instance);
+  }
+
+  // Their fire is not drawn: in vacuum a slug or a beam is not seen on its way (D193). Where it lands on a built Shield
+  // the field's glow brightens (C-21): once every SIEGE_STRIKE_MILLISECONDS at most, from each raider in turn, on the
+  // side it fires from, by the clock; with no clock, nothing lands.
+  if (_base.walls <= 0 || !m_clockMilliseconds.has_value())
+  {
+    return;
+  }
+  if (m_strike.has_value() && *m_clockMilliseconds - m_strike->atMilliseconds < SIEGE_STRIKE_MILLISECONDS)
+  {
+    return;
+  }
+  const std::array<float, 3>& from = standing[m_siegeStrikes % standing.size()];
+  const double around = std::atan2(static_cast<double>(from[2]), static_cast<double>(from[0]));
+  const double golden = 0.6180339887 * static_cast<double>(m_siegeStrikes);
+  const float height = SIEGE_STRIKE_LOWEST + (1.0f - 2.0f * SIEGE_STRIKE_LOWEST) * static_cast<float>(golden - std::floor(golden));
+  StrikeShield(around, height, *m_clockMilliseconds);
+  ++m_siegeStrikes;
+}
+
 void BaseScreen::ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
                             NeuronClient::MeshScene& _scene, std::vector<NeuronClient::MeshInstance>& _instances)
 {
@@ -1787,6 +1843,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   scene.materials = StationMaterials(theme);
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
   std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);
+  ShowSiege(_base, spireBox, camera, instances);
   ShowShield(_base, plan, camera, turnRadians, scene, instances);
   _ui.Draw().DrawMeshes(scene, instances);
 
@@ -1803,12 +1860,19 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     works[*callout.work] = {x, camera.HorizonAt(x) + SURFACE_WORK_BELOW_PIXELS};
   }
   const Color lamp = {1.0f, 0.88f, 0.66f, 1.0f};
-  for (const Point& work : works)
+  for (std::size_t index = 0; index < works.size(); ++index)
   {
     // A work on the limb is some 850 km away: its lamps are a point of light and their glow, the same few pixels at
-    // every size class, whatever the screen's density.
-    _ui.Draw().FillGlow(work, SURFACE_WORK_GLOW_PIXELS, lamp.WithAlpha(0.45f));
-    _ui.Draw().FillCircle(work, SURFACE_WORK_LAMP_PIXELS, lamp);
+    // every size class, whatever the screen's density. Its lights are out while its output is lost or it goes up, and
+    // at the recovery's share after a sack (C-17, D284).
+    const Point work = works[index];
+    if (!plan.works[index].lit)
+    {
+      _ui.Draw().FillCircle(work, SURFACE_WORK_LAMP_PIXELS, theme.mutedText.WithAlpha(0.35f));
+      continue;
+    }
+    _ui.Draw().FillGlow(work, SURFACE_WORK_GLOW_PIXELS, lamp.WithAlpha(0.45f * plan.lampShare));
+    _ui.Draw().FillCircle(work, SURFACE_WORK_LAMP_PIXELS, lamp.WithAlpha(std::max(0.35f, plan.lampShare)));
   }
 
   // Each callout's target, which turning does not move: a section's is on the axis at its middle, out by its body on

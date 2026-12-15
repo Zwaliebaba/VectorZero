@@ -71,7 +71,7 @@ Four facts shape this plan. Each was read from the tree.
 | Planned, waiting | the collar outlined, its place pill |
 | Building | a frame of struts round the deck, the progress ring on its mark |
 | Operational | the deck lit, two lights a level |
-| Output lost | the deck's lights out, its mark in `needs` |
+| Output lost | the deck's lights out, its mark in `warning` (UIDesignSystem.md) |
 | Under siege | the raiders' ships standing off; the Shield's glow brighter where it is struck |
 | Recovering after a sack | the lights at a fraction until output returns (D284) |
 

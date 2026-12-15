@@ -6,6 +6,7 @@
 #include "DrawList.h"
 #include "Geometry.h"
 #include "ModelTable.h"
+#include "SimTime.h"
 #include "StationParts.h"
 #include "StationTable.h"
 
@@ -296,6 +297,84 @@ public:
     turn.Release(std::nullopt);
     Assert::AreEqual(0.0, turn.Radians());
     Assert::IsFalse(turn.Dragging());
+  }
+
+  TEST_METHOD(AQueuedModuleOutlinesItsCollarAndOneUnderWayRisesInItsFrame)
+  {
+    // C-17: a build waiting for a crew leaves its site a collar, outlined by its lamps' spill; one under way stands at its
+    // family's place (D303), dark inside a frame of struts.
+    BaseSnapshot base = BaseOf({{ModuleKind::Command, 1}, {ModuleKind::Mine, 1}, {std::nullopt, 0}, {std::nullopt, 0}});
+    GameApp::BaseQueueEntry habitat{2, ModuleKind::Habitat, 1};
+    habitat.done = base.now + CommonLogic::SimDuration::Minutes(10);
+    base.queue = {habitat, {3, ModuleKind::Lab, 1}};
+    const StationPlan plan = GameApp::PlanStation(base);
+    const auto at = [&](std::uint32_t _site)
+    { return *std::ranges::find_if(plan.sections, [&](const GameApp::StationSection& _section) { return _section.site == _site; }); };
+    Assert::IsTrue(at(3).kind == StationSectionKind::Collar && at(3).state == GameApp::StationState::Planned);
+    Assert::IsTrue(at(2).kind == StationSectionKind::Module && at(2).module == ModuleKind::Habitat &&
+                   at(2).state == GameApp::StationState::Rising);
+    Assert::IsTrue(at(2).footMeters < at(0).footMeters, L"The Habitat rises below Command, at its family's place");
+    const std::vector<NeuronClient::MeshInstance> station = GameApp::StationInstances(StationTable(), plan, 0.0);
+    Assert::AreEqual(std::size_t{1}, CountOf(station, StationPart::BuildFrame));
+    for (const NeuronClient::MeshInstance& instance : station)
+    {
+      const std::uint32_t part = StationTable().parts[instance.part].partId;
+      if (part == static_cast<std::uint32_t>(StationPart::HabitatRing))
+      {
+        Assert::AreEqual(0.0f, instance.lamp, L"A rising module is dark");
+      }
+      if (part == static_cast<std::uint32_t>(StationPart::Collar))
+      {
+        Assert::AreEqual(1.0f, instance.lamp, L"A planned collar is outlined by the lamps' spill");
+      }
+    }
+  }
+
+  TEST_METHOD(AnUpgradeUnderWayStaysLitInItsFrame)
+  {
+    BaseSnapshot base = BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}});
+    GameApp::BaseQueueEntry command{0, ModuleKind::Command, 2};
+    command.done = base.now + CommonLogic::SimDuration::Hours(15);
+    base.queue = {command};
+    const StationPlan plan = GameApp::PlanStation(base);
+    const auto found = std::ranges::find(plan.sections, std::optional<std::uint32_t>{0u}, &GameApp::StationSection::site);
+    Assert::IsTrue(found->state == GameApp::StationState::Upgrading && found->level == 1, L"Drawn at the level it stands at");
+    const std::vector<NeuronClient::MeshInstance> station = GameApp::StationInstances(StationTable(), plan, 0.0);
+    Assert::AreEqual(std::size_t{1}, CountOf(station, StationPart::BuildFrame));
+    for (const NeuronClient::MeshInstance& instance : station)
+    {
+      if (StationTable().parts[instance.part].partId == static_cast<std::uint32_t>(StationPart::CommandCore))
+      {
+        Assert::AreEqual(1.0f, instance.lamp);
+      }
+    }
+  }
+
+  TEST_METHOD(AWorksLightsGoOutWhileItsOutputIsLost)
+  {
+    // C-17: a Mine whose store is full loses what it makes, and its lights on the ice go out; the Ice works stays lit.
+    BaseSnapshot base = BaseOf({{ModuleKind::Command, 1}, {ModuleKind::Mine, 1}, {ModuleKind::IceWorks, 1}});
+    base.pool.materials = {1'500, 1'500, 0, 60};
+    base.pool.propellant = {100, 600, 0, 10};
+    const StationPlan plan = GameApp::PlanStation(base);
+    Assert::AreEqual(std::size_t{2}, plan.works.size());
+    Assert::IsFalse(plan.works[0].lit, L"The Mine, its output lost");
+    Assert::IsTrue(plan.works[1].lit);
+  }
+
+  TEST_METHOD(ARecoveringBaseShowsItsLightsAtAShareUntilOutputReturns)
+  {
+    // D284: after a sack the lights stand at a share until output returns, and then at full.
+    BaseSnapshot base = BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 1}});
+    base.recoveringUntil = base.now + CommonLogic::SimDuration::Days(2);
+    const StationPlan recovering = GameApp::PlanStation(base);
+    Assert::AreEqual(GameApp::RECOVERY_LAMP_SHARE, recovering.lampShare);
+    for (const NeuronClient::MeshInstance& instance : GameApp::StationInstances(StationTable(), recovering, 0.0))
+    {
+      Assert::AreEqual(GameApp::RECOVERY_LAMP_SHARE, instance.lamp);
+    }
+    base.now = *base.recoveringUntil;
+    Assert::AreEqual(1.0f, GameApp::PlanStation(base).lampShare, L"Output has returned");
   }
 };
 

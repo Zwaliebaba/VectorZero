@@ -2,6 +2,7 @@
 
 #include "BaseStation.h"
 
+#include "OutpostCues.h"
 #include "StationParts.h"
 
 #include <algorithm>
@@ -33,6 +34,7 @@ constexpr double PI = std::numbers::pi;
 // Tools/StationModels/README.md section 4: the heights a part takes on the spire, in metres.
 constexpr float KEEL_METERS = 44.0f;
 constexpr float COLLAR_METERS = 14.0f;
+constexpr float BUILD_FRAME_METERS = 20.0f; // the build frame as made, stretched to the section it stands round
 constexpr float DEPOT_TIER_METERS = 20.0f;
 constexpr float SHIPYARD_END_METERS = 3.0f;
 constexpr float SHIPYARD_BAY_METERS = 42.0f;
@@ -207,30 +209,61 @@ StationPlan PlanStation(const BaseSnapshot& _base)
     plan.sections.push_back(_section);
   };
 
-  add({StationSectionKind::Keel, ModuleKind::Command, 0, std::nullopt, 0.0f, KEEL_METERS}, KEEL_GIRTH);
+  add({StationSectionKind::Keel, StationState::Standing, ModuleKind::Command, 0, std::nullopt, 0.0f, KEEL_METERS}, KEEL_GIRTH);
+  // A base recovering from a sack shows its lights at a share until output returns (D284).
+  if (_base.recoveringUntil.has_value() && _base.now < *_base.recoveringUntil)
+  {
+    plan.lampShare = RECOVERY_LAMP_SHARE;
+  }
+
+  // A new module going up on a site that holds none: it stands at its family's place, dark in its frame (C-17).
+  const auto rising = [&](std::size_t _site) -> std::optional<ModuleKind>
+  {
+    const auto index = static_cast<std::uint32_t>(_site);
+    const BaseSite& held = _base.sites[_site];
+    const BaseQueueEntry* queued = _base.QueuedOn(index);
+    const bool built = held.kind.has_value() && held.level >= 1;
+    if (built || queued == nullptr || StandsOnSurface(queued->kind) || !QueueMarkOn(_base, index).ring)
+    {
+      return std::nullopt;
+    }
+    return queued->kind;
+  };
 
   // The free sites' collars together above the keel, where the station grows, the lowest site nearest the keel. A
-  // site whose module is not built yet, or only queued, is free on the station (C-17 draws what is planned there).
+  // site whose module is only queued is a collar still, outlined while its build waits for a crew.
   for (std::size_t site = 0; site < _base.sites.size(); ++site)
   {
+    const auto index = static_cast<std::uint32_t>(site);
     const BaseSite& held = _base.sites[site];
     const bool built = held.kind.has_value() && held.level >= 1;
-    if (!built && !(held.kind.has_value() && StandsOnSurface(*held.kind)))
+    if (!built && !(held.kind.has_value() && StandsOnSurface(*held.kind)) && !rising(site).has_value())
     {
-      add({StationSectionKind::Collar, ModuleKind::Command, 0, static_cast<std::uint32_t>(site), 0.0f, COLLAR_METERS}, COLLAR_GIRTH);
+      StationSection collar = {StationSectionKind::Collar, StationState::Standing, ModuleKind::Command, 0, index, 0.0f, COLLAR_METERS};
+      collar.state = FacilityStateOf(_base, index) == FacilityState::Planned ? StationState::Planned : StationState::Standing;
+      add(collar, COLLAR_GIRTH);
     }
   }
 
-  // Each built module at its family's place, whichever site it stands on (D303). An outpost has one of each kind.
+  // Each module at its family's place, whichever site it stands on (D303): built, or rising. An outpost has one of each
+  // kind.
   for (const ModuleKind kind : SPIRE_ORDER)
   {
     for (std::size_t site = 0; site < _base.sites.size(); ++site)
     {
+      const auto index = static_cast<std::uint32_t>(site);
       const BaseSite& held = _base.sites[site];
       if (held.kind == kind && held.level >= 1)
       {
-        add({StationSectionKind::Module, kind, StationLevelOf(kind, held.level), static_cast<std::uint32_t>(site), 0.0f,
-             ModuleHeightMeters(kind, held.level)},
+        const StationState state = QueueMarkOn(_base, index).ring ? StationState::Upgrading : StationState::Standing;
+        add({StationSectionKind::Module, state, kind, StationLevelOf(kind, held.level), index, 0.0f, ModuleHeightMeters(kind, held.level)},
+            GirthOf(kind));
+      }
+      else if (rising(site) == kind)
+      {
+        const std::int32_t level = _base.QueuedOn(index)->level;
+        add({StationSectionKind::Module, StationState::Rising, kind, StationLevelOf(kind, level), index, 0.0f,
+             ModuleHeightMeters(kind, level)},
             GirthOf(kind));
       }
     }
@@ -242,7 +275,9 @@ StationPlan PlanStation(const BaseSnapshot& _base)
     const BaseSite& held = _base.sites[site];
     if (held.kind.has_value() && StandsOnSurface(*held.kind))
     {
-      plan.works.push_back({static_cast<std::uint32_t>(site), *held.kind, held.level});
+      // Its lights are out while its output is lost, and while it is not yet standing (C-17).
+      const FacilityState state = FacilityStateOf(_base, static_cast<std::uint32_t>(site));
+      plan.works.push_back({static_cast<std::uint32_t>(site), *held.kind, held.level, state == FacilityState::Operational});
     }
   }
   return plan;
@@ -274,15 +309,16 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
     const float foot = section.footMeters;
     const std::int32_t level = section.level;
     const auto count = static_cast<std::size_t>(std::max(level, 0));
-    // Every built module is lit, and so is the keel: there is nothing dark yet (C-17 and C-19 bring the dark).
-    constexpr float LIT = 1.0f;
+    // A standing module and the keel are lit at the plan's share, a rising module is dark (C-17).
+    const float lit = section.state == StationState::Rising ? 0.0f : _plan.lampShare;
     switch (section.kind)
     {
     case StationSectionKind::Keel:
-      place(StationPart::Keel, foot, 0.0, LIT);
+      place(StationPart::Keel, foot, 0.0, _plan.lampShare);
       continue;
     case StationSectionKind::Collar:
-      place(StationPart::Collar, foot, 0.0, 0.0f);
+      // A free collar has no lamp; a planned one is outlined by the lamps' spill on its struts.
+      place(StationPart::Collar, foot, 0.0, section.state == StationState::Planned ? 1.0f : 0.0f);
       continue;
     case StationSectionKind::Module:
       break;
@@ -298,23 +334,23 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
         const double turn = 60.0 * static_cast<double>(tier);
         if (tank % 2 == 0)
         {
-          place(StationPart::DepotTier, height, turn, LIT);
+          place(StationPart::DepotTier, height, turn, lit);
         }
-        place(StationPart::DepotTank, height, turn + (tank % 2 == 0 ? 0.0 : 180.0), LIT);
+        place(StationPart::DepotTank, height, turn + (tank % 2 == 0 ? 0.0 : 180.0), lit);
       }
       break;
     case ModuleKind::Shipyard:
-      place(StationPart::ShipyardEnd, foot, 0.0, LIT);
+      place(StationPart::ShipyardEnd, foot, 0.0, lit);
       for (std::size_t bay = 0; bay < count; ++bay)
       {
-        place(StationPart::ShipyardBay, foot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(bay), 0.0, LIT);
+        place(StationPart::ShipyardBay, foot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(bay), 0.0, lit);
       }
-      place(StationPart::ShipyardEnd, foot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(count), 0.0, LIT);
+      place(StationPart::ShipyardEnd, foot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(count), 0.0, lit);
       break;
     case ModuleKind::Habitat:
       for (std::size_t ring = 0; ring < count; ++ring)
       {
-        place(StationPart::HabitatRing, foot + HABITAT_RING_METERS * static_cast<float>(ring), 0.0, LIT);
+        place(StationPart::HabitatRing, foot + HABITAT_RING_METERS * static_cast<float>(ring), 0.0, lit);
       }
       break;
     case ModuleKind::Dock:
@@ -322,38 +358,51 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
       for (std::size_t arm = 0; arm < count; ++arm)
       {
         const float height = foot + DOCK_HUB_METERS * static_cast<float>(count - 1 - arm);
-        place(StationPart::DockHub, height, 0.0, LIT);
-        place(StationPart::DockArm, height, 180.0 * static_cast<double>(arm), LIT);
+        place(StationPart::DockHub, height, 0.0, lit);
+        place(StationPart::DockArm, height, 180.0 * static_cast<double>(arm), lit);
       }
       break;
     case ModuleKind::Command:
-      place(StationPart::CommandCore, foot, 0.0, LIT);
+      place(StationPart::CommandCore, foot, 0.0, lit);
       for (std::size_t deck = 0; deck + 1 < count; ++deck)
       {
-        place(StationPart::CommandDeck, foot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(deck), 0.0, LIT);
+        place(StationPart::CommandDeck, foot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(deck), 0.0, lit);
       }
-      place(StationPart::CommandCap, foot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(count - 1), 0.0, LIT);
+      place(StationPart::CommandCap, foot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(count - 1), 0.0, lit);
       break;
     case ModuleKind::Lab:
       // The drum, and its booms in one plane, the long end to one side and the other in turn.
-      place(StationPart::LabCore, foot, 0.0, LIT);
+      place(StationPart::LabCore, foot, 0.0, lit);
       for (std::size_t boom = 0; boom < std::min(count, LAB_BOOM_METERS.size()); ++boom)
       {
-        place(StationPart::LabBoom, foot + LAB_BOOM_METERS[boom], boom % 2 == 0 ? 0.0 : 180.0, LIT);
+        place(StationPart::LabBoom, foot + LAB_BOOM_METERS[boom], boom % 2 == 0 ? 0.0 : 180.0, lit);
       }
       break;
     case ModuleKind::Array:
       // Lengths of mast, each a quarter turn on, and the mast's head.
       for (std::size_t mast = 0; mast < count; ++mast)
       {
-        place(StationPart::ArrayMast, foot + ARRAY_MAST_METERS * static_cast<float>(mast), 90.0 * static_cast<double>(mast), LIT);
+        place(StationPart::ArrayMast, foot + ARRAY_MAST_METERS * static_cast<float>(mast), 90.0 * static_cast<double>(mast), lit);
       }
-      place(StationPart::ArrayTip, foot + ARRAY_MAST_METERS * static_cast<float>(count), 0.0, LIT);
+      place(StationPart::ArrayTip, foot + ARRAY_MAST_METERS * static_cast<float>(count), 0.0, lit);
       break;
     case ModuleKind::Mine:
     case ModuleKind::IceWorks:
     case ModuleKind::Defenses:
       break;
+    }
+    if (section.state == StationState::Rising || section.state == StationState::Upgrading)
+    {
+      // A frame of struts round the section going up, stretched to its height (README section 4); it has no lamp.
+      if (const std::optional<std::size_t> frame = _table.Find(static_cast<std::uint32_t>(StationPart::BuildFrame)); frame.has_value())
+      {
+        MeshInstance instance;
+        instance.part = static_cast<std::uint32_t>(*frame);
+        const MeshTransform stretched = NeuronClient::MeshThen(
+          NeuronClient::MeshStretched(1.0f, section.heightMeters / BUILD_FRAME_METERS, 1.0f), NeuronClient::MeshMoved(0.0f, foot, 0.0f));
+        instance.world = NeuronClient::MeshThen(stretched, turned);
+        station.push_back(instance);
+      }
     }
   }
   return station;
@@ -378,9 +427,11 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   const std::array<double, 3> eye = {0.0, target[1] + distance * std::sin(StationPitchRadians()),
                                      distance * std::cos(StationPitchRadians())};
   m_eye = eye;
+  m_distance = distance;
+  // Near enough for the station and far enough for a siege's raiders standing off beyond it (C-17).
   const double around = std::hypot(height * 0.5, reach) * 1.5;
   m_view = NeuronClient::MeshLookAt(eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, aspect, std::max(1.0, distance - around),
-                                    distance + around);
+                                    distance + std::max(around, RAIDER_STANDOFF_METERS * 1.25));
   m_toward = Unit({0.0f, static_cast<float>(std::sin(StationPitchRadians())), static_cast<float>(std::cos(StationPitchRadians()))});
   m_up = Unit({0.0f, static_cast<float>(std::cos(StationPitchRadians())), -static_cast<float>(std::sin(StationPitchRadians()))});
 
@@ -480,6 +531,23 @@ float StationCamera::HorizonAt(float _x) const noexcept
   const double b = (-qb - root) / (2.0 * qa); // the lower root: b c - s < 0, the ray going down
   const double ndc = b / tangent;
   return m_footY - m_scaleY * static_cast<float>(ndc - static_cast<double>(m_footNdc));
+}
+
+std::array<float, 3> StationCamera::WorldAt(Point _screen, double _beyondMeters) const noexcept
+{
+  // The pixel's ray in the camera's frame, as HorizonAt has it, then carried out along the view to the distance.
+  const double tangent = std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
+  const double a = static_cast<double>(_screen.x - m_centerX) * tangent / static_cast<double>(m_scaleY);
+  const double b = (static_cast<double>(m_footY - _screen.y) / static_cast<double>(m_scaleY) + static_cast<double>(m_footNdc)) * tangent;
+  const double along = m_distance + _beyondMeters;
+  std::array<float, 3> point = {};
+  for (std::size_t axis = 0; axis < 3; ++axis)
+  {
+    const double forward = -static_cast<double>(m_toward[axis]);
+    point[axis] =
+      static_cast<float>(m_eye[axis] + along * (forward + a * static_cast<double>(m_right[axis]) + b * static_cast<double>(m_up[axis])));
+  }
+  return point;
 }
 
 Point StationCamera::ScreenAt(const std::array<float, 3>& _point) const noexcept

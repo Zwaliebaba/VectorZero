@@ -106,4 +106,12 @@ std::vector<Recovery> Recoveries(const SeatFeed& _feed)
   return recoveries;
 }
 
+void ReadRaid(const SeatFeed& _feed, CommonLogic::BodyId _settlement, BaseSnapshot& _base)
+{
+  const std::optional<StandingSiege> siege = StandingSiegeAt(_feed, _settlement);
+  _base.siegeSince = siege.has_value() ? std::optional<CommonLogic::SimTime>{siege->since} : std::nullopt;
+  const std::optional<Recovery> recovery = RecoveryAt(_feed, _settlement);
+  _base.recoveringUntil = recovery.has_value() ? std::optional<CommonLogic::SimTime>{recovery->returns} : std::nullopt;
+}
+
 } // namespace GameApp
