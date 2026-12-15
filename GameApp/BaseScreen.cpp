@@ -2012,8 +2012,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const Point limbCenter = {axisX, horizonTop + limbRadius};
   m_layout.body = {limbCenter.x - limbRadius, limbCenter.y - limbRadius, limbCenter.x + limbRadius, limbCenter.y + limbRadius};
 
-  // The system map's sky, laid on the station's camera and turned with it (D307), dimmed by what of the view is lit: the
-  // limb's day side, Hollin's at the brightness it is drawn, and the station's sections (D193).
+  // The system map's sky, laid on the station's camera (D307), dimmed by what of the view is lit: the limb's day side,
+  // Hollin's at the brightness it is drawn, and the station's sections (D193). A drag turns the station and not the
+  // camera, so the sky stays put with Hollin, the limb and the light.
   {
     std::vector<LitDisc> discs = {{limbCenter, limbRadius, light, 1.0f}};
     if (!m_offersSystem)
@@ -2027,7 +2028,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
       const Point head = camera.ScreenAt({section.coreMeters, section.footMeters + section.heightMeters, 0.0f});
       sections.push_back({std::min(foot.x, head.x), std::min(foot.y, head.y), std::max(foot.x, head.x), std::max(foot.y, head.y)});
     }
-    m_sky = camera.Sky(m_turn.Radians());
+    m_sky = camera.Sky(0.0);
     m_sky.brightness = SkyBrightness(LitShare(_sky, discs, sections));
     DrawStationSky(_ui, _sky, m_sky);
   }

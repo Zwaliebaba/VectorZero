@@ -116,10 +116,11 @@ public:
   [[nodiscard]] float HorizonAt(float _x) const noexcept;
   /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
   [[nodiscard]] float FocalPixels() const noexcept;
-  /// The sky behind the station seen with the station turned _turnRadians from its rest (D307): the camera's basis turned
-  /// the other way about the spire, which is what a turn of the station is to the sky, its focal length, and where its
-  /// axis meets the screen. Its brightness is the caller's.
-  [[nodiscard]] StationSky Sky(double _turnRadians) const noexcept;
+  /// The sky behind the station (D307): the camera's basis, gone _orbitRadians round the spire from its rest, as MeshTurned
+  /// turns about Y, its focal length, and where its axis meets the screen. Its brightness is the caller's. A drag turns the
+  /// station and not the camera, so the base screen passes 0 and its stars, like Hollin, the limb and the light, stay put;
+  /// the orbit is for real camera motion, the glide to the Dock (C-18) and the arrival's free look (C-19).
+  [[nodiscard]] StationSky Sky(double _orbitRadians) const noexcept;
   /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
   [[nodiscard]] const NeuronClient::Rect& Bounds() const noexcept
   {

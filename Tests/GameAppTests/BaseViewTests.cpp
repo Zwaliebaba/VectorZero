@@ -3573,11 +3573,11 @@ public:
     return skies;
   }
 
-  TEST_METHOD(TheSkyBehindTheStationIsTheMapsAndTurnsWithTheDrag)
+  TEST_METHOD(TheSkyBehindTheStationIsTheMapsAndADragLeavesItsStarsWhereTheyAre)
   {
     // D307: at every size the system map's sky fills the screen behind the station, on the station camera's basis and
-    // about its axis, no brighter than the map's and dimmed by the lit limb and station (D193). A drag turns the camera's
-    // basis and so moves the stars; the camera's axis on the screen stays where it was.
+    // about its axis, no brighter than the map's and dimmed by the lit limb and station (D193). A drag turns the station
+    // and not the camera (D193), so the sky is drawn the same: every star where it was, as Hollin, the limb and the light.
     for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
     {
       BaseHarness harness(viewport);
@@ -3589,12 +3589,18 @@ public:
       Assert::IsTrue(sky.color[0] > 0.1f && sky.color[0] < 1.0f && sky.color[3] == 1.0f, L"Opaque, and dimmed by what is lit");
       Assert::IsTrue(rested.front().second.axisOffsetPixels != std::array<float, 2>{}, L"About the station camera's own axis");
       static_cast<void>(Drag(harness, 300.0f));
+      Assert::IsTrue(std::abs(harness.Screen().StationTurnRadians()) > 0.1, L"The drag turns the station");
       const auto turned = Skies(harness);
-      Assert::IsFalse(turned.empty());
-      Assert::IsFalse(turned.front().second.right == rested.front().second.right, L"The drag turns the sky");
-      Assert::AreEqual(rested.front().second.axisOffsetPixels[0], turned.front().second.axisOffsetPixels[0], 0.01f);
-      Assert::AreEqual(rested.front().second.axisOffsetPixels[1], turned.front().second.axisOffsetPixels[1], 0.01f);
-      Assert::AreEqual(sky.color[0], turned.front().first.color[0], 1e-4f, L"Turning lights no more of the view");
+      Assert::AreEqual(rested.size(), turned.size());
+      for (std::size_t index = 0; index < rested.size(); ++index)
+      {
+        // The same rectangle, focal length, star cell, tint, basis and axis: every star at the same pixel.
+        const NeuronClient::ShapeInstance& before = rested[index].first;
+        const NeuronClient::ShapeInstance& after = turned[index].first;
+        Assert::IsTrue(before.x0 == after.x0 && before.y0 == after.y0 && before.x1 == after.x1 && before.y1 == after.y1);
+        Assert::IsTrue(before.radius == after.radius && before.thickness == after.thickness && before.color == after.color);
+        Assert::IsTrue(rested[index].second == turned[index].second, L"The drag leaves the sky's basis and axis as they were");
+      }
     }
   }
 

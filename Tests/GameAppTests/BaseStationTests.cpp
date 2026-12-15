@@ -200,32 +200,32 @@ public:
     Assert::IsFalse(turn.NextFrameMilliseconds(done).has_value());
   }
 
-  TEST_METHOD(TheSkyTurnsWithTheStationAsAFarPointOfTheWorldDoes)
+  TEST_METHOD(TheSkyOfACameraGoneRoundTheSpireIsWhereAFarPointOfTheWorldIs)
   {
-    // D307: a turn of the station is, to the sky, the camera going round it the other way, so a star stands where a
-    // point of the world very far along its direction is drawn while the station is turned, and it moves with the turn.
+    // D307: as the camera goes round the spire, for the glide to the Dock (C-18) or the arrival's free look (C-19), a star
+    // stands where a point of the world very far along its direction is drawn from there, and it moves across the screen.
     const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 3}, {std::nullopt, 0}}));
     const NeuronClient::Rect frame = {0.0f, 0.0f, 1'000.0f, 2'000.0f};
     const GameApp::StationCamera camera(plan, {200.0f, 300.0f, 800.0f, 1'500.0f}, frame);
     const NeuronClient::Size viewport = {frame.Width(), frame.Height()};
     const std::array<float, 3> star = {0.30f, 0.45f, -0.84f}; // behind the station and above it, in the world's frame
     const NeuronClient::Point rested = GameApp::SkyPixel(camera.Sky(0.0), viewport, star).value_or(NeuronClient::Point{});
-    for (const double turn : {0.0, 0.25, -0.6})
+    for (const double orbit : {0.0, 0.25, -0.6})
     {
-      const std::optional<NeuronClient::Point> seen = GameApp::SkyPixel(camera.Sky(turn), viewport, star);
+      const std::optional<NeuronClient::Point> seen = GameApp::SkyPixel(camera.Sky(orbit), viewport, star);
       Assert::IsTrue(seen.has_value(), L"The star is in front of the camera");
-      // The station turned by turn about its axis takes the world with it, as MeshTurned turns it; 10^8 m out, the
+      // The camera gone round by orbit sees the world as the resting camera sees it turned back by orbit; 10^8 m out, the
       // camera's place round the station is lost in the distance.
-      const float cosine = static_cast<float>(std::cos(turn));
-      const float sine = static_cast<float>(std::sin(turn));
+      const float cosine = static_cast<float>(std::cos(orbit));
+      const float sine = static_cast<float>(std::sin(orbit));
       constexpr float FAR_METERS = 1.0e8f;
       const NeuronClient::Point distant = camera.ScreenAt(
-        {(cosine * star[0] + sine * star[2]) * FAR_METERS, star[1] * FAR_METERS, (cosine * star[2] - sine * star[0]) * FAR_METERS});
+        {(cosine * star[0] - sine * star[2]) * FAR_METERS, star[1] * FAR_METERS, (cosine * star[2] + sine * star[0]) * FAR_METERS});
       Assert::AreEqual(distant.x, seen->x, 0.5f);
       Assert::AreEqual(distant.y, seen->y, 0.5f);
-      if (turn != 0.0)
+      if (orbit != 0.0)
       {
-        Assert::IsTrue(std::abs(seen->x - rested.x) > 50.0f, L"Turning the camera moves the star across the screen");
+        Assert::IsTrue(std::abs(seen->x - rested.x) > 50.0f, L"Moving the camera moves the star across the screen");
       }
     }
   }

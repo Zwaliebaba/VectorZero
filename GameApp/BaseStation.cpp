@@ -433,18 +433,18 @@ float StationCamera::FocalPixels() const noexcept
   return m_scaleY / static_cast<float>(std::tan(FIELD_OF_VIEW_RADIANS * 0.5));
 }
 
-StationSky StationCamera::Sky(double _turnRadians) const noexcept
+StationSky StationCamera::Sky(double _orbitRadians) const noexcept
 {
-  // The station turned by R about the spire is, to the sky, the camera turned by R's inverse: the camera's axes go round
-  // the other way, so a star crosses the screen as a fixed point of the world would while the camera orbits.
-  const float cosine = static_cast<float>(std::cos(_turnRadians));
-  const float sine = static_cast<float>(std::sin(_turnRadians));
-  const auto back = [&](const std::array<float, 3>& _axis)
-  { return std::array<float, 3>{cosine * _axis[0] - sine * _axis[2], _axis[1], sine * _axis[0] + cosine * _axis[2]}; };
+  // The camera gone round the spire: its axes turned about Y as MeshTurned turns a point, so a star crosses the screen as
+  // a fixed point of the world far along its direction would.
+  const float cosine = static_cast<float>(std::cos(_orbitRadians));
+  const float sine = static_cast<float>(std::sin(_orbitRadians));
+  const auto round = [&](const std::array<float, 3>& _axis)
+  { return std::array<float, 3>{cosine * _axis[0] + sine * _axis[2], _axis[1], cosine * _axis[2] - sine * _axis[0]}; };
   StationSky sky;
-  sky.basis.right = back(m_right);
-  sky.basis.up = back(m_up);
-  sky.basis.toward = back(m_toward);
+  sky.basis.right = round(m_right);
+  sky.basis.up = round(m_up);
+  sky.basis.toward = round(m_toward);
   // The camera's axis, its clip's x and y of 0, on the frame's pixels, from the frame's middle.
   sky.basis.axisOffsetPixels = {m_centerX - m_frameMiddle.x, m_footY + m_scaleY * m_footNdc - m_frameMiddle.y};
   sky.focalPixels = FocalPixels();
