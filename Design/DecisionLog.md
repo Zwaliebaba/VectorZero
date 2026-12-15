@@ -4,11 +4,12 @@ The log is the record that a decision was taken, when, and by which numbers. A r
 
 ## The files
 
-The rows are kept one file per hundred, listed below, oldest first. A new row goes at the end of the last file, and a new file is opened at each hundred: the first of the next hundred opens `D301-D400.md` in `Log/`.
+The rows are kept one file per hundred, listed below, oldest first. A new row goes at the end of the last file, and a new file is opened at each hundred: the first of the next hundred opens `D401-D500.md` in `Log/`.
 
 - [D001-D100.md](Log/D001-D100.md)
 - [D101-D200.md](Log/D101-D200.md)
 - [D201-D300.md](Log/D201-D300.md)
+- [D301-D400.md](Log/D301-D400.md)
 
 ## What stands, and what is retired
 
