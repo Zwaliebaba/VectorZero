@@ -153,8 +153,9 @@ public:
       const NeuronClient::ModelPart& part = table.parts[_instance.part];
       return std::max(part.boundsMax[0] * _instance.world[0], part.boundsMax[2] * _instance.world[10]);
     };
-    for (float meters = 40.0f; meters <= 1'200.0f; meters += 10.0f)
+    for (int tens = 4; tens <= 120; ++tens)
     {
+      const float meters = 10.0f * static_cast<float>(tens);
       for (int level = 1; level <= GameApp::SHIELD_TOP_LEVEL; ++level)
       {
         const std::vector<NeuronClient::MeshInstance> shield = GameApp::PlaceShield(table, meters, level, std::nullopt);
