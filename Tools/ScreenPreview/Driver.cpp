@@ -1416,6 +1416,8 @@ int Run(int _argc, char** _argv)
         _base.queue.clear();
         _base.ships.clear();
         _base.foundingEnds = _base.now + CommonLogic::SimDuration::Hours(26);
+        // Nothing is founded yet, so the fixture's log of its founding goes.
+        std::erase_if(_base.rail, [](const GameApp::RailItem& _item) { return _item.title.starts_with(L"Outpost founded"); });
         return;
       }
       for (std::int32_t fewer = 0; fewer < CommonLogic::SMALL_BODY_FEWER_SITES; ++fewer)

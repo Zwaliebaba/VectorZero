@@ -109,3 +109,50 @@ These are PR 3 and PR 4 of Overhaul 2.19:
 - "Send a ship here" on far places with flight time at 1 g (D224), and the map-use log (D225).
 - The art checklist AC-1 to AC-20, the metric scripts, and the driver's `scale:M`.
 - The hardware runs H1 to H9 (`Design/Playtests/SystemMapHardware.md`). They are the owner's.
+
+## Amended, 15 December 2026: the handoff goes on to the station (C-20)
+
+**Where the station is drawn.** This is the moment of the orbit the views are drawn at, fixed to the star (`StationFrameOn`). The map's glide onto a base ends on the body's disc, as `BodyPose` frames it. The station stands on that disc's limb, in the map's view, at the point where the star stands `STATION_STAR_ELEVATION_DEGREES` (20°) above the local level. Of the two such points, it takes the one nearer the top of the disc, which is on the star's side of the top. The station's frame is rigid in the map's world:
+- y is straight up from the body's centre through the station;
+- z points toward where the map's camera stood;
+- x is y × z.
+
+The sky behind the station is therefore the map's sky seen from there (D307). The star over the station is the true direction to the star, so its height is 20° by construction. This replaces `StationStarSeen`'s bearing on the system screen. That bearing still lights a screen with no frame: the developer's view and the arrival.
+
+**Where 20° cannot be had.** The map can be turned or tilted until the star stands nearly along the line of sight, in front of the body or behind it. Every limb point then sees it lower than 20°. The station takes the limb point that sees it highest, which is the point under the star's direction across the view. With the star exactly along the line of sight, it takes the top of the disc. What the player sees:
+- **Star behind the body:** a station on the limb with the star low behind it, a thin crescent of lit ground and a dark station face.
+- **Star in front:** the same point with the ground lit full on and the star low behind the camera.
+- **Star exactly along the line of sight:** the star on the level. That is the arrival's dawn, with the ice nearly dark.
+
+**The glide has two legs, in the same 450 ms** (`ZOOM_MILLISECONDS`, unchanged, so M28's state machine and its tests stand):
+- In the first half of the closeness, the map's own glide runs to `BodyPose`, as before. It eases out to rest on the body's disc.
+- In the second half, the planet screen draws its station's camera coming on from that view (`StationCamera` with a `StationApproach`). It eases in from rest. The eye starts where the map's camera would stand to see the true sphere at the disc's drawn size, on the ray through the disc's middle. It closes on the station's rest by the same factor each moment. The camera's axes turn from the map's to the rest's at an even rate, and its focal length and axis go from the map's to the rest's.
+- Body to body, the station left goes back out to its disc first, and the closeness is shared in thirds.
+- Going out is the same legs backwards.
+
+**Continuity at the switch.** At share 0 the planet screen draws the following:
+- **The sky:** the map's basis, focal length and middle.
+- **The body:** as the map's disc (`FillSurface` with the map's surface basis, light, tint and air halo), as long as the eye is more than 4 radii off. Between 4 and 1.6 radii it gives way to the near ground (`FillSurfaceNear`), which is drawn under it throughout.
+- **The marks, the hairlines and the works:** they come in over the last fifth of the approach.
+
+The two shaders light differently, a soft terminator and rim against Lambert's law. The crossfade hides that, and no shader changed. `PlanetPS.hlsl` is C-27's.
+
+**Assumptions.**
+- Every station is drawn 200 km above its body (`STATION_ORBIT_HEIGHT_METERS`). There is no moon mass in the rules, so there is no period to derive an orbit from.
+- The legs share the old 450 ms. Five decades of distance in 225 ms is quick, and the time is D100's guess, so the owner may want it longer.
+
+**A base being founded** (C-20, client side only):
+- **The view.** While a settler of the seat's founds on a body where no outpost stands, the system screen keeps a planet screen for it. Its card offers "View base ↗". The station there is dark: Command 1 alone, no lamp and no ambient, with no collars, works or walls' callout, and Command's callout alone. Only the frame's bar and rail stand. The stats area holds one plain line, "Founding · ends Day 3 10:21", from the settler's `ends`. No sheet opens and no mark takes a tap, so nothing can be ordered.
+- **The light's climb.** Once the outpost exists, the first time a launch draws its screen within one game day of its founding, the light climbs from Command both ways, as the arrival's does (`ARRIVAL_CLIMB_MILLISECONDS`), and the ambient comes up with it. It does this once. The founding time is `FoundedAt`'s: the settler's `ends`, or the send's planned founding. Which bases have climbed is held in memory only.
+
+**Tests.** `HandoffTests`:
+- **At the switch, on phone and tablet:** the map's last frame draws `HandoffOnto`'s camera and Cradle's disc. The station's first frame draws the same sky basis to 1e-4, focal length and middle, and the disc within a pixel (measured: 0.0001 px). The star stands 20° up to 1e-3°.
+- **The approach:** it closes monotonically, the body only grows, and at share 1 it is the rest camera.
+- **Going out:** the station's leg first, the map's after.
+- **The frame's rule:** 20° on the star's side of the top, the nearest point behind the body, and the top along the line of sight.
+
+`FoundingViewTests`:
+- the founding view is dark, with Command's callout alone, no queue or ships, the line, and no sheet from a tap;
+- the light climbs once, a second view is lit at once, and a base founded more than a day ago never climbs.
+
+The map's existing tests are unchanged and pass.

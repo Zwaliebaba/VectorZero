@@ -12,6 +12,7 @@ Pictures that set or record a direction for the game's look. They are illustrati
 | `StationStates/` | The station's states on the base screen: planned, building, output lost, under siege and recovering, at three sizes; software previews. | ADR-047 |
 | `StationShips/` | The ships at the station's Dock as their own hulls at true scale, at rest and at the Dock, each hull alone, and one leaving; software previews. | D302, ADR-047 |
 | `RestFrame/` | The station's frame at rest before and after the fix to C-18's framing: base-start at three sizes, the Outpost tab, and a Dock with ships; software previews. | ADR-047 |
+| `OtherBases/` | Veil's outpost and Marrow's colony over their own bodies, a base while its settler founds, a grown Cradle before and after the horizon's line, and the handoff from the map as a strip of frames; software previews. | ADR-047, ADR-050 |
 | `BaseFrame/` | The base screen before and after its frame from the owner's review, on the three size classes; software previews. | D313 |
 | `VECTOR_ZERO Command Console.webp` | The owner's original reference image for the look. | D49 |
 
