@@ -1,6 +1,6 @@
 # ADR-072 — The station's mesh pipeline: a depth buffer, lit triangles and the baked table
 
-Status: **draft, 15 December 2026, for the leader's review.** It records the spike of C-14 (`Design/3DPlan.md`, section 8), which D299 put before G0's build is cut. Nothing in it has run on a GPU: it was written and tested on Linux, where there is no Direct3D, and compiled by CI. Every figure that needs hardware reads "not yet measured", and the owner fills them from the developer view on an x64 PC and on the ARM64 tablet. The record is not accepted until they are.
+Status: **draft, 15 December 2026, for the leader's review.** It records the spike of C-14 (`Design/3DPlan.md`, section 8), which D299 put before G0's build is cut. Nothing in it has run on a GPU: it was written and tested on Linux, where there is no Direct3D, and compiled by CI. Every figure that needs hardware reads "not yet measured", and the owner fills them from the base screen, by `--frame-log` and PIX, on an x64 PC and on the ARM64 tablet. The record is not accepted until they are. **Amended by D308 (C-23):** the developer bench this record built is gone, with `--station` and `--station-msaa`; the base screen is the station at every launch, and a table or a pipeline that cannot be made stops the launch.
 
 It adds to ADR-045's renderer and takes nothing from it. Its last line of "What it forecloses", "No depth buffer", now holds for everything but a mesh pass.
 
@@ -128,131 +128,77 @@ The renderer then sets its own root signature, heap, constants and topology agai
 - **a little that reaches every face,** 3.5%, as the planets' night side keeps (ADR-041);
 - **the part's lamps,** by a factor from 0 to 1 that the game sets for each drawn part. A lit lamp is its own colour whatever falls on it. A lit window shows 55% of the lamps' colour, and every other face of a lit part takes 10% of it, so that a lit deck reads as lit from its dark side.
 
-**A material is a flat colour, one of six, and the game sends the six.** The developer view takes them from the theme's colours (`Ui.h`): steel for the hull and the truss, a darker plate, deep space for glass, amber for a lamp, steel blue for the accent. `DesignTokens.h` holds motion and measures and no colour, so no colour token was there to fit; the lamps' rise takes its time from `MOTION_CHANGE_FLASH_SECONDS`.
+**A material is a flat colour, one of six, and the game sends the six.** The base screen takes them from the theme's colours (`Ui.h`): steel for the hull and the truss, a darker plate, deep space for glass, amber for a lamp, steel blue for the accent. `DesignTokens.h` holds motion and measures and no colour, so no colour token was there to fit; the lamps' rise takes its time from `MOTION_CHANGE_FLASH_SECONDS`.
 
 There are no shadows and no textures. A face on the night side is close to the sky's own colour, which is the silhouette `3DPlan.md` section 3 asks for.
 
 ### Anti-aliasing
 
-**Four samples a pixel is built, behind a second option, because it was a small addition:** one more colour target and a resolve of two short shaders. The owner can compare the look and the cost.
+**Four samples a pixel is built into the pipeline, because it was a small addition:** one more colour target and a resolve of two short shaders.
 
-- With the option, a pass draws the solids into a target of four samples a pixel, cleared to nothing, with a depth buffer of four samples.
+- Made with four samples, a pass draws the solids into a target of four samples a pixel, cleared to nothing, with a depth buffer of four samples.
 - `MeshResolvePS.hlsl` then lays the mean of each pixel's samples over the frame. A sample a solid covered is opaque and one it did not is nothing, so the mean is the solid's colour premultiplied by how much of the pixel it covers.
-- `ResolveSubresource` was not used: it writes whole pixels, and would wipe the body's disc and the sky the station stands over. The alternative, the whole frame at four samples, would make every pipeline pay for what only the solids need.
-- Where a device cannot give four samples of the back buffer's format, the pipeline draws at one and the view says "MSAA off".
+- `ResolveSubresource` was not used: it writes whole pixels, and would wipe the body's limb and the sky the station stands over. The alternative, the whole frame at four samples, would make every pipeline pay for what only the solids need.
+- Where a device cannot give four samples of the back buffer's format, the pipeline draws at one.
 
-Without the option none of this is made: no second target, no resolve pipeline, no table in the root signature.
+Made with one sample, none of this is made: no second target, no resolve pipeline, no table in the root signature.
 
-### The developer view
+**The base screen draws at one sample a pixel for now** (`STATION_MULTISAMPLE` in `GameApp/Client.cpp`). Whether four samples ship is open until the tablet's figures are measured, and the owner decides it then; until D308 only the bench could turn them on. Measuring them takes a build with that constant set true, since no launch option chooses it.
 
-**`GameApp::StationSpike` is a bench, behind `--station`, and no screen of the game.** It draws Cradle's disc across the foot of the view, by the planets pipeline as the base view draws it, and over it the full station of C-15's parts, placed as `Tools/StationModels/README.md` section 4 places them:
-- the keel, then Depot 6, Shipyard 3, Habitat 6, Dock 5, Command 5, Lab 3 and Array 4: 626 m from the keel's foot to the mast's head;
-- a ship at each of the Dock's five arms, its tail at the berth and its nose out: the survey ship, the guard ship, the freighter, the trader and the settler, from the topmost arm down;
-- the seat's ship at Command's lock, nose up the spire;
-- with key 5, Shield 5 round it all: the ribs stretched along the spire to the station's height, and five hoops.
+### The developer view, removed
 
-It is the heaviest station the table can make, so that what is measured is the most a base can cost. Which ship waits at which arm, and how the seat's ship sits at the lock, are the bench's choices and settle nothing for the game.
-
-Counted from the table: the station with its ships is 52 draws and 34,152 triangles, and with the Shield 58 draws and 38,856. The camera looks from near +Z, the side the arms, the radiators and the Lab's booms are seen from, and stands back until the station has two thirds of the view's height.
-
-| Launch option | What it does |
-|---|---|
-| `--dev --station` | the bench in place of the game |
-| `--dev --station --station-msaa` | the same, the solids at four samples a pixel |
-| `--frame-log`, with either | the frame's line to the debugger, then the bench's own |
-
-`--station` needs `--dev`, and `--station-msaa` needs `--station`. Under `--station` no run is begun, loaded, saved or logged, and a run already in the folder is left as it is.
-
-| Key | Button | What it does |
-|---|---|---|
-| 1 | "1 Lit" or "1 Dark" | brings the station up, or lets it go dark, over 1.5 s; the light climbs from Command to the keel and the mast's head |
-| 2 | "2 Turn" or "2 Stop" | turns the station about its axis at 20° a second, or stops it |
-| 3 | "3 Hide" or "3 Show" | leaves the station out, so the frame's GPU time without it can be read |
-| 4 | "4 Measure" | counts 120 frames in the state the view is in, after 30 it lets pass |
-| 5 | "5 Shield" or "5 No Shield" | draws the Shield round the station, or leaves it out |
-| Q, E | none | turn by 15° |
-| a drag | none | turns by hand: the whole width is half a turn |
-
-**It shows, top left:** the view's size in pixels and its state; the CPU time and the GPU time of the last frame (the CPU time is the frame's wall time less what it waited for the GPU before recording and for the display in `Present`, so a display's pace does not read as work); the GPU time of the station's pass alone; the parts and triangles drawn; and each measure's means and most, the last six.
-
-**It writes to the frame log,** after the frame's own line, which is unchanged:
-
-```
-Vector:Zero station: pass GPU … ms, lamps 1.00, turned 12.5 deg, 52 parts, 34152 triangles
-Vector:Zero station measure: at rest, lit, station drawn, MSAA off: station pass GPU mean … ms, most … ms; frame GPU mean … ms, most … ms; CPU mean … ms, most … ms; 120 frames
-```
-
-Every time in that example is left as "…": none has been measured.
+C-14 built a bench, `GameApp::StationSpike` behind `--dev --station`, that drew the heaviest station the table can make (Depot 6 to Array 4 with a ship at every arm, 52 draws and 34,152 triangles, 58 and 38,856 with the Shield) over Cradle's disc, with keys to light it, turn it, hide it, count 120 frames and draw the Shield, and a readout of its frames' cost. D308 removed it, its options and its tests: what is left to measure on a device is measured on the base screen. It is in git at `64cae99`.
 
 ### How the pass is timed
 
-**The pipeline has two timestamp queries of its own for each frame in flight,** one before the pass and one after it, the resolve included. They are resolved into a readback buffer and read when the same frame in flight comes round, after the swap chain has waited for it, as the frame's own are (`SwapChain.cpp`). A queue that cannot time itself still draws, and the view shows "-".
+**The pipeline has two timestamp queries of its own for each frame in flight,** one before the pass and one after it, the resolve included. They are resolved into a readback buffer and read when the same frame in flight comes round, after the swap chain has waited for it, as the frame's own are (`SwapChain.cpp`). A queue that cannot time itself still draws, and `--frame-log` writes "-".
 
 Two cautions for whoever reads the figures:
-- **A GPU that defers its work,** as a tile-based one does, may not do a pass's work between the pass's two timestamps. Key 3 is the cross-check: the frame's GPU time with the station and without it, measured the same way, is the station's cost whatever the GPU defers.
-- **"At rest" is not a frame in a second.** A measure at rest draws 120 frames one after another of a station that does not move. A GPU woken for one frame after a rest may be slower than that.
+- **A GPU that defers its work,** as a tile-based one does, may not do a pass's work between the pass's two timestamps. PIX is the cross-check: a GPU capture of the base screen times the "Draw Meshes" event the renderer puts round every mesh batch, from what the GPU did, whatever it defers.
+- **A frame at rest is a frame after a rest.** The base screen draws only while something changes, so a GPU woken for one frame may be slower than one drawing frame after frame, as while a drag turns the station.
 
 ### The rest state
 
-**The view draws when something changes and stops when it settles** (`3DPlan.md`, section 6), as the base screen and the system view do: the client draws a frame only when the window asks for one.
-
-- `StationSpike::Show` returns whether another frame should follow at once, and the client asks the window for one only then.
-- It returns true while the station turns, while the lamps rise or fall, and while a measure counts.
-- After the last change it returns true for four frames more, and then false. The GPU's times come back two frames late, so the four are what it takes for the figures on screen to be those of the picture on screen.
-- Any input is a change. Left alone, the view asks for nothing and the GPU does nothing.
-- The time since the last frame counts toward a turn only if that frame moved, so a view that rested does not jump when it wakes.
-
-`3DPlan.md` says "stops a second after it settles". The bench stops after four frames. The station's own screen, at C-16, takes its figure from the plan.
+**The base screen draws when something changes and stops when it settles** (`3DPlan.md`, section 6): the client draws a frame only when the window asks for one. While a drag turns the station, input draws the frames; let go, the station holds its turn for 3 s, eases back over 0.6 s, and asks for four frames more, so that the GPU's times, which come back two frames late, are the picture's own; then it asks for none (`StationTurn`, ADR-047's amendment of 15 December 2026).
 
 ## The cost of a frame
 
-**Not yet measured.** The owner fills this table from the developer view: for each row, set the state with keys 1 and 2, press 4, and copy the measure's line. Launch once without `--station-msaa` and once with it. The device's name and the view's size are the owner's to write; the size is on the readout's first line.
+**How a device is measured.** On the base screen, with `--frame-log`, which writes one line a frame to the debugger:
 
-| Device | Resolution | MSAA | State | Station pass GPU, mean (ms) | Station pass GPU, most (ms) | Frame GPU, mean (ms) | Frame CPU, mean (ms) |
+```
+Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms
+```
+
+- **CPU** is the frame's wall time less what it waited for the GPU before recording and for the display in `Present`, so a display's pace does not read as work; **GPU** is the whole frame on the GPU; **station** is the mesh pass alone, by the pipeline's timestamps, "-" in a frame that drew no station or on a queue that cannot time itself.
+- Launch `VectorZero.exe --frame-log`, under a debugger or DebugView with its output saved to a file, on the device's own screen, and open the home base's Outpost tab.
+- **Turning:** drag across the station without letting go for ten seconds or more; every frame of the drag is drawn. **At rest:** let go and wait; the last four frames before the screen stops asking are a station at rest. Take the mean and the most of each column over the frames of each state; the GPU's times come two frames after the frame they time.
+- **The cross-check** is a PIX GPU capture of a frame of each state, timing the "Draw Meshes" event; PIX's CPU markers (`Client.Show`, `Renderer.Record`) give the CPU side.
+- **Four samples** need a build with `STATION_MULTISAMPLE` true (`GameApp/Client.cpp`), measured the same way.
+
+The station on the base screen is the base's own, not the heaviest the table can make: a fuller base is measured by playing it up, or on a run whose base has grown.
+
+| Device | Resolution | MSAA | Base | State | Station pass GPU, mean (most), ms | Frame GPU, mean (most), ms | Frame CPU, mean (most), ms |
 |---|---|---|---|---|---|---|---|
-| x64 PC: NVIDIA GeForce RTX 4070 | 1920 × 1080 | off | at rest, dark | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | off | at rest, lit | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | off | turning, dark | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | off | turning, lit | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | 4x | at rest, dark | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | 4x | at rest, lit | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | 4x | turning, dark | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | 4x | turning, lit | not yet measured | not yet measured | not yet measured | not yet measured |
-| ARM64 tablet: not yet measured | not yet measured | off | at rest, dark | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | off | at rest, lit | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | off | turning, dark | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | off | turning, lit | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | 4x | at rest, dark | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | 4x | at rest, lit | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | 4x | turning, dark | not yet measured | not yet measured | not yet measured | not yet measured |
-| | | 4x | turning, lit | not yet measured | not yet measured | not yet measured | not yet measured |
+| x64 PC: NVIDIA GeForce RTX 4070 | 1920 × 1080 | off | home at the start | turning | not yet measured | not yet measured | not yet measured |
+| | | off | home at the start | at rest | not yet measured | not yet measured | not yet measured |
+| ARM64 tablet: not yet measured | not yet measured | off | home at the start | turning | not yet measured | not yet measured | not yet measured |
+| | | off | home at the start | at rest | not yet measured | not yet measured | not yet measured |
+| | | 4x | home at the start | turning | not yet measured | not yet measured | not yet measured |
+| | | 4x | home at the start | at rest | not yet measured | not yet measured | not yet measured |
 
-The Shield's lattice is the finest thing in the table. One more measure a device and each way, with key 5: at rest, lit, the Shield drawn.
+**History: measured on the bench before D308.** The Shield's lattice is the finest thing in the table, and the heaviest station with it was measured on the bench, at rest, lit, the Shield drawn:
 
 | Device | MSAA | Station and Shield pass GPU, mean (ms) | Frame GPU, mean (ms) |
 |---|---|---|---|
 | x64 PC | off | 0.003 (most 0.010) | 1.064 (most 1.448) |
 | x64 PC | 4x | 0.128 (most 0.344) | 1.651 (most 4.258) |
-| ARM64 tablet | off | not yet measured | not yet measured |
-| ARM64 tablet | 4x | not yet measured | not yet measured |
 
-The owner measured both x64 rows on 15 December 2026 on a Release build of main after #180, at 1920 × 1080; the frame's CPU time, less its waits, was 0.519 ms off and 0.541 ms with 4x. The lattice measured here gives way to the Shield's glow (D305, C-21), whose cost is measured again then.
-
-The cross-check, once a device and once each way: the frame's GPU time with the station hidden (key 3, then key 4).
-
-| Device | MSAA | Frame GPU, station hidden, mean (ms) |
-|---|---|---|
-| x64 PC | off | not yet measured |
-| x64 PC | 4x | not yet measured |
-| ARM64 tablet | off | not yet measured |
-| ARM64 tablet | 4x | not yet measured |
+The owner measured both rows on 15 December 2026 on a Release build of main after #180, at 1920 × 1080; the frame's CPU time, less its waits, was 0.519 ms off and 0.541 ms with 4x. The lattice measured there gives way to the Shield's glow (D305, C-21), whose cost is measured again then. The bench's other rows were never measured, and went with it.
 
 Also not yet measured, and the owner's to judge on the device:
 - whether the fine parts, the truss most of all, alias without the four samples, and whether four are enough;
 - the video memory the depth buffer and the four-sample targets take at the tablet's size;
 - the lit look, which `3DPlan.md` section 9 leaves open until the device shows it.
-
-The bench draws every triangle of the heaviest station, so these figures are the real parts' and need no second measuring for C-15. They do not hold the callouts, the marks and the panels the base screen draws over the station at C-16.
 
 ## What it forecloses
 
@@ -260,8 +206,8 @@ The bench draws every triangle of the heaviest station, so these figures are the
 - **A part is never mirrored.** A place with a negative determinant would be lit inside out and drawn from behind.
 - **Opaque solids only.** The Shield's lattice and a build's frame of struts (`3DPlan.md`, section 3), if they are to be seen through, need a blended pass after this one, or thin solid struts.
 - **A solid has a depth only against other solids of its pass.** A callout or a mark drawn after the pass is over the station wherever it is, which is what the diagram's callouts want.
-- **The resource is the executable's.** Whatever draws the station outside `VectorZero.exe`, as the native preview driver would, needs the table handed to it another way.
-- **The Linux preview does not draw a mesh pass.** `Tools/ScreenPreview/Driver.cpp` and `Render.py` are unchanged. The software rasterizer `3DPlan.md` section 6 names for the screen's preview is still to be written, at C-16; `Tools/StationModels/Render.py` draws the parts for approval, not a screen.
+- **The resource is the executable's.** Whatever draws the station outside `VectorZero.exe` needs the table handed to it another way: the Linux preview reads the committed file, and the native preview driver draws no base.
+- **No base screen without the pipeline (D308).** A device that cannot make the mesh pipeline, or a build whose table cannot be read, does not start: there is no 2D base screen to fall back on.
 
 ## Done
 
@@ -274,10 +220,9 @@ The bench draws every triangle of the heaviest station, so these figures are the
 - `Model/StationParts.bin` and `StationParts.h`, C-15's, registered in the project and its filters.
 
 **The game, `GameApp`:**
-- `LaunchOptions`: `--station` and `--station-msaa`.
-- `StationSpike.h`, `.cpp`: the bench.
-- `Client`: under `--station`, no run host, the table read from the resource, the bench in place of the game, and its lines in the frame log.
+- `Client`: the table read from the resource and the pipeline made at every launch, or the launch stopped (D308); the station's pass in `--frame-log`'s line.
 - `FrameStats`: the mesh pass's GPU time.
+- The bench, `StationSpike.h`, `.cpp`, with `--station` and `--station-msaa`, was here until D308 removed it (C-23).
 
 **The executable:** `VectorZero.rc`.
 
@@ -287,16 +232,16 @@ The bench draws every triangle of the heaviest station, so these figures are the
 - `ModelTableTests`, nine: a table read as written; a bad magic; shorter than a header; counts past the end, each count in turn, a table cut short and one with a byte over; an indexCount not a multiple of 3; a part past the index table, and one that wraps; an index out of range, by itself, by its base vertex and below zero; a material the pipeline lacks; a table of nothing.
 - `MeshViewTests`, six: the right hand's turns; the order of two transforms; a stretch along its axis alone; the target in the middle; right is right and up is up; depth from the near plane to the far.
 - `DrawListTests.AMeshPassIsABatchOfItsOwnInItsPlace`.
-- `StationSpikeTests`, ten: the full station of the README's table, each module on the ones below it and each turn the README's way; a ship at each arm with its nose out, and the seat's at the lock; the Shield stretched to the station with no lamp; a turn about the axis; the station after the body and before the interface, and every part inside the view; left alone it stops drawing; the lamps climb and then it rests; turning draws every frame until stopped; hidden, no pass, and key 5 adds the Shield; a measure counts its frames and says what it found.
-- `LaunchOptionsTests.TheStationsSpikeIsADeveloperViewAndOffByDefault`.
+- `LaunchOptionsTests.TheStationsBenchIsRetired`: `--station` and `--station-msaa` are refused with D308's reason. `StationSpikeTests` went with the bench.
 
 **Verified, and how:**
 - **On Linux, with g++ 13:** the portable build (`Tools/ScreenPreview/Build.py`) compiles and links, and the `NeuronClient` and `GameApp` suites were run against its objects under a stand-in for `CppUnitTest.h`.
 - **The reader accepts C-15's committed table as it is,** and the station was drawn from it on Linux by a throwaway software rasterizer, from the bench's own scene and instances, with the pipeline's rule for a front face, its depth test and its normals: the parts stand where the README puts them, the Shield's ribs reach the station's head, and no face is missing or inside out.
-- **A manual run of CI on the branch, Debug, x64 and ARM64,** built the executable with the pipeline, the four shaders and the resource, and ran the client's suites and the application smoke test, which launches the default game. That is a compile and a default launch. It is not a run of the bench: CI never passes `--station`, so no mesh pass has been drawn by Direct3D.
+- **A manual run of CI on the branch, Debug, x64 and ARM64,** built the executable with the pipeline, the four shaders and the resource, and ran the client's suites and the application smoke test, which launches the default game. That was a compile and a default launch. Since D308 the default launch draws the station, and C-23's run (49495231624) drew the mesh pass under WARP in the smoke test, its time on `--frame-log`'s line.
+- **On the owner's x64 PC (RTX 4070), on 15 December 2026,** the bench drew the station, lit and dark, with 4x and without; the figures are the history rows above. The Direct3D debug layer's one word, a buffer's initial state, was mended in #180.
 - `Build/CheckFormat.py`, `Build/CheckProjectFiles.py`, `Build/CheckDesign.py --strict` and `Tools/StationModels/Check.py` are clean.
 
 **Not verified:**
-- **No mesh pass has been drawn by a GPU, or by WARP.** `MeshPipeline.cpp`, the four shaders and the resource are compiled and linked, and nothing more. The first launch with `--station` is the owner's, and the Direct3D debug layer's first word on the pipeline comes then.
+- **The base screen's station has not been drawn on a GPU,** only by WARP in CI: the owner's run of a build after C-23 is the first.
 - **ARM64 has been compiled, Debug, and never run.** A pull request builds x64 only; a manual run of CI on the branch built Debug for ARM64 and linked it. The build that ships is Release, which needs the manual run of the workflow with Release chosen, before the owner's run on the tablet.
 - **Every figure of "The cost of a frame".**

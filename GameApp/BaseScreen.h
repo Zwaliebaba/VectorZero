@@ -81,8 +81,7 @@ inline constexpr float WHEEL_OUT_TO_SYSTEM_NOTCHES = 1.0f;
 
 /// The base view, or planet screen (SA.5, D85, D102, D103): the base's station in orbit over its body's limb (D296,
 /// D303), each site's mark and label beside the station joined by a hairline to the section, collar or work on the
-/// surface it names, or, with no station to draw, the body drawn large and lit with its build sites on its surface
-/// and round its rim (ADR-041); the top bar with the pool and its age, the build queue,
+/// surface it names (ADR-047); the top bar with the pool and its age, the build queue,
 /// and the event rail (SA.6) on the right in landscape or along the bottom in portrait. A tapped site
 /// opens its sheet; a tapped card of the rail jumps to the place it concerns. It reads a BaseSnapshot
 /// and asks the base model through BaseOrders, and knows nothing else (ADR-030).
@@ -173,9 +172,9 @@ public:
   /// is called the light is a fixed key from the upper left.
   void FaceStar(float _right, float _up, float _toward) noexcept;
 
-  /// The baked table of the station's parts (ADR-072), while the mesh pipeline could be made: the base is then drawn
-  /// as its station (D296). Without one, as when the pipeline could not be made, the body is drawn with its marks as
-  /// before. The table must outlive the screen.
+  /// The baked table of the station's parts (ADR-072): the base is drawn as its station (D296), and there is no other
+  /// base screen (D308). The client does not start without one; until it is given, nothing of the base is drawn. The
+  /// table must outlive the screen.
   void SetStation(const NeuronClient::ModelTable* _table) noexcept
   {
     m_station = _table;
@@ -246,7 +245,6 @@ private:
   void QueueConstruction(NeuronClient::Ui& _ui, const BaseSnapshot& _base);
   void ShowPool(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowSummary(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, bool _oneLine);
-  void ShowBody(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// The base as its station (D296, D303): the system map's sky over _sky, laid on the station's camera (D307), the body's
   /// limb across the foot of _area, the station over it, and each site's callout beside it. _clearRight is where the
   /// panels at the left end in landscape; the station and its callouts stand to the right of it where there is room.

@@ -65,9 +65,6 @@ struct SurfaceLook
 /// the art pass after G0 (D173).
 [[nodiscard]] SurfaceLook SurfaceFor(std::wstring_view _name) noexcept;
 
-/// A field of faint stars over _area, the same for the same _seed.
-void DrawStarField(NeuronClient::DrawList& _draw, const NeuronClient::Rect& _area, float _densityPerSquarePixel, std::uint32_t _seed);
-
 /// A star cell of the sky, on a side: the same count of stars per millimetre on every device (D223, ADR-052), 2.5 mm,
 /// small and sparsely filled so the stars fall nearly at random, as the approved mockup's (D226). The system map and
 /// the station's views share it, so their stars are one sky.

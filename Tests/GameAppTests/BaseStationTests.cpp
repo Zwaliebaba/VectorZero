@@ -212,8 +212,9 @@ public:
     const NeuronClient::Point rested = GameApp::SkyPixel(camera.Sky(0.0), viewport, star).value_or(NeuronClient::Point{});
     for (const double orbit : {0.0, 0.25, -0.6})
     {
-      const std::optional<NeuronClient::Point> seen = GameApp::SkyPixel(camera.Sky(orbit), viewport, star);
-      Assert::IsTrue(seen.has_value(), L"The star is in front of the camera");
+      const std::optional<NeuronClient::Point> drawn = GameApp::SkyPixel(camera.Sky(orbit), viewport, star);
+      Assert::IsTrue(drawn.has_value(), L"The star is in front of the camera");
+      const NeuronClient::Point seen = drawn.value_or(NeuronClient::Point{});
       // The camera gone round by orbit sees the world as the resting camera sees it turned back by orbit; 10^8 m out, the
       // camera's place round the station is lost in the distance.
       const float cosine = static_cast<float>(std::cos(orbit));
@@ -221,11 +222,11 @@ public:
       constexpr float FAR_METERS = 1.0e8f;
       const NeuronClient::Point distant = camera.ScreenAt(
         {(cosine * star[0] - sine * star[2]) * FAR_METERS, star[1] * FAR_METERS, (cosine * star[2] + sine * star[0]) * FAR_METERS});
-      Assert::AreEqual(distant.x, seen->x, 0.5f);
-      Assert::AreEqual(distant.y, seen->y, 0.5f);
+      Assert::AreEqual(distant.x, seen.x, 0.5f);
+      Assert::AreEqual(distant.y, seen.y, 0.5f);
       if (orbit != 0.0)
       {
-        Assert::IsTrue(std::abs(seen->x - rested.x) > 50.0f, L"Moving the camera moves the star across the screen");
+        Assert::IsTrue(std::abs(seen.x - rested.x) > 50.0f, L"Moving the camera moves the star across the screen");
       }
     }
   }

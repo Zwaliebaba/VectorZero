@@ -245,26 +245,6 @@ void DrawPropellantSign(DrawList& _draw, Point _center, float _sizePixels, Color
   Polyline(_draw, _center, half, width, _color, {{-0.53f, 0.16f}, {0.0f, -0.9f}, {0.53f, 0.16f}});
 }
 
-void DrawStarField(DrawList& _draw, const NeuronClient::Rect& _area, float _densityPerSquarePixel, std::uint32_t _seed)
-{
-  // A small linear congruential generator: the same field for the same area and seed, frame after frame.
-  std::uint32_t state = _seed * 2'654'435'761u + 1u;
-  const auto next = [&state]
-  {
-    state = state * 1'664'525u + 1'013'904'223u;
-    return static_cast<float>(state >> 8) / static_cast<float>(1u << 24);
-  };
-  const float area = std::max(0.0f, _area.Width()) * std::max(0.0f, _area.Height());
-  const auto count = static_cast<std::uint32_t>(std::min(area * _densityPerSquarePixel, 2'000.0f));
-  for (std::uint32_t i = 0; i < count; ++i)
-  {
-    const Point at = {_area.left + next() * _area.Width(), _area.top + next() * _area.Height()};
-    const float brightness = 0.25f + 0.55f * next() * next();
-    const float radius = 0.6f + 1.1f * next() * next();
-    _draw.FillCircle(at, radius, Color{0.85f, 0.9f, 1.0f, brightness});
-  }
-}
-
 float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs, std::span<const NeuronClient::Rect> _solids) noexcept
 {
   constexpr int SAMPLES = 64; // a side of the grid: 4,096 samples, a percent of the view a sample is far finer than the curve needs
