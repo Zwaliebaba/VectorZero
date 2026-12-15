@@ -61,6 +61,8 @@ Four facts shape this plan. Each was read from the tree.
 
 **Decided (D304). On a tablet, marks without labels.** A tablet takes the phone's rule: each site's mark with its level badge and no label beside it, so the station is drawn larger between them, and a mark's label shows when that mark is selected. The desktop keeps its columns of labels. **Set aside:** the labels kept on a tablet, which leave a Command 1 station small until it grows; and labels drawn close beside the silhouette, which would not line up and would move as the station grows.
 
+**Decided (D311). On a tablet, an open sheet covers the Operations rail.** A site's sheet, or any sheet opened over the base screen, takes the rail's place at the right, so the station keeps the middle of the screen at the size it has with no sheet open. The rail comes back when the sheet closes. **Set aside:** the sheet between the stats and the rail, which leaves the station a sliver; and the sheet over the whole screen, which hides the station the sheet is about.
+
 **The camera** rests on one framing a size class. Dragging turns the station; letting go eases it back after a few seconds. Turning is for pleasure and changes nothing that can be tapped. A phone in portrait suits a spire best: it stands the full height with the callouts beside it. A tablet in landscape leans it a little and keeps the stats column clear, as `TheBodyLeavesTheStatsClear` requires.
 
 **States that are seen.** Today's states map onto light, never onto colour alone (D207):
@@ -76,6 +78,8 @@ Four facts shape this plan. Each was read from the tree.
 | Recovering after a sack | the lights at a fraction until output returns (D284) |
 
 **Decided (D305). The Shield is a magnetic field, seen by the plasma it holds.** The field itself cannot be seen. What is seen is the faint glow of the thin plasma it holds, an aurora in small: almost invisible at rest, a pale glow that drifts slowly along the field's lines, and brighter where fire or debris strikes it. It is a rounded capsule that hugs the spire, some 280 m across on a full station and narrower on a short one, and it replaces the lattice; inside it stand the coils that make the field, one a level, which count the Shield's level as D302 counts others. It is drawn as light added over the station, never as a solid surface. The game's name and the Shield's dome sign stay (D198, D201). **Set aside:** an energy bubble, which has no physics (D193); and a sphere some 680 m across, which would draw the station at less than half its size when the Shield is up.
+
+**Decided (D310). The Shield's look.** From C-21's pictures, the owner kept the glow as faint as it is and asked for its drifting filaments to stand out a little more against the even haze, so that the drift reads on a tablet. The coils are drawn thinner and in the hull's dark metal, so that they read as the structure behind the glow and not as the Shield itself. **Set aside:** the glow left as it was; a brighter glow overall, which would make the Shield a solid presence over the station; and one coil whatever the level, which would leave the level to the callout alone.
 
 ## 4. The ships
 
@@ -140,9 +144,10 @@ Each step is an item of band C in `Plan.md`, and one pull request unless it says
 | C-15 | The Blender scripts and the baker: every section, the collar, the trusses, four hulls | The owner approves the renders; the bake is the same bytes on every run; the software preview draws it |
 | C-16 | The station in `BaseScreen` behind the same layout, with callouts | Every existing base test passes; three size classes previewed |
 | C-17 | The states of section 3, the Shield's among them | A scenario for each state |
-| C-21 | The Shield as the field's glow (D305): a pass of added light in the mesh pipeline, the capsule in place of the lattice, the drift along the field's lines and the brightening where it is struck | The owner approves its look; its cost is measured on x64 and on the tablet as an amendment of ADR-072 |
+| C-21 | The Shield as the field's glow (D305): a pass of added light in the mesh pipeline, the capsule in place of the lattice, the drift along the field's lines and the brightening where it is struck; then the filaments' contrast and the coils of D310 | The owner approves its look; its cost is measured on x64 and on the tablet as an amendment of ADR-072 |
 | C-22 | The system map's sky behind the station's views (D307): the base screen, the bench and the arrival; the stars dimmed while a lit body or the station fills the view | The camera's turn and glide move the stars and the screen does not; the base tests unchanged |
 | C-18 | The four hulls at the Dock; tap to send; leaving and arriving | Send-sheet tests unchanged; a ship is told from another in silhouette |
+| C-24 | On a tablet, an open sheet over the Operations rail (D311) | The station keeps its size with a sheet open; the sheet tests unchanged; the tablet previewed with a sheet open |
 | C-19 | The arrival and the switch; the first hint after it | The run's first save is byte for byte today's; G0Report reads the first sitting as before |
 | C-20 | The handoff from the map, and the other bases | The map's tests; Veil and Marrow previewed |
 | C-23 | One base screen and no bench (D308): the old screen and its fallback removed, `--station` and `--station-msaa` and the bench removed, the station's pass time in `--frame-log`'s line | The game starts on the station; a table that cannot be read stops the launch with a message; ADR-072 says how a device is measured now |
