@@ -11,6 +11,7 @@ Pictures that set or record a direction for the game's look. They are illustrati
 | `StationSky/` | The base screen with the system map's sky behind its station, at three sizes and turned by a drag; software previews. | D307 |
 | `StationStates/` | The station's states on the base screen: planned, building, output lost, under siege and recovering, at three sizes; software previews. | ADR-047 |
 | `StationShips/` | The ships at the station's Dock as their own hulls at true scale, at rest and at the Dock, each hull alone, and one leaving; software previews. | D302, ADR-047 |
+| `RestFrame/` | The station's frame at rest before and after the fix to C-18's framing: base-start at three sizes, the Outpost tab, and a Dock with ships; software previews. | ADR-047 |
 | `BaseFrame/` | The base screen before and after its frame from the owner's review, on the three size classes; software previews. | D313 |
 | `VECTOR_ZERO Command Console.webp` | The owner's original reference image for the look. | D49 |
 
