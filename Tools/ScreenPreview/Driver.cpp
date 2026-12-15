@@ -52,16 +52,12 @@ namespace
 
 /// The baked table of the station's parts (ADR-072), read once from the repository, which Build.py names: the game
 /// carries it as a resource of its executable, and the preview has none. Nothing in the native driver, whose renderer
-/// makes no mesh pipeline, or with SCREEN_PREVIEW_NO_STATION set, which draws each base's body as before (C-16).
+/// makes no mesh pipeline, so that its base views draw no base (D308).
 const NeuronClient::ModelTable* StationTable()
 {
 #if defined(VECTOR_ZERO_STATION_PARTS) && !defined(VECTOR_ZERO_NATIVE_PREVIEW)
   static const std::optional<NeuronClient::ModelTable> table = []() -> std::optional<NeuronClient::ModelTable>
   {
-    if (std::getenv("SCREEN_PREVIEW_NO_STATION") != nullptr)
-    {
-      return std::nullopt;
-    }
     std::ifstream in(VECTOR_ZERO_STATION_PARTS, std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     NeuronClient::ModelTable read;

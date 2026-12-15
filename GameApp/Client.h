@@ -18,7 +18,6 @@
 #include "ScreenMetrics.h"
 #include "SimTime.h"
 #include "StarSystem.h"
-#include "StationSpike.h"
 #include "SwapChain.h"
 #include "SystemScreen.h"
 #include "TextSystem.h"
@@ -131,7 +130,6 @@ private:
   DevControls m_dev;
   DevScreen m_devScreen;
   NeuronClient::ModelTable m_stationTable; // the baked table, read at every launch (ADR-072)
-  StationSpike m_stationSpike;             // the developer view of the station's spike, in place of the game
   bool m_devOpen = false;
   std::wstring m_devStatus;
   RunMarks m_marks;

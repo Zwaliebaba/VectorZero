@@ -52,6 +52,10 @@ constexpr double SEAT_FRAME_FLOOR_SECONDS = 0.1;
 /// The baked table of models, as VectorZero.rc names it among the executable's resources (ADR-072).
 constexpr const wchar_t* STATION_PARTS_RESOURCE = L"STATIONPARTS";
 
+/// The station is drawn at one sample a pixel. The mesh pipeline can draw it at four; whether that ships is open until
+/// the tablet's figures are measured (ADR-072).
+constexpr bool STATION_MULTISAMPLE = false;
+
 /// The command line and %LOCALAPPDATA%, read through Windows and handed to ParseLaunchOptions.
 [[nodiscard]] LaunchParse ReadLaunchOptions()
 {
@@ -101,14 +105,6 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   }
   m_options = *launch.options;
   m_dev = DevControls(m_options.dev);
-  if (m_options.station)
-  {
-    // The developer view of the station's spike shows no run (ADR-072): with no host, nothing is begun, loaded,
-    // saved or logged, and the run in the folder is left as it is.
-    m_runHost = RunHost{};
-    m_visitLog = nullptr;
-    m_mapUseLog = nullptr;
-  }
   std::error_code folderError;
   std::filesystem::create_directories(m_options.runFolder, folderError);
   if (folderError)
@@ -176,16 +172,14 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(m_window.Handle(), L"DirectWrite could not be started.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
-  // The station's parts, at every launch: a base is drawn as its station (D296). Where the table cannot be read or the
-  // mesh pipeline cannot be made, the game still starts and draws each base's body with its marks, as before; only the
-  // bench, which is nothing without them, gives up.
-  const bool stationMade = CreateStation();
-  if (m_options.station && !stationMade)
+  // The station's parts: every base is drawn as its station, and there is no other base screen (D296, D308). A table
+  // that cannot be read, or a mesh pipeline that cannot be made, stops the launch.
+  if (!CreateStation())
   {
-    MessageBoxW(m_window.Handle(), L"The station's models could not be read or drawn.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
+    MessageBoxW(m_window.Handle(), L"The station's models could not be read or drawn on this machine.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
-  m_systemScreen.SetStation(stationMade ? &m_stationTable : nullptr);
+  m_systemScreen.SetStation(&m_stationTable);
   RefreshMetrics();
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
@@ -258,16 +252,7 @@ bool Client::Redraw()
   showEvent.emplace("Client.Show");
   m_ui.Begin({viewport, m_metrics, input}, m_draw);
   WorkbenchResult result;
-  if (m_options.station)
-  {
-    // The station's spike in place of the game (ADR-072). It asks for its next frame only while something moves.
-    m_mapUse.Frame(MomentNow().wallMilliseconds, false, false);
-    if (m_stationSpike.Show(m_ui, m_ui.Bounds(), m_stationTable, m_stats, m_renderer.MeshesMultisampled(), WallClock::MonotonicNow()))
-    {
-      m_window.RequestRedraw();
-    }
-  }
-  else if (m_visits.Asking().has_value())
+  if (m_visits.Asking().has_value())
   {
     // The end of a visit asks its two questions before anything else is shown (MvpPlan 3.8).
     m_mapUse.Frame(MomentNow().wallMilliseconds, false, false);
@@ -331,23 +316,17 @@ bool Client::Redraw()
   m_stats.gpuMilliseconds = m_swapChain.LastGpuMilliseconds();
   m_stats.meshGpuMilliseconds = m_renderer.LastMeshGpuMilliseconds();
   m_stats.glyphs = m_renderer.LastGlyphCount();
-  // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it,
-  // and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time frames.
+  // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it, a device is
+  // measured by it (ADR-072), and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time
+  // frames. The station's pass is its own GPU time, "-" in a frame that drew no station or where the queue cannot time.
   if (m_options.frameLog)
   {
-    const std::wstring line = std::format(
-      L"Vector:Zero frame: CPU {:.3f} ms, GPU {} ms, {} glyphs\n", m_stats.cpuMilliseconds,
-      m_stats.gpuMilliseconds.has_value() ? std::format(L"{:.3f}", *m_stats.gpuMilliseconds) : std::wstring(L"-"), m_stats.glyphs);
+    const auto milliseconds = [](const std::optional<double>& _value)
+    { return _value.has_value() ? std::format(L"{:.3f}", *_value) : std::wstring(L"-"); };
+    const std::wstring line =
+      std::format(L"Vector:Zero frame: CPU {:.3f} ms, GPU {} ms, {} glyphs, station {} ms\n", m_stats.cpuMilliseconds,
+                  milliseconds(m_stats.gpuMilliseconds), m_stats.glyphs, milliseconds(m_stats.meshGpuMilliseconds));
     OutputDebugStringW(line.c_str());
-    if (m_options.station)
-    {
-      // The spike's own lines after the frame's: the pass's GPU time, and a measure when one has just ended.
-      OutputDebugStringW(m_stationSpike.LogLine(m_stats).c_str());
-      if (const std::optional<std::wstring> measure = m_stationSpike.TakeMeasureLine(); measure.has_value())
-      {
-        OutputDebugStringW(measure->c_str());
-      }
-    }
   }
 
   if (result.toggleFullScreen)
@@ -408,7 +387,7 @@ bool Client::CreateStation()
   }
   const std::span<const std::byte> table(static_cast<const std::byte*>(data), bytes);
   return NeuronClient::ReadModelTable(table, m_stationTable) == NeuronClient::ModelFault::None &&
-         m_renderer.CreateMeshes(m_device, m_stationTable, m_options.stationMultisample);
+         m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE);
 }
 
 void Client::ShowDeveloperControls()

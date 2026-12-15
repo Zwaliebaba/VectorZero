@@ -129,8 +129,8 @@ public:
   {
     return m_layout;
   }
-  /// The baked table of the station's parts, while the mesh pipeline could be made (ADR-072): every planet screen then
-  /// draws its base as a station (D296). Nothing, as when the pipeline could not be made, draws the body as before.
+  /// The baked table of the station's parts (ADR-072), handed to every planet screen, which draws its base as a station
+  /// (D296, D308).
   void SetStation(const NeuronClient::ModelTable* _table) noexcept
   {
     m_station = _table;

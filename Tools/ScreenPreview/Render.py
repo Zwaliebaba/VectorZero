@@ -621,7 +621,7 @@ def DrawMeshes(_image, _pass):
   # by its rows, its normals by their inverse transpose, the back faces left out, the nearest face kept by a depth buffer
   # of the pass's own, and each pixel lit by the star, the fill from the body below, what reaches every face and the
   # part's lamps. Then the parts of the glow material, as MeshGlowPS.hlsl draws them (C-21): both sides, behind the
-  # solids' depth and writing none, their light added. One sample a pixel, as without --station-msaa; with
+  # solids' depth and writing none, their light added. One sample a pixel, as the game draws the station (ADR-072); with
   # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
   # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
   parts, positions, normals, materials, indices = StationTable()

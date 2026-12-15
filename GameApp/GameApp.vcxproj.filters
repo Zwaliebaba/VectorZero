@@ -108,9 +108,6 @@
     <ClInclude Include="ShieldGlow.h">
       <Filter>Base</Filter>
     </ClInclude>
-    <ClInclude Include="StationSpike.h">
-      <Filter>Developer</Filter>
-    </ClInclude>
     <ClInclude Include="FirstReport.h">
       <Filter>Seat</Filter>
     </ClInclude>
@@ -310,9 +307,6 @@
     </ClCompile>
     <ClCompile Include="ShieldGlow.cpp">
       <Filter>Base</Filter>
-    </ClCompile>
-    <ClCompile Include="StationSpike.cpp">
-      <Filter>Developer</Filter>
     </ClCompile>
     <ClCompile Include="FirstReport.cpp">
       <Filter>Seat</Filter>
