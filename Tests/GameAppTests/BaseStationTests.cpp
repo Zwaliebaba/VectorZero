@@ -6,6 +6,7 @@
 #include "DrawList.h"
 #include "Geometry.h"
 #include "ModelTable.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "StationParts.h"
 #include "StationTable.h"
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -375,6 +377,227 @@ public:
     }
     base.now = *base.recoveringUntil;
     Assert::AreEqual(1.0f, GameApp::PlanStation(base).lampShare, L"Output has returned");
+  }
+
+  TEST_METHOD(EachKindOfShipHasItsOwnHullAtTheTablesSize)
+  {
+    // C-18, README section 5: a hull for each kind, told apart in silhouette, and its size the baked table's, at true scale.
+    const std::array<std::pair<CommonLogic::ShipKind, StationPart>, 5> hulls = {
+      {{CommonLogic::ShipKind::Survey, StationPart::SurveyShip},
+       {CommonLogic::ShipKind::Settler, StationPart::Settler},
+       {CommonLogic::ShipKind::Guard, StationPart::GuardShip},
+       {CommonLogic::ShipKind::Trader, StationPart::Trader},
+       {CommonLogic::ShipKind::Freighter, StationPart::Freighter}}};
+    for (const auto& [kind, hull] : hulls)
+    {
+      Assert::IsTrue(GameApp::HullOf(kind) == hull);
+    }
+    for (const StationPart hull : {StationPart::SeatShip, StationPart::SurveyShip, StationPart::GuardShip, StationPart::Freighter,
+                                   StationPart::Settler, StationPart::Trader, StationPart::Raider})
+    {
+      const Box& box = PART_BOXES[static_cast<std::size_t>(hull)];
+      const GameApp::HullSize size = GameApp::HullSizeOf(hull);
+      Assert::AreEqual(box.high[2] - box.low[2], size.lengthMeters, 0.11f, L"Its length, nose to tail");
+      Assert::AreEqual(box.high[0], size.halfWidthMeters, 0.11f);
+      Assert::AreEqual(box.high[1], size.halfHeightMeters, 0.11f);
+    }
+  }
+
+  TEST_METHOD(ShipsWaitAtTheDocksArmsNoseOutAndInLineBeyond)
+  {
+    // C-18, README section 4: a ship's tail at its arm's berth, 55 m out and 6 m up the arm, its nose out along the arm;
+    // the first arm the topmost, and the arms to one side and the other in turn; past the arms Command's two berths, and
+    // then in line beyond, by its slot, so that it keeps its place whoever leaves.
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 2}}));
+    const std::array<GameApp::StationShip, 4> ships = {{{7, CommonLogic::ShipKind::Survey, 0},
+                                                        {8, CommonLogic::ShipKind::Guard, 1},
+                                                        {9, CommonLogic::ShipKind::Settler, 4},
+                                                        {10, CommonLogic::ShipKind::Freighter, 2}}};
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
+    Assert::AreEqual(std::size_t{4}, berths.size());
+    const auto tail = [&](const GameApp::ShipBerth& _berth)
+    { return NeuronClient::MeshPointAt(_berth.world, {0.0f, 0.0f, 0.5f * GameApp::HullSizeOf(_berth.hull).lengthMeters}); };
+    const auto nose = [&](const GameApp::ShipBerth& _berth)
+    { return NeuronClient::MeshPointAt(_berth.world, {0.0f, 0.0f, -0.5f * GameApp::HullSizeOf(_berth.hull).lengthMeters}); };
+    // The Dock stands on the keel's 44 m, two arms of 12 m: the first at 56 m, the second at 44.
+    Assert::IsTrue(berths[0].ship == 7 && berths[0].hull == StationPart::SurveyShip);
+    Assert::AreEqual(55.0f, tail(berths[0])[0], 1e-3f);
+    Assert::AreEqual(62.0f, tail(berths[0])[1], 1e-3f);
+    Assert::AreEqual(100.0f, nose(berths[0])[0], 1e-3f, L"Nose out: 45 m further along +X");
+    Assert::AreEqual(-55.0f, tail(berths[1])[0], 1e-3f, L"The second arm, on the other side");
+    Assert::AreEqual(50.0f, tail(berths[1])[1], 1e-3f);
+    Assert::AreEqual(-115.0f, nose(berths[1])[0], 1e-3f);
+    // Past the arms, Command's two berths (slots 2 and 3), then in line beyond the first arm's ship, a settler's length
+    // and a gap out.
+    Assert::AreEqual(185.0f, tail(berths[2])[0], 1e-3f);
+    Assert::AreEqual(62.0f, tail(berths[2])[1], 1e-3f);
+    Assert::IsTrue(berths[3].away == std::array<float, 3>{0.0f, 0.0f, 1.0f} && berths[3].world[11] > 36.0f,
+                   L"The freighter at Command's lock");
+    for (std::size_t index = 0; index < 3; ++index)
+    {
+      const GameApp::ShipBerth& berth = berths[index];
+      Assert::IsTrue(berth.nose == berth.away, L"It backs off along its nose, out from its arm");
+      Assert::AreEqual(1.0f, std::abs(berth.nose[0]), 1e-6f);
+    }
+  }
+
+  TEST_METHOD(WithoutADockShipsWaitAtCommandBesideTheSeatsShip)
+  {
+    // C-18: Command's berths (D97), along the lock's face to either side of the seat's ship, nose out to its side, at
+    // the lock's height; with neither Command nor a Dock no ship has a berth, and the seat's ship stands nowhere.
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}));
+    const std::array<GameApp::StationShip, 2> ships = {{{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Settler, 1}}};
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
+    Assert::AreEqual(std::size_t{2}, berths.size());
+    const std::optional<NeuronClient::MeshTransform> seat = GameApp::SeatShipAt(plan);
+    Assert::IsTrue(seat.has_value());
+    const NeuronClient::MeshTransform lock = seat.value_or(NeuronClient::MeshTransform{});
+    // The lock is 15 m up Command's 36 m core, on its face 36 m toward +Z: Command stands on the keel and one collar.
+    const float command = 44.0f + 14.0f;
+    Assert::AreEqual(command + 15.0f, lock[7], 1e-3f);
+    Assert::IsTrue(lock[11] > 36.0f, L"Out from the lock's face");
+    Assert::IsTrue(berths[0].world[3] > 0.0f && berths[1].world[3] < 0.0f, L"One to either side");
+    for (const GameApp::ShipBerth& berth : berths)
+    {
+      const float length = GameApp::HullSizeOf(berth.hull).lengthMeters;
+      const std::array<float, 3> nose = NeuronClient::MeshPointAt(berth.world, {0.0f, 0.0f, -0.5f * length});
+      const std::array<float, 3> tail = NeuronClient::MeshPointAt(berth.world, {0.0f, 0.0f, 0.5f * length});
+      Assert::AreEqual(length, std::abs(nose[0] - tail[0]), 1e-3f, L"Along the face");
+      Assert::IsTrue(std::abs(nose[0]) > std::abs(tail[0]), L"Nose out to its side");
+      Assert::IsTrue(std::abs(tail[0]) > 5.0f, L"Clear of the seat's ship");
+      Assert::AreEqual(command + 15.0f, berth.world[7], 1e-3f, L"At the lock's height");
+      Assert::IsTrue(berth.world[11] - GameApp::HullSizeOf(berth.hull).halfWidthMeters > 36.0f, L"Out from the face");
+      Assert::IsTrue(berth.away == std::array<float, 3>{0.0f, 0.0f, 1.0f});
+    }
+    Assert::IsTrue(GameApp::PlaceShips(GameApp::PlanStation(BaseOf({{std::nullopt, 0}})), ships).empty());
+    Assert::IsFalse(GameApp::SeatShipAt(GameApp::PlanStation(BaseOf({{std::nullopt, 0}}))).has_value());
+  }
+
+  TEST_METHOD(ALeavingShipBacksOffThenItsDriveTakesItOutAtItsThrust)
+  {
+    // C-18, D193: at constant thrust, on a clock the screen runs SHIP_LEAVE_TIME_SCALE times fast: two seconds of
+    // backing off at 0.02 g, 24 s of its own, is 56.5 m; then the drive along its nose at its kind's thrust.
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 1}}));
+    const std::array<GameApp::StationShip, 1> ships = {{{7, CommonLogic::ShipKind::Settler}}};
+    const GameApp::ShipBerth berth = GameApp::PlaceShips(plan, ships).front();
+    Assert::IsTrue(GameApp::LeavingBerth(berth, 0.0) == berth.world, L"It starts at its berth");
+    const double backOff = 0.5 * 0.02 * 9.80665 * 24.0 * 24.0;
+    Assert::AreEqual(berth.world[3] + static_cast<float>(backOff), GameApp::LeavingBerth(berth, 2.0)[3], 0.01f);
+    // The settler's drive is 0.3 g: three seconds more is 36 s of its own, with the way it carries from backing off.
+    const double drive = 0.5 * 0.3 * 9.80665 * 36.0 * 36.0 + 0.02 * 9.80665 * 24.0 * 36.0;
+    Assert::AreEqual(berth.world[3] + static_cast<float>(backOff + drive), GameApp::LeavingBerth(berth, GameApp::SHIP_LEAVE_SECONDS)[3],
+                     0.5f);
+    Assert::IsTrue(GameApp::LeavingBerth(berth, 60.0) == GameApp::LeavingBerth(berth, GameApp::SHIP_LEAVE_SECONDS), L"Then the map has it");
+    float last = berth.world[3];
+    for (int quarter = 1; quarter <= 20; ++quarter)
+    {
+      const double seconds = 0.25 * static_cast<double>(quarter);
+      const float out = GameApp::LeavingBerth(berth, seconds)[3];
+      Assert::IsTrue(out > last, L"Ever faster, never back");
+      last = out;
+      Assert::AreEqual(berth.world[7], GameApp::LeavingBerth(berth, seconds)[7], 1e-3f, L"Along its arm");
+    }
+  }
+
+  TEST_METHOD(TheGlideToTheDockIsACameraMoveThatFramesItsShipsLarge)
+  {
+    // C-18, D302: the camera goes in to the Dock and round the spire, as a camera does: its focal length is kept, so its
+    // sky is the resting camera's gone round by the orbit (D307, C-22), the horizon stays where it was, and the shot's
+    // middle is drawn where the station's was. The ships, at their true scale, are drawn larger than at rest, where
+    // they are framed with the station in its box.
+    // A station some 400 m tall, framed as a tablet frames it: in a box between its callouts, the room the whole area.
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 3},
+                                                          {ModuleKind::Dock, 2},
+                                                          {ModuleKind::Habitat, 2},
+                                                          {ModuleKind::Shipyard, 2},
+                                                          {ModuleKind::Depot, 2},
+                                                          {ModuleKind::Lab, 1}}));
+    const std::array<GameApp::StationShip, 2> ships = {{{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Settler, 1}}};
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
+    const NeuronClient::Rect box = {700.0f, 150.0f, 1300.0f, 1200.0f};
+    const NeuronClient::Rect frame = {0.0f, 0.0f, 2000.0f, 1300.0f};
+    const NeuronClient::Rect room = {500.0f, 100.0f, 1500.0f, 1250.0f};
+    const GameApp::StationShot shot = GameApp::DockShot(plan, berths, 0.35);
+    const GameApp::StationCamera rest(plan, box, frame, berths);
+    const GameApp::StationCamera none(plan, box, frame, berths, {shot, 0.0f, room});
+    const GameApp::StationCamera dock(plan, box, frame, berths, {shot, 1.0f, room});
+    Assert::IsTrue(none.Clip() == rest.Clip() && none.Eye() == rest.Eye(), L"At no share, the camera at rest");
+
+    const GameApp::StationSky gone = rest.Sky(GameApp::DOCK_ORBIT_RADIANS);
+    const GameApp::StationSky seen = dock.Sky(0.0);
+    for (std::size_t axis = 0; axis < 3; ++axis)
+    {
+      Assert::AreEqual(gone.basis.right[axis], seen.basis.right[axis], 1e-5f);
+      Assert::AreEqual(gone.basis.up[axis], seen.basis.up[axis], 1e-5f);
+      Assert::AreEqual(gone.basis.toward[axis], seen.basis.toward[axis], 1e-5f);
+    }
+    Assert::AreEqual(gone.focalPixels, seen.focalPixels, L"The same focal length: a move, not a zoom");
+    Assert::IsTrue(gone.basis.axisOffsetPixels == seen.basis.axisOffsetPixels);
+    // The limb stays because the camera goes round the spire's axis, which stands along Cradle's local vertical: the ray
+    // through the horizon's pixel, from the camera at rest and gone round, dips below the plane square to the axis by the
+    // horizon's depression. Were the axis ever tilted from the vertical, this would fail.
+    for (const float x : {600.0f, 1000.0f, 1400.0f})
+    {
+      Assert::AreEqual(rest.HorizonAt(x), dock.HorizonAt(x), 1e-3f, L"The limb, 200 km below, stays");
+      for (const GameApp::StationCamera* camera : {&rest, &dock})
+      {
+        const std::array<float, 3> ray = camera->RayAt({x, camera->HorizonAt(x)});
+        Assert::AreEqual(-std::sin(GameApp::HorizonDepressionRadians()), static_cast<double>(ray[1]), 1e-4, L"On the horizon");
+      }
+    }
+    // The ice below is lit through the camera that has gone round (ADR-073): its near-body view is the glided camera's,
+    // so its terminator follows the camera's azimuth while the limb itself stays.
+    const NeuronClient::NearBodyView ice = dock.NearBody();
+    for (std::size_t axis = 0; axis < 3; ++axis)
+    {
+      Assert::AreEqual(gone.basis.right[axis], ice.right[axis], 1e-5f);
+      Assert::AreEqual(gone.basis.toward[axis], ice.toward[axis], 1e-5f);
+    }
+    // The light stays in the world, so as seen it turns with the orbit, and the lit faces move as the camera goes round.
+    const std::array<float, 3> light = {-0.5f, 0.6f, 0.62f};
+    const std::array<float, 4> worldLight = rest.WorldToward(light);
+    const std::array<float, 3> seenThere = dock.SeenToward(worldLight);
+    const double turned =
+      std::atan2(static_cast<double>(seenThere[0]), static_cast<double>(seenThere[2])) -
+      std::atan2(static_cast<double>(rest.SeenToward(worldLight)[0]), static_cast<double>(rest.SeenToward(worldLight)[2]));
+    Assert::IsTrue(std::abs(turned) > 0.3, L"Seen from the Dock, the light has turned with the camera");
+
+    const NeuronClient::Point middle = rest.ScreenAt({0.0f, 0.5f * plan.heightMeters, 0.0f});
+    const NeuronClient::Point shotMiddle = dock.ScreenAt(shot.target);
+    Assert::AreEqual(middle.x, shotMiddle.x, 0.5f);
+    Assert::AreEqual(middle.y, shotMiddle.y, 0.5f);
+    Assert::IsTrue(std::abs(static_cast<double>(dock.Eye()[1]) - static_cast<double>(shot.target[1])) <
+                     std::abs(rest.Eye()[1] - static_cast<double>(shot.target[1])) + 1.0,
+                   L"Gone toward the Dock");
+
+    // The settler's height on the screen, roof to belly at its middle, at rest and at the Dock: its scale where it waits.
+    // Its length is seen three quarters on at the Dock, so it is foreshortened there.
+    const auto drawn = [&](const GameApp::StationCamera& _camera)
+    {
+      const NeuronClient::MeshTransform world =
+        NeuronClient::MeshThen(berths[1].world, NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, 0.35));
+      const NeuronClient::Point roof = _camera.ScreenAt(NeuronClient::MeshPointAt(world, {0.0f, 17.7f, 0.0f}));
+      const NeuronClient::Point belly = _camera.ScreenAt(NeuronClient::MeshPointAt(world, {0.0f, -17.7f, 0.0f}));
+      return std::hypot(roof.x - belly.x, roof.y - belly.y);
+    };
+    // The whole of every ship stays in the room, at true scale, so a settler's 120 m out from a 55 m arm bounds the gain:
+    // about twice here.
+    Assert::IsTrue(drawn(dock) > 1.8f * drawn(rest), L"Larger at the Dock");
+    // And every ship inside the room at the end.
+    for (const GameApp::ShipBerth& berth : berths)
+    {
+      const NeuronClient::MeshTransform world =
+        NeuronClient::MeshThen(berth.world, NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, 0.35));
+      for (const float z : {-0.5f, 0.5f})
+      {
+        const NeuronClient::Point at =
+          dock.ScreenAt(NeuronClient::MeshPointAt(world, {0.0f, 0.0f, z * GameApp::HullSizeOf(berth.hull).lengthMeters}));
+        Assert::IsTrue(at.x > room.left && at.x < room.right && at.y > room.top && at.y < room.bottom, L"In the room");
+        const NeuronClient::Point resting =
+          rest.ScreenAt(NeuronClient::MeshPointAt(world, {0.0f, 0.0f, z * GameApp::HullSizeOf(berth.hull).lengthMeters}));
+        Assert::IsTrue(resting.x >= box.left - 0.5f && resting.x <= box.right + 0.5f, L"At rest, framed with the station in its box");
+      }
+    }
   }
 };
 

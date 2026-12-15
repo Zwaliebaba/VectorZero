@@ -374,6 +374,10 @@ struct BaseSnapshot
   // this hour, and the hour output returns after a sack. Nothing where neither stands.
   std::optional<CommonLogic::SimTime> siegeSince;
   std::optional<CommonLogic::SimTime> recoveringUntil;
+  // The ships the station shows beside its own (C-18): the seat's ship at Command's lock while the seat is docked here,
+  // and when the trader's ship last docked here, as the seat heard it (D125).
+  bool seatDocked = false;
+  std::optional<CommonLogic::SimTime> traderDocked;
 
   [[nodiscard]] std::int32_t SitesUsed() const noexcept;
   /// The entry of the queue that builds on _site, if any: one level at a time per site.

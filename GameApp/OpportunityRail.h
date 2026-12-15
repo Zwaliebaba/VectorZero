@@ -27,6 +27,10 @@ namespace GameApp
 
 /// Fills the opportunity half of _base: the offer sheet, and taking or declining, sent as the seat's
 /// orders through _orders. _feed's view and system must outlive _base.
+/// When the trader's ship last docked at the home base, as the seat heard it (D125, D140): it calls at home alone. The
+/// station shows it at a berth for a while after (C-18). Nothing for any other base, or before it first calls.
+void ReadTrader(const SeatFeed& _feed, bool _home, BaseSnapshot& _base);
+
 void AddOpportunityOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders& _orders, CommonLogic::SimDuration _startSinceMonday);
 
 } // namespace GameApp
