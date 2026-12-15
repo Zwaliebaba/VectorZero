@@ -51,6 +51,11 @@ private:
   std::int64_t m_speedFactor = 1;
 };
 
+/// A new run's anchor, beginning at _wallMilliseconds: sim time's start at that moment, at one second a second. A new
+/// clock is anchored by it at the moment it is made, and a new run's at the moment it begins, after its arrival (D298):
+/// so the run's first save is the same bytes either way, for a run that begins at the same moment (ADR-073).
+[[nodiscard]] ClockAnchor RunStartsAt(std::int64_t _wallMilliseconds) noexcept;
+
 /// The one place the client reads the clock (AGENTS.md R16: wall time maps to sim time at one
 /// seam). A new clock anchors the start of the run at the moment it is made, at one second a
 /// second, until a saved anchor replaces it.

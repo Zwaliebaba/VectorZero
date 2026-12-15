@@ -140,6 +140,44 @@ void DrawList::FillSurface(Point _center, float _radiusPixels, SurfacePalette _p
   Extend(BatchKind::Surfaces, m_shapes.size() - 1);
 }
 
+void DrawList::FillSurfaceNear(const Rect& _area, const NearBodyView& _view, SurfacePalette _palette, std::uint32_t _seed, Color _color,
+                               float _lightRight, float _lightUp, float _lightToward)
+{
+  if (_area.Width() <= 0.0f || _area.Height() <= 0.0f || _color.alpha <= 0.0f || !(_view.focalPixels > 0.0f) ||
+      !(_view.distanceRadii > 1.0f))
+  {
+    return;
+  }
+  float length = std::sqrt(_lightRight * _lightRight + _lightUp * _lightUp + _lightToward * _lightToward);
+  if (!(length > 0.0f))
+  {
+    _lightRight = 0.0f;
+    _lightUp = 0.0f;
+    _lightToward = 1.0f;
+    length = 1.0f;
+  }
+  // The planets pipeline builds each pixel's ray from the basis: its right and up are sent a pixel long, so a pixel's
+  // offset from the axis times them is the ray's part across the view, and the body's distance rides with them.
+  const ViewBasis previous = BasisAt(m_basis);
+  const float perPixel = 1.0f / _view.focalPixels;
+  const auto scaled = [perPixel](const std::array<float, 3>& _axis)
+  { return std::array<float, 3>{_axis[0] * perPixel, _axis[1] * perPixel, _axis[2] * perPixel}; };
+  SetViewBasis({scaled(_view.right), scaled(_view.up), _view.toward, _view.axisOffsetPixels, _view.distanceRadii});
+  ShapeInstance shape;
+  shape.x0 = _area.left;
+  shape.y0 = _area.top;
+  shape.x1 = _area.right;
+  shape.y1 = _area.bottom;
+  shape.radius = static_cast<float>(static_cast<std::uint32_t>(_palette) * SURFACE_SEED_SPAN + _seed % SURFACE_SEED_SPAN);
+  shape.thickness = _lightRight / length;
+  shape.padding = _lightUp / length;
+  shape.kind = _lightToward >= 0.0f ? ShapeKind::SurfaceNearFront : ShapeKind::SurfaceNearBehind;
+  shape.color = {_color.red * _color.alpha, _color.green * _color.alpha, _color.blue * _color.alpha, _color.alpha};
+  m_shapes.push_back(shape);
+  Extend(BatchKind::Surfaces, m_shapes.size() - 1);
+  SetViewBasis(previous);
+}
+
 void DrawList::FillCircle(Point _center, float _radiusPixels, Color _color)
 {
   StrokeCircle(_center, _radiusPixels, 0.0f, _color);

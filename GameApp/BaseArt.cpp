@@ -245,7 +245,48 @@ void DrawPropellantSign(DrawList& _draw, Point _center, float _sizePixels, Color
   Polyline(_draw, _center, half, width, _color, {{-0.53f, 0.16f}, {0.0f, -0.9f}, {0.53f, 0.16f}});
 }
 
-float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs, std::span<const NeuronClient::Rect> _solids) noexcept
+std::optional<float> NearBodyFacing(const LitNearBody& _near, Point _pixel) noexcept
+{
+  const NeuronClient::NearBodyView& view = _near.view;
+  const double focal = std::max(1e-6, static_cast<double>(view.focalPixels));
+  const double eye = static_cast<double>(view.distanceRadii);
+  const double across = (static_cast<double>(_pixel.x) - _near.viewport.width * 0.5 - view.axisOffsetPixels[0]) / focal;
+  const double down = (static_cast<double>(_pixel.y) - _near.viewport.height * 0.5 - view.axisOffsetPixels[1]) / focal;
+  std::array<double, 3> ray = {};
+  for (std::size_t axis = 0; axis < 3; ++axis)
+  {
+    ray[axis] = across * view.right[axis] - down * view.up[axis] - view.toward[axis];
+  }
+  const double length = std::sqrt(ray[0] * ray[0] + ray[1] * ray[1] + ray[2] * ray[2]);
+  for (double& part : ray)
+  {
+    part /= length;
+  }
+  // t^2 + 2 t D ray.y + D^2 - 1 = 0: the nearer root, where the ray first meets the sphere.
+  const double b = eye * ray[1];
+  const double discriminant = b * b - eye * eye + 1.0;
+  if (eye <= 1.0 || discriminant < 0.0 || -b - std::sqrt(discriminant) <= 0.0)
+  {
+    return std::nullopt;
+  }
+  const double t = -b - std::sqrt(discriminant);
+  const std::array<double, 3> normal = {ray[0] * t, ray[1] * t + eye, ray[2] * t};
+  std::array<double, 3> light = {};
+  for (std::size_t axis = 0; axis < 3; ++axis)
+  {
+    light[axis] = _near.light[0] * view.right[axis] + _near.light[1] * view.up[axis] + _near.light[2] * view.toward[axis];
+  }
+  const double lightLength = std::sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
+  const double normalLength = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+  if (lightLength <= 0.0 || normalLength <= 0.0)
+  {
+    return std::nullopt;
+  }
+  return static_cast<float>((normal[0] * light[0] + normal[1] * light[1] + normal[2] * light[2]) / (lightLength * normalLength));
+}
+
+float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs, std::span<const NeuronClient::Rect> _solids,
+               const LitNearBody* _near) noexcept
 {
   constexpr int SAMPLES = 64; // a side of the grid: 4,096 samples, a percent of the view a sample is far finer than the curve needs
   if (_view.Width() <= 0.0f || _view.Height() <= 0.0f)
@@ -281,6 +322,10 @@ float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs,
         {
           brightest = std::max(brightest, disc.weight);
         }
+      }
+      if (_near != nullptr && NearBodyFacing(*_near, at).value_or(0.0f) > 0.0f)
+      {
+        brightest = 1.0f;
       }
       lit += std::clamp(brightest, 0.0f, 1.0f);
     }

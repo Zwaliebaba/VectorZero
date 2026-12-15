@@ -142,4 +142,4 @@ The owner answered what PR 4 left open on the same day, with the captures beside
 
 **What this forecloses.** A second star generator for the station's views, and stars laid on the screen behind any camera that moves. A sky behind a station brighter than the map's.
 
-**Not done.** Hollin and the light going round with the stars when the camera itself moves. Nothing moves the camera yet; that comes with C-18's glide and C-19's free look.
+**Not done.** Hollin and the light going round with the stars when the camera itself moves, on the base screen: C-18's glide. The arrival's free look moves its camera, and its sky, Hollin and light go round together (C-19, ADR-073).

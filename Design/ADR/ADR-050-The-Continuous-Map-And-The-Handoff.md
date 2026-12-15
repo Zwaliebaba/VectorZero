@@ -9,7 +9,7 @@ ADR-049 gave the map one pose and one writer of it. The map was still driven as 
 ## Decision
 
 **One view, no framings.** `SystemFraming`, its menu, its popover, Hollin's re-framing and `ZoomStage::Body` are gone. So are every key and preview route that reached them. The map is zoomed, panned, turned and tilted, and nothing else.
-- **The first visit** glides out to D203's composition of the home group. With no outpost, it opens on the seat's place (M26).
+- **The first visit** glides out to D203's composition of the home group. With no outpost, it opens on the seat's place (M26). A new run's first launch opens on the arrival first (D298, ADR-073), and the system screen's first visit follows once the station is up; a later launch opens on the system screen as before.
 - **Later visits** restore the pose the player left, anchor-relative, so a moving body comes back to the same pixel (M27).
 - **The widest zoom** fits the farthest known body on any viewport at any tilt: 2R × 1.15 across, at the least foreshortened tilt (M43). Before the system is known, it falls back to ADR-045's widest.
 

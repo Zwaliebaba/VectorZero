@@ -32,12 +32,15 @@ enum class ShapeKind : std::uint32_t
   GradientBox = 10,
   Glow = 11,
   // 12 was the star of ShapePS.hlsl, which the stars pipeline replaced (ADR-043).
-  SurfaceFront = 13,  // a body's procedural surface (PlanetPS.hlsl), its light on the viewer's side
-  SurfaceBehind = 14, // the same, its light beyond it
-  Photosphere = 15,   // the star's surface (StarPS.hlsl), drawn by the stars pipeline
-  Corona = 16,        // the star's corona (StarPS.hlsl), drawn by the additive pipeline
-  Backdrop = 17,      // the 3D system view's nebula and starfield (BackdropPS.hlsl), over a whole rectangle
-  Chord = 18,         // a line between two points with flat ends, its length half-open: a polyline's pieces meet without overlapping
+  SurfaceFront = 13,      // a body's procedural surface (PlanetPS.hlsl), its light on the viewer's side
+  SurfaceBehind = 14,     // the same, its light beyond it
+  Photosphere = 15,       // the star's surface (StarPS.hlsl), drawn by the stars pipeline
+  Corona = 16,            // the star's corona (StarPS.hlsl), drawn by the additive pipeline
+  Backdrop = 17,          // the 3D system view's nebula and starfield (BackdropPS.hlsl), over a whole rectangle
+  Chord = 18,             // a line between two points with flat ends, its length half-open: a polyline's pieces meet without overlapping
+  SurfaceNearFront = 19,  // a body's procedural surface seen from close above it (PlanetPS.hlsl): each pixel's ray meets the
+                          // sphere under the eye, and the ground is lit from its own normal; its light on the viewer's side
+  SurfaceNearBehind = 20, // the same, its light beyond the view
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -122,11 +125,11 @@ enum class BatchKind : std::uint8_t
 /// Directions are unit vectors in the world, toward the light. A colour's fourth value is not read.
 struct MeshScene
 {
-  ClipTransform clip = {};              // the world to clip space
-  std::array<float, 4> starToward = {}; // the one directional light: the star
-  std::array<float, 4> starColor = {};  // its colour, times its strength
-  std::array<float, 4> fillToward = {}; // the dim fill: the body below
-  std::array<float, 4> fillColor = {};
+  ClipTransform clip = {};                            // the world to clip space
+  std::array<float, 4> starToward = {};               // the one directional light: the star
+  std::array<float, 4> starColor = {};                // its colour, times its strength
+  std::array<float, 4> fillToward = {};               // the ground's fill: straight down, toward the body; the fourth, its linear term
+  std::array<float, 4> fillColor = {};                // the fill on a face looking straight down; the fourth, its square term (MeshPS.hlsl)
   std::array<float, 4> ambient = {};                  // what reaches every face
   std::array<std::array<float, 4>, 6> materials = {}; // hull, panel, glass, lamp, truss, accent
   // The glow (C-21, Shader/MeshGlowPS.hlsl): the faint light of a thin shell of plasma held by a dipole field along
@@ -170,8 +173,22 @@ struct ViewBasis
   std::array<float, 3> up = {0.0f, 1.0f, 0.0f};
   std::array<float, 3> toward = {0.0f, 0.0f, 1.0f};
   std::array<float, 2> axisOffsetPixels = {0.0f, 0.0f};
+  float bodyDistanceRadii = 0.0f; // a near surface's (FillSurfaceNear): how far the eye stands from the body's centre, in radii
 
   [[nodiscard]] friend bool operator==(const ViewBasis&, const ViewBasis&) noexcept = default;
+};
+
+/// A camera close above a body, for FillSurfaceNear: its right, up and toward-the-viewer in the frame whose +y is the
+/// straight line from the body's centre up through the eye, where its axis meets the screen (pixels right of and below
+/// the viewport's middle), how many pixels a radian is at its axis, and how far the eye stands from the body's centre.
+struct NearBodyView
+{
+  std::array<float, 3> right = {1.0f, 0.0f, 0.0f};
+  std::array<float, 3> up = {0.0f, 1.0f, 0.0f};
+  std::array<float, 3> toward = {0.0f, 0.0f, 1.0f};
+  std::array<float, 2> axisOffsetPixels = {0.0f, 0.0f};
+  float focalPixels = 1.0f;
+  float distanceRadii = 2.0f;
 };
 
 /// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.
@@ -217,6 +234,13 @@ public:
   /// length is _focalPixels and whose frame is the view basis in force, with a star in some cells of
   /// _starCellPixels on a side (ADR-052). Drawn by the backdrop pipeline.
   void FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color);
+  /// A body's procedural surface seen from close above it (C-19, ADR-041), over _area: the eye stands _view.distanceRadii
+  /// radii from the body's centre, straight above it along the frame's +y, and every pixel whose ray meets the sphere is
+  /// the ground there, in _palette's colours laid out by _seed, lit from the ground's own normal by the light _lightRight,
+  /// _lightUp, _lightToward as the view sees it: Lambert's law, a sharp terminator and a black night, since such a body
+  /// has no air. The pixels past its horizon are left as they were. Drawn by the planets pipeline, on a basis of its own.
+  void FillSurfaceNear(const Rect& _area, const NearBodyView& _view, SurfacePalette _palette, std::uint32_t _seed, Color _color,
+                       float _lightRight, float _lightUp, float _lightToward);
   /// What is drawn after this is laid on _basis, until it is set again (ADR-045).
   void SetViewBasis(const ViewBasis& _basis);
   /// The bases set since the list was cleared; index 0 is the identity once any is set.
