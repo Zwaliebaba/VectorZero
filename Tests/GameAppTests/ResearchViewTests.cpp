@@ -17,6 +17,7 @@
 #include "SeatText.h"
 #include "ShipKind.h"
 #include "SimTime.h"
+#include "StationTable.h"
 #include "Tuning.h"
 #include "Ui.h"
 
@@ -109,6 +110,7 @@ public:
       return std::optional<std::uint64_t>{sent.size()};
     };
     m_screen.OfferSystem(true);
+    m_screen.SetStation(&StationTable());
   }
 
   GameApp::BaseScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})

@@ -130,7 +130,7 @@ private:
   LaunchOptions m_options;
   DevControls m_dev;
   DevScreen m_devScreen;
-  NeuronClient::ModelTable m_stationTable; // the baked table, read only under --station (ADR-072)
+  NeuronClient::ModelTable m_stationTable; // the baked table, read at every launch (ADR-072)
   StationSpike m_stationSpike;             // the developer view of the station's spike, in place of the game
   bool m_devOpen = false;
   std::wstring m_devStatus;

@@ -828,11 +828,41 @@ public:
     Assert::IsTrue(bench.Shows(L"LIVE"), L"The seat is at Cradle, so its pool is live");
     Assert::IsTrue(bench.Shows(L"Command level") && bench.Shows(L"Build sites") && bench.Shows(L"Staff assigned"));
     Assert::IsTrue(bench.Shows(L"Light to Veil"), L"The nearest other place of the group, from the client's system");
-    Assert::IsTrue(bench.Shows(L"Command  LV 1"));
-    Assert::IsTrue(bench.Shows(L"Build site 04"));
     Assert::IsTrue(bench.Shows(L"Select a site to manage construction"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
     Assert::IsTrue(home != nullptr && home->Layout().title.has_value());
+    // D304: on a tablet the sites' marks stand without labels, and a mark's label shows while it is selected; the
+    // desktop keeps its labels beside every mark.
+    Assert::IsFalse(bench.Shows(L"Command  LV 1") || bench.Shows(L"Build site 04"));
+    static_cast<void>(bench.TapAt(home->Layout().siteMarks.at(0).Center()));
+    Assert::IsTrue(bench.Shows(L"Command  LV 1"), L"The selected mark's label");
+    SystemBench desktop(SYSTEM_DESKTOP);
+    static_cast<void>(desktop.Frame());
+    Assert::IsTrue(desktop.Shows(L"Command  LV 1"));
+    Assert::IsTrue(desktop.Shows(L"Build site 04"));
+  }
+
+  TEST_METHOD(NoTwoMarksStandOnOneAnotherOnTheOutpost)
+  {
+    // C-16: the station's callouts never crowd, on the phone, the tablet and the desktop, the Shield's mark among them.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench bench(viewport);
+      static_cast<void>(bench.Frame());
+      const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+      Assert::IsTrue(home != nullptr && home->Layout().station.has_value());
+      std::vector<NeuronClient::Rect> marks = home->Layout().siteMarks;
+      marks.push_back(home->Layout().walls);
+      for (std::size_t i = 0; i < marks.size(); ++i)
+      {
+        for (std::size_t j = i + 1; j < marks.size(); ++j)
+        {
+          const bool overlap = marks[i].left < marks[j].right && marks[j].left < marks[i].right && marks[i].top < marks[j].bottom &&
+                               marks[j].top < marks[i].bottom;
+          Assert::IsFalse(overlap, L"Two marks overlap");
+        }
+      }
+    }
   }
 
   TEST_METHOD(TheBodyLeavesTheStatsClear)
@@ -919,26 +949,29 @@ public:
 
   TEST_METHOD(ThePhonesStripGrowsForThePremiseUntilTheFirstOrder)
   {
-    // C-11, the owner's ruling of 14 December 2026: on the phone the strip grows to hold the first hint
-    // whole, premise and instruction, while the premise shows; the first order sent retires the premise
-    // and the strip is back at its own height.
+    // D309, amending D288 and C-11's ruling of 14 December 2026: the premise moves to C-19's arrival. Until then, on a
+    // phone the first hint shows its title and its instruction without the premise, and the strip keeps its own height,
+    // so that the station keeps its room; the first order sent changes nothing of the strip's height.
     constexpr std::wstring_view PREMISE =
       L"You are not the first to come to Valen. An expedition came before you and never sent word home. "
       L"Its ships are still out there, dark, where they stopped.";
     SystemBench bench(SYSTEM_PHONE);
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard"));
-    Assert::IsTrue(bench.Shows(PREMISE), L"The premise is drawn on the phone");
-    Assert::IsTrue(bench.Shows(L"On a free site. It builds ships, starting with a survey ship."), L"And the instruction under it");
+    Assert::IsFalse(bench.Shows(PREMISE), L"The premise is not on the phone's first hint");
+    Assert::IsTrue(bench.Shows(L"On a free site. It builds ships, starting with a survey ship."), L"The instruction is");
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
-    const float grown = home != nullptr ? home->Layout().rail.Height() : 0.0f;
+    const float first = home != nullptr ? home->Layout().rail.Height() : 0.0f;
 
     bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);
     static_cast<void>(bench.Frame());
-    Assert::IsFalse(bench.Shows(PREMISE), L"The first order retires the premise");
     home = bench.screen.PlanetScreen(bench.cradle);
-    const float fixed = home != nullptr ? home->Layout().rail.Height() : 0.0f;
-    Assert::IsTrue(grown > fixed, L"The strip grew for the premise");
+    const float after = home != nullptr ? home->Layout().rail.Height() : 0.0f;
+    Assert::AreEqual(after, first, 0.5f, L"The strip did not grow for the premise");
+    // The tablet keeps the premise on its first hint until C-19 (D309).
+    SystemBench tablet(SYSTEM_TABLET);
+    static_cast<void>(tablet.Frame());
+    Assert::IsTrue(tablet.Shows(PREMISE));
   }
 
   TEST_METHOD(TheFirstBuildIsAHintNotADecision)

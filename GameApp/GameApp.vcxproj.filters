@@ -84,6 +84,9 @@
     <ClInclude Include="BaseScreen.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="BaseStation.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="EventRail.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -282,6 +285,9 @@
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="BaseScreen.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="BaseStation.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="EventRail.cpp">

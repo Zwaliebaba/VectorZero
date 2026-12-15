@@ -175,3 +175,24 @@ Before, it was blue or rust by the body's index, whatever its air. The outpost's
   - *Closed by D205, 9 December 2026.* On a phone the base view's queue lists one row, the job that ends first, as ADR-030 and ADR-031 decided; its heading now says how many it leaves out ("BUILD QUEUE · 2 OF 2 SLOTS · 1 MORE", `QueueHeadingText`), and so does the system screen's queue panel ("2 / 2 SLOTS · 1 MORE"), whose phone row is one of the builds and the research. Where the heading is too narrow for all of it, as on a phone, the name gives way and the count of the rest never does: the base view's band reads "QUEUE · 2 OF 2 SLOTS · 1 MORE", then "2 OF 2 SLOTS · 1 MORE" (`HeadingLength`); the panel's half-width heading "QUEUE" beside "2 / 2 · 1 MORE".
   - On the phone's outpost inside the system screen, the ring of a job under way on a site can touch the diamond of the site beside it.
   - Inside the system screen, the outpost's stats can overlap the planet's limb on desktop and tablet. That was so before D201.
+
+## Amended, 15 December 2026: the body under its station
+
+A base is now drawn as its station in orbit round its body (D296, D303, `3DPlan.md` section 3, C-16). The planet shader stays the body's, and `PlanetPS.hlsl`, the packing and `ShapeInstance` are unchanged; what changes is where `BaseScreen` asks it to draw.
+
+**The limb is where the orbit puts it (D193).** The station is drawn 200 km above a body of 1,700 km, Cradle's model (`STATION_ORBIT_HEIGHT_METERS`, `STATION_BODY_RADIUS_METERS` in `BaseStation.h`). From there:
+- the horizon lies acos(1700 / 1900) = **26.5 degrees** below the level, and the body's disc spans 127 degrees;
+- the camera's own field is **20 degrees** from top to bottom (`STATION_FIELD_OF_VIEW_DEGREES`), and it looks down by the horizon's depression less half its field, **16.5 degrees** (`StationPitchRadians`), so that the horizon lies on the foot of the camera's own view, under the station;
+- the camera's view is then scaled to the station's box on the screen, the same scale both ways, so a pixel is the same angle across and down; its focal length in pixels is `StationCamera::FocalPixels`.
+
+`StationCamera::HorizonAt(x)` solves, for each column of the screen, the ray that grazes the body: with the camera turned down by the pitch, a ray forward + a·right + b·up has a world height over its length of −sin 26.5°, a quadratic in b for each a. The shader draws a disc, so the limb is drawn as the circle through the horizon at the station's axis and at the area's farther edge; on these screens the circle and the true curve agree to within a pixel or two, which no one can tell from a horizon of ice.
+
+**Measured on the previews** (`Design/Mockups/StationScreen/`, from the draw lists): the limb's circle has a radius of 7,889 px on the tablet's 2560 × 1706 and 8,878 px on the desktop's 3200 × 2000, so the limb falls 2.5 and 2.3 px within 200 px of the axis, about 10 px within 400 px, and 119 and 151 px at the far edge; on the phone's 780 × 1688 its radius is 1,911 px and it falls 10.5 px within 200 px. A disc's edge it was before, falling some 45 px within 200 px of the axis at half scale on the tablet.
+
+**One light.** The limb, Hollin and the station are lit by one direction, the star's as the map gives it (the amendment by ADR-043), or in the developer's base view the fixed key from the upper left. The planets pipeline reads it as the viewer sees it, right, up and toward; the station's mesh pass is given the same vector carried into the station's world through the camera's own right, up and toward (`StationCamera::WorldToward`), so on the screen the light falls from the one direction on all three. The station's fill comes from below on the screen, where the body is.
+
+- `BaseLayout::body` is still the square of the disc, now mostly off the screen, so `TheBodyLeavesTheStatsClear` and `FoldingThePanelGivesTheWorldItsRoom` read it as before.
+- **Hollin** is drawn as before, in the developer's base view only, from the same rule of the old body's size and place.
+- **Where the mesh pipeline cannot be made**, the client hands the screen no table (`BaseScreen::SetStation`), and the body is drawn large and centred with its marks, exactly as before this amendment. D308 removes that path at C-23.
+
+**Previews.** `Tools/ScreenPreview/Render.py` draws a surface only where it falls on the picture: the limb's square is several times the screen. The pixels it draws are the same as before.

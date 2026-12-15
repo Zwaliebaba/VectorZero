@@ -167,6 +167,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       pane = &m_panes.emplace_back(Pane{body, BaseFeed{}, BaseScreen{body}, BaseSnapshot{}, BaseOrders{}});
     }
     pane->screen.OfferSystem(true);
+    pane->screen.SetStation(m_station);
     // The outpost's body is lit from the star exactly as the map lights it (D189, D193): the world's
     // direction from it to the star, seen through the map's tilt and turn.
     if (body.index < system.BodyCount())
@@ -643,6 +644,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     const bool awake = _wallMilliseconds < m_starAwakeUntil.value_or(_wallMilliseconds);
     shown->screen.SetPulseClock(awake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt);
     shown->screen.SetRailCollapsed(landscape && m_railCollapsed);
+    shown->screen.SetClock(_wallMilliseconds);
     const BaseScreenResult planet = shown->screen.Show(_ui, {content.left, content.top, content.right, footer.top}, rail, shown->orders);
     if (landscape)
     {
@@ -652,6 +654,12 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     {
       result.redrawAfterWallMilliseconds =
         std::min(result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
+    }
+    if (planet.redrawAfterMilliseconds.has_value())
+    {
+      // The station holds a turn, eases back to rest or settles (Design/3DPlan.md section 3).
+      result.redrawAfterWallMilliseconds =
+        std::min(result.redrawAfterWallMilliseconds.value_or(*planet.redrawAfterMilliseconds), *planet.redrawAfterMilliseconds);
     }
     m_footerTab = ShowFooter(_ui, footer, true);
     result.queued = planet.queued;

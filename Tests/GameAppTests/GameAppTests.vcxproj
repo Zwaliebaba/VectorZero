@@ -205,9 +205,11 @@
   <ItemGroup>
     <ClInclude Include="pch.h" />
     <ClInclude Include="SystemBench.h" />
+    <ClInclude Include="StationTable.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BaseViewTests.cpp" />
+    <ClCompile Include="BaseStationTests.cpp" />
     <ClCompile Include="DevControlsTests.cpp" />
     <ClCompile Include="ShieldGlowTests.cpp" />
     <ClCompile Include="StationSpikeTests.cpp" />

@@ -2,6 +2,7 @@
 
 #include "AnswerSheet.h"
 #include "BaseModel.h"
+#include "BaseStation.h"
 #include "EventRail.h"
 #include "OfferSheet.h"
 #include "PlanSheet.h"
@@ -42,6 +43,9 @@ struct BaseScreenResult
   std::optional<OutToSystem> system; // a pinch or the wheel out past the base's widest: out to the system map (D165)
   std::optional<RailJump> jump;      // a card of the rail, for the system screen to route (SA.8); see RouteJumps
   bool pulsing = false;              // LIVE or a job's head pulses on screen (D201): worth a redraw at the star's cadence
+  // The station holds a turn, eases back or settles (Design/3DPlan.md section 3): the next frame is due this many
+  // milliseconds on, on the clock SetClock gives. Nothing once it rests.
+  std::optional<std::int64_t> redrawAfterMilliseconds;
 };
 
 /// Where the base view put things on its last frame, for tests and for whoever must point at them.
@@ -49,7 +53,9 @@ struct BaseLayout
 {
   bool landscape = false;
   NeuronClient::Rect topBar;
-  NeuronClient::Rect body; // the square the body is drawn in
+  NeuronClient::Rect body;                      // the square the body is drawn in: below the station, its limb (D296)
+  std::optional<NeuronClient::Rect> station;    // while the base is drawn as a station: the box it stands in at rest
+  std::vector<NeuronClient::Point> siteTargets; // by site, while drawn as a station: where each callout's hairline ends
   NeuronClient::Rect queue;
   std::optional<NeuronClient::Rect> ships;  // the ships strip, while the base has a ship
   std::vector<NeuronClient::Rect> shipRows; // by ship, those the strip has room for
@@ -57,7 +63,7 @@ struct BaseLayout
   std::optional<NeuronClient::Rect> sheet;
   std::vector<NeuronClient::Rect> siteMarks;           // by site
   std::vector<NeuronClient::Rect> siteLabels;          // by site
-  NeuronClient::Rect walls;                            // the walls' badge on the rim (D131)
+  NeuronClient::Rect walls;                            // the walls' badge on the rim (D131), or their callout beside the station
   std::optional<NeuronClient::Rect> title;             // inside the system screen: the name and its stats (D179)
   std::optional<NeuronClient::Rect> queueConstruction; // inside the system screen: "+ Queue construction" (D180)
   std::optional<NeuronClient::Rect> plan;              // a governed colony's plan, in its place (SB.9)
@@ -73,8 +79,10 @@ inline constexpr float PINCH_OUT_TO_SYSTEM_SHARE = 0.75f;
 /// the pinch does on a touch screen (D165). A guess.
 inline constexpr float WHEEL_OUT_TO_SYSTEM_NOTCHES = 1.0f;
 
-/// The base view, or planet screen (SA.5, D85, D102, D103): the body drawn large and lit with its build
-/// sites on its surface and round its rim, the top bar with the pool and its age, the build queue,
+/// The base view, or planet screen (SA.5, D85, D102, D103): the base's station in orbit over its body's limb (D296,
+/// D303), each site's mark and label beside the station joined by a hairline to the section, collar or work on the
+/// surface it names, or, with no station to draw, the body drawn large and lit with its build sites on its surface
+/// and round its rim (ADR-041); the top bar with the pool and its age, the build queue,
 /// and the event rail (SA.6) on the right in landscape or along the bottom in portrait. A tapped site
 /// opens its sheet; a tapped card of the rail jumps to the place it concerns. It reads a BaseSnapshot
 /// and asks the base model through BaseOrders, and knows nothing else (ADR-030).
@@ -165,6 +173,26 @@ public:
   /// is called the light is a fixed key from the upper left.
   void FaceStar(float _right, float _up, float _toward) noexcept;
 
+  /// The baked table of the station's parts (ADR-072), while the mesh pipeline could be made: the base is then drawn
+  /// as its station (D296). Without one, as when the pipeline could not be made, the body is drawn with its marks as
+  /// before. The table must outlive the screen.
+  void SetStation(const NeuronClient::ModelTable* _table) noexcept
+  {
+    m_station = _table;
+  }
+
+  /// The monotonic clock, in milliseconds, by which the station eases back after a drag (MonotonicMilliseconds).
+  /// Without it the station comes back to rest as soon as it is let go.
+  void SetClock(std::optional<std::int64_t> _monotonicMilliseconds) noexcept
+  {
+    m_clockMilliseconds = _monotonicMilliseconds;
+  }
+  /// How far the station is turned from its rest by a drag.
+  [[nodiscard]] double StationTurnRadians() const noexcept
+  {
+    return m_turn.Radians();
+  }
+
   /// The wall clock, in seconds, for the slow pulses of LIVE and of the head of the job being built
   /// (D201, ADR-041). Without it the screen is at rest: nothing pulses, and both stand at full.
   void SetPulseClock(std::optional<double> _seconds) noexcept
@@ -219,6 +247,30 @@ private:
   void ShowPool(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowSummary(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, bool _oneLine);
   void ShowBody(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  /// The base as its station (D296, D303): the body's limb across the foot of _area, the station over it, and each
+  /// site's callout beside it. _clearRight is where the panels at the left end in landscape; the station and its
+  /// callouts stand to the right of it where there is room.
+  void ShowStation(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, float _clearRight, const BaseSnapshot& _base);
+  /// What a site's label says: its name, and the line under it with its colour (empty when there is none).
+  struct SiteWords
+  {
+    std::wstring name;
+    std::wstring status;
+    NeuronClient::Color statusColor;
+  };
+  [[nodiscard]] SiteWords WordsOf(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site) const;
+  /// A site's mark at _at, _mark its half-size: its shape or disc, its selection, and its queue's ring or place; with
+  /// _badge, its level in a badge on the Outpost tab's shapes too, where no label says it (D304).
+  void DrawSiteMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, NeuronClient::Point _at, float _mark,
+                    float _lineHeight, bool _badge);
+  /// The walls' badge at _at, before its label; and the ring or place of its build, after.
+  void DrawWallsMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, NeuronClient::Point _at, float _mark, float _lineHeight,
+                     bool _badge);
+  void DrawWallsQueue(NeuronClient::Ui& _ui, const BaseSnapshot& _base, NeuronClient::Point _at, float _mark);
+  /// What the walls' label says.
+  [[nodiscard]] std::wstring WallsName(const BaseSnapshot& _base) const;
+  /// A drag across the station turns it (Design/3DPlan.md section 3): one that starts on _region and not on a panel.
+  void ReadStationDrag(const NeuronClient::Ui& _ui, const NeuronClient::Rect& _region);
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowShips(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// Whether this frame's input pinched or wheeled out past the base's widest (D165).
@@ -242,10 +294,14 @@ private:
   std::int64_t m_wheelMilliseconds = 0; // when the wheel last turned, on MonotonicMilliseconds; 0 when not known
   bool m_wentOut = false;               // this pinch has already gone out to the map
   EventRail m_rail;
-  std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body
-  bool m_markQueue = false;                 // a card jumped to the queue
-  std::optional<RailJump> m_hintSheet;      // the hint's jump that opened the sheet on screen (C-01)
-  std::optional<std::uint32_t> m_markPlace; // a card jumped to another place of the group
+  std::optional<std::uint32_t> m_selected;             // the site whose sheet is open, ringed on the body
+  bool m_markQueue = false;                            // a card jumped to the queue
+  std::optional<RailJump> m_hintSheet;                 // the hint's jump that opened the sheet on screen (C-01)
+  std::optional<std::uint32_t> m_markPlace;            // a card jumped to another place of the group
+  const NeuronClient::ModelTable* m_station = nullptr; // the station's parts, while the mesh pipeline stands (ADR-072)
+  std::optional<std::int64_t> m_clockMilliseconds;     // the monotonic clock, for the station's ease
+  StationTurn m_turn;                                  // the station's turn under a drag
+  bool m_stationDrag = false;                          // the drag under way started on the station
   BaseLayout m_layout;
 };
 

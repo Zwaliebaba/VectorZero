@@ -129,6 +129,13 @@ public:
   {
     return m_layout;
   }
+  /// The baked table of the station's parts, while the mesh pipeline could be made (ADR-072): every planet screen then
+  /// draws its base as a station (D296). Nothing, as when the pipeline could not be made, draws the body as before.
+  void SetStation(const NeuronClient::ModelTable* _table) noexcept
+  {
+    m_station = _table;
+  }
+
   /// The planet screen of the outpost on _body, once the seat has heard of it.
   [[nodiscard]] const BaseScreen* PlanetScreen(CommonLogic::BodyId _body) const noexcept;
   /// Where a hint's Place jump landed, while it holds (C-01, D280): a base's planet screen it glided to,
@@ -228,7 +235,8 @@ private:
   /// opens them in a popover (M18). A chip selects its member and moves nothing.
   void ShowMembers(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
 
-  std::deque<Pane> m_panes; // a deque, so that a pane's BaseFeed, which its orders point at, never moves
+  std::deque<Pane> m_panes;                            // a deque, so that a pane's BaseFeed, which its orders point at, never moves
+  const NeuronClient::ModelTable* m_station = nullptr; // the station's parts, handed to every planet screen
   // The seat's own items of the rail: the raids', and the opportunities' (ADR-033).
   std::vector<RailItem> m_raids;
   SystemView m_map;
