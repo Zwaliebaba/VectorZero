@@ -34,6 +34,29 @@ cbuffer Frame : register(b0)
 static const float SEED_SPAN = 4096.0;
 static const float NIGHT_FILL = 0.10; // the night side's fill, as a share of full daylight (ADR-047)
 
+// The planets pipeline draws through the back buffer's sRGB view and gives it light (C-25, ADR-072): the palettes are
+// authored as the screen shows them, so they are decoded where they enter the lighting, and the view encodes the light.
+// A face lit full keeps its colour; a face lit less is lit in light, as an eye sees it. The far disc's terms tuned by
+// eye in display values, its floor, its night fill and its limb's air, are decoded too, so the map's bodies keep the
+// look that was approved.
+float3 LinearFromDisplay(float3 _display)
+{
+  const float3 display = saturate(_display);
+  return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
+}
+
+float LinearFromDisplay(float _display)
+{
+  return LinearFromDisplay(float3(_display, _display, _display)).x;
+}
+
+// The vertex's tint, premultiplied as a display value: its colour decoded, its alpha, a coverage, kept.
+float4 LinearTint(float4 _tint)
+{
+  const float alpha = _tint.a;
+  return alpha > 0.0 ? float4(LinearFromDisplay(_tint.rgb / alpha) * alpha, alpha) : float4(0.0, 0.0, 0.0, 0.0);
+}
+
 float Hash(float3 _point)
 {
   float3 p = frac(_point * 0.1031);
@@ -207,8 +230,10 @@ float4 NearSurface(ShapeVertex _vertex, float _kind)
   float3 air;
   float rimStrength;
   const float3 ground = Surface(normal, saturate(-dot(ray, normal)), palette, seedOffset, haze, hazeColor, air, rimStrength);
-  const float3 lit = lerp(ground, hazeColor, haze) * saturate(dot(normal, light));
-  return float4(_vertex.color.rgb * saturate(lit), _vertex.color.a) * coverage;
+  // Lambert's law in light: the ground's colour decoded, times the cosine.
+  const float3 lit = LinearFromDisplay(lerp(ground, hazeColor, haze)) * saturate(dot(normal, light));
+  const float4 tint = LinearTint(_vertex.color);
+  return float4(tint.rgb * lit, tint.a) * coverage;
 }
 
 float4 main(ShapeVertex _vertex) : SV_Target
@@ -250,16 +275,17 @@ float4 main(ShapeVertex _vertex) : SV_Target
   // The surface is laid on the body's frame; the light, the rim and the limb stay the view's.
   const float3 body = normal.x * g_right.xyz + normal.y * g_up.xyz + normal.z * g_toward.xyz;
   const float3 ground = Surface(body, normal.z, palette, seedOffset, haze, hazeColor, air, rimStrength);
-  const float3 surface = lerp(ground, hazeColor, haze);
+  const float3 surface = LinearFromDisplay(lerp(ground, hazeColor, haze));
 
   // A soft terminator, a little light wrapped round it, and a rim of the air, if any, brighter on the day side.
   // The night side keeps a faint cool fill, the light of its sky and its neighbours (ADR-047), so the limb
   // still reads against space and a mark on the dark half stands on ground rather than in a hole.
   const float facing = dot(normal, light);
   const float daylight = smoothstep(-0.18, 0.45, facing);
-  const float3 night = float3(0.62, 0.70, 0.85) * (NIGHT_FILL * (1.0 - daylight));
-  const float3 lit = surface * (0.035 + daylight * 1.02 + night);
+  const float3 night = LinearFromDisplay(float3(0.62, 0.70, 0.85)) * (LinearFromDisplay(NIGHT_FILL) * (1.0 - daylight));
+  const float3 lit = surface * (LinearFromDisplay(0.035) + daylight * 1.02 + night);
   const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
-  const float3 shaded = saturate(lit + air * rim * rimStrength);
-  return float4(_vertex.color.rgb * shaded, _vertex.color.a) * coverage;
+  const float3 shaded = saturate(lit + LinearFromDisplay(air * rim * rimStrength));
+  const float4 tint = LinearTint(_vertex.color);
+  return float4(tint.rgb * shaded, tint.a) * coverage;
 }

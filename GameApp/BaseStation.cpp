@@ -107,10 +107,17 @@ constexpr double FIELD_OF_VIEW_RADIANS = STATION_FIELD_OF_VIEW_DEGREES * PI / 18
 
 } // namespace
 
+std::array<float, 4> LinearFromDisplay(const std::array<float, 4>& _display) noexcept
+{
+  return {NeuronClient::LinearFromDisplay(_display[0]), NeuronClient::LinearFromDisplay(_display[1]),
+          NeuronClient::LinearFromDisplay(_display[2]), _display[3]};
+}
+
 std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept
 {
+  // The theme's colour shaded as the bench had it, as the screen shows it, then decoded to light.
   const auto shade = [](const NeuronClient::Color& _color, float _share)
-  { return std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}; };
+  { return LinearFromDisplay(std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}); };
   return {shade(_theme.standing, 0.62f), shade(_theme.mutedText, 0.42f), shade(_theme.background, 1.0f),
           shade(_theme.needs, 1.0f),     shade(_theme.standing, 0.80f),  shade(_theme.accent, 0.85f)};
 }
@@ -122,9 +129,11 @@ StationFill StationIceFill(const std::array<float, 4>& _starToward) noexcept
   const double ratio = STATION_BODY_RADIUS_METERS / (STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS);
   const float strength = static_cast<float>(std::max(0.0, static_cast<double>(_starToward[1])) * ratio * ratio);
   StationFill fill;
+  // In light: the star's colour and the ice's, each authored as the screen shows it, decoded (C-25).
   for (std::size_t channel = 0; channel < 3; ++channel)
   {
-    fill.color[channel] = STATION_STAR_COLOR[channel] * ICE_MEAN_COLOR[channel] * strength;
+    fill.color[channel] =
+      NeuronClient::LinearFromDisplay(STATION_STAR_COLOR[channel]) * NeuronClient::LinearFromDisplay(ICE_MEAN_COLOR[channel]) * strength;
   }
   return fill;
 }

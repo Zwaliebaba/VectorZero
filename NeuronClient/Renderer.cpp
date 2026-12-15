@@ -111,9 +111,9 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
   m_device = _device.Device();
   return m_ring.Create(m_device) && CreateRootSignature() &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_ShapePS, sizeof(g_ShapePS), m_shapePipeline) &&
-         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_planetPipeline) &&
-         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_starPipeline) &&
-         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_coronaPipeline, true) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_planetPipeline, false, true) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_starPipeline, false, true) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_coronaPipeline, true, true) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_BackdropPS, sizeof(g_BackdropPS), m_backdropPipeline) &&
          CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas();
 }
@@ -181,6 +181,7 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
 
   ID3D12PipelineState* bound = nullptr;
   std::size_t boundBasis = 0;
+  bool boundLinear = false; // the frame begins on the back buffer's own view (SwapChain::BeginFrame)
   std::optional<GpuScope> drawEvent;
   std::size_t drawGroup = DRAW_GROUP_NAMES.size();
   for (const Batch& batch : _draw.Batches())
@@ -214,6 +215,7 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
       commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
       commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
       bound = nullptr;
+      boundLinear = false; // the pass leaves the back buffer's own view bound
       continue;
     }
     if (batch.basis != boundBasis)
@@ -267,6 +269,14 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
       drawEvent.reset();
       drawEvent.emplace(commandList, DRAW_GROUP_NAMES[group]);
       drawGroup = group;
+    }
+    // The 3D passes, the bodies and the star, give light, through the sRGB view; the interface gives display values,
+    // through the buffer's own. The draws keep their order, so what lies over what is as before (C-25).
+    const bool linear = batch.kind == BatchKind::Surfaces || batch.kind == BatchKind::Stars || batch.kind == BatchKind::Coronas;
+    if (linear != boundLinear)
+    {
+      commandList->OMSetRenderTargets(1, linear ? &_frame.linearTarget : &_frame.renderTarget, FALSE, nullptr);
+      boundLinear = linear;
     }
     if (pipeline != bound)
     {
@@ -371,7 +381,7 @@ bool Renderer::CreateRootSignature() noexcept
 }
 
 bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexBytes, const void* _pixelShader, std::size_t _pixelBytes,
-                              Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline, bool _additive) noexcept
+                              Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline, bool _additive, bool _linear) noexcept
 {
   // Every state is spelled out: several of D3D12's enums have no zero value, so a zeroed
   // description is not a default but an invalid one.
@@ -432,7 +442,7 @@ bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexByte
     .DepthStencilState = depthStencil,
     .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
     .NumRenderTargets = 1,
-    .RTVFormats = {SwapChain::BACK_BUFFER_FORMAT},
+    .RTVFormats = {_linear ? SwapChain::LINEAR_TARGET_FORMAT : SwapChain::BACK_BUFFER_FORMAT},
     .SampleDesc = {1, 0},
   };
   return SUCCEEDED(m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&_outPipeline)));

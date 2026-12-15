@@ -122,7 +122,7 @@ inline constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0;
 /// The station's light (ADR-072): the star, the fill from the ice below (StationIceFill), and what reaches every face, as
 /// much as the planets' night side keeps (ADR-041). The star's is the light the body's ground is drawn in, so the hull and
 /// the ice are seen at one exposure. A dark station is lit by the first two alone, reflected sunlight, and has no ambient
-/// (C-19).
+/// (C-19). They are authored as the screen shows them, and decoded to light where they enter the mesh pass (C-25).
 inline constexpr std::array<float, 4> STATION_STAR_COLOR = {1.00f, 0.96f, 0.90f, 0.0f};
 inline constexpr std::array<float, 4> STATION_AMBIENT = {0.035f, 0.035f, 0.04f, 0.0f};
 
@@ -147,8 +147,12 @@ struct StationFill
 };
 [[nodiscard]] StationFill StationIceFill(const std::array<float, 4>& _starToward) noexcept;
 
+/// _display's first three parts decoded from display values to light (NeuronClient::LinearFromDisplay), its fourth kept:
+/// how a colour authored as the screen shows it enters the mesh pass, which lights in light (C-25, ADR-072).
+[[nodiscard]] std::array<float, 4> LinearFromDisplay(const std::array<float, 4>& _display) noexcept;
+
 /// The six materials the station's parts are drawn in, from the theme's colours (Ui.h), as the bench had them (ADR-072):
-/// hull, panel, glass, lamp, truss and accent.
+/// hull, panel, glass, lamp, truss and accent; decoded to light, so a face lit full shows the theme's colour (C-25).
 [[nodiscard]] std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept;
 
 /// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle.

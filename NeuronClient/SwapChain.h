@@ -22,8 +22,9 @@ class GraphicsDevice;
 struct FrameTarget
 {
   ID3D12GraphicsCommandList* commandList = nullptr;
-  D3D12_CPU_DESCRIPTOR_HANDLE renderTarget = {};
-  std::uint32_t frameIndex = 0; // which of the frames in flight; its resources are free to reuse
+  D3D12_CPU_DESCRIPTOR_HANDLE renderTarget = {}; // the back buffer as it is: the interface writes display values to it
+  D3D12_CPU_DESCRIPTOR_HANDLE linearTarget = {}; // the same buffer through an sRGB view: the 3D passes write light to it (C-25)
+  std::uint32_t frameIndex = 0;                  // which of the frames in flight; its resources are free to reuse
   std::uint32_t widthPixels = 0;
   std::uint32_t heightPixels = 0;
 };
@@ -46,6 +47,9 @@ class SwapChain
 public:
   static constexpr std::uint32_t FRAME_COUNT = 2;
   static constexpr DXGI_FORMAT BACK_BUFFER_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
+  /// The view of the back buffer the 3D passes draw through (C-25, ADR-072): it encodes the light they give it to sRGB as
+  /// it is written, and blends in light. A flip-model swap chain's own format may not be sRGB; a view of it may.
+  static constexpr DXGI_FORMAT LINEAR_TARGET_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 
   SwapChain() noexcept = default;
   ~SwapChain() noexcept;
