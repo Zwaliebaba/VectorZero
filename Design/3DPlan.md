@@ -1,6 +1,6 @@
 # Vector:Zero: the base as a station in 3D
 
-**Status.** Written by the leader on 15 December 2026 from the owner's brief of that day. The owner ruled on it the same day, and four decisions stand on this page: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
+**Status.** Written by the leader on 15 December 2026 from the owner's brief of that day. The owner ruled on it the same day, and four decisions stand on this page: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3, and starts C-16 before the device figures, in section 8. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
 
 **The owner's brief.** The home base is today a 2D planet with boxes. It becomes a station like the reference picture: a tall dark spire in space. The player arrives in a small ship, finds it dark, and switches it on. The modules of today are then built on it. Ships that are built are seen as 3D ships, waiting to be sent. The solar system and the game's logic do not change.
 
@@ -53,7 +53,9 @@ Four facts shape this plan. Each was read from the tree.
   ~~~~~~~~~~~~~~     Cradle: the Mine and the Ice works, lit on the ice
 ```
 
-**Sites become decks.** A site of today is a place on the spire, in a fixed order from top to keel, and "never moves as the base grows", as now. A free site is an empty collar with a dashed outline and a "+". Command's level sets how many collars the spire has (six to ten, `CommandSites`), so the station grows longer as Command does. A module's level is read as today, "Mine  LV 2", and is also seen: more tanks on the Depot, another ring on the Habitat, two lights a level (ADR-047).
+**Decided (D303). A module takes its family's place.** The station keeps the order of section 3's elevation, from the mast to the keel, whichever site a module was built on: the site the player tapped is not a fixed place on the spire, and the save's sites do not change. A Mine or an Ice works stands on the ice below. A free site is an empty collar with a dashed outline and a "+", and the free collars stand together above the keel, where the station grows.
+
+**Set aside:** each site a fixed deck, which would order the spire by the player's choices and lose the approved order. Command's level sets how many collars the spire has (six to ten, `CommandSites`), so the station grows longer as Command does. A module's level is read as today, "Mine  LV 2", and is also seen: more tanks on the Depot, another ring on the Habitat, two lights a level (ADR-047).
 
 **The diagram is kept, as callouts.** Each deck has a mark and a label to the side of the spire, joined to it by a hairline, alternating left and right. The marks are D209's shapes. They are the tap targets, at today's sizes, and they stay in screen space whatever the camera does. So `Layout().siteMarks`, the site sheet, the hints' targets and the queue's place pills keep working as they are.
 
@@ -120,7 +122,7 @@ A later launch opens on the lit station. A new base elsewhere comes up the same 
 
 ## 8. The order of work
 
-Each step is an item of band C in `Plan.md`, and one pull request unless it says otherwise.
+Each step is an item of band C in `Plan.md`, and one pull request unless it says otherwise. **Decided (D303):** C-16 starts while the owner measures C-14 on the devices; if the figures are too dear, the texture fallback of section 9 goes under C-16's screen in a follow-up.
 
 | Item | Step | Done when |
 |---|---|---|
