@@ -214,11 +214,11 @@ public:
   /// _plan framed in _box, a part of _frame, which is the whole frame the mesh pass draws into.
   /// With _ships, the ships waiting at it are framed with it (C-18): they are of the station's view, at their true scale.
   StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
-                std::span<const ShipBerth> _ships = {}) noexcept;
+                std::span<const ShipBerth> _ships = {});
   /// The same, gone _glide's share of the way to the Dock: the station's middle's pixel now shows the shot's middle,
   /// and the shot fills the glide's room round it at the end.
   StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
-                std::span<const ShipBerth> _ships, const StationGlide& _glide) noexcept;
+                std::span<const ShipBerth> _ships, const StationGlide& _glide);
 
   [[nodiscard]] const NeuronClient::ClipTransform& Clip() const noexcept
   {

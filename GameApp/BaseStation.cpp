@@ -640,7 +640,7 @@ StationShot DockShot(const StationPlan& _plan, std::span<const ShipBerth> _berth
   return {target, static_cast<float>(width), static_cast<float>(height)};
 }
 
-StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::span<const ShipBerth> _ships) noexcept
+StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::span<const ShipBerth> _ships)
 {
   const double boxWidth = std::max(1.0, static_cast<double>(_box.Width()));
   const double boxHeight = std::max(1.0, static_cast<double>(_box.Height()));
@@ -654,6 +654,7 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
     float headMeters = 0.0f;
   };
   std::vector<Drum> drums;
+  drums.reserve(_plan.sections.size() + _ships.size());
   for (const StationSection& section : _plan.sections)
   {
     drums.push_back({section.reachMeters, section.footMeters, section.footMeters + section.heightMeters});
@@ -740,7 +741,7 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
 }
 
 StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::span<const ShipBerth> _ships,
-                             const StationGlide& _glide) noexcept
+                             const StationGlide& _glide)
   : StationCamera(_plan, _box, _frame, _ships)
 {
   const double share = std::clamp(static_cast<double>(_glide.share), 0.0, 1.0);
