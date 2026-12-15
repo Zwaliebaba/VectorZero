@@ -46,12 +46,48 @@ SURFACES = {
   'truss': ((0.25, 0.25, 0.26), 0.6, 0.5),
   'accent': ((0.30, 0.42, 0.50), 0.5, 0.2),
 }
+# The Shield's glow (C-21): the colour of [O III] at 500.7 nm, as the game's GameApp/ShieldGlow.h has it, given to the
+# camera's rays alone and brightest at the rim, where the path through a thin shell is longest. Light, not a surface:
+# the rest of each ray goes on through.
+GLOW_LIGHT = (0.0, 1.0, 0.66)  # linear: the game's display (0, 1, 0.835)
+# A wall's light face on and at its rim, at Shield 5: about 1.3 and 7 of 255 steps once two walls are added and the
+# picture is encoded, as the game's shell at rest (ShieldGlow.h, MeshGlowPS.hlsl). A lower level glows by its share.
+GLOW_FACE_ON = 0.00025
+GLOW_AT_RIM = 0.0015
+GLOW_SHARE_BY_LEVEL = {1: 0.6, 2: 0.7, 3: 0.8, 4: 0.9, 5: 1.0}  # ShieldGlowAtRest(level) / ShieldGlowAtRest(5)
 HULL_LENGTHS = {'SeatShip': 30.0, 'SurveyShip': 45.0, 'GuardShip': 60.0, 'Freighter': 110.0, 'Settler': 120.0,
                 'Trader': 80.0, 'Raider': 50.0}
 HULL_NAMES = {'SeatShip': "the seat's ship", 'SurveyShip': 'survey ship', 'GuardShip': 'guard ship',
               'Freighter': 'freighter', 'Settler': 'settler', 'Trader': 'trader', 'Raider': 'raider'}
 
 g_backfaces = False
+
+
+def Glow(_material, _share):
+  """The glow's light: transparent, plus an emission that rises toward the rim, for the camera alone."""
+  nodes = _material.node_tree.nodes
+  links = _material.node_tree.links
+  nodes.remove(nodes['Principled BSDF'])
+  facing = nodes.new('ShaderNodeLayerWeight')
+  rim = nodes.new('ShaderNodeMapRange')
+  rim.inputs['To Min'].default_value = GLOW_FACE_ON * _share
+  rim.inputs['To Max'].default_value = GLOW_AT_RIM * _share
+  links.new(facing.outputs['Facing'], rim.inputs['Value'])
+  path = nodes.new('ShaderNodeLightPath')
+  strength = nodes.new('ShaderNodeMath')
+  strength.operation = 'MULTIPLY'
+  links.new(rim.outputs['Result'], strength.inputs[0])
+  links.new(path.outputs['Is Camera Ray'], strength.inputs[1])
+  emission = nodes.new('ShaderNodeEmission')
+  emission.inputs['Color'].default_value = (*GLOW_LIGHT, 1.0)
+  links.new(strength.outputs['Value'], emission.inputs['Strength'])
+  through = nodes.new('ShaderNodeBsdfTransparent')
+  added = nodes.new('ShaderNodeAddShader')
+  links.new(through.outputs['BSDF'], added.inputs[0])
+  links.new(emission.outputs['Emission'], added.inputs[1])
+  links.new(added.outputs['Shader'], nodes['Material Output'].inputs['Surface'])
+  _material.cycles.emission_sampling = 'NONE'
+  return _material
 
 
 class Stage:
@@ -91,15 +127,20 @@ class Stage:
     self.scene.world = world
     self.m_builders = {name: build for name, _, build in Builders()}
     self.m_camera = None
+    self.glowShare = 1.0  # how bright the Shield's glow is drawn, by its level
 
   def Material(self, _name, _mode):
-    key = (_name, _mode)
+    key = (_name, _mode, self.glowShare)
     if key in self.m_materials:
       return self.m_materials[key]
     material = bpy.data.materials.new(f'{_name}-{_mode}')
     material.use_nodes = True
     nodes = material.node_tree.nodes
+    if _name == 'glow':
+      self.m_materials[key] = Glow(material, self.glowShare)
+      return material
     shader = nodes['Principled BSDF']
+
     color, roughness, metallic = SURFACES[_name]
     if _mode == 'black':
       color, roughness, metallic = (0.0, 0.0, 0.0), 1.0, 0.0
@@ -134,7 +175,7 @@ class Stage:
     return material
 
   def Mesh(self, _part, _mode):
-    key = (_part, _mode)
+    key = (_part, _mode, self.glowShare)
     if key not in self.m_meshes:
       mesh = bpy.data.meshes.new(f'{_part}-{_mode}')
       bm = self.m_builders[_part]().Finish()
@@ -363,7 +404,9 @@ def ShieldSheet(_out, _name):
   for position, level in enumerate((1, 5)):
     right = (position - 0.5) * 370.0
     foot = stage.ScreenPoint(right, 0.0)
+    stage.glowShare = GLOW_SHARE_BY_LEVEL[level]
     stage.Assembly(Assembly.Station(Assembly.HOME_FULL, _shield=level)[0], (foot.x, 0.0, foot.z), 'lit')
+
     stage.Label(f'Shield {level}', stage.ScreenPoint(right, -350.0, (0.0, middle, 0.0)), 15.0)
   stage.Render(_out, _name)
 
