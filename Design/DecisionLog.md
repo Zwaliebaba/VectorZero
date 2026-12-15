@@ -9,3 +9,14 @@ The rows are kept one file per hundred, listed below, oldest first. A new row go
 - [D001-D100.md](Log/D001-D100.md)
 - [D101-D200.md](Log/D101-D200.md)
 - [D201-D300.md](Log/D201-D300.md)
+
+## What stands, and what is retired
+
+The files above hold only the rows that stand, and each gives its rule as it stands (D300). A row that was overruled, folded into another row or made obsolete is moved whole to [Retired.md](Log/Retired.md), with why it left and where its rule stands now. A number is never used again, and a retired number still resolves, so a citation in a page, an ADR or the code stays good.
+
+- **A new row that amends an older one** says "Amends Dx". Row Dx is rewritten to the rule as it stands and ends "As amended by Dn".
+- **A row that takes another in** ends "Absorbs Dx", and Dx is retired as "Folded into Dn".
+- **A row left with nothing standing** is retired as "Overruled by Dn", or as "Obsolete" with the reason.
+- **A confirmation** of a reading is written into the row it confirms, with its date.
+
+`Build/CheckDesign.py` holds the numbers of the files and of `Retired.md` together to be unbroken.

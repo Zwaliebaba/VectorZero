@@ -68,6 +68,20 @@ def PlantRowInWrongFile(tree):
   Edit(middle, last + '\n', last + '\n' + f'| D{number + 1} | {date} | Planted: a row in the wrong file. |\n')
 
 
+def PlantRetiredWithoutReason(tree):
+  """A retired row loses its fourth cell, the reason."""
+  retired = tree / 'Design' / 'Log' / 'Retired.md'
+  row = [line for line in retired.read_bytes().decode('utf-8').split('\n') if line.startswith('| D')][0]
+  Edit(retired, row + '\n', ' | '.join(row.split(' | ')[:3]) + ' |\n')
+
+
+def PlantRetiredRowDropped(tree):
+  """A retired row is deleted, so its number is in no file."""
+  retired = tree / 'Design' / 'Log' / 'Retired.md'
+  row = [line for line in retired.read_bytes().decode('utf-8').split('\n') if line.startswith('| D')][0]
+  Edit(retired, row + '\n', '')
+
+
 def PlantUnloggedDecision(tree):
   Edit(tree / 'Design' / 'Plan.md', '## 9. ', 'A planted line cites D9999.\n\n## 9. ')
 
@@ -129,6 +143,8 @@ CASES = [
   ('a number skipped', PlantGap, 'the numbers are not unbroken'),
   ('a date that goes backwards', PlantEarlierDate, 'is dated 2026-12-01, before'),
   ('a row in a file whose range does not cover it', PlantRowInWrongFile, 'is in D101-D200.md, whose range does not cover it'),
+  ('a retired row with no reason', PlantRetiredWithoutReason, 'is retired without a reason'),
+  ('a retired row deleted', PlantRetiredRowDropped, 'is in no file of the log'),
   ('a D number that is not a row of the log', PlantUnloggedDecision, 'D9999 is not a row of the log'),
   ('an ADR with no file', PlantMissingAdr, 'ADR-999 has no file'),
   ('a link that leads nowhere', PlantDeadLink, '"Playtests/Nowhere-Planted.md" does not resolve'),

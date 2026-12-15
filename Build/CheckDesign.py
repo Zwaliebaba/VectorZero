@@ -8,9 +8,10 @@ It reads AGENTS.md, CLAUDE.md and every Markdown file under Design/ except Desig
 not kept current. Text inside fenced code blocks is not read. The rules are those numbered 1, 4 and 8 in
 Design/Reviews/2026-12-14/DocumentationReview.md, section 6:
 
-  1. The log. The rows of the decision log, kept one file per hundred in Design/Log/ (Design/DecisionLog.md) and
-     read as one sequence in the order of the file names, are numbered D1 upward, each number once and none missing,
-     and their dates never go backwards. Each row sits in the file whose range, as its name gives it, covers its number.
+  1. The log. The rows of the decision log, kept one file per hundred in Design/Log/ (Design/DecisionLog.md), and
+     the rows retired from it, kept in Design/Log/Retired.md, are together numbered D1 upward, each number once and
+     none missing. Within a file the numbers go upward and the dates never go backwards. Each row that stands sits
+     in the file whose range, as its name gives it, covers its number, and each retired row says why it was retired.
   4. References. Every D number cited is a row of the log. Every ADR number cited has its file under Design/ADR/,
      but ADR-027, which is reserved for the held tutorial and not yet written. Every path cited resolves, or names a
      file a plan item is still to write (EXPECTED_FILES, which must not go stale). Every
@@ -53,6 +54,9 @@ PLAN = DESIGN / 'Plan.md'
 LOG_ROW = re.compile(r'^\| D(\d+) \| (\d{4}-\d\d-\d\d) \|')
 # A file of the log, named for the range of numbers it holds: D101-D200.md.
 LOG_FILE = re.compile(r'^D(\d+)-D(\d+)\.md$')
+# The file of retired rows, and a retired row: the three cells of a row and a fourth that gives the reason.
+RETIRED_LOG = 'Retired.md'
+RETIRED_ROW = re.compile(r'^\| D\d+ \| \d{4}-\d\d-\d\d \| .+ \| \S.* \|\s*$')
 # A file name of the log cited in a line is a path and not a citation of its two numbers.
 LOG_FILE_NAME = re.compile(r'\bD\d+-D\d+\.md\b')
 # A colour such as #D36767 is not a decision.
@@ -210,14 +214,15 @@ def Paths(line, citing, folders):
 
 def ReadLog(findings):
   """The log's rows, as {number: (line, date)}, read from the files of Design/Log/ in the order of their names,
-  checking rule 1 as it reads them."""
+  the retired rows among them, checking rule 1 as it reads them."""
   rows = {}
-  previous = None
   paths = sorted(LOG_DIRECTORY.glob('*.md')) if LOG_DIRECTORY.is_dir() else []
   for path in paths:
-    named = LOG_FILE.match(path.name)
-    if not named:
+    retired = path.name == RETIRED_LOG
+    named = None if retired else LOG_FILE.match(path.name)
+    if not retired and not named:
       findings.append(Finding(1, path, 1, f'{path.name} is not named for a range of the log, such as D1-D100.md'))
+    previous = None
     for index, line in enumerate(ReadLines(path), start=1):
       match = LOG_ROW.match(line)
       if not match:
@@ -225,20 +230,23 @@ def ReadLog(findings):
       number, date = int(match.group(1)), match.group(2)
       if named and not int(named.group(1)) <= number <= int(named.group(2)):
         findings.append(Finding(1, path, index, f'D{number} is in {path.name}, whose range does not cover it'))
+      if retired and not RETIRED_ROW.match(line):
+        findings.append(Finding(1, path, index, f'D{number} is retired without a reason'))
       if number in rows:
         findings.append(Finding(1, path, index, f'D{number} is logged twice; it was first logged at line {rows[number][0]}'))
         continue
       if previous is not None:
-        if number != previous[0] + 1:
-          findings.append(Finding(1, path, index, f'D{number} follows D{previous[0]}: the numbers are not unbroken'))
+        if number < previous[0]:
+          findings.append(Finding(1, path, index, f'D{number} follows D{previous[0]}: the numbers of a file go upward'))
         if date < previous[1]:
           findings.append(Finding(1, path, index, f'D{number} is dated {date}, before D{previous[0]}\'s {previous[1]}'))
-      elif number != 1:
-        findings.append(Finding(1, path, index, f'the log starts at D{number}, not D1'))
       rows[number] = (index, date)
       previous = (number, date)
   if not rows:
     findings.append(Finding(1, LOG_DIRECTORY, 1, 'no row of the decision log was found'))
+  for number in range(1, max(rows, default=0) + 1):
+    if number not in rows:
+      findings.append(Finding(1, LOG_DIRECTORY, 1, f'D{number} is in no file of the log: the numbers are not unbroken'))
   return rows
 
 
