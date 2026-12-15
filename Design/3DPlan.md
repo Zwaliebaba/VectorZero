@@ -1,6 +1,6 @@
 # Vector:Zero: the base as a station in 3D
 
-**Status.** A proposal by the leader, written on 15 December 2026 from the owner's brief of that day. Nothing here is decided, and no number of the log covers it. Section 9 lists the decisions it needs; each becomes a row only when the owner rules.
+**Status.** Written by the leader on 15 December 2026 from the owner's brief of that day. The owner ruled on it the same day, and four decisions stand on this page: D296, D297, D298 and D299, in section 2. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
 
 **The owner's brief.** The home base is today a 2D planet with boxes. It becomes a station like the reference picture: a tall dark spire in space. The player arrives in a small ship, finds it dark, and switches it on. The modules of today are then built on it. Ships that are built are seen as 3D ships, waiting to be sent. The solar system and the game's logic do not change.
 
@@ -8,16 +8,32 @@
 
 ## 1. What stands in the way
 
-Four facts decide most of this plan. Each was read from the tree.
+Four facts shape this plan. Each was read from the tree.
 
 1. **The renderer cannot draw a solid.** It has no depth buffer and no triangle mesh: every pipeline draws quads, and a planet is a sphere worked out in the pixel shader (`Renderer.cpp`, ADR-041, ADR-045). The game holds no asset at all besides the glyph atlas. A station needs a new pipeline, and it is the first engineering decision.
 2. **The base screen is a diagram that works.** Ten fixed sites, marks shaped by family, labels, targets of 9 mm, and a form for the phone (ADR-047, D209). A solid hides its far side and overlaps itself. The station must keep every site in sight and in reach without turning it.
-3. **A station is not where the design put the base.** Cradle is an ice moon and "the colony lives under domes" (D194). A Mine and an Ice works do not sit on a spire in orbit, and D193 holds every picture to the right physics.
-4. **The first sitting is what G0 measures.** An arrival and a switch come before the first build, inside the thirty minutes D50 and D184 laid out. The build for G0 is about to be cut (C-13).
+3. **A station was not where the design put the base.** Cradle is an ice moon and "the colony lives under domes" (D194). A Mine and an Ice works do not sit on a spire in orbit, and D193 holds every picture to the right physics. D296 answers it.
+4. **The first sitting is what G0 measures.** An arrival and a switch come before the first build, inside the thirty minutes D50 and D184 laid out.
 
-## 2. The station
+## 2. The decisions
 
-**Where it is.** In orbit round Cradle, about 200 km up. The model gives Cradle a radius of 1,700 km and no mass yet. At Europa's density, which is the class D194 gives it, the orbit takes about 2 h 15 min at 1.5 km/s. The station therefore passes into the moon's shadow about ten times a day. Cradle's lit limb fills the lower part of the frame, and Hollin hangs behind. Both are today's planet shader.
+**Decided (D296). A base is a station in orbit round its body, drawn in 3D.** The Mine and the Ice works stand on the surface below it, and every other module is a section of the station. This holds for every base: the home, an outpost and a colony. The frame round it stands: the top bar, the stats, the panels and the sheets (D179). It amends D179's "planet large with diamond sites" and "its body alone", and D194's "the colony lives under domes".
+
+**Set aside:** a spire standing on the ice; every module in orbit, which D193 does not allow a mine; the home alone as a station.
+
+**Decided (D297). The station and the ships are models.** Blender scripts in the repository build each part, and a tool bakes them into the build. The bodies stay procedural. It amends D181's "no image assets". The leader recommended a kit of parts generated in the game's own code, and the owner chose models.
+
+**Set aside:** the kit in code; a solid marched in the pixel shader; models made by hand or bought. Hand work may replace a scripted part later, through the same baker.
+
+**Decided (D298). The station is the first expedition's, and it is dark when the player arrives.** The player comes in a small ship that flies itself, looks round freely, docks, and brings the station up with one control. The run begins at that moment. It amends D275's "text only" by this one thing, and D91: a run's first launch opens on the arrival.
+
+**Set aside:** the player's own station, sent ahead; leaving it unsaid; flying the ship by hand; opening already docked.
+
+**Decided (D299). The station is built before G0's build is cut.** C-12's runs and the cut wait for it, and the runs are made once, on the build that is cut. The leader recommended building it after the cut, as the art pass's answer, because the first sitting is G0's subject and the pipeline was not yet measured. The owner chose to cut with it.
+
+## 3. The station
+
+**Where it is.** In orbit round Cradle, about 200 km up. The model gives Cradle a radius of 1,700 km and no mass yet. At Europa's density, which is the class D194 gives it, the orbit takes about 2 h 15 min at 1.5 km/s. The station therefore passes into the moon's shadow about ten times a day. Cradle's lit limb fills the lower part of the frame, and Hollin stands in the sky where it truly is. Both are today's planet shader.
 
 **Why the dark is honest.** At 8.6 AU the star gives about 18 W/m², one seventy-fourth of what Earth gets. An unlit hull out here is a silhouette against the limb, as the brief's picture is. The night side of every orbit is darker still.
 
@@ -55,7 +71,7 @@ Four facts decide most of this plan. Each was read from the tree.
 | Under siege | the raiders' ships standing off; the Shield's lattice bright |
 | Recovering after a sack | the lights at a fraction until output returns (D284) |
 
-## 3. The ships
+## 4. The ships
 
 A built ship waits at the Dock's arms as a small solid of its own: the survey ship, the settler, the guard ship and the freighter each get a hull that can be told apart in silhouette. The trader's ship is seen when it calls. Tapping a ship opens the send sheet, as tapping a dart does now. A ship sent backs off the arm and leaves along its course before the map takes it over; a ship arriving does the reverse.
 
@@ -63,38 +79,32 @@ A built ship waits at the Dock's arms as a small solid of its own: the survey sh
 
 **The seat's own ship.** The seat is docked at a body or aboard a ship on its flight (`SeatLocation`, D5). When the seat is at home, its ship is the one at Command's lock. It is the small ship of the arrival.
 
-## 4. The arrival and the switch
+## 5. The arrival and the switch
 
-**Proposed, and it changes no rule.** The run is not yet begun when the game first opens. The arrival is the client's alone: nothing of it is saved, logged or sent.
+**It changes no rule.** The run is not yet begun when the game first opens. The arrival is the client's alone: nothing of it is saved, logged or sent.
 
-1. Black, then stars, Hollin's crescent, and Cradle's limb. The premise stands as text (D277, D288).
+1. Black, then stars, Hollin's crescent, and Cradle's limb. The premise stands as text (D277, D288), and the station is one more thing the first expedition left.
 2. The ship closes on a shape that hides stars. The player may drag to look round; the ship flies itself. It takes about twenty seconds and can be skipped.
 3. Docked at Command, one control: **Bring the station up.**
 4. Light climbs from Command to the keel and the mast, the two works on the ice come on below, and the free collars show their outlines. The run begins at this moment: 19:00 on day 1, with Command, Mine 1 and Ice works 1 standing (D94). The first hint follows as today: "Your first build: a Shipyard".
 
 A later launch opens on the lit station. A new base elsewhere comes up the same way without a switch: a settler's two days of founding are the hull going from dark to lit.
 
-**Not proposed:** flying the ship by hand. This is a game of visits and of light that is hours old; a stick would be a second game, and a worse one on touch.
+## 6. How it is drawn
 
-## 5. How it is drawn
+**From Blender to the build.** A script under `Tools/` builds each part in Blender: a section for each module and level, the collar, the trusses, the four hulls. It needs no hand work, so a part is a diff that can be reviewed. A baker turns the parts into one table of positions, normals and a material index, in the game's own layout, and the build compiles that in as it compiles shaders. The baked table is committed, so the Windows build needs no Blender. The executable reads no model format, so R14 stands: Blender is a tool and never ships.
 
-Three ways were weighed.
+**Materials, no textures.** A part's faces carry one of a few materials from D207's palette: hull, panel, glass, lamp. Light does the rest. Textures can come later without changing the layout.
 
-| | A. A kit of parts in code | B. Models made in a tool | C. A solid in the pixel shader |
-|---|---|---|---|
-| What it is | Sections generated from profiles: prisms, turned shapes, trusses, tanks | glTF files from Blender, loaded at start | One quad; the shader marches a distance field |
-| New in the renderer | A depth buffer, vertex and index buffers, one lit pipeline | The same, plus a loader, textures and an asset step in the build | Nothing but one shader |
-| The preview on Linux | A small software rasterizer fed by the same generator | The same, plus the files | A numpy mirror, as today |
-| Who makes the art | The code; the owner approves shapes | Someone models every part and every level | The code |
-| Risk | The look is only as good as the kit | An art pipeline the project does not have | Cost on a phone-class GPU, unmeasured |
+**The renderer gains** a depth buffer and one lit pipeline for triangles. The planet, the star and the text stay as they are, and the station is drawn over the body's disc.
 
-**Recommended: A.** It keeps D181's rule of no image assets, gives a station that grows by level without a model for every level, and fits the picture, which is a stack of turned and eight-sided sections. The generator is plain C++ with no Windows in it, so it is tested and previewed on Linux like the rest.
+**The pipeline's cost is not known.** ADR-045's figures are estimates, and this adds depth and lit triangles on the ARM64 tablet. An ADR's figures are measured, so the first step is a spike on the device, and the ADR is written from its figures.
 
-**The pipeline's cost is not known.** ADR-045's figures are estimates, and this adds a depth buffer and lit triangles on the ARM64 tablet. An ADR's figures are measured. So the first step is a spike on the device, not a design.
+**Previews on Linux.** Blender renders the parts for the owner's approval. The screen's preview draws the baked table with a small software rasterizer, as it mirrors the shaders today.
 
 **Frames at rest.** Today the screen does not redraw to animate. The station keeps that: it draws when something changes or is dragged, and stops a second after it settles.
 
-## 6. What it replaces, and what it keeps
+## 7. What it replaces, and what it keeps
 
 **Kept:** the top bar, the stats, the queue and Ships panels, the Operations panel, every sheet, the hints, the rules, the save, the wire, and the system map.
 
@@ -102,41 +112,35 @@ Three ways were weighed.
 
 **The handoff from the map** (ADR-050) gains one more step of detail by approach (ADR-051): the glide to Cradle goes on to the station in its orbit, at the station's true place round the moon.
 
-**Other bases.** An outpost on Veil and the colony at Marrow use the same kit, shorter: fewer collars, and Command stops at 4 on a small body.
+**Other bases** (D296). An outpost on Veil and the colony at Marrow use the same parts, shorter: fewer collars, and Command stops at 4 on a small body.
 
 **Tests and previews.** `BaseViewTests` reads marks from the layout and taps their centres, so its 86 tests should hold if the layout's meaning holds. The 53 preview scenarios of the base are remade, and their phone taps at fixed pixels move.
 
-## 7. The order of work
+## 8. The order of work
 
-Each step is one pull request unless it says otherwise.
+Each step is an item of band C in `Plan.md`, and one pull request unless it says otherwise.
 
-| # | Step | Done when |
+| Item | Step | Done when |
 |---|---|---|
-| 0 | **The spike, on a branch that is not merged.** A depth buffer, one lit pipeline, one dark and one lit spire of plain sections | The owner runs it on the tablet and on x64; frame time at rest and in motion is measured; ADR drafted from the figures |
-| 1 | The kit and the station's generator, in portable C++ | Deterministic; tested on Linux; the software preview draws it |
-| 2 | The station in `BaseScreen` behind the same layout, with callouts | Every existing base test passes; three size classes previewed |
-| 3 | The states of section 2, and the Shield | A scenario for each state |
-| 4 | The four hulls at the Dock; tap to send; leaving and arriving | Send-sheet tests unchanged; a ship is told from another in silhouette |
-| 5 | The arrival and the switch; the first hint after it | The run's first save is byte for byte today's; G0Report reads the first sitting as before |
-| 6 | The handoff from the map, and the other bases | The map's tests; Veil and Marrow previewed |
-| 7 | The art checklist, and the owner's device run | The owner's pass |
+| C-14 | **The spike.** A depth buffer, one lit pipeline, the baked table's layout, and one dark and one lit spire of plain sections | The owner runs it on the tablet and on x64; frame time at rest and in motion is measured; the ADR is written from the figures |
+| C-15 | The Blender scripts and the baker: every section, the collar, the trusses, four hulls | The owner approves the renders; the bake is the same bytes on every run; the software preview draws it |
+| C-16 | The station in `BaseScreen` behind the same layout, with callouts | Every existing base test passes; three size classes previewed |
+| C-17 | The states of section 3, and the Shield | A scenario for each state |
+| C-18 | The four hulls at the Dock; tap to send; leaving and arriving | Send-sheet tests unchanged; a ship is told from another in silhouette |
+| C-19 | The arrival and the switch; the first hint after it | The run's first save is byte for byte today's; G0Report reads the first sitting as before |
+| C-20 | The handoff from the map, and the other bases | The map's tests; Veil and Marrow previewed |
+| C-12 | The owner's runs, once, on this build | The owner's pass; then C-13, the cut |
 
-## 8. Risks
+## 9. Risks, and what is open
 
-- **It lands on G0.** Anything merged before the cut changes what the newcomer sees first and what the first sitting measures. See question 1.
-- **The look disappoints.** A kit can read as crates on a pole. The spike shows the lit look early, and the owner approves shapes before step 2.
+- **The cut waits on a pipeline not yet measured.** C-14 goes first and alone for that reason. If its figures are bad on the tablet, the fallback is the station drawn once to a texture and redrawn only on change, and the owner hears before C-16 starts.
+- **The look disappoints.** Scripted parts can read as crates on a pole. The owner sees renders at C-15 and approves shapes before the screen is built on them.
 - **Reach on a phone.** Ten callouts beside a spire at 70 mm are tight. If they do not fit at 9 mm, the phone keeps a list beside a smaller spire.
-- **Cost on the device.** If the spike is too dear, the fallback is the station drawn once to a texture and redrawn only on change.
-- **The fiction moves.** A base in orbit amends D194 and the frame of D179, and what a dark station implies is a matter for the story.
+- **G0 measures a longer opening.** The arrival adds under a minute before the first build. `Tools/G0Report` must still read the first sitting as it does.
 
-## 9. The decisions this needs
+**Open, for the owner, when there is something to look at:**
 
-1. **When.** Before the cut, or after G1B as the answer to the art-direction pass (D173, A-10). *The leader recommends after, with the spike now.* The first sitting is G0's subject, and this is weeks of work on a pipeline not yet measured.
-2. **Where the base is.** In orbit with the works on the ice, as drawn here, or a spire standing on the ice. *Recommended: orbit.* It amends D194.
-3. **Whose station it was.** Left dark by the first expedition (D277), or the player's own, sent ahead. The first is the stronger opening and is a story decision (D274, D275). *Recommended: the first expedition's, decided with the story.*
-4. **How it is made.** A, B or C of section 5. *Recommended: A, confirmed by the spike.*
-5. **The arrival.** Self-flown with a free look, as here, or flown by hand.
-6. **Which bases.** Every base, or the home alone at first.
-7. **Scale.** True proportion between station and ships with a glide to the Dock, or ships drawn large.
+1. **Scale.** True proportion between station and ships with a glide to the Dock, as section 4 has it, or ships drawn large. Decided from C-15's renders.
+2. **The shapes themselves,** from C-15's renders, and the lit look on the device, from C-14.
 
-With these, the pages to amend are `Overhaul.md` 2.4 and 2.5, `UIDesignSystem.md` 7 and 10, `Game/System-Map.md`'s handoff and `Game/Story.md`; ADR-041, ADR-047 and ADR-050 gain amendments, and the pipeline gets an ADR of its own.
+**The pages that follow the build.** `Overhaul.md` 2.15 and 2.17, `UIDesignSystem.md` 7 and 10 and `Game/Story.md` carry a line for the decisions above and describe today's build until the station replaces it; each is rewritten in the pull request that changes what it describes. ADR-041, ADR-047 and ADR-050 gain their amendments the same way, and the pipeline gets an ADR of its own at C-14.

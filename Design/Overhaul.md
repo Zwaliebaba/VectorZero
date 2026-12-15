@@ -144,6 +144,8 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Decided (D91). The screen the game opens on follows the empire.** While the empire is one bound group, the game opens on the home base view. Once the player holds a far colony (D90), it opens on the system map. This follows D23's arc from commander to sovereign.
 
+**Amended (D298).** A run's first launch opens on the arrival at the dark station, and the base view follows the switch (`3DPlan.md`).
+
 **Set aside:** always opening on the base, with the map one tap away; and always opening on the map.
 
 **Decided (D92). The event rail replaces the Briefing's "what needs me, and by when?".** It is a compact strip of cards along the edge of whichever view is open: decisions first, then news, then what is due. A card jumps to the place it concerns. The base and the map stay the main thing on screen.
@@ -836,6 +838,8 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 
 **Amended (D194).** No body of Valen has land and ocean, or clouds of water: at 95 K and colder none can. Cradle is an ice shell, drawn as one, and the other palettes keep only what their cold allows (2.17).
 
+**Amended (D296, D297).** The planet with its sites gives way to the base's station in orbit, drawn in 3D from models, with the body below it. D179's frame round it stands, and the bodies stay procedural. `3DPlan.md` holds the design. Until the station is built, this section describes the build.
+
 **Decided (D182). "Choose your next module" is a hint, not a decision.** Hints have their own style on the rail, and they are not counted with the decisions. Their content comes with SA.7 (D118), and this slice builds only the hint's style and its place on the rail. The one nudge already on the rail, what to build on the free sites (D106), moves into that place.
 
 **Why.** A decision has a clock; a nudge without one would keep the count of decisions from ever reading zero.
@@ -1012,6 +1016,8 @@ Like D181's planets, it is a placeholder until D173's art pass after G0. ADR-043
 A body named nowhere above takes one of the four cold palettes. Before, it could have taken the temperate one. The temperate palette is gone: no body of Valen could have it.
 
 This amends D181's "land, ocean and cloud". ADR-041 holds the engineering.
+
+**Amended (D296).** A base is a station in orbit round its body. Of Cradle's works, the Mine and the Ice works stand on the ice, and nothing else of the colony does (`3DPlan.md`).
 
 **Why.** The owner asked that what is shown follow physics. An Earth-like moon at 8.6 AU breaks that more plainly than anything else on screen.
 
