@@ -36,18 +36,21 @@ static const float NIGHT_FILL = 0.10; // the night side's fill, as a share of fu
 
 // The planets pipeline draws through the back buffer's sRGB view and gives it light (C-25, ADR-072): the palettes are
 // authored as the screen shows them, so they are decoded where they enter the lighting, and the view encodes the light.
-// A face lit full keeps its colour; a face lit less is lit in light, as an eye sees it. The far disc's terms tuned by
-// eye in display values, its floor, its night fill and its limb's air, are decoded too, so the map's bodies keep the
-// look that was approved.
+// A face lit full keeps its colour; the ground seen from close is lit in light by its own normal, as an eye sees it. The
+// far disc's shading is tuned by eye in display values, its floor, its soft terminator, its night fill and its limb's
+// air, so its whole light is decoded as one factor, and the map's bodies keep the look that was approved.
 float3 LinearFromDisplay(float3 _display)
 {
   const float3 display = saturate(_display);
   return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
 }
 
-float LinearFromDisplay(float _display)
+// A factor of light authored as a display value, which may pass 1, as the far disc's daylight does: the transfer's curve
+// carried on past 1 rather than cut there.
+float3 LinearFactor(float3 _display)
 {
-  return LinearFromDisplay(float3(_display, _display, _display)).x;
+  const float3 display = max(_display, 0.0);
+  return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
 }
 
 // The vertex's tint, premultiplied as a display value: its colour decoded, its alpha, a coverage, kept.
@@ -282,8 +285,8 @@ float4 main(ShapeVertex _vertex) : SV_Target
   // still reads against space and a mark on the dark half stands on ground rather than in a hole.
   const float facing = dot(normal, light);
   const float daylight = smoothstep(-0.18, 0.45, facing);
-  const float3 night = LinearFromDisplay(float3(0.62, 0.70, 0.85)) * (LinearFromDisplay(NIGHT_FILL) * (1.0 - daylight));
-  const float3 lit = surface * (LinearFromDisplay(0.035) + daylight * 1.02 + night);
+  const float3 night = float3(0.62, 0.70, 0.85) * (NIGHT_FILL * (1.0 - daylight));
+  const float3 lit = surface * LinearFactor(0.035 + daylight * 1.02 + night);
   const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
   const float3 shaded = saturate(lit + LinearFromDisplay(air * rim * rimStrength));
   const float4 tint = LinearTint(_vertex.color);
