@@ -6,6 +6,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -87,24 +88,17 @@ public:
     Assert::IsTrue(Held(ParseLaunchOptions(alone, {}).options).frameLog);
   }
 
-  TEST_METHOD(TheStationsSpikeIsADeveloperViewAndOffByDefault)
+  TEST_METHOD(TheStationsBenchIsRetired)
   {
-    // ADR-072: --station shows the spike's view in place of the game, only with --dev, and --station-msaa
-    // draws it at four samples a pixel, only with --station. Neither is on unless asked for.
-    const std::vector<std::wstring> normal = {L"--dev", L"--run", L"review"};
-    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).station);
-    Assert::IsFalse(Held(ParseLaunchOptions({}, LOCAL_APP_DATA).options).station);
-    Assert::IsFalse(Held(ParseLaunchOptions({}, LOCAL_APP_DATA).options).stationMultisample);
-    const std::vector<std::wstring> station = {L"--dev", L"--station", L"--run", L"review"};
-    const GameApp::LaunchOptions plain = Held(ParseLaunchOptions(station, {}).options);
-    Assert::IsTrue(plain.station && !plain.stationMultisample);
-    const std::vector<std::wstring> smoothed = {L"--station-msaa", L"--station", L"--dev", L"--run", L"review"};
-    const GameApp::LaunchOptions both = Held(ParseLaunchOptions(smoothed, {}).options);
-    Assert::IsTrue(both.station && both.stationMultisample);
-    const std::vector<std::wstring> noDev = {L"--station", L"--run", L"review"};
-    Assert::IsFalse(ParseLaunchOptions(noDev, {}).options.has_value());
-    const std::vector<std::wstring> noStation = {L"--dev", L"--station-msaa", L"--run", L"review"};
-    Assert::IsFalse(ParseLaunchOptions(noStation, {}).options.has_value());
+    // D308: --station opened the station's bench and --station-msaa drew it at four samples a pixel. The bench is gone,
+    // the base screen is the station, and both are refused with the reason, with --dev or without.
+    for (const std::wstring_view option : {std::wstring_view(L"--station"), std::wstring_view(L"--station-msaa")})
+    {
+      const std::vector<std::wstring> asked = {L"--dev", std::wstring(option), L"--run", L"review"};
+      const GameApp::LaunchParse parse = ParseLaunchOptions(asked, {});
+      Assert::IsFalse(parse.options.has_value());
+      Assert::IsTrue(parse.error.find(L"D308") != std::wstring::npos);
+    }
   }
 
   TEST_METHOD(TheDeskIsRetired)

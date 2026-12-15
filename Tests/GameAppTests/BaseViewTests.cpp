@@ -3559,22 +3559,17 @@ public:
     Assert::AreEqual(0.0, harness.Screen().StationTurnRadians());
   }
 
-  TEST_METHOD(WithNoStationTheBodyIsDrawnWithItsMarks)
+  TEST_METHOD(WithNoStationNothingOfTheBaseIsDrawn)
   {
-    // The mesh pipeline could not be made: the game still shows the body with its marks (C-16).
-    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
-    {
-      BaseHarness harness(viewport);
-      harness.EditScreen().SetStation(nullptr);
-      static_cast<void>(harness.Frame());
-      const GameApp::BaseLayout& layout = harness.Screen().Layout();
-      Assert::IsFalse(layout.station.has_value());
-      Assert::IsTrue(harness.Draw().MeshPasses().empty());
-      Assert::AreEqual(harness.Fixture().Snapshot().sites.size(), layout.siteMarks.size());
-      const std::uint32_t free = FreeSite(harness.Fixture().Snapshot());
-      static_cast<void>(harness.TapAt(layout.siteMarks[free].Center()));
-      Assert::IsTrue(harness.Screen().SheetSite() == free);
-    }
+    // D308: the station is the one base screen, and the client does not start without its table. A screen given none
+    // draws no base, no mark and no pass, and the rest of the screen stands.
+    BaseHarness harness(BASE_TABLET);
+    harness.EditScreen().SetStation(nullptr);
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().Layout().station.has_value());
+    Assert::IsTrue(harness.Screen().Layout().siteMarks.empty());
+    Assert::IsTrue(harness.Draw().MeshPasses().empty());
+    Assert::IsTrue(harness.Shows(L"OPERATIONS"));
   }
 };
 

@@ -105,9 +105,6 @@
     <ClInclude Include="DevScreen.h">
       <Filter>Developer</Filter>
     </ClInclude>
-    <ClInclude Include="StationSpike.h">
-      <Filter>Developer</Filter>
-    </ClInclude>
     <ClInclude Include="FirstReport.h">
       <Filter>Seat</Filter>
     </ClInclude>
@@ -303,9 +300,6 @@
       <Filter>Developer</Filter>
     </ClCompile>
     <ClCompile Include="DevScreen.cpp">
-      <Filter>Developer</Filter>
-    </ClCompile>
-    <ClCompile Include="StationSpike.cpp">
       <Filter>Developer</Filter>
     </ClCompile>
     <ClCompile Include="FirstReport.cpp">

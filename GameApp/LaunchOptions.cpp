@@ -71,13 +71,11 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     {
       options.frameLog = true;
     }
-    else if (argument == STATION_ARGUMENT)
+    else if (argument == STATION_ARGUMENT || argument == STATION_MULTISAMPLE_ARGUMENT)
     {
-      options.station = true;
-    }
-    else if (argument == STATION_MULTISAMPLE_ARGUMENT)
-    {
-      options.stationMultisample = true;
+      return Failure(std::format(L"{} opened the station's bench, which was removed (D308). The base screen is the station, and "
+                                 L"--frame-log measures it.",
+                                 argument));
     }
     else if (argument == BASE_ARGUMENT)
     {
@@ -89,25 +87,14 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     }
     else
     {
-      return Failure(
-        std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --station (with --dev), "
-                    L"--station-msaa (with --station), --frame-log and --base.",
-                    argument));
+      return Failure(std::format(
+        L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --frame-log and --base.", argument));
     }
   }
 
   if (options.software && !options.dev)
   {
     return Failure(L"--software requires --dev.");
-  }
-
-  if (options.station && !options.dev)
-  {
-    return Failure(L"--station requires --dev.");
-  }
-  if (options.stationMultisample && !options.station)
-  {
-    return Failure(L"--station-msaa requires --station.");
   }
 
   if (!runGiven)
