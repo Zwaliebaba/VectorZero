@@ -91,7 +91,7 @@ A built ship waits at the Dock's arms as a small solid of its own: the survey sh
 
 **It changes no rule.** The run is not yet begun when the game first opens. The arrival is the client's alone: nothing of it is saved, logged or sent.
 
-1. Black, then stars, Hollin's crescent, and Cradle's limb. The premise stands as text (D277, D288), and the station is one more thing the first expedition left.
+1. Black, then stars, Hollin's crescent, and Cradle's limb. The premise stands as text (D277, D309), and the station is one more thing the first expedition left.
 2. The ship closes on a shape that hides stars. The player may drag to look round; the ship flies itself. It takes about twenty seconds and can be skipped.
 3. Docked at Command, one control: **Bring the station up.**
 4. Light climbs from Command to the keel and the mast, the two works on the ice come on below, and the free collars show their outlines. The run begins at this moment: 19:00 on day 1, with Command, Mine 1 and Ice works 1 standing (D94). The first hint follows as today: "Your first build: a Shipyard".
@@ -106,6 +106,8 @@ A later launch opens on the lit station. A new base elsewhere comes up the same 
 
 **The renderer gains** a depth buffer and one lit pipeline for triangles. The planet, the star and the text stay as they are, and the station is drawn over the body's disc.
 
+**Decided (D307). The station's views have the system map's sky.** Behind the station, on the base screen, in the developer bench and in the arrival, the stars are the system map's, laid on the sky by direction (D223, ADR-052), in place of the base screen's flat field. They stay fixed to the sky, so they move as the camera turns or glides to the Dock (D302) and in the arrival's free look, and never with the screen. They are faint, and dimmer while a sunlit moon or station fills the view, as an eye or a camera sees them at 1.3% of Earth's light (D193). **Set aside:** stars in the bench alone, which leaves the base screen's flat field to slide with the screen once the camera moves; and more or brighter stars, which the light out here does not allow.
+
 **The pipeline's cost is not known.** ADR-045's figures are estimates, and this adds depth and lit triangles on the ARM64 tablet. An ADR's figures are measured, so the first step is a spike on the device, and the ADR is written from its figures.
 
 **Previews on Linux.** Blender renders the parts for the owner's approval. The screen's preview draws the baked table with a small software rasterizer, as it mirrors the shaders today.
@@ -119,6 +121,8 @@ A later launch opens on the lit station. A new base elsewhere comes up the same 
 **Kept:** the top bar, the stats, the queue and Ships panels, the Operations panel, every sheet, the hints, the rules, the save, the wire, and the system map.
 
 **Replaced:** the body with its marks inside `BaseScreen`, the darts on their orbit, and the walls' ring.
+
+**Decided (D308). One base screen, and no bench.** The station is the base screen at every launch, with no flag. The old screen, the body with its marks, goes, and so does its use as a fallback: a build whose station's models cannot be read or drawn stops at launch with a message. The developer bench of C-14 goes as well, with `--station`, `--station-msaa`, its keys and its readout. What is left to measure on a device is measured on the base screen, from `--frame-log`'s line a frame and with PIX. **Set aside:** the bench's keys moved onto the base screen under `--dev`, and the old screen kept for a GPU that cannot make the mesh pipeline.
 
 **The handoff from the map** (ADR-050) gains one more step of detail by approach (ADR-051): the glide to Cradle goes on to the station in its orbit, at the station's true place round the moon.
 
@@ -137,9 +141,11 @@ Each step is an item of band C in `Plan.md`, and one pull request unless it says
 | C-16 | The station in `BaseScreen` behind the same layout, with callouts | Every existing base test passes; three size classes previewed |
 | C-17 | The states of section 3, the Shield's among them | A scenario for each state |
 | C-21 | The Shield as the field's glow (D305): a pass of added light in the mesh pipeline, the capsule in place of the lattice, the drift along the field's lines and the brightening where it is struck | The owner approves its look; its cost is measured on x64 and on the tablet as an amendment of ADR-072 |
+| C-22 | The system map's sky behind the station's views (D307): the base screen, the bench and the arrival; the stars dimmed while a lit body or the station fills the view | The camera's turn and glide move the stars and the screen does not; the base tests unchanged |
 | C-18 | The four hulls at the Dock; tap to send; leaving and arriving | Send-sheet tests unchanged; a ship is told from another in silhouette |
 | C-19 | The arrival and the switch; the first hint after it | The run's first save is byte for byte today's; G0Report reads the first sitting as before |
 | C-20 | The handoff from the map, and the other bases | The map's tests; Veil and Marrow previewed |
+| C-23 | One base screen and no bench (D308): the old screen and its fallback removed, `--station` and `--station-msaa` and the bench removed, the station's pass time in `--frame-log`'s line | The game starts on the station; a table that cannot be read stops the launch with a message; ADR-072 says how a device is measured now |
 | C-12 | The owner's runs, once, on this build | The owner's pass; then C-13, the cut |
 
 ## 9. Risks, and what is open
