@@ -30,6 +30,10 @@ enum class MeshAxis : std::uint8_t
 /// A turn about _axis through the origin, counter-clockwise seen from the axis's positive end (the right hand's).
 [[nodiscard]] MeshTransform MeshTurned(MeshAxis _axis, double _radians) noexcept;
 
+/// A stretch by a factor along each axis, about the origin. A part so stretched no longer turns its normals as it
+/// turns its points; the vertex shader carries them by the inverse transpose, so any of these transforms may be used.
+[[nodiscard]] MeshTransform MeshStretched(float _x, float _y, float _z) noexcept;
+
 /// _second done after _first.
 [[nodiscard]] MeshTransform MeshThen(const MeshTransform& _first, const MeshTransform& _second) noexcept;
 

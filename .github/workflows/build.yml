@@ -647,3 +647,8 @@ jobs:
 
       - name: Test the design documents' checker
         run: python3 Build/TestCheckDesign.py
+
+      # The baked table of models and the enum that names its parts, as committed (ADR-072). The check needs no
+      # Blender and no package, and is a tenth of a second (Tools/StationModels/README.md, section 2).
+      - name: Check the baked table of models
+        run: python3 Tools/StationModels/Check.py

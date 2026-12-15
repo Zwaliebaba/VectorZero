@@ -52,6 +52,15 @@ public:
     AreNear({1.0f, 2.0f, 3.0f}, NeuronClient::MeshPointAt(NeuronClient::MESH_IDENTITY, {1.0f, 2.0f, 3.0f}));
   }
 
+  TEST_METHOD(AStretchIsAlongItsAxisAlone)
+  {
+    // The build frame and the Shield are stretched along the spire and then placed.
+    const MeshTransform stretched = NeuronClient::MeshStretched(1.0f, 2.5f, 1.0f);
+    AreNear({3.0f, 10.0f, -5.0f}, NeuronClient::MeshPointAt(stretched, {3.0f, 4.0f, -5.0f}));
+    const MeshTransform placed = NeuronClient::MeshThen(stretched, NeuronClient::MeshMoved(0.0f, 100.0f, 0.0f));
+    AreNear({3.0f, 110.0f, -5.0f}, NeuronClient::MeshPointAt(placed, {3.0f, 4.0f, -5.0f}));
+  }
+
   TEST_METHOD(TheCameraSeesItsTargetInTheMiddle)
   {
     const NeuronClient::ClipTransform clip =

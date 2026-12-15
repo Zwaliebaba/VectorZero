@@ -41,9 +41,13 @@ MeshVertex main(MeshInput _input)
 
   MeshVertex vertex;
   vertex.position = float4(dot(g_clipRows[0], world), dot(g_clipRows[1], world), dot(g_clipRows[2], world), dot(g_clipRows[3], world));
-  // A part is moved and turned, never sheared, so its rows turn a normal as they turn a point.
-  vertex.normal = float3(dot(g_worldRows[0].xyz, _input.normal), dot(g_worldRows[1].xyz, _input.normal),
-                         dot(g_worldRows[2].xyz, _input.normal));
+  // A normal is carried by the inverse transpose of the rows that carry a point, since a part may be stretched
+  // along one axis (the build frame, the Shield). The cross products of the rows, two by two, are that matrix times
+  // the rows' determinant, which is positive for a part that is not mirrored; the pixel shader makes it unit again.
+  const float3 across = cross(g_worldRows[1].xyz, g_worldRows[2].xyz);
+  const float3 upward = cross(g_worldRows[2].xyz, g_worldRows[0].xyz);
+  const float3 toward = cross(g_worldRows[0].xyz, g_worldRows[1].xyz);
+  vertex.normal = float3(dot(across, _input.normal), dot(upward, _input.normal), dot(toward, _input.normal));
   vertex.material = _input.material;
   return vertex;
 }

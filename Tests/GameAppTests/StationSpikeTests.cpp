@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -40,29 +41,72 @@ namespace
   return {std::min(width, _maxWidth), lines * _style.emPixels * 1.2f};
 }
 
-constexpr float SECTION_METERS = 40.0f;
 constexpr std::int64_t FRAME_MILLISECONDS = 16;
 
-/// A table with the five plain parts as boxes of their sizes and nothing to draw: the view reads only the parts.
-[[nodiscard]] NeuronClient::ModelTable PlainParts()
+struct Box
+{
+  std::array<float, 3> low;
+  std::array<float, 3> high;
+};
+
+// The boxes of the 26 parts of the baked table, to a tenth of a metre, in the order of their numbers.
+constexpr std::array<Box, 26> PART_BOXES = {{
+  {{-47.0f, 0.2f, -14.9f}, {47.0f, 44.0f, 14.9f}},     {{-8.3f, 0.0f, -9.5f}, {8.3f, 20.0f, 9.5f}},
+  {{4.5f, 1.0f, -7.7f}, {23.1f, 19.9f, 7.7f}},         {{-20.8f, 0.0f, -20.8f}, {20.8f, 3.0f, 20.8f}},
+  {{-20.9f, -0.3f, -21.5f}, {20.9f, 42.3f, 20.9f}},    {{-26.2f, 0.0f, -38.0f}, {26.2f, 13.0f, 38.0f}},
+  {{-10.0f, 0.0f, -10.0f}, {10.0f, 12.0f, 10.0f}},     {{9.0f, 0.1f, -2.5f}, {55.0f, 11.9f, 2.5f}},
+  {{-44.0f, 0.0f, -26.0f}, {44.0f, 36.0f, 36.4f}},     {{-44.0f, 0.0f, -19.1f}, {44.0f, 12.0f, 19.1f}},
+  {{-22.0f, 0.0f, -19.1f}, {22.0f, 15.2f, 19.1f}},     {{-13.0f, 0.0f, -13.0f}, {13.0f, 24.0f, 13.0f}},
+  {{-38.0f, -4.5f, -4.5f}, {53.0f, 4.5f, 4.5f}},       {{-4.2f, 0.0f, -8.0f}, {16.9f, 24.2f, 8.0f}},
+  {{-7.1f, -0.1f, -4.5f}, {7.1f, 40.0f, 4.6f}},        {{-16.4f, 0.0f, -16.3f}, {16.4f, 14.0f, 16.3f}},
+  {{-31.9f, -0.4f, -31.9f}, {31.9f, 20.4f, 31.9f}},    {{-113.0f, -25.4f, -130.4f}, {113.0f, 625.4f, 130.4f}},
+  {{-130.3f, -3.0f, -132.2f}, {130.5f, 3.0f, 132.2f}}, {{-5.0f, -7.4f, -15.0f}, {5.0f, 7.4f, 15.0f}},
+  {{-20.7f, -10.5f, -22.5f}, {20.7f, 10.5f, 22.5f}},   {{-14.4f, -11.5f, -30.0f}, {14.4f, 11.5f, 30.0f}},
+  {{-19.0f, -5.5f, -55.0f}, {19.0f, 5.5f, 55.0f}},     {{-17.7f, -17.7f, -60.0f}, {17.7f, 17.7f, 60.0f}},
+  {{-15.0f, -10.0f, -40.0f}, {15.0f, 12.1f, 40.0f}},   {{-17.4f, -9.0f, -25.0f}, {17.4f, 9.0f, 25.0f}},
+}};
+
+// Where the modules of the full station stand (Tools/StationModels/README.md, section 4).
+constexpr float DOCK_FOOT_METERS = 44.0f + 60.0f + 132.0f + 78.0f;
+constexpr float COMMAND_FOOT_METERS = DOCK_FOOT_METERS + 60.0f;
+constexpr float ARRAY_FOOT_METERS = COMMAND_FOOT_METERS + 92.0f + 24.0f;
+constexpr std::size_t STATION_PARTS = 52; // 46 of the station, a ship at each of five arms and the seat's at the lock
+constexpr std::size_t SHIELD_PARTS = 6;   // the ribs and five hoops
+
+/// A table with every part as a box of its size and nothing to draw: the view reads only the parts. They are laid
+/// in the reverse of their numbers, since a part is found by its number and not by where it lies.
+[[nodiscard]] NeuronClient::ModelTable BoxedParts()
 {
   NeuronClient::ModelTable table;
-  const auto add = [&table](StationPart _part, std::array<float, 3> _low, std::array<float, 3> _high)
+  for (std::size_t number = PART_BOXES.size(); number-- > 0;)
   {
     NeuronClient::ModelPart part;
-    part.partId = static_cast<std::uint32_t>(_part);
+    part.partId = static_cast<std::uint32_t>(number);
     part.indexCount = 36;
-    part.boundsMin = _low;
-    part.boundsMax = _high;
+    part.boundsMin = PART_BOXES[number].low;
+    part.boundsMax = PART_BOXES[number].high;
     table.parts.push_back(part);
-  };
-  // Not in the order of their ids: a part is found by its id.
-  add(StationPart::Dart, {-9.0f, -3.0f, -20.0f}, {9.0f, 5.0f, 20.0f});
-  add(StationPart::Section, {-18.0f, 0.0f, -18.0f}, {18.0f, SECTION_METERS, 18.0f});
-  add(StationPart::Tank, {-7.0f, 0.0f, -7.0f}, {7.0f, 30.0f, 7.0f});
-  add(StationPart::TrussArm, {0.0f, -4.0f, -4.0f}, {81.0f, 4.0f, 4.0f});
-  add(StationPart::Collar, {-24.0f, 0.0f, -24.0f}, {24.0f, 6.0f, 24.0f});
+  }
   return table;
+}
+
+/// How many times the part _part is in _station.
+[[nodiscard]] std::size_t CountOf(const NeuronClient::ModelTable& _table, std::span<const NeuronClient::MeshInstance> _station,
+                                  StationPart _part)
+{
+  return static_cast<std::size_t>(
+    std::ranges::count_if(_station, [&](const NeuronClient::MeshInstance& _instance)
+                          { return _table.parts[_instance.part].partId == static_cast<std::uint32_t>(_part); }));
+}
+
+/// The instances of _part in _station, in the order they were placed.
+[[nodiscard]] std::vector<NeuronClient::MeshInstance> InstancesOf(const NeuronClient::ModelTable& _table,
+                                                                  std::span<const NeuronClient::MeshInstance> _station, StationPart _part)
+{
+  std::vector<NeuronClient::MeshInstance> found;
+  std::ranges::copy_if(_station, std::back_inserter(found), [&](const NeuronClient::MeshInstance& _instance)
+                       { return _table.parts[_instance.part].partId == static_cast<std::uint32_t>(_part); });
+  return found;
 }
 
 [[nodiscard]] InputEvent Number(std::uint8_t _digit)
@@ -104,7 +148,7 @@ struct Bench
     return std::nullopt;
   }
 
-  NeuronClient::ModelTable table = PlainParts();
+  NeuronClient::ModelTable table = BoxedParts();
   NeuronClient::Ui ui{FakeMeasure};
   NeuronClient::DrawList draw;
   StationSpike spike;
@@ -118,66 +162,129 @@ struct Bench
 TEST_CLASS(StationSpikeTests)
 {
 public:
-  TEST_METHOD(TheSpireIsTenSectionsOneOnAnother)
+  TEST_METHOD(TheStationIsTheFullOneOfTheModelsTable)
   {
-    const NeuronClient::ModelTable table = PlainParts();
-    const std::size_t section = table.Find(static_cast<std::uint32_t>(StationPart::Section)).value_or(table.parts.size());
-    const std::vector<NeuronClient::MeshInstance> spire = GameApp::BuildSpire(table, 0.0, 1.0f);
+    // Tools/StationModels/README.md, section 4: every module at its highest level, each on the ones below it.
+    const NeuronClient::ModelTable table = BoxedParts();
+    const std::vector<NeuronClient::MeshInstance> station = GameApp::BuildStation(table, 0.0, 1.0f, false);
+    Assert::AreEqual(STATION_PARTS, station.size());
+    const auto count = [&](StationPart _part) { return CountOf(table, station, _part); };
+    Assert::AreEqual(std::size_t{1}, count(StationPart::Keel));
+    Assert::AreEqual(std::size_t{3}, count(StationPart::DepotTier));
+    Assert::AreEqual(std::size_t{6}, count(StationPart::DepotTank));
+    Assert::AreEqual(std::size_t{2}, count(StationPart::ShipyardEnd));
+    Assert::AreEqual(std::size_t{3}, count(StationPart::ShipyardBay));
+    Assert::AreEqual(std::size_t{6}, count(StationPart::HabitatRing));
+    Assert::AreEqual(std::size_t{5}, count(StationPart::DockHub));
+    Assert::AreEqual(std::size_t{5}, count(StationPart::DockArm));
+    Assert::AreEqual(std::size_t{1}, count(StationPart::CommandCore));
+    Assert::AreEqual(std::size_t{4}, count(StationPart::CommandDeck));
+    Assert::AreEqual(std::size_t{1}, count(StationPart::CommandCap));
+    Assert::AreEqual(std::size_t{1}, count(StationPart::LabCore));
+    Assert::AreEqual(std::size_t{3}, count(StationPart::LabBoom));
+    Assert::AreEqual(std::size_t{4}, count(StationPart::ArrayMast));
+    Assert::AreEqual(std::size_t{1}, count(StationPart::ArrayTip));
+    Assert::AreEqual(std::size_t{0}, count(StationPart::Collar) + count(StationPart::BuildFrame) + count(StationPart::ShieldFrame));
 
-    std::vector<float> bases;
-    std::array<std::size_t, 5> counts = {};
-    for (const NeuronClient::MeshInstance& instance : spire)
+    const auto foot = [&](StationPart _part, std::size_t _which)
+    { return NeuronClient::MeshPointAt(InstancesOf(table, station, _part).at(_which).world, {0.0f, 0.0f, 0.0f}); };
+    Assert::AreEqual(0.0f, foot(StationPart::Keel, 0)[1], 1e-3f);
+    Assert::AreEqual(44.0f, foot(StationPart::DepotTier, 0)[1], 1e-3f, L"The Depot stands on the keel");
+    Assert::AreEqual(84.0f, foot(StationPart::DepotTier, 2)[1], 1e-3f);
+    Assert::AreEqual(104.0f, foot(StationPart::ShipyardEnd, 0)[1], 1e-3f);
+    Assert::AreEqual(104.0f + 3.0f + 126.0f, foot(StationPart::ShipyardEnd, 1)[1], 1e-3f, L"The far spider closes the third bay");
+    Assert::AreEqual(236.0f + 13.0f * 5.0f, foot(StationPart::HabitatRing, 5)[1], 1e-3f);
+    Assert::AreEqual(DOCK_FOOT_METERS + 48.0f, foot(StationPart::DockArm, 0)[1], 1e-3f, L"The first arm is the topmost");
+    Assert::AreEqual(DOCK_FOOT_METERS, foot(StationPart::DockArm, 4)[1], 1e-3f);
+    Assert::AreEqual(COMMAND_FOOT_METERS, foot(StationPart::CommandCore, 0)[1], 1e-3f);
+    Assert::AreEqual(COMMAND_FOOT_METERS + 84.0f, foot(StationPart::CommandCap, 0)[1], 1e-3f);
+    Assert::AreEqual(ARRAY_FOOT_METERS + 96.0f, foot(StationPart::ArrayTip, 0)[1], 1e-3f);
+    Assert::AreEqual(StationSpike::STATION_METERS, ARRAY_FOOT_METERS + 136.0f, 1e-3f, L"626 m from the keel's foot to the mast's head");
+
+    // A turn about the spire is counter-clockwise from above: it carries +X toward -Z. The second arm stands opposite
+    // the first, the second tier a sixth of a turn on, and the second mast a quarter.
+    const auto reach = [&](StationPart _part, std::size_t _which)
+    { return NeuronClient::MeshPointAt(InstancesOf(table, station, _part).at(_which).world, {10.0f, 0.0f, 0.0f}); };
+    Assert::AreEqual(10.0f, reach(StationPart::DockArm, 0)[0], 1e-3f);
+    Assert::AreEqual(-10.0f, reach(StationPart::DockArm, 1)[0], 1e-3f);
+    Assert::AreEqual(5.0f, reach(StationPart::DepotTier, 1)[0], 1e-3f);
+    Assert::AreEqual(-8.6603f, reach(StationPart::DepotTier, 1)[2], 1e-3f);
+    Assert::AreEqual(-10.0f, reach(StationPart::ArrayMast, 1)[2], 1e-3f);
+    Assert::AreEqual(-10.0f, reach(StationPart::DepotTank, 1)[0], 1e-3f, L"A tier's second tank is on its other side");
+
+    for (const NeuronClient::MeshInstance& instance : station)
     {
-      Assert::IsTrue(instance.part < table.parts.size());
-      ++counts[table.parts[instance.part].partId];
-      if (instance.part == section)
-      {
-        const std::array<float, 3> base = NeuronClient::MeshPointAt(instance.world, {0.0f, 0.0f, 0.0f});
-        Assert::AreEqual(0.0f, base[0], 1e-4f, L"A section stands on the axis");
-        Assert::AreEqual(0.0f, base[2], 1e-4f);
-        bases.push_back(base[1]);
-      }
       Assert::AreEqual(1.0f, instance.lamp, 1e-6f, L"Brought up, every lamp is full");
     }
-    Assert::AreEqual(StationSpike::SECTION_COUNT, bases.size());
-    std::ranges::sort(bases);
-    for (std::size_t index = 0; index < bases.size(); ++index)
-    {
-      Assert::AreEqual(SECTION_METERS * static_cast<float>(index), bases[index], 1e-3f, L"Each stands on the one below");
-    }
-    Assert::AreEqual(std::size_t{4}, counts[static_cast<std::size_t>(StationPart::Tank)]);
-    Assert::AreEqual(std::size_t{6}, counts[static_cast<std::size_t>(StationPart::TrussArm)], L"Four arms, a keel and a mast");
-    Assert::AreEqual(std::size_t{2}, counts[static_cast<std::size_t>(StationPart::Collar)]);
-    Assert::AreEqual(std::size_t{2}, counts[static_cast<std::size_t>(StationPart::Dart)]);
   }
 
-  TEST_METHOD(AShipWaitsAtAnArmsTipWithItsNoseOut)
+  TEST_METHOD(AShipWaitsAtEachArmWithItsNoseOutAndTheSeatsAtTheLock)
   {
-    const NeuronClient::ModelTable table = PlainParts();
-    const std::size_t dart = table.Find(static_cast<std::uint32_t>(StationPart::Dart)).value_or(table.parts.size());
-    int ships = 0;
-    for (const NeuronClient::MeshInstance& instance : GameApp::BuildSpire(table, 0.0, 0.0f))
+    const NeuronClient::ModelTable table = BoxedParts();
+    const std::vector<NeuronClient::MeshInstance> station = GameApp::BuildStation(table, 0.0, 0.0f, false);
+    const std::array<StationPart, 5> docked = {StationPart::SurveyShip, StationPart::GuardShip, StationPart::Freighter, StationPart::Trader,
+                                               StationPart::Settler};
+    for (std::size_t arm = 0; arm < docked.size(); ++arm)
     {
-      if (instance.part != dart)
-      {
-        continue;
-      }
-      ++ships;
-      // A dart's nose is its own -Z, and its tail +Z.
-      const std::array<float, 3> nose = NeuronClient::MeshPointAt(instance.world, {0.0f, 0.0f, -20.0f});
-      const std::array<float, 3> tail = NeuronClient::MeshPointAt(instance.world, {0.0f, 0.0f, 20.0f});
-      Assert::IsTrue(std::hypot(nose[0], nose[2]) > std::hypot(tail[0], tail[2]) + 39.0f, L"The nose points away from the spire");
-      Assert::IsTrue(std::hypot(tail[0], tail[2]) > 18.0f + 81.0f * 0.9f, L"The ship is clear of the arm it waits at");
-      Assert::AreEqual(0.0f, instance.lamp, 1e-6f, L"Dark, no lamp is lit");
+      const std::vector<NeuronClient::MeshInstance> ships = InstancesOf(table, station, docked[arm]);
+      Assert::AreEqual(std::size_t{1}, ships.size());
+      // A hull's nose is its own -Z and its tail +Z: the tail is at the berth, 55 m out and 6 m up the arm.
+      const Box& box = PART_BOXES[static_cast<std::size_t>(docked[arm])];
+      const std::array<float, 3> nose = NeuronClient::MeshPointAt(ships.front().world, {0.0f, 0.0f, box.low[2]});
+      const std::array<float, 3> tail = NeuronClient::MeshPointAt(ships.front().world, {0.0f, 0.0f, box.high[2]});
+      const float side = arm % 2 == 0 ? 1.0f : -1.0f;
+      Assert::AreEqual(55.0f * side, tail[0], 1e-2f, L"The arms stand to one side and the other in turn");
+      Assert::AreEqual(0.0f, tail[2], 1e-2f);
+      Assert::AreEqual(DOCK_FOOT_METERS + 12.0f * static_cast<float>(4 - arm) + 6.0f, tail[1], 1e-2f);
+      Assert::IsTrue(nose[0] * side > tail[0] * side + 40.0f, L"The nose points out along the arm");
+      Assert::AreEqual(0.0f, ships.front().lamp, 1e-6f, L"Dark, no lamp is lit");
     }
-    Assert::AreEqual(2, ships);
+
+    // The seat's ship at Command's lock, on the face toward +Z: nose up the spire, belly to the lock.
+    const std::vector<NeuronClient::MeshInstance> seat = InstancesOf(table, station, StationPart::SeatShip);
+    Assert::AreEqual(std::size_t{1}, seat.size());
+    const std::array<float, 3> middle = NeuronClient::MeshPointAt(seat.front().world, {0.0f, 0.0f, 0.0f});
+    const std::array<float, 3> nose = NeuronClient::MeshPointAt(seat.front().world, {0.0f, 0.0f, -15.0f});
+    const std::array<float, 3> belly = NeuronClient::MeshPointAt(seat.front().world, {0.0f, -7.4f, 0.0f});
+    Assert::AreEqual(COMMAND_FOOT_METERS + 15.0f, middle[1], 1e-2f);
+    Assert::AreEqual(15.0f, nose[1] - middle[1], 1e-2f, L"Its nose is up the spire");
+    Assert::AreEqual(37.0f, belly[2], 1e-2f, L"Its belly is a metre off the lock's face, 36 m from the axis");
+    Assert::IsTrue(middle[2] > belly[2]);
+  }
+
+  TEST_METHOD(TheShieldIsStretchedToTheStationAndHasNoLamp)
+  {
+    const NeuronClient::ModelTable table = BoxedParts();
+    const std::vector<NeuronClient::MeshInstance> station = GameApp::BuildStation(table, 0.0, 1.0f, true);
+    Assert::AreEqual(STATION_PARTS + SHIELD_PARTS, station.size());
+    const std::vector<NeuronClient::MeshInstance> ribs = InstancesOf(table, station, StationPart::ShieldFrame);
+    const std::vector<NeuronClient::MeshInstance> hoops = InstancesOf(table, station, StationPart::ShieldHoop);
+    Assert::AreEqual(std::size_t{1}, ribs.size());
+    Assert::AreEqual(std::size_t{5}, hoops.size());
+
+    // The ribs are made for 600 m: stretched along the spire and no other way, their head is at the station's.
+    const std::array<float, 3> head = NeuronClient::MeshPointAt(ribs.front().world, {100.0f, 600.0f, -50.0f});
+    Assert::AreEqual(100.0f, head[0], 1e-3f);
+    Assert::AreEqual(StationSpike::STATION_METERS, head[1], 1e-2f);
+    Assert::AreEqual(-50.0f, head[2], 1e-3f);
+    Assert::AreEqual(0.0f, ribs.front().lamp, 1e-6f, L"The Shield has no lamp");
+
+    // The hoops are spaced by the same stretch, the middle one at the station's middle, and are not stretched.
+    const float stretch = StationSpike::STATION_METERS / 600.0f;
+    for (std::size_t hoop = 0; hoop < hoops.size(); ++hoop)
+    {
+      const std::array<float, 3> foot = NeuronClient::MeshPointAt(hoops[hoop].world, {0.0f, 0.0f, 0.0f});
+      const std::array<float, 3> above = NeuronClient::MeshPointAt(hoops[hoop].world, {0.0f, 1.0f, 0.0f});
+      Assert::AreEqual((100.0f + 100.0f * static_cast<float>(hoop)) * stretch, foot[1], 1e-2f);
+      Assert::AreEqual(1.0f, above[1] - foot[1], 1e-4f);
+    }
   }
 
   TEST_METHOD(TurningTurnsEveryPartAboutTheAxis)
   {
-    const NeuronClient::ModelTable table = PlainParts();
-    const std::vector<NeuronClient::MeshInstance> still = GameApp::BuildSpire(table, 0.0, 0.0f);
-    const std::vector<NeuronClient::MeshInstance> turned = GameApp::BuildSpire(table, 1.0, 0.0f);
+    const NeuronClient::ModelTable table = BoxedParts();
+    const std::vector<NeuronClient::MeshInstance> still = GameApp::BuildStation(table, 0.0, 0.0f, true);
+    const std::vector<NeuronClient::MeshInstance> turned = GameApp::BuildStation(table, 1.0, 0.0f, true);
     Assert::AreEqual(still.size(), turned.size());
     for (std::size_t index = 0; index < still.size(); ++index)
     {
@@ -203,7 +310,7 @@ public:
     Assert::IsTrue(station < words && station < shapes, L"then the station, under every panel, button and word");
     Assert::AreEqual(std::ptrdiff_t{1}, std::ranges::count_if(batches, kind(BatchKind::Meshes)));
     Assert::AreEqual(std::size_t{1}, bench.draw.MeshPasses().size());
-    Assert::AreEqual(std::size_t{24}, bench.draw.Meshes().size());
+    Assert::AreEqual(STATION_PARTS, bench.draw.Meshes().size());
 
     // Every part is inside the view and between its near and far planes, so none is cut.
     const NeuronClient::MeshPass& pass = bench.draw.MeshPasses().front();
@@ -242,7 +349,7 @@ public:
     Assert::IsTrue(early > 0.0f && early < 1.0f, L"The light climbs; it does not jump");
     const float atCommand = std::ranges::max(bench.draw.Meshes(), {}, &NeuronClient::MeshInstance::lamp).lamp;
     const float atTheEnds = std::ranges::min(bench.draw.Meshes(), {}, &NeuronClient::MeshInstance::lamp).lamp;
-    Assert::IsTrue(atCommand > atTheEnds, L"Command is lit before the keel and the mast");
+    Assert::IsTrue(atCommand > atTheEnds, L"Command is lit before the keel and the mast's head");
 
     const std::optional<int> frames = bench.FramesToRest();
     Assert::IsTrue(frames.has_value(), L"Once the lamps are full the view rests");
@@ -302,6 +409,13 @@ public:
     static_cast<void>(bench.Press(3));
     static_cast<void>(bench.Frame());
     Assert::AreEqual(std::size_t{1}, bench.draw.MeshPasses().size());
+
+    // Key 5 draws the Shield round it, in the same pass.
+    static_cast<void>(bench.Press(5));
+    Assert::IsTrue(bench.spike.ShieldShown());
+    static_cast<void>(bench.Frame());
+    Assert::AreEqual(std::size_t{1}, bench.draw.MeshPasses().size());
+    Assert::AreEqual(STATION_PARTS + SHIELD_PARTS, bench.draw.Meshes().size());
   }
 
   TEST_METHOD(AMeasureCountsItsFramesAndSaysWhatItFound)

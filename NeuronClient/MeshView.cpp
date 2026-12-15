@@ -45,6 +45,15 @@ MeshTransform MeshMoved(float _xMeters, float _yMeters, float _zMeters) noexcept
   return moved;
 }
 
+MeshTransform MeshStretched(float _x, float _y, float _z) noexcept
+{
+  MeshTransform stretched = MESH_IDENTITY;
+  stretched[0] = _x;
+  stretched[5] = _y;
+  stretched[10] = _z;
+  return stretched;
+}
+
 MeshTransform MeshTurned(MeshAxis _axis, double _radians) noexcept
 {
   const float cosine = static_cast<float>(std::cos(_radians));

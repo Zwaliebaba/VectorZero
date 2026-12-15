@@ -21,6 +21,7 @@ struct SpikeMeasure
   bool lit = false;
   bool turning = false;
   bool stationShown = true;
+  bool shieldShown = false;
   bool multisampled = false;
   std::uint32_t frames = 0;
   double cpuMeanMilliseconds = 0.0;
@@ -31,15 +32,17 @@ struct SpikeMeasure
   std::optional<double> passGpuMostMilliseconds;
 };
 
-/// The spire of the spike, part by part (ADR-072): ten sections one on another, tanks round the second, a collar
-/// round the fourth and the ninth, four arms at the sixth with a dart at the tip of two, a keel below and a mast
-/// above, all turned _turnRadians about the spire's axis. _lampShare, 0 to 1, is how far the station has been
-/// brought up: the light climbs from the eighth section to the keel and the mast. A part the table lacks is left out.
-[[nodiscard]] std::vector<NeuronClient::MeshInstance> BuildSpire(const NeuronClient::ModelTable& _table, double _turnRadians,
-                                                                 float _lampShare);
+/// The station of the spike, part by part (ADR-072): the home station with every module at its highest level, as
+/// Tools/StationModels/README.md section 4 places the parts. From the keel up: Depot 6, Shipyard 3, Habitat 6,
+/// Dock 5 with a ship at each arm, Command 5 with the seat's ship at its lock, Lab 3 and Array 4; and round it all,
+/// with _shield, Shield 5. Everything is turned _turnRadians about the spire's axis. _lampShare, 0 to 1, is how far
+/// the station has been brought up: the light climbs from Command to the keel and the mast. A part the table lacks is
+/// left out.
+[[nodiscard]] std::vector<NeuronClient::MeshInstance> BuildStation(const NeuronClient::ModelTable& _table, double _turnRadians,
+                                                                   float _lampShare, bool _shield);
 
-/// The developer view of the station's spike, behind --station (ADR-072): a spire of plain parts over Cradle's
-/// disc, dark or lit, still or turning, with what its frames cost. It is the C-14 measuring bench and no screen of
+/// The developer view of the station's spike, behind --station (ADR-072): the full station of C-15's parts over
+/// Cradle's disc, dark or lit, still or turning, with what its frames cost. It is the C-14 measuring bench and no screen of
 /// the game.
 ///
 /// It asks for another frame only while something moves or is being measured, and for a few frames after, so that
@@ -47,7 +50,8 @@ struct SpikeMeasure
 class StationSpike
 {
 public:
-  static constexpr std::size_t SECTION_COUNT = 10;
+  /// The station's height from the keel's foot to the mast's head, by the README's table of modules.
+  static constexpr float STATION_METERS = 626.0f;
   /// How many frames a measure counts, after the frames it lets pass first.
   static constexpr std::uint32_t MEASURE_FRAMES = 120;
   static constexpr std::uint32_t MEASURE_WARM_FRAMES = 30;
@@ -77,6 +81,10 @@ public:
   {
     return m_stationShown;
   }
+  [[nodiscard]] bool ShieldShown() const noexcept
+  {
+    return m_shieldShown;
+  }
   [[nodiscard]] bool Measuring() const noexcept
   {
     return m_measureLeft > 0;
@@ -98,7 +106,7 @@ private:
   void ReadInput(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
   void DrawButtons(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
   /// Does what a key or its button asks: each true flips its state, or begins a measure.
-  void Act(bool _lit, bool _turn, bool _station, bool _measure) noexcept;
+  void Act(bool _lit, bool _turn, bool _station, bool _measure, bool _shield) noexcept;
   void Advance(double _seconds);
   void Count(const FrameStats& _last, bool _multisampled);
   void DrawBody(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area) const;
@@ -116,6 +124,7 @@ private:
   bool m_lit = false;
   bool m_turning = false;
   bool m_stationShown = true;
+  bool m_shieldShown = false;
   double m_turnRadians = 0.0;
   float m_lampShare = 0.0f;
   bool m_changed = true; // something changed in this frame: the first frame is a change

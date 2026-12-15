@@ -38,12 +38,40 @@ using NeuronClient::StationPart;
 constexpr double PI = std::numbers::pi;
 constexpr double HALF_PI = PI / 2.0;
 
-// Where things stand on the spire, counted in sections from the keel.
-constexpr std::size_t DEPOT_SECTION = 1;
-constexpr std::array<std::size_t, 2> COLLAR_SECTIONS = {3, 8};
-constexpr std::size_t DOCK_SECTION = 5;
-constexpr std::size_t COMMAND_SECTION = 7; // the first lit: the light climbs from here (3DPlan.md, section 5)
-constexpr float GAP_METERS = 2.0f;
+// The station is the README's full one (Tools/StationModels/README.md, section 4): each module at its highest
+// level, its foot at the sum of the heights under it. Heights are in metres.
+constexpr float KEEL_METERS = 44.0f;
+constexpr std::size_t DEPOT_TANKS = 6;
+constexpr float DEPOT_TIER_METERS = 20.0f;
+constexpr float DEPOT_METERS = 60.0f;
+constexpr std::size_t SHIPYARD_BAYS = 3;
+constexpr float SHIPYARD_END_METERS = 3.0f;
+constexpr float SHIPYARD_BAY_METERS = 42.0f;
+constexpr float SHIPYARD_METERS = 132.0f;
+constexpr std::size_t HABITAT_RINGS = 6;
+constexpr float HABITAT_RING_METERS = 13.0f;
+constexpr float HABITAT_METERS = 78.0f;
+constexpr std::size_t DOCK_ARMS = 5;
+constexpr float DOCK_HUB_METERS = 12.0f;
+constexpr float DOCK_METERS = 60.0f;
+constexpr std::size_t COMMAND_DECKS = 4;
+constexpr float COMMAND_CORE_METERS = 36.0f;
+constexpr float COMMAND_DECK_METERS = 12.0f;
+constexpr float COMMAND_METERS = 92.0f;
+constexpr std::array<float, 3> LAB_BOOM_METERS = {6.5f, 12.0f, 17.5f};
+constexpr float LAB_METERS = 24.0f;
+constexpr std::size_t ARRAY_MASTS = 4;
+constexpr float ARRAY_MAST_METERS = 24.0f;
+constexpr std::size_t SHIELD_HOOPS = 5;
+constexpr float SHIELD_MADE_FOR_METERS = 600.0f;
+constexpr float SHIELD_HOOP_APART_METERS = 100.0f;
+// A Dock arm's berth, in the arm's own space, and Command's lock, in the core's.
+constexpr std::array<float, 3> BERTH = {55.0f, 6.0f, 0.0f};
+constexpr std::array<float, 3> LOCK = {0.0f, 15.0f, 36.0f};
+constexpr float LOCK_GAP_METERS = 1.0f;
+// The ship that waits at each arm, the topmost arm first.
+constexpr std::array<StationPart, DOCK_ARMS> DOCKED = {StationPart::SurveyShip, StationPart::GuardShip, StationPart::Freighter,
+                                                       StationPart::Trader, StationPart::Settler};
 
 // The view: a camera a little above the spire's middle, 30 degrees from top to bottom as the map's is (ADR-045).
 constexpr double FIELD_OF_VIEW_RADIANS = 30.0 * PI / 180.0;
@@ -71,13 +99,9 @@ constexpr std::uint8_t LIT_DIGIT = 1;
 constexpr std::uint8_t TURN_DIGIT = 2;
 constexpr std::uint8_t STATION_DIGIT = 3;
 constexpr std::uint8_t MEASURE_DIGIT = 4;
+constexpr std::uint8_t SHIELD_DIGIT = 5;
 constexpr std::size_t MEASURES_SHOWN = 6;
 constexpr double READOUT_WIDTH_MILLIMETERS = 110.0;
-
-[[nodiscard]] float Extent(const ModelPart& _part, std::size_t _axis) noexcept
-{
-  return _part.boundsMax[_axis] - _part.boundsMin[_axis];
-}
 
 [[nodiscard]] std::array<float, 4> Shade(const Color& _color, float _share) noexcept
 {
@@ -95,103 +119,150 @@ constexpr double READOUT_WIDTH_MILLIMETERS = 110.0;
   return _milliseconds.has_value() ? std::format(L"{:.3f}", *_milliseconds) : std::wstring(L"-");
 }
 
-[[nodiscard]] std::wstring StateText(bool _lit, bool _turning, bool _stationShown, bool _multisampled)
+[[nodiscard]] std::wstring StateText(bool _lit, bool _turning, bool _stationShown, bool _shieldShown, bool _multisampled)
 {
   return std::format(L"{}, {}, {}, MSAA {}", _turning ? L"turning" : L"at rest", _lit ? L"lit" : L"dark",
-                     _stationShown ? L"station drawn" : L"station hidden", _multisampled ? L"4x" : L"off");
+                     !_stationShown ? L"station hidden"
+                     : _shieldShown ? L"station and Shield drawn"
+                                    : L"station drawn",
+                     _multisampled ? L"4x" : L"off");
 }
 
-/// How far the lamps of a section _sections from Command are lit when the station is _lampShare brought up: the
-/// light reaches the farthest section last, and every lamp is full at 1.
-[[nodiscard]] float LampAt(float _lampShare, std::size_t _section) noexcept
+/// How far the lamps of a part _awayMeters along the spire from Command's foot are lit when the station is
+/// _lampShare brought up: the light reaches the farthest part last, and every lamp is full at 1.
+[[nodiscard]] float LampAt(float _lampShare, float _awayMeters) noexcept
 {
-  const std::size_t away = _section > COMMAND_SECTION ? _section - COMMAND_SECTION : COMMAND_SECTION - _section;
-  const float late = static_cast<float>(away) / static_cast<float>(StationSpike::SECTION_COUNT) * LAMP_CLIMB_SPAN;
+  const float late = std::abs(_awayMeters) / StationSpike::STATION_METERS * LAMP_CLIMB_SPAN;
   return std::clamp(_lampShare * (1.0f + LAMP_CLIMB_SPAN) - late, 0.0f, 1.0f);
 }
 
 } // namespace
 
-std::vector<MeshInstance> BuildSpire(const ModelTable& _table, double _turnRadians, float _lampShare)
+std::vector<MeshInstance> BuildStation(const ModelTable& _table, double _turnRadians, float _lampShare, bool _shield)
 {
-  std::vector<MeshInstance> spire;
-  const MeshTransform turn = NeuronClient::MeshTurned(MeshAxis::Y, _turnRadians);
-  const auto add = [&](std::size_t _part, const MeshTransform& _place, std::size_t _section)
-  {
-    MeshInstance instance;
-    instance.part = static_cast<std::uint32_t>(_part);
-    instance.world = NeuronClient::MeshThen(_place, turn);
-    instance.lamp = LampAt(_lampShare, _section);
-    spire.push_back(instance);
-  };
+  std::vector<MeshInstance> station;
+  const MeshTransform turned = NeuronClient::MeshTurned(MeshAxis::Y, _turnRadians);
+  const float depotFoot = KEEL_METERS;
+  const float shipyardFoot = depotFoot + DEPOT_METERS;
+  const float habitatFoot = shipyardFoot + SHIPYARD_METERS;
+  const float dockFoot = habitatFoot + HABITAT_METERS;
+  const float commandFoot = dockFoot + DOCK_METERS;
+  const float labFoot = commandFoot + COMMAND_METERS;
+  const float arrayFoot = labFoot + LAB_METERS;
+
   const auto find = [&](StationPart _part) { return _table.Find(static_cast<std::uint32_t>(_part)); };
-
-  const std::optional<std::size_t> section = find(StationPart::Section);
-  if (!section.has_value())
+  // A part in its place: _place is where it stands before the whole station is turned, and _heightMeters where
+  // along the spire its lamps count from.
+  const auto add = [&](StationPart _part, const MeshTransform& _place, float _heightMeters, bool _lamps = true)
   {
-    return spire;
-  }
-  const ModelPart& drum = _table.parts[*section];
-  const float deck = Extent(drum, 1);
-  const float drumRadius = drum.boundsMax[0];
-  const auto deckBase = [&](std::size_t _section) { return deck * static_cast<float>(_section); };
-  for (std::size_t index = 0; index < StationSpike::SECTION_COUNT; ++index)
-  {
-    add(*section, NeuronClient::MeshMoved(0.0f, deckBase(index), 0.0f), index);
-  }
-
-  if (const std::optional<std::size_t> tank = find(StationPart::Tank); tank.has_value())
-  {
-    // Four tanks round the Depot, clear of the drum.
-    const ModelPart& part = _table.parts[*tank];
-    const float out = drumRadius + part.boundsMax[0] + GAP_METERS;
-    const float base = deckBase(DEPOT_SECTION) + (deck - Extent(part, 1)) * 0.5f;
-    for (const auto& [x, z] : {std::pair{out, 0.0f}, std::pair{-out, 0.0f}, std::pair{0.0f, out}, std::pair{0.0f, -out}})
+    const std::optional<std::size_t> found = find(_part);
+    if (!found.has_value())
     {
-      add(*tank, NeuronClient::MeshMoved(x, base, z), DEPOT_SECTION);
+      return;
+    }
+    MeshInstance instance;
+    instance.part = static_cast<std::uint32_t>(*found);
+    instance.world = NeuronClient::MeshThen(_place, turned);
+    instance.lamp = _lamps ? LampAt(_lampShare, _heightMeters - commandFoot) : 0.0f;
+    station.push_back(instance);
+  };
+  // The README's placement: turned about the spire, counter-clockwise from above, and then raised.
+  const auto at = [](float _heightMeters, double _turnDegrees = 0.0)
+  {
+    return NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, _turnDegrees * PI / 180.0),
+                                  NeuronClient::MeshMoved(0.0f, _heightMeters, 0.0f));
+  };
+  const auto place = [&](StationPart _part, float _heightMeters, double _turnDegrees = 0.0)
+  { add(_part, at(_heightMeters, _turnDegrees), _heightMeters); };
+
+  place(StationPart::Keel, 0.0f);
+
+  // Depot 6: three tiers, each turned 60 degrees on from the one below, and two tanks a tier, one to either side.
+  for (std::size_t tank = 0; tank < DEPOT_TANKS; ++tank)
+  {
+    const std::size_t tier = tank / 2;
+    const float height = depotFoot + DEPOT_TIER_METERS * static_cast<float>(tier);
+    const double turn = 60.0 * static_cast<double>(tier);
+    if (tank % 2 == 0)
+    {
+      place(StationPart::DepotTier, height, turn);
+    }
+    place(StationPart::DepotTank, height, turn + (tank % 2 == 0 ? 0.0 : 180.0));
+  }
+
+  // Shipyard 3: a spider at each end of three bays.
+  place(StationPart::ShipyardEnd, shipyardFoot);
+  for (std::size_t bay = 0; bay < SHIPYARD_BAYS; ++bay)
+  {
+    place(StationPart::ShipyardBay, shipyardFoot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(bay));
+  }
+  place(StationPart::ShipyardEnd, shipyardFoot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(SHIPYARD_BAYS));
+
+  for (std::size_t ring = 0; ring < HABITAT_RINGS; ++ring)
+  {
+    place(StationPart::HabitatRing, habitatFoot + HABITAT_RING_METERS * static_cast<float>(ring));
+  }
+
+  // Dock 5: the first arm is the topmost, and the arms stand to one side and the other in turn. A ship waits at
+  // each, its tail at the berth and its nose out along the arm: a hull's nose is its own -Z.
+  for (std::size_t arm = 0; arm < DOCK_ARMS; ++arm)
+  {
+    const float height = dockFoot + DOCK_HUB_METERS * static_cast<float>(DOCK_ARMS - 1 - arm);
+    const double turn = 180.0 * static_cast<double>(arm);
+    place(StationPart::DockHub, height);
+    place(StationPart::DockArm, height, turn);
+    if (const std::optional<std::size_t> hull = find(DOCKED[arm]); hull.has_value())
+    {
+      const float tail = _table.parts[*hull].boundsMax[2];
+      const MeshTransform berthed = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, -HALF_PI),
+                                                           NeuronClient::MeshMoved(BERTH[0] + tail, BERTH[1], BERTH[2]));
+      add(DOCKED[arm], NeuronClient::MeshThen(berthed, at(height, turn)), height);
     }
   }
 
-  if (const std::optional<std::size_t> collar = find(StationPart::Collar); collar.has_value())
+  // Command 5: the core, four decks and the roof, and the seat's ship at the lock, nose up the spire and belly to it.
+  place(StationPart::CommandCore, commandFoot);
+  for (std::size_t deck = 0; deck < COMMAND_DECKS; ++deck)
   {
-    const ModelPart& part = _table.parts[*collar];
-    for (const std::size_t index : COLLAR_SECTIONS)
-    {
-      add(*collar, NeuronClient::MeshMoved(0.0f, deckBase(index) + (deck - Extent(part, 1)) * 0.5f, 0.0f), index);
-    }
+    place(StationPart::CommandDeck, commandFoot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(deck));
+  }
+  place(StationPart::CommandCap, commandFoot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(COMMAND_DECKS));
+  if (const std::optional<std::size_t> seat = find(StationPart::SeatShip); seat.has_value())
+  {
+    const float belly = -_table.parts[*seat].boundsMin[1];
+    const MeshTransform docked = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::X, HALF_PI),
+                                                        NeuronClient::MeshMoved(LOCK[0], LOCK[1], LOCK[2] + belly + LOCK_GAP_METERS));
+    add(StationPart::SeatShip, NeuronClient::MeshThen(docked, at(commandFoot)), commandFoot);
   }
 
-  if (const std::optional<std::size_t> arm = find(StationPart::TrussArm); arm.has_value())
+  // Lab 3: the drum, and three booms in one plane, the long end to one side and the other in turn.
+  place(StationPart::LabCore, labFoot);
+  for (std::size_t boom = 0; boom < LAB_BOOM_METERS.size(); ++boom)
   {
-    // An arm lies along its own +X. Four stand out from the Dock; one hangs below as the keel and one stands above as
-    // the mast.
-    const ModelPart& part = _table.parts[*arm];
-    const float reach = part.boundsMax[0];
-    const float dockHeight = deckBase(DOCK_SECTION) + deck * 0.5f;
-    const std::optional<std::size_t> dart = find(StationPart::Dart);
-    for (std::size_t quarter = 0; quarter < 4; ++quarter)
-    {
-      const double angle = HALF_PI * static_cast<double>(quarter);
-      const MeshTransform outward = NeuronClient::MeshTurned(MeshAxis::Y, angle);
-      const std::array<float, 3> root = NeuronClient::MeshPointAt(outward, {drumRadius * 0.9f, 0.0f, 0.0f});
-      add(*arm, NeuronClient::MeshThen(outward, NeuronClient::MeshMoved(root[0], dockHeight, root[2])), DOCK_SECTION);
-      if (dart.has_value() && quarter % 2 == 0)
-      {
-        // A ship waits at the tip, nose out: its nose is its own -Z, which a quarter turn back lays along the arm.
-        const ModelPart& hull = _table.parts[*dart];
-        const float berth = drumRadius * 0.9f + reach + hull.boundsMax[2] + GAP_METERS;
-        const std::array<float, 3> at = NeuronClient::MeshPointAt(outward, {berth, 0.0f, 0.0f});
-        const MeshTransform noseOut = NeuronClient::MeshTurned(MeshAxis::Y, angle - HALF_PI);
-        add(*dart, NeuronClient::MeshThen(noseOut, NeuronClient::MeshMoved(at[0], dockHeight, at[2])), DOCK_SECTION);
-      }
-    }
-    add(*arm, NeuronClient::MeshTurned(MeshAxis::Z, -HALF_PI), 0);
-    add(*arm,
-        NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Z, HALF_PI),
-                               NeuronClient::MeshMoved(0.0f, deckBase(StationSpike::SECTION_COUNT), 0.0f)),
-        StationSpike::SECTION_COUNT - 1);
+    place(StationPart::LabBoom, labFoot + LAB_BOOM_METERS[boom], boom % 2 == 0 ? 0.0 : 180.0);
   }
-  return spire;
+
+  // Array 4: four lengths of mast, each a quarter turn on, and the mast's head.
+  for (std::size_t mast = 0; mast < ARRAY_MASTS; ++mast)
+  {
+    place(StationPart::ArrayMast, arrayFoot + ARRAY_MAST_METERS * static_cast<float>(mast), 90.0 * static_cast<double>(mast));
+  }
+  place(StationPart::ArrayTip, arrayFoot + ARRAY_MAST_METERS * static_cast<float>(ARRAY_MASTS));
+
+  if (_shield)
+  {
+    // Shield 5: the ribs, made for 600 m and stretched along the spire to this station, and five hoops spaced by
+    // the same stretch and not stretched themselves. The Shield has no lamp.
+    const float stretch = StationSpike::STATION_METERS / SHIELD_MADE_FOR_METERS;
+    add(StationPart::ShieldFrame, NeuronClient::MeshStretched(1.0f, stretch, 1.0f), 0.0f, false);
+    for (std::size_t hoop = 0; hoop < SHIELD_HOOPS; ++hoop)
+    {
+      const float from = static_cast<float>(hoop) - static_cast<float>(SHIELD_HOOPS - 1) * 0.5f;
+      const float height = (SHIELD_MADE_FOR_METERS * 0.5f + SHIELD_HOOP_APART_METERS * from) * stretch;
+      add(StationPart::ShieldHoop, at(height), height, false);
+    }
+  }
+  return station;
 }
 
 bool StationSpike::Show(NeuronClient::Ui& _ui, const Rect& _area, const ModelTable& _table, const FrameStats& _last, bool _multisampled,
@@ -242,7 +313,7 @@ void StationSpike::ReadInput(NeuronClient::Ui& _ui, const Rect& _area)
 {
   if (const std::optional<std::uint8_t> digit = _ui.NumberPressed(); digit.has_value())
   {
-    Act(*digit == LIT_DIGIT, *digit == TURN_DIGIT, *digit == STATION_DIGIT, *digit == MEASURE_DIGIT);
+    Act(*digit == LIT_DIGIT, *digit == TURN_DIGIT, *digit == STATION_DIGIT, *digit == MEASURE_DIGIT, *digit == SHIELD_DIGIT);
   }
   for (const NeuronClient::InputEvent& event : _ui.Input())
   {
@@ -265,26 +336,28 @@ void StationSpike::ReadInput(NeuronClient::Ui& _ui, const Rect& _area)
 
 void StationSpike::DrawButtons(NeuronClient::Ui& _ui, const Rect& _area)
 {
-  // The four keys again as buttons along the foot of the view, for a device with no keys. They are drawn last, over
+  // The five keys again as buttons along the foot of the view, for a device with no keys. They are drawn last, over
   // the body and the station; what one changes is seen in the next frame.
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
-  const std::array<std::wstring_view, 4> labels = {m_lit ? L"1 Dark" : L"1 Lit", m_turning ? L"2 Stop" : L"2 Turn",
-                                                   m_stationShown ? L"3 Hide" : L"3 Show", L"4 Measure"};
-  const std::array<NeuronClient::WidgetId, 4> ids = {NeuronClient::MakeId("spike-lit"), NeuronClient::MakeId("spike-turn"),
-                                                     NeuronClient::MakeId("spike-station"), NeuronClient::MakeId("spike-measure")};
+  const std::array<std::wstring_view, 5> labels = {m_lit ? L"1 Dark" : L"1 Lit", m_turning ? L"2 Stop" : L"2 Turn",
+                                                   m_stationShown ? L"3 Hide" : L"3 Show", L"4 Measure",
+                                                   m_shieldShown ? L"5 No Shield" : L"5 Shield"};
+  const std::array<NeuronClient::WidgetId, 5> ids = {NeuronClient::MakeId("spike-lit"), NeuronClient::MakeId("spike-turn"),
+                                                     NeuronClient::MakeId("spike-station"), NeuronClient::MakeId("spike-measure"),
+                                                     NeuronClient::MakeId("spike-shield")};
   const float width = (_area.Width() - spacing * static_cast<float>(labels.size() + 1)) / static_cast<float>(labels.size());
-  std::array<bool, 4> pressed = {};
+  std::array<bool, 5> pressed = {};
   for (std::size_t index = 0; index < labels.size(); ++index)
   {
     const float left = _area.left + spacing + static_cast<float>(index) * (width + spacing);
     const float top = _area.bottom - spacing - target;
     pressed[index] = _ui.Button(ids[index], {left, top, left + width, top + target}, labels[index]);
   }
-  Act(pressed[0], pressed[1], pressed[2], pressed[3]);
+  Act(pressed[0], pressed[1], pressed[2], pressed[3], pressed[4]);
 }
 
-void StationSpike::Act(bool _lit, bool _turn, bool _station, bool _measure) noexcept
+void StationSpike::Act(bool _lit, bool _turn, bool _station, bool _measure, bool _shield) noexcept
 {
   if (_lit)
   {
@@ -298,11 +371,15 @@ void StationSpike::Act(bool _lit, bool _turn, bool _station, bool _measure) noex
   {
     m_stationShown = !m_stationShown;
   }
+  if (_shield)
+  {
+    m_shieldShown = !m_shieldShown;
+  }
   if (_measure && !Measuring())
   {
     BeginMeasure();
   }
-  m_changed = m_changed || _lit || _turn || _station || _measure;
+  m_changed = m_changed || _lit || _turn || _station || _measure || _shield;
 }
 
 void StationSpike::Advance(double _seconds)
@@ -368,6 +445,7 @@ void StationSpike::Count(const FrameStats& _last, bool _multisampled)
   measure.lit = m_lit;
   measure.turning = m_turning;
   measure.stationShown = m_stationShown;
+  measure.shieldShown = m_shieldShown;
   measure.multisampled = _multisampled;
   measure.frames = m_cpu.count;
   measure.cpuMeanMilliseconds = mean(m_cpu).value_or(0.0);
@@ -380,9 +458,10 @@ void StationSpike::Count(const FrameStats& _last, bool _multisampled)
   m_measureLine = std::format(
     L"Vector:Zero station measure: {}: station pass GPU mean {} ms, most {} ms; frame GPU mean {} ms, most {} ms; CPU mean {:.3f} ms, "
     L"most {:.3f} ms; {} frames\n",
-    StateText(measure.lit, measure.turning, measure.stationShown, measure.multisampled), Milliseconds(measure.passGpuMeanMilliseconds),
-    Milliseconds(measure.passGpuMostMilliseconds), Milliseconds(measure.frameGpuMeanMilliseconds),
-    Milliseconds(measure.frameGpuMostMilliseconds), measure.cpuMeanMilliseconds, measure.cpuMostMilliseconds, measure.frames);
+    StateText(measure.lit, measure.turning, measure.stationShown, measure.shieldShown, measure.multisampled),
+    Milliseconds(measure.passGpuMeanMilliseconds), Milliseconds(measure.passGpuMostMilliseconds),
+    Milliseconds(measure.frameGpuMeanMilliseconds), Milliseconds(measure.frameGpuMostMilliseconds), measure.cpuMeanMilliseconds,
+    measure.cpuMostMilliseconds, measure.frames);
 }
 
 std::wstring StationSpike::LogLine(const FrameStats& _last) const
@@ -408,14 +487,14 @@ void StationSpike::DrawBody(NeuronClient::Ui& _ui, const Rect& _area) const
 
 void StationSpike::DrawStation(NeuronClient::Ui& _ui, const Rect& _area, const ModelTable& _table)
 {
-  m_instances = BuildSpire(_table, m_turnRadians, m_lampShare);
+  m_instances = BuildStation(_table, m_turnRadians, m_lampShare, m_shieldShown);
   m_triangles = 0;
   if (m_instances.empty() || _area.Width() <= 0.0f || _area.Height() <= 0.0f)
   {
     return;
   }
 
-  // The box that holds the spire, whatever way it is turned: its height, and how far a part reaches from the axis.
+  // The box that holds the station, whatever way it is turned: its height, and how far a part reaches from the axis.
   float low = 0.0f;
   float high = 0.0f;
   float reach = 0.0f;
@@ -473,11 +552,12 @@ void StationSpike::DrawReadout(NeuronClient::Ui& _ui, const Rect& _area, const F
   const Rect inside = _area.Inflated(-spacing);
   const float right = std::min(inside.right, inside.left + _ui.Pixels(READOUT_WIDTH_MILLIMETERS));
   std::vector<std::wstring> lines = {
-    std::format(L"{:.0f} × {:.0f} px · {}", _area.Width(), _area.Height(), StateText(m_lit, m_turning, m_stationShown, _multisampled)),
+    std::format(L"{:.0f} × {:.0f} px · {}", _area.Width(), _area.Height(),
+                StateText(m_lit, m_turning, m_stationShown, m_shieldShown, _multisampled)),
     std::format(L"CPU frame {:.3f} ms · GPU frame {} ms", _last.cpuMilliseconds, Milliseconds(_last.gpuMilliseconds)),
     std::format(L"GPU station pass {} ms · {} parts · {} triangles", Milliseconds(_last.meshGpuMilliseconds), m_instances.size(),
                 m_triangles),
-    L"Keys: 1 lit or dark, 2 turn, 3 station, 4 measure, Q and E step. A drag turns.",
+    L"Keys: 1 lit or dark, 2 turn, 3 station, 4 measure, 5 Shield, Q and E step. A drag turns.",
   };
   if (Measuring())
   {
@@ -488,7 +568,7 @@ void StationSpike::DrawReadout(NeuronClient::Ui& _ui, const Rect& _area, const F
   {
     const SpikeMeasure& measure = m_measures[index];
     lines.push_back(std::format(L"{}. {}: pass {} (most {}) · GPU {} (most {}) · CPU {:.3f} (most {:.3f}) ms", index + 1,
-                                StateText(measure.lit, measure.turning, measure.stationShown, measure.multisampled),
+                                StateText(measure.lit, measure.turning, measure.stationShown, measure.shieldShown, measure.multisampled),
                                 Milliseconds(measure.passGpuMeanMilliseconds), Milliseconds(measure.passGpuMostMilliseconds),
                                 Milliseconds(measure.frameGpuMeanMilliseconds), Milliseconds(measure.frameGpuMostMilliseconds),
                                 measure.cpuMeanMilliseconds, measure.cpuMostMilliseconds));
