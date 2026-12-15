@@ -370,6 +370,10 @@ struct BaseSnapshot
   // The supply rule of a region the seat runs itself, once it knows a colony to send to (SB.4); the
   // planet screen sets it at home.
   std::optional<SupplyRuleKnown> supply;
+  // A raid on this base as the seat last heard it (C-06, D284), for the station's states (C-17): a siege standing since
+  // this hour, and the hour output returns after a sack. Nothing where neither stands.
+  std::optional<CommonLogic::SimTime> siegeSince;
+  std::optional<CommonLogic::SimTime> recoveringUntil;
 
   [[nodiscard]] std::int32_t SitesUsed() const noexcept;
   /// The entry of the queue that builds on _site, if any: one level at a time per site.

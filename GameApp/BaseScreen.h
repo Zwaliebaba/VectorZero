@@ -267,6 +267,9 @@ private:
                    const BaseSnapshot& _base);
   /// The Shield round the station, once built (C-21): its parts added to _instances, turned as the station is, and its
   /// glow to _scene. Notes whether it is in the view and struck, for the pace of D306.
+  /// A siege's raiders standing off beyond the station, and their fire landing on a built Shield (C-17).
+  void ShowSiege(const BaseSnapshot& _base, const NeuronClient::Rect& _box, const StationCamera& _camera,
+                 std::vector<NeuronClient::MeshInstance>& _instances);
   void ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
                   NeuronClient::MeshScene& _scene, std::vector<NeuronClient::MeshInstance>& _instances);
   /// What a site's label says: its name, and the line under it with its colour (empty when there is none).
@@ -330,6 +333,7 @@ private:
   std::optional<ShieldStrikeAt> m_strike; // the Shield's last strike (C-21)
   bool m_shieldOnScreen = false;          // a built Shield's glow was in the view in the last frame (D306)
   bool m_shieldStruck = false;            // and a strike on it was still to be seen
+  std::size_t m_siegeStrikes = 0;         // how many times a siege's fire has landed, which picks the next raider and height
   BaseLayout m_layout;
 };
 

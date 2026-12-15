@@ -84,7 +84,7 @@ None of these changes the save. C-14 to C-23 are the base as a station in 3D, wh
 | C-14 | The station's spike: a depth buffer, one lit pipeline for triangles, the baked table's layout, and a dark and a lit spire of plain sections. The owner runs it on x64 and on the tablet, and the ADR is written from the measured frame times | D299; `3DPlan.md` section 8 | the renderer | | built, on `claude/c14-station-lead` (ADR-072); the Shield's figures on x64 measured (RTX 4070), the rest of x64 and the tablet open |
 | C-15 | The Blender scripts and the baker: a section for each module and level, the collar, the trusses, four hulls. Renders for the owner's approval | D297 | tools, the baked table | C-14's layout | done, with C-14 (D302; `Tools/StationModels/`) |
 | C-16 | The station in the base screen behind the same layout, with callouts for the sites | D296 | screens | C-14, C-15 | done, `claude/c16-station-screen` (D303, D304, D309; ADR-041, ADR-047 amended) |
-| C-17 | The states seen on the station, and the Shield's among them | D296; `3DPlan.md` section 3 | screens | C-16, C-21 | open |
+| C-17 | The states seen on the station, and the Shield's among them | D296; `3DPlan.md` section 3 | screens | C-16, C-21 | done, `claude/c17-station-states` (ADR-047 amended); the tablet's open sheet left for the owner |
 | C-18 | The four hulls at the Dock; a tap sends; leaving and arriving | D296 | screens | C-16, C-22 | open |
 | C-19 | The arrival and the switch, the premise told in it, and the first hint after it, which no longer holds the premise. The run's first save stays byte for byte today's | D298, D309 | screens | C-16, C-22 | open |
 | C-20 | The handoff from the map to the station, and the other bases | D296; ADR-050 | screens | C-16 | open |

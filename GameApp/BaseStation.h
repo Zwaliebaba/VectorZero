@@ -29,10 +29,20 @@ enum class StationSectionKind : std::uint8_t
   Module  // a built module, at its level
 };
 
+/// What a section is doing, as the station shows it in light (Design/3DPlan.md section 3, C-17, D207).
+enum class StationState : std::uint8_t
+{
+  Standing, // a module lit, two lights a level; a free collar dark; the keel lit
+  Planned,  // a collar whose site has a module queued that waits for a crew: the lamps' spill outlines it
+  Rising,   // a new module going up on its site: drawn dark at its family's place, inside a frame of struts
+  Upgrading // a standing module's next level going up: lit, inside a frame of struts
+};
+
 /// One section of a base's station, from its foot up. Heights are in metres along the spire.
 struct StationSection
 {
   StationSectionKind kind = StationSectionKind::Keel;
+  StationState state = StationState::Standing;
   ModuleKind module = ModuleKind::Command; // a Module's family
   std::int32_t level = 0;                  // a Module's level, within what the table can make
   std::optional<std::uint32_t> site;       // the site it stands for; the keel has none
@@ -48,7 +58,11 @@ struct SurfaceWork
   std::uint32_t site = 0;
   ModuleKind module = ModuleKind::Mine;
   std::int32_t level = 0;
+  bool lit = true; // its lights are on: standing, its output not lost, and not going up
 };
+
+/// How far a base's lamps are lit while it recovers from a sack, until its output returns (D284).
+inline constexpr float RECOVERY_LAMP_SHARE = 0.25f;
 
 /// The station a base's snapshot makes, and the works below it.
 struct StationPlan
@@ -56,6 +70,7 @@ struct StationPlan
   std::vector<StationSection> sections; // from the keel up
   std::vector<SurfaceWork> works;       // in the order of their sites
   float heightMeters = 0.0f;            // from the keel's foot to the top of the highest section
+  float lampShare = 1.0f;               // how far its lit lamps are lit: RECOVERY_LAMP_SHARE while it recovers (D284)
 };
 
 /// Whether a module of _kind stands on the body below rather than on the station (D296).
@@ -70,11 +85,16 @@ struct StationPlan
 [[nodiscard]] float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level) noexcept;
 
 /// The station of _base: the keel, a collar for each free site, and each built module at its family's place (D303).
-/// A site whose module is not built yet, or is only queued, is a collar. The walls take no site and are not a section.
+/// A new module going up stands at its family's place too, Rising; one only queued leaves its site a collar, Planned;
+/// a standing module whose next level goes up is Upgrading. A work on the surface is dark while its output is lost or
+/// it goes up. While the base recovers from a sack its lamps are at RECOVERY_LAMP_SHARE (D284). The walls take no site
+/// and are not a section.
 [[nodiscard]] StationPlan PlanStation(const BaseSnapshot& _base);
 
-/// The parts of _plan from _table, turned _turnRadians about the spire's axis. Every built module and the keel are
-/// lit; a collar has no lamp. A part the table lacks is left out.
+/// The parts of _plan from _table, turned _turnRadians about the spire's axis (C-17): a standing module and the keel
+/// lit at the plan's lamp share, a free collar dark, a planned collar outlined by its lamps' spill, a rising module dark
+/// and an upgrading one lit, each of those two inside a build frame stretched to its height. A part the table lacks is
+/// left out.
 [[nodiscard]] std::vector<NeuronClient::MeshInstance> StationInstances(const NeuronClient::ModelTable& _table, const StationPlan& _plan,
                                                                        double _turnRadians);
 
@@ -82,6 +102,9 @@ struct StationPlan
 /// it, in metres. Every base is drawn at this geometry for now; a body of its own radius is C-20's.
 inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
 inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
+/// How far beyond the station a siege's raiders hold, in metres (C-17): past the reach of a station's guns and of the
+/// Shield's field, close enough to strike it, at their true scale (D302).
+inline constexpr double RAIDER_STANDOFF_METERS = 3'000.0;
 /// The camera's field from the top of its own view to the bottom.
 inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
 
@@ -121,6 +144,9 @@ public:
   }
   /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
   [[nodiscard]] float FocalPixels() const noexcept;
+  /// The world point seen at _screen, in the frame's pixels, _beyondMeters farther from the camera than the station's
+  /// axis: where a raider standing off is placed to be seen there.
+  [[nodiscard]] std::array<float, 3> WorldAt(NeuronClient::Point _screen, double _beyondMeters) const noexcept;
   /// The sky behind the station (D307): the camera's basis, gone _orbitRadians round the spire from its rest, as MeshTurned
   /// turns about Y, its focal length, and where its axis meets the screen. Its brightness is the caller's. A drag turns the
   /// station and not the camera, so the base screen passes 0 and its stars, like Hollin, the limb and the light, stay put;
@@ -137,6 +163,7 @@ private:
   NeuronClient::ClipTransform m_clip = {}; // the frame's
   NeuronClient::Rect m_bounds;
   std::array<double, 3> m_eye = {0.0, 0.0, 1.0};
+  double m_distance = 1.0; // from the eye to the station's middle, along the view
   std::array<float, 3> m_right = {1.0f, 0.0f, 0.0f};
   std::array<float, 3> m_up = {0.0f, 1.0f, 0.0f};
   std::array<float, 3> m_toward = {0.0f, 0.0f, 1.0f};
