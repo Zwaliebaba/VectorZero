@@ -71,7 +71,7 @@ Three things set the time.
 
 **clang-tidy is two jobs.**
 
-- `Build/RunClangTidy.py --part K/N` lints every N-th file, sorted by path, of the files it would otherwise lint, after `--changed-since` has chosen them.
+- `Build/RunClangTidy.py --part K/N` lints every N-th file, sorted by path, of the files it would otherwise lint, after `--changed-since` has chosen them. As amended by ADR-074, the parts are packed by the files' committed weights instead.
 - The first job also runs the build-shape check, its boundary test and the G0 report's test.
 - Both jobs restore the packages and compile the shader headers.
 - ADR-039's configuration guard (#67) still checks `.clang-tidy` on the first file of the whole tree, before any filtering. A half left with no file to lint still refuses a configuration that would not load.

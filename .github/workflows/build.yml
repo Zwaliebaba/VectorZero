@@ -103,9 +103,12 @@ on:
         options: [both, x64, ARM64]
         default: both
 
+# A pull request's newer push cancels its older run. Nothing else is cancelled (ADR-074): every push to main is
+# verified by its own run, keyed by its commit, and a manual run on main does not cancel main's push run, as a Release
+# dispatched for a device once did.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -240,7 +243,19 @@ jobs:
       # Microsoft's NuGet packages (AGENTS.md R14; ADR-003), from each project's packages.config into
       # packages\ at the root. Its own step, and not /restore on the build, so that NuGet's notices
       # about projects with nothing to restore are not turned into errors by the build's /warnaserror.
+      # The folder is cached by the packages.config files that name it (ADR-074): a hit skips the restore.
+      - name: Restore the NuGet packages from the cache
+        id: nuget
+        uses: actions/cache@v4
+        with:
+          # Not the C++/WinRT projection the lint generates into the package's folder from the runner's SDK.
+          path: |
+            packages
+            !packages/*/Projection
+          key: nuget-${{ hashFiles('**/packages.config') }}
+
       - name: Restore the NuGet packages
+        if: steps.nuget.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           msbuild "${{ steps.solution.outputs.path }}" /t:Restore /p:RestorePackagesConfig=true `
@@ -446,7 +461,8 @@ jobs:
   # naming and the checks enabled in .clang-tidy do not depend on the target. One pass is the gate.
   #
   # IN TWO HALVES (ADR-053). Two jobs, each linting half of the files RunClangTidy.py would lint,
-  # dealt by path, so a whole-tree lint is not one job's four cores. The build-shape checks, which
+  # packed by the seconds each file took (Build/ClangTidyWeights.json, ADR-074), so a whole-tree lint
+  # is not one job's four cores and neither half waits on the other. The build-shape checks, which
   # are seconds and read no build output, run in the first half only.
   clang-tidy:
     name: ${{ matrix.name }}
@@ -491,10 +507,11 @@ jobs:
       CLANG_TIDY_VERSION: 22.1.8
 
     steps:
-      # The whole history, so that a pull request's clang-tidy can diff against its base.
+      # Two commits deep (ADR-074): a pull request's checkout is its merge commit, whose first parent is the base, so
+      # the diff against the base needs nothing older. Main and a manual run lint the whole tree and diff nothing.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
 
       - uses: actions/setup-python@v5
         with:
@@ -569,8 +586,20 @@ jobs:
         shell: pwsh
         run: python Tools\G0Report\TestReport.py
 
-      # The packages' include directories are on clang-tidy's command lines (RunClangTidy.py).
+      # The packages' include directories are on clang-tidy's command lines (RunClangTidy.py). Cached as the
+      # Windows job caches them (ADR-074).
+      - name: Restore the NuGet packages from the cache
+        id: nuget
+        uses: actions/cache@v4
+        with:
+          # Not the C++/WinRT projection the lint generates into the package's folder from the runner's SDK.
+          path: |
+            packages
+            !packages/*/Projection
+          key: nuget-${{ hashFiles('**/packages.config') }}
+
       - name: Restore the NuGet packages
+        if: steps.nuget.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           msbuild "${{ steps.solution.outputs.path }}" /t:Restore /p:RestorePackagesConfig=true `
@@ -579,7 +608,16 @@ jobs:
       # Through the solution (AGENTS.md §3), and only the FxCompile target: it compiles the shaders
       # into the headers Renderer.cpp includes, and is a no-op in every project with no shader.
       # Not /t:Engine\NeuronClient, which would compile NeuronCore and NeuronClient as well.
+      # The headers are cached by the shaders and the project that compiles them (ADR-074): a hit skips the compile.
+      - name: Restore the shader headers from the cache
+        id: shaders
+        uses: actions/cache@v4
+        with:
+          path: NeuronClient/CompiledShader
+          key: shader-headers-${{ hashFiles('NeuronClient/Shader/**', 'NeuronClient/NeuronClient.vcxproj') }}
+
       - name: Compile the shader headers
+        if: steps.shaders.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $shaderOutput = & msbuild "${{ steps.solution.outputs.path }}" /t:FxCompile `
@@ -606,7 +644,7 @@ jobs:
         run: |
           $scope = @('--part', '${{ matrix.part }}')
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { $scope += @('--changed-since', $env:BASE) }
-          $tidyOutput = & python Build\RunClangTidy.py @scope 2>&1
+          $tidyOutput = & python Build\RunClangTidy.py @scope --weights-out TidySeconds\part-${{ strategy.job-index }}.json 2>&1
           $tidyExitCode = $LASTEXITCODE
           $tidyOutput | ForEach-Object { Write-Output $_ }
           if ($tidyExitCode -ne 0) {
@@ -616,6 +654,15 @@ jobs:
             }
             exit $tidyExitCode
           }
+
+      # What each file took, to refresh Build/ClangTidyWeights.json from a whole-tree run (ADR-074).
+      - name: Upload the seconds per file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clang-tidy-seconds-${{ strategy.job-index }}
+          path: TidySeconds
+          if-no-files-found: ignore
 
   format:
     name: clang-format
