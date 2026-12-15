@@ -255,11 +255,18 @@ bool Client::Redraw()
   WorkbenchResult result;
   if (m_options.station)
   {
-    // The station's spike in place of the game (ADR-072). It asks for its next frame only while something moves.
+    // The station's spike in place of the game (ADR-072). It asks for every frame while something moves, fifteen a
+    // second while only the Shield's glow drifts (D306), and none at rest.
     m_mapUse.Frame(MomentNow().wallMilliseconds, false, false);
-    if (m_stationSpike.Show(m_ui, m_ui.Bounds(), m_stationTable, m_stats, m_renderer.MeshesMultisampled(), WallClock::MonotonicNow()))
+    const StationPace pace =
+      m_stationSpike.Show(m_ui, m_ui.Bounds(), m_stationTable, m_stats, m_renderer.MeshesMultisampled(), WallClock::MonotonicNow());
+    if (pace == StationPace::Display)
     {
       m_window.RequestRedraw();
+    }
+    else
+    {
+      result.redrawAfterSeconds = SecondsToNextFrame(pace);
     }
   }
   else if (m_visits.Asking().has_value())

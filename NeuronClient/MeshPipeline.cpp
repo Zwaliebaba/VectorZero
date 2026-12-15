@@ -2,6 +2,8 @@
 
 #include "MeshPipeline.h"
 
+#include "CompiledShader/MeshGlowPS.h"
+#include "CompiledShader/MeshGlowVS.h"
 #include "CompiledShader/MeshPS.h"
 #include "CompiledShader/MeshResolvePS.h"
 #include "CompiledShader/MeshResolveVS.h"
@@ -195,15 +197,26 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   commandList->IASetVertexBuffers(0, 1, &m_vertexView);
   commandList->IASetIndexBuffer(&m_indexView);
-  for (const MeshInstance& instance : _instances)
+  // The solids first, then the glow over them: it is tested against their depth and is light added, so it is drawn
+  // once every solid has written its depth.
+  bool glowing = false;
+  for (const bool glow : {false, true})
   {
-    if (instance.part >= m_parts.size())
+    for (const MeshInstance& instance : _instances)
     {
-      continue;
+      if (instance.part >= m_parts.size() || m_parts[instance.part].glow != glow)
+      {
+        continue;
+      }
+      if (glow && !glowing)
+      {
+        commandList->SetPipelineState(m_glowPipeline.Get());
+        glowing = true;
+      }
+      const ModelPart& part = m_parts[instance.part];
+      commandList->SetGraphicsRoot32BitConstants(ROOT_INSTANCE, INSTANCE_CONSTANT_COUNT, &instance, 0);
+      commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, part.baseVertex, 0);
     }
-    const ModelPart& part = m_parts[instance.part];
-    commandList->SetGraphicsRoot32BitConstants(ROOT_INSTANCE, INSTANCE_CONSTANT_COUNT, &instance, 0);
-    commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, part.baseVertex, 0);
   }
 
   commandList->OMSetRenderTargets(1, &_frame.renderTarget, FALSE, nullptr);
@@ -307,6 +320,23 @@ bool MeshPipeline::CreatePipelines() noexcept
     .ForcedSampleCount = 0,
     .ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF,
   };
+  // Light added over what is drawn, and the alpha left as it is: in the target of four samples, which the resolve
+  // lays over the frame by its alpha, the glow is then added to the frame wherever no solid covers it.
+  const D3D12_RENDER_TARGET_BLEND_DESC added = {
+    .BlendEnable = TRUE,
+    .LogicOpEnable = FALSE,
+    .SrcBlend = D3D12_BLEND_ONE,
+    .DestBlend = D3D12_BLEND_ONE,
+    .BlendOp = D3D12_BLEND_OP_ADD,
+    .SrcBlendAlpha = D3D12_BLEND_ZERO,
+    .DestBlendAlpha = D3D12_BLEND_ONE,
+    .BlendOpAlpha = D3D12_BLEND_OP_ADD,
+    .LogicOp = D3D12_LOGIC_OP_NOOP,
+    .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL,
+  };
+  // A thin shell is seen from either side, and the far wall's light reaches the eye where no solid hides it.
+  D3D12_RASTERIZER_DESC bothSides = solid;
+  bothSides.CullMode = D3D12_CULL_MODE_NONE;
   D3D12_RASTERIZER_DESC flat = solid;
   flat.CullMode = D3D12_CULL_MODE_NONE;
   flat.MultisampleEnable = FALSE;
@@ -326,6 +356,9 @@ bool MeshPipeline::CreatePipelines() noexcept
     .FrontFace = keep,
     .BackFace = keep,
   };
+  // Behind a solid the glow is hidden, and it writes no depth: it is never a surface.
+  D3D12_DEPTH_STENCIL_DESC seenOnly = nearest;
+  seenOnly.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
   D3D12_DEPTH_STENCIL_DESC noDepth = nearest;
   noDepth.DepthEnable = FALSE;
   noDepth.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
@@ -362,6 +395,17 @@ bool MeshPipeline::CreatePipelines() noexcept
   {
     return false;
   }
+  D3D12_GRAPHICS_PIPELINE_STATE_DESC glow = desc;
+  glow.VS = {g_MeshGlowVS, sizeof(g_MeshGlowVS)};
+  glow.PS = {g_MeshGlowPS, sizeof(g_MeshGlowPS)};
+  glow.BlendState.RenderTarget[0] = added;
+  glow.RasterizerState = bothSides;
+  glow.DepthStencilState = seenOnly;
+  if (FAILED(m_device->CreateGraphicsPipelineState(&glow, IID_PPV_ARGS(&m_glowPipeline))))
+  {
+    return false;
+  }
+
   if (!m_multisample)
   {
     return true;

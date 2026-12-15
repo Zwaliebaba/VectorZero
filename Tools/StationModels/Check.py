@@ -3,9 +3,9 @@
 usage: python3 Tools/StationModels/Check.py
 
 It reads NeuronClient/Model/StationParts.bin and NeuronClient/StationParts.h and nothing else, and fails on a
-table that is not sound: counts, bounds, unit normals, indices in range, winding, and the budget. It does not
-build the parts, so it does not need Blender: only Python 3.11 or later. Whether the committed table is what
-the scripts bake is Bake.py --check's question, and that one needs Blender.
+table that is not sound: counts, bounds, unit normals, indices in range, winding, a part half glow, and the
+budget. It does not build the parts, so it does not need Blender: only Python 3.11 or later. Whether the
+committed table is what the scripts bake is Bake.py --check's question, and that one needs Blender.
 """
 
 import math
@@ -25,7 +25,9 @@ HEADER = struct.Struct('<4sIII')
 PART = struct.Struct('<IIIi3f3fII')
 VERTEX = struct.Struct('<3f3fI')
 INDEX = struct.Struct('<I')
-MATERIAL_COUNT = 6
+MATERIAL_COUNT = 7
+# The glow is light, never a solid (C-21): a part is all glow or has none, so the game draws it by its own pipeline.
+GLOW = 6
 
 BUDGET_VERTICES = 100_000
 BUDGET_BYTES = 3_000_000
@@ -85,6 +87,8 @@ def Check(_table):
       continue
     if sorted(set(own)) != list(range(used)):
       wrong.append(f'{name}: a vertex no triangle uses')
+    if len({vertices[baseVertex + index][6] == GLOW for index in range(used)}) > 1:
+      wrong.append(f'{name}: some of its faces are glow and some are not')
     positions = [vertices[baseVertex + index][:3] for index in range(used)]
     for axis in range(3):
       if min(point[axis] for point in positions) != low[axis] or max(point[axis] for point in positions) != high[axis]:

@@ -62,9 +62,12 @@ constexpr std::array<float, 3> LAB_BOOM_METERS = {6.5f, 12.0f, 17.5f};
 constexpr float LAB_METERS = 24.0f;
 constexpr std::size_t ARRAY_MASTS = 4;
 constexpr float ARRAY_MAST_METERS = 24.0f;
-constexpr std::size_t SHIELD_HOOPS = 5;
 constexpr float SHIELD_MADE_FOR_METERS = 600.0f;
-constexpr float SHIELD_HOOP_APART_METERS = 100.0f;
+// The glow's capsule is 280 m across (Tools/StationModels/Shield.py). The bench strikes it on the side toward the
+// camera, in turn at each of these places: round the axis from +X toward +Z, and up the station's height.
+constexpr float SHIELD_FIELD_RADIUS_METERS = 140.0f;
+constexpr std::array<double, 3> STRIKE_AROUND_DEGREES = {55.0, 100.0, 130.0};
+constexpr std::array<float, 3> STRIKE_HEIGHT_SHARES = {0.55f, 0.30f, 0.75f};
 // A Dock arm's berth, in the arm's own space, and Command's lock, in the core's.
 constexpr std::array<float, 3> BERTH = {55.0f, 6.0f, 0.0f};
 constexpr std::array<float, 3> LOCK = {0.0f, 15.0f, 36.0f};
@@ -100,6 +103,8 @@ constexpr std::uint8_t TURN_DIGIT = 2;
 constexpr std::uint8_t STATION_DIGIT = 3;
 constexpr std::uint8_t MEASURE_DIGIT = 4;
 constexpr std::uint8_t SHIELD_DIGIT = 5;
+constexpr std::uint8_t STRIKE_DIGIT = 6;
+constexpr std::int64_t RATE_WINDOW_MILLISECONDS = 1'000;
 constexpr std::size_t MEASURES_SHOWN = 6;
 constexpr double READOUT_WIDTH_MILLIMETERS = 110.0;
 
@@ -117,6 +122,20 @@ constexpr double READOUT_WIDTH_MILLIMETERS = 110.0;
 [[nodiscard]] std::wstring Milliseconds(const std::optional<double>& _milliseconds)
 {
   return _milliseconds.has_value() ? std::format(L"{:.3f}", *_milliseconds) : std::wstring(L"-");
+}
+
+[[nodiscard]] std::wstring PaceText(StationPace _pace)
+{
+  switch (_pace)
+  {
+  case StationPace::Display:
+    return L"every frame";
+  case StationPace::ShieldDrift:
+    return std::format(L"{:.0f} frames a second, the Shield's drift", SHIELD_DRIFT_FRAMES_PER_SECOND);
+  case StationPace::Rest:
+    break;
+  }
+  return L"at rest, no frames";
 }
 
 [[nodiscard]] std::wstring StateText(bool _lit, bool _turning, bool _stationShown, bool _shieldShown, bool _multisampled)
@@ -251,23 +270,23 @@ std::vector<MeshInstance> BuildStation(const ModelTable& _table, double _turnRad
 
   if (_shield)
   {
-    // Shield 5: the ribs, made for 600 m and stretched along the spire to this station, and five hoops spaced by
-    // the same stretch and not stretched themselves. The Shield has no lamp.
+    // The Shield's glow (C-21): its capsule, made for 600 m and stretched along the spire to this station. It has
+    // no lamp; the pipeline draws it as light added, after the solids.
     const float stretch = StationSpike::STATION_METERS / SHIELD_MADE_FOR_METERS;
-    add(StationPart::ShieldFrame, NeuronClient::MeshStretched(1.0f, stretch, 1.0f), 0.0f, false);
-    for (std::size_t hoop = 0; hoop < SHIELD_HOOPS; ++hoop)
-    {
-      const float from = static_cast<float>(hoop) - static_cast<float>(SHIELD_HOOPS - 1) * 0.5f;
-      const float height = (SHIELD_MADE_FOR_METERS * 0.5f + SHIELD_HOOP_APART_METERS * from) * stretch;
-      add(StationPart::ShieldHoop, at(height), height, false);
-    }
+    add(StationPart::ShieldField, NeuronClient::MeshStretched(1.0f, stretch, 1.0f), 0.0f, false);
   }
   return station;
 }
 
-bool StationSpike::Show(NeuronClient::Ui& _ui, const Rect& _area, const ModelTable& _table, const FrameStats& _last, bool _multisampled,
-                        std::int64_t _monotonicMilliseconds)
+StationPace StationSpike::Show(NeuronClient::Ui& _ui, const Rect& _area, const ModelTable& _table, const FrameStats& _last,
+                               bool _multisampled, std::int64_t _monotonicMilliseconds)
 {
+  m_nowMilliseconds = _monotonicMilliseconds;
+  if (!m_firstMilliseconds.has_value())
+  {
+    m_firstMilliseconds = _monotonicMilliseconds;
+  }
+  const std::size_t framesInASecond = CountFrame(_monotonicMilliseconds);
   // The time since the frame before counts only when that frame moved: a view that rested does not jump ahead.
   double seconds = 0.0;
   if (m_moving && m_lastMilliseconds.has_value())
@@ -281,6 +300,7 @@ bool StationSpike::Show(NeuronClient::Ui& _ui, const Rect& _area, const ModelTab
   Advance(seconds);
 
   DrawBody(_ui, _area);
+  m_shieldOnScreen = false;
   if (m_stationShown)
   {
     DrawStation(_ui, _area, _table);
@@ -290,13 +310,14 @@ bool StationSpike::Show(NeuronClient::Ui& _ui, const Rect& _area, const ModelTab
     m_instances.clear();
     m_triangles = 0;
   }
-  DrawReadout(_ui, _area, _last, _multisampled);
+  DrawReadout(_ui, _area, _last, _multisampled, framesInASecond);
   DrawButtons(_ui, _area);
 
-  // What moves asks for the next frame. What has stopped is drawn a few frames more, until the figures on screen
-  // are this picture's own, and then no more.
+  // What moves asks for every frame. What has stopped is drawn a few frames more, until the figures on screen are
+  // this picture's own. Then, while the Shield's glow is seen, its drift asks for fifteen frames a second (D306), and
+  // otherwise nothing is drawn until something changes.
   const float lampTarget = m_lit ? 1.0f : 0.0f;
-  m_moving = m_turning || m_lampShare != lampTarget || Measuring();
+  m_moving = m_turning || m_lampShare != lampTarget || Measuring() || Struck();
   if (m_moving || m_changed)
   {
     m_settleLeft = SETTLE_FRAMES;
@@ -306,14 +327,23 @@ bool StationSpike::Show(NeuronClient::Ui& _ui, const Rect& _area, const ModelTab
     --m_settleLeft;
   }
   m_changed = false;
-  return m_moving || m_settleLeft > 0;
+  m_pace = PaceOf(m_moving || m_settleLeft > 0, m_stationShown && m_shieldShown, m_shieldOnScreen);
+  return m_pace;
+}
+
+std::size_t StationSpike::CountFrame(std::int64_t _monotonicMilliseconds)
+{
+  std::erase_if(m_frameMilliseconds, [&](std::int64_t _shown) { return _shown <= _monotonicMilliseconds - RATE_WINDOW_MILLISECONDS; });
+  m_frameMilliseconds.push_back(_monotonicMilliseconds);
+  return m_frameMilliseconds.size();
 }
 
 void StationSpike::ReadInput(NeuronClient::Ui& _ui, const Rect& _area)
 {
   if (const std::optional<std::uint8_t> digit = _ui.NumberPressed(); digit.has_value())
   {
-    Act(*digit == LIT_DIGIT, *digit == TURN_DIGIT, *digit == STATION_DIGIT, *digit == MEASURE_DIGIT, *digit == SHIELD_DIGIT);
+    Act(*digit == LIT_DIGIT, *digit == TURN_DIGIT, *digit == STATION_DIGIT, *digit == MEASURE_DIGIT, *digit == SHIELD_DIGIT,
+        *digit == STRIKE_DIGIT);
   }
   for (const NeuronClient::InputEvent& event : _ui.Input())
   {
@@ -336,28 +366,31 @@ void StationSpike::ReadInput(NeuronClient::Ui& _ui, const Rect& _area)
 
 void StationSpike::DrawButtons(NeuronClient::Ui& _ui, const Rect& _area)
 {
-  // The five keys again as buttons along the foot of the view, for a device with no keys. They are drawn last, over
+  // The six keys again as buttons along the foot of the view, for a device with no keys. They are drawn last, over
   // the body and the station; what one changes is seen in the next frame.
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
-  const std::array<std::wstring_view, 5> labels = {m_lit ? L"1 Dark" : L"1 Lit", m_turning ? L"2 Stop" : L"2 Turn",
-                                                   m_stationShown ? L"3 Hide" : L"3 Show", L"4 Measure",
-                                                   m_shieldShown ? L"5 No Shield" : L"5 Shield"};
-  const std::array<NeuronClient::WidgetId, 5> ids = {NeuronClient::MakeId("spike-lit"), NeuronClient::MakeId("spike-turn"),
+  const std::array<std::wstring_view, 6> labels = {m_lit ? L"1 Dark" : L"1 Lit",
+                                                   m_turning ? L"2 Stop" : L"2 Turn",
+                                                   m_stationShown ? L"3 Hide" : L"3 Show",
+                                                   L"4 Measure",
+                                                   m_shieldShown ? L"5 No Shield" : L"5 Shield",
+                                                   L"6 Strike"};
+  const std::array<NeuronClient::WidgetId, 6> ids = {NeuronClient::MakeId("spike-lit"),     NeuronClient::MakeId("spike-turn"),
                                                      NeuronClient::MakeId("spike-station"), NeuronClient::MakeId("spike-measure"),
-                                                     NeuronClient::MakeId("spike-shield")};
+                                                     NeuronClient::MakeId("spike-shield"),  NeuronClient::MakeId("spike-strike")};
   const float width = (_area.Width() - spacing * static_cast<float>(labels.size() + 1)) / static_cast<float>(labels.size());
-  std::array<bool, 5> pressed = {};
+  std::array<bool, 6> pressed = {};
   for (std::size_t index = 0; index < labels.size(); ++index)
   {
     const float left = _area.left + spacing + static_cast<float>(index) * (width + spacing);
     const float top = _area.bottom - spacing - target;
     pressed[index] = _ui.Button(ids[index], {left, top, left + width, top + target}, labels[index]);
   }
-  Act(pressed[0], pressed[1], pressed[2], pressed[3], pressed[4]);
+  Act(pressed[0], pressed[1], pressed[2], pressed[3], pressed[4], pressed[5]);
 }
 
-void StationSpike::Act(bool _lit, bool _turn, bool _station, bool _measure, bool _shield) noexcept
+void StationSpike::Act(bool _lit, bool _turn, bool _station, bool _measure, bool _shield, bool _strike) noexcept
 {
   if (_lit)
   {
@@ -379,7 +412,13 @@ void StationSpike::Act(bool _lit, bool _turn, bool _station, bool _measure, bool
   {
     BeginMeasure();
   }
-  m_changed = m_changed || _lit || _turn || _station || _measure || _shield;
+  // A strike lands on the Shield the bench draws; with none drawn there is nothing to strike.
+  if (_strike && m_stationShown && m_shieldShown)
+  {
+    m_strikeMilliseconds = m_nowMilliseconds;
+    m_strikeAsked = true;
+  }
+  m_changed = m_changed || _lit || _turn || _station || _measure || _shield || _strike;
 }
 
 void StationSpike::Advance(double _seconds)
@@ -393,6 +432,21 @@ void StationSpike::Advance(double _seconds)
   // The station is brought up, or let go dark, over the time a changed figure stays lit (DesignTokens.h).
   const float step = static_cast<float>(_seconds / NeuronClient::MOTION_CHANGE_FLASH_SECONDS);
   m_lampShare = m_lit ? std::min(1.0f, m_lampShare + step) : std::max(0.0f, m_lampShare - step);
+
+  // A strike asked for lands at the next of the bench's places, on the camera's side of the capsule.
+  if (std::exchange(m_strikeAsked, false))
+  {
+    const std::size_t place = m_strikes++ % STRIKE_AROUND_DEGREES.size();
+    const double around = STRIKE_AROUND_DEGREES[place] * PI / 180.0;
+    m_strike =
+      ShieldStrike{{SHIELD_FIELD_RADIUS_METERS * static_cast<float>(std::cos(around)), STATION_METERS * STRIKE_HEIGHT_SHARES[place],
+                    SHIELD_FIELD_RADIUS_METERS * static_cast<float>(std::sin(around))},
+                   0.0};
+  }
+  if (m_strike.has_value() && m_strikeMilliseconds.has_value())
+  {
+    m_strike->seconds = static_cast<double>(m_nowMilliseconds - *m_strikeMilliseconds) / 1000.0;
+  }
 }
 
 void StationSpike::BeginMeasure() noexcept
@@ -542,10 +596,24 @@ void StationSpike::DrawStation(NeuronClient::Ui& _ui, const Rect& _area, const M
                      Shade(theme.needs, 1.0f),      // lamp: amber
                      Shade(theme.standing, 0.80f),  // truss: bare steel
                      Shade(theme.accent, 0.85f)};   // accent: steel blue
+  // The Shield's glow: its field's middle on the axis at the capsule's, its plasma drifting since the bench opened.
+  const float fieldMiddle = STATION_METERS * 0.5f; // the capsule's middle: 300 m of the 600 it is made for, stretched
+  const double drifted = static_cast<double>(m_nowMilliseconds - m_firstMilliseconds.value_or(m_nowMilliseconds)) / 1000.0;
+  SetShieldGlow(scene, eye, {0.0f, fieldMiddle, 0.0f}, SHIELD_TOP_LEVEL, drifted, m_strike);
+  if (m_shieldShown)
+  {
+    const auto seen = [&](const MeshInstance& _instance)
+    {
+      const ModelPart& part = _table.parts[_instance.part];
+      return part.partId == static_cast<std::uint32_t>(StationPart::ShieldField) && PartInView(scene.clip, _instance.world, part);
+    };
+    m_shieldOnScreen = std::ranges::any_of(m_instances, seen);
+  }
   _ui.Draw().DrawMeshes(scene, m_instances);
 }
 
-void StationSpike::DrawReadout(NeuronClient::Ui& _ui, const Rect& _area, const FrameStats& _last, bool _multisampled)
+void StationSpike::DrawReadout(NeuronClient::Ui& _ui, const Rect& _area, const FrameStats& _last, bool _multisampled,
+                               std::size_t _framesInASecond)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
@@ -557,8 +625,11 @@ void StationSpike::DrawReadout(NeuronClient::Ui& _ui, const Rect& _area, const F
     std::format(L"CPU frame {:.3f} ms · GPU frame {} ms", _last.cpuMilliseconds, Milliseconds(_last.gpuMilliseconds)),
     std::format(L"GPU station pass {} ms · {} parts · {} triangles", Milliseconds(_last.meshGpuMilliseconds), m_instances.size(),
                 m_triangles),
-    L"Keys: 1 lit or dark, 2 turn, 3 station, 4 measure, 5 Shield, Q and E step. A drag turns.",
+    // D306: the pace the view asked for after the frame before, and how many frames the last second had.
+    std::format(L"Redraw: {} · {} frames in the last second", PaceText(m_pace), _framesInASecond),
+    L"Keys: 1 lit or dark, 2 turn, 3 station, 4 measure, 5 Shield, 6 strike it, Q and E step. A drag turns.",
   };
+
   if (Measuring())
   {
     lines.push_back(std::format(L"Measuring: {} of {} frames", MEASURE_FRAMES - m_measureLeft, MEASURE_FRAMES));

@@ -27,8 +27,8 @@ enum class StationPart : std::uint32_t
   ArrayTip = 14,    // the mast's head, with its fine antennae
   Collar = 15,      // the empty place of a free site
   BuildFrame = 16,  // the scaffold round a section in build, stretched along the spire to fit
-  ShieldFrame = 17, // the Shield's ribs, made for a station 600 m tall
-  ShieldHoop = 18,  // one hoop of emitters, with no lamp: one a level
+  ShieldField = 17, // the Shield's glow, a capsule all of glow, made for a station 600 m tall
+  ShieldHoop = 18,  // one hoop of emitters, with no lamp: kept at its number, no longer placed
   SeatShip = 19,    // the seat's own ship, 30 m
   SurveyShip = 20,  // the survey ship, 45 m
   GuardShip = 21,   // the guard ship, 60 m

@@ -25,7 +25,7 @@ template <typename T> [[nodiscard]] T ValueAt(std::span<const std::byte> _bytes,
   return value;
 }
 
-[[nodiscard]] ModelFault Check(const ModelTable& _table) noexcept
+[[nodiscard]] ModelFault Check(ModelTable& _table) noexcept
 {
   const std::int64_t vertexCount = static_cast<std::int64_t>(_table.vertices.size());
   for (const ModelPart& part : _table.parts)
@@ -49,7 +49,29 @@ template <typename T> [[nodiscard]] T ValueAt(std::span<const std::byte> _bytes,
   }
   const bool materialsKnown =
     std::ranges::all_of(_table.vertices, [](const ModelVertex& _vertex) { return _vertex.material < MODEL_MATERIAL_COUNT; });
-  return materialsKnown ? ModelFault::None : ModelFault::BadMaterial;
+  if (!materialsKnown)
+  {
+    return ModelFault::BadMaterial;
+  }
+  // A part is drawn by one pipeline or the other, the solids' or the glow's, so it is all glow or has none.
+  for (ModelPart& part : _table.parts)
+  {
+    const auto glowAt = [&](std::uint32_t _index)
+    {
+      const std::int64_t vertex = static_cast<std::int64_t>(_table.indices[_index]) + part.baseVertex;
+      return _table.vertices[static_cast<std::size_t>(vertex)].material == MODEL_MATERIAL_GLOW;
+    };
+
+    part.glow = part.indexCount > 0 && glowAt(part.firstIndex);
+    for (std::uint32_t index = part.firstIndex; index < part.firstIndex + part.indexCount; ++index)
+    {
+      if (glowAt(index) != part.glow)
+      {
+        return ModelFault::MixedGlow;
+      }
+    }
+  }
+  return ModelFault::None;
 }
 
 } // namespace

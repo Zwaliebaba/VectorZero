@@ -17,7 +17,7 @@ from Frames import BUILD_FRAME_HEIGHT, COLLAR_HEIGHT
 from Habitat import HABITAT_RING_HEIGHT
 from Keel import KEEL_HEIGHT
 from Lab import LAB_BOOM_HEIGHTS, LAB_BOOM_YAWS, LAB_CORE_HEIGHT
-from Shield import SHIELD_HOOP_SPACING, SHIELD_STATION_HEIGHT
+from Shield import SHIELD_STATION_HEIGHT
 from Shipyard import SHIPYARD_BAY_HEIGHT, SHIPYARD_END_HEIGHT
 
 Placement = namedtuple('Placement', 'part height yawDegrees stretch')
@@ -93,11 +93,8 @@ def Station(_levels, _building=(), _shield=0):
       parts.append(Put('BuildFrame', height, 0.0, tall / BUILD_FRAME_HEIGHT))
     height += tall
   if _shield:
-    stretch = height / SHIELD_STATION_HEIGHT
-    parts.append(Put('ShieldFrame', 0.0, 0.0, stretch))
-    for hoop in range(_shield):
-      at = 0.5 * SHIELD_STATION_HEIGHT + SHIELD_HOOP_SPACING * (hoop - 0.5 * (_shield - 1))
-      parts.append(Put('ShieldHoop', at * stretch))
+    # The field's glow, stretched to the station; its level is how bright the game draws it (C-21).
+    parts.append(Put('ShieldField', 0.0, 0.0, height / SHIELD_STATION_HEIGHT))
   return parts, height
 
 
