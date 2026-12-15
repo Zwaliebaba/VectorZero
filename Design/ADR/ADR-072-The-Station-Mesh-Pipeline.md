@@ -237,10 +237,11 @@ Also not yet measured, and the owner's to judge on the device:
 **Verified, and how:**
 - **On Linux, with g++ 13:** the portable build (`Tools/ScreenPreview/Build.py`) compiles and links, and the `NeuronClient` and `GameApp` suites were run against its objects under a stand-in for `CppUnitTest.h`.
 - **The reader accepts C-15's committed table as it is,** and the station was drawn from it on Linux by a throwaway software rasterizer, from the bench's own scene and instances, with the pipeline's rule for a front face, its depth test and its normals: the parts stand where the README puts them, the Shield's ribs reach the station's head, and no face is missing or inside out.
-- **A manual run of CI on the branch, Debug, x64 and ARM64,** built the executable with the pipeline, the four shaders and the resource, and ran the client's suites and the application smoke test, which launches the default game. That is a compile and a default launch. It is not a run of the bench: CI never passes `--station`, so no mesh pass has been drawn by Direct3D.
+- **A manual run of CI on the branch, Debug, x64 and ARM64,** built the executable with the pipeline, the four shaders and the resource, and ran the client's suites and the application smoke test, which launches the default game. That was a compile and a default launch. Since D308 the default launch draws the station, and C-23's run (49495231624) drew the mesh pass under WARP in the smoke test, its time on `--frame-log`'s line.
+- **On the owner's x64 PC (RTX 4070), on 15 December 2026,** the bench drew the station, lit and dark, with 4x and without; the figures are the history rows above. The Direct3D debug layer's one word, a buffer's initial state, was mended in #180.
 - `Build/CheckFormat.py`, `Build/CheckProjectFiles.py`, `Build/CheckDesign.py --strict` and `Tools/StationModels/Check.py` are clean.
 
 **Not verified:**
-- **No mesh pass has been drawn by a GPU, or by WARP.** `MeshPipeline.cpp`, the four shaders and the resource are compiled and linked, and nothing more. The first launch with `--station` is the owner's, and the Direct3D debug layer's first word on the pipeline comes then.
+- **The base screen's station has not been drawn on a GPU,** only by WARP in CI: the owner's run of a build after C-23 is the first.
 - **ARM64 has been compiled, Debug, and never run.** A pull request builds x64 only; a manual run of CI on the branch built Debug for ARM64 and linked it. The build that ships is Release, which needs the manual run of the workflow with Release chosen, before the owner's run on the tablet.
 - **Every figure of "The cost of a frame".**
