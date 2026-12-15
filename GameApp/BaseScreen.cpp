@@ -2,6 +2,7 @@
 
 #include "BaseScreen.h"
 
+#include "Arrival.h"
 #include "BaseArt.h"
 #include "DesignTokens.h"
 #include "OutpostCues.h"
@@ -35,6 +36,8 @@ using NeuronClient::Rect;
 using NeuronClient::TextStyle;
 
 constexpr double PANEL_PADDING_MILLIMETERS = NeuronClient::PANEL_PADDING_MILLIMETERS;
+/// The share of the spire over which a lamp comes on as the light passes it: the arrival's (C-19).
+constexpr float CLIMB_RAMP_SHARE = 0.15f;
 constexpr double QUEUE_WIDTH_MILLIMETERS = 80.0;
 constexpr double SHEET_WIDTH_MILLIMETERS = 105.0;
 constexpr float SHEET_SHARE_OF_MAIN = 0.58f;
@@ -91,6 +94,46 @@ constexpr CommonLogic::SimDuration SHIP_MOVE_GAP = CommonLogic::SimDuration::Min
 
 /// The body's radius in the area it is given, as the body was drawn before the station: what the body's area keeps clear
 /// of the stats (ADR-047), and where Hollin stands in the developer's view.
+/// The map's view of the body, in the station's own frame (C-20).
+[[nodiscard]] StationApproach ApproachFrom(const MapHandoff& _handoff, const StationFrame& _frame) noexcept
+{
+  StationApproach approach;
+  approach.right = _frame.Local(_handoff.right);
+  approach.up = _frame.Local(_handoff.up);
+  approach.toward = _frame.Local(_handoff.toward);
+  approach.focalPixels = _handoff.focalPixels;
+  approach.axis = _handoff.axis;
+  approach.body = _handoff.body;
+  approach.bodyRadiusPixels = _handoff.bodyRadiusPixels;
+  approach.share = _handoff.share;
+  return approach;
+}
+
+/// The camera's axes in the body's own frame, which the map lays its surface on: carried from the map's camera's axes,
+/// _handoff's, to _axes, a camera's in the map's world.
+[[nodiscard]] NeuronClient::ViewBasis BodyBasisFor(const MapHandoff& _handoff, const std::array<std::array<float, 3>, 3>& _axes) noexcept
+{
+  const NeuronClient::ViewBasis& map = _handoff.bodyBasis;
+  const auto carried = [&](const std::array<float, 3>& _world)
+  {
+    const auto dot = [&](const std::array<float, 3>& _axis) { return _axis[0] * _world[0] + _axis[1] * _world[1] + _axis[2] * _world[2]; };
+    const float across = dot(_handoff.right);
+    const float along = dot(_handoff.up);
+    const float out = dot(_handoff.toward);
+    std::array<float, 3> body = {};
+    for (std::size_t axis = 0; axis < 3; ++axis)
+    {
+      body[axis] = across * map.right[axis] + along * map.up[axis] + out * map.toward[axis];
+    }
+    return body;
+  };
+  NeuronClient::ViewBasis basis;
+  basis.right = carried(_axes[0]);
+  basis.up = carried(_axes[1]);
+  basis.toward = carried(_axes[2]);
+  return basis;
+}
+
 [[nodiscard]] float BodyRadius(const NeuronClient::Ui& _ui, const Rect& _area) noexcept
 {
   const float side = std::max(1.0f, std::min(_area.Width(), _area.Height()));
@@ -538,6 +581,19 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const NeuronClient::Theme& theme = _ui.Colors();
   m_layout = {};
   m_pulsing = false;
+  // While a settler founds here the station stands dark and nothing can be ordered (C-20): no sheet opens.
+  const bool founding = _base.foundingEnds.has_value();
+  if (founding)
+  {
+    m_sheet.Close();
+    m_answer.Close();
+    m_offer.Close();
+    m_request.Close();
+    m_plan.Close();
+    m_supply.Close();
+    m_send.Close();
+    m_selected.reset();
+  }
 
   // Landscape: two panes or more and wider than tall. Otherwise the phone's, or a portrait tablet's.
   const bool landscape = _ui.Class() != NeuronClient::SizeClass::OneColumn && _area.Width() >= _area.Height();
@@ -740,6 +796,11 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
     ShowStation(_ui, _area, bodyArea, clearRight, _base);
     result.redrawAfterMilliseconds = m_turn.NextFrameMilliseconds(m_clockMilliseconds);
+    if (m_climbing)
+    {
+      result.redrawAfterMilliseconds =
+        std::min(result.redrawAfterMilliseconds.value_or(STATION_FRAME_MILLISECONDS), STATION_FRAME_MILLISECONDS);
+    }
     // D306: while a built Shield's glow is in view the screen draws fifteen frames a second for its drift, and every
     // frame while a strike on it is seen; neither without a clock to drift or age by.
     if (m_clockMilliseconds.has_value())
@@ -759,7 +820,19 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       DrawStationSky(_ui, below, m_sky);
     }
   }
-  if (m_offersSystem)
+  // On a glide from the map the panels come in with the marks, over the last fifth of the approach, and going out they
+  // leave over its first (C-20): the frame's bar and the rail stand throughout.
+  const NeuronClient::DrawList::Mark panels = _ui.Draw().Here();
+  if (m_offersSystem && founding)
+  {
+    // Only the frame's bar and rail stand, and one plain line where the stats are.
+    m_layout.queue = {};
+    m_layout.ships.reset();
+    m_layout.title.reset();
+    _ui.Label(summaryArea, std::format(L"Founding · ends {}", ClockText(*_base.foundingEnds, _base.now, _base.startSinceMonday)),
+              _ui.Body(), theme.text);
+  }
+  else if (m_offersSystem)
   {
     if (landscape)
     {
@@ -784,6 +857,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     {
       ShowShips(_ui, *shipsArea, _base);
     }
+  }
+  if (m_handoff.has_value())
+  {
+    _ui.Draw().FadeSince(panels, std::clamp((m_handoff->share - 0.8f) / 0.2f, 0.0f, 1.0f));
   }
   if (const std::optional<RailJump> jump =
         sheetOverRail ? std::nullopt : m_rail.Show(_ui, railArea, _base, landscape ? RailForm::Column : RailForm::Strip);
@@ -1937,7 +2014,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
   const std::array<float, 3> bearing = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
-  const StationPlan plan = PlanStation(_base);
+  StationPlan plan = PlanStation(_base);
 
   // The callouts, from the top of the station down, and to one side and the other in turn (Design/3DPlan.md section
   // 3): each site's, at its section, its collar or its work on the surface, and the walls', at the keel. The works on
@@ -1961,9 +2038,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     {
       callouts.push_back({*plan.sections[section].site, section, std::nullopt});
     }
-    else
+    else if (!_base.foundingEnds.has_value())
     {
-      // The keel, which is no site's: the walls' callout stands there, the Shield round the station's foot.
+      // The keel, which is no site's: the walls' callout stands there, the Shield round the station's foot. A base still
+      // being founded has none (C-20).
       callouts.push_back({WALLS, section, std::nullopt});
     }
   }
@@ -2120,25 +2198,60 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // was before it had ships. When one comes or goes the frame eases to its new size over the glide's time. At the Dock
   // the shot frames the Dock's places, empty or not, so the view there stays put as ships come and go.
   const std::optional<StationReach> ships = EaseShipsReach(ShipsReach(waiting), plan);
+  // The camera looks down by what puts the horizon where Cradle's station at the start has it in this box, so every
+  // station, taller or shorter, over whichever body, keeps the same strip of the limb under it (C-20, ADR-047).
+  plan.pitchRadians = StationPitchOnLine(plan, spireBox, _ui.Bounds(), ships);
   const std::vector<ShipBerth> places = FramedBerths(plan, waiting);
   const StationCamera rest(plan, spireBox, _ui.Bounds(), ships);
-  const StationCamera camera(plan, spireBox, _ui.Bounds(), ships, {DockShot(plan, places, STATION_REST_RADIANS), DockShare(), region});
-  const bool atRest = DockShare() <= 0.0f;
-  // The star where it truly stands over the station: the map's bearing, and the orbit's height (D189, D193), fixed in
-  // the world, and seen from where the camera has gone.
-  const std::array<float, 3> light = StationStarSeen(rest, bearing);
+  m_restDistance = rest.Distance();
+  // On a glide from the map, the camera comes from the map's view of the body to its rest (C-20); otherwise it rests,
+  // or goes to the Dock.
+  const std::optional<StationApproach> approach = m_handoff.has_value() && m_stationFrame.has_value()
+                                                    ? std::optional<StationApproach>{ApproachFrom(*m_handoff, *m_stationFrame)}
+                                                    : std::nullopt;
+  const StationCamera camera = approach.has_value() ? StationCamera(plan, spireBox, _ui.Bounds(), ships, *approach)
+                                                    : StationCamera(plan, spireBox, _ui.Bounds(), ships,
+                                                                    {DockShot(plan, places, STATION_REST_RADIANS), DockShare(), region});
+  const bool atRest = DockShare() <= 0.0f && !approach.has_value();
+  // The marks come as the approach comes to rest.
+  const float arrived = approach.has_value() ? std::clamp((approach->share - 0.8f) / 0.2f, 0.0f, 1.0f) : 1.0f;
+  // The star where it truly stands over the station: where the station stands in the map's world (C-20), or the map's
+  // bearing, and the orbit's height (D189, D193), fixed in the world, and seen from where the camera has gone.
+  const auto starHere = [&]
+  {
+    const std::array<float, 3> local = m_stationFrame->Local(m_stationFrame->star);
+    return std::array<float, 4>{local[0], local[1], local[2], 0.0f};
+  };
+  const std::array<float, 3> light = m_stationFrame.has_value() ? rest.SeenToward(starHere()) : StationStarSeen(rest, bearing);
   m_layout.station = rest.Bounds();
   const float axisX = rest.ScreenAt({0.0f, 0.0f, 0.0f}).x;
   const Point bodyCenter = _area.Center();
   const float bodyRadius = BodyRadius(_ui, _area);
   m_sky = camera.Sky(0.0);
+  if (m_stationFrame.has_value())
+  {
+    // The map's sky, seen from where the station stands in its world (D307, C-20).
+    m_sky.basis.right = m_stationFrame->World(m_sky.basis.right);
+    m_sky.basis.up = m_stationFrame->World(m_sky.basis.up);
+    m_sky.basis.toward = m_stationFrame->World(m_sky.basis.toward);
+  }
+  if (approach.has_value())
+  {
+    // The map lays its sky about the frame's middle, and not its camera's axis; the approach comes from there.
+    const Point middle = _ui.Bounds().Center();
+    const float gone = 1.0f - approach->share;
+    m_sky.basis.axisOffsetPixels[0] -= gone * (approach->axis.x - middle.x);
+    m_sky.basis.axisOffsetPixels[1] -= gone * (approach->axis.y - middle.y);
+  }
   const std::array<float, 4> worldLight = rest.WorldToward(light);
   const std::array<float, 3> seenLight = camera.SeenToward(worldLight);
   Point hollinCenter = {bodyCenter.x + bodyRadius * 1.45f, bodyCenter.y - bodyRadius * 1.25f};
   if (!atRest)
   {
     const Rect frame = _ui.Bounds();
-    hollinCenter = SkyPixel(m_sky, {frame.Width(), frame.Height()}, rest.RayAt(hollinCenter)).value_or(hollinCenter);
+    const std::array<float, 3> ray = rest.RayAt(hollinCenter);
+    hollinCenter = SkyPixel(m_sky, {frame.Width(), frame.Height()}, m_stationFrame.has_value() ? m_stationFrame->World(ray) : ray)
+                     .value_or(hollinCenter);
     hollinCenter = {hollinCenter.x + frame.left, hollinCenter.y + frame.top};
   }
 
@@ -2146,9 +2259,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // limb is where the orbit's geometry puts it (D193): from 200 km above a moon of 1,700 km the horizon lies 26.5 degrees
   // below the level and the disc spans 127 degrees, so across the screen the limb is a gentle curve. The shader draws a
   // disc, so the disc is the circle through the horizon at the axis and at the area's farther edge.
-  const float horizonTop = camera.HorizonAt(axisX);
+  const float horizonTop = rest.HorizonAt(axisX);
   const float edge = std::max(axisX - _area.left, _area.right - axisX);
-  const float sag = std::max(0.5f, camera.HorizonAt(axisX + edge) - horizonTop);
+  const float sag = std::max(0.5f, rest.HorizonAt(axisX + edge) - horizonTop);
   const float limbRadius = std::min((edge * edge + sag * sag) / (2.0f * sag), LIMB_LARGEST_RADIUS_PIXELS);
   const Point limbCenter = {axisX, horizonTop + limbRadius};
   m_layout.body = {limbCenter.x - limbRadius, limbCenter.y - limbRadius, limbCenter.x + limbRadius, limbCenter.y + limbRadius};
@@ -2171,6 +2284,11 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
       sections.push_back({std::min(foot.x, head.x), std::min(foot.y, head.y), std::max(foot.x, head.x), std::max(foot.y, head.y)});
     }
     m_sky.brightness = SkyBrightness(LitShare(_sky, discs, sections, &ice));
+    if (approach.has_value())
+    {
+      // From the map's, which is never dimmed.
+      m_sky.brightness = 1.0f + (m_sky.brightness - 1.0f) * approach->share;
+    }
     DrawStationSky(_ui, _sky, m_sky);
   }
 
@@ -2184,12 +2302,39 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const SurfaceLook look = SurfaceFor(_base.place);
   if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
   {
-    _ui.Draw().FillGlow(limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f));
+    _ui.Draw().FillGlow(limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f * arrived));
   }
   // The ice below, each pixel lit from the ground's own normal (ADR-041): bright toward the star, through a sharp
   // terminator to the black of the night side where the view turns from it.
   _ui.Draw().FillSurfaceNear(_sky, ice.view, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, seenLight[0], seenLight[1],
                              seenLight[2]);
+  if (approach.has_value() && m_handoff.has_value() && m_stationFrame.has_value())
+  {
+    // From far off the body is the map's disc, as the map draws it, and it gives way to the ground below as the camera
+    // comes down to it (C-20).
+    const float distance = ice.view.distanceRadii;
+    const float distant = std::clamp((distance - 1.6f) / 2.4f, 0.0f, 1.0f);
+    if (distant > 0.0f && distance > 1.0f)
+    {
+      const std::array<double, 3> middle = camera.BodyCenter();
+      const Point at = camera.ScreenAt({static_cast<float>(middle[0]), static_cast<float>(middle[1]), static_cast<float>(middle[2])});
+      const float radius = camera.FocalPixels() * std::tan(std::asin(1.0f / distance));
+      const StationSky seen = camera.Sky(0.0);
+      const StationFrame& place = *m_stationFrame;
+      const NeuronClient::ViewBasis basis =
+        BodyBasisFor(*m_handoff, {place.World(seen.basis.right), place.World(seen.basis.up), place.World(seen.basis.toward)});
+      const std::array<float, 4>& halo = m_handoff->halo;
+      if (halo[3] > 0.0f)
+      {
+        _ui.Draw().FillGlow(at, radius * m_handoff->haloScale, Color{halo[0], halo[1], halo[2], halo[3] * distant});
+      }
+      const std::array<float, 4>& tint = m_handoff->tint;
+      _ui.Draw().SetViewBasis(basis);
+      _ui.Draw().FillSurface(at, radius, look.palette, look.seed, Color{tint[0], tint[1], tint[2], tint[3] * distant}, seenLight[0],
+                             seenLight[1], seenLight[2]);
+      _ui.Draw().SetViewBasis({});
+    }
+  }
 
   // The station over it, from the baked table (ADR-072): lit by the same star, a little light given back from the body
   // below, and as much everywhere as the planets' night side keeps (ADR-041).
@@ -2204,6 +2349,44 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   scene.materials = StationMaterials(theme);
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
   std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);
+  // A base still being founded stands dark, lit by the star and the ice alone, with no lamp and no ambient; one founded
+  // less than a day ago has its light climb from Command both ways the first time it is drawn, as the arrival's does
+  // (C-19, C-20).
+  {
+    float lockHeight = 0.0f;
+    for (const StationSection& section : plan.sections)
+    {
+      if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
+      {
+        lockHeight = section.footMeters + section.heightMeters * 0.5f;
+      }
+    }
+    const float span = std::max(1.0f, std::max(lockHeight, plan.heightMeters - lockHeight));
+    const std::optional<std::int64_t> climbed = m_climbFrom.has_value() && m_clockMilliseconds.has_value()
+                                                  ? std::optional<std::int64_t>{*m_clockMilliseconds - *m_climbFrom}
+                                                  : std::nullopt;
+    const bool dark = _base.foundingEnds.has_value();
+    m_climbing = !dark && climbed.has_value() && *climbed < ARRIVAL_CLIMB_MILLISECONDS * 2;
+    if (dark || m_climbing)
+    {
+      const float reached = climbed.has_value()
+                              ? span * (1.0f + CLIMB_RAMP_SHARE) * static_cast<float>(std::max<std::int64_t>(0, *climbed)) /
+                                  static_cast<float>(ARRIVAL_CLIMB_MILLISECONDS)
+                              : 0.0f;
+      for (NeuronClient::MeshInstance& instance : instances)
+      {
+        // The part's foot is the fourth column of its second row: its height up the spire.
+        const float behind = reached - std::abs(instance.world[7] - lockHeight);
+        const float share = dark ? 0.0f : std::clamp(behind / (span * CLIMB_RAMP_SHARE), 0.0f, 1.0f);
+        instance.lamp *= share * share * (3.0f - 2.0f * share);
+      }
+      const float lit = dark ? 0.0f : std::clamp(reached / (span * (1.0f + CLIMB_RAMP_SHARE)), 0.0f, 1.0f);
+      for (std::size_t channel = 0; channel < 3; ++channel)
+      {
+        scene.ambient[channel] *= lit;
+      }
+    }
+  }
   ShowDockedShips(_ui, _base, plan, berths, camera, turnRadians, instances);
   ShowSiege(_base, spireBox, camera, instances);
   ShowShield(_base, plan, camera, turnRadians, scene, instances);
@@ -2219,7 +2402,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
       continue;
     }
     const float x = axisX + (callout.left ? -1.0f : 1.0f) * spireBox.Width() * SURFACE_WORK_SHARE;
-    works[*callout.work] = {x, camera.HorizonAt(x) + SURFACE_WORK_BELOW_PIXELS};
+    works[*callout.work] = {x, rest.HorizonAt(x) + SURFACE_WORK_BELOW_PIXELS};
   }
   const Color lamp = {1.0f, 0.88f, 0.66f, 1.0f};
   for (std::size_t index = 0; index < works.size(); ++index)
@@ -2228,6 +2411,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     // every size class, whatever the screen's density. Its lights are out while its output is lost or it goes up, and
     // at the recovery's share after a sack (C-17, D284).
     const Point work = works[index];
+    if (arrived < 1.0f)
+    {
+      break;
+    }
     if (!plan.works[index].lit)
     {
       _ui.Draw().FillCircle(work, SURFACE_WORK_LAMP_PIXELS, theme.mutedText.WithAlpha(0.35f));
@@ -2342,7 +2529,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // The hairlines, over the station: from each mark's edge to what it names, with a dot where it ends. They fade as the
   // camera goes to the Dock (C-18), where what they name is out of the view or far from its mark.
   const float hairline = std::max(1.0f, _ui.Pixels(STATION_HAIRLINE_MILLIMETERS));
-  const float seen = 1.0f - DockShare();
+  const float seen = std::min(1.0f - DockShare(), arrived);
   for (const Callout& callout : callouts)
   {
     if (seen <= 0.0f)
@@ -2443,7 +2630,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
                                   (hasLabel && _ui.Area(NeuronClient::MakeId("base-walls-label"), label))
                               : _ui.Area(NeuronClient::MakeId("base-site", callout.site), markRect) ||
                                   (hasLabel && _ui.Area(NeuronClient::MakeId("base-site-label", callout.site), label));
-    if (tapped)
+    if (tapped && !_base.foundingEnds.has_value())
     {
       m_selected = callout.site;
       m_sheet.Open(callout.site);

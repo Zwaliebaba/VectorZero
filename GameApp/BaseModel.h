@@ -377,6 +377,11 @@ struct BaseSnapshot
   // The ships the station shows beside its own (C-18): the seat's ship at Command's lock while the seat is docked here,
   // and when the trader's ship last docked here, as the seat heard it (D125).
   bool seatDocked = false;
+  // The body's radius, in metres, where the system models one (C-20): its station stands over it. Nothing for Cradle's.
+  std::optional<double> bodyRadiusMeters;
+  // While a settler founds here and no outpost stands yet (C-20): when the founding ends. The planet screen then shows
+  // the station dark, Command alone, and nothing to order.
+  std::optional<CommonLogic::SimTime> foundingEnds;
   std::optional<CommonLogic::SimTime> traderDocked;
 
   [[nodiscard]] std::int32_t SitesUsed() const noexcept;

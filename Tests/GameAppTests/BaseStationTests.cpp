@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -112,6 +113,57 @@ public:
     Assert::AreEqual(std::size_t{3}, collars(small));
     Assert::AreEqual(std::size_t{8}, collars(large));
     Assert::IsTrue(small.heightMeters < large.heightMeters);
+  }
+
+  TEST_METHOD(EachBaseStandsOverItsOwnBodyAndKeepsTheStartsStripOfItsLimb)
+  {
+    // C-20: every station is drawn 200 km above its own body, so its horizon lies as deep below the level as that body
+    // puts it; and the camera looks down by what keeps the horizon on the line Cradle's station at the start draws it
+    // on in the same box, so a shorter or taller spire over any body has the same strip of limb under it.
+    struct Body
+    {
+      double radiusKilometers;
+      double depressionDegrees;
+    };
+    for (const Body body : {Body{1'700.0, 26.5}, Body{2'500.0, 22.2}, Body{1'200.0, 31.0}})
+    {
+      BaseSnapshot base = BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}});
+      base.bodyRadiusMeters = body.radiusKilometers * 1'000.0;
+      const StationPlan plan = GameApp::PlanStation(base);
+      Assert::AreEqual(body.radiusKilometers * 1'000.0, plan.bodyRadiusMeters);
+      Assert::AreEqual(body.depressionDegrees, GameApp::HorizonDepressionRadians(plan) * 180.0 / std::numbers::pi, 0.05);
+    }
+
+    const NeuronClient::Rect box = {700.0f, 200.0f, 1700.0f, 1450.0f};
+    const NeuronClient::Rect frame = {0.0f, 0.0f, 2560.0f, 1706.0f};
+    const float axis = (box.left + box.right) * 0.5f;
+    const StationPlan start = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1},
+                                                           {ModuleKind::Mine, 1},
+                                                           {ModuleKind::IceWorks, 1},
+                                                           {std::nullopt, 0},
+                                                           {std::nullopt, 0},
+                                                           {std::nullopt, 0}}));
+    const float line = GameApp::StationCamera(start, box, frame).HorizonAt(axis);
+    Assert::AreEqual(GameApp::StationPitchRadians(), GameApp::StationPitchOnLine(start, box, frame), L"Cradle's start is as it was");
+
+    std::vector<GameApp::BaseSite> grown = {{ModuleKind::Command, 4}, {ModuleKind::Mine, 1}, {ModuleKind::IceWorks, 1}};
+    grown.resize(9);
+    const std::vector<GameApp::BaseSite> outpost = {
+      {ModuleKind::Command, 1}, {ModuleKind::Mine, 1}, {ModuleKind::IceWorks, 1}, {std::nullopt, 0}};
+    struct Case
+    {
+      std::vector<GameApp::BaseSite> sites;
+      double radiusKilometers;
+    };
+    for (const Case& example : {Case{grown, 1'700.0}, Case{outpost, 2'500.0}, Case{outpost, 1'200.0}})
+    {
+      BaseSnapshot base = BaseOf(example.sites);
+      base.bodyRadiusMeters = example.radiusKilometers * 1'000.0;
+      StationPlan plan = GameApp::PlanStation(base);
+      Assert::IsTrue(std::abs(GameApp::StationCamera(plan, box, frame).HorizonAt(axis) - line) > 1.0f, L"Off the line at the plain pitch");
+      plan.pitchRadians = GameApp::StationPitchOnLine(plan, box, frame);
+      Assert::AreEqual(line, GameApp::StationCamera(plan, box, frame).HorizonAt(axis), 0.5f, L"On the line at its own pitch");
+    }
   }
 
   TEST_METHOD(AModuleNotBuiltOrOnlyQueuedIsACollar)

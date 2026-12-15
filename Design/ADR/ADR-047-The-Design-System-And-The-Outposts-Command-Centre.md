@@ -255,7 +255,7 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 - **The callouts give way.** The hairlines fade with the glide, and past half of it the marks give way to the ships.
 - **What the Dock is seen as.** The arms are seen three quarters on, so each hull shows its nose and a flank. The shot keeps the whole of every ship and the section they wait at in the station's area (`DockShot`).
 
-**At rest the camera frames the station and the ships waiting at it, and no more** (`ShipsReach`, corrected on 15 December 2026 after C-18 shipped). A station with no ship docked is framed exactly as C-19 framed it. As C-18 first shipped, the camera at rest framed the Dock's places: Command's two berths, sized for a 120 m hull, were framed even with no ship and no Dock. That left a Command 1 station small and low in its area, with the limb out of view, on every size class. With ships docked, the frame takes in the drum their hulls sweep round the axis, so a ship never reaches over the callouts or the panels. When a ship comes or goes, the frame eases to its new size over the glide's 1.2 s, at the display's pace, and never jumps. A ship leaving is framed at its berth until it has gone. **The Dock's shot frames the Dock's places** (`FramedBerths`): every arm's first place and Command's two, each sized for the longest hull, empty or not, plus any occupied place beyond them. The view at the Dock stays put as ships come and go.
+**At rest the camera frames the station and the ships waiting at it, and no more** (`ShipsReach`, corrected on 15 December 2026 after C-18 shipped). A station with no ship docked is framed exactly as C-19 framed it. As C-18 first shipped, the camera at rest framed the Dock's places: Command's two berths, sized for a 120 m hull, were framed even with no ship and no Dock. That left a Command 1 station small and low in its area, with the limb out of view, on every size class. With ships docked, the frame takes in the drum their hulls sweep round the axis, so a ship never reaches over the callouts or the panels. When a ship comes or goes, the frame eases to its new size over the glide's 1.2 s, at the display's pace, and never jumps. A ship leaving is framed at its berth until it has gone. **The Dock's shot frames the Dock's places** (`FramedBerths`): every arm's first place and Command's two, each sized for the longest hull, empty or not, plus any occupied place beyond them. The view at the Dock stays put as ships come and go. **The camera's pitch is chosen so that the horizon stands on Cradle's start line** (amended by C-20, below): a station framed as above looks down by whatever keeps its limb's strip as Cradle's station at the start has it in the same box.
 
 **How large the ships get is bounded by true scale.** At the Dock a ship is drawn about twice as large as at rest, on a station about 400 m tall framed as on the tablet (`TheGlideToTheDockIsACameraMoveThatFramesItsShipsLarge`). A settler's 120 m out from a 55 m arm sets the width the shot must keep, so the gain is that and no more while the whole ship stays in view. A steeper orbit, at −0.8 rad, gave 2.7 times, but it turned a ship at the first arm nearly nose away from the camera, and its silhouette was lost. It is less on a short station, which is already large at rest, and on a phone, whose width binds. On a phone, ships in line beyond the arms can be smaller than a fingertip there, and their touches overlap. The rule where touches overlap is that the smaller touch is laid last, so it takes the tap. The Ships panel's rows send them all the same. A larger gain would need the shot to crop the long hulls at the edge of the view, which is not built.
 
@@ -291,3 +291,33 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 - `base-depart`: the freighter caught 2 s into leaving, its back-off done and 56 m clear of its arm.
 
 In `Shoot.py` they are `t-dock-rest`, `p-`, `t-` and `d-dock`, `t-dock-survey`, `t-dock-settler`, `t-dock-guard`, `t-dock-freighter` and `t-dock-depart`.
+
+## Amended, 15 December 2026: the other bases' framing (C-20)
+
+**The horizon stands on one line in each box** (`StationPitchOnLine`). Until C-20 the camera looked down by the horizon's depression less half its field, so the horizon lay on the foot of the camera's own view. Framing the station in its box then put the horizon wherever the station's shape left it. A shorter spire, or a body with a shallower horizon, could push the limb nearly off the screen: an outpost on Veil drew its horizon 30 px above the foot of a tablet's 1,706.
+
+The rule now is that the line is where Cradle's station at the start puts the horizon, in the same box. Cradle's start here means the keel, three free collars and Command 1, over Cradle, at the old pitch. Each station is framed in the box as before. Its camera's pitch is then found, by bisection between level and the horizon at the top of the view, so that the horizon crosses the station's axis on that line. If no pitch in that range reaches it, the nearest end is used.
+
+The pitch is the camera's choice. The horizon's depression is still the orbit's (D193), so the limb's curve and its light are unchanged. Cradle's start gets the old pitch itself, so C-19's pinned framing does not move. `AtRestAStationWithNoShipIsFramedAsBeforeItHadShips` passes unchanged.
+
+**One line per layout, not one share.** The owner's reading asked for the horizon's share of the body's area at Cradle's start, measured. There is no single share. On the six pinned views it is 0.214, 0.047 and 0.195 on the developer's phone, tablet and desktop, and 0.086, 0.094 and 0.195 on the Outpost tab's. This is because the station's box, and how the station fits it, differ by layout. So the line is measured in each layout's own box, which is the only reading under which Cradle's start keeps its pinned numbers on all six.
+
+**Measured**, in a box of 1,000 × 1,250 px on a 2,560 × 1,706 frame (`StationPitchOnLine`, the preview's build):
+
+| Station | Height | Horizon's depression | Old pitch | Pitch now | Horizon, old → now |
+|---|---|---|---|---|---|
+| Cradle at the start | 130 m | 26.53° | 16.53° | 16.53° | 1,486.4 → 1,486.4 px |
+| Cradle, Command 4, eight collars | 208 m | 26.53° | 16.53° | 16.65° | 1,495.4 → 1,486.4 px |
+| Veil, Command 1, one collar | 102 m | 22.19° | 12.19° | 13.93° | 1,624.2 → 1,486.4 px |
+| Marrow, Command 1, one collar | 102 m | 31.00° | 21.00° | 22.34° | 1,588.5 → 1,486.4 px |
+
+How far a station moves depends on how its box binds it. In that sample box a grown Cradle moves by 9 px. On the preview's tablet (2,560 × 1,706, the Outpost tab) the same Command 4 Cradle's camera goes from 16.53° to 15.18°, and its horizon at the axis from y 1,447 to y 1,549, 102 px lower: its taller spire had raised the limb above where Cradle's start keeps it. That was measured from the near ground the preview draws (`t-base-command4`). `Design/Mockups/OtherBases/` has its tablet frame before and after.
+
+**Each base over its own body.** `BaseSnapshot::bodyRadiusMeters` comes from the system's radius on the system screen. `StationPlan` carries it, with its orbit's height, and the camera's horizon, `NearBody` and pitch read them. Every station is drawn 200 km above its body: that is an assumption, not a rule (ADR-050's amendment of this date). The body's palette is `SurfaceFor(place)`: Veil is rust with its air's rim, and Marrow is ash without air. The arrival keeps Cradle's fixed figures.
+
+**Tests.** `BaseStationTests.EachBaseStandsOverItsOwnBodyAndKeepsTheStartsStripOfItsLimb` checks:
+- 26.5°, 22.2° and 31.0° below the level over Cradle, Veil and Marrow;
+- Cradle's start at the old pitch exactly;
+- a grown Cradle, Veil and Marrow each off the line at the old pitch and on it, within half a pixel, at their own.
+
+`AnOutpostsCommandStopsAtFourSoItHasFewerCollars` already holds the shortened spire. The Command cap and the site count are the rules', an outpost's because it is an outpost (D314), and the screen draws what the snapshot gives.

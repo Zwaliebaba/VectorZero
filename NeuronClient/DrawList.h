@@ -212,6 +212,19 @@ class DrawList
 public:
   void Clear() noexcept;
 
+  /// Where the list has reached: what FadeSince fades from.
+  struct Mark
+  {
+    std::size_t shapes = 0;
+    std::size_t texts = 0;
+  };
+  [[nodiscard]] Mark Here() const noexcept
+  {
+    return {m_shapes.size(), m_texts.size()};
+  }
+  /// The shapes and texts drawn since _mark at _alpha of their own opacity: a group of panels fading in or out as one.
+  void FadeSince(const Mark& _mark, float _alpha) noexcept;
+
   void FillRect(const Rect& _rect, Color _color, float _cornerRadiusPixels = 0.0f);
   void StrokeRect(const Rect& _rect, Color _color, float _thicknessPixels, float _cornerRadiusPixels = 0.0f);
   /// One shape: its hue shades vertically from full strength to _bottomShare, with constant alpha.

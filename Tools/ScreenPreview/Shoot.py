@@ -99,6 +99,24 @@ SHOTS = {
   't-dock-guard': ('base-dock-guard', 'tablet', ['wait:1300']),
   't-dock-freighter': ('base-dock-freighter', 'tablet', ['wait:1300']),
   't-dock-depart': ('base-depart', 'tablet', ['wait:1300', 'wait:16', 'wait:2000']),
+  # C-20: the other bases, each over its own body (D296).
+  't-base-command4': ('base-command4', 'tablet', []),
+  't-base-veil': ('base-veil', 'tablet', []),
+  'd-base-veil': ('base-veil', 'desktop', []),
+  't-base-marrow': ('base-marrow', 'tablet', []),
+  'd-base-marrow': ('base-marrow', 'desktop', []),
+  't-base-founding': ('base-founding', 'tablet', []),
+  'd-base-founding': ('base-founding', 'desktop', []),
+  # C-20: the handoff from the map, on tablet: the map's leg ends on Cradle's disc at wait:250 (HANDOFF_MAP_MILLISECONDS), and
+  # the station's camera comes on from that view to its rest at wait:700 (HANDOFF_MILLISECONDS).
+  't-handoff-100': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:100']),
+  't-handoff-200': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:200']),
+  't-handoff-250': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:250']),
+  't-handoff-290': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:290']),
+  't-handoff-350': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:350']),
+  't-handoff-440': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:440']),
+  't-handoff-550': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:550']),
+  't-handoff-700': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:700']),
   # The system screen (SA.8, ADR-037, ADR-040): the inner system on the 3D view (D200), with far places
   # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.
@@ -149,7 +167,7 @@ SHOTS = {
   'd-map-turned': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'settle', 'twist:-98', 'press:F', 'press:F', 'settle']),
   't-map-turned': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'twist:-98', 'press:F', 'press:F', 'settle']),
   'p-map-turned': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'settle', 'twist:-98', 'press:F', 'press:F', 'settle']),
-  # The glide onto Cradle's base at 0, 25, 50, 75 and 100% of its ZOOM_MILLISECONDS (M29).
+  # The glide onto Cradle's base at 0, 25, 50, 75 and 100% of its HANDOFF_MILLISECONDS (M29).
   't-map-glide-0': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗']),
   't-map-glide-25': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:112']),
   't-map-glide-50': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:225']),

@@ -663,6 +663,81 @@ MapPose SystemView::BodyPose(CommonLogic::BodyId _body, const MapPose& _angles, 
   return pose;
 }
 
+MapHandoff SystemView::HandoffOnto(CommonLogic::BodyId _body, const std::optional<MapPose>& _map, const SeatFeed& _feed, const Rect& _area,
+                                   double _pixelsPerMillimeter)
+{
+  MapHandoff handoff;
+  if (_feed.system == nullptr || _body.index >= _feed.system->BodyCount())
+  {
+    return handoff;
+  }
+  const CommonLogic::StarSystem& system = *_feed.system;
+  const double seconds = _feed.now.InSeconds();
+  // The view the map will be drawn in, as Show sets it.
+  m_pixelsPerMillimeter = std::max(_pixelsPerMillimeter, 1e-6);
+  m_viewport = {_area.Width(), _area.Height()};
+  m_mapOrigin = {_area.left, _area.top};
+  m_camera.SetReach(FarthestKnownMeters(system));
+  m_camera.SetViewport(m_viewport, m_pixelsPerMillimeter);
+  // The pose the glide ends on, from the map's pose as the glide works it out (M29).
+  if (!m_opening.has_value() && !_map.has_value() && _feed.view != nullptr && _feed.brief != nullptr)
+  {
+    m_opening = OpeningPose(_feed, seconds);
+    m_homeTurn = m_opening->turnRadians;
+  }
+  SystemCamera on = m_camera;
+  const MapPose left = _map.value_or(m_opening.value_or(m_camera.Shown()));
+  const MapPose pose = BodyPose(_body, left, system, seconds);
+  handoff.mapLogScale = left.logScale;
+  handoff.poseLogScale = pose.logScale;
+  on.Place(pose);
+  const NeuronClient::PerspectiveCamera camera = on.CameraAt(system, seconds, m_viewport, m_pixelsPerMillimeter);
+  const auto narrow = [](NeuronClient::WorldVector _axis)
+  { return std::array{static_cast<float>(_axis.x), static_cast<float>(_axis.y), static_cast<float>(_axis.z)}; };
+  handoff.right = narrow(camera.Right());
+  handoff.up = narrow(camera.Up());
+  handoff.toward = narrow(camera.Toward());
+  handoff.focalPixels = static_cast<float>(camera.FocalPixels());
+  handoff.axis = _area.Center();
+  handoff.bodyBasis = BodyBasis(camera);
+
+  // The disc as SystemScene sizes it and Show draws it.
+  const CommonLogic::Vec2 at = system.BodyPositionAt(_body, seconds);
+  const NeuronClient::Projected drawn = camera.Project({at.x, at.y, 0.0});
+  handoff.body = {drawn.pixel.x + _area.left, drawn.pixel.y + _area.top};
+  const double metersPerMillimeter = camera.UnitsPerPixel() * m_pixelsPerMillimeter;
+  const double radiusMillimeters = SceneRadiusMillimeters(system.BodyAt(_body).radiusKilometers, metersPerMillimeter);
+  handoff.bodyRadiusPixels =
+    drawn.depth > 0.0 ? static_cast<float>(radiusMillimeters * m_pixelsPerMillimeter * camera.Distance() / drawn.depth) : 0.0f;
+  const double length = std::hypot(at.x, at.y);
+  if (length > 0.0)
+  {
+    const NeuronClient::ViewVector light = camera.ToView(-at.x / length, -at.y / length, 0.0);
+    handoff.light = {static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward)};
+    handoff.star = {static_cast<float>(-at.x / length), static_cast<float>(-at.y / length), 0.0f};
+  }
+  const std::uint16_t group = system.BodyAt(_body).group.index;
+  const float away = group < m_groupFades.size() ? m_groupFades[group] : 0.0f;
+  const float fade = std::lerp(1.0f, FAR_FADE, away);
+  const double least = SCENE_POINT_LEAST_MILLIMETERS * m_pixelsPerMillimeter;
+  const double most = SCENE_SPHERE_MOST_MILLIMETERS * m_pixelsPerMillimeter;
+  const double grown = std::clamp((static_cast<double>(handoff.bodyRadiusPixels) - least) / std::max(most - least, 1e-9), 0.0, 1.0);
+  const auto sphere = static_cast<float>(grown * grown * (3.0 - 2.0 * grown));
+  handoff.tint = {fade, fade, fade, std::lerp(1.0f, FAR_ALPHA, away) * sphere};
+  const SurfaceLook look = SurfaceFor(Widen(system.BodyAt(_body).name));
+  using NeuronClient::SurfacePalette;
+  const std::array<float, 4> air = look.palette == SurfacePalette::Rust       ? std::array{0.65f, 0.35f, 0.19f, 0.12f}
+                                   : look.palette == SurfacePalette::Ice      ? std::array{0.45f, 0.65f, 0.85f, 0.08f}
+                                   : look.palette == SurfacePalette::GasGiant ? std::array{0.85f, 0.76f, 0.60f, 0.10f}
+                                                                              : std::array{0.0f, 0.0f, 0.0f, 0.0f};
+  if (air[3] > 0.0f && away <= 0.0f && handoff.bodyRadiusPixels > static_cast<float>(HALO_LEAST_MILLIMETERS * m_pixelsPerMillimeter))
+  {
+    handoff.halo = {air[0], air[1], air[2], air[3] * sphere};
+    handoff.haloScale = HALO_SCALE;
+  }
+  return handoff;
+}
+
 std::optional<MapPose> SystemView::PoseOn(const MapMark& _mark, const SeatFeed& _feed, double _timeSeconds) const
 {
   const CommonLogic::StarSystem& system = *_feed.system;

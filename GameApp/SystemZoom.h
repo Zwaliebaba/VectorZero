@@ -8,9 +8,28 @@
 namespace GameApp
 {
 
-/// How long the map's camera takes to glide onto an outpost, or back out (D100). A guess: long enough
-/// to read as a move into the place, short enough not to stand between the player and the base.
-inline constexpr std::int64_t ZOOM_MILLISECONDS = 450;
+/// How long the handoff between the system map and an outpost's station takes, on the screen's clock (D100, C-20): the
+/// map's own glide onto the body's disc, HANDOFF_MAP_MILLISECONDS, then the station's camera coming on from that view to
+/// its rest, and the reverse going out. Provisional: tuned on the owner's run.
+inline constexpr std::int64_t HANDOFF_MILLISECONDS = 700;
+inline constexpr std::int64_t HANDOFF_MAP_MILLISECONDS = 250;
+
+/// Where a handoff is (C-20, ADR-050): the map's own glide, from its pose at 0 to the body's disc at 1, and the station's
+/// camera's share of its approach's time, on the outpost left or the one entered.
+struct HandoffLegs
+{
+  double map = 0.0;
+  std::optional<double> leaving;  // on the station of the outpost left, body to body: 1 at its rest
+  std::optional<double> arriving; // on the station of the outpost entered: 1 at its rest
+};
+
+/// The legs at _progress of the handoff's time toward the outpost (SystemZoom::Progress). Without _bodyToBody the map
+/// takes HANDOFF_MAP_MILLISECONDS and the station the rest; body to body, the station left, the map and the station
+/// entered take a third each. The map's leg leaves the map's pose from rest, and its log-scale, which changes by
+/// _mapLogSpan over it, meets each station's log-distance where they hand over at that station's own speed there,
+/// _leaveSpeed and _arriveSpeed (ApproachStartSpeed), so the glide does not stop at the switch.
+[[nodiscard]] HandoffLegs HandoffLegsAt(double _progress, bool _bodyToBody, double _mapLogSpan, double _leaveSpeed,
+                                        double _arriveSpeed) noexcept;
 
 /// Where the system screen is in the handoff between the map and an outpost (Overhaul 2.19, M28).
 enum class ZoomStage : std::uint8_t
@@ -83,6 +102,9 @@ public:
   /// How close the camera is to the outpost at _milliseconds, eased: 0 at the map's pose and 1 on
   /// the outpost. The frame that reaches the end time reads exactly 1, or exactly 0 (M29).
   [[nodiscard]] double Closeness(std::int64_t _milliseconds) const noexcept;
+  /// The share of the handoff's time toward the outpost at _milliseconds, not eased: 0 on the map and 1 on the outpost,
+  /// rising while entering and falling while leaving. HandoffLegsAt eases each leg.
+  [[nodiscard]] double Progress(std::int64_t _milliseconds) const noexcept;
 
   /// How many milliseconds are left of the glide at _milliseconds; nothing when none is under way.
   [[nodiscard]] std::optional<std::int64_t> RemainingMilliseconds(std::int64_t _milliseconds) const noexcept;

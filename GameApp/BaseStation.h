@@ -69,12 +69,21 @@ struct SurfaceWork
 inline constexpr float RECOVERY_LAMP_SHARE = 0.25f;
 
 /// The station a base's snapshot makes, and the works below it.
+/// The orbit a station is drawn in (Design/3DPlan.md section 3, D193): Cradle's radius and the station's height above
+/// it, in metres. Another base's station stands over its own body's radius (C-20); neither the rules nor the design give
+/// a base its own orbit's height, so every station is drawn this high above its body.
+inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
+inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
+
 struct StationPlan
 {
-  std::vector<StationSection> sections; // from the keel up
-  std::vector<SurfaceWork> works;       // in the order of their sites
-  float heightMeters = 0.0f;            // from the keel's foot to the top of the highest section
-  float lampShare = 1.0f;               // how far its lit lamps are lit: RECOVERY_LAMP_SHARE while it recovers (D284)
+  std::vector<StationSection> sections;                   // from the keel up
+  std::vector<SurfaceWork> works;                         // in the order of their sites
+  float heightMeters = 0.0f;                              // from the keel's foot to the top of the highest section
+  float lampShare = 1.0f;                                 // how far its lit lamps are lit: RECOVERY_LAMP_SHARE while it recovers (D284)
+  double bodyRadiusMeters = STATION_BODY_RADIUS_METERS;   // the body under it (C-20)
+  double orbitHeightMeters = STATION_ORBIT_HEIGHT_METERS; // its orbit's height above that body
+  std::optional<double> pitchRadians; // how far its camera looks down, where a screen has chosen it (StationPitchOnLine)
 };
 
 /// Whether a module of _kind stands on the body below rather than on the station (D296).
@@ -203,10 +212,6 @@ struct StationGlide
   NeuronClient::Rect room; // what of the frame the shot may fill: wider than the station's box, since its ships reach out
 };
 
-/// The orbit the station is drawn in (Design/3DPlan.md section 3, D193): Cradle's radius and the station's height above
-/// it, in metres. Every base is drawn at this geometry for now; a body of its own radius is C-20's.
-inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
-inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
 /// How far beyond the station a siege's raiders hold, in metres (C-17): past the reach of a station's guns and of the
 /// Shield's field, close enough to strike it, at their true scale (D302).
 inline constexpr double RAIDER_STANDOFF_METERS = 3'000.0;
@@ -258,11 +263,93 @@ struct StationFill
 /// hull, panel, glass, lamp, truss and accent; decoded to light, so a face lit full shows the theme's colour (C-25).
 [[nodiscard]] std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept;
 
-/// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle.
+/// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle, and
+/// for _plan's body and orbit (C-20): 22.2 degrees for Veil and 31.0 for Marrow at 200 km.
 [[nodiscard]] double HorizonDepressionRadians() noexcept;
+[[nodiscard]] double HorizonDepressionRadians(const StationPlan& _plan) noexcept;
 /// How far the camera looks down: the horizon's depression less half its field, so that the horizon lies on the foot of
-/// the camera's own view, under the station, 16.5 degrees for Cradle.
+/// the camera's own view, under the station, 16.5 degrees for Cradle; or _plan's own pitch, where a screen has chosen it.
 [[nodiscard]] double StationPitchRadians() noexcept;
+[[nodiscard]] double StationPitchRadians(const StationPlan& _plan) noexcept;
+
+/// Where a station stands in the map's world (C-20, ADR-050): the moment of its orbit the views are drawn at, fixed to the
+/// star. Its own axes in the map's world, y straight up from the body's centre through it, z toward where the map's
+/// camera stood, and the direction from the body to the star. The map's glide onto the body ends on its disc, and the
+/// station is on that disc's limb, 200 km up, at the point where the star stands STATION_STAR_ELEVATION_DEGREES over the
+/// level, the one of the two nearer the top of the disc.
+struct StationFrame
+{
+  std::array<float, 3> x = {1.0f, 0.0f, 0.0f};
+  std::array<float, 3> y = {0.0f, 1.0f, 0.0f};
+  std::array<float, 3> z = {0.0f, 0.0f, 1.0f};
+  std::array<float, 3> star = {0.0f, 0.0f, 1.0f};
+
+  /// A direction of the map's world in the station's own axes, and back.
+  [[nodiscard]] std::array<float, 3> Local(const std::array<float, 3>& _world) const noexcept;
+  [[nodiscard]] std::array<float, 3> World(const std::array<float, 3>& _local) const noexcept;
+};
+
+/// The frame of the station on the limb of a body the map sees with its camera's _right, _up and _toward, in the map's
+/// world, the star along _star from the body. Where the star stands too near the line of sight for any point of the
+/// limb to see it at STATION_STAR_ELEVATION_DEGREES, the point that sees it highest; with the star straight along the
+/// line of sight, the top of the disc.
+[[nodiscard]] StationFrame StationFrameOn(const std::array<float, 3>& _right, const std::array<float, 3>& _up,
+                                          const std::array<float, 3>& _toward, const std::array<float, 3>& _star) noexcept;
+
+/// The map's view of a body as a glide onto it ends, and how far the camera has come from it toward the station (C-20):
+/// the map's camera's axes in the station's own frame, its focal length, where its axis meets the screen, and the body's
+/// disc as the map draws it, in the frame's pixels. Share 0 is the map's view, 1 the station's at rest.
+struct StationApproach
+{
+  std::array<float, 3> right = {1.0f, 0.0f, 0.0f};
+  std::array<float, 3> up = {0.0f, 1.0f, 0.0f};
+  std::array<float, 3> toward = {0.0f, 0.0f, 1.0f};
+  float focalPixels = 1.0f;
+  NeuronClient::Point axis;
+  NeuronClient::Point body;
+  float bodyRadiusPixels = 1.0f;
+  float share = 0.0f;
+};
+
+/// The map's view of a body as a glide onto it ends, in the map's world and the frame's pixels (C-20): its camera's
+/// axes, focal length and where its axis meets the screen, and the body's disc as the map draws it, with its halo where
+/// it has air. Share is how far the camera has come from it toward the station: 0 the map's view, 1 the station's rest.
+struct MapHandoff
+{
+  std::array<float, 3> right = {1.0f, 0.0f, 0.0f};
+  std::array<float, 3> up = {0.0f, 1.0f, 0.0f};
+  std::array<float, 3> toward = {0.0f, 0.0f, 1.0f};
+  float focalPixels = 1.0f;
+  NeuronClient::Point axis;
+  NeuronClient::Point body;
+  float bodyRadiusPixels = 1.0f;
+  NeuronClient::ViewBasis bodyBasis;                    // the camera's axes in the body's own frame, which its surface is laid on
+  std::array<float, 3> light = {0.0f, 0.0f, 1.0f};      // the star as the camera sees it: right, up and toward the viewer
+  std::array<float, 3> star = {0.0f, 0.0f, 1.0f};       // toward the star from the body, in the map's world
+  std::array<float, 4> tint = {1.0f, 1.0f, 1.0f, 1.0f}; // the disc's, as the map fades a far place
+  std::array<float, 4> halo = {0.0f, 0.0f, 0.0f, 0.0f}; // its air's glow, none without
+  float haloScale = 1.0f;                               // the glow's radius over the disc's
+  double mapLogScale = 0.0;                             // the map's pose the glide leaves, ln of its metres a millimetre
+  double poseLogScale = 0.0;                            // and the body's pose it ends on
+  float share = 0.0f;
+};
+
+/// The approach's profile (C-20): the eye's log-distance from the station, ln(1 + d / D) with D its distance at rest, comes
+/// down from _logSpan at the start to 0 at rest as (1 - u)^a of the approach's time u: fast while far, slowing to rest
+/// as it comes near. a is 2, or more where the log-distance is long, so that the station is a tenth of its rest size by
+/// APPROACH_TENTH_SHARE of the time and grows to it over the rest.
+inline constexpr double APPROACH_TENTH_SHARE = 0.6;
+/// How far the camera stands from a station's middle at rest, where the screen has not drawn it yet: a Command 1 station
+/// on a tablet's Outpost tab. The approach's speed is matched by its logarithm, so a guess off by half moves it by 6%.
+inline constexpr double STATION_REST_DISTANCE_GUESS_METERS = 1'000.0;
+[[nodiscard]] double ApproachExponent(double _logSpan) noexcept;
+[[nodiscard]] double ApproachLogLeft(double _share, double _logSpan) noexcept;
+/// How fast the log-distance falls as the approach starts, per the approach's whole time: the map's leg ends at this
+/// speed, so the glide does not stop at the switch.
+[[nodiscard]] double ApproachStartSpeed(double _logSpan) noexcept;
+/// The approach's log-distance for _handoff's view of a body of _bodyRadiusMeters, and a station whose camera stands
+/// _restDistanceMeters from its middle at rest: the eye starts where the true sphere shows at the disc's drawn size.
+[[nodiscard]] double ApproachLogSpanOf(const MapHandoff& _handoff, double _bodyRadiusMeters, double _restDistanceMeters) noexcept;
 
 /// The camera of a base's station (Design/3DPlan.md section 3): it looks from near +Z, down by StationPitchRadians,
 /// where the arms, the radiators and the booms are seen side on, and it frames the station in a box of the screen. The station's
@@ -282,6 +369,11 @@ public:
   /// and the shot fills the glide's room round it at the end.
   StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
                 std::optional<StationReach> _ships, const StationGlide& _glide) noexcept;
+  /// The same, on its approach from the map's view (C-20): the eye comes in from where the body's disc is seen as the map
+  /// draws it to the station's rest, closing by the same factor each moment, and the camera turns from the map's axes
+  /// to the rest's and its focal length and axis go from the map's to the rest's. At share 1 it is the rest camera.
+  StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
+                std::optional<StationReach> _ships, const StationApproach& _approach) noexcept;
 
   [[nodiscard]] const NeuronClient::ClipTransform& Clip() const noexcept
   {
@@ -303,6 +395,11 @@ public:
   {
     return m_eye;
   }
+  /// How far the eye stands from the station's middle, in metres.
+  [[nodiscard]] double Distance() const noexcept
+  {
+    return m_distance;
+  }
   /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
   [[nodiscard]] float FocalPixels() const noexcept;
   /// The world point seen at _screen, in the frame's pixels, _beyondMeters farther from the camera than the station's
@@ -316,6 +413,8 @@ public:
   [[nodiscard]] StationSky Sky(double _orbitRadians) const noexcept;
   /// The body below as this camera sees it from the orbit, for its ground lit from its own normal (ADR-041).
   [[nodiscard]] NeuronClient::NearBodyView NearBody() const noexcept;
+  /// The body's centre in the station's own frame, in metres: straight down from the station's foot.
+  [[nodiscard]] std::array<double, 3> BodyCenter() const noexcept;
   /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
   [[nodiscard]] const NeuronClient::Rect& Bounds() const noexcept
   {
@@ -343,8 +442,21 @@ private:
   NeuronClient::Point m_frameMiddle; // the middle of the frame, which is the viewport the sky is drawn on
   NeuronClient::Rect m_frame;
   double m_aspect = 1.0;
-  double m_around = 1.0; // the station's reach round its middle, which the near and far planes keep
+  double m_pitch = 0.0;                               // how far the camera looks down at rest
+  bool m_approaching = false;                         // on its approach from the map (C-20)
+  double m_around = 1.0;                              // the station's reach round its middle, which the near and far planes keep
+  double m_bodyRadius = STATION_BODY_RADIUS_METERS;   // the body under the station (C-20)
+  double m_orbitHeight = STATION_ORBIT_HEIGHT_METERS; // and the station's height above it
 };
+
+/// The pitch that puts the horizon, where it crosses the station's axis, on the line Cradle's station at the start puts
+/// it on in the same box (C-20, ADR-047): the keel, three free collars and Command 1, over Cradle, at the pitch
+/// StationPitchRadians gives. A taller or shorter station, or one over another body, is framed in the box as before and
+/// looks down by more or less, so that every station keeps the same strip of its body's limb under it. The horizon's
+/// depression is still the orbit's, so the limb's curve and its light do not change; the pitch is the camera's choice.
+/// Cradle's start gets StationPitchRadians() itself. Where no pitch in reach puts the horizon on the line, the nearest.
+[[nodiscard]] double StationPitchOnLine(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
+                                        std::optional<StationReach> _ships = std::nullopt);
 
 /// The star as _camera sees it (right, up, toward the viewer): its bearing round the station from _bearing, a light as
 /// the camera sees it, such as the map's (D189), and its height over the level STATION_STAR_ELEVATION_DEGREES.

@@ -40,6 +40,23 @@ void DrawList::SetViewBasis(const ViewBasis& _basis)
   m_basis = m_bases.size() - 1;
 }
 
+void DrawList::FadeSince(const Mark& _mark, float _alpha) noexcept
+{
+  const float alpha = std::clamp(_alpha, 0.0f, 1.0f);
+  // A shape's colour is premultiplied, so all four of its parts scale; a text's is not, so its alpha alone.
+  for (std::size_t index = _mark.shapes; index < m_shapes.size(); ++index)
+  {
+    for (float& part : m_shapes[index].color)
+    {
+      part *= alpha;
+    }
+  }
+  for (std::size_t index = _mark.texts; index < m_texts.size(); ++index)
+  {
+    m_texts[index].color.alpha *= alpha;
+  }
+}
+
 void DrawList::FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color)
 {
   if (_rect.Width() <= 0.0f || _rect.Height() <= 0.0f || _color.alpha <= 0.0f)

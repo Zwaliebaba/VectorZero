@@ -62,6 +62,12 @@ bool IsStationState(std::string_view _scenario)
          _scenario == "base-recovering";
 }
 
+/// The other bases' scenarios (C-20), and Cradle grown to Command 4, whose horizon its pitch keeps on the start's line.
+bool IsOtherBase(std::string_view _scenario)
+{
+  return _scenario == "base-veil" || _scenario == "base-marrow" || _scenario == "base-command4" || _scenario == "base-founding";
+}
+
 /// The ships at the Dock's scenarios (C-18).
 bool IsDockScene(std::string_view _scenario)
 {
@@ -877,7 +883,7 @@ void Usage()
     "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|system-run-frame|base-run-offers|base-run-traded|"
     "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
-    "base-dock-guard|base-dock-freighter|base-depart|arrival> "
+    "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival> "
     "<phone|tablet|desktop> [action...]\n"
     "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
     "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
@@ -1164,7 +1170,7 @@ int Run(int _argc, char** _argv)
     }
   }
   else if (scenario != "arrival" && scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" &&
-           !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario))
+           !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario) && !IsOtherBase(scenario))
   {
     Usage();
     return 2;
@@ -1347,6 +1353,84 @@ int Run(int _argc, char** _argv)
         _base.rail.push_back(std::move(card));
       };
     }
+    screen = base->MakeScreen();
+  }
+  else if (IsOtherBase(scenario))
+  {
+    // Another base (C-20, D296), over the start's fixture: its own body under it, by the system's radius, and the sites
+    // of an outpost a settler founded (OUTPOST_FEWER_SITES, D314), so its spire has fewer collars. base-veil is an outpost
+    // on Veil; base-marrow the colony at Marrow; base-command4 Cradle itself, grown to Command 4; base-founding Veil while
+    // a settler founds there.
+    base.emplace(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start));
+    base->screen.OfferSystem(true);
+    const bool veil = scenario == "base-veil" || scenario == "base-founding";
+    const bool grown = scenario == "base-command4";
+    const bool founding = scenario == "base-founding";
+    base->amend = [veil, grown, founding](GameApp::BaseSnapshot& _base)
+    {
+      if (grown)
+      {
+        // Cradle grown: Command at 4, the free sites it brings (COMMAND_SITES) and the staff it houses (COMMAND_STAFF).
+        _base.commandLevel = 4;
+        _base.staffHoused = CommonLogic::COMMAND_STAFF[3];
+        for (GameApp::BaseSite& site : _base.sites)
+        {
+          if (site.kind == CommonLogic::ModuleKind::Command)
+          {
+            site.level = 4;
+          }
+        }
+        while (_base.sites.size() < static_cast<std::size_t>(CommonLogic::COMMAND_SITES[3]))
+        {
+          _base.sites.push_back(GameApp::BaseSite{});
+        }
+        return;
+      }
+      _base.place = veil ? L"Veil" : L"Marrow";
+      _base.placeLine = veil ? L"Base \u00b7 moon of Hollin \u00b7 home group" : L"Colony \u00b7 Marrow's group";
+      _base.home = false;
+      _base.bodyRadiusMeters = (veil ? CommonLogic::VEIL_RADIUS_KILOMETERS : CommonLogic::MARROW_RADIUS_KILOMETERS) * 1'000.0;
+      // Its nearest place is Cradle, not itself.
+      for (GameApp::NearPlace& near : _base.nearPlaces)
+      {
+        if (near.name == _base.place)
+        {
+          near.name = L"Cradle";
+        }
+      }
+      // The fixture's story is Cradle's: told of this base instead.
+      for (GameApp::RailItem& item : _base.rail)
+      {
+        for (std::wstring* text : {&item.title, &item.detail})
+        {
+          for (std::size_t at = text->find(L"Cradle"); at != std::wstring::npos; at = text->find(L"Cradle", at))
+          {
+            text->replace(at, 6, _base.place);
+          }
+        }
+      }
+      if (founding)
+      {
+        // A settler founding there, done tomorrow: the station dark, Command 1 alone, nothing to order (C-20), as the
+        // system screen's founding pane has it.
+        _base.placeLine = L"Founding · Hollin";
+        _base.sites = {GameApp::BaseSite{CommonLogic::ModuleKind::Command, 1}};
+        _base.queue.clear();
+        _base.ships.clear();
+        _base.foundingEnds = _base.now + CommonLogic::SimDuration::Hours(26);
+        // Nothing is founded yet, so the fixture's log of its founding goes.
+        std::erase_if(_base.rail, [](const GameApp::RailItem& _item) { return _item.title.starts_with(L"Outpost founded"); });
+        return;
+      }
+      for (std::int32_t fewer = 0; fewer < CommonLogic::OUTPOST_FEWER_SITES; ++fewer)
+      {
+        const auto free = std::ranges::find_if(_base.sites, [](const GameApp::BaseSite& _site) { return !_site.kind.has_value(); });
+        if (free != _base.sites.end())
+        {
+          _base.sites.erase(free);
+        }
+      }
+    };
     screen = base->MakeScreen();
   }
   else if (IsDockScene(scenario))

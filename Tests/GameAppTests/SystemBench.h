@@ -331,7 +331,7 @@ public:
     static_cast<void>(Frame());
     screen.ZoomOut();
     static_cast<void>(Frame());
-    static_cast<void>(Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(Wait(GameApp::HANDOFF_MILLISECONDS));
     static_cast<void>(Frame());
   }
 

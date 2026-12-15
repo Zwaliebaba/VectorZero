@@ -211,6 +211,8 @@ private:
   /// What the rail shows over _owner's screen, or the map's when it is the home's: the owner's own
   /// items, every other outpost's under its name, and the raids'.
   [[nodiscard]] BaseSnapshot RailOver(const Pane* _owner, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday) const;
+  /// The map's part of _area, the content under the top bar, as ShowMap lays it out.
+  [[nodiscard]] NeuronClient::Rect MapAreaIn(const NeuronClient::Ui& _ui, const NeuronClient::Rect& _area) const;
   void ShowMap(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                SystemScreenResult& _result);
   /// The large title at the map's upper left: where the map is, the system's name, and what it is.
@@ -235,6 +237,9 @@ private:
   /// opens them in a popover (M18). A chip selects its member and moves nothing.
   void ShowMembers(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
 
+  HandoffLegs m_legs;                                  // where this frame's glide is, by leg (C-20)
+  std::deque<Pane> m_foundings;                        // a body a settler founds on, where no outpost stands yet (C-20)
+  std::vector<CommonLogic::BodyId> m_climbed;          // the outposts whose screen this launch has drawn: their light climbs once (C-20)
   std::deque<Pane> m_panes;                            // a deque, so that a pane's BaseFeed, which its orders point at, never moves
   const NeuronClient::ModelTable* m_station = nullptr; // the station's parts, handed to every planet screen
   // The seat's own items of the rail: the raids', and the opportunities' (ADR-033).
