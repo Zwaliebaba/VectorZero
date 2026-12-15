@@ -2,8 +2,8 @@
 // image, as a placeholder until the art pass after G0 (D173). Its features come from warped fractal
 // noise over the sphere's normal; a palette and a seed per body make each one its own. Every body of
 // Valen is cold, 95 K at the home group and 42 K at Tessaly, so none has liquid water or clouds of
-// water (D194): at most a faint haze. Hollin, a gas giant, has no surface at all, only cloud decks (D196). The day side is lit with a soft terminator, and the rim glows
-// with the body's air, if it has any. It shares the shapes
+// water (D194): at most a faint haze. Hollin, a gas giant, has no surface at all, only cloud decks (D196). The day side is lit as light
+// falls on it, and the rim glows with the body's air, if it has any. It shares the shapes
 // pipeline's vertex shader and instance record (ShapeVS.hlsl): the quad, the light's parts, and
 //   radius = palette * 4096 + seed, kind 13 with the light in front of the body, 14 behind it.
 // Kinds 19 and 20 are a body seen from close above it (C-19): the quad is the area to cover, the basis's right and up
@@ -32,13 +32,14 @@ cbuffer Frame : register(b0)
 };
 
 static const float SEED_SPAN = 4096.0;
-static const float NIGHT_FILL = 0.10; // the night side's fill, as a share of full daylight (ADR-047)
+static const float NIGHT_FILL = 0.03; // the far disc's night fill, the light of its sky and its neighbours, in light (ADR-047)
+static const float3 NIGHT_COLOR = float3(0.62, 0.70, 0.85); // the night fill's colour, as the screen shows it
+static const float FACE_GAIN = 1.055; // a far disc's face in full sun over its palette, as approved: a floor of 0.035, daylight 1.02
 
 // The planets pipeline draws through the back buffer's sRGB view and gives it light (C-25, ADR-072): the palettes are
 // authored as the screen shows them, so they are decoded where they enter the lighting, and the view encodes the light.
-// A face lit full keeps its colour; the ground seen from close is lit in light by its own normal, as an eye sees it. The
-// far disc's shading is approved art tuned by eye in display values, its floor, its soft terminator, its night fill and
-// its limb's air, so it is worked out as before and decoded whole, and the map's bodies keep the look that was approved.
+// A face lit full keeps its colour (C-27): the ground under the eye and the far disc alike are the decoded palette times
+// the light that falls on them, so the day side falls off to the terminator as light does.
 float3 LinearFromDisplay(float3 _display)
 {
   const float3 display = saturate(_display);
@@ -88,9 +89,10 @@ float Fractal(float3 _point)
 
 // The surface under the normal _n, unlit, for a palette and an offset the seed gives.
 // _haze is how much of the haze, of colour _hazeColor, covers the ground; _rim is how strongly the
-// limb glows with _air: nothing for a body with no air.
-// _n is the normal in the body's frame; _mu is the cosine of the angle between the line of sight and it.
-float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _haze, out float3 _hazeColor, out float3 _air, out float _rim)
+// limb glows with _air, in light: nothing for a body with no air. _minnaert is the ground's Minnaert exponent: 1, Lambert's
+// law, for a solid surface. _n is the normal in the body's frame.
+float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out float3 _hazeColor, out float3 _air, out float _rim,
+               out float _minnaert)
 {
   const float3 q = _n * 2.1 + _offset;
   const float3 warp = float3(Fractal(q), Fractal(q + float3(5.2, 1.3, 2.8)), Fractal(q + float3(1.7, 9.2, 3.1)));
@@ -101,6 +103,7 @@ float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _
   _hazeColor = float3(0.0, 0.0, 0.0);
   _air = float3(0.0, 0.0, 0.0);
   _rim = 0.0;
+  _minnaert = 1.0;
   float3 surface = float3(0.0, 0.0, 0.0);
   if (_palette < 0.5)
   {
@@ -126,7 +129,7 @@ float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _
     const float fine = 1.0 - smoothstep(0.002, 0.008, abs(Fractal(q * 2.9 + float3(2.2, 8.1, 4.4)) - 0.5));
     surface = lerp(surface, float3(0.55, 0.32, 0.20), saturate(lineae * 0.85 + fine * 0.35));
     _air = float3(0.62, 0.70, 0.82);
-    _rim = 0.08;
+    _rim = 0.23;
   }
   else if (_palette < 1.5)
   {
@@ -140,7 +143,7 @@ float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _
     _haze = smoothstep(0.62, 0.80, Fractal(swirl)) * 0.15;
     _hazeColor = float3(0.78, 0.62, 0.46);
     _air = float3(0.62, 0.36, 0.20);
-    _rim = 0.75;
+    _rim = 1.98;
   }
   else if (_palette < 2.5)
   {
@@ -150,7 +153,7 @@ float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _
     surface = lerp(surface, float3(0.30, 0.44, 0.58), crack * 0.6);
     // At 42 K nothing condenses into cloud; a thin nitrogen haze shows only at the limb (D194).
     _air = float3(0.45, 0.65, 0.85);
-    _rim = 0.30;
+    _rim = 0.40;
   }
   else if (_palette < 3.5)
   {
@@ -161,8 +164,8 @@ float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _
   else
   {
     // Gas giant, as Hollin (D196): no surface, only cloud decks in latitude bands of cream, tan and
-    // brown, their edges torn by turbulence and sheared along the bands, a few storm ovals, and a
-    // strong limb darkening where the line of sight runs long through the haze above the decks.
+    // brown, their edges torn by turbulence and sheared along the bands, and a few storm ovals. A deep, scattering
+    // atmosphere darkens toward the limb more gently than Lambert's law would: Minnaert's law with k under 1.
     const float turbulence = (Fractal(float3(_n.x * 3.0, _n.y * 9.0, _n.z * 3.0) + _offset) - 0.5) * 0.10;
     const float latitude = _n.y + turbulence;
     const float streak = Fractal(float3(_n.x * 1.5, latitude * 26.0, _n.z * 1.5) + _offset * 1.3);
@@ -181,16 +184,23 @@ float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _
       surface = lerp(surface, stormColor, (1.0 - smoothstep(0.55, 1.0, oval)) * 0.85);
       surface *= 1.0 - 0.18 * (smoothstep(0.85, 1.0, oval) - smoothstep(1.0, 1.25, oval));
     }
-    surface *= 0.30 + 0.70 * pow(saturate(_mu), 0.45);
     _air = float3(0.85, 0.76, 0.60);
-    _rim = 0.25;
+    _rim = 0.10;
+    _minnaert = 0.9;
   }
   return surface;
 }
 
+// Minnaert's law: the share of full sun a ground sends back toward the eye, with _incidence and _emission the cosines from
+// its normal to the light and to the eye. k = 1 is Lambert's law; the emission is held off zero so the limb stays finite.
+float Minnaert(float _incidence, float _emission, float _k)
+{
+  return pow(saturate(_incidence), _k) * pow(max(_emission, 0.05), _k - 1.0);
+}
+
 // A body seen from close above it (kinds 19 and 20): the eye at the origin, the body's centre g_toward.w radii straight
 // down the frame's -y. Each pixel's ray meets the sphere or passes over its horizon; the ground it meets is laid out by
-// its normal in that frame and lit by Lambert's law. The body has no air (D194): the terminator is sharp, nothing glows
+// its normal in that frame and lit by Minnaert's law, Lambert's for solid ground. The body has no air (D194): the terminator is sharp, nothing glows
 // at the limb, and the night side is black, lit by nothing brighter than a full Hollin, some 1/1300 of the star.
 float4 NearSurface(ShapeVertex _vertex, float _kind)
 {
@@ -224,9 +234,10 @@ float4 NearSurface(ShapeVertex _vertex, float _kind)
   float3 hazeColor;
   float3 air;
   float rimStrength;
-  const float3 ground = Surface(normal, saturate(-dot(ray, normal)), palette, seedOffset, haze, hazeColor, air, rimStrength);
-  // Lambert's law in light: the ground's colour decoded, times the cosine.
-  const float3 lit = LinearFromDisplay(lerp(ground, hazeColor, haze)) * saturate(dot(normal, light));
+  float minnaert;
+  const float3 ground = Surface(normal, palette, seedOffset, haze, hazeColor, air, rimStrength, minnaert);
+  // In light: the ground's colour decoded, times the share of the sun it sends back.
+  const float3 lit = LinearFromDisplay(lerp(ground, hazeColor, haze)) * Minnaert(dot(normal, light), saturate(-dot(ray, normal)), minnaert);
   const float4 tint = LinearTint(_vertex.color);
   return float4(tint.rgb * lit, tint.a) * coverage;
 }
@@ -267,21 +278,22 @@ float4 main(ShapeVertex _vertex) : SV_Target
   float3 hazeColor;
   float3 air;
   float rimStrength;
+  float minnaert;
   // The surface is laid on the body's frame; the light, the rim and the limb stay the view's.
   const float3 body = normal.x * g_right.xyz + normal.y * g_up.xyz + normal.z * g_toward.xyz;
-  const float3 ground = Surface(body, normal.z, palette, seedOffset, haze, hazeColor, air, rimStrength);
-  const float3 surface = lerp(ground, hazeColor, haze);
+  const float3 ground = Surface(body, palette, seedOffset, haze, hazeColor, air, rimStrength, minnaert);
+  const float3 albedo = LinearFromDisplay(lerp(ground, hazeColor, haze) * FACE_GAIN);
 
-  // A soft terminator, a little light wrapped round it, and a rim of the air, if any, brighter on the day side.
-  // The night side keeps a faint cool fill, the light of its sky and its neighbours (ADR-047), so the limb
-  // still reads against space and a mark on the dark half stands on ground rather than in a hole.
+  // In light (C-27): the ground times the sun it sends back, so the day side falls off to the terminator as light does.
+  // The night side keeps a faint cool fill, the light of its sky and its neighbours (ADR-047), so the limb still reads
+  // against space and a mark on the dark half stands on ground rather than in a hole. The air, if any, glows at the limb
+  // as far as the sun lights it, and past the ground's terminator, since it stands above the ground.
   const float facing = dot(normal, light);
-  const float daylight = smoothstep(-0.18, 0.45, facing);
-  const float3 night = float3(0.62, 0.70, 0.85) * (NIGHT_FILL * (1.0 - daylight));
-  const float3 lit = surface * (0.035 + daylight * 1.02 + night);
-  const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
-  // The far disc's display value as it was approved, decoded whole to the light it stands for.
-  const float3 shaded = LinearFromDisplay(lit + air * rim * rimStrength);
+  const float3 night = LinearFromDisplay(NIGHT_COLOR) * (NIGHT_FILL * (1.0 - saturate(facing)));
+  const float3 lit = albedo * (Minnaert(facing, normal.z, minnaert) + night);
+  const float airLight = NIGHT_FILL + (1.0 - NIGHT_FILL) * smoothstep(-0.3, 0.6, facing);
+  const float rim = pow(saturate(1.0 - normal.z), 2.6) * airLight;
+  const float3 shaded = saturate(lit + LinearFromDisplay(air) * (rim * rimStrength));
   const float4 tint = LinearTint(_vertex.color);
   return float4(tint.rgb * shaded, tint.a) * coverage;
 }

@@ -219,3 +219,45 @@ The planets pipeline draws through the back buffer's sRGB view (ADR-072's amendm
 - **Blends at the edges** are in light: a disc's coverage at its rim, and Hollin's alpha of 0.55 behind the station, blend the decoded colours, which differs from a blend of display values by up to a few levels where they meet.
 
 `Tools/ScreenPreview/MapMetrics.py` reads a surface's pixels as the screen shows them, encoded, and its art checks are run again on the new pictures.
+
+## Amended, 15 December 2026: the far discs in light (C-27, D312)
+
+This amendment replaces the C-25 bullet above on the far disc. That disc (kinds 13 and 14) is Hollin, Cradle's limb in the developer's view, and the system map's bodies. Its shading was worked out as a display value and decoded whole. Now it is lit as the near ground is: the decoded palette times the light that falls on it. So the day side falls off to the terminator as light does, with no gamma.
+
+**The face.** The albedo is the palette decoded after the gain an approved full face had: `FACE_GAIN`, 1.055, which is the old floor of 0.035 plus daylight of 1.02. A face in full sun therefore keeps its colour. On a disc lit from the eye, the five palettes' centres are within 0.1 of a level of what they were, and Hollin's centre in the arrival's look round is within half a level.
+
+**The light.** Minnaert's law, I = μ₀^k μ^(k−1), where μ₀ and μ are the cosines from the normal to the star and to the eye. The emission cosine is held at 0.05 or above so that the limb stays finite. A solid ground has k = 1, which is Lambert's law: Cradle, Veil, the Ice and Ash palettes, and the ground seen from close, whose pixels are unchanged. `Surface` returns k for each palette and no longer takes the line of sight.
+
+**Hollin's limb darkening** was an eye-tuned factor, 0.30 + 0.70 μ^0.45, laid on the bands whatever the light. It is now Minnaert's law with **k = 0.9**. A k under 1 is how a deep, scattering atmosphere behaves: it darkens toward the limb more gently than Lambert's law. The value was fitted to the approved disc seen full, which is how the arrival shows it. The mean luma of the rings of the disc, in steps of r², is:
+- before: 0.731, 0.698, 0.692, 0.614, 0.462;
+- with k = 0.9: 0.726, 0.688, 0.674, 0.621, 0.553.
+
+The outermost ring stays lighter than before, because the old factor fell to 0.3 at the edge. Lit from the side, as the map lights it, the old factor darkened even the limb that faces the sun. Minnaert's law does not, since the sun stands square on that limb.
+
+**The night fill** (ADR-047) is in light: `NIGHT_FILL` is 0.03 of full sun, in its cool tint decoded, on the share of the ground the sun does not reach, 1 − saturate(μ₀). It replaces 0.10 of the display value. The night side reads as before:
+- Hollin: 17.0 of 255 against 17.1;
+- Veil: 5.6 against 8.2, deeper red, as dim light is.
+
+**The air at the limb** glows in light: the air's colour decoded, times (1 − μ)^2.6, times how lit the air is, NIGHT_FILL + (1 − NIGHT_FILL) · smoothstep(−0.3, 0.6, μ₀). That light reaches past the ground's terminator, since the air stands above the ground, and at night the air is lit by the fill as the ground is. Each palette's rim strength was re-fitted in light so that the fully lit limb, sun on it and line of sight grazing, keeps the colour the display sum gave it:
+
+| Palette | Before (display) | Now (light) |
+|---|---|---|
+| IceShell (Cradle) | 0.08 | 0.23 |
+| Rust (Veil) | 0.75 | 1.98 |
+| Ice | 0.30 | 0.40 |
+| GasGiant (Hollin) | 0.25 | 0.10 |
+
+Hollin's strength was fitted to its full disc instead, with Minnaert's law, because its limb is not the palette's full colour. Veil's air now glows faintly along its night limb as well: at the very edge, about 0.15 of full where it was 0.07.
+
+**The map's art checks** (`MapMetrics.py`, the nine map shots, the same dumps measured before and after) pass at the thresholds they had. **No threshold changes.** AC-11 on `t-map-widest` fails as it did, now "VEIL" at 3.1:1 where it was 2.9:1; that failure is not this change's. These values moved:
+- **AC-9, disc against its sky** (at least 1.3×). Before, then after:
+  - Veil: 2.63× → 2.03× (`d-map-first`), 2.33× → 1.79× (`t-map-first`), 1.84× → 1.41× (`p-map-first`, the closest to its threshold), 6.71× → 5.02× (`d-map-mid`);
+  - Cradle: 8.34× → 6.56×, 8.86× → 6.97× and 7.13× → 5.60× (the three `first` shots);
+  - Hollin: 10% to 14% down on every shot, for example 8.87× → 7.83× (`d-map-first`) and 5.73× → 5.03× (`p-map-widest`).
+
+  The half-lit discs are darker on average, because the day side no longer stays full to the terminator.
+- **AC-10** (`d-map-widest`): Valen 0.995 against everything else, now 0.952 where it was 0.916; `t-map-widest` and `p-map-widest` stay at 0.890. The 0.952 is Hollin's sunward limb. The old factor darkened that limb to 0.3. Minnaert's law with k = 0.9 brightens it slightly instead: μ^(−0.1) is 1.17 at μ = 0.2.
+- **AC-14**: Cradle against Veil, ΔE 49 where it was 60 (at least 40), on all three `first` shots.
+- **AC-15**: Veil's limb b* 34.8 against its face's 25.5, where they were 33.7 against 29.8. The limb keeps its warmth, and the face is darker.
+
+**Previews.** `Tools/ScreenPreview/Render.py` mirrors the shader: `SurfacePattern` returns the Minnaert exponent, and `SurfaceImage` and `NearSurfaceImage` light by it. The pairs are in `Design/Mockups/FarDiscs/`: the map on tablet and desktop, close zooms on Veil and on Hollin, and the arrival's look round to Hollin.

@@ -127,9 +127,9 @@ def Fractal(_point):
   return total / 0.96875
 
 
-def SurfacePattern(n, z, _packed):
-  # PlanetPS.hlsl's Surface: the ground under the normals n, in the body's frame, unlit; z is the cosine between each
-  # line of sight and its normal. It returns the ground with its haze laid over, the air and how strongly the limb glows.
+def SurfacePattern(n, _packed):
+  # PlanetPS.hlsl's Surface: the ground under the normals n, in the body's frame, unlit. It returns the ground with its
+  # haze laid over, the air, how strongly the limb glows in light, and the ground's Minnaert exponent.
   palette = _packed // 4096
   seed = _packed - palette * 4096
   offset = (np.array([seed * 0.1731, seed * 0.3713, seed * 0.5119]) % 1.0) * 97.0
@@ -143,6 +143,7 @@ def SurfacePattern(n, z, _packed):
   hazeColor = [0.0, 0.0, 0.0]
   air = [0.0, 0.0, 0.0]
   rimStrength = 0.0
+  minnaert = 1.0
   if palette == 0:
     # Ice shell, as Cradle (D194): bright ice, reddish-brown lineae and chaos, no clouds, no air.
     ice = mix([0.80, 0.80, 0.78], [0.95, 0.95, 0.93], Smooth(0.35, 0.70, height))
@@ -162,24 +163,24 @@ def SurfacePattern(n, z, _packed):
     fine = 1 - Smooth(0.002, 0.008, np.abs(Fractal(q * 2.9 + [2.2, 8.1, 4.4]) - 0.5))
     surface = mix(surface, [0.55, 0.32, 0.20], np.clip(lineae * 0.85 + fine * 0.35, 0, 1))
     air = [0.62, 0.70, 0.82]
-    rimStrength = 0.08
+    rimStrength = 0.23
   elif palette == 1:
     surface = mix([0.22, 0.09, 0.05], [0.70, 0.40, 0.20], Smooth(0.30, 0.72, height)) * (0.95 + detail[..., None] * 0.3)  # AC-9
     surface = mix(surface, [0.80, 0.72, 0.62], Smooth(0.88, 0.98, np.abs(n[..., 1])) * 0.7)
     haze = Smooth(0.62, 0.80, Fractal(swirl)) * 0.15
     hazeColor = [0.78, 0.62, 0.46]
     air = [0.62, 0.36, 0.20]
-    rimStrength = 0.75
+    rimStrength = 1.98
   elif palette == 2:
     crack = 1 - Smooth(0.0, 0.035, np.abs(Fractal(q * 1.7) - 0.5))
     surface = mix([0.62, 0.74, 0.84], [0.92, 0.95, 0.98], height)
     surface = mix(surface, [0.30, 0.44, 0.58], crack * 0.6)
     air = [0.45, 0.65, 0.85]
-    rimStrength = 0.30
+    rimStrength = 0.40
   elif palette == 3:
     surface = mix([0.20, 0.20, 0.22], [0.58, 0.56, 0.54], Smooth(0.35, 0.70, height)) * (0.85 + detail[..., None] * 0.3)
   else:
-    # Gas giant, as Hollin (D196): bands, turbulence, storms and a strong limb darkening, as PlanetPS.hlsl.
+    # Gas giant, as Hollin (D196): bands, turbulence and storms, darkened to the limb by Minnaert's law, as PlanetPS.hlsl.
     turbulence = (Fractal(np.stack([n[..., 0] * 3.0, n[..., 1] * 9.0, n[..., 2] * 3.0], axis=-1) + offset) - 0.5) * 0.10
     latitude = n[..., 1] + turbulence
     streak = Fractal(np.stack([n[..., 0] * 1.5, latitude * 26.0, n[..., 2] * 1.5], axis=-1) + offset * 1.3)
@@ -197,12 +198,16 @@ def SurfacePattern(n, z, _packed):
       color = [0.78, 0.44, 0.30] if storm == 0 else [0.96, 0.93, 0.86]
       surface = mix(surface, color, (1 - Smooth(0.55, 1.0, oval)) * 0.85)
       surface = surface * (1 - 0.18 * (Smooth(0.85, 1.0, oval) - Smooth(1.0, 1.25, oval)))[..., None]
-    surface = surface * (0.30 + 0.70 * np.clip(z, 0, 1) ** 0.45)[..., None]
     air = [0.85, 0.76, 0.60]
-    rimStrength = 0.25
+    rimStrength = 0.10
+    minnaert = 0.9
   mix = lambda _a, _b, _t: np.array(_a) + (np.array(_b) - np.array(_a)) * np.asarray(_t)[..., None]
-  return mix(surface, hazeColor, haze), air, rimStrength
+  return mix(surface, hazeColor, haze), air, rimStrength, minnaert
 
+
+def Minnaert(_incidence, _emission, _k):
+  # PlanetPS.hlsl's Minnaert: the share of full sun a ground sends back; k = 1 is Lambert's law.
+  return np.clip(_incidence, 0, 1) ** _k * np.maximum(_emission, 0.05) ** (_k - 1)
 
 
 def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _distance, _packed, _right, _up, _kind, _rgba):
@@ -232,9 +237,9 @@ def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _di
   light = _right * across / np.linalg.norm(across) + _up * up / np.linalg.norm(up) + lightToward * toward
   light = light / np.linalg.norm(light)
   mu = np.clip(-np.sum(r * normal, axis=-1), 0, 1)
-  surface, _, _ = SurfacePattern(normal, mu, _packed)
-  # Lambert's law in light: the ground's colour decoded, times the cosine (C-25).
-  lit = Decode(surface) * np.clip(normal @ light, 0, 1)[:, None]
+  surface, _, _, minnaert = SurfacePattern(normal, _packed)
+  # In light: the ground's colour decoded, times the share of the sun it sends back (C-25, C-27).
+  lit = Decode(surface) * Minnaert(normal @ light, mu, minnaert)[:, None]
   rgb[hit] = np.clip(lit, 0, 1) * Decode(np.array(Color(_rgba)[:3]) / 255)
   alpha[hit] = coverage[hit] * _rgba[3]
   return rgb, alpha
@@ -258,14 +263,16 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
   n = x[..., None] * basis[0] + y[..., None] * basis[1] + z[..., None] * basis[2]
   toward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 13 else -1)
   light = np.array([_right, _up, toward])
-  surface, air, rimStrength = SurfacePattern(n, z, _packed)
+  surface, air, rimStrength, minnaert = SurfacePattern(n, _packed)
+  # In light, as PlanetPS.hlsl (C-27): the decoded palette, its face in full sun as approved (FACE_GAIN), times the sun it
+  # sends back; a faint night fill (NIGHT_FILL, ADR-047); and the air's glow at the limb as far as the sun lights it.
+  albedo = Decode(surface * 1.055)
   facing = np.sum(view * light, axis=-1)
-  daylight = Smooth(-0.18, 0.45, facing)
-  night = np.array([0.62, 0.70, 0.85]) * (0.10 * (1 - daylight))[..., None]  # NIGHT_FILL (ADR-047)
-  lit = surface * (0.035 + daylight[..., None] * 1.02 + night)
-  rim = (1 - z) ** 2.6 * (0.15 + 0.85 * Smooth(-0.3, 0.6, facing))
-  # The far disc's display value as it was approved, decoded whole to light, as PlanetPS.hlsl (C-25).
-  rgb = Decode(lit + np.array(air) * rim[..., None] * rimStrength) * Decode(np.array(Color(_rgba)[:3]) / 255)
+  night = Decode(np.array([0.62, 0.70, 0.85])) * (0.03 * (1 - np.clip(facing, 0, 1)))[..., None]
+  lit = albedo * (Minnaert(facing, z, minnaert)[..., None] + night)
+  rim = (1 - z) ** 2.6 * (0.03 + 0.97 * Smooth(-0.3, 0.6, facing))
+  shaded = np.clip(lit + Decode(np.array(air)) * (rim * rimStrength)[..., None], 0, 1)
+  rgb = shaded * Decode(np.array(Color(_rgba)[:3]) / 255)
   coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1) * _rgba[3]
   return rgb, coverage
 
