@@ -10,6 +10,7 @@ These are pictures of the screen preview's software render of the draw list (`To
 | `outpost-tablet.png` | the same | tablet | 2560 × 1706 |
 | `outpost-desktop.png` | the same | desktop | 3200 × 2000 |
 | `outpost-tablet-selected.png` | the same, Command's mark tapped: its sheet open and its label shown (D304) | tablet | 2560 × 1706 |
+| `outpost-tablet-selected-before.png` | the same before D311 (C-24): the sheet between the stats and the rail, and the station a sliver beside it. In `outpost-tablet-selected.png` the sheet takes the Operations rail's place and the station keeps its size | tablet | 2560 × 1706 |
 | `base-start-phone.png` | `base-start`: the base view alone over its fixture at D94's start | phone | 780 × 1688 |
 | `base-start-tablet.png` | the same | tablet | 2560 × 1706 |
 | `base-start-desktop.png` | the same | desktop | 3200 × 2000 |

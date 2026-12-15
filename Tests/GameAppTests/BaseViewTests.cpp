@@ -3477,6 +3477,54 @@ public:
     }
   }
 
+  TEST_METHOD(OnATabletAnOpenSheetTakesTheRailsPlaceAndTheStationKeepsItsSize)
+  {
+    // D311: on a tablet a sheet takes the Operations rail's place at the right, the station keeps the middle of the
+    // screen at its size with no sheet, and the rail comes back when the sheet closes.
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    const GameApp::BaseLayout before = harness.Screen().Layout();
+    Assert::IsTrue(before.station.has_value() && !before.sheet.has_value());
+    Assert::IsTrue(harness.Shows(L"OPERATIONS"), L"With no sheet the rail is drawn");
+
+    const auto clear = [](const NeuronClient::Rect& _rect, const NeuronClient::Rect& _sheet) { return _rect.right <= _sheet.left; };
+    for (const std::uint32_t site : {FreeSite(harness.Fixture().Snapshot()), GameApp::WALLS})
+    {
+      static_cast<void>(harness.TapAt(site == GameApp::WALLS ? before.walls.Center() : before.siteMarks[site].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == site);
+      const GameApp::BaseLayout& open = harness.Screen().Layout();
+      Assert::IsTrue(open.sheet.has_value());
+      Assert::IsTrue(*open.sheet == open.rail, L"The sheet is the rail's rect");
+      Assert::IsTrue(open.station == before.station, L"The station keeps its frame");
+      Assert::IsFalse(harness.Shows(L"OPERATIONS"), L"and the rail is not drawn under the sheet");
+      for (std::size_t mark = 0; mark < open.siteMarks.size(); ++mark)
+      {
+        Assert::IsTrue(clear(open.siteMarks[mark], *open.sheet), L"No mark under the sheet");
+        Assert::IsTrue(open.siteTargets[mark].x < open.sheet->left, L"nor any hairline");
+      }
+      Assert::IsTrue(clear(open.walls, *open.sheet));
+
+      // Closed, the rail comes back where it was.
+      static_cast<void>(harness.TapClose("site-sheet"));
+      Assert::IsFalse(harness.Screen().SheetSite().has_value());
+      Assert::IsTrue(harness.Screen().Layout().rail == before.rail);
+      Assert::IsTrue(harness.Shows(L"OPERATIONS"));
+    }
+  }
+
+  TEST_METHOD(OnADesktopTheSheetStandsBesideTheStationAndTheRailStays)
+  {
+    // D311 is the tablet's: the desktop keeps its sheet between the stats and the rail.
+    BaseHarness harness(BASE_DESKTOP);
+    static_cast<void>(harness.Frame());
+    const GameApp::BaseLayout before = harness.Screen().Layout();
+    static_cast<void>(harness.TapAt(before.siteMarks[FreeSite(harness.Fixture().Snapshot())].Center()));
+    const GameApp::BaseLayout& open = harness.Screen().Layout();
+    Assert::IsTrue(open.sheet.has_value() && open.sheet->right <= open.rail.left);
+    Assert::IsTrue(open.rail == before.rail);
+    Assert::IsTrue(harness.Shows(L"OPERATIONS"));
+  }
+
   TEST_METHOD(ADragTurnsTheStationAndMovesNothingThatIsTapped)
   {
     BaseHarness harness(BASE_TABLET);
