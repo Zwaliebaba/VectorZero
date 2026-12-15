@@ -11,6 +11,7 @@
 #include "DrawList.h"
 #include "FirstWeek.h"
 #include "HostedRun.h"
+#include "ModelTable.h"
 #include "Message.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
@@ -29,12 +30,14 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 #include <functional>
+#include <iterator>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -46,6 +49,35 @@
 
 namespace
 {
+
+/// The baked table of the station's parts (ADR-072), read once from the repository, which Build.py names: the game
+/// carries it as a resource of its executable, and the preview has none. Nothing in the native driver, whose renderer
+/// makes no mesh pipeline, or with SCREEN_PREVIEW_NO_STATION set, which draws each base's body as before (C-16).
+const NeuronClient::ModelTable* StationTable()
+{
+#if defined(VECTOR_ZERO_STATION_PARTS) && !defined(VECTOR_ZERO_NATIVE_PREVIEW)
+  static const std::optional<NeuronClient::ModelTable> table = []() -> std::optional<NeuronClient::ModelTable>
+  {
+    if (std::getenv("SCREEN_PREVIEW_NO_STATION") != nullptr)
+    {
+      return std::nullopt;
+    }
+    std::ifstream in(VECTOR_ZERO_STATION_PARTS, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    NeuronClient::ModelTable read;
+    const std::span<const std::byte> bytes(reinterpret_cast<const std::byte*>(text.data()), text.size());
+    if (NeuronClient::ReadModelTable(bytes, read) != NeuronClient::ModelFault::None)
+    {
+      std::fprintf(stderr, "::error::Driver: the station's table at %s could not be read\n", VECTOR_ZERO_STATION_PARTS);
+      return std::nullopt;
+    }
+    return read;
+  }();
+  return table.has_value() ? &*table : nullptr;
+#else
+  return nullptr;
+#endif
+}
 
 #if !defined(VECTOR_ZERO_NATIVE_PREVIEW)
 // Inter's line height as the renderer draws it, in ems.
@@ -386,7 +418,47 @@ public:
       {
         out << (first ? "" : ",\n");
         first = false;
-        if (batch.kind != NeuronClient::BatchKind::Text)
+        if (batch.kind == NeuronClient::BatchKind::Meshes)
+        {
+          // A pass of the mesh pipeline (ADR-072): its scene and its parts, which Render.py draws from the baked table.
+          const NeuronClient::MeshPass& pass = m_draw.MeshPasses()[batch.first + k];
+          const auto numbers = [&out](std::span<const float> _values)
+          {
+            for (std::size_t i = 0; i < _values.size(); ++i)
+            {
+              out << (i == 0 ? "" : ",") << _values[i];
+            }
+          };
+          out << "{\"m\":{\"clip\":[";
+          numbers(pass.scene.clip);
+          out << "],\"star\":[";
+          numbers(pass.scene.starToward);
+          out << "],\"starColor\":[";
+          numbers(pass.scene.starColor);
+          out << "],\"fill\":[";
+          numbers(pass.scene.fillToward);
+          out << "],\"fillColor\":[";
+          numbers(pass.scene.fillColor);
+          out << "],\"ambient\":[";
+          numbers(pass.scene.ambient);
+          out << "],\"materials\":[";
+          for (std::size_t material = 0; material < pass.scene.materials.size(); ++material)
+          {
+            out << (material == 0 ? "[" : ",[");
+            numbers(pass.scene.materials[material]);
+            out << "]";
+          }
+          out << "],\"parts\":[";
+          for (std::size_t i = 0; i < pass.count; ++i)
+          {
+            const NeuronClient::MeshInstance& instance = m_draw.Meshes()[pass.first + i];
+            out << (i == 0 ? "{" : ",{") << "\"p\":" << instance.part << ",\"l\":" << instance.lamp << ",\"w\":[";
+            numbers(instance.world);
+            out << "]}";
+          }
+          out << "]}}";
+        }
+        else if (batch.kind != NeuronClient::BatchKind::Text)
         {
           const auto& s = m_draw.Shapes()[batch.first + k];
           out << "{\"s\":[" << s.x0 << "," << s.y0 << "," << s.x1 << "," << s.y1 << "," << s.radius << "," << s.thickness << ","
@@ -446,6 +518,7 @@ struct BaseScene
     Screen made;
     made.show = [this](NeuronClient::Ui& _ui)
     {
+      screen.SetStation(StationTable());
       const GameApp::BaseSnapshot snapshot = fixture.Snapshot();
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, fixture.Orders()));
     };
@@ -525,6 +598,7 @@ struct RunBaseScene
         snapshot.rail.push_back(std::move(item));
       }
       GameApp::AddRequestOrders(baseOrders, seat, orders, start, &reading.report);
+      screen.SetStation(StationTable());
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, baseOrders));
     };
     made.advance = [this](CommonLogic::SimDuration _duration)
@@ -563,6 +637,7 @@ struct RunSystemScene
       seat.location = run.SeatNow();
       seat.now = now;
       seat.delayScaleHundredths = run.DelayScaleHundredths();
+      screen.SetStation(StationTable());
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), seat, orders, wallMilliseconds));
     };
     made.advance = [this](CommonLogic::SimDuration _duration)

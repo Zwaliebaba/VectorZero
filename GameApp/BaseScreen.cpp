@@ -77,6 +77,23 @@ constexpr float LIGHT_UP = 0.45f;
 constexpr float LIGHT_TOWARD = 0.70f;
 constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upgrade-picker");
 
+// The base as its station (D296, D303, Design/3DPlan.md section 3). The body's limb fills the foot of the area, its
+// disc far larger than the area and its centre below it.
+constexpr float LIMB_SHARE = 0.17f;                      // of the area's height, how far up it the limb reaches
+constexpr float LIMB_RADIUS_SHARE = 1.4f;                // the limb's radius, of the area's longer side
+constexpr double STATION_MARK_MILLIMETERS = 5.0;         // a callout's mark, half its size: a full target and a little more
+constexpr double STATION_CALLOUT_GAP_MILLIMETERS = 1.2;  // between a mark, its label, the station and the next mark
+constexpr double STATION_LEAST_WIDTH_MILLIMETERS = 14.0; // the narrowest the station is drawn between its callouts
+constexpr double STATION_HAIRLINE_MILLIMETERS = 0.18;    // a callout's line to what it names
+constexpr std::size_t STATION_MOST_COLUMNS = 3;          // of marks on one side of the station
+constexpr float SURFACE_WORK_SHARE = 0.32f;              // how far a work on the surface stands from the axis, of the station's box
+constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0; // turned a little at rest, so its depth shows
+// The station's light, as the bench lights it (ADR-072): the star, the fill from the body below, and what reaches every
+// face, as much as the planets' night side keeps (ADR-041).
+constexpr std::array<float, 4> STATION_STAR_COLOR = {1.00f, 0.96f, 0.90f, 0.0f};
+constexpr std::array<float, 4> STATION_FILL_COLOR = {0.14f, 0.18f, 0.24f, 0.0f};
+constexpr std::array<float, 4> STATION_AMBIENT = {0.035f, 0.035f, 0.04f, 0.0f};
+
 [[nodiscard]] Point SiteCenter(std::size_t _site, Point _center, float _radius) noexcept
 {
   const SitePlace& place = SITE_PLACES[std::min(_site, SITE_PLACES.size() - 1)];
@@ -625,7 +642,29 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_layout.title = landscape ? std::optional<Rect>{summaryArea} : std::nullopt;
   }
 
-  ShowBody(_ui, bodyArea, _base);
+  if (m_station != nullptr)
+  {
+    // In landscape the station stands to the right of the panels at the left: the stats, the queue and the ships.
+    float clearRight = bodyArea.left;
+    if (landscape)
+    {
+      clearRight = std::max({clearRight, summaryArea.right, queueArea.right, shipsArea.has_value() ? shipsArea->right : clearRight,
+                             standingArea.has_value() ? standingArea->right : clearRight});
+    }
+    ShowStation(_ui, bodyArea, clearRight, _base);
+    result.redrawAfterMilliseconds = m_turn.NextFrameMilliseconds(m_clockMilliseconds);
+    if (bodyArea.bottom < _area.bottom)
+    {
+      // The limb goes no lower than the body's area: below it, under the queue and the rail, space as before.
+      const Rect below = {_area.left, bodyArea.bottom, _area.right, _area.bottom};
+      _ui.Draw().FillRect(below, theme.background);
+      DrawStarField(_ui.Draw(), below, 0.00012f, 7u);
+    }
+  }
+  else
+  {
+    ShowBody(_ui, bodyArea, _base);
+  }
   if (m_offersSystem)
   {
     if (landscape)
@@ -1202,7 +1241,6 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
 
   // The walls round the base (D131): dashed until Defences stand, then a solid ring, heavier with
   // each level. They take no site.
-  const BaseQueueEntry* wallsQueued = _base.QueuedOn(WALLS);
   if (_base.walls > 0)
   {
     _ui.Draw().StrokeCircle(center, radius * WALLS_RING_SHARE, 1.5f + static_cast<float>(_base.walls), theme.accent.WithAlpha(0.8f));
@@ -1310,115 +1348,13 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   for (std::size_t site = 0; site < _base.sites.size(); ++site)
   {
     const auto index = static_cast<std::uint32_t>(site);
-    const BaseSite& held = _base.sites[site];
-    const BaseQueueEntry* queued = _base.QueuedOn(index);
     const Point at = SiteCenter(site, center, radius);
     const bool selected = m_selected == index;
-
-    // The mark: a dark disc in an accent ring for a module, a dashed ring with a "+" for a free site.
-    if (selected)
-    {
-      _ui.Draw().FillGlow(at, mark * 1.8f, theme.accent.WithAlpha(0.35f));
-      _ui.Draw().StrokeCircle(at, mark * 1.35f, 2.0f, theme.accent);
-    }
-    std::wstring name;
-    std::wstring status;
-    Color statusColor = theme.mutedText;
-    if (m_offersSystem)
-    {
-      // The owner's mockup (D179), its marks shaped by family (ADR-047): the shape says what stands on the
-      // site, its fill and edge what state it is in, and the label beside it its name and level; a free
-      // site a faint dashed outline with a "+", "Build site 04".
-      const FacilityState state = FacilityStateOf(_base, index);
-      const std::optional<ModuleKind> shown = held.kind.has_value() ? held.kind
-                                              : queued != nullptr   ? std::optional<ModuleKind>{queued->kind}
-                                                                    : std::nullopt;
-      DrawFacilityMark(_ui, shown, state, at, mark * 1.05f);
-      if (queued == nullptr && state == FacilityState::OutputLost)
-      {
-        status = FacilityStatusText(state);
-        statusColor = theme.warning;
-      }
-      if (held.kind.has_value())
-      {
-        name = std::format(L"{}  LV {}", ModuleLabel(*held.kind), held.level);
-      }
-      else if (queued != nullptr)
-      {
-        name = std::format(L"{}  LV {}", ModuleLabel(queued->kind), queued->level);
-      }
-      else
-      {
-        name = std::format(L"Build site {:02}", site + 1);
-      }
-    }
-    else if (held.kind.has_value() && MarkStateOf(held.level) == ModuleMarkState::NotBuilt)
-    {
-      // A module that is not built (D201): a dashed circle, its sign faint, a small "+", its label muted.
-      _ui.Draw().FillCircle(at, mark, theme.background.WithAlpha(0.55f));
-      DrawDashedRing(_ui.Draw(), at, mark, 2.0f, theme.mutedText, 14);
-      DrawModuleSign(_ui.Draw(), *held.kind, at, mark * 0.95f, theme.text.WithAlpha(NOT_BUILT_SIGN_OPACITY));
-      const float plus = std::max(mark * 0.3f, lineHeight * 0.4f);
-      const Point plusAt = {at.x + mark * 0.74f, at.y - mark * 0.74f};
-      _ui.Draw().FillCircle(plusAt, plus, theme.raised);
-      _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
-      DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
-      name = NotBuiltText(*held.kind);
-    }
-    else if (held.kind.has_value())
-    {
-      _ui.Draw().FillCircle({at.x, at.y + mark * 0.18f}, mark * 1.05f, Color{0.0f, 0.0f, 0.0f, 0.35f});
-      _ui.Draw().FillCircle(at, mark, theme.background);
-      _ui.Draw().StrokeCircle(at, mark, 2.0f, theme.accent);
-      DrawModuleSign(_ui.Draw(), *held.kind, at, mark * 0.95f, theme.text);
-      name = ModuleLevelName(*held.kind, held.level);
-      // The level, in a small disc at the upper right.
-      const float badge = std::max(mark * 0.36f, lineHeight * 0.5f);
-      const Point badgeAt = {at.x + mark * 0.74f, at.y - mark * 0.74f};
-      _ui.Draw().FillCircle(badgeAt, badge, theme.accent);
-      TextStyle badgeStyle = boldCenter;
-      _ui.LabelLine({badgeAt.x - badge, badgeAt.y - lineHeight * 0.5f, badgeAt.x + badge, badgeAt.y + lineHeight * 0.5f},
-                    std::to_wstring(held.level), badgeStyle, theme.accentText);
-    }
-    else
-    {
-      _ui.Draw().FillCircle(at, mark, theme.background.WithAlpha(0.55f));
-      DrawDashedRing(_ui.Draw(), at, mark, 2.0f, theme.accent, 14);
-      if (queued != nullptr)
-      {
-        DrawModuleSign(_ui.Draw(), queued->kind, at, mark * 0.95f, theme.mutedText);
-        name = ModuleLevelName(queued->kind, queued->level);
-      }
-      else
-      {
-        DrawPlus(_ui.Draw(), at, mark * 0.7f, 2.5f, theme.accent);
-        name = L"+ Build";
-      }
-    }
-    if (queued != nullptr)
-    {
-      // Only the job under way has a ring, and the time it has left under its label; one that waits
-      // shows its place in the queue instead (D201).
-      const QueueMark queueMark = QueueMarkOn(_base, index);
-      if (queueMark.ring)
-      {
-        DrawActiveRing(_ui.Draw(), at, mark, theme.accent, theme.text, theme.background, Progress(*queued, _base.now),
-                       PulseOpacity(m_pulseSeconds));
-        m_pulsing = true;
-        const std::optional<std::wstring> upgradeTo =
-          held.kind.has_value() ? std::optional<std::wstring>{ModuleLevelName(queued->kind, queued->level)} : std::nullopt;
-        status = TimeLeftText(upgradeTo, queued->finishes - _base.now);
-        statusColor = theme.accent;
-      }
-      else
-      {
-        if (queueMark.place.has_value())
-        {
-          DrawQueuePlace(_ui, at, mark, *queueMark.place);
-        }
-        status = held.kind.has_value() ? std::format(L"{} queued", ModuleLevelName(queued->kind, queued->level)) : std::wstring(L"Queued");
-      }
-    }
+    DrawSiteMark(_ui, _base, index, at, mark, lineHeight);
+    const SiteWords words = WordsOf(_ui, _base, index);
+    const std::wstring& name = words.name;
+    const std::wstring& status = words.status;
+    const Color statusColor = words.statusColor;
 
     // On one column there is no room for a label a site at body size (MvpPlan 3.9): the mark's sign,
     // its level and its arc say what it is, and its sheet names it.
@@ -1503,59 +1439,13 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
 
   // The walls' badge, drawn last so it sits over the ring: the sign of Defences, its level, and
   // a build's arc while one is under way.
-  const bool wallsSelected = m_selected == WALLS;
-  if (wallsSelected)
-  {
-    _ui.Draw().StrokeCircle(wallsAt, mark * 1.35f, 2.0f, theme.accent);
-  }
+  DrawWallsMark(_ui, _base, wallsAt, mark, lineHeight);
   const bool wallsBuilt = MarkStateOf(_base.walls) == ModuleMarkState::Built;
-  if (m_offersSystem)
-  {
-    // The Shield's dome (ADR-047), its level in the label beside it as a site's is.
-    DrawFacilityMark(_ui, ModuleKind::Defenses, FacilityStateOf(_base, WALLS), wallsAt, mark * 1.05f);
-    if (!wallsBuilt)
-    {
-      // D201's small "+" of a module that is not built, on the dome's shoulder.
-      const float plus = std::max(mark * 0.3f, lineHeight * 0.4f);
-      const Point plusAt = {wallsAt.x + mark * 0.9f, wallsAt.y - mark * 0.6f};
-      _ui.Draw().FillCircle(plusAt, plus, theme.raised);
-      _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
-      DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
-    }
-  }
-  else if (wallsBuilt)
-  {
-    _ui.Draw().FillCircle(wallsAt, mark, theme.background);
-    _ui.Draw().StrokeCircle(wallsAt, mark, 2.0f, theme.accent);
-    DrawModuleSign(_ui.Draw(), ModuleKind::Defenses, wallsAt, mark * 0.95f, theme.text);
-  }
-  else
-  {
-    // Not built (D201): a dashed circle, the sign faint, and a small "+" where a level's badge would be.
-    _ui.Draw().FillCircle(wallsAt, mark, theme.background.WithAlpha(0.55f));
-    DrawDashedRing(_ui.Draw(), wallsAt, mark, 2.0f, theme.mutedText, 14);
-    DrawModuleSign(_ui.Draw(), ModuleKind::Defenses, wallsAt, mark * 0.95f, theme.text.WithAlpha(NOT_BUILT_SIGN_OPACITY));
-    const float plus = std::max(mark * 0.3f, lineHeight * 0.4f);
-    const Point plusAt = {wallsAt.x + mark * 0.74f, wallsAt.y - mark * 0.74f};
-    _ui.Draw().FillCircle(plusAt, plus, theme.raised);
-    _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
-    DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
-  }
-  if (wallsBuilt && !m_offersSystem)
-  {
-    const float badge = std::max(mark * 0.36f, lineHeight * 0.5f);
-    const Point badgeAt = {wallsAt.x + mark * 0.74f, wallsAt.y - mark * 0.74f};
-    _ui.Draw().FillCircle(badgeAt, badge, theme.accent);
-    _ui.LabelLine({badgeAt.x - badge, badgeAt.y - lineHeight * 0.5f, badgeAt.x + badge, badgeAt.y + lineHeight * 0.5f},
-                  std::to_wstring(_base.walls), boldCenter, theme.accentText);
-  }
   if (m_layout.landscape)
   {
     // Its name beside it, outside the body, as a site's is under it. Where an open sheet leaves no
     // room to the right, it goes above the badge instead, kept inside the body's area.
-    const std::wstring name = !wallsBuilt      ? NotBuiltText(ModuleKind::Defenses)
-                              : m_offersSystem ? std::format(L"{}  LV {}", ModuleLabel(ModuleKind::Defenses), _base.walls)
-                                               : ModuleLevelName(ModuleKind::Defenses, _base.walls);
+    const std::wstring name = WallsName(_base);
     const float width = _ui.Measure(name, bold, _area.Width()).width + 2.0f * labelPad + _ui.Pixels(1.0);
     const float height = lineHeight + labelPad;
     Rect label = {wallsAt.x + mark + _ui.Pixels(0.8), wallsAt.y - height * 0.5f, wallsAt.x + mark + _ui.Pixels(0.8) + width,
@@ -1576,23 +1466,713 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       m_markPlace.reset();
     }
   }
-  const QueueMark wallsMark = QueueMarkOn(_base, WALLS);
-  if (wallsQueued != nullptr && wallsMark.ring)
-  {
-    DrawActiveRing(_ui.Draw(), wallsAt, mark, theme.accent, theme.text, theme.background, Progress(*wallsQueued, _base.now),
-                   PulseOpacity(m_pulseSeconds));
-    m_pulsing = true;
-  }
-  else if (wallsMark.place.has_value())
-  {
-    DrawQueuePlace(_ui, wallsAt, mark, *wallsMark.place);
-  }
+  DrawWallsQueue(_ui, _base, wallsAt, mark);
   if (_ui.Area(NeuronClient::MakeId("base-walls"), m_layout.walls))
   {
     m_selected = WALLS;
     m_sheet.Open(WALLS);
     m_markQueue = false;
     m_markPlace.reset();
+  }
+}
+
+BaseScreen::SiteWords BaseScreen::WordsOf(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site) const
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const BaseSite& held = _base.sites[_site];
+  const BaseQueueEntry* queued = _base.QueuedOn(_site);
+  SiteWords words{{}, {}, theme.mutedText};
+  if (m_offersSystem)
+  {
+    // The owner's mockup (D179): the label beside the mark says its name and level; a free site "Build site 04".
+    const FacilityState state = FacilityStateOf(_base, _site);
+    if (queued == nullptr && state == FacilityState::OutputLost)
+    {
+      words.status = FacilityStatusText(state);
+      words.statusColor = theme.warning;
+    }
+    if (held.kind.has_value())
+    {
+      words.name = std::format(L"{}  LV {}", ModuleLabel(*held.kind), held.level);
+    }
+    else if (queued != nullptr)
+    {
+      words.name = std::format(L"{}  LV {}", ModuleLabel(queued->kind), queued->level);
+    }
+    else
+    {
+      words.name = std::format(L"Build site {:02}", _site + 1);
+    }
+  }
+  else if (held.kind.has_value() && MarkStateOf(held.level) == ModuleMarkState::NotBuilt)
+  {
+    words.name = NotBuiltText(*held.kind);
+  }
+  else if (held.kind.has_value())
+  {
+    words.name = ModuleLevelName(*held.kind, held.level);
+  }
+  else
+  {
+    words.name = queued != nullptr ? ModuleLevelName(queued->kind, queued->level) : std::wstring(L"+ Build");
+  }
+  if (queued != nullptr)
+  {
+    // Only the job under way has the time it has left under its label; one that waits says it is queued (D201).
+    if (QueueMarkOn(_base, _site).ring)
+    {
+      const std::optional<std::wstring> upgradeTo =
+        held.kind.has_value() ? std::optional<std::wstring>{ModuleLevelName(queued->kind, queued->level)} : std::nullopt;
+      words.status = TimeLeftText(upgradeTo, queued->finishes - _base.now);
+      words.statusColor = theme.accent;
+    }
+    else
+    {
+      words.status =
+        held.kind.has_value() ? std::format(L"{} queued", ModuleLevelName(queued->kind, queued->level)) : std::wstring(L"Queued");
+    }
+  }
+  return words;
+}
+
+void BaseScreen::DrawSiteMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, Point _at, float _mark,
+                              float _lineHeight)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const BaseSite& held = _base.sites[_site];
+  const BaseQueueEntry* queued = _base.QueuedOn(_site);
+  TextStyle boldCenter = BoldBody(_ui);
+  boldCenter.align = NeuronClient::TextAlign::Center;
+
+  // The mark: a dark disc in an accent ring for a module, a dashed ring with a "+" for a free site.
+  if (m_selected == _site)
+  {
+    _ui.Draw().FillGlow(_at, _mark * 1.8f, theme.accent.WithAlpha(0.35f));
+    _ui.Draw().StrokeCircle(_at, _mark * 1.35f, 2.0f, theme.accent);
+  }
+  if (m_offersSystem)
+  {
+    // The owner's mockup (D179), its marks shaped by family (ADR-047): the shape says what stands on the
+    // site, its fill and edge what state it is in; a free site a faint dashed outline with a "+".
+    const FacilityState state = FacilityStateOf(_base, _site);
+    const std::optional<ModuleKind> shown = held.kind.has_value() ? held.kind
+                                            : queued != nullptr   ? std::optional<ModuleKind>{queued->kind}
+                                                                  : std::nullopt;
+    DrawFacilityMark(_ui, shown, state, _at, _mark * 1.05f);
+  }
+  else if (held.kind.has_value() && MarkStateOf(held.level) == ModuleMarkState::NotBuilt)
+  {
+    // A module that is not built (D201): a dashed circle, its sign faint, a small "+".
+    _ui.Draw().FillCircle(_at, _mark, theme.background.WithAlpha(0.55f));
+    DrawDashedRing(_ui.Draw(), _at, _mark, 2.0f, theme.mutedText, 14);
+    DrawModuleSign(_ui.Draw(), *held.kind, _at, _mark * 0.95f, theme.text.WithAlpha(NOT_BUILT_SIGN_OPACITY));
+    const float plus = std::max(_mark * 0.3f, _lineHeight * 0.4f);
+    const Point plusAt = {_at.x + _mark * 0.74f, _at.y - _mark * 0.74f};
+    _ui.Draw().FillCircle(plusAt, plus, theme.raised);
+    _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
+    DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
+  }
+  else if (held.kind.has_value())
+  {
+    _ui.Draw().FillCircle({_at.x, _at.y + _mark * 0.18f}, _mark * 1.05f, Color{0.0f, 0.0f, 0.0f, 0.35f});
+    _ui.Draw().FillCircle(_at, _mark, theme.background);
+    _ui.Draw().StrokeCircle(_at, _mark, 2.0f, theme.accent);
+    DrawModuleSign(_ui.Draw(), *held.kind, _at, _mark * 0.95f, theme.text);
+    // The level, in a small disc at the upper right.
+    const float badge = std::max(_mark * 0.36f, _lineHeight * 0.5f);
+    const Point badgeAt = {_at.x + _mark * 0.74f, _at.y - _mark * 0.74f};
+    _ui.Draw().FillCircle(badgeAt, badge, theme.accent);
+    _ui.LabelLine({badgeAt.x - badge, badgeAt.y - _lineHeight * 0.5f, badgeAt.x + badge, badgeAt.y + _lineHeight * 0.5f},
+                  std::to_wstring(held.level), boldCenter, theme.accentText);
+  }
+  else
+  {
+    _ui.Draw().FillCircle(_at, _mark, theme.background.WithAlpha(0.55f));
+    DrawDashedRing(_ui.Draw(), _at, _mark, 2.0f, theme.accent, 14);
+    if (queued != nullptr)
+    {
+      DrawModuleSign(_ui.Draw(), queued->kind, _at, _mark * 0.95f, theme.mutedText);
+    }
+    else
+    {
+      DrawPlus(_ui.Draw(), _at, _mark * 0.7f, 2.5f, theme.accent);
+    }
+  }
+  if (queued != nullptr)
+  {
+    // Only the job under way has a ring; one that waits shows its place in the queue instead (D201).
+    const QueueMark queueMark = QueueMarkOn(_base, _site);
+    if (queueMark.ring)
+    {
+      DrawActiveRing(_ui.Draw(), _at, _mark, theme.accent, theme.text, theme.background, Progress(*queued, _base.now),
+                     PulseOpacity(m_pulseSeconds));
+      m_pulsing = true;
+    }
+    else if (queueMark.place.has_value())
+    {
+      DrawQueuePlace(_ui, _at, _mark, *queueMark.place);
+    }
+  }
+}
+
+std::wstring BaseScreen::WallsName(const BaseSnapshot& _base) const
+{
+  const bool wallsBuilt = MarkStateOf(_base.walls) == ModuleMarkState::Built;
+  return !wallsBuilt      ? NotBuiltText(ModuleKind::Defenses)
+         : m_offersSystem ? std::format(L"{}  LV {}", ModuleLabel(ModuleKind::Defenses), _base.walls)
+                          : ModuleLevelName(ModuleKind::Defenses, _base.walls);
+}
+
+void BaseScreen::DrawWallsMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, Point _at, float _mark, float _lineHeight)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  TextStyle boldCenter = BoldBody(_ui);
+  boldCenter.align = NeuronClient::TextAlign::Center;
+  if (m_selected == WALLS)
+  {
+    _ui.Draw().StrokeCircle(_at, _mark * 1.35f, 2.0f, theme.accent);
+  }
+  const bool wallsBuilt = MarkStateOf(_base.walls) == ModuleMarkState::Built;
+  if (m_offersSystem)
+  {
+    // The Shield's dome (ADR-047), its level in the label beside it as a site's is.
+    DrawFacilityMark(_ui, ModuleKind::Defenses, FacilityStateOf(_base, WALLS), _at, _mark * 1.05f);
+    if (!wallsBuilt)
+    {
+      // D201's small "+" of a module that is not built, on the dome's shoulder.
+      const float plus = std::max(_mark * 0.3f, _lineHeight * 0.4f);
+      const Point plusAt = {_at.x + _mark * 0.9f, _at.y - _mark * 0.6f};
+      _ui.Draw().FillCircle(plusAt, plus, theme.raised);
+      _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
+      DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
+    }
+  }
+  else if (wallsBuilt)
+  {
+    _ui.Draw().FillCircle(_at, _mark, theme.background);
+    _ui.Draw().StrokeCircle(_at, _mark, 2.0f, theme.accent);
+    DrawModuleSign(_ui.Draw(), ModuleKind::Defenses, _at, _mark * 0.95f, theme.text);
+  }
+  else
+  {
+    // Not built (D201): a dashed circle, the sign faint, and a small "+" where a level's badge would be.
+    _ui.Draw().FillCircle(_at, _mark, theme.background.WithAlpha(0.55f));
+    DrawDashedRing(_ui.Draw(), _at, _mark, 2.0f, theme.mutedText, 14);
+    DrawModuleSign(_ui.Draw(), ModuleKind::Defenses, _at, _mark * 0.95f, theme.text.WithAlpha(NOT_BUILT_SIGN_OPACITY));
+    const float plus = std::max(_mark * 0.3f, _lineHeight * 0.4f);
+    const Point plusAt = {_at.x + _mark * 0.74f, _at.y - _mark * 0.74f};
+    _ui.Draw().FillCircle(plusAt, plus, theme.raised);
+    _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
+    DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
+  }
+  if (wallsBuilt && !m_offersSystem)
+  {
+    const float badge = std::max(_mark * 0.36f, _lineHeight * 0.5f);
+    const Point badgeAt = {_at.x + _mark * 0.74f, _at.y - _mark * 0.74f};
+    _ui.Draw().FillCircle(badgeAt, badge, theme.accent);
+    _ui.LabelLine({badgeAt.x - badge, badgeAt.y - _lineHeight * 0.5f, badgeAt.x + badge, badgeAt.y + _lineHeight * 0.5f},
+                  std::to_wstring(_base.walls), boldCenter, theme.accentText);
+  }
+}
+
+void BaseScreen::DrawWallsQueue(NeuronClient::Ui& _ui, const BaseSnapshot& _base, Point _at, float _mark)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const BaseQueueEntry* wallsQueued = _base.QueuedOn(WALLS);
+  const QueueMark wallsMark = QueueMarkOn(_base, WALLS);
+  if (wallsQueued != nullptr && wallsMark.ring)
+  {
+    DrawActiveRing(_ui.Draw(), _at, _mark, theme.accent, theme.text, theme.background, Progress(*wallsQueued, _base.now),
+                   PulseOpacity(m_pulseSeconds));
+    m_pulsing = true;
+  }
+  else if (wallsMark.place.has_value())
+  {
+    DrawQueuePlace(_ui, _at, _mark, *wallsMark.place);
+  }
+}
+
+void BaseScreen::ReadStationDrag(const NeuronClient::Ui& _ui, const Rect& _region)
+{
+  // A drag that starts on the station turns it, and only one that starts there: not one on a sheet, a panel or the
+  // rail, which scroll or are dragged themselves. A pinch and the wheel are WentOut's, and a tap is a mark's.
+  const auto onPanel = [&](Point _at)
+  {
+    const auto inside = [_at](const Rect& _rect) { return _rect.Contains(_at); };
+    return (m_layout.sheet.has_value() && inside(*m_layout.sheet)) || inside(m_layout.queue) ||
+           (m_layout.ships.has_value() && inside(*m_layout.ships)) || inside(m_layout.rail) || inside(m_layout.topBar) ||
+           (m_layout.title.has_value() && inside(*m_layout.title));
+  };
+  for (const NeuronClient::InputEvent& event : _ui.Input())
+  {
+    switch (event.kind)
+    {
+    case NeuronClient::InputKind::PanStart:
+      m_stationDrag = _region.Contains(event.position) && !onPanel(event.position);
+      break;
+    case NeuronClient::InputKind::Pan:
+      if (m_stationDrag && _region.Width() > 0.0f)
+      {
+        // A drag across the station's whole region is half a turn, and the near side goes with the finger.
+        m_turn.Drag(static_cast<double>(event.delta.x) / static_cast<double>(_region.Width()) * std::numbers::pi);
+      }
+      break;
+    case NeuronClient::InputKind::PanEnd:
+    case NeuronClient::InputKind::Cancel:
+    case NeuronClient::InputKind::Pinch:
+      if (m_stationDrag || m_turn.Dragging())
+      {
+        m_turn.Release(m_clockMilliseconds);
+      }
+      m_stationDrag = false;
+      break;
+    case NeuronClient::InputKind::Press:
+    case NeuronClient::InputKind::Tap:
+    case NeuronClient::InputKind::LongPress:
+    case NeuronClient::InputKind::Wheel:
+    case NeuronClient::InputKind::Twist:
+    case NeuronClient::InputKind::Tilt:
+    case NeuronClient::InputKind::TwoFingersUp:
+    case NeuronClient::InputKind::KeyDown:
+    case NeuronClient::InputKind::KeyUp:
+      break;
+    }
+  }
+}
+
+void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _clearRight, const BaseSnapshot& _base)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const std::array<float, 3> light = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
+  const StationPlan plan = PlanStation(_base);
+
+  // The callouts, from the top of the station down, and to one side and the other in turn (Design/3DPlan.md section
+  // 3): each site's, at its section, its collar or its work on the surface, and the walls', at the keel. The works on
+  // the surface are lowest.
+  struct Callout
+  {
+    std::uint32_t site = 0; // or WALLS
+    std::optional<std::size_t> section;
+    std::optional<std::size_t> work;
+    bool left = false;
+    bool ships = false; // the docked ships wait beside it
+    SiteWords words;
+    float slot = 0.0f; // its height in its column
+    Point target;
+    Point at;
+    Rect label;
+  };
+  std::vector<Callout> callouts;
+  for (std::size_t section = plan.sections.size(); section-- > 0;)
+  {
+    if (plan.sections[section].site.has_value())
+    {
+      callouts.push_back({*plan.sections[section].site, section, std::nullopt});
+    }
+    else
+    {
+      // The keel, which is no site's: the walls' callout stands there, the Shield round the station's foot.
+      callouts.push_back({WALLS, section, std::nullopt});
+    }
+  }
+  for (std::size_t work = 0; work < plan.works.size(); ++work)
+  {
+    callouts.push_back({plan.works[work].site, std::nullopt, work});
+  }
+  for (std::size_t index = 0; index < callouts.size(); ++index)
+  {
+    callouts[index].left = index % 2 == 0;
+  }
+
+  // The docked ships wait beside the Dock's callout, or Command's while there is no Dock (C-18 brings them to the arms).
+  std::vector<std::size_t> docked;
+  if (m_offersSystem)
+  {
+    for (std::size_t ship = 0; ship < _base.ships.size(); ++ship)
+    {
+      if (_base.ships[ship].status == CommonLogic::ShipStatus::Docked && _base.ships[ship].place == _base.place)
+      {
+        docked.push_back(ship);
+      }
+    }
+  }
+  if (!docked.empty())
+  {
+    const auto onModule = [&](ModuleKind _kind)
+    {
+      return std::ranges::find_if(callouts,
+                                  [&](const Callout& _callout)
+                                  {
+                                    return _callout.section.has_value() &&
+                                           plan.sections[*_callout.section].kind == StationSectionKind::Module &&
+                                           plan.sections[*_callout.section].module == _kind;
+                                  });
+    };
+    auto host = onModule(ModuleKind::Dock);
+    if (host == callouts.end())
+    {
+      host = onModule(ModuleKind::Command);
+    }
+    if (host != callouts.end())
+    {
+      host->ships = true;
+    }
+  }
+
+  // A mark is a full target (MINIMUM_TARGET_MILLIMETERS), its label beside it on the side away from the station. On
+  // one column there is no room for a label (MvpPlan 3.9), as on the body: the mark's shape, its level and its arc say
+  // what it is, and its sheet names it.
+  const float mark = std::max(_ui.TargetPixels() * 0.5f, _ui.Pixels(STATION_MARK_MILLIMETERS));
+  const TextStyle bold = BoldBody(_ui);
+  TextStyle boldCenter = bold;
+  boldCenter.align = NeuronClient::TextAlign::Center;
+  TextStyle regularCenter = OneLine(_ui);
+  regularCenter.align = NeuronClient::TextAlign::Center;
+  const float lineHeight = _ui.Measure(L"0", bold, _area.Width()).height;
+  const float labelPad = _ui.Pixels(1.0);
+  const float gap = _ui.Pixels(STATION_CALLOUT_GAP_MILLIMETERS);
+  std::array<float, 2> labelWidths = {0.0f, 0.0f}; // left, right
+  for (Callout& callout : callouts)
+  {
+    callout.words = callout.site == WALLS ? SiteWords{WallsName(_base), {}, theme.mutedText} : WordsOf(_ui, _base, callout.site);
+    const float width =
+      std::max(_ui.Measure(callout.words.name, bold, _area.Width()).width,
+               callout.words.status.empty() ? 0.0f : _ui.Measure(callout.words.status, regularCenter, _area.Width()).width) +
+      2.0f * labelPad + _ui.Pixels(1.0);
+    float& widest = labelWidths[callout.left ? 0 : 1];
+    widest = std::max(widest, width);
+  }
+
+  // Where the station and its callouts stand: in landscape to the right of the panels at the left, where that leaves
+  // the station room, and otherwise the whole area, under the panels. A side whose marks do not fit one above the other
+  // takes a second column, and a third, outward from the station; its labels then give way, as on one column, and so
+  // do they where there is no room for them beside the station.
+  const float limbTop = _area.bottom - _area.Height() * LIMB_SHARE;
+  const float leastSpire = _ui.Pixels(STATION_LEAST_WIDTH_MILLIMETERS);
+  const float labelHeight = 2.0f * lineHeight + labelPad;
+  const float shipRow = 2.0f * mark + gap;
+  const float step = 2.0f * mark + gap; // from one column of marks to the next
+  const auto core = [&](bool _labels) { return std::max(2.0f * mark, _labels ? labelHeight : 0.0f); };
+  // The height _columns columns of one side take at the most, the side's callouts dealt to them in turn from the top.
+  const auto stackHeight = [&](bool _left, std::size_t _columns, bool _labels)
+  {
+    std::vector<float> heights(_columns, -gap);
+    std::size_t dealt = 0;
+    for (const Callout& callout : callouts)
+    {
+      if (callout.left == _left)
+      {
+        heights[dealt++ % _columns] += core(_labels) + (callout.ships ? shipRow : 0.0f) + gap;
+      }
+    }
+    return *std::ranges::max_element(heights);
+  };
+  const auto columnWidth = [&](bool _left, std::size_t _columns, bool _labels)
+  { return static_cast<float>(_columns) * step + gap + (_labels ? labelWidths[_left ? 0 : 1] + gap : 0.0f); };
+  Rect region = _area.Inflated(-spacing * 0.5f);
+  bool labels = false;
+  std::array<std::size_t, 2> columns = {1, 1}; // left, right
+  {
+    const Rect clear = {std::max(region.left, _clearRight + spacing), region.top, region.right, region.bottom};
+    const std::array<std::pair<Rect, bool>, 4> tries = {
+      {{clear, m_layout.landscape}, {clear, false}, {region, m_layout.landscape}, {region, false}}};
+    bool found = false;
+    for (const auto& [candidate, withLabels] : tries)
+    {
+      std::array<std::size_t, 2> wanted = {1, 1};
+      bool stacks = true;
+      for (const bool left : {true, false})
+      {
+        std::size_t& count = wanted[left ? 0 : 1];
+        while (count < STATION_MOST_COLUMNS && stackHeight(left, count, withLabels) > candidate.Height())
+        {
+          ++count;
+        }
+        stacks = stacks && stackHeight(left, count, withLabels) <= candidate.Height() && (!withLabels || count == 1);
+      }
+      if (stacks && candidate.Width() - columnWidth(true, wanted[0], withLabels) - columnWidth(false, wanted[1], withLabels) >= leastSpire)
+      {
+        region = candidate;
+        labels = withLabels;
+        columns = wanted;
+        found = true;
+        break;
+      }
+    }
+    if (!found)
+    {
+      // No way fits: the whole area, no labels, and as many columns as leave the station its least width; the marks of
+      // a column then crowd closer than a slot apart, each still tapped at its middle.
+      for (const bool left : {true, false})
+      {
+        std::size_t& count = columns[left ? 0 : 1];
+        while (count < STATION_MOST_COLUMNS && stackHeight(left, count, false) > region.Height() &&
+               region.Width() - columnWidth(true, columns[0] + (left ? 1 : 0), false) -
+                   columnWidth(false, columns[1] + (left ? 0 : 1), false) >=
+                 leastSpire)
+        {
+          ++count;
+        }
+      }
+    }
+  }
+  ReadStationDrag(_ui, region);
+  m_turn.Advance(m_clockMilliseconds);
+
+  const float leftColumns = columnWidth(true, columns[0], labels);
+  const Rect spireBox = {region.left + leftColumns, region.top + mark,
+                         std::max(region.left + leftColumns + 1.0f, region.right - columnWidth(false, columns[1], labels)),
+                         std::max(region.top + mark + 1.0f, limbTop - spacing)};
+  const StationCamera camera(plan, spireBox, _ui.Bounds());
+  m_layout.station = camera.Bounds();
+  const float axisX = camera.ScreenAt({0.0f, 0.0f, 0.0f}).x;
+
+  // Hollin, as the body view draws it, where there is no system map to show it (D196).
+  const Point bodyCenter = _area.Center();
+  const float bodyRadius = BodyRadius(_ui, _area);
+  if (!m_offersSystem)
+  {
+    const SurfaceLook hollin = SurfaceFor(L"Hollin");
+    _ui.Draw().FillSurface({bodyCenter.x + bodyRadius * 1.45f, bodyCenter.y - bodyRadius * 1.25f}, bodyRadius * 1.6f, hollin.palette,
+                           hollin.seed, Color{0.55f, 0.55f, 0.55f, 0.55f}, light[0], light[1], light[2]);
+  }
+
+  // The body below, its lit limb across the foot of the area and partly off it, lit from the star as the map lights it
+  // (D189, D193, ADR-041), with its halo where it has air (D194).
+  const float limbRadius = std::max(_area.Width(), _area.Height()) * LIMB_RADIUS_SHARE;
+  const Point limbCenter = {axisX, limbTop + limbRadius};
+  m_layout.body = {limbCenter.x - limbRadius, limbCenter.y - limbRadius, limbCenter.x + limbRadius, limbCenter.y + limbRadius};
+  const SurfaceLook look = SurfaceFor(_base.place);
+  if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
+  {
+    _ui.Draw().FillGlow(limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f));
+  }
+  _ui.Draw().FillSurface(limbCenter, limbRadius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, light[0], light[1], light[2]);
+
+  // The station over it, from the baked table (ADR-072): lit by the same star, a little light given back from the body
+  // below, and as much everywhere as the planets' night side keeps (ADR-041).
+  NeuronClient::MeshScene scene;
+  scene.clip = camera.Clip();
+  scene.starToward = camera.WorldToward(light);
+  scene.starColor = STATION_STAR_COLOR;
+  scene.fillToward = camera.WorldToward({0.0f, -0.98f, 0.20f});
+  scene.fillColor = STATION_FILL_COLOR;
+  scene.ambient = STATION_AMBIENT;
+  // The six materials from the theme's colours (Ui.h), as the bench has them (ADR-072).
+  const auto shade = [](const Color& _color, float _share)
+  { return std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}; };
+  scene.materials = {shade(theme.standing, 0.62f), shade(theme.mutedText, 0.42f), shade(theme.background, 1.0f),
+                     shade(theme.needs, 1.0f),     shade(theme.standing, 0.80f),  shade(theme.accent, 0.85f)};
+  const std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, STATION_REST_RADIANS + m_turn.Radians());
+  _ui.Draw().DrawMeshes(scene, instances);
+
+  // The works on the surface (D296), small and lit on the limb below the station, each to the side of its callout and
+  // clear of the marks beside the station.
+  std::vector<Point> works(plan.works.size());
+  for (const Callout& callout : callouts)
+  {
+    if (!callout.work.has_value())
+    {
+      continue;
+    }
+    const float across = std::min(spireBox.Width() * SURFACE_WORK_SHARE, limbRadius * 0.9f);
+    const float x = axisX + (callout.left ? -across : across);
+    const float dx = x - limbCenter.x;
+    const float y = limbCenter.y - std::sqrt(std::max(0.0f, limbRadius * limbRadius - dx * dx)) + _ui.Pixels(1.6);
+    works[*callout.work] = {x, y};
+  }
+  const Color lamp = {1.0f, 0.88f, 0.66f, 1.0f};
+  for (const Point& work : works)
+  {
+    // A procedural mark for now: the glow of its lights on the ice, a dark block, and a row of lamps.
+    const float size = _ui.Pixels(1.2);
+    _ui.Draw().FillGlow(work, size * 3.2f, lamp.WithAlpha(0.30f));
+    _ui.Draw().FillRect({work.x - size, work.y - size * 0.55f, work.x + size, work.y + size * 0.55f}, Color{0.05f, 0.06f, 0.08f, 0.9f},
+                        size * 0.2f);
+    for (const float along : {-0.6f, 0.0f, 0.6f})
+    {
+      _ui.Draw().FillCircle({work.x + along * size, work.y}, std::max(1.0f, size * 0.16f), lamp);
+    }
+  }
+
+  // Each callout's target, which turning does not move: a section's is on the axis at its middle, out by its body on
+  // the callout's side; a work's is the work.
+  for (Callout& callout : callouts)
+  {
+    if (callout.work.has_value())
+    {
+      callout.target = works[*callout.work];
+      continue;
+    }
+    const StationSection& section = plan.sections[*callout.section];
+    const float middle = section.footMeters + section.heightMeters * 0.5f;
+    const Point axis = camera.ScreenAt({0.0f, middle, 0.0f});
+    const float out = camera.ScreenAt({section.coreMeters, middle, 0.0f}).x - axis.x;
+    callout.target = {axis.x + (callout.left ? -out : out), axis.y};
+  }
+
+  // The marks in columns beside the station, each as near its target's height as the marks above and below it let it
+  // be, and none outside the region.
+  const float coreHeight = core(labels); // the mark and its label, without the ships
+  for (Callout& callout : callouts)
+  {
+    callout.slot = coreHeight + (callout.ships ? shipRow : 0.0f);
+  }
+  for (const bool left : {true, false})
+  {
+    std::vector<Callout*> side;
+    for (Callout& callout : callouts)
+    {
+      if (callout.left == left)
+      {
+        side.push_back(&callout);
+      }
+    }
+    std::ranges::stable_sort(side, {}, [](const Callout* _callout) { return _callout->target.y; });
+    const std::size_t count = columns[left ? 0 : 1];
+    for (std::size_t columnIndex = 0; columnIndex < count; ++columnIndex)
+    {
+      std::vector<Callout*> column;
+      for (std::size_t index = columnIndex; index < side.size(); index += count)
+      {
+        column.push_back(side[index]);
+      }
+      if (column.empty())
+      {
+        continue;
+      }
+      // The top of each slot: first pushed down below the one above, then pulled up above the one below and the foot.
+      // Where the column is taller than the region, its slots crowd closer than a gap apart, evenly.
+      float total = -gap;
+      for (const Callout* callout : column)
+      {
+        total += callout->slot + gap;
+      }
+      const float apart =
+        total <= region.Height() || column.size() < 2 ? gap : gap - (total - region.Height()) / static_cast<float>(column.size() - 1);
+      std::vector<float> tops(column.size());
+      float floor = region.top;
+      for (std::size_t index = 0; index < column.size(); ++index)
+      {
+        const float wanted = column[index]->target.y - coreHeight * 0.5f;
+        tops[index] = apart < gap ? floor : std::max(wanted, floor);
+        floor = tops[index] + column[index]->slot + apart;
+      }
+      float ceiling = region.bottom;
+      for (std::size_t index = column.size(); index-- > 0;)
+      {
+        tops[index] = std::max(region.top, std::min(tops[index], ceiling - column[index]->slot));
+        ceiling = tops[index] - apart;
+      }
+      const float out = static_cast<float>(columnIndex) * step;
+      const float markX = left ? spireBox.left - gap - mark - out : spireBox.right + gap + mark + out;
+      for (std::size_t index = 0; index < column.size(); ++index)
+      {
+        Callout& callout = *column[index];
+        callout.at = {markX, tops[index] + coreHeight * 0.5f};
+        if (labels)
+        {
+          const float width = labelWidths[left ? 0 : 1];
+          const float height = (callout.words.status.empty() ? 1.0f : 2.0f) * lineHeight + labelPad;
+          const float right = left ? callout.at.x - mark - gap : callout.at.x + mark + gap + width;
+          callout.label = {right - width, callout.at.y - height * 0.5f, right, callout.at.y + height * 0.5f};
+        }
+      }
+    }
+  }
+
+  // The hairlines, over the station: from each mark's edge to what it names, with a dot where it ends.
+  const float hairline = std::max(1.0f, _ui.Pixels(STATION_HAIRLINE_MILLIMETERS));
+  for (const Callout& callout : callouts)
+  {
+    const Point from = {callout.at.x + (callout.left ? mark : -mark), callout.at.y};
+    _ui.Draw().Line(from, callout.target, hairline, theme.mutedText.WithAlpha(0.75f));
+    _ui.Draw().FillCircle(callout.target, hairline * 2.0f, theme.text.WithAlpha(0.85f));
+  }
+
+  m_layout.siteMarks.assign(_base.sites.size(), Rect{});
+  m_layout.siteLabels.assign(_base.sites.size(), Rect{});
+  m_layout.siteTargets.assign(_base.sites.size(), Point{});
+  for (const Callout& callout : callouts)
+  {
+    const Point at = callout.at;
+    const Rect markRect = {at.x - mark, at.y - mark, at.x + mark, at.y + mark};
+    const bool walls = callout.site == WALLS;
+    if (walls)
+    {
+      m_layout.walls = markRect;
+      DrawWallsMark(_ui, _base, at, mark, lineHeight);
+    }
+    else
+    {
+      m_layout.siteMarks[callout.site] = markRect;
+      m_layout.siteTargets[callout.site] = callout.target;
+      DrawSiteMark(_ui, _base, callout.site, at, mark, lineHeight);
+    }
+    if (labels)
+    {
+      const Rect& label = callout.label;
+      const bool selected = m_selected == callout.site;
+      const bool muted = walls && MarkStateOf(_base.walls) != ModuleMarkState::Built;
+      _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
+      _ui.Draw().StrokeRect(label, theme.mutedText.WithAlpha(selected ? 0.0f : 0.3f), 1.0f, _ui.Pixels(0.8));
+      const std::wstring& name = callout.words.name;
+      _ui.LabelLine({label.left, label.top + labelPad * 0.5f, label.right, label.top + labelPad * 0.5f + lineHeight}, name, boldCenter,
+                    name == L"+ Build" || name.starts_with(L"Build site") ? theme.accent
+                    : muted                                               ? theme.mutedText
+                                                                          : theme.text);
+      if (!callout.words.status.empty())
+      {
+        _ui.LabelLine({label.left, label.top + labelPad * 0.5f + lineHeight, label.right, label.bottom}, callout.words.status,
+                      regularCenter, callout.words.statusColor);
+      }
+      if (!walls)
+      {
+        m_layout.siteLabels[callout.site] = label;
+      }
+    }
+    if (walls)
+    {
+      DrawWallsQueue(_ui, _base, at, mark);
+    }
+
+    // The mark and its label each take a touch, so a finger on either opens the sheet.
+    const bool tapped = walls ? _ui.Area(NeuronClient::MakeId("base-walls"), markRect) ||
+                                  (labels && _ui.Area(NeuronClient::MakeId("base-walls-label"), callout.label))
+                              : _ui.Area(NeuronClient::MakeId("base-site", callout.site), markRect) ||
+                                  (labels && _ui.Area(NeuronClient::MakeId("base-site-label", callout.site), callout.label));
+    if (tapped)
+    {
+      m_selected = callout.site;
+      m_sheet.Open(callout.site);
+      m_markQueue = false;
+      m_markPlace.reset();
+    }
+
+    // The ships docked here, beside it in a row toward the station, each a small dart; a tap on one opens its send
+    // sheet, as its row in the ships panel does.
+    if (callout.ships)
+    {
+      const float rowY = at.y + coreHeight * 0.5f + gap + mark;
+      const float shipStep = 2.0f * mark + gap * 0.5f;
+      const float room = std::max(0.0f, std::abs(axisX - at.x) - mark);
+      const std::size_t fits = std::max<std::size_t>(1, static_cast<std::size_t>(room / shipStep) + 1);
+      for (std::size_t i = 0; i < std::min(docked.size(), fits); ++i)
+      {
+        const float x = at.x + (callout.left ? 1.0f : -1.0f) * shipStep * static_cast<float>(i);
+        const Point shipAt = {x, rowY};
+        const float size = std::max(4.0f, mark * 0.42f);
+        const std::array<Point, 3> dart = {Point{shipAt.x, shipAt.y - size}, Point{shipAt.x + size * 0.6f, shipAt.y + size * 0.7f},
+                                           Point{shipAt.x - size * 0.6f, shipAt.y + size * 0.7f}};
+        _ui.Draw().FillCircle(shipAt, size * 1.1f, theme.background.WithAlpha(0.6f));
+        _ui.FillPolygon(dart, theme.text);
+        if (_ui.Area(NeuronClient::MakeId("base-orbit-ship", i), {shipAt.x - mark, shipAt.y - mark, shipAt.x + mark, shipAt.y + mark}))
+        {
+          OpenSend({_base.ships[docked[i]].ship, std::nullopt});
+        }
+      }
+    }
   }
 }
 

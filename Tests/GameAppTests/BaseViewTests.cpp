@@ -35,6 +35,7 @@
 #include "SeatBrief.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "StationTable.h"
 #include "Units.h"
 #include "SeatFeed.h"
 #include "SeatText.h"
@@ -137,6 +138,8 @@ public:
       m_viewport(_viewport),
       m_fixture(_moment)
   {
+    // The base drawn as its station (D296), as the game draws it where the mesh pipeline stands.
+    m_screen.SetStation(&StationTable());
   }
 
   GameApp::BaseScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})

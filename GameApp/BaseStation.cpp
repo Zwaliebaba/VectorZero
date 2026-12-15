@@ -1,0 +1,494 @@
+#include "pch.h"
+
+#include "BaseStation.h"
+
+#include "StationParts.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <numbers>
+#include <optional>
+#include <vector>
+
+namespace GameApp
+{
+
+namespace
+{
+
+using NeuronClient::MeshAxis;
+using NeuronClient::MeshInstance;
+using NeuronClient::MeshTransform;
+using NeuronClient::ModelTable;
+using NeuronClient::Point;
+using NeuronClient::Rect;
+using NeuronClient::StationPart;
+
+constexpr double PI = std::numbers::pi;
+
+// Tools/StationModels/README.md section 4: the heights a part takes on the spire, in metres.
+constexpr float KEEL_METERS = 44.0f;
+constexpr float COLLAR_METERS = 14.0f;
+constexpr float DEPOT_TIER_METERS = 20.0f;
+constexpr float SHIPYARD_END_METERS = 3.0f;
+constexpr float SHIPYARD_BAY_METERS = 42.0f;
+constexpr float HABITAT_RING_METERS = 13.0f;
+constexpr float DOCK_HUB_METERS = 12.0f;
+constexpr float COMMAND_CORE_METERS = 36.0f;
+constexpr float COMMAND_DECK_METERS = 12.0f;
+constexpr float COMMAND_CAP_METERS = 8.0f;
+constexpr float LAB_METERS = 24.0f;
+constexpr std::array<float, 3> LAB_BOOM_METERS = {6.5f, 12.0f, 17.5f};
+constexpr float ARRAY_MAST_METERS = 24.0f;
+constexpr float ARRAY_TIP_METERS = 40.0f;
+
+// The highest level each family's parts show (the README's table).
+constexpr std::int32_t ARRAY_MOST = 4;
+constexpr std::int32_t LAB_MOST = 3;
+constexpr std::int32_t COMMAND_MOST = 5;
+constexpr std::int32_t DOCK_MOST = 5;
+constexpr std::int32_t HABITAT_MOST = 6;
+constexpr std::int32_t SHIPYARD_MOST = 3;
+constexpr std::int32_t DEPOT_MOST = 6;
+
+// The order on the spire from the keel up (D302, D303).
+constexpr std::array<ModuleKind, 7> SPIRE_ORDER = {ModuleKind::Depot,   ModuleKind::Shipyard, ModuleKind::Habitat, ModuleKind::Dock,
+                                                   ModuleKind::Command, ModuleKind::Lab,      ModuleKind::Array};
+
+// Each section's body and reach from the axis, in metres, from the parts' boxes (README section 5): the body is where
+// a callout's hairline ends, the reach what the camera keeps in view.
+struct Girth
+{
+  float coreMeters = 0.0f;
+  float reachMeters = 0.0f;
+};
+constexpr Girth KEEL_GIRTH = {30.0f, 49.0f};
+constexpr Girth COLLAR_GIRTH = {16.0f, 23.0f};
+
+[[nodiscard]] Girth GirthOf(ModuleKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case ModuleKind::Depot:
+    return {9.0f, 24.0f};
+  case ModuleKind::Shipyard:
+    return {21.0f, 30.0f};
+  case ModuleKind::Habitat:
+    return {26.0f, 46.0f};
+  case ModuleKind::Dock:
+    return {10.0f, 55.0f};
+  case ModuleKind::Command:
+    return {30.0f, 57.0f};
+  case ModuleKind::Lab:
+    return {13.0f, 53.0f};
+  case ModuleKind::Array:
+    return {4.0f, 17.0f};
+  case ModuleKind::Mine:
+  case ModuleKind::IceWorks:
+  case ModuleKind::Defenses:
+    break;
+  }
+  return {};
+}
+
+[[nodiscard]] std::array<float, 3> Unit(const std::array<float, 3>& _vector) noexcept
+{
+  const float length = std::sqrt(_vector[0] * _vector[0] + _vector[1] * _vector[1] + _vector[2] * _vector[2]);
+  return length > 0.0f ? std::array<float, 3>{_vector[0] / length, _vector[1] / length, _vector[2] / length} : _vector;
+}
+
+// The camera: 20 degrees from top to bottom, and 8 degrees above the station's middle, from +Z.
+constexpr double FIELD_OF_VIEW_RADIANS = 20.0 * PI / 180.0;
+constexpr double ELEVATION_RADIANS = 8.0 * PI / 180.0;
+
+} // namespace
+
+bool StandsOnSurface(ModuleKind _kind) noexcept
+{
+  return _kind == ModuleKind::Mine || _kind == ModuleKind::IceWorks;
+}
+
+std::int32_t StationLevelOf(ModuleKind _kind, std::int32_t _level) noexcept
+{
+  std::int32_t most = 0;
+  switch (_kind)
+  {
+  case ModuleKind::Array:
+    most = ARRAY_MOST;
+    break;
+  case ModuleKind::Lab:
+    most = LAB_MOST;
+    break;
+  case ModuleKind::Command:
+    most = COMMAND_MOST;
+    break;
+  case ModuleKind::Dock:
+    most = DOCK_MOST;
+    break;
+  case ModuleKind::Habitat:
+    most = HABITAT_MOST;
+    break;
+  case ModuleKind::Shipyard:
+    most = SHIPYARD_MOST;
+    break;
+  case ModuleKind::Depot:
+    most = DEPOT_MOST;
+    break;
+  case ModuleKind::Mine:
+  case ModuleKind::IceWorks:
+  case ModuleKind::Defenses:
+    return 0;
+  }
+  return std::clamp(_level, 1, most);
+}
+
+float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level) noexcept
+{
+  const std::int32_t level = StationLevelOf(_kind, _level);
+  const auto count = static_cast<float>(level);
+  switch (_kind)
+  {
+  case ModuleKind::Array:
+    return ARRAY_MAST_METERS * count + ARRAY_TIP_METERS;
+  case ModuleKind::Lab:
+    return LAB_METERS;
+  case ModuleKind::Command:
+    return COMMAND_CORE_METERS + COMMAND_DECK_METERS * (count - 1.0f) + COMMAND_CAP_METERS;
+  case ModuleKind::Dock:
+    return DOCK_HUB_METERS * count;
+  case ModuleKind::Habitat:
+    return HABITAT_RING_METERS * count;
+  case ModuleKind::Shipyard:
+    return 2.0f * SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * count;
+  case ModuleKind::Depot:
+    return DEPOT_TIER_METERS * static_cast<float>((level + 1) / 2);
+  case ModuleKind::Mine:
+  case ModuleKind::IceWorks:
+  case ModuleKind::Defenses:
+    break;
+  }
+  return 0.0f;
+}
+
+StationPlan PlanStation(const BaseSnapshot& _base)
+{
+  StationPlan plan;
+  float foot = 0.0f;
+  const auto add = [&](StationSection _section, Girth _girth)
+  {
+    _section.footMeters = foot;
+    _section.coreMeters = _girth.coreMeters;
+    _section.reachMeters = _girth.reachMeters;
+    foot += _section.heightMeters;
+    plan.sections.push_back(_section);
+  };
+
+  add({StationSectionKind::Keel, ModuleKind::Command, 0, std::nullopt, 0.0f, KEEL_METERS}, KEEL_GIRTH);
+
+  // The free sites' collars together above the keel, where the station grows, the lowest site nearest the keel. A
+  // site whose module is not built yet, or only queued, is free on the station (C-17 draws what is planned there).
+  for (std::size_t site = 0; site < _base.sites.size(); ++site)
+  {
+    const BaseSite& held = _base.sites[site];
+    const bool built = held.kind.has_value() && held.level >= 1;
+    if (!built && !(held.kind.has_value() && StandsOnSurface(*held.kind)))
+    {
+      add({StationSectionKind::Collar, ModuleKind::Command, 0, static_cast<std::uint32_t>(site), 0.0f, COLLAR_METERS}, COLLAR_GIRTH);
+    }
+  }
+
+  // Each built module at its family's place, whichever site it stands on (D303). An outpost has one of each kind.
+  for (const ModuleKind kind : SPIRE_ORDER)
+  {
+    for (std::size_t site = 0; site < _base.sites.size(); ++site)
+    {
+      const BaseSite& held = _base.sites[site];
+      if (held.kind == kind && held.level >= 1)
+      {
+        add({StationSectionKind::Module, kind, StationLevelOf(kind, held.level), static_cast<std::uint32_t>(site), 0.0f,
+             ModuleHeightMeters(kind, held.level)},
+            GirthOf(kind));
+      }
+    }
+  }
+  plan.heightMeters = foot;
+
+  for (std::size_t site = 0; site < _base.sites.size(); ++site)
+  {
+    const BaseSite& held = _base.sites[site];
+    if (held.kind.has_value() && StandsOnSurface(*held.kind))
+    {
+      plan.works.push_back({static_cast<std::uint32_t>(site), *held.kind, held.level});
+    }
+  }
+  return plan;
+}
+
+std::vector<MeshInstance> StationInstances(const ModelTable& _table, const StationPlan& _plan, double _turnRadians)
+{
+  std::vector<MeshInstance> station;
+  const MeshTransform turned = NeuronClient::MeshTurned(MeshAxis::Y, _turnRadians);
+  // The README's placement: turned about the spire, counter-clockwise from above, and then raised.
+  const auto place = [&](StationPart _part, float _heightMeters, double _turnDegrees, float _lamp)
+  {
+    const std::optional<std::size_t> found = _table.Find(static_cast<std::uint32_t>(_part));
+    if (!found.has_value())
+    {
+      return;
+    }
+    MeshInstance instance;
+    instance.part = static_cast<std::uint32_t>(*found);
+    const MeshTransform at = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, _turnDegrees * PI / 180.0),
+                                                    NeuronClient::MeshMoved(0.0f, _heightMeters, 0.0f));
+    instance.world = NeuronClient::MeshThen(at, turned);
+    instance.lamp = _lamp;
+    station.push_back(instance);
+  };
+
+  for (const StationSection& section : _plan.sections)
+  {
+    const float foot = section.footMeters;
+    const std::int32_t level = section.level;
+    const auto count = static_cast<std::size_t>(std::max(level, 0));
+    // Every built module is lit, and so is the keel: there is nothing dark yet (C-17 and C-19 bring the dark).
+    constexpr float LIT = 1.0f;
+    switch (section.kind)
+    {
+    case StationSectionKind::Keel:
+      place(StationPart::Keel, foot, 0.0, LIT);
+      continue;
+    case StationSectionKind::Collar:
+      place(StationPart::Collar, foot, 0.0, 0.0f);
+      continue;
+    case StationSectionKind::Module:
+      break;
+    }
+    switch (section.module)
+    {
+    case ModuleKind::Depot:
+      // A tier for every two tanks, each turned 60 degrees on from the one below, and its tanks to one side and the other.
+      for (std::size_t tank = 0; tank < count; ++tank)
+      {
+        const std::size_t tier = tank / 2;
+        const float height = foot + DEPOT_TIER_METERS * static_cast<float>(tier);
+        const double turn = 60.0 * static_cast<double>(tier);
+        if (tank % 2 == 0)
+        {
+          place(StationPart::DepotTier, height, turn, LIT);
+        }
+        place(StationPart::DepotTank, height, turn + (tank % 2 == 0 ? 0.0 : 180.0), LIT);
+      }
+      break;
+    case ModuleKind::Shipyard:
+      place(StationPart::ShipyardEnd, foot, 0.0, LIT);
+      for (std::size_t bay = 0; bay < count; ++bay)
+      {
+        place(StationPart::ShipyardBay, foot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(bay), 0.0, LIT);
+      }
+      place(StationPart::ShipyardEnd, foot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(count), 0.0, LIT);
+      break;
+    case ModuleKind::Habitat:
+      for (std::size_t ring = 0; ring < count; ++ring)
+      {
+        place(StationPart::HabitatRing, foot + HABITAT_RING_METERS * static_cast<float>(ring), 0.0, LIT);
+      }
+      break;
+    case ModuleKind::Dock:
+      // The first arm is the topmost, and the arms stand to one side and the other in turn.
+      for (std::size_t arm = 0; arm < count; ++arm)
+      {
+        const float height = foot + DOCK_HUB_METERS * static_cast<float>(count - 1 - arm);
+        place(StationPart::DockHub, height, 0.0, LIT);
+        place(StationPart::DockArm, height, 180.0 * static_cast<double>(arm), LIT);
+      }
+      break;
+    case ModuleKind::Command:
+      place(StationPart::CommandCore, foot, 0.0, LIT);
+      for (std::size_t deck = 0; deck + 1 < count; ++deck)
+      {
+        place(StationPart::CommandDeck, foot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(deck), 0.0, LIT);
+      }
+      place(StationPart::CommandCap, foot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(count - 1), 0.0, LIT);
+      break;
+    case ModuleKind::Lab:
+      // The drum, and its booms in one plane, the long end to one side and the other in turn.
+      place(StationPart::LabCore, foot, 0.0, LIT);
+      for (std::size_t boom = 0; boom < std::min(count, LAB_BOOM_METERS.size()); ++boom)
+      {
+        place(StationPart::LabBoom, foot + LAB_BOOM_METERS[boom], boom % 2 == 0 ? 0.0 : 180.0, LIT);
+      }
+      break;
+    case ModuleKind::Array:
+      // Lengths of mast, each a quarter turn on, and the mast's head.
+      for (std::size_t mast = 0; mast < count; ++mast)
+      {
+        place(StationPart::ArrayMast, foot + ARRAY_MAST_METERS * static_cast<float>(mast), 90.0 * static_cast<double>(mast), LIT);
+      }
+      place(StationPart::ArrayTip, foot + ARRAY_MAST_METERS * static_cast<float>(count), 0.0, LIT);
+      break;
+    case ModuleKind::Mine:
+    case ModuleKind::IceWorks:
+    case ModuleKind::Defenses:
+      break;
+    }
+  }
+  return station;
+}
+
+StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame) noexcept
+{
+  const double boxWidth = std::max(1.0, static_cast<double>(_box.Width()));
+  const double boxHeight = std::max(1.0, static_cast<double>(_box.Height()));
+  const double aspect = boxWidth / boxHeight;
+  double reach = 1.0;
+  for (const StationSection& section : _plan.sections)
+  {
+    reach = std::max(reach, static_cast<double>(section.reachMeters));
+  }
+  const double height = std::max(1.0, static_cast<double>(_plan.heightMeters));
+
+  // Stand back until the station would fill the box, more or less; the box's own scale below makes it exact.
+  const double viewPerMeter = 2.0 * std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
+  const double distance = std::max(height / viewPerMeter, 2.0 * reach / (aspect * viewPerMeter)) * 1.2;
+  const std::array<double, 3> target = {0.0, height * 0.5, 0.0};
+  const std::array<double, 3> eye = {0.0, target[1] + distance * std::sin(ELEVATION_RADIANS), distance * std::cos(ELEVATION_RADIANS)};
+  const double around = std::hypot(height * 0.5, reach) * 1.5;
+  m_view = NeuronClient::MeshLookAt(eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, aspect, std::max(1.0, distance - around),
+                                    distance + around);
+  m_toward = Unit({0.0f, static_cast<float>(std::sin(ELEVATION_RADIANS)), static_cast<float>(std::cos(ELEVATION_RADIANS))});
+  m_up = Unit({0.0f, static_cast<float>(std::cos(ELEVATION_RADIANS)), -static_cast<float>(std::sin(ELEVATION_RADIANS))});
+
+  // What the station takes in the camera's view, whichever way it is turned: each section as a drum of its reach.
+  float lowX = std::numeric_limits<float>::max();
+  float highX = std::numeric_limits<float>::lowest();
+  float lowY = std::numeric_limits<float>::max();
+  float highY = std::numeric_limits<float>::lowest();
+  for (const StationSection& section : _plan.sections)
+  {
+    const float reachMeters = section.reachMeters;
+    for (const float y : {section.footMeters, section.footMeters + section.heightMeters})
+    {
+      for (const std::array<float, 3> point : {std::array<float, 3>{reachMeters, y, 0.0f}, std::array<float, 3>{-reachMeters, y, 0.0f},
+                                               std::array<float, 3>{0.0f, y, reachMeters}, std::array<float, 3>{0.0f, y, -reachMeters}})
+      {
+        const std::array<float, 4> seen = NeuronClient::MeshClipAt(m_view, point);
+        lowX = std::min(lowX, seen[0]);
+        highX = std::max(highX, seen[0]);
+        lowY = std::min(lowY, seen[1]);
+        highY = std::max(highY, seen[1]);
+      }
+    }
+  }
+
+  // In the box's pixels the camera's view is square, so one scale fits both ways: the axis in the middle of the box,
+  // the foot on the box's foot, and the station as large as the box lets it be.
+  const float halfWidth = static_cast<float>(boxWidth * 0.5);
+  const float halfHeight = static_cast<float>(boxHeight * 0.5);
+  const float spanX = std::max(1e-4f, 2.0f * std::max(std::abs(lowX), std::abs(highX)));
+  const float spanY = std::max(1e-4f, highY - lowY);
+  const float share = std::min(static_cast<float>(boxWidth) / (spanX * halfWidth), static_cast<float>(boxHeight) / (spanY * halfHeight));
+  m_scaleX = share * halfWidth;
+  m_scaleY = share * halfHeight;
+  m_centerX = (_box.left + _box.right) * 0.5f;
+  m_footY = _box.bottom;
+  m_footNdc = lowY;
+  m_bounds = {m_centerX - m_scaleX * spanX * 0.5f, m_footY - m_scaleY * spanY, m_centerX + m_scaleX * spanX * 0.5f, m_footY};
+
+  // The frame's clip: the box's pixels as the whole frame's -1 to 1, on the camera's rows. A move and a scale of x and y
+  // after the divide are rows of the clip transform mixed with its w row, so the depth and the faces' winding stay.
+  const float frameWidth = std::max(1.0f, _frame.Width());
+  const float frameHeight = std::max(1.0f, _frame.Height());
+  const float ax = 2.0f * m_scaleX / frameWidth;
+  const float bx = 2.0f * (m_centerX - _frame.left) / frameWidth - 1.0f;
+  const float ay = 2.0f * m_scaleY / frameHeight;
+  const float by = 1.0f - 2.0f * (m_footY - _frame.top + m_scaleY * m_footNdc) / frameHeight;
+  m_clip = m_view;
+  for (std::size_t column = 0; column < 4; ++column)
+  {
+    m_clip[column] = ax * m_view[column] + bx * m_view[12 + column];
+    m_clip[4 + column] = ay * m_view[4 + column] + by * m_view[12 + column];
+  }
+}
+
+Point StationCamera::ScreenAt(const std::array<float, 3>& _point) const noexcept
+{
+  const std::array<float, 4> seen = NeuronClient::MeshClipAt(m_view, _point);
+  return {m_centerX + m_scaleX * seen[0], m_footY - m_scaleY * (seen[1] - m_footNdc)};
+}
+
+std::array<float, 4> StationCamera::WorldToward(const std::array<float, 3>& _seen) const noexcept
+{
+  const std::array<float, 3> world = Unit({_seen[0] * m_right[0] + _seen[1] * m_up[0] + _seen[2] * m_toward[0],
+                                           _seen[0] * m_right[1] + _seen[1] * m_up[1] + _seen[2] * m_toward[1],
+                                           _seen[0] * m_right[2] + _seen[1] * m_up[2] + _seen[2] * m_toward[2]});
+  return {world[0], world[1], world[2], 0.0f};
+}
+
+void StationTurn::Drag(double _radians) noexcept
+{
+  m_dragging = true;
+  m_releasedAt.reset();
+  m_settleLeft = 0;
+  m_radians = std::remainder(m_radians + _radians, 2.0 * PI);
+}
+
+void StationTurn::Release(std::optional<std::int64_t> _nowMilliseconds) noexcept
+{
+  if (!m_dragging)
+  {
+    return;
+  }
+  m_dragging = false;
+  m_releasedRadians = m_radians;
+  m_releasedAt = _nowMilliseconds;
+  if (!_nowMilliseconds.has_value())
+  {
+    // With no clock to ease by, it comes back at once.
+    m_radians = 0.0;
+    m_settleLeft = STATION_SETTLE_FRAMES;
+  }
+}
+
+void StationTurn::Advance(std::optional<std::int64_t> _nowMilliseconds) noexcept
+{
+  if (m_dragging || !m_releasedAt.has_value() || !_nowMilliseconds.has_value())
+  {
+    return;
+  }
+  const std::int64_t easing = *_nowMilliseconds - *m_releasedAt - STATION_HOLD_MILLISECONDS;
+  if (easing < 0)
+  {
+    return;
+  }
+  if (easing >= STATION_EASE_MILLISECONDS)
+  {
+    m_radians = 0.0;
+    m_releasedAt.reset();
+    m_settleLeft = STATION_SETTLE_FRAMES;
+    return;
+  }
+  // A smooth step from the turn it was let go at to its rest.
+  const double t = static_cast<double>(easing) / static_cast<double>(STATION_EASE_MILLISECONDS);
+  m_radians = m_releasedRadians * (1.0 - t * t * (3.0 - 2.0 * t));
+}
+
+std::optional<std::int64_t> StationTurn::NextFrameMilliseconds(std::optional<std::int64_t> _nowMilliseconds) noexcept
+{
+  if (m_releasedAt.has_value() && _nowMilliseconds.has_value())
+  {
+    const std::int64_t held = *_nowMilliseconds - *m_releasedAt;
+    return held < STATION_HOLD_MILLISECONDS ? STATION_HOLD_MILLISECONDS - held : STATION_FRAME_MILLISECONDS;
+  }
+  if (m_settleLeft > 0)
+  {
+    --m_settleLeft;
+    return STATION_FRAME_MILLISECONDS;
+  }
+  return std::nullopt;
+}
+
+} // namespace GameApp

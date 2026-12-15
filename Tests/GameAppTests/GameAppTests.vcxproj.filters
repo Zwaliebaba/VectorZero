@@ -36,6 +36,9 @@
     <ClInclude Include="SystemBench.h">
       <Filter>Map</Filter>
     </ClInclude>
+    <ClInclude Include="StationTable.h">
+      <Filter>Base</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="OutpostCuesTests.cpp">

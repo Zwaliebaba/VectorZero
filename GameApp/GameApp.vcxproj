@@ -186,6 +186,7 @@
     <ClInclude Include="BaseFixture.h" />
     <ClInclude Include="BaseModel.h" />
     <ClInclude Include="BaseScreen.h" />
+    <ClInclude Include="BaseStation.h" />
     <ClInclude Include="BodyCard.h" />
     <ClInclude Include="BriefingText.h" />
     <ClInclude Include="ChamberlainRail.h" />
@@ -253,6 +254,7 @@
     <ClCompile Include="BaseFixture.cpp" />
     <ClCompile Include="BaseModel.cpp" />
     <ClCompile Include="BaseScreen.cpp" />
+    <ClCompile Include="BaseStation.cpp" />
     <ClCompile Include="BodyCard.cpp" />
     <ClCompile Include="BriefingText.cpp" />
     <ClCompile Include="ChamberlainRail.cpp" />

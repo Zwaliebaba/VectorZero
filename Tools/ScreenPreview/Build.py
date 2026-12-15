@@ -113,7 +113,10 @@ def main() -> int:
     print(f'{len(failures)} source(s) did not compile; the driver may not link.', file=sys.stderr)
 
   linked = [str(path) for path in sorted(objects.glob('*.o'))]
-  command = ['g++', '-std=c++23', '-O1', '-w', *includes, str(HERE / 'Driver.cpp'), *linked, '-o', str(DRIVER)]
+  # The driver reads the baked table of the station's parts from the repository, as the game reads its resource (C-16).
+  station = ROOT / 'NeuronClient' / 'Model' / 'StationParts.bin'
+  command = ['g++', '-std=c++23', '-O1', '-w', *includes, f'-DVECTOR_ZERO_STATION_PARTS="{station}"', str(HERE / 'Driver.cpp'), *linked, '-o',
+             str(DRIVER)]
   if subprocess.run(command).returncode != 0:
     return 1
   print(f'Built {DRIVER} from {len(sources) - len(failures)} sources.')

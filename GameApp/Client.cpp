@@ -176,11 +176,16 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(m_window.Handle(), L"DirectWrite could not be started.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
-  if (m_options.station && !CreateStation())
+  // The station's parts, at every launch: a base is drawn as its station (D296). Where the table cannot be read or the
+  // mesh pipeline cannot be made, the game still starts and draws each base's body with its marks, as before; only the
+  // bench, which is nothing without them, gives up.
+  const bool stationMade = CreateStation();
+  if (m_options.station && !stationMade)
   {
     MessageBoxW(m_window.Handle(), L"The station's models could not be read or drawn.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
+  m_systemScreen.SetStation(stationMade ? &m_stationTable : nullptr);
   RefreshMetrics();
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
