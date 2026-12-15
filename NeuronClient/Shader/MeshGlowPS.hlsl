@@ -57,9 +57,9 @@ static const float POLE_SHARE = 0.35;
 
 // A strike: its peak against the shell at rest, how wide it starts, how fast it runs along the line and across it.
 static const float STRIKE_SECONDS = 1.0;
-static const float STRIKE_PEAK = 0.6;
+static const float STRIKE_PEAK = 1.2;
 static const float STRIKE_SPOT_METERS = 8.0;
-static const float STRIKE_ALONG_METERS_PER_SECOND = 400.0;
+static const float STRIKE_ALONG_METERS_PER_SECOND = 200.0;
 static const float STRIKE_ACROSS_METERS_PER_SECOND = 10.0;
 
 static const float LEVELS = 255.0; // of the frame's 8-bit channels
