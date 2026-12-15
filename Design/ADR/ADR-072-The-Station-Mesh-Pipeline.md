@@ -210,7 +210,7 @@ Two cautions for whoever reads the figures:
 
 | Device | Resolution | MSAA | State | Station pass GPU, mean (ms) | Station pass GPU, most (ms) | Frame GPU, mean (ms) | Frame CPU, mean (ms) |
 |---|---|---|---|---|---|---|---|
-| x64 PC: not yet measured | not yet measured | off | at rest, dark | not yet measured | not yet measured | not yet measured | not yet measured |
+| x64 PC: NVIDIA GeForce RTX 4070 | 1920 × 1080 | off | at rest, dark | not yet measured | not yet measured | not yet measured | not yet measured |
 | | | off | at rest, lit | not yet measured | not yet measured | not yet measured | not yet measured |
 | | | off | turning, dark | not yet measured | not yet measured | not yet measured | not yet measured |
 | | | off | turning, lit | not yet measured | not yet measured | not yet measured | not yet measured |
@@ -231,10 +231,12 @@ The Shield's lattice is the finest thing in the table. One more measure a device
 
 | Device | MSAA | Station and Shield pass GPU, mean (ms) | Frame GPU, mean (ms) |
 |---|---|---|---|
-| x64 PC | off | not yet measured | not yet measured |
-| x64 PC | 4x | not yet measured | not yet measured |
+| x64 PC | off | 0.003 (most 0.010) | 1.064 (most 1.448) |
+| x64 PC | 4x | 0.128 (most 0.344) | 1.651 (most 4.258) |
 | ARM64 tablet | off | not yet measured | not yet measured |
 | ARM64 tablet | 4x | not yet measured | not yet measured |
+
+The owner measured both x64 rows on 15 December 2026 on a Release build of main after #180, at 1920 × 1080; the frame's CPU time, less its waits, was 0.519 ms off and 0.541 ms with 4x. The lattice measured here gives way to the Shield's glow (D305, C-21), whose cost is measured again then.
 
 The cross-check, once a device and once each way: the frame's GPU time with the station hidden (key 3, then key 4).
 
