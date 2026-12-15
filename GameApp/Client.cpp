@@ -535,9 +535,10 @@ std::optional<std::int64_t> Client::ShowArrival()
   {
     return std::nullopt;
   }
+  ArrivalScreen& arrival = *m_arrival;
   SeatFeed seat = m_runHost.seat();
   seat.system = &SystemOf(seat);
-  const ArrivalResult result = m_arrival->Show(m_ui, m_ui.Bounds(), ArrivalBase(seat), WallClock::MonotonicNow());
+  const ArrivalResult result = arrival.Show(m_ui, m_ui.Bounds(), ArrivalBase(seat), WallClock::MonotonicNow());
   if (result.begun)
   {
     BeginRun();
