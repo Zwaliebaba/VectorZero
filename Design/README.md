@@ -7,7 +7,7 @@ How the documents under `Design/` are kept: what each holds, which says what the
 | Page | What it holds |
 |---|---|
 | [GameDesign.md](GameDesign.md) | What the game is: its statements, sections 1 to 11 |
-| [DecisionLog.md](DecisionLog.md) | The decision log, one file per hundred rows under [Log/](Log/): that a decision was taken, when, and by which numbers |
+| [DecisionLog.md](DecisionLog.md) | The decision log, one file per hundred rows under [Log/](Log/): that a decision was taken, when, and by which numbers. The files hold what stands; `Log/Retired.md` holds the rest |
 | [Overhaul.md](Overhaul.md) | The overhaul's decisions, outpost first with a visual 4X interaction, as they stand. It takes no section after 2.19 (D273) |
 | [Game/](Game/) | Topic pages: [Story.md](Game/Story.md), [After-Stage-B.md](Game/After-Stage-B.md), and two moved whole from the documents above and kept under their numbers: [Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.md), `GameDesign.md` 5 to 7, and [System-Map.md](Game/System-Map.md), `Overhaul.md` 2.19. A page moved whole is held to one read, 25,000 tokens, not the 6,000 of a page written new (D292) |
 | [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) |
@@ -48,11 +48,11 @@ The owner rules. Then, in one pull request:
 
 1. **The page.** The leader rewrites the statement on the topic's page so that it gives the rule as it stands, and adds the number to it. A new topic of the stages after B gets a page under `Game/` (D273).
 2. **The ADR,** if the build changes: it gains its amendment in the commit that changes the code.
-3. **The log, last.** After merging `main`, the leader takes the next number and adds a row to the log in `DecisionLog.md`, saying when, by whose decision, and what it amends. A row that amends another says "Amends Dx", and row Dx gains "Amended by Dn", so that each pair is marked on both rows.
+3. **The log, last.** After merging `main`, the leader takes the next number and adds a row to the log in `DecisionLog.md`, saying when, by whose decision, and what it amends. A row that amends another says "Amends Dx", and row Dx is rewritten to the rule as it stands and ends "As amended by Dn"; a row left with nothing standing moves to `Log/Retired.md` (D300; `DecisionLog.md` says how).
 4. **The plan.** An item the decision answers changes its State in `Plan.md`.
 5. **The checker.** `Build/CheckDesign.py` must be clean.
 
-A reading is logged as one: its row says "the leader's reading" until the owner confirms it, and the confirmation is a row of its own.
+A reading is logged as one: its row says "the leader's reading" until the owner confirms it, and the confirmation is written into that row, with its date (D300).
 
 ## 5. The names
 
