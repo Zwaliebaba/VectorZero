@@ -3494,15 +3494,16 @@ public:
       Assert::IsTrue(harness.Screen().SheetSite() == site);
       const GameApp::BaseLayout& open = harness.Screen().Layout();
       Assert::IsTrue(open.sheet.has_value());
-      Assert::IsTrue(*open.sheet == open.rail, L"The sheet is the rail's rect");
+      const NeuronClient::Rect sheet = open.sheet.value_or(NeuronClient::Rect{});
+      Assert::IsTrue(sheet == open.rail, L"The sheet is the rail's rect");
       Assert::IsTrue(open.station == before.station, L"The station keeps its frame");
       Assert::IsFalse(harness.Shows(L"OPERATIONS"), L"and the rail is not drawn under the sheet");
       for (std::size_t mark = 0; mark < open.siteMarks.size(); ++mark)
       {
-        Assert::IsTrue(clear(open.siteMarks[mark], *open.sheet), L"No mark under the sheet");
-        Assert::IsTrue(open.siteTargets[mark].x < open.sheet->left, L"nor any hairline");
+        Assert::IsTrue(clear(open.siteMarks[mark], sheet), L"No mark under the sheet");
+        Assert::IsTrue(open.siteTargets[mark].x < sheet.left, L"nor any hairline");
       }
-      Assert::IsTrue(clear(open.walls, *open.sheet));
+      Assert::IsTrue(clear(open.walls, sheet));
 
       // Closed, the rail comes back where it was.
       static_cast<void>(harness.TapClose("site-sheet"));
@@ -3520,7 +3521,8 @@ public:
     const GameApp::BaseLayout before = harness.Screen().Layout();
     static_cast<void>(harness.TapAt(before.siteMarks[FreeSite(harness.Fixture().Snapshot())].Center()));
     const GameApp::BaseLayout& open = harness.Screen().Layout();
-    Assert::IsTrue(open.sheet.has_value() && open.sheet->right <= open.rail.left);
+    Assert::IsTrue(open.sheet.has_value());
+    Assert::IsTrue(open.sheet.value_or(NeuronClient::Rect{}).right <= open.rail.left);
     Assert::IsTrue(open.rail == before.rail);
     Assert::IsTrue(harness.Shows(L"OPERATIONS"));
   }
