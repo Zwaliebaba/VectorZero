@@ -184,20 +184,26 @@ A base is now drawn as its station in orbit (D296), each module at its family's 
 
 **The marks.** Every site keeps its mark, by D209's shapes in the Outpost tab and D201's circles in the developer's base view, drawn by the same code as before (`BaseScreen::DrawSiteMark`, `DrawWallsMark`), at a half-size of 5 mm, never under half a target. They stand in columns beside the station, one side and the other in turn from the top, and each is joined by a hairline to what it names:
 - a module's or a collar's section, where its body meets the side of the callout;
-- a Mine's or an Ice works' work on the limb below (D296), drawn for now as a small lit block;
-- the Shield's, the keel, where its lattice will stand (C-17).
+- a Mine's or an Ice works' work on the limb below (D296): some 850 km off, so a point of light 1.5 px across in a glow of 5 px, pixels and not millimetres, the same at every size class;
+- the Shield's, the keel, where its field will stand (C-21).
 
 `BaseLayout::siteMarks` and `siteLabels` are still by site; `walls` is the Shield's mark; `siteTargets` adds, by site, where each hairline ends, and `station` the box the station stands in. A hairline's end lies on the station's axis, out by its section's body, so turning the station does not move it.
 
-**The labels** stand beside their marks on the side away from the station, in landscape, as D179's labels stood beside their diamonds. On one column there are none, as before (MvpPlan 3.9). Where a side's marks do not fit one above the other, it takes another column outward, up to three, and its labels give way; where nothing fits, the marks of a column crowd closer than their size and each is still tapped at its middle.
+**Labels by size class (D304).** The desktop keeps a column of labels beside the marks, on the side away from the station, as D179's labels stood beside their diamonds. A tablet and a phone draw the marks without labels, so the station is drawn larger: a built module's mark carries its level in a badge, on the Outpost tab's shapes as on the developer's circles, and a mark's label shows beside it while it is selected, toward the station, or above it where there is no room beside it.
 
-**The station stands clear of the stats.** In landscape the station and its callouts stand to the right of the panels at the left, where that leaves the station 14 mm; otherwise they use the whole area, under the panels. The rule of "The body clears the stats" still places the body's area.
+**Marks never stand on one another.** Marks are spaced by what is drawn, the shape and its halo, 1.25 times the mark's half-size. A side whose marks do not fit one above the other takes another column outward, up to four, and its labels give way. Where an open sheet leaves a narrow room on a tablet, every mark goes to one side of the station, which may then be as narrow as 3.5 mm. Only where none of that fits do the marks use the whole area, under the panels at the left. `NoTwoMarksStandOnOneAnotherAtAnySize` and `NoTwoMarksStandOnOneAnotherOnTheOutpost` hold it at the three size classes, in both views, at the start and in the first week.
+
+**The phone's room (D309).** On a phone the Operations strip keeps its own height while the station is drawn: the first hint shows its title and its instruction without the premise, which moves to C-19's arrival, so the strip does not grow for it and the station keeps its room. A tablet and a desktop keep the premise on the first hint until C-19. This amends ADR-042's paragraph on the strip that grows for the premise; `ThePhonesStripGrowsForThePremiseUntilTheFirstOrder` now asserts D309's rule, under its old name. The one line of stats under the bar gives up its last parts whole, the light to the nearest place first, rather than end in a cut word.
+
+**The station stands clear of the stats.** In landscape the station and its callouts stand to the right of the panels at the left; the rule of "The body clears the stats" still places the body's area.
 
 **What it replaces of "Rendering".**
 - *The lights of standing modules* on the surface are not drawn with the station: every built module is lit by its lamps instead (C-17 and C-19 bring what is dark).
 - *The docked ships' orbit* is gone. The ships wait beside the Dock's callout, or Command's while there is no Dock, as darts in a row toward the station; a tap opens the send sheet as before. The Ships panel is unchanged. Their hulls at the Dock are C-18.
-- `SiteLightOffsets`, `NightShareAt` and `DockedShipAngle` stay, for the body drawn where there is no station.
+- `SiteLightOffsets`, `NightShareAt` and `DockedShipAngle` stay, for the body drawn where there is no station, until C-23 removes that path (D308).
 
 **A drag turns the station** about its axis; let go, it holds for 3 s and eases back over 0.6 s (`StationTurn`). Only a drag that starts on the station's region and on no panel turns it; a pinch, the wheel and a tap are as before. While it holds, eases or settles, `BaseScreenResult::redrawAfterMilliseconds` asks for the next frame, and the system screen passes it on; at rest it asks for none.
 
-**Tests.** `BaseStationTests` holds the plan, the camera and the turn; `BaseStationScreenTests` the callouts, the drag and the fallback. The suites that drive the screen whole draw it as a station from a table of the parts' boxes (`Tests/GameAppTests/StationTable.h`), and their meaning is unchanged.
+**Tests.** `BaseStationTests` holds the plan, the camera and the turn; `BaseStationScreenTests` the callouts, the drag, the marks apart and the fallback. The suites that drive the screen whole draw it as a station from a table of the parts' boxes (`Tests/GameAppTests/StationTable.h`). Two tests changed by decision: `TheOutpostHasItsNameItsStatsAndItsSites` reads the labels on the desktop and the selected label on the tablet (D304), and `ThePhonesStripGrowsForThePremiseUntilTheFirstOrder` asserts D309.
+
+**Previews.** The tablet's shots tap a mark by its site, `site:N` or `site:walls`, since a tablet draws no labels to tap (`Tools/ScreenPreview/README.md`).

@@ -180,10 +180,19 @@ Before, it was blue or rust by the body's index, whatever its air. The outpost's
 
 A base is now drawn as its station in orbit round its body (D296, D303, `3DPlan.md` section 3, C-16). The planet shader stays the body's, and `PlanetPS.hlsl`, the packing and `ShapeInstance` are unchanged; what changes is where `BaseScreen` asks it to draw.
 
-- **The body is a limb.** It is drawn across the foot of the body's area, its disc 1.4 times the area's longer side and its top 17% of the area's height up from the foot, so most of it lies below the screen. Its centre stands under the station's axis. `BaseLayout::body` is still the square of the disc, now mostly off the screen, so `TheBodyLeavesTheStatsClear` and `FoldingThePanelGivesTheWorldItsRoom` read it as before.
-- **The light is the same.** The limb is lit from the star as the map lights it, as the amendment by ADR-043 says, and the developer's base view over the fixture keeps the fixed key. The station's mesh pass is lit by the same direction, turned into the station's world (`StationCamera::WorldToward`).
-- **Nothing lower than the body's area.** In portrait the limb's disc would reach under the queue and the rail, whose panels are translucent. The screen paints the background and its stars again below the body's area after the limb, so the panels stand on space as before.
+**The limb is where the orbit puts it (D193).** The station is drawn 200 km above a body of 1,700 km, Cradle's model (`STATION_ORBIT_HEIGHT_METERS`, `STATION_BODY_RADIUS_METERS` in `BaseStation.h`). From there:
+- the horizon lies acos(1700 / 1900) = **26.5 degrees** below the level, and the body's disc spans 127 degrees;
+- the camera's own field is **20 degrees** from top to bottom (`STATION_FIELD_OF_VIEW_DEGREES`), and it looks down by the horizon's depression less half its field, **16.5 degrees** (`StationPitchRadians`), so that the horizon lies on the foot of the camera's own view, under the station;
+- the camera's view is then scaled to the station's box on the screen, the same scale both ways, so a pixel is the same angle across and down; its focal length in pixels is `StationCamera::FocalPixels`.
+
+`StationCamera::HorizonAt(x)` solves, for each column of the screen, the ray that grazes the body: with the camera turned down by the pitch, a ray forward + a·right + b·up has a world height over its length of −sin 26.5°, a quadratic in b for each a. The shader draws a disc, so the limb is drawn as the circle through the horizon at the station's axis and at the area's farther edge; on these screens the circle and the true curve agree to within a pixel or two, which no one can tell from a horizon of ice.
+
+**Measured on the previews** (`Design/Mockups/StationScreen/`, from the draw lists): the limb's circle has a radius of 7,889 px on the tablet's 2560 × 1706 and 8,878 px on the desktop's 3200 × 2000, so the limb falls 2.5 and 2.3 px within 200 px of the axis, about 10 px within 400 px, and 119 and 151 px at the far edge; on the phone's 780 × 1688 its radius is 1,911 px and it falls 10.5 px within 200 px. A disc's edge it was before, falling some 45 px within 200 px of the axis at half scale on the tablet.
+
+**One light.** The limb, Hollin and the station are lit by one direction, the star's as the map gives it (the amendment by ADR-043), or in the developer's base view the fixed key from the upper left. The planets pipeline reads it as the viewer sees it, right, up and toward; the station's mesh pass is given the same vector carried into the station's world through the camera's own right, up and toward (`StationCamera::WorldToward`), so on the screen the light falls from the one direction on all three. The station's fill comes from below on the screen, where the body is.
+
+- `BaseLayout::body` is still the square of the disc, now mostly off the screen, so `TheBodyLeavesTheStatsClear` and `FoldingThePanelGivesTheWorldItsRoom` read it as before.
 - **Hollin** is drawn as before, in the developer's base view only, from the same rule of the old body's size and place.
-- **Where the mesh pipeline cannot be made**, the client hands the screen no table (`BaseScreen::SetStation`), and the body is drawn large and centred with its marks, exactly as before this amendment.
+- **Where the mesh pipeline cannot be made**, the client hands the screen no table (`BaseScreen::SetStation`), and the body is drawn large and centred with its marks, exactly as before this amendment. D308 removes that path at C-23.
 
 **Previews.** `Tools/ScreenPreview/Render.py` draws a surface only where it falls on the picture: the limb's square is several times the screen. The pixels it draws are the same as before.

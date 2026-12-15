@@ -77,8 +77,21 @@ struct StationPlan
 [[nodiscard]] std::vector<NeuronClient::MeshInstance> StationInstances(const NeuronClient::ModelTable& _table, const StationPlan& _plan,
                                                                        double _turnRadians);
 
-/// The camera of a base's station (Design/3DPlan.md section 3): it looks from near +Z, a little above, where the
-/// arms, the radiators and the booms are seen side on, and it frames the station in a box of the screen. The station's
+/// The orbit the station is drawn in (Design/3DPlan.md section 3, D193): Cradle's radius and the station's height above
+/// it, in metres. Every base is drawn at this geometry for now; a body of its own radius is C-20's.
+inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
+inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
+/// The camera's field from the top of its own view to the bottom.
+inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
+
+/// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle.
+[[nodiscard]] double HorizonDepressionRadians() noexcept;
+/// How far the camera looks down: the horizon's depression less half its field, so that the horizon lies on the foot of
+/// the camera's own view, under the station, 16.5 degrees for Cradle.
+[[nodiscard]] double StationPitchRadians() noexcept;
+
+/// The camera of a base's station (Design/3DPlan.md section 3): it looks from near +Z, down by StationPitchRadians,
+/// where the arms, the radiators and the booms are seen side on, and it frames the station in a box of the screen. The station's
 /// axis stands in the middle of the box and its foot on the box's foot; it fills the box's height or its width,
 /// whichever binds, and keeps that whichever way it is turned. The clip transform is the whole frame's, since the mesh
 /// pass draws over the whole frame (ADR-072).
@@ -97,6 +110,11 @@ public:
   [[nodiscard]] NeuronClient::Point ScreenAt(const std::array<float, 3>& _point) const noexcept;
   /// A direction seen as right, up and toward the viewer, in the world: what the mesh pass's light is given in.
   [[nodiscard]] std::array<float, 4> WorldToward(const std::array<float, 3>& _seen) const noexcept;
+  /// Where the body's horizon crosses the screen's column _x, in the frame's pixels: the edge of the cone of rays from
+  /// the orbit that touch the body, which is a curve and not a circle on the screen.
+  [[nodiscard]] float HorizonAt(float _x) const noexcept;
+  /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
+  [[nodiscard]] float FocalPixels() const noexcept;
   /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
   [[nodiscard]] const NeuronClient::Rect& Bounds() const noexcept
   {

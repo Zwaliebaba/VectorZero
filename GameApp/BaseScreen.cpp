@@ -79,14 +79,20 @@ constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upg
 
 // The base as its station (D296, D303, Design/3DPlan.md section 3). The body's limb fills the foot of the area, its
 // disc far larger than the area and its centre below it.
-constexpr float LIMB_SHARE = 0.17f;                      // of the area's height, how far up it the limb reaches
-constexpr float LIMB_RADIUS_SHARE = 1.4f;                // the limb's radius, of the area's longer side
+constexpr float LIMB_SHARE = 0.17f;                      // of the area's height, kept under the station for the limb and its works
+constexpr float LIMB_LARGEST_RADIUS_PIXELS = 1.0e6f;     // a limb flatter than this is drawn as this
 constexpr double STATION_MARK_MILLIMETERS = 5.0;         // a callout's mark, half its size: a full target and a little more
 constexpr double STATION_CALLOUT_GAP_MILLIMETERS = 1.2;  // between a mark, its label, the station and the next mark
 constexpr double STATION_LEAST_WIDTH_MILLIMETERS = 14.0; // the narrowest the station is drawn between its callouts
+constexpr float STATION_MARK_DRAWN_SHARE = 1.25f;        // how far a mark's shape and halo reach, of its half-size
 constexpr double STATION_HAIRLINE_MILLIMETERS = 0.18;    // a callout's line to what it names
-constexpr std::size_t STATION_MOST_COLUMNS = 3;          // of marks on one side of the station
+constexpr std::size_t STATION_MOST_COLUMNS = 4;          // of marks on one side of the station
 constexpr float SURFACE_WORK_SHARE = 0.32f;              // how far a work on the surface stands from the axis, of the station's box
+// A work on the surface is a point of light some 850 km off: these are pixels, not millimetres, so it does not grow with
+// the screen's density.
+constexpr float SURFACE_WORK_BELOW_PIXELS = 2.0f;
+constexpr float SURFACE_WORK_LAMP_PIXELS = 1.5f;
+constexpr float SURFACE_WORK_GLOW_PIXELS = 5.0f;
 constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0; // turned a little at rest, so its depth shows
 // The station's light, as the bench lights it (ADR-072): the star, the fill from the body below, and what reaches every
 // face, as much as the planets' night side keeps (ADR-041).
@@ -496,7 +502,14 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   else
   {
-    railArea = {_area.left, _area.bottom - m_rail.Height(_ui, _area.Width()), _area.right, _area.bottom};
+    // On a phone the strip keeps its own height while the station is drawn: the first hint shows its title and its
+    // instruction without the premise, which moves to the arrival (D309), so the station keeps its room.
+    float railHeight = m_rail.Height(_ui, _area.Width());
+    if (m_station != nullptr && _ui.Class() == NeuronClient::SizeClass::OneColumn && !m_rail.Collapsed())
+    {
+      railHeight = std::min(railHeight, EventRail::StripHeight(_ui));
+    }
+    railArea = {_area.left, _area.bottom - railHeight, _area.right, _area.bottom};
     main.bottom = railArea.top;
   }
   m_layout.topBar = topBar;
@@ -1159,16 +1172,34 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
 
   if (_oneLine)
   {
-    std::wstring line = std::format(L"Command {} · sites {}/{} · staff {}/{}", _base.commandLevel, _base.SitesUsed(), _base.sites.size(),
-                                    _base.staffNeeded, _base.staffHoused);
+    // Under the system screen's bar, which names no place, the line starts with the outpost's. Where the line is wider
+    // than its room, it gives up its last parts whole rather than end in a cut word.
+    std::vector<std::wstring> parts;
     if (m_offersSystem)
     {
-      // Under the system screen's bar, which names no place, the line starts with the outpost's.
-      line = _base.place + L" · " + line;
+      parts.push_back(_base.place);
     }
+    parts.push_back(std::format(L"Command {}", _base.commandLevel));
+    parts.push_back(std::format(L"sites {}/{}", _base.SitesUsed(), _base.sites.size()));
+    parts.push_back(std::format(L"staff {}/{}", _base.staffNeeded, _base.staffHoused));
     if (!light.empty())
     {
-      line += std::format(L" · {} {}", _base.nearPlaces.front().name, light);
+      parts.push_back(std::format(L"{} {}", _base.nearPlaces.front().name, light));
+    }
+    const auto join = [&parts]()
+    {
+      std::wstring line;
+      for (const std::wstring& part : parts)
+      {
+        line += line.empty() ? part : L" · " + part;
+      }
+      return line;
+    };
+    std::wstring line = join();
+    while (parts.size() > 1 && _ui.Measure(line, OneLine(_ui), std::numeric_limits<float>::max()).width > _area.Width())
+    {
+      parts.pop_back();
+      line = join();
     }
     _ui.LabelLine(_area, line, OneLine(_ui), placeMarked ? theme.accent : theme.mutedText);
     return;
@@ -1350,7 +1381,7 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     const auto index = static_cast<std::uint32_t>(site);
     const Point at = SiteCenter(site, center, radius);
     const bool selected = m_selected == index;
-    DrawSiteMark(_ui, _base, index, at, mark, lineHeight);
+    DrawSiteMark(_ui, _base, index, at, mark, lineHeight, false);
     const SiteWords words = WordsOf(_ui, _base, index);
     const std::wstring& name = words.name;
     const std::wstring& status = words.status;
@@ -1439,7 +1470,7 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
 
   // The walls' badge, drawn last so it sits over the ring: the sign of Defences, its level, and
   // a build's arc while one is under way.
-  DrawWallsMark(_ui, _base, wallsAt, mark, lineHeight);
+  DrawWallsMark(_ui, _base, wallsAt, mark, lineHeight, false);
   const bool wallsBuilt = MarkStateOf(_base.walls) == ModuleMarkState::Built;
   if (m_layout.landscape)
   {
@@ -1536,7 +1567,7 @@ BaseScreen::SiteWords BaseScreen::WordsOf(const NeuronClient::Ui& _ui, const Bas
 }
 
 void BaseScreen::DrawSiteMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, Point _at, float _mark,
-                              float _lineHeight)
+                              float _lineHeight, bool _badge)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const BaseSite& held = _base.sites[_site];
@@ -1559,6 +1590,15 @@ void BaseScreen::DrawSiteMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, 
                                             : queued != nullptr   ? std::optional<ModuleKind>{queued->kind}
                                                                   : std::nullopt;
     DrawFacilityMark(_ui, shown, state, _at, _mark * 1.05f);
+    if (_badge && held.kind.has_value() && MarkStateOf(held.level) == ModuleMarkState::Built)
+    {
+      // With no label to say "LV 2", the level in a small disc at the upper right, as the developer's view has it (D304).
+      const float badge = std::max(_mark * 0.36f, _lineHeight * 0.5f);
+      const Point badgeAt = {_at.x + _mark * 0.82f, _at.y - _mark * 0.82f};
+      _ui.Draw().FillCircle(badgeAt, badge, theme.accent);
+      _ui.LabelLine({badgeAt.x - badge, badgeAt.y - _lineHeight * 0.5f, badgeAt.x + badge, badgeAt.y + _lineHeight * 0.5f},
+                    std::to_wstring(held.level), boldCenter, theme.accentText);
+    }
   }
   else if (held.kind.has_value() && MarkStateOf(held.level) == ModuleMarkState::NotBuilt)
   {
@@ -1623,7 +1663,7 @@ std::wstring BaseScreen::WallsName(const BaseSnapshot& _base) const
                           : ModuleLevelName(ModuleKind::Defenses, _base.walls);
 }
 
-void BaseScreen::DrawWallsMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, Point _at, float _mark, float _lineHeight)
+void BaseScreen::DrawWallsMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, Point _at, float _mark, float _lineHeight, bool _badge)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   TextStyle boldCenter = BoldBody(_ui);
@@ -1665,7 +1705,7 @@ void BaseScreen::DrawWallsMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base,
     _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
     DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
   }
-  if (wallsBuilt && !m_offersSystem)
+  if (wallsBuilt && (!m_offersSystem || _badge))
   {
     const float badge = std::max(_mark * 0.36f, _lineHeight * 0.5f);
     const Point badgeAt = {_at.x + _mark * 0.74f, _at.y - _mark * 0.74f};
@@ -1820,9 +1860,11 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
     }
   }
 
-  // A mark is a full target (MINIMUM_TARGET_MILLIMETERS), its label beside it on the side away from the station. On
-  // one column there is no room for a label (MvpPlan 3.9), as on the body: the mark's shape, its level and its arc say
-  // what it is, and its sheet names it.
+  // A mark is a full target (MINIMUM_TARGET_MILLIMETERS). On the desktop its label stands beside it, on the side away
+  // from the station. On a tablet and a phone there are no columns of labels, so the station is drawn larger: the mark's
+  // shape, its level's badge and its arc say what it is, its label shows while it is selected, and its sheet names it
+  // (D304, MvpPlan 3.9).
+  const bool labelColumns = _ui.Class() == NeuronClient::SizeClass::ThreePanes;
   const float mark = std::max(_ui.TargetPixels() * 0.5f, _ui.Pixels(STATION_MARK_MILLIMETERS));
   const TextStyle bold = BoldBody(_ui);
   TextStyle boldCenter = bold;
@@ -1852,8 +1894,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
   const float leastSpire = _ui.Pixels(STATION_LEAST_WIDTH_MILLIMETERS);
   const float labelHeight = 2.0f * lineHeight + labelPad;
   const float shipRow = 2.0f * mark + gap;
-  const float step = 2.0f * mark + gap; // from one column of marks to the next
-  const auto core = [&](bool _labels) { return std::max(2.0f * mark, _labels ? labelHeight : 0.0f); };
+  // A family's shape and its halo reach past the mark's square (DrawFacilityMark), so marks are spaced by what is drawn.
+  const float drawn = mark * STATION_MARK_DRAWN_SHARE;
+  const float step = 2.0f * drawn + gap; // from one column of marks to the next
+  const auto core = [&](bool _labels) { return std::max(2.0f * drawn, _labels ? labelHeight : 0.0f); };
   // The height _columns columns of one side take at the most, the side's callouts dealt to them in turn from the top.
   const auto stackHeight = [&](bool _left, std::size_t _columns, bool _labels)
   {
@@ -1873,13 +1917,32 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
   Rect region = _area.Inflated(-spacing * 0.5f);
   bool labels = false;
   std::array<std::size_t, 2> columns = {1, 1}; // left, right
+  bool oneSide = false;                        // every mark to the left of the station
   {
     const Rect clear = {std::max(region.left, _clearRight + spacing), region.top, region.right, region.bottom};
-    const std::array<std::pair<Rect, bool>, 4> tries = {
-      {{clear, m_layout.landscape}, {clear, false}, {region, m_layout.landscape}, {region, false}}};
-    bool found = false;
-    for (const auto& [candidate, withLabels] : tries)
+    // Each way in turn: the clear region with labels, without, and with every mark on one side of the station, as when
+    // a sheet leaves a narrow room; then the whole area.
+    struct Try
     {
+      Rect region;
+      bool labels = false;
+      bool oneSide = false;
+    };
+    const std::array<Try, 5> tries = {
+      {{clear, labelColumns, false}, {clear, false, false}, {clear, false, true}, {region, labelColumns, false}, {region, false, false}}};
+    bool found = false;
+    const auto sides = [&](bool _oneSide)
+    {
+      for (std::size_t index = 0; index < callouts.size(); ++index)
+      {
+        callouts[index].left = _oneSide || index % 2 == 0;
+      }
+    };
+    for (const Try& attempt : tries)
+    {
+      sides(attempt.oneSide);
+      const Rect& candidate = attempt.region;
+      const bool withLabels = attempt.labels;
       std::array<std::size_t, 2> wanted = {1, 1};
       bool stacks = true;
       for (const bool left : {true, false})
@@ -1891,26 +1954,28 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
         }
         stacks = stacks && stackHeight(left, count, withLabels) <= candidate.Height() && (!withLabels || count == 1);
       }
-      if (stacks && candidate.Width() - columnWidth(true, wanted[0], withLabels) - columnWidth(false, wanted[1], withLabels) >= leastSpire)
+      const float right = attempt.oneSide ? gap : columnWidth(false, wanted[1], withLabels);
+      // With every mark on one side, as beside an open sheet, the station may be a quarter as narrow.
+      const float least = attempt.oneSide ? leastSpire * 0.25f : leastSpire;
+      if (stacks && candidate.Width() - columnWidth(true, wanted[0], withLabels) - right >= least)
       {
         region = candidate;
         labels = withLabels;
         columns = wanted;
+        oneSide = attempt.oneSide;
         found = true;
         break;
       }
     }
     if (!found)
     {
-      // No way fits: the whole area, no labels, and as many columns as leave the station its least width; the marks of
-      // a column then crowd closer than a slot apart, each still tapped at its middle.
+      sides(false);
+      // No way fits with the station at its least width: the whole area, no labels, and as many columns as the marks
+      // need, the station as narrow as they leave it. Marks never stand on one another.
       for (const bool left : {true, false})
       {
         std::size_t& count = columns[left ? 0 : 1];
-        while (count < STATION_MOST_COLUMNS && stackHeight(left, count, false) > region.Height() &&
-               region.Width() - columnWidth(true, columns[0] + (left ? 1 : 0), false) -
-                   columnWidth(false, columns[1] + (left ? 0 : 1), false) >=
-                 leastSpire)
+        while (count < STATION_MOST_COLUMNS && stackHeight(left, count, false) > region.Height())
         {
           ++count;
         }
@@ -1921,9 +1986,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
   m_turn.Advance(m_clockMilliseconds);
 
   const float leftColumns = columnWidth(true, columns[0], labels);
-  const Rect spireBox = {region.left + leftColumns, region.top + mark,
-                         std::max(region.left + leftColumns + 1.0f, region.right - columnWidth(false, columns[1], labels)),
-                         std::max(region.top + mark + 1.0f, limbTop - spacing)};
+  const Rect spireBox = {
+    region.left + leftColumns, region.top + mark,
+    std::max(region.left + leftColumns + 1.0f, region.right - (oneSide ? gap : columnWidth(false, columns[1], labels))),
+    std::max(region.top + mark + 1.0f, limbTop - spacing)};
   const StationCamera camera(plan, spireBox, _ui.Bounds());
   m_layout.station = camera.Bounds();
   const float axisX = camera.ScreenAt({0.0f, 0.0f, 0.0f}).x;
@@ -1938,10 +2004,15 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
                            hollin.seed, Color{0.55f, 0.55f, 0.55f, 0.55f}, light[0], light[1], light[2]);
   }
 
-  // The body below, its lit limb across the foot of the area and partly off it, lit from the star as the map lights it
-  // (D189, D193, ADR-041), with its halo where it has air (D194).
-  const float limbRadius = std::max(_area.Width(), _area.Height()) * LIMB_RADIUS_SHARE;
-  const Point limbCenter = {axisX, limbTop + limbRadius};
+  // The body below, lit from the star as the map lights it (D189, ADR-041), with its halo where it has air (D194). Its
+  // limb is where the orbit's geometry puts it (D193): from 200 km above a moon of 1,700 km the horizon lies 26.5 degrees
+  // below the level and the disc spans 127 degrees, so across the screen the limb is a gentle curve. The shader draws a
+  // disc, so the disc is the circle through the horizon at the axis and at the area's farther edge.
+  const float horizonTop = camera.HorizonAt(axisX);
+  const float edge = std::max(axisX - _area.left, _area.right - axisX);
+  const float sag = std::max(0.5f, camera.HorizonAt(axisX + edge) - horizonTop);
+  const float limbRadius = std::min((edge * edge + sag * sag) / (2.0f * sag), LIMB_LARGEST_RADIUS_PIXELS);
+  const Point limbCenter = {axisX, horizonTop + limbRadius};
   m_layout.body = {limbCenter.x - limbRadius, limbCenter.y - limbRadius, limbCenter.x + limbRadius, limbCenter.y + limbRadius};
   const SurfaceLook look = SurfaceFor(_base.place);
   if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
@@ -1976,24 +2047,16 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
     {
       continue;
     }
-    const float across = std::min(spireBox.Width() * SURFACE_WORK_SHARE, limbRadius * 0.9f);
-    const float x = axisX + (callout.left ? -across : across);
-    const float dx = x - limbCenter.x;
-    const float y = limbCenter.y - std::sqrt(std::max(0.0f, limbRadius * limbRadius - dx * dx)) + _ui.Pixels(1.6);
-    works[*callout.work] = {x, y};
+    const float x = axisX + (callout.left ? -1.0f : 1.0f) * spireBox.Width() * SURFACE_WORK_SHARE;
+    works[*callout.work] = {x, camera.HorizonAt(x) + SURFACE_WORK_BELOW_PIXELS};
   }
   const Color lamp = {1.0f, 0.88f, 0.66f, 1.0f};
   for (const Point& work : works)
   {
-    // A procedural mark for now: the glow of its lights on the ice, a dark block, and a row of lamps.
-    const float size = _ui.Pixels(1.2);
-    _ui.Draw().FillGlow(work, size * 3.2f, lamp.WithAlpha(0.30f));
-    _ui.Draw().FillRect({work.x - size, work.y - size * 0.55f, work.x + size, work.y + size * 0.55f}, Color{0.05f, 0.06f, 0.08f, 0.9f},
-                        size * 0.2f);
-    for (const float along : {-0.6f, 0.0f, 0.6f})
-    {
-      _ui.Draw().FillCircle({work.x + along * size, work.y}, std::max(1.0f, size * 0.16f), lamp);
-    }
+    // A work on the limb is some 850 km away: its lamps are a point of light and their glow, the same few pixels at
+    // every size class, whatever the screen's density.
+    _ui.Draw().FillGlow(work, SURFACE_WORK_GLOW_PIXELS, lamp.WithAlpha(0.45f));
+    _ui.Draw().FillCircle(work, SURFACE_WORK_LAMP_PIXELS, lamp);
   }
 
   // Each callout's target, which turning does not move: a section's is on the axis at its middle, out by its body on
@@ -2042,31 +2105,29 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
       {
         continue;
       }
-      // The top of each slot: first pushed down below the one above, then pulled up above the one below and the foot.
-      // Where the column is taller than the region, its slots crowd closer than a gap apart, evenly.
-      float total = -gap;
-      for (const Callout* callout : column)
-      {
-        total += callout->slot + gap;
-      }
-      const float apart =
-        total <= region.Height() || column.size() < 2 ? gap : gap - (total - region.Height()) / static_cast<float>(column.size() - 1);
+      // The top of each slot: first pushed down below the one above, then pulled up above the one below and the foot,
+      // and never above the region's top: a column too tall for the region runs on below it rather than over itself.
       std::vector<float> tops(column.size());
       float floor = region.top;
       for (std::size_t index = 0; index < column.size(); ++index)
       {
-        const float wanted = column[index]->target.y - coreHeight * 0.5f;
-        tops[index] = apart < gap ? floor : std::max(wanted, floor);
-        floor = tops[index] + column[index]->slot + apart;
+        tops[index] = std::max(column[index]->target.y - coreHeight * 0.5f, floor);
+        floor = tops[index] + column[index]->slot + gap;
       }
       float ceiling = region.bottom;
       for (std::size_t index = column.size(); index-- > 0;)
       {
-        tops[index] = std::max(region.top, std::min(tops[index], ceiling - column[index]->slot));
-        ceiling = tops[index] - apart;
+        tops[index] = std::min(tops[index], ceiling - column[index]->slot);
+        ceiling = tops[index] - gap;
+      }
+      floor = region.top;
+      for (std::size_t index = 0; index < column.size(); ++index)
+      {
+        tops[index] = std::max(tops[index], floor);
+        floor = tops[index] + column[index]->slot + gap;
       }
       const float out = static_cast<float>(columnIndex) * step;
-      const float markX = left ? spireBox.left - gap - mark - out : spireBox.right + gap + mark + out;
+      const float markX = left ? spireBox.left - gap - drawn - out : spireBox.right + gap + drawn + out;
       for (std::size_t index = 0; index < column.size(); ++index)
       {
         Callout& callout = *column[index];
@@ -2075,7 +2136,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
         {
           const float width = labelWidths[left ? 0 : 1];
           const float height = (callout.words.status.empty() ? 1.0f : 2.0f) * lineHeight + labelPad;
-          const float right = left ? callout.at.x - mark - gap : callout.at.x + mark + gap + width;
+          const float right = left ? callout.at.x - drawn - gap : callout.at.x + drawn + gap + width;
           callout.label = {right - width, callout.at.y - height * 0.5f, right, callout.at.y + height * 0.5f};
         }
       }
@@ -2102,18 +2163,36 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
     if (walls)
     {
       m_layout.walls = markRect;
-      DrawWallsMark(_ui, _base, at, mark, lineHeight);
+      DrawWallsMark(_ui, _base, at, mark, lineHeight, !labels);
     }
     else
     {
       m_layout.siteMarks[callout.site] = markRect;
       m_layout.siteTargets[callout.site] = callout.target;
-      DrawSiteMark(_ui, _base, callout.site, at, mark, lineHeight);
+      DrawSiteMark(_ui, _base, callout.site, at, mark, lineHeight, !labels);
     }
-    if (labels)
+    // Without columns of labels, a selected mark's label stands beside it, toward the station (D304).
+    Rect label = callout.label;
+    const bool selected = m_selected == callout.site;
+    if (!labels && selected)
     {
-      const Rect& label = callout.label;
-      const bool selected = m_selected == callout.site;
+      const float width =
+        std::max(_ui.Measure(callout.words.name, bold, _area.Width()).width,
+                 callout.words.status.empty() ? 0.0f : _ui.Measure(callout.words.status, regularCenter, _area.Width()).width) +
+        2.0f * labelPad + _ui.Pixels(1.0);
+      const float height = (callout.words.status.empty() ? 1.0f : 2.0f) * lineHeight + labelPad;
+      const float left = callout.left ? at.x + mark * 1.5f + gap : at.x - mark * 1.5f - gap - width;
+      label = {left, at.y - height * 0.5f, left + width, at.y + height * 0.5f};
+      if (label.left < region.left || label.right > region.right)
+      {
+        // No room beside it: above it, kept inside the body's area, which reaches past the region beside the stats.
+        const float x = std::clamp(at.x - width * 0.5f, _area.left, std::max(_area.left, _area.right - width));
+        const float bottom = at.y - drawn - gap;
+        label = {x, bottom - height, x + width, bottom};
+      }
+    }
+    if (labels || selected)
+    {
       const bool muted = walls && MarkStateOf(_base.walls) != ModuleMarkState::Built;
       _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
       _ui.Draw().StrokeRect(label, theme.mutedText.WithAlpha(selected ? 0.0f : 0.3f), 1.0f, _ui.Pixels(0.8));
@@ -2138,10 +2217,11 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
     }
 
     // The mark and its label each take a touch, so a finger on either opens the sheet.
+    const bool hasLabel = label.Width() > 0.0f;
     const bool tapped = walls ? _ui.Area(NeuronClient::MakeId("base-walls"), markRect) ||
-                                  (labels && _ui.Area(NeuronClient::MakeId("base-walls-label"), callout.label))
+                                  (hasLabel && _ui.Area(NeuronClient::MakeId("base-walls-label"), label))
                               : _ui.Area(NeuronClient::MakeId("base-site", callout.site), markRect) ||
-                                  (labels && _ui.Area(NeuronClient::MakeId("base-site-label", callout.site), callout.label));
+                                  (hasLabel && _ui.Area(NeuronClient::MakeId("base-site-label", callout.site), label));
     if (tapped)
     {
       m_selected = callout.site;

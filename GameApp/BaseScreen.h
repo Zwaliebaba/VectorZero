@@ -259,11 +259,13 @@ private:
     NeuronClient::Color statusColor;
   };
   [[nodiscard]] SiteWords WordsOf(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site) const;
-  /// A site's mark at _at, _mark its half-size: its shape or disc, its selection, and its queue's ring or place.
+  /// A site's mark at _at, _mark its half-size: its shape or disc, its selection, and its queue's ring or place; with
+  /// _badge, its level in a badge on the Outpost tab's shapes too, where no label says it (D304).
   void DrawSiteMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, NeuronClient::Point _at, float _mark,
-                    float _lineHeight);
+                    float _lineHeight, bool _badge);
   /// The walls' badge at _at, before its label; and the ring or place of its build, after.
-  void DrawWallsMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, NeuronClient::Point _at, float _mark, float _lineHeight);
+  void DrawWallsMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, NeuronClient::Point _at, float _mark, float _lineHeight,
+                     bool _badge);
   void DrawWallsQueue(NeuronClient::Ui& _ui, const BaseSnapshot& _base, NeuronClient::Point _at, float _mark);
   /// What the walls' label says.
   [[nodiscard]] std::wstring WallsName(const BaseSnapshot& _base) const;

@@ -222,6 +222,7 @@ struct Screen
   std::function<void(CommonLogic::SimDuration)> advance;
   std::function<void(std::int64_t)> wait;             // moves the wall clock, for the system screen's zoom
   std::function<bool(const std::string&)> chooseBody; // the system screen glides onto the body of that name
+  std::function<const GameApp::BaseLayout*()> layout; // where the base view on screen put its marks, for site:N
 };
 
 class Driver
@@ -247,6 +248,12 @@ public:
     m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true}, std::move(_input)}, m_draw);
     m_screen.show(m_ui);
     m_ui.End();
+  }
+
+  /// Where the base view on screen put its marks on the last frame, or nothing where no base view is shown.
+  [[nodiscard]] const GameApp::BaseLayout* Layout() const
+  {
+    return m_screen.layout ? m_screen.layout() : nullptr;
   }
 
   void TapAt(NeuronClient::Point _position)
@@ -523,6 +530,7 @@ struct BaseScene
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, fixture.Orders()));
     };
     made.advance = [this](CommonLogic::SimDuration _duration) { fixture.AdvanceTo(fixture.Now() + _duration); };
+    made.layout = [this]() { return &screen.Layout(); };
     return made;
   }
 };
@@ -601,6 +609,7 @@ struct RunBaseScene
       screen.SetStation(StationTable());
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, baseOrders));
     };
+    made.layout = [this]() { return &screen.Layout(); };
     made.advance = [this](CommonLogic::SimDuration _duration)
     {
       now = now + _duration;
@@ -646,6 +655,13 @@ struct RunSystemScene
       run.CatchUp(now);
     };
     made.wait = [this](std::int64_t _milliseconds) { wallMilliseconds += _milliseconds; };
+    made.layout = [this]() -> const GameApp::BaseLayout*
+    {
+      // The home outpost's planet screen, the first the seat heard of.
+      const std::vector<CommonLogic::BodyId> outposts = screen.Outposts();
+      const GameApp::BaseScreen* planet = outposts.empty() ? nullptr : screen.PlanetScreen(outposts.front());
+      return planet != nullptr ? &planet->Layout() : nullptr;
+    };
     made.chooseBody = [this](const std::string& _name)
     {
       // A body by its name, or else a group's primary by its group's, as a tap on its disc chooses it.
@@ -1139,6 +1155,22 @@ int Run(int _argc, char** _argv)
         return 2;
       }
       driver.TapAt({x, y});
+    }
+    else if (action.starts_with("site:"))
+    {
+      // A tap on a site's mark, or the Shield's with site:walls, where the base view put it on its last frame.
+      const GameApp::BaseLayout* layout = driver.Layout();
+      const std::string which = action.substr(5);
+      const std::size_t site = which == "walls" ? 0 : static_cast<std::size_t>(std::atoi(which.c_str()));
+      if (layout == nullptr || (which != "walls" && site >= layout->siteMarks.size()))
+      {
+        std::fprintf(stderr, "::error::Driver: no mark %s on screen\n", which.c_str());
+        ++failures;
+      }
+      else
+      {
+        driver.TapAt((which == "walls" ? layout->walls : layout->siteMarks[site]).Center());
+      }
     }
     else if (action.starts_with("key:"))
     {

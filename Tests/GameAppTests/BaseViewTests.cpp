@@ -3445,6 +3445,38 @@ public:
     }
   }
 
+  TEST_METHOD(NoTwoMarksStandOnOneAnotherAtAnySize)
+  {
+    // The callouts never crowd (C-16): every site's mark and the Shield's, in the developer's view and on the Outpost
+    // tab, at the start and in the first week, on the phone, the tablet and the desktop. SystemScreenTests holds the same on
+    // the system screen.
+    const auto apart = [](std::vector<NeuronClient::Rect> _marks)
+    {
+      for (std::size_t i = 0; i < _marks.size(); ++i)
+      {
+        for (std::size_t j = i + 1; j < _marks.size(); ++j)
+        {
+          Assert::IsFalse(Overlaps(_marks[i], _marks[j]), L"Two marks overlap");
+        }
+      }
+    };
+    for (const bool outpostTab : {false, true})
+    {
+      for (const BaseFixture::Moment moment : {BaseFixture::Moment::Start, BaseFixture::Moment::WeekOne})
+      {
+        for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+        {
+          BaseHarness harness(viewport, moment);
+          harness.EditScreen().OfferSystem(outpostTab);
+          static_cast<void>(harness.Frame());
+          std::vector<NeuronClient::Rect> marks = harness.Screen().Layout().siteMarks;
+          marks.push_back(harness.Screen().Layout().walls);
+          apart(marks);
+        }
+      }
+    }
+  }
+
   TEST_METHOD(ADragTurnsTheStationAndMovesNothingThatIsTapped)
   {
     BaseHarness harness(BASE_TABLET);

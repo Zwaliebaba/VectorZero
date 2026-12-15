@@ -101,11 +101,19 @@ constexpr Girth COLLAR_GIRTH = {16.0f, 23.0f};
   return length > 0.0f ? std::array<float, 3>{_vector[0] / length, _vector[1] / length, _vector[2] / length} : _vector;
 }
 
-// The camera: 20 degrees from top to bottom, and 8 degrees above the station's middle, from +Z.
-constexpr double FIELD_OF_VIEW_RADIANS = 20.0 * PI / 180.0;
-constexpr double ELEVATION_RADIANS = 8.0 * PI / 180.0;
+constexpr double FIELD_OF_VIEW_RADIANS = STATION_FIELD_OF_VIEW_DEGREES * PI / 180.0;
 
 } // namespace
+
+double HorizonDepressionRadians() noexcept
+{
+  return std::acos(STATION_BODY_RADIUS_METERS / (STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS));
+}
+
+double StationPitchRadians() noexcept
+{
+  return HorizonDepressionRadians() - FIELD_OF_VIEW_RADIANS * 0.5;
+}
 
 bool StandsOnSurface(ModuleKind _kind) noexcept
 {
@@ -359,12 +367,13 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   const double viewPerMeter = 2.0 * std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
   const double distance = std::max(height / viewPerMeter, 2.0 * reach / (aspect * viewPerMeter)) * 1.2;
   const std::array<double, 3> target = {0.0, height * 0.5, 0.0};
-  const std::array<double, 3> eye = {0.0, target[1] + distance * std::sin(ELEVATION_RADIANS), distance * std::cos(ELEVATION_RADIANS)};
+  const std::array<double, 3> eye = {0.0, target[1] + distance * std::sin(StationPitchRadians()),
+                                     distance * std::cos(StationPitchRadians())};
   const double around = std::hypot(height * 0.5, reach) * 1.5;
   m_view = NeuronClient::MeshLookAt(eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, aspect, std::max(1.0, distance - around),
                                     distance + around);
-  m_toward = Unit({0.0f, static_cast<float>(std::sin(ELEVATION_RADIANS)), static_cast<float>(std::cos(ELEVATION_RADIANS))});
-  m_up = Unit({0.0f, static_cast<float>(std::cos(ELEVATION_RADIANS)), -static_cast<float>(std::sin(ELEVATION_RADIANS))});
+  m_toward = Unit({0.0f, static_cast<float>(std::sin(StationPitchRadians())), static_cast<float>(std::cos(StationPitchRadians()))});
+  m_up = Unit({0.0f, static_cast<float>(std::cos(StationPitchRadians())), -static_cast<float>(std::sin(StationPitchRadians()))});
 
   // What the station takes in the camera's view, whichever way it is turned: each section as a drum of its reach.
   float lowX = std::numeric_limits<float>::max();
@@ -416,6 +425,33 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
     m_clip[column] = ax * m_view[column] + bx * m_view[12 + column];
     m_clip[4 + column] = ay * m_view[4 + column] + by * m_view[12 + column];
   }
+}
+
+float StationCamera::FocalPixels() const noexcept
+{
+  return m_scaleY / static_cast<float>(std::tan(FIELD_OF_VIEW_RADIANS * 0.5));
+}
+
+float StationCamera::HorizonAt(float _x) const noexcept
+{
+  // A pixel's ray in the camera's frame is forward + a right + b up, a and b in the image plane at unit distance. The
+  // rays that touch the body make the angle of the horizon's depression below the level, so a ray's world height over
+  // its length is -sin(depression): with the camera turned down by the pitch, that is a quadratic in b for each a.
+  const double tangent = std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
+  const double perPixel = tangent / static_cast<double>(m_scaleY);
+  const double a = static_cast<double>(_x - m_centerX) * perPixel;
+  const double pitch = StationPitchRadians();
+  const double sine = std::sin(HorizonDepressionRadians());
+  const double c = std::cos(pitch);
+  const double s = std::sin(pitch);
+  // (b c - s)^2 = sine^2 (1 + a^2 + b^2), on the side where the ray goes down.
+  const double qa = c * c - sine * sine;
+  const double qb = -2.0 * s * c;
+  const double qc = s * s - sine * sine * (1.0 + a * a);
+  const double root = std::sqrt(std::max(0.0, qb * qb - 4.0 * qa * qc));
+  const double b = (-qb - root) / (2.0 * qa); // the lower root: b c - s < 0, the ray going down
+  const double ndc = b / tangent;
+  return m_footY - m_scaleY * static_cast<float>(ndc - static_cast<double>(m_footNdc));
 }
 
 Point StationCamera::ScreenAt(const std::array<float, 3>& _point) const noexcept

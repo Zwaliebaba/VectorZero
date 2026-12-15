@@ -80,6 +80,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `tap:Text` | Taps the first drawn text that is exactly `Text` |
 | `line:Prefix` | Taps the first drawn text that starts with `Prefix` |
 | `at:X,Y` | Taps a point, in pixels |
+| `site:N` | Taps site N's mark where the base view put it, or the Shield's with `site:walls`: a tablet draws its marks without labels (D304) |
 | `key:N` | Presses number key N; 1 to 4 are the tabs and the map |
 | `advance:Minutes` | Advances the real run by this many minutes, then draws again |
 | `hint` | Closes any requested hints showing, by their "Got it" |
