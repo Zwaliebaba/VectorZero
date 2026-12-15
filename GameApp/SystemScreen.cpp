@@ -210,6 +210,8 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->snapshot = pane->feed.Snapshot(_feed.now);
     pane->snapshot.home = index == 0;
     ReadRaid(_feed, body, pane->snapshot);
+    ReadTrader(_feed, pane->snapshot.home, pane->snapshot);
+    pane->snapshot.seatDocked = !_feed.location.flight.has_value() && _feed.location.body == body;
     if (body.index < system.BodyCount())
     {
       pane->snapshot.group = Widen(system.GroupAt(system.BodyAt(body).group).name);

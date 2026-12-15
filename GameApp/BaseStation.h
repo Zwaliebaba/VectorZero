@@ -6,10 +6,13 @@
 #include "Geometry.h"
 #include "MeshView.h"
 #include "ModelTable.h"
+#include "ShipKind.h"
+#include "StationParts.h"
 
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace GameApp
@@ -98,6 +101,91 @@ struct StationPlan
 [[nodiscard]] std::vector<NeuronClient::MeshInstance> StationInstances(const NeuronClient::ModelTable& _table, const StationPlan& _plan,
                                                                        double _turnRadians);
 
+/// A ship waiting at the station (C-18, Design/3DPlan.md section 4): one of the base's own, docked here, or the trader's
+/// while it calls (D125), which is never sent. The seat's own ship is not one: it stands at Command's lock.
+struct StationShip
+{
+  std::uint32_t ship = 0; // the universe's index, which a SendShip order names
+  CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  std::uint32_t slot = 0; // its place in the order PlaceShips fills; a ship keeps its slot while it waits
+};
+
+/// Where a ship waits on the station, before the station is turned, and the ways it leaves: it backs off its berth along
+/// away, and its drive takes it along nose.
+struct ShipBerth
+{
+  std::uint32_t ship = 0;
+  CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  std::uint32_t slot = 0;
+  NeuronClient::StationPart hull = NeuronClient::StationPart::SurveyShip;
+  NeuronClient::MeshTransform world = {};
+  std::array<float, 3> away = {1.0f, 0.0f, 0.0f};
+  std::array<float, 3> nose = {1.0f, 0.0f, 0.0f};
+};
+
+/// The hull of a kind of ship in the baked table (Tools/StationModels/README.md section 5).
+[[nodiscard]] NeuronClient::StationPart HullOf(CommonLogic::ShipKind _kind) noexcept;
+
+/// A hull's size, in metres, as the baked table makes it: its length along its nose, and its half-width and half-height
+/// across it (README section 5).
+struct HullSize
+{
+  float lengthMeters = 0.0f;
+  float halfWidthMeters = 0.0f;
+  float halfHeightMeters = 0.0f;
+};
+[[nodiscard]] HullSize HullSizeOf(NeuronClient::StationPart _hull) noexcept;
+
+/// Where _ships wait on the station of _plan, each at its true scale (D302, README section 4), by its slot: the first
+/// slots one at each of the Dock's arms, the topmost first, its tail at the arm's berth and its nose out, and the next in
+/// line beyond them, an arm at a time, SHIP_LINE_PITCH_METERS apart, so that a ship keeps its place whoever leaves.
+/// Without a Dock they wait at Command's berths (D97), to either side of the seat's ship at the lock, nose up the spire
+/// and belly to Command. Without Command or a Dock there is no berth, and none is placed.
+inline constexpr float SHIP_LINE_PITCH_METERS = 130.0f;
+[[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships);
+
+/// Where the seat's own ship stands while the seat is docked here (README section 4): at Command's lock, nose up the
+/// spire and belly to the lock. Nothing without Command.
+[[nodiscard]] std::optional<NeuronClient::MeshTransform> SeatShipAt(const StationPlan& _plan);
+
+/// How a ship leaves its berth (Design/3DPlan.md section 4, D193): it backs off on its thrusters at
+/// SHIP_BACK_OFF_MILLI_G for SHIP_BACK_OFF_SECONDS, then its drive takes it along its nose at its kind's thrust
+/// (ShipThrustMilliG), each at constant thrust. The screen shows it SHIP_LEAVE_TIME_SCALE times faster than it
+/// happens, so the whole of it takes SHIP_LEAVE_SECONDS; then the map has it. No plume or beam is drawn: there is
+/// nothing in a vacuum for one to light. A ship arriving does the same backwards.
+inline constexpr double SHIP_BACK_OFF_MILLI_G = 20.0;
+inline constexpr double SHIP_BACK_OFF_SECONDS = 2.0;
+inline constexpr double SHIP_LEAVE_SECONDS = 5.0;
+inline constexpr double SHIP_LEAVE_TIME_SCALE = 12.0;
+/// Where _berth's ship is, on the unturned station, _seconds of the screen's clock after it began to leave.
+[[nodiscard]] NeuronClient::MeshTransform LeavingBerth(const ShipBerth& _berth, double _seconds) noexcept;
+
+/// What the camera frames at the Dock (C-18, D302): the point on the axis it looks at, and how far the ships and the
+/// section they wait at reach from it across the view and up it, as the camera at the Dock sees them.
+struct StationShot
+{
+  std::array<float, 3> target = {};
+  float halfWidthMeters = 1.0f;
+  float halfHeightMeters = 1.0f;
+};
+
+/// The camera on its way to the Dock (C-18, D302): share 0 at rest, 1 at the Dock, already eased. The camera moves, as
+/// a camera does: it goes in toward the shot and round the spire by DOCK_ORBIT_RADIANS times the share, and keeps its
+/// focal length, so the stars and every other direction turn with the orbit alone. At the Dock the arms are seen three
+/// quarters on, so each hull shows its nose and a flank, and a ship's true length takes less of the width: the camera
+/// goes round against the station's turn at rest, which the arms then point further from the screen's plane by.
+inline constexpr double DOCK_ORBIT_RADIANS = -0.8;
+
+/// The Dock's shot, round _berths and the section they wait at, the Dock or Command without one, on the station turned
+/// _turnRadians, seen from the camera gone DOCK_ORBIT_RADIANS round.
+[[nodiscard]] StationShot DockShot(const StationPlan& _plan, std::span<const ShipBerth> _berths, double _turnRadians);
+struct StationGlide
+{
+  StationShot shot;
+  float share = 0.0f;
+  NeuronClient::Rect room; // what of the frame the shot may fill: wider than the station's box, since its ships reach out
+};
+
 /// The orbit the station is drawn in (Design/3DPlan.md section 3, D193): Cradle's radius and the station's height above
 /// it, in metres. Every base is drawn at this geometry for now; a body of its own radius is C-20's.
 inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
@@ -124,7 +212,13 @@ class StationCamera
 public:
   StationCamera() = default;
   /// _plan framed in _box, a part of _frame, which is the whole frame the mesh pass draws into.
-  StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame) noexcept;
+  /// With _ships, the ships waiting at it are framed with it (C-18): they are of the station's view, at their true scale.
+  StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
+                std::span<const ShipBerth> _ships = {}) noexcept;
+  /// The same, gone _glide's share of the way to the Dock: the station's middle's pixel now shows the shot's middle,
+  /// and the shot fills the glide's room round it at the end.
+  StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
+                std::span<const ShipBerth> _ships, const StationGlide& _glide) noexcept;
 
   [[nodiscard]] const NeuronClient::ClipTransform& Clip() const noexcept
   {
@@ -134,6 +228,10 @@ public:
   [[nodiscard]] NeuronClient::Point ScreenAt(const std::array<float, 3>& _point) const noexcept;
   /// A direction seen as right, up and toward the viewer, in the world: what the mesh pass's light is given in.
   [[nodiscard]] std::array<float, 4> WorldToward(const std::array<float, 3>& _seen) const noexcept;
+  /// A direction of the world as this camera sees it: right, up and toward the viewer.
+  [[nodiscard]] std::array<float, 3> SeenToward(const std::array<float, 4>& _world) const noexcept;
+  /// The direction of the ray through the frame's pixel _screen, in the world, of unit length.
+  [[nodiscard]] std::array<float, 3> RayAt(NeuronClient::Point _screen) const noexcept;
   /// Where the body's horizon crosses the screen's column _x, in the frame's pixels: the edge of the cone of rays from
   /// the orbit that touch the body, which is a curve and not a circle on the screen.
   [[nodiscard]] float HorizonAt(float _x) const noexcept;
@@ -150,7 +248,8 @@ public:
   /// The sky behind the station (D307): the camera's basis, gone _orbitRadians round the spire from its rest, as MeshTurned
   /// turns about Y, its focal length, and where its axis meets the screen. Its brightness is the caller's. A drag turns the
   /// station and not the camera, so the base screen passes 0 and its stars, like Hollin, the limb and the light, stay put;
-  /// the orbit is for real camera motion, the glide to the Dock (C-18) and the arrival's free look (C-19).
+  /// the orbit is for real camera motion, the glide to the Dock (C-18) and the arrival's free look (C-19). A camera on
+  /// its glide has its orbit already: Sky(0) is its sky.
   [[nodiscard]] StationSky Sky(double _orbitRadians) const noexcept;
   /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
   [[nodiscard]] const NeuronClient::Rect& Bounds() const noexcept
@@ -159,6 +258,9 @@ public:
   }
 
 private:
+  /// The frame's clip from the camera's own, by the box's scale.
+  void FrameClip() noexcept;
+
   NeuronClient::ClipTransform m_view = {}; // the camera's own, for the box alone
   NeuronClient::ClipTransform m_clip = {}; // the frame's
   NeuronClient::Rect m_bounds;
@@ -174,6 +276,9 @@ private:
   float m_scaleY = 1.0f;
   float m_footNdc = 0.0f;
   NeuronClient::Point m_frameMiddle; // the middle of the frame, which is the viewport the sky is drawn on
+  NeuronClient::Rect m_frame;
+  double m_aspect = 1.0;
+  double m_around = 1.0; // the station's reach round its middle, which the near and far planes keep
 };
 
 /// How the station turns under a drag and comes back to rest (Design/3DPlan.md section 3): a horizontal drag turns it

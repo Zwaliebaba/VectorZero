@@ -153,6 +153,23 @@ using CommonLogic::SimTime;
 
 } // namespace
 
+void ReadTrader(const SeatFeed& _feed, bool _home, BaseSnapshot& _base)
+{
+  _base.traderDocked.reset();
+  if (!_home || !_feed.Ready())
+  {
+    return;
+  }
+  for (const CommonLogic::OpportunityReading& reading : _feed.view->Opportunities())
+  {
+    const std::optional<CommonLogic::TradeOutcome>& trade = reading.report.trade;
+    if (trade.has_value() && trade->docked <= _feed.now && (!_base.traderDocked.has_value() || trade->docked > *_base.traderDocked))
+    {
+      _base.traderDocked = trade->docked;
+    }
+  }
+}
+
 std::vector<CommonLogic::BodyId> OpenOfferPlaces(const SeatFeed& _feed)
 {
   std::vector<CommonLogic::BodyId> places;

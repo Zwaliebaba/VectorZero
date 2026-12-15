@@ -74,6 +74,15 @@ constexpr std::int64_t SIEGE_STRIKE_MILLISECONDS = 6'000;
 constexpr float SIEGE_STRIKE_LOWEST = 0.2f; // of the capsule's straight length: strikes land between this and its mirror
 constexpr float HOLLIN_SHADE = 0.55f;       // how bright Hollin is drawn behind the station, and so how much it lights the view
 constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0; // turned a little at rest, so its depth shows
+// The ships at the station (C-18): the glide to the Dock and back, how long the trader's ship is seen at a berth after
+// it docks (D125), and the index it is known by there, which no ship of the base's has.
+constexpr std::int64_t DOCK_GLIDE_MILLISECONDS = 1'200;
+constexpr CommonLogic::SimDuration TRADER_AT_DOCK = CommonLogic::SimDuration::Hours(1);
+constexpr std::uint32_t TRADER_SHIP = std::numeric_limits<std::uint32_t>::max();
+// A ship's move is followed only from a snapshot this close in the game's time to the last one the screen drew: a
+// screen that was away does not replay what it missed. A screen at rest draws no frame until something changes, so the
+// game's time is the measure, not the screen's clock.
+constexpr CommonLogic::SimDuration SHIP_MOVE_GAP = CommonLogic::SimDuration::Minutes(10);
 // The station's light, as the bench lights it (ADR-072): the star, the fill from the body below, and what reaches every
 // face, as much as the planets' night side keeps (ADR-041).
 constexpr std::array<float, 4> STATION_STAR_COLOR = {1.00f, 0.96f, 0.90f, 0.0f};
@@ -929,6 +938,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     result.system = WentOut(_ui);
   }
   result.pulsing = m_pulsing || m_rail.Marking();
+  // D306: the glide to the Dock and a ship leaving or arriving are drawn at the display's pace, then the view rests. A
+  // tap on this frame may have opened the Ships panel or a ship's send sheet, so this is asked last.
+  if (m_station != nullptr && m_clockMilliseconds.has_value() && (m_glide != (AtDock() ? 1.0 : 0.0) || !m_shipMoves.empty()))
+  {
+    result.redrawAfterMilliseconds = STATION_FRAME_MILLISECONDS;
+  }
   return result;
 }
 
@@ -1581,6 +1596,200 @@ void BaseScreen::ShowShield(const BaseSnapshot& _base, const StationPlan& _plan,
   SetShieldGlow(_scene, _camera.Eye(), _plan.heightMeters, level, seconds, strike);
 }
 
+bool BaseScreen::AtDock() const noexcept
+{
+  const std::optional<SendRequest>& sending = m_send.Request();
+  return m_dockOpen || (sending.has_value() && sending->ship.has_value());
+}
+
+float BaseScreen::DockShare() const noexcept
+{
+  // Eased in and out, as a camera's move starts and stops.
+  const double share = std::clamp(m_glide, 0.0, 1.0);
+  return static_cast<float>(share * share * (3.0 - 2.0 * share));
+}
+
+void BaseScreen::AdvanceGlide() noexcept
+{
+  const double target = AtDock() ? 1.0 : 0.0;
+  if (!m_clockMilliseconds.has_value())
+  {
+    m_glide = target;
+    m_glideAt.reset();
+    return;
+  }
+  const std::int64_t since = m_glideAt.has_value() ? std::max<std::int64_t>(0, *m_clockMilliseconds - *m_glideAt) : 0;
+  m_glideAt = m_clockMilliseconds;
+  const double step = static_cast<double>(since) / static_cast<double>(DOCK_GLIDE_MILLISECONDS);
+  m_glide = target > m_glide ? std::min(target, m_glide + step) : std::max(target, m_glide - step);
+}
+
+std::vector<ShipBerth> BaseScreen::ReadBerths(const BaseSnapshot& _base, const StationPlan& _plan)
+{
+  std::vector<StationShip> ships;
+  std::vector<std::uint32_t> flyingHere;
+  for (const BaseShip& ship : _base.ships)
+  {
+    if (ship.status == CommonLogic::ShipStatus::Docked && ship.place == _base.place)
+    {
+      ships.push_back({ship.ship, ship.kind});
+    }
+    else if (ship.status == CommonLogic::ShipStatus::Flying && ship.toPlace == _base.place)
+    {
+      flyingHere.push_back(ship.ship);
+    }
+  }
+  if (_base.traderDocked.has_value() && _base.now < *_base.traderDocked + TRADER_AT_DOCK)
+  {
+    ships.push_back({TRADER_SHIP, CommonLogic::ShipKind::Trader});
+  }
+  // The ships that were here keep their slots, so none moves to another berth when one leaves; a new one takes the
+  // first slot free.
+  std::vector<std::uint32_t> taken;
+  for (StationShip& ship : ships)
+  {
+    if (const auto found = std::ranges::find(m_berths, ship.ship, &ShipBerth::ship); found != m_berths.end())
+    {
+      ship.slot = found->slot;
+      taken.push_back(ship.slot);
+    }
+  }
+  for (StationShip& ship : ships)
+  {
+    if (!std::ranges::contains(m_berths, ship.ship, &ShipBerth::ship))
+    {
+      std::uint32_t slot = 0;
+      while (std::ranges::contains(taken, slot))
+      {
+        ++slot;
+      }
+      ship.slot = slot;
+      taken.push_back(slot);
+    }
+  }
+  std::vector<ShipBerth> berths = PlaceShips(_plan, ships);
+
+  // What left or came since the last frame, while the clock runs and the last frame was just now.
+  if (!m_clockMilliseconds.has_value())
+  {
+    m_shipMoves.clear();
+  }
+  else
+  {
+    const std::int64_t now = *m_clockMilliseconds;
+    std::erase_if(m_shipMoves, [&](const ShipMove& _move)
+                  { return static_cast<double>(now - _move.startMilliseconds) >= SHIP_LEAVE_SECONDS * 1'000.0; });
+    if (m_berthsNow.has_value() && *m_berthsNow <= _base.now && _base.now <= *m_berthsNow + SHIP_MOVE_GAP)
+    {
+      const auto has = [](std::span<const ShipBerth> _in, std::uint32_t _ship)
+      { return std::ranges::contains(_in, _ship, &ShipBerth::ship); };
+      for (const ShipBerth& before : m_berths)
+      {
+        // A ship gone from its berth that the report has flying left it; the trader leaves when its call is over.
+        const bool flying = std::ranges::any_of(_base.ships, [&](const BaseShip& _ship)
+                                                { return _ship.ship == before.ship && _ship.status == CommonLogic::ShipStatus::Flying; });
+        if (!has(berths, before.ship) && (flying || before.ship == TRADER_SHIP))
+        {
+          m_shipMoves.push_back({before, now, false});
+        }
+      }
+      for (const ShipBerth& after : berths)
+      {
+        if (!has(m_berths, after.ship) && (std::ranges::contains(m_flyingHere, after.ship) || after.ship == TRADER_SHIP))
+        {
+          m_shipMoves.push_back({after, now, true});
+        }
+      }
+    }
+  }
+  m_berths = berths;
+  m_flyingHere = std::move(flyingHere);
+  m_berthsNow = _base.now;
+  return berths;
+}
+
+void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const StationPlan& _plan,
+                                 std::span<const ShipBerth> _berths, const StationCamera& _camera, double _turnRadians,
+                                 std::vector<NeuronClient::MeshInstance>& _instances)
+{
+  const NeuronClient::MeshTransform turned = NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, _turnRadians);
+  const auto add = [&](NeuronClient::StationPart _hull, const NeuronClient::MeshTransform& _world) -> const NeuronClient::MeshInstance*
+  {
+    const std::optional<std::size_t> found = m_station->Find(static_cast<std::uint32_t>(_hull));
+    if (!found.has_value())
+    {
+      return nullptr;
+    }
+    NeuronClient::MeshInstance instance;
+    instance.part = static_cast<std::uint32_t>(*found);
+    instance.world = NeuronClient::MeshThen(_world, turned);
+    instance.lamp = 1.0f; // its running lights
+    _instances.push_back(instance);
+    return &_instances.back();
+  };
+
+  // The seat's own ship at Command's lock, while the seat is here; it is not sent from the base (section 4).
+  if (_base.seatDocked)
+  {
+    if (const std::optional<NeuronClient::MeshTransform> lock = SeatShipAt(_plan); lock.has_value())
+    {
+      static_cast<void>(add(NeuronClient::StationPart::SeatShip, *lock));
+    }
+  }
+
+  // Those leaving and arriving, on the screen's clock; one arriving is not yet at its berth.
+  const double now = static_cast<double>(m_clockMilliseconds.value_or(0));
+  for (const ShipMove& move : m_shipMoves)
+  {
+    const double seconds = (now - static_cast<double>(move.startMilliseconds)) / 1'000.0;
+    static_cast<void>(add(move.berth.hull, LeavingBerth(move.berth, move.arriving ? SHIP_LEAVE_SECONDS - seconds : seconds)));
+  }
+
+  // Those at their berths. Each of the base's own takes a touch round what it covers on the screen, a full target at the
+  // least, and opens its send sheet as its row in the Ships panel does; the trader's is not the base's to send.
+  const float target = _ui.TargetPixels();
+  for (const ShipBerth& berth : _berths)
+  {
+    if (std::ranges::any_of(m_shipMoves, [&](const ShipMove& _move) { return _move.arriving && _move.berth.ship == berth.ship; }))
+    {
+      continue;
+    }
+    const NeuronClient::MeshInstance* instance = add(berth.hull, berth.world);
+    if (instance == nullptr || berth.ship == TRADER_SHIP)
+    {
+      continue;
+    }
+    const NeuronClient::ModelPart& part = m_station->parts[instance->part];
+    Rect covers = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest(),
+                   std::numeric_limits<float>::lowest()};
+    for (std::size_t corner = 0; corner < 8; ++corner)
+    {
+      const std::array<float, 3> local = {(corner & 1U) != 0 ? part.boundsMax[0] : part.boundsMin[0],
+                                          (corner & 2U) != 0 ? part.boundsMax[1] : part.boundsMin[1],
+                                          (corner & 4U) != 0 ? part.boundsMax[2] : part.boundsMin[2]};
+      const Point at = _camera.ScreenAt(NeuronClient::MeshPointAt(instance->world, local));
+      covers = {std::min(covers.left, at.x), std::min(covers.top, at.y), std::max(covers.right, at.x), std::max(covers.bottom, at.y)};
+    }
+    const Point middle = covers.Center();
+    const float halfWidth = std::max(covers.Width(), target) * 0.5f;
+    const float halfHeight = std::max(covers.Height(), target) * 0.5f;
+    const Rect touch = {middle.x - halfWidth, middle.y - halfHeight, middle.x + halfWidth, middle.y + halfHeight};
+    m_layout.dockShips.push_back({berth.ship, touch});
+  }
+  // The last touch laid takes a tap where two overlap, so the smaller go last: a ship seen inside another's box, a short
+  // hull before a long one beyond it, keeps its own.
+  std::vector<BaseLayout::DockShip> touches = m_layout.dockShips;
+  std::ranges::stable_sort(touches, std::ranges::greater{},
+                           [](const BaseLayout::DockShip& _ship) { return _ship.touch.Width() * _ship.touch.Height(); });
+  for (const BaseLayout::DockShip& ship : touches)
+  {
+    if (_ui.Area(NeuronClient::MakeId("base-dock-ship", ship.ship), ship.touch))
+    {
+      OpenSend({ship.ship, std::nullopt});
+    }
+  }
+}
+
 void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect& _area, float _clearRight, const BaseSnapshot& _base)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
@@ -1597,7 +1806,6 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     std::optional<std::size_t> section;
     std::optional<std::size_t> work;
     bool left = false;
-    bool ships = false; // the docked ships wait beside it
     SiteWords words;
     float slot = 0.0f; // its height in its column
     Point target;
@@ -1624,41 +1832,6 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   for (std::size_t index = 0; index < callouts.size(); ++index)
   {
     callouts[index].left = index % 2 == 0;
-  }
-
-  // The docked ships wait beside the Dock's callout, or Command's while there is no Dock (C-18 brings them to the arms).
-  std::vector<std::size_t> docked;
-  if (m_offersSystem)
-  {
-    for (std::size_t ship = 0; ship < _base.ships.size(); ++ship)
-    {
-      if (_base.ships[ship].status == CommonLogic::ShipStatus::Docked && _base.ships[ship].place == _base.place)
-      {
-        docked.push_back(ship);
-      }
-    }
-  }
-  if (!docked.empty())
-  {
-    const auto onModule = [&](ModuleKind _kind)
-    {
-      return std::ranges::find_if(callouts,
-                                  [&](const Callout& _callout)
-                                  {
-                                    return _callout.section.has_value() &&
-                                           plan.sections[*_callout.section].kind == StationSectionKind::Module &&
-                                           plan.sections[*_callout.section].module == _kind;
-                                  });
-    };
-    auto host = onModule(ModuleKind::Dock);
-    if (host == callouts.end())
-    {
-      host = onModule(ModuleKind::Command);
-    }
-    if (host != callouts.end())
-    {
-      host->ships = true;
-    }
   }
 
   // A mark is a full target (MINIMUM_TARGET_MILLIMETERS). On the desktop its label stands beside it, on the side away
@@ -1694,7 +1867,6 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const float limbTop = _area.bottom - _area.Height() * LIMB_SHARE;
   const float leastSpire = _ui.Pixels(STATION_LEAST_WIDTH_MILLIMETERS);
   const float labelHeight = 2.0f * lineHeight + labelPad;
-  const float shipRow = 2.0f * mark + gap;
   // A family's shape and its halo reach past the mark's square (DrawFacilityMark), so marks are spaced by what is drawn.
   const float drawn = mark * STATION_MARK_DRAWN_SHARE;
   const float step = 2.0f * drawn + gap; // from one column of marks to the next
@@ -1708,7 +1880,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     {
       if (callout.left == _left)
       {
-        heights[dealt++ % _columns] += core(_labels) + (callout.ships ? shipRow : 0.0f) + gap;
+        heights[dealt++ % _columns] += core(_labels) + gap;
       }
     }
     return *std::ranges::max_element(heights);
@@ -1791,12 +1963,28 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     region.left + leftColumns, region.top + mark,
     std::max(region.left + leftColumns + 1.0f, region.right - (oneSide ? gap : columnWidth(false, columns[1], labels))),
     std::max(region.top + mark + 1.0f, limbTop - spacing)};
-  const StationCamera camera(plan, spireBox, _ui.Bounds());
-  m_layout.station = camera.Bounds();
-  const float axisX = camera.ScreenAt({0.0f, 0.0f, 0.0f}).x;
+  // The ships at the station (C-18), and the camera at rest and on its way to the Dock, where they wait large (D302).
+  // The glide moves the camera, so the light, Hollin and the sky stay where they are in the world and are seen from
+  // where it has gone; the body's limb, 200 km below, does not move for a few hundred metres of it.
+  const std::vector<ShipBerth> berths = ReadBerths(_base, plan);
+  AdvanceGlide();
+  const StationCamera rest(plan, spireBox, _ui.Bounds(), berths);
+  const StationCamera camera(plan, spireBox, _ui.Bounds(), berths, {DockShot(plan, berths, STATION_REST_RADIANS), DockShare(), region});
+  const bool atRest = DockShare() <= 0.0f;
+  m_layout.station = rest.Bounds();
+  const float axisX = rest.ScreenAt({0.0f, 0.0f, 0.0f}).x;
   const Point bodyCenter = _area.Center();
   const float bodyRadius = BodyRadius(_ui, _area);
-  const Point hollinCenter = {bodyCenter.x + bodyRadius * 1.45f, bodyCenter.y - bodyRadius * 1.25f};
+  m_sky = camera.Sky(0.0);
+  const std::array<float, 4> worldLight = rest.WorldToward(light);
+  const std::array<float, 3> seenLight = camera.SeenToward(worldLight);
+  Point hollinCenter = {bodyCenter.x + bodyRadius * 1.45f, bodyCenter.y - bodyRadius * 1.25f};
+  if (!atRest)
+  {
+    const Rect frame = _ui.Bounds();
+    hollinCenter = SkyPixel(m_sky, {frame.Width(), frame.Height()}, rest.RayAt(hollinCenter)).value_or(hollinCenter);
+    hollinCenter = {hollinCenter.x + frame.left, hollinCenter.y + frame.top};
+  }
 
   // The body below, lit from the star as the map lights it (D189, ADR-041), with its halo where it has air (D194). Its
   // limb is where the orbit's geometry puts it (D193): from 200 km above a moon of 1,700 km the horizon lies 26.5 degrees
@@ -1813,10 +2001,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // Hollin's at the brightness it is drawn, and the station's sections (D193). A drag turns the station and not the
   // camera, so the sky stays put with Hollin, the limb and the light.
   {
-    std::vector<LitDisc> discs = {{limbCenter, limbRadius, light, 1.0f}};
+    std::vector<LitDisc> discs = {{limbCenter, limbRadius, seenLight, 1.0f}};
     if (!m_offersSystem)
     {
-      discs.push_back({hollinCenter, bodyRadius * 1.6f, light, HOLLIN_SHADE});
+      discs.push_back({hollinCenter, bodyRadius * 1.6f, seenLight, HOLLIN_SHADE});
     }
     std::vector<Rect> sections;
     for (const StationSection& section : plan.sections)
@@ -1825,7 +2013,6 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
       const Point head = camera.ScreenAt({section.coreMeters, section.footMeters + section.heightMeters, 0.0f});
       sections.push_back({std::min(foot.x, head.x), std::min(foot.y, head.y), std::max(foot.x, head.x), std::max(foot.y, head.y)});
     }
-    m_sky = camera.Sky(0.0);
     m_sky.brightness = SkyBrightness(LitShare(_sky, discs, sections));
     DrawStationSky(_ui, _sky, m_sky);
   }
@@ -1835,22 +2022,23 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   {
     const SurfaceLook hollin = SurfaceFor(L"Hollin");
     _ui.Draw().FillSurface(hollinCenter, bodyRadius * 1.6f, hollin.palette, hollin.seed,
-                           Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE}, light[0], light[1], light[2]);
+                           Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE}, seenLight[0], seenLight[1], seenLight[2]);
   }
   const SurfaceLook look = SurfaceFor(_base.place);
   if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
   {
     _ui.Draw().FillGlow(limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f));
   }
-  _ui.Draw().FillSurface(limbCenter, limbRadius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, light[0], light[1], light[2]);
+  _ui.Draw().FillSurface(limbCenter, limbRadius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, seenLight[0], seenLight[1],
+                         seenLight[2]);
 
   // The station over it, from the baked table (ADR-072): lit by the same star, a little light given back from the body
   // below, and as much everywhere as the planets' night side keeps (ADR-041).
   NeuronClient::MeshScene scene;
   scene.clip = camera.Clip();
-  scene.starToward = camera.WorldToward(light);
+  scene.starToward = worldLight;
   scene.starColor = STATION_STAR_COLOR;
-  scene.fillToward = camera.WorldToward({0.0f, -0.98f, 0.20f});
+  scene.fillToward = rest.WorldToward({0.0f, -0.98f, 0.20f});
   scene.fillColor = STATION_FILL_COLOR;
   scene.ambient = STATION_AMBIENT;
   // The six materials from the theme's colours (Ui.h), as the bench has them (ADR-072).
@@ -1860,6 +2048,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
                      shade(theme.needs, 1.0f),     shade(theme.standing, 0.80f),  shade(theme.accent, 0.85f)};
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
   std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);
+  ShowDockedShips(_ui, _base, plan, berths, camera, turnRadians, instances);
   ShowSiege(_base, spireBox, camera, instances);
   ShowShield(_base, plan, camera, turnRadians, scene, instances);
   _ui.Draw().DrawMeshes(scene, instances);
@@ -1913,7 +2102,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const float coreHeight = core(labels); // the mark and its label, without the ships
   for (Callout& callout : callouts)
   {
-    callout.slot = coreHeight + (callout.ships ? shipRow : 0.0f);
+    callout.slot = coreHeight;
   }
   for (const bool left : {true, false})
   {
@@ -1976,20 +2165,32 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     }
   }
 
-  // The hairlines, over the station: from each mark's edge to what it names, with a dot where it ends.
+  // The hairlines, over the station: from each mark's edge to what it names, with a dot where it ends. They fade as the
+  // camera goes to the Dock (C-18), where what they name is out of the view or far from its mark.
   const float hairline = std::max(1.0f, _ui.Pixels(STATION_HAIRLINE_MILLIMETERS));
+  const float seen = 1.0f - DockShare();
   for (const Callout& callout : callouts)
   {
+    if (seen <= 0.0f)
+    {
+      break;
+    }
     const Point from = {callout.at.x + (callout.left ? mark : -mark), callout.at.y};
-    _ui.Draw().Line(from, callout.target, hairline, theme.mutedText.WithAlpha(0.75f));
-    _ui.Draw().FillCircle(callout.target, hairline * 2.0f, theme.text.WithAlpha(0.85f));
+    _ui.Draw().Line(from, callout.target, hairline, theme.mutedText.WithAlpha(0.75f * seen));
+    _ui.Draw().FillCircle(callout.target, hairline * 2.0f, theme.text.WithAlpha(0.85f * seen));
   }
 
   m_layout.siteMarks.assign(_base.sites.size(), Rect{});
   m_layout.siteLabels.assign(_base.sites.size(), Rect{});
   m_layout.siteTargets.assign(_base.sites.size(), Point{});
+  // At the Dock the ships take the view, and the marks give way past half of the glide (C-18): the Ships panel brings
+  // them back.
   for (const Callout& callout : callouts)
   {
+    if (seen < 0.5f)
+    {
+      break;
+    }
     const Point at = callout.at;
     const Rect markRect = {at.x - mark, at.y - mark, at.x + mark, at.y + mark};
     const bool walls = callout.site == WALLS;
@@ -2061,30 +2262,6 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
       m_sheet.Open(callout.site);
       m_markQueue = false;
       m_markPlace.reset();
-    }
-
-    // The ships docked here, beside it in a row toward the station, each a small dart; a tap on one opens its send
-    // sheet, as its row in the ships panel does.
-    if (callout.ships)
-    {
-      const float rowY = at.y + coreHeight * 0.5f + gap + mark;
-      const float shipStep = 2.0f * mark + gap * 0.5f;
-      const float room = std::max(0.0f, std::abs(axisX - at.x) - mark);
-      const std::size_t fits = std::max<std::size_t>(1, static_cast<std::size_t>(room / shipStep) + 1);
-      for (std::size_t i = 0; i < std::min(docked.size(), fits); ++i)
-      {
-        const float x = at.x + (callout.left ? 1.0f : -1.0f) * shipStep * static_cast<float>(i);
-        const Point shipAt = {x, rowY};
-        const float size = std::max(4.0f, mark * 0.42f);
-        const std::array<Point, 3> dart = {Point{shipAt.x, shipAt.y - size}, Point{shipAt.x + size * 0.6f, shipAt.y + size * 0.7f},
-                                           Point{shipAt.x - size * 0.6f, shipAt.y + size * 0.7f}};
-        _ui.Draw().FillCircle(shipAt, size * 1.1f, theme.background.WithAlpha(0.6f));
-        _ui.FillPolygon(dart, theme.text);
-        if (_ui.Area(NeuronClient::MakeId("base-orbit-ship", i), {shipAt.x - mark, shipAt.y - mark, shipAt.x + mark, shipAt.y + mark}))
-        {
-          OpenSend({_base.ships[docked[i]].ship, std::nullopt});
-        }
-      }
     }
   }
 }
@@ -2180,7 +2357,7 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
 void BaseScreen::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
-  _ui.Panel(_area, m_send.Request().has_value());
+  _ui.Panel(_area, m_send.Request().has_value() || m_dockOpen);
   const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const Rect inner = _area.Inflated(-padding);
@@ -2189,8 +2366,14 @@ void BaseScreen::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   const float lineHeight = _ui.Measure(L"0", regular, inner.Width()).height;
   const float headingHeight = lineHeight * 1.5f;
   const std::size_t docked = static_cast<std::size_t>(std::ranges::count(_base.ships, CommonLogic::ShipStatus::Docked, &BaseShip::status));
-  _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + headingHeight},
-                std::format(L"SHIPS · {} OF {} DOCKED", docked, _base.ships.size()), bold, theme.mutedText);
+  const Rect heading = {inner.left, inner.top, inner.right, inner.top + headingHeight};
+  _ui.LabelLine(heading, std::format(L"SHIPS · {} OF {} DOCKED", docked, _base.ships.size()), bold, theme.mutedText);
+  // The heading opens the panel, and the camera goes to the Dock (C-18); again, and it comes back.
+  m_layout.shipsHeading = heading;
+  if (_ui.Area(NeuronClient::MakeId("base-ships-heading"), heading))
+  {
+    m_dockOpen = !m_dockOpen;
+  }
   float y = inner.top + headingHeight;
   const float rowHeight = _ui.TargetPixels() + spacing * 0.5f;
   for (std::size_t i = 0; i < _base.ships.size() && y + rowHeight <= inner.bottom + 1.0f; ++i)
@@ -2519,7 +2702,7 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   const float target = _ui.TargetPixels();
   NeuronClient::DrawList& draw = _ui.Draw();
   draw.FillRect(_area, theme.panel.WithAlpha(0.9f));
-  draw.StrokeRect(_area, m_send.Request().has_value() ? theme.accent : theme.mutedText.WithAlpha(0.3f), 1.0f);
+  draw.StrokeRect(_area, m_send.Request().has_value() || m_dockOpen ? theme.accent : theme.mutedText.WithAlpha(0.3f), 1.0f);
   const Rect inner = _area.Inflated(-padding);
   const float line = _ui.Measure(L"0", _ui.Body(), inner.Width()).height;
   TextStyle title = BoldBody(_ui);
@@ -2529,6 +2712,13 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   smallRight.align = NeuronClient::TextAlign::Trailing;
   const std::size_t docked = static_cast<std::size_t>(std::ranges::count(_base.ships, CommonLogic::ShipStatus::Docked, &BaseShip::status));
   _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + line * 1.4f}, L"SHIPS", title, theme.text);
+  // The heading opens the panel, and the camera goes to the Dock (C-18); again, and it comes back.
+  const Rect heading = {inner.left, inner.top, inner.right, inner.top + line * 1.4f};
+  m_layout.shipsHeading = heading;
+  if (_ui.Area(NeuronClient::MakeId("base-ships-heading"), heading))
+  {
+    m_dockOpen = !m_dockOpen;
+  }
   _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + line * 1.4f},
                 _base.ships.empty() ? std::wstring(L"NONE") : std::format(L"{} / {} DOCKED", docked, _base.ships.size()), smallRight,
                 theme.mutedText);

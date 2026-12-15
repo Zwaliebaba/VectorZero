@@ -3,6 +3,7 @@
 #include "BaseStation.h"
 
 #include "OutpostCues.h"
+#include "ShipKind.h"
 #include "StationParts.h"
 
 #include <algorithm>
@@ -47,6 +48,21 @@ constexpr float LAB_METERS = 24.0f;
 constexpr std::array<float, 3> LAB_BOOM_METERS = {6.5f, 12.0f, 17.5f};
 constexpr float ARRAY_MAST_METERS = 24.0f;
 constexpr float ARRAY_TIP_METERS = 40.0f;
+
+// Where ships wait (README section 4): a Dock arm's berth in the arm's space, and Command's lock in its core's.
+constexpr float ARM_BERTH_METERS = 55.0f;
+constexpr float ARM_BERTH_HEIGHT_METERS = 6.0f;
+constexpr float LOCK_HEIGHT_METERS = 15.0f;
+constexpr float LOCK_REACH_METERS = 36.0f;
+constexpr float SEAT_SHIP_OUT_METERS = 2.4f; // the seat's ship's belly off the lock's face, as Render.py stands it
+// How far apart ships wait beside the seat's ship at Command, in metres.
+constexpr float SHIP_SIDE_GAP_METERS = 4.0f;
+// Command's berths stand clear of the core's foot: their tails this far up from it.
+constexpr float COMMAND_BERTH_TAIL_METERS = 4.0f;
+// A standard gravity, for a thrust given in milli-g.
+constexpr double STANDARD_GRAVITY = 9.80665;
+// How much of the box the Dock's shot fills at the end of the glide.
+constexpr float DOCK_SHOT_FILL = 0.9f;
 
 // The highest level each family's parts show (the README's table).
 constexpr std::int32_t ARRAY_MOST = 4;
@@ -400,15 +416,269 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
   return station;
 }
 
-StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame) noexcept
+StationPart HullOf(CommonLogic::ShipKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case CommonLogic::ShipKind::Survey:
+    return StationPart::SurveyShip;
+  case CommonLogic::ShipKind::Settler:
+    return StationPart::Settler;
+  case CommonLogic::ShipKind::Guard:
+    return StationPart::GuardShip;
+  case CommonLogic::ShipKind::Trader:
+    return StationPart::Trader;
+  case CommonLogic::ShipKind::Freighter:
+    return StationPart::Freighter;
+  }
+  return StationPart::SurveyShip;
+}
+
+HullSize HullSizeOf(StationPart _hull) noexcept
+{
+  // The hulls' boxes (README section 5): a ship's origin is its middle, its nose toward -Z and its roof toward +Y.
+  switch (_hull)
+  {
+  case StationPart::SeatShip:
+    return {30.0f, 5.0f, 7.4f};
+  case StationPart::SurveyShip:
+    return {45.0f, 20.7f, 10.5f};
+  case StationPart::GuardShip:
+    return {60.0f, 14.4f, 11.5f};
+  case StationPart::Freighter:
+    return {110.0f, 19.0f, 5.5f};
+  case StationPart::Settler:
+    return {120.0f, 17.7f, 17.7f};
+  case StationPart::Trader:
+    return {80.0f, 15.0f, 12.1f};
+  case StationPart::Raider:
+    return {50.0f, 17.4f, 9.0f};
+  default:
+    return {};
+  }
+}
+
+std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships)
+{
+  std::vector<ShipBerth> berths;
+  const StationSection* dock = nullptr;
+  const StationSection* command = nullptr;
+  for (const StationSection& section : _plan.sections)
+  {
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Dock)
+    {
+      dock = &section;
+    }
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
+    {
+      command = &section;
+    }
+  }
+  const auto arms = static_cast<std::size_t>(dock != nullptr ? std::max(dock->level, 0) : 0);
+  if (arms == 0 && command == nullptr)
+  {
+    return berths;
+  }
+
+  // An arm's ships in line out from its berth, nose out, the longest hull and a gap apart.
+  const auto atArm = [&](const StationShip& _ship)
+  {
+    const std::size_t arm = _ship.slot % arms;
+    const std::size_t place = _ship.slot / arms; // how many ships out in line from the arm
+    const auto inLine = static_cast<float>(place);
+    const StationPart hull = HullOf(_ship.kind);
+    const float out = ARM_BERTH_METERS + inLine * SHIP_LINE_PITCH_METERS + 0.5f * HullSizeOf(hull).lengthMeters;
+    // The first arm is the topmost, and the arms stand to one side and the other in turn, as StationInstances has them.
+    const float height = dock->footMeters + DOCK_HUB_METERS * static_cast<float>(arms - 1 - arm) + ARM_BERTH_HEIGHT_METERS;
+    const double turn = PI * static_cast<double>(arm % 2);
+    ShipBerth berth{_ship.ship, _ship.kind, _ship.slot, hull};
+    // Its nose from -Z to +X, out along the arm, then turned with its arm and raised to it.
+    berth.world = NeuronClient::MeshThen(
+      NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, -0.5 * PI), NeuronClient::MeshMoved(out, height, 0.0f)),
+      NeuronClient::MeshTurned(MeshAxis::Y, turn));
+    berth.nose = {static_cast<float>(std::cos(turn)), 0.0f, -static_cast<float>(std::sin(turn))};
+    berth.away = berth.nose;
+    berths.push_back(berth);
+  };
+  // Command's berths, to either side of the seat's ship at the lock, a little further out each time they are full.
+  const auto atCommand = [&](const StationShip& _ship)
+  {
+    const StationPart hull = HullOf(_ship.kind);
+    const HullSize size = HullSizeOf(hull);
+    const float side = _ship.slot % 2 == 0 ? 1.0f : -1.0f;
+    const std::uint32_t pair = _ship.slot / 2; // which pair of places out from the lock
+    const auto ring = static_cast<float>(pair);
+    const HullSize seat = HullSizeOf(StationPart::SeatShip);
+    const HullSize widest = HullSizeOf(StationPart::SurveyShip);
+    const float x = side * (seat.halfWidthMeters + SHIP_SIDE_GAP_METERS + size.halfWidthMeters +
+                            ring * (2.0f * widest.halfWidthMeters + SHIP_SIDE_GAP_METERS));
+    const float y = command->footMeters + COMMAND_BERTH_TAIL_METERS + 0.5f * size.lengthMeters;
+    const float z = LOCK_REACH_METERS + size.halfHeightMeters + 1.0f;
+    ShipBerth berth{_ship.ship, _ship.kind, _ship.slot, hull};
+    // Nose up the spire and roof out, so its belly is to Command.
+    berth.world = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::X, 0.5 * PI), NeuronClient::MeshMoved(x, y, z));
+    berth.nose = {0.0f, 1.0f, 0.0f};
+    berth.away = {0.0f, 0.0f, 1.0f};
+    berths.push_back(berth);
+  };
+
+  for (const StationShip& ship : _ships)
+  {
+    if (arms == 0)
+    {
+      atCommand(ship);
+    }
+    else
+    {
+      atArm(ship);
+    }
+  }
+  return berths;
+}
+
+std::optional<MeshTransform> SeatShipAt(const StationPlan& _plan)
+{
+  for (const StationSection& section : _plan.sections)
+  {
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
+    {
+      return NeuronClient::MeshThen(
+        NeuronClient::MeshTurned(MeshAxis::X, 0.5 * PI),
+        NeuronClient::MeshMoved(0.0f, section.footMeters + LOCK_HEIGHT_METERS, LOCK_REACH_METERS + SEAT_SHIP_OUT_METERS));
+    }
+  }
+  return std::nullopt;
+}
+
+MeshTransform LeavingBerth(const ShipBerth& _berth, double _seconds) noexcept
+{
+  // On the ship's own clock: the back-off at constant thrust, then the drive's on top of the way it carries.
+  const double seconds = std::clamp(_seconds, 0.0, SHIP_LEAVE_SECONDS) * SHIP_LEAVE_TIME_SCALE;
+  const double backOff = SHIP_BACK_OFF_MILLI_G / 1'000.0 * STANDARD_GRAVITY;
+  const double backOffSeconds = SHIP_BACK_OFF_SECONDS * SHIP_LEAVE_TIME_SCALE;
+  const double drifting = std::min(seconds, backOffSeconds);
+  const double driving = std::max(0.0, seconds - backOffSeconds);
+  const double drive = static_cast<double>(CommonLogic::ShipThrustMilliG(_berth.kind)) / 1'000.0 * STANDARD_GRAVITY;
+  const double away = 0.5 * backOff * drifting * drifting + backOff * backOffSeconds * driving;
+  const double along = 0.5 * drive * driving * driving;
+  std::array<float, 3> moved = {};
+  for (std::size_t axis = 0; axis < 3; ++axis)
+  {
+    moved[axis] = static_cast<float>(away * static_cast<double>(_berth.away[axis]) + along * static_cast<double>(_berth.nose[axis]));
+  }
+  return NeuronClient::MeshThen(_berth.world, NeuronClient::MeshMoved(moved[0], moved[1], moved[2]));
+}
+
+StationShot DockShot(const StationPlan& _plan, std::span<const ShipBerth> _berths, double _turnRadians)
+{
+  // The camera at the Dock's axes: across, and up its view, which looks down by the pitch.
+  const double orbit = DOCK_ORBIT_RADIANS;
+  const double pitch = StationPitchRadians();
+  const std::array<double, 3> across = {std::cos(orbit), 0.0, -std::sin(orbit)};
+  const std::array<double, 3> up = {-std::sin(pitch) * std::sin(orbit), std::cos(pitch), -std::sin(pitch) * std::cos(orbit)};
+  const MeshTransform turned = NeuronClient::MeshTurned(MeshAxis::Y, _turnRadians);
+  std::vector<std::array<float, 3>> points;
+
+  // The section the ships wait at: the Dock, or Command without one, or the whole station without either, as a drum of
+  // its reach.
+  float low = 0.0f;
+  float high = _plan.heightMeters;
+  float reach = 1.0f;
+  for (const ModuleKind kind : {ModuleKind::Command, ModuleKind::Dock})
+  {
+    for (const StationSection& section : _plan.sections)
+    {
+      if (section.kind == StationSectionKind::Module && section.module == kind)
+      {
+        low = section.footMeters;
+        high = section.footMeters + section.heightMeters;
+        reach = section.reachMeters;
+      }
+    }
+  }
+  for (const float y : {low, high})
+  {
+    for (const std::array<float, 2> xz : {std::array<float, 2>{reach, 0.0f}, std::array<float, 2>{-reach, 0.0f},
+                                          std::array<float, 2>{0.0f, reach}, std::array<float, 2>{0.0f, -reach}})
+    {
+      points.push_back({xz[0], y, xz[1]});
+    }
+  }
+  // And each ship's box, turned with the station.
+  for (const ShipBerth& berth : _berths)
+  {
+    const HullSize size = HullSizeOf(berth.hull);
+    const MeshTransform world = NeuronClient::MeshThen(berth.world, turned);
+    for (const float x : {-size.halfWidthMeters, size.halfWidthMeters})
+    {
+      for (const float y : {-size.halfHeightMeters, size.halfHeightMeters})
+      {
+        for (const float z : {-0.5f * size.lengthMeters, 0.5f * size.lengthMeters})
+        {
+          points.push_back(NeuronClient::MeshPointAt(world, {x, y, z}));
+        }
+      }
+    }
+  }
+  // The middle of their height on the axis, and how far they reach from it across and up the view.
+  float lowest = std::numeric_limits<float>::max();
+  float highest = std::numeric_limits<float>::lowest();
+  for (const std::array<float, 3>& point : points)
+  {
+    lowest = std::min(lowest, point[1]);
+    highest = std::max(highest, point[1]);
+  }
+  const std::array<float, 3> target = {0.0f, 0.5f * (lowest + highest), 0.0f};
+  double width = 1.0;
+  double height = 1.0;
+  for (const std::array<float, 3>& point : points)
+  {
+    const std::array<double, 3> from = {point[0], static_cast<double>(point[1] - target[1]), point[2]};
+    width = std::max(width, std::abs(from[0] * across[0] + from[1] * across[1] + from[2] * across[2]));
+    height = std::max(height, std::abs(from[0] * up[0] + from[1] * up[1] + from[2] * up[2]));
+  }
+  return {target, static_cast<float>(width), static_cast<float>(height)};
+}
+
+StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::span<const ShipBerth> _ships) noexcept
 {
   const double boxWidth = std::max(1.0, static_cast<double>(_box.Width()));
   const double boxHeight = std::max(1.0, static_cast<double>(_box.Height()));
   const double aspect = boxWidth / boxHeight;
-  double reach = 1.0;
+  // What is framed, whichever way it is turned: each section as a drum of its reach, and each ship waiting at it as the
+  // drum its box sweeps round the axis.
+  struct Drum
+  {
+    float reachMeters = 0.0f;
+    float footMeters = 0.0f;
+    float headMeters = 0.0f;
+  };
+  std::vector<Drum> drums;
   for (const StationSection& section : _plan.sections)
   {
-    reach = std::max(reach, static_cast<double>(section.reachMeters));
+    drums.push_back({section.reachMeters, section.footMeters, section.footMeters + section.heightMeters});
+  }
+  for (const ShipBerth& ship : _ships)
+  {
+    const HullSize size = HullSizeOf(ship.hull);
+    Drum drum = {0.0f, std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest()};
+    for (const float x : {-size.halfWidthMeters, size.halfWidthMeters})
+    {
+      for (const float y : {-size.halfHeightMeters, size.halfHeightMeters})
+      {
+        for (const float z : {-0.5f * size.lengthMeters, 0.5f * size.lengthMeters})
+        {
+          const std::array<float, 3> at = NeuronClient::MeshPointAt(ship.world, {x, y, z});
+          drum = {std::max(drum.reachMeters, std::hypot(at[0], at[2])), std::min(drum.footMeters, at[1]), std::max(drum.headMeters, at[1])};
+        }
+      }
+    }
+    drums.push_back(drum);
+  }
+  double reach = 1.0;
+  for (const Drum& drum : drums)
+  {
+    reach = std::max(reach, static_cast<double>(drum.reachMeters));
   }
   const double height = std::max(1.0, static_cast<double>(_plan.heightMeters));
 
@@ -420,22 +690,24 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
                                      distance * std::cos(StationPitchRadians())};
   m_eye = eye;
   m_distance = distance;
+  m_aspect = aspect;
   // Near enough for the station and far enough for a siege's raiders standing off beyond it (C-17).
   const double around = std::hypot(height * 0.5, reach) * 1.5;
+  m_around = around;
   m_view = NeuronClient::MeshLookAt(eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, aspect, std::max(1.0, distance - around),
                                     distance + std::max(around, RAIDER_STANDOFF_METERS * 1.25));
   m_toward = Unit({0.0f, static_cast<float>(std::sin(StationPitchRadians())), static_cast<float>(std::cos(StationPitchRadians()))});
   m_up = Unit({0.0f, static_cast<float>(std::cos(StationPitchRadians())), -static_cast<float>(std::sin(StationPitchRadians()))});
 
-  // What the station takes in the camera's view, whichever way it is turned: each section as a drum of its reach.
+  // What the drums take in the camera's view, whichever way the station is turned.
   float lowX = std::numeric_limits<float>::max();
   float highX = std::numeric_limits<float>::lowest();
   float lowY = std::numeric_limits<float>::max();
   float highY = std::numeric_limits<float>::lowest();
-  for (const StationSection& section : _plan.sections)
+  for (const Drum& drum : drums)
   {
-    const float reachMeters = section.reachMeters;
-    for (const float y : {section.footMeters, section.footMeters + section.heightMeters})
+    const float reachMeters = drum.reachMeters;
+    for (const float y : {drum.footMeters, drum.headMeters})
     {
       for (const std::array<float, 3> point : {std::array<float, 3>{reachMeters, y, 0.0f}, std::array<float, 3>{-reachMeters, y, 0.0f},
                                                std::array<float, 3>{0.0f, y, reachMeters}, std::array<float, 3>{0.0f, y, -reachMeters}})
@@ -463,15 +735,64 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   m_footNdc = lowY;
   m_bounds = {m_centerX - m_scaleX * spanX * 0.5f, m_footY - m_scaleY * spanY, m_centerX + m_scaleX * spanX * 0.5f, m_footY};
   m_frameMiddle = _frame.Center();
+  m_frame = _frame;
+  FrameClip();
+}
 
+StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::span<const ShipBerth> _ships,
+                             const StationGlide& _glide) noexcept
+  : StationCamera(_plan, _box, _frame, _ships)
+{
+  const double share = std::clamp(static_cast<double>(_glide.share), 0.0, 1.0);
+  if (share <= 0.0)
+  {
+    return;
+  }
+  // How far from the shot it fills its room, at this focal length: the shot's middle is drawn where the station's middle
+  // was, so its room is the glide's to either side of that.
+  const Point middle = {m_centerX, m_footY + m_scaleY * m_footNdc};
+  const Rect& room = _glide.room.Width() > 0.0f ? _glide.room : _box;
+  const double roomX = std::max(1.0f, std::min(middle.x - room.left, room.right - middle.x)) * DOCK_SHOT_FILL;
+  const double roomY = std::max(1.0f, std::min(middle.y - room.top, room.bottom - middle.y)) * DOCK_SHOT_FILL;
+  const double focal = FocalPixels();
+  const double shotDistance = std::max(focal * static_cast<double>(_glide.shot.halfWidthMeters) / roomX,
+                                       focal * static_cast<double>(_glide.shot.halfHeightMeters) / roomY);
+  // In toward the shot, the distance closing by the same factor each moment, and round the spire.
+  const std::array<double, 3> restTarget = {0.0, m_eye[1] - m_distance * std::sin(StationPitchRadians()), 0.0};
+  const std::array<double, 3> target = {0.0, restTarget[1] + share * (static_cast<double>(_glide.shot.target[1]) - restTarget[1]), 0.0};
+  const double distance = m_distance * std::pow(std::max(1.0, shotDistance) / m_distance, share);
+  const double orbit = DOCK_ORBIT_RADIANS * share;
+  const auto round = [&](const std::array<float, 3>& _axis)
+  {
+    const auto cosine = static_cast<float>(std::cos(orbit));
+    const auto sine = static_cast<float>(std::sin(orbit));
+    return std::array<float, 3>{cosine * _axis[0] + sine * _axis[2], _axis[1], cosine * _axis[2] - sine * _axis[0]};
+  };
+  m_right = round(m_right);
+  m_up = round(m_up);
+  m_toward = round(m_toward);
+  for (std::size_t axis = 0; axis < 3; ++axis)
+  {
+    m_eye[axis] = target[axis] + distance * static_cast<double>(m_toward[axis]);
+  }
+  m_distance = distance;
+  // Near enough for a ship whose nose points at the camera, which at the Dock may reach most of the way to it.
+  m_view = NeuronClient::MeshLookAt(m_eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, m_aspect,
+                                    std::max(1.0, std::min(distance - m_around, distance * 0.1)),
+                                    distance + std::max(m_around, RAIDER_STANDOFF_METERS * 1.25));
+  FrameClip();
+}
+
+void StationCamera::FrameClip() noexcept
+{
   // The frame's clip: the box's pixels as the whole frame's -1 to 1, on the camera's rows. A move and a scale of x and y
   // after the divide are rows of the clip transform mixed with its w row, so the depth and the faces' winding stay.
-  const float frameWidth = std::max(1.0f, _frame.Width());
-  const float frameHeight = std::max(1.0f, _frame.Height());
+  const float frameWidth = std::max(1.0f, m_frame.Width());
+  const float frameHeight = std::max(1.0f, m_frame.Height());
   const float ax = 2.0f * m_scaleX / frameWidth;
-  const float bx = 2.0f * (m_centerX - _frame.left) / frameWidth - 1.0f;
+  const float bx = 2.0f * (m_centerX - m_frame.left) / frameWidth - 1.0f;
   const float ay = 2.0f * m_scaleY / frameHeight;
-  const float by = 1.0f - 2.0f * (m_footY - _frame.top + m_scaleY * m_footNdc) / frameHeight;
+  const float by = 1.0f - 2.0f * (m_footY - m_frame.top + m_scaleY * m_footNdc) / frameHeight;
   m_clip = m_view;
   for (std::size_t column = 0; column < 4; ++column)
   {
@@ -546,6 +867,18 @@ Point StationCamera::ScreenAt(const std::array<float, 3>& _point) const noexcept
 {
   const std::array<float, 4> seen = NeuronClient::MeshClipAt(m_view, _point);
   return {m_centerX + m_scaleX * seen[0], m_footY - m_scaleY * (seen[1] - m_footNdc)};
+}
+
+std::array<float, 3> StationCamera::SeenToward(const std::array<float, 4>& _world) const noexcept
+{
+  const auto dot = [&](const std::array<float, 3>& _axis) { return _axis[0] * _world[0] + _axis[1] * _world[1] + _axis[2] * _world[2]; };
+  return {dot(m_right), dot(m_up), dot(m_toward)};
+}
+
+std::array<float, 3> StationCamera::RayAt(Point _screen) const noexcept
+{
+  const std::array<float, 3> out = WorldAt(_screen, 0.0);
+  return Unit({out[0] - static_cast<float>(m_eye[0]), out[1] - static_cast<float>(m_eye[1]), out[2] - static_cast<float>(m_eye[2])});
 }
 
 std::array<float, 4> StationCamera::WorldToward(const std::array<float, 3>& _seen) const noexcept

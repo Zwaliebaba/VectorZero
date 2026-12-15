@@ -61,6 +61,13 @@ bool IsStationState(std::string_view _scenario)
          _scenario == "base-recovering";
 }
 
+/// The ships at the Dock's scenarios (C-18).
+bool IsDockScene(std::string_view _scenario)
+{
+  return _scenario == "base-dock" || _scenario == "base-dock-survey" || _scenario == "base-dock-settler" ||
+         _scenario == "base-dock-guard" || _scenario == "base-dock-freighter" || _scenario == "base-depart";
+}
+
 /// The baked table of the station's parts (ADR-072), read once from the repository, which Build.py names: the game
 /// carries it as a resource of its executable, and the preview has none. Nothing in the native driver, whose renderer
 /// makes no mesh pipeline, so that its base views draw no base (D308).
@@ -629,6 +636,8 @@ struct RunBaseScene
         snapshot.rail.push_back(std::move(item));
       }
       GameApp::ReadRaid(seat, reading.report.body, snapshot);
+      GameApp::ReadTrader(seat, true, snapshot);
+      snapshot.seatDocked = !seat.location.flight.has_value() && seat.location.body == reading.report.body;
       GameApp::AddAnswerOrders(baseOrders, seat, orders, start);
       for (GameApp::RailItem& item : GameApp::OpportunityRailItems(seat))
       {
@@ -821,7 +830,8 @@ void Usage()
                "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
                "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
                "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
-               "base-building|base-planned|base-lost|base-siege|base-recovering> "
+               "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
+               "base-dock-guard|base-dock-freighter|base-depart> "
                "<phone|tablet|desktop> [action...]\n"
                "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
                "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
@@ -1051,7 +1061,7 @@ int Run(int _argc, char** _argv)
     }
   }
   else if (scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" && !scenario.starts_with("base-shield-") &&
-           !IsStationState(scenario))
+           !IsStationState(scenario) && !IsDockScene(scenario))
   {
     Usage();
     return 2;
@@ -1228,6 +1238,76 @@ int Run(int _argc, char** _argv)
         _base.rail.push_back(std::move(card));
       };
     }
+    screen = base->MakeScreen();
+  }
+  else if (IsDockScene(scenario))
+  {
+    // The ships at the Dock (C-18), over the first week, with a Dock of 2 on a free site so that they have arms to wait at,
+    // the seat docked at home, and the Ships panel open: its glide to the Dock ends after DOCK_GLIDE_MILLISECONDS of
+    // wait:N. base-dock has a survey ship, a guard ship and a settler, and the trader's calling; base-depart has three, the
+    // freighter flying from the frame after the clock passes the glide's end, so that wait:N catches it leaving.
+    base.emplace(GameApp::BaseFixture(GameApp::BaseFixture::Moment::WeekOne));
+    base->screen.OfferSystem(true);
+    base->screen.OpenDock(true);
+    std::vector<CommonLogic::ShipKind> kinds;
+    if (scenario == "base-dock-survey")
+    {
+      kinds = {CommonLogic::ShipKind::Survey};
+    }
+    else if (scenario == "base-dock-settler")
+    {
+      kinds = {CommonLogic::ShipKind::Settler};
+    }
+    else if (scenario == "base-dock-guard")
+    {
+      kinds = {CommonLogic::ShipKind::Guard};
+    }
+    else if (scenario == "base-dock-freighter")
+    {
+      kinds = {CommonLogic::ShipKind::Freighter};
+    }
+    else if (scenario == "base-depart")
+    {
+      kinds = {CommonLogic::ShipKind::Guard, CommonLogic::ShipKind::Freighter, CommonLogic::ShipKind::Survey};
+    }
+    else
+    {
+      kinds = {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Guard, CommonLogic::ShipKind::Settler};
+    }
+    const bool trader = scenario == "base-dock";
+    const bool depart = scenario == "base-depart";
+    const std::int64_t departAt = base->clockMilliseconds + 1'310;
+    const std::int64_t* clock = &base->clockMilliseconds;
+    base->amend = [kinds, trader, depart, departAt, clock](GameApp::BaseSnapshot& _base)
+    {
+      for (GameApp::BaseSite& site : _base.sites)
+      {
+        if (!site.kind.has_value())
+        {
+          site.kind = CommonLogic::ModuleKind::Dock;
+          site.level = 2;
+          break;
+        }
+      }
+      for (std::size_t index = 0; index < kinds.size(); ++index)
+      {
+        GameApp::BaseShip ship;
+        ship.ship = 50 + static_cast<std::uint32_t>(index);
+        ship.kind = kinds[index];
+        ship.place = _base.place;
+        if (depart && kinds[index] == CommonLogic::ShipKind::Freighter && *clock >= departAt)
+        {
+          ship.status = CommonLogic::ShipStatus::Flying;
+          ship.toPlace = L"Veil";
+        }
+        _base.ships.push_back(ship);
+      }
+      _base.seatDocked = true;
+      if (trader)
+      {
+        _base.traderDocked = _base.now;
+      }
+    };
     screen = base->MakeScreen();
   }
   else if (scenario.starts_with("base-"))

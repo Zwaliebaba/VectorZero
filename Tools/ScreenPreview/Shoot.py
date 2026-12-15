@@ -88,6 +88,17 @@ SHOTS = {
   'p-state-recovering': ('base-recovering', 'phone', []),
   't-state-recovering': ('base-recovering', 'tablet', []),
   'd-state-recovering': ('base-recovering', 'desktop', []),
+  # C-18: the ships at the Dock. The Ships panel opens on the first frame, and the glide there ends 1.2 s on; the rest
+  # view before it, each hull at its arm, and the freighter half way through leaving.
+  't-dock-rest': ('base-dock', 'tablet', []),
+  'p-dock': ('base-dock', 'phone', ['wait:1300']),
+  't-dock': ('base-dock', 'tablet', ['wait:1300']),
+  'd-dock': ('base-dock', 'desktop', ['wait:1300']),
+  't-dock-survey': ('base-dock-survey', 'tablet', ['wait:1300']),
+  't-dock-settler': ('base-dock-settler', 'tablet', ['wait:1300']),
+  't-dock-guard': ('base-dock-guard', 'tablet', ['wait:1300']),
+  't-dock-freighter': ('base-dock-freighter', 'tablet', ['wait:1300']),
+  't-dock-depart': ('base-depart', 'tablet', ['wait:1300', 'wait:16', 'wait:2500']),
   # The system screen (SA.8, ADR-037, ADR-040): the inner system on the 3D view (D200), with far places
   # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.
