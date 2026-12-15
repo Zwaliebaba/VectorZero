@@ -2,6 +2,7 @@
 
 #include "Color.h"
 #include "Geometry.h"
+#include "MeshView.h"
 #include "TextStyle.h"
 
 #include <array>
@@ -113,7 +114,41 @@ enum class BatchKind : std::uint8_t
   Surfaces, // shapes drawn by the planets pipeline (PlanetPS.hlsl), from the same instances
   Stars,    // photospheres, drawn by the stars pipeline (StarPS.hlsl), from the same instances
   Coronas,  // coronas, drawn by StarPS.hlsl with additive blending, from the same instances
-  Backdrop  // the nebula and starfield, drawn by BackdropPS.hlsl, from the same instances
+  Backdrop, // the nebula and starfield, drawn by BackdropPS.hlsl, from the same instances
+  Meshes    // solids from the baked table, drawn by the mesh pipeline with a depth buffer (ADR-072): first and count name passes
+};
+
+/// What a mesh pass is seen and lit by (ADR-072), as Shader/MeshVS.hlsl and MeshPS.hlsl read it: its layout is theirs.
+/// Directions are unit vectors in the world, toward the light. A colour's fourth value is not read.
+struct MeshScene
+{
+  ClipTransform clip = {};              // the world to clip space
+  std::array<float, 4> starToward = {}; // the one directional light: the star
+  std::array<float, 4> starColor = {};  // its colour, times its strength
+  std::array<float, 4> fillToward = {}; // the dim fill: the body below
+  std::array<float, 4> fillColor = {};
+  std::array<float, 4> ambient = {};                  // what reaches every face
+  std::array<std::array<float, 4>, 6> materials = {}; // hull, panel, glass, lamp, truss, accent
+};
+static_assert(sizeof(MeshScene) == 240, "MeshScene is read by MeshVS.hlsl and MeshPS.hlsl as a 240-byte constant buffer");
+
+/// One part drawn by the mesh pipeline, as Shader/MeshVS.hlsl and MeshPS.hlsl read it: its layout is theirs.
+struct MeshInstance
+{
+  MeshTransform world = MESH_IDENTITY; // where the part stands
+  float lamp = 0.0f;                   // how far its lamps are lit: 0 dark, 1 lit
+  std::uint32_t part = 0;              // which part, as an index into the model table's parts; not sent to the shaders
+  std::array<float, 2> padding = {};
+};
+static_assert(sizeof(MeshInstance) == 64, "MeshInstance is sent to MeshVS.hlsl and MeshPS.hlsl as 16 root constants");
+
+/// One pass of the mesh pipeline: a scene, and a run of the list's mesh instances drawn under it, hidden by each other
+/// through a depth buffer that is cleared for the pass.
+struct MeshPass
+{
+  MeshScene scene;
+  std::size_t first = 0;
+  std::size_t count = 0;
 };
 
 /// The view's frame, for the pixel shaders that lay a surface or a sky on a direction (ADR-045): the
@@ -190,6 +225,9 @@ public:
   /// (ADR-051). Pieces shorter than _leastChordPixels are merged into the next.
   void Polyline(std::span<const Point> _points, float _widthPixels, Color _color, float _leastChordPixels = 0.0f);
   void Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color);
+  /// Solids from the baked table (ADR-072): _instances seen and lit by _scene, over what was drawn before them and
+  /// under what is drawn after. They hide each other by depth; nothing else in the list has a depth.
+  void DrawMeshes(const MeshScene& _scene, std::span<const MeshInstance> _instances);
 
   /// Adds everything _other draws after what this list draws, in its order (ADR-022).
   void Append(const DrawList& _other);
@@ -206,6 +244,14 @@ public:
   {
     return m_batches;
   }
+  [[nodiscard]] const std::vector<MeshPass>& MeshPasses() const noexcept
+  {
+    return m_meshPasses;
+  }
+  [[nodiscard]] const std::vector<MeshInstance>& Meshes() const noexcept
+  {
+    return m_meshes;
+  }
 
 private:
   void AddShape(const ShapeInstance& _shape, Color _color);
@@ -214,6 +260,8 @@ private:
   std::vector<ShapeInstance> m_shapes;
   std::vector<TextItem> m_texts;
   std::vector<Batch> m_batches;
+  std::vector<MeshPass> m_meshPasses;
+  std::vector<MeshInstance> m_meshes;
   std::vector<ViewBasis> m_bases; // empty until a basis is set: then the identity at 0, and the rest
   std::size_t m_basis = 0;
 };

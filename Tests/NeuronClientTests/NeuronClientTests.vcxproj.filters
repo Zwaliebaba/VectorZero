@@ -32,6 +32,12 @@
     <ClCompile Include="PerspectiveCameraTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="MeshViewTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="ModelTableTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="DrawListTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>

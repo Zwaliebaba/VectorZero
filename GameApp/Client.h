@@ -9,6 +9,7 @@
 #include "GraphicsDevice.h"
 #include "LaunchOptions.h"
 #include "MapUse.h"
+#include "ModelTable.h"
 #include "Renderer.h"
 #include "RunHost.h"
 #include "RunLog.h"
@@ -17,6 +18,7 @@
 #include "ScreenMetrics.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "StationSpike.h"
 #include "SwapChain.h"
 #include "SystemScreen.h"
 #include "TextSystem.h"
@@ -88,6 +90,9 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
+  /// Reads the baked table of models out of the executable and makes the pipeline that draws it (ADR-072). False
+  /// when the table is not there or is refused, or the pipeline could not be made.
+  [[nodiscard]] bool CreateStation();
   /// The first week's system screen and its planet screens (SA.8, ADR-037), the only screens since
   /// SA.9 retired the seat screens (D117). Returns how much sim time may pass before it must be drawn
   /// again; a glide of the zoom asks for its frame through m_glideDueMilliseconds.
@@ -125,6 +130,8 @@ private:
   LaunchOptions m_options;
   DevControls m_dev;
   DevScreen m_devScreen;
+  NeuronClient::ModelTable m_stationTable; // the baked table, read only under --station (ADR-072)
+  StationSpike m_stationSpike;             // the developer view of the station's spike, in place of the game
   bool m_devOpen = false;
   std::wstring m_devStatus;
   RunMarks m_marks;

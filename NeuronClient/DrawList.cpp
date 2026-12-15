@@ -13,6 +13,8 @@ void DrawList::Clear() noexcept
   m_shapes.clear();
   m_texts.clear();
   m_batches.clear();
+  m_meshPasses.clear();
+  m_meshes.clear();
   m_bases.clear(); // no allocation: an index the list does not hold is the identity (BasisAt)
   m_basis = 0;
 }
@@ -298,7 +300,12 @@ void DrawList::Append(const DrawList& _other)
     SetViewBasis(_other.BasisAt(batch.basis));
     for (std::size_t index = batch.first; index < batch.first + batch.count; ++index)
     {
-      if (batch.kind != BatchKind::Text)
+      if (batch.kind == BatchKind::Meshes)
+      {
+        const MeshPass& pass = _other.m_meshPasses[index];
+        DrawMeshes(pass.scene, std::span(_other.m_meshes).subspan(pass.first, pass.count));
+      }
+      else if (batch.kind != BatchKind::Text)
       {
         m_shapes.push_back(_other.m_shapes[index]);
         Extend(batch.kind, m_shapes.size() - 1);
@@ -312,6 +319,17 @@ void DrawList::Append(const DrawList& _other)
   }
   // What is drawn after the appended list is laid on the basis that was in force before it.
   m_basis = before;
+}
+
+void DrawList::DrawMeshes(const MeshScene& _scene, std::span<const MeshInstance> _instances)
+{
+  if (_instances.empty())
+  {
+    return;
+  }
+  m_meshPasses.push_back({_scene, m_meshes.size(), _instances.size()});
+  m_meshes.insert(m_meshes.end(), _instances.begin(), _instances.end());
+  Extend(BatchKind::Meshes, m_meshPasses.size() - 1);
 }
 
 void DrawList::AddShape(const ShapeInstance& _shape, Color _color)

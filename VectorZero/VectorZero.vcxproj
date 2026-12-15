@@ -210,6 +210,9 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <ResourceCompile Include="VectorZero.rc" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\GameApp\GameApp.vcxproj">
       <Project>{AD4678A6-F333-5CB6-A165-C73802D1827C}</Project>
     </ProjectReference>

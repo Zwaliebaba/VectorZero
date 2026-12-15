@@ -23,6 +23,7 @@
 #include <format>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -47,6 +48,9 @@ constexpr std::uint8_t DEVELOPER_KEY_DIGIT = 9;
 
 /// However fast sim time runs, the system screen is drawn no more often than this.
 constexpr double SEAT_FRAME_FLOOR_SECONDS = 0.1;
+
+/// The baked table of models, as VectorZero.rc names it among the executable's resources (ADR-072).
+constexpr const wchar_t* STATION_PARTS_RESOURCE = L"STATIONPARTS";
 
 /// The command line and %LOCALAPPDATA%, read through Windows and handed to ParseLaunchOptions.
 [[nodiscard]] LaunchParse ReadLaunchOptions()
@@ -97,6 +101,14 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   }
   m_options = *launch.options;
   m_dev = DevControls(m_options.dev);
+  if (m_options.station)
+  {
+    // The developer view of the station's spike shows no run (ADR-072): with no host, nothing is begun, loaded,
+    // saved or logged, and the run in the folder is left as it is.
+    m_runHost = RunHost{};
+    m_visitLog = nullptr;
+    m_mapUseLog = nullptr;
+  }
   std::error_code folderError;
   std::filesystem::create_directories(m_options.runFolder, folderError);
   if (folderError)
@@ -162,6 +174,11 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   if (!m_text.Create())
   {
     MessageBoxW(m_window.Handle(), L"DirectWrite could not be started.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
+    return Finish(EXIT_STARTUP_FAILED);
+  }
+  if (m_options.station && !CreateStation())
+  {
+    MessageBoxW(m_window.Handle(), L"The station's models could not be read or drawn.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
   RefreshMetrics();
@@ -236,7 +253,16 @@ bool Client::Redraw()
   showEvent.emplace("Client.Show");
   m_ui.Begin({viewport, m_metrics, input}, m_draw);
   WorkbenchResult result;
-  if (m_visits.Asking().has_value())
+  if (m_options.station)
+  {
+    // The station's spike in place of the game (ADR-072). It asks for its next frame only while something moves.
+    m_mapUse.Frame(MomentNow().wallMilliseconds, false, false);
+    if (m_stationSpike.Show(m_ui, m_ui.Bounds(), m_stationTable, m_stats, m_renderer.MeshesMultisampled(), WallClock::MonotonicNow()))
+    {
+      m_window.RequestRedraw();
+    }
+  }
+  else if (m_visits.Asking().has_value())
   {
     // The end of a visit asks its two questions before anything else is shown (MvpPlan 3.8).
     m_mapUse.Frame(MomentNow().wallMilliseconds, false, false);
@@ -296,6 +322,7 @@ bool Client::Redraw()
 
   m_stats.cpuMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
   m_stats.gpuMilliseconds = m_swapChain.LastGpuMilliseconds();
+  m_stats.meshGpuMilliseconds = m_renderer.LastMeshGpuMilliseconds();
   m_stats.glyphs = m_renderer.LastGlyphCount();
   // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it,
   // and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time frames.
@@ -305,6 +332,15 @@ bool Client::Redraw()
       L"Vector:Zero frame: CPU {:.3f} ms, GPU {} ms, {} glyphs\n", m_stats.cpuMilliseconds,
       m_stats.gpuMilliseconds.has_value() ? std::format(L"{:.3f}", *m_stats.gpuMilliseconds) : std::wstring(L"-"), m_stats.glyphs);
     OutputDebugStringW(line.c_str());
+    if (m_options.station)
+    {
+      // The spike's own lines after the frame's: the pass's GPU time, and a measure when one has just ended.
+      OutputDebugStringW(m_stationSpike.LogLine(m_stats).c_str());
+      if (const std::optional<std::wstring> measure = m_stationSpike.TakeMeasureLine(); measure.has_value())
+      {
+        OutputDebugStringW(measure->c_str());
+      }
+    }
   }
 
   if (result.toggleFullScreen)
@@ -345,6 +381,27 @@ void Client::ObserveAttention()
     m_visits.Leave(MomentNow());
   }
   m_window.RequestRedraw();
+}
+
+bool Client::CreateStation()
+{
+  // The table is a resource of the executable (VectorZero.rc): it is mapped with the image, and stays where it is
+  // for as long as the process runs. Nothing is read from disk (AGENTS.md section 2).
+  const HRSRC found = FindResourceW(nullptr, STATION_PARTS_RESOURCE, RT_RCDATA);
+  if (found == nullptr)
+  {
+    return false;
+  }
+  const HGLOBAL loaded = LoadResource(nullptr, found);
+  const DWORD bytes = SizeofResource(nullptr, found);
+  const void* const data = loaded != nullptr ? LockResource(loaded) : nullptr;
+  if (data == nullptr || bytes == 0)
+  {
+    return false;
+  }
+  const std::span<const std::byte> table(static_cast<const std::byte*>(data), bytes);
+  return NeuronClient::ReadModelTable(table, m_stationTable) == NeuronClient::ModelFault::None &&
+         m_renderer.CreateMeshes(m_device, m_stationTable, m_options.stationMultisample);
 }
 
 void Client::ShowDeveloperControls()
