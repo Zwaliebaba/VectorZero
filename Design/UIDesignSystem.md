@@ -193,6 +193,8 @@ A changed amount is lit with a fading highlight for 1.5 s.
 - for a free site, "Build site 04";
 - under it, what is happening there: time left, the queue's place, or "Store full · output lost" in `warning`.
 
+**Amended (D313).** On a desktop the label is plain text beside its mark, with no pill, and the mark takes the tablet's size; D304's columns of labels stand. A module waiting its turn reads "queued" under its name, and the mark carries no queue-place badge.
+
 ### 6.4 The site sheet
 
 The sheet's heading is the module's sign and its title. Under them, one line says where the site is and what it is doing, written by `FacilitySubtitle`:
@@ -292,6 +294,20 @@ By D296 the planet in this screen gives way to the base's station in 3D (`3DPlan
 ```
 
 The pictures are in `Design/Mockups/UIReview/`, before and after, on the three size classes.
+
+**Decided (D313). The base screen's frame, from the owner's review of 15 December 2026.** From a desktop screenshot of the station's base screen, the owner had the leader's review applied:
+
+- **The queue in two sections.** One panel holds Construction and Research, each with its own slot count and its own action. A research row no longer stands under construction's count, and an action whose slots are full says so in its place.
+- **One word for a state.** An item waiting its turn is "queued" on its callout and on its queue row, where it read "Waiting", and the mark's "2nd" badge goes.
+- **A time to come reads as one.** A row says "ends Day 2 14:13", not "done". The Active card says "4 jobs · next ends 22:23" and never gives a finished verb for what has not happened.
+- **Running timers out of amber.** A timer is in `text` or `accent`; `needs` stays for what needs the player and a store near full (section 2), as its words say.
+- **Standing orders read as a setting.** The row's value, the answer the base gives when raiders come ("Raise the alert"), is drawn in `text` with its chevron, not as a link, so it does not read as an action.
+- **The Shield's callout** ends on the rim of its nearest coil, the structure the player can see.
+- **The desktop's callouts** as section 6.3 is amended.
+- **The title block.** One line above the base's name carries the group and the kind, "HOLLIN · HOME GROUP · HOME OUTPOST"; the name is about half today's size with the LIVE chip beside it; the separate kind line goes.
+- **Small points.** The top bar shows stores in whole units, rounded down. No panel shows a focus edge when nothing is focused. "Light to Veil" explains itself on hover. The bottom bar's key hints are secondary to its hint.
+
+**Set aside:** one "Work queue" with group labels; the Shield's line kept at the field's middle; the title halved with both lines kept. Built as C-26 (`Plan.md`).
 
 ---
 
