@@ -21,13 +21,17 @@ With --changed-since, it lints only the .cpp files changed since the merge base 
 request (ADR-039). It lints everything when the diff cannot be worked out, and whenever a change can reach a file it
 did not touch: a header, .clang-tidy, a project file, the solution, a package or anything under Build/.
 
-With --part K/N, it lints the K-th of N parts of the files it would otherwise lint: the files sorted by path and dealt
-round-robin, after --changed-since has chosen them. Every job that sees the same tree and the same change deals them
-the same way, so the N parts are disjoint and together are every file (ADR-053).
+With --part K/N, it lints the K-th of N parts of the files it would otherwise lint, after --changed-since has chosen
+them. The parts are packed by weight (ADR-074): each file's seconds from an earlier whole-tree run, committed in
+Build/ClangTidyWeights.json, the heaviest first onto the lightest part, ties broken by path; a file the weights do not
+name weighs their median. The weights are read from the tree, not from a cache, so every job that sees the same tree
+and the same change packs them the same way, and the N parts are disjoint and together are every file. Stale weights
+only unbalance the parts. --weights-out writes what this run measured, for refreshing that file.
 """
 
 import argparse
 import concurrent.futures
+import json
 import os
 import pathlib
 import re
@@ -179,6 +183,9 @@ def ConfigProblem(executable, source):
   return None
 
 
+# Each file's seconds from an earlier whole-tree run: they pack --part's parts, and change no finding (ADR-074).
+WEIGHTS = ROOT / 'Build' / 'ClangTidyWeights.json'
+
 # A change to any of these can change the findings in a .cpp file it does not touch: every file is linted (ADR-039).
 WHOLE_TREE_SUFFIXES = ('.h', '.vcxproj', '.filters', '.slnx', '.props', '.targets')
 WHOLE_TREE_NAMES = ('.clang-tidy', 'packages.config')
@@ -198,6 +205,8 @@ def WholeTreeReason(changed):
   """Why a change set must lint every file, or None when its .cpp files alone will do."""
   for path in changed:
     name = pathlib.PurePosixPath(path).name
+    if path == WEIGHTS.relative_to(ROOT).as_posix():
+      continue
     if path.startswith('Build/') or name in WHOLE_TREE_NAMES or name.endswith(WHOLE_TREE_SUFFIXES):
       return f'{path} changed'
   return None
@@ -210,6 +219,28 @@ def ParsePart(text):
   return int(match.group(1)), int(match.group(2))
 
 
+def Weights():
+  """Each file's weight in seconds, from WEIGHTS; empty when it is missing or does not parse (it only packs the parts)."""
+  try:
+    return {name: float(value) for name, value in json.loads(WEIGHTS.read_text(encoding='utf-8')).items()}
+  except (OSError, ValueError, AttributeError):
+    return {}
+
+
+def Pack(names, partCount, weights):
+  """Splits names into partCount parts, heaviest first onto the lightest part. The same names and weights give the
+  same parts in every job: the order is by weight then path, and a tie between parts goes to the lower index."""
+  known = sorted(weights[name] for name in names if name in weights)
+  fallback = known[len(known) // 2] if known else 1.0
+  parts = [[] for _ in range(partCount)]
+  loads = [0.0] * partCount
+  for name in sorted(names, key=lambda name: (-weights.get(name, fallback), name)):
+    lightest = min(range(partCount), key=lambda index: (loads[index], index))
+    parts[lightest].append(name)
+    loads[lightest] += weights.get(name, fallback)
+  return parts, loads
+
+
 def Main():
   parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   parser.add_argument('projects', nargs='*', help='project names; all of them when none is given')
@@ -220,7 +251,9 @@ def Main():
                       help='lint only the .cpp files changed since the merge base with REF; everything when a '
                            'header, a project, .clang-tidy or Build/ changed, or when the diff fails')
   parser.add_argument('--part', type=ParsePart, default=(1, 1), metavar='K/N',
-                      help='lint the K-th of N parts of the files, dealt round-robin by path')
+                      help='lint the K-th of N parts of the files, packed by Build/ClangTidyWeights.json')
+  parser.add_argument('--weights-out', type=pathlib.Path, metavar='FILE',
+                      help='write the seconds each linted file took, as JSON, to refresh Build/ClangTidyWeights.json')
   arguments = parser.parse_args()
 
   executable = shutil.which(arguments.clang_tidy)
@@ -267,11 +300,17 @@ def Main():
       print(f'RunClangTidy: {len(changed)} path(s) changed since {arguments.changed_since}; '
             f'linting the {len(commands)} .cpp file(s) among them.')
 
+  weights = Weights()
   part, partCount = arguments.part
   if partCount > 1:
     chosen = len(commands)
-    commands = sorted(commands)[part - 1::partCount]
-    print(f'RunClangTidy: part {part}/{partCount}, {len(commands)} of the {chosen} file(s).')
+    parts, loads = Pack([name for name, _ in commands], partCount, weights)
+    mine = set(parts[part - 1])
+    commands = [(name, command) for name, command in commands if name in mine]
+    print(f'RunClangTidy: part {part}/{partCount}, {len(commands)} of the {chosen} file(s); weighed parts '
+          + ', '.join(f'{load:.0f}s' for load in loads) + '.')
+  # The heaviest first, so that no long file starts last and runs alone at the end.
+  commands.sort(key=lambda entry: (-weights.get(entry[0], 0.0), entry[0]))
 
   if arguments.print_commands:
     for _, command in commands:
@@ -309,6 +348,11 @@ def Main():
   print(f'RunClangTidy: seconds per file, {sum(seconds.values()):.0f}s in all:')
   for name, took in sorted(seconds.items(), key=lambda item: -item[1]):
     print(f'  {took:7.1f}s {(ROOT / name).stat().st_size:8} bytes  {name}')
+
+  if arguments.weights_out:
+    arguments.weights_out.parent.mkdir(parents=True, exist_ok=True)
+    arguments.weights_out.write_text(json.dumps({name: round(took, 1) for name, took in sorted(seconds.items())}, indent=0),
+                                     encoding='utf-8')
 
   if failures:
     print(f'RunClangTidy: findings in {failures} of {len(commands)} file(s). Every finding is fatal.', file=sys.stderr)
