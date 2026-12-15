@@ -136,11 +136,12 @@ struct HullSize
 };
 [[nodiscard]] HullSize HullSizeOf(NeuronClient::StationPart _hull) noexcept;
 
-/// Where _ships wait on the station of _plan, each at its true scale (D302, README section 4), by its slot: the first
-/// slots one at each of the Dock's arms, the topmost first, its tail at the arm's berth and its nose out, and the next in
-/// line beyond them, an arm at a time, SHIP_LINE_PITCH_METERS apart, so that a ship keeps its place whoever leaves.
-/// Without a Dock they wait at Command's berths (D97), to either side of the seat's ship at the lock, nose up the spire
-/// and belly to Command. Without Command or a Dock there is no berth, and none is placed.
+/// Where _ships wait on the station of _plan, each at its true scale (D302, README section 4), by its slot, so that a
+/// ship keeps its place whoever leaves: the first slots one at each of the Dock's arms, the topmost first, its tail at
+/// the arm's berth and its nose out; the next two Command's berths (D97), along the lock's face to either side of the
+/// seat's ship, nose out to its side; and the rest in line beyond the arms' ships, an arm at a time,
+/// SHIP_LINE_PITCH_METERS apart. Without a Dock every ship waits at Command, each pair further out from the face.
+/// Without Command or a Dock there is no berth, and none is placed.
 inline constexpr float SHIP_LINE_PITCH_METERS = 130.0f;
 [[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships);
 

@@ -55,10 +55,10 @@ constexpr float ARM_BERTH_HEIGHT_METERS = 6.0f;
 constexpr float LOCK_HEIGHT_METERS = 15.0f;
 constexpr float LOCK_REACH_METERS = 36.0f;
 constexpr float SEAT_SHIP_OUT_METERS = 2.4f; // the seat's ship's belly off the lock's face, as Render.py stands it
+// Command's berths (D97: COMMAND_BERTHS).
+constexpr std::uint32_t COMMAND_PLACES = 2;
 // How far apart ships wait beside the seat's ship at Command, in metres.
 constexpr float SHIP_SIDE_GAP_METERS = 4.0f;
-// Command's berths stand clear of the core's foot: their tails this far up from it.
-constexpr float COMMAND_BERTH_TAIL_METERS = 4.0f;
 // A standard gravity, for a thrust given in milli-g.
 constexpr double STANDARD_GRAVITY = 9.80665;
 // How much of the box the Dock's shot fills at the end of the glide.
@@ -481,10 +481,10 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
   }
 
   // An arm's ships in line out from its berth, nose out, the longest hull and a gap apart.
-  const auto atArm = [&](const StationShip& _ship)
+  const auto atArm = [&](const StationShip& _ship, std::uint32_t _place)
   {
-    const std::size_t arm = _ship.slot % arms;
-    const std::size_t place = _ship.slot / arms; // how many ships out in line from the arm
+    const std::size_t arm = _place % arms;
+    const std::size_t place = _place / arms; // how many ships out in line from the arm
     const auto inLine = static_cast<float>(place);
     const StationPart hull = HullOf(_ship.kind);
     const float out = ARM_BERTH_METERS + inLine * SHIP_LINE_PITCH_METERS + 0.5f * HullSizeOf(hull).lengthMeters;
@@ -501,36 +501,48 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
     berths.push_back(berth);
   };
   // Command's berths, to either side of the seat's ship at the lock, a little further out each time they are full.
-  const auto atCommand = [&](const StationShip& _ship)
+  const auto atCommand = [&](const StationShip& _ship, std::uint32_t _place)
   {
     const StationPart hull = HullOf(_ship.kind);
     const HullSize size = HullSizeOf(hull);
-    const float side = _ship.slot % 2 == 0 ? 1.0f : -1.0f;
-    const std::uint32_t pair = _ship.slot / 2; // which pair of places out from the lock
+    const float side = _place % 2 == 0 ? 1.0f : -1.0f;
+    const std::uint32_t pair = _place / 2; // which pair of places out from the lock's face
     const auto ring = static_cast<float>(pair);
     const HullSize seat = HullSizeOf(StationPart::SeatShip);
     const HullSize widest = HullSizeOf(StationPart::SurveyShip);
-    const float x = side * (seat.halfWidthMeters + SHIP_SIDE_GAP_METERS + size.halfWidthMeters +
-                            ring * (2.0f * widest.halfWidthMeters + SHIP_SIDE_GAP_METERS));
-    const float y = command->footMeters + COMMAND_BERTH_TAIL_METERS + 0.5f * size.lengthMeters;
-    const float z = LOCK_REACH_METERS + size.halfHeightMeters + 1.0f;
+    // Along the lock's face, its tail beside the seat's ship and its nose out to its side; a further pair stands
+    // further out from the face.
+    const float x = side * (seat.halfWidthMeters + SHIP_SIDE_GAP_METERS + 0.5f * size.lengthMeters);
+    const float y = command->footMeters + LOCK_HEIGHT_METERS;
+    const float z = LOCK_REACH_METERS + 1.0f + size.halfWidthMeters + ring * (2.0f * widest.halfWidthMeters + SHIP_SIDE_GAP_METERS);
     ShipBerth berth{_ship.ship, _ship.kind, _ship.slot, hull};
-    // Nose up the spire and roof out, so its belly is to Command.
-    berth.world = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::X, 0.5 * PI), NeuronClient::MeshMoved(x, y, z));
-    berth.nose = {0.0f, 1.0f, 0.0f};
+    // Its nose from -Z to +X or to -X, roof up.
+    berth.world = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, -0.5 * side * PI), NeuronClient::MeshMoved(x, y, z));
+    berth.nose = {side, 0.0f, 0.0f};
     berth.away = {0.0f, 0.0f, 1.0f};
     berths.push_back(berth);
   };
 
+  // The arms first, then Command's two berths (D97), then in line beyond the arms.
+  const auto armSlots = static_cast<std::uint32_t>(arms);
+  const std::uint32_t commandSlots = command != nullptr ? COMMAND_PLACES : 0;
   for (const StationShip& ship : _ships)
   {
     if (arms == 0)
     {
-      atCommand(ship);
+      atCommand(ship, ship.slot);
+    }
+    else if (ship.slot < armSlots)
+    {
+      atArm(ship, ship.slot);
+    }
+    else if (ship.slot < armSlots + commandSlots)
+    {
+      atCommand(ship, ship.slot - armSlots);
     }
     else
     {
-      atArm(ship);
+      atArm(ship, ship.slot - commandSlots);
     }
   }
   return berths;

@@ -406,13 +406,15 @@ public:
   TEST_METHOD(ShipsWaitAtTheDocksArmsNoseOutAndInLineBeyond)
   {
     // C-18, README section 4: a ship's tail at its arm's berth, 55 m out and 6 m up the arm, its nose out along the arm;
-    // the first arm the topmost, and the arms to one side and the other in turn; a ship past the arms in line beyond, by
-    // its slot, so that it keeps its place whoever leaves.
+    // the first arm the topmost, and the arms to one side and the other in turn; past the arms Command's two berths, and
+    // then in line beyond, by its slot, so that it keeps its place whoever leaves.
     const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 2}}));
-    const std::array<GameApp::StationShip, 3> ships = {
-      {{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Guard, 1}, {9, CommonLogic::ShipKind::Settler, 2}}};
+    const std::array<GameApp::StationShip, 4> ships = {{{7, CommonLogic::ShipKind::Survey, 0},
+                                                        {8, CommonLogic::ShipKind::Guard, 1},
+                                                        {9, CommonLogic::ShipKind::Settler, 4},
+                                                        {10, CommonLogic::ShipKind::Freighter, 2}}};
     const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
-    Assert::AreEqual(std::size_t{3}, berths.size());
+    Assert::AreEqual(std::size_t{4}, berths.size());
     const auto tail = [&](const GameApp::ShipBerth& _berth)
     { return NeuronClient::MeshPointAt(_berth.world, {0.0f, 0.0f, 0.5f * GameApp::HullSizeOf(_berth.hull).lengthMeters}); };
     const auto nose = [&](const GameApp::ShipBerth& _berth)
@@ -425,10 +427,15 @@ public:
     Assert::AreEqual(-55.0f, tail(berths[1])[0], 1e-3f, L"The second arm, on the other side");
     Assert::AreEqual(50.0f, tail(berths[1])[1], 1e-3f);
     Assert::AreEqual(-115.0f, nose(berths[1])[0], 1e-3f);
-    Assert::AreEqual(185.0f, tail(berths[2])[0], 1e-3f, L"The third in line beyond the first, a settler's length and a gap out");
+    // Past the arms, Command's two berths (slots 2 and 3), then in line beyond the first arm's ship, a settler's length
+    // and a gap out.
+    Assert::AreEqual(185.0f, tail(berths[2])[0], 1e-3f);
     Assert::AreEqual(62.0f, tail(berths[2])[1], 1e-3f);
-    for (const GameApp::ShipBerth& berth : berths)
+    Assert::IsTrue(berths[3].away == std::array<float, 3>{0.0f, 0.0f, 1.0f} && berths[3].world[11] > 36.0f,
+                   L"The freighter at Command's lock");
+    for (std::size_t index = 0; index < 3; ++index)
     {
+      const GameApp::ShipBerth& berth = berths[index];
       Assert::IsTrue(berth.nose == berth.away, L"It backs off along its nose, out from its arm");
       Assert::AreEqual(1.0f, std::abs(berth.nose[0]), 1e-6f);
     }
@@ -436,8 +443,8 @@ public:
 
   TEST_METHOD(WithoutADockShipsWaitAtCommandBesideTheSeatsShip)
   {
-    // C-18: Command's berths (D97), to either side of the seat's ship at the lock, nose up the spire and belly to
-    // Command; with neither Command nor a Dock no ship has a berth, and the seat's ship stands nowhere.
+    // C-18: Command's berths (D97), along the lock's face to either side of the seat's ship, nose out to its side, at
+    // the lock's height; with neither Command nor a Dock no ship has a berth, and the seat's ship stands nowhere.
     const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}));
     const std::array<GameApp::StationShip, 2> ships = {{{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Settler, 1}}};
     const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
@@ -455,9 +462,11 @@ public:
       const float length = GameApp::HullSizeOf(berth.hull).lengthMeters;
       const std::array<float, 3> nose = NeuronClient::MeshPointAt(berth.world, {0.0f, 0.0f, -0.5f * length});
       const std::array<float, 3> tail = NeuronClient::MeshPointAt(berth.world, {0.0f, 0.0f, 0.5f * length});
-      Assert::AreEqual(length, nose[1] - tail[1], 1e-3f, L"Nose up the spire");
-      Assert::IsTrue(tail[1] >= command, L"Clear of Command's foot");
-      Assert::IsTrue(std::abs(berth.world[3]) - GameApp::HullSizeOf(berth.hull).halfWidthMeters > 5.0f, L"Clear of the seat's ship");
+      Assert::AreEqual(length, std::abs(nose[0] - tail[0]), 1e-3f, L"Along the face");
+      Assert::IsTrue(std::abs(nose[0]) > std::abs(tail[0]), L"Nose out to its side");
+      Assert::IsTrue(std::abs(tail[0]) > 5.0f, L"Clear of the seat's ship");
+      Assert::AreEqual(command + 15.0f, berth.world[7], 1e-3f, L"At the lock's height");
+      Assert::IsTrue(berth.world[11] - GameApp::HullSizeOf(berth.hull).halfWidthMeters > 36.0f, L"Out from the face");
       Assert::IsTrue(berth.away == std::array<float, 3>{0.0f, 0.0f, 1.0f});
     }
     Assert::IsTrue(GameApp::PlaceShips(GameApp::PlanStation(BaseOf({{std::nullopt, 0}})), ships).empty());
@@ -538,10 +547,11 @@ public:
     }
     // The light stays in the world, so as seen it turns with the orbit, and the lit faces move as the camera goes round.
     const std::array<float, 3> light = {-0.5f, 0.6f, 0.62f};
-    const std::array<float, 4> world = rest.WorldToward(light);
-    const std::array<float, 3> seenThere = dock.SeenToward(world);
-    const double turned = std::atan2(static_cast<double>(seenThere[0]), static_cast<double>(seenThere[2])) -
-                          std::atan2(static_cast<double>(rest.SeenToward(world)[0]), static_cast<double>(rest.SeenToward(world)[2]));
+    const std::array<float, 4> worldLight = rest.WorldToward(light);
+    const std::array<float, 3> seenThere = dock.SeenToward(worldLight);
+    const double turned =
+      std::atan2(static_cast<double>(seenThere[0]), static_cast<double>(seenThere[2])) -
+      std::atan2(static_cast<double>(rest.SeenToward(worldLight)[0]), static_cast<double>(rest.SeenToward(worldLight)[2]));
     Assert::IsTrue(std::abs(turned) > 0.3, L"Seen from the Dock, the light has turned with the camera");
 
     const NeuronClient::Point middle = rest.ScreenAt({0.0f, 0.5f * plan.heightMeters, 0.0f});
