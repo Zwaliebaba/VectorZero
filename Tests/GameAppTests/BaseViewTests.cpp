@@ -3747,6 +3747,286 @@ public:
     Assert::IsTrue(Drawn(harness, NeuronClient::StationPart::ShipyardBay) > 0);
   }
 
+  /// The first week with a Dock of 2 on a free site and _ships docked here, the seat docked too (C-18).
+  static void DockWith(BaseHarness& _harness, std::vector<GameApp::BaseShip>& _ships)
+  {
+    _harness.AmendBase(
+      [&_ships](BaseSnapshot& _base)
+      {
+        for (GameApp::BaseSite& site : _base.sites)
+        {
+          if (!site.kind.has_value())
+          {
+            site.kind = ModuleKind::Dock;
+            site.level = 2;
+            break;
+          }
+        }
+        for (GameApp::BaseShip ship : _ships)
+        {
+          ship.place = ship.status == CommonLogic::ShipStatus::Docked ? _base.place : ship.place;
+          ship.toPlace = ship.status == CommonLogic::ShipStatus::Flying && ship.toPlace.empty() ? _base.place : ship.toPlace;
+          _base.ships.push_back(ship);
+        }
+        _base.seatDocked = true;
+      });
+  }
+
+  [[nodiscard]] static GameApp::BaseShip ShipOf(std::uint32_t _ship, CommonLogic::ShipKind _kind,
+                                                CommonLogic::ShipStatus _status = CommonLogic::ShipStatus::Docked)
+  {
+    GameApp::BaseShip ship;
+    ship.ship = _ship;
+    ship.kind = _kind;
+    ship.status = _status;
+    return ship;
+  }
+
+  TEST_METHOD(EachShipWaitsAtTheStationAsItsOwnHullAndTheSeatsAtTheLock)
+  {
+    // C-18, Design/3DPlan.md section 4: each docked ship is its own hull at its true scale (D302), the trader's while it
+    // calls, and the seat's own at Command's lock while the seat is here. A tap on one of the base's opens its send
+    // sheet, as tapping a dart did; the trader's and the seat's are not the base's to send.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport, BaseFixture::Moment::WeekOne);
+      std::vector<GameApp::BaseShip> ships = {ShipOf(7, CommonLogic::ShipKind::Survey), ShipOf(8, CommonLogic::ShipKind::Guard),
+                                              ShipOf(9, CommonLogic::ShipKind::Settler), ShipOf(10, CommonLogic::ShipKind::Freighter)};
+      DockWith(harness, ships);
+      static_cast<void>(harness.Frame());
+      for (const NeuronClient::StationPart hull :
+           {NeuronClient::StationPart::SurveyShip, NeuronClient::StationPart::GuardShip, NeuronClient::StationPart::Settler,
+            NeuronClient::StationPart::Freighter, NeuronClient::StationPart::SeatShip})
+      {
+        Assert::AreEqual(std::size_t{1}, Drawn(harness, hull));
+      }
+      Assert::AreEqual(std::size_t{0}, Drawn(harness, NeuronClient::StationPart::Trader), L"No trader has called");
+      const std::vector<GameApp::BaseLayout::DockShip> touches = harness.Screen().Layout().dockShips;
+      Assert::AreEqual(std::size_t{4}, touches.size());
+      for (const GameApp::BaseLayout::DockShip& touch : touches)
+      {
+        const float least = static_cast<float>(NeuronClient::MINIMUM_TARGET_MILLIMETERS * PIXELS_PER_MILLIMETER) - 0.5f;
+        Assert::IsTrue(touch.touch.Width() >= least && touch.touch.Height() >= least, L"A full target at the least");
+      }
+      // At rest a ship is a few pixels at its true scale, and a mark beside the station takes a tap over it; at the Dock
+      // a ship at each arm is a target of its own. More, in line beyond them, can be smaller than a finger on a phone,
+      // and the Ships panel's rows send them.
+      std::vector<GameApp::BaseShip> two = {ShipOf(7, CommonLogic::ShipKind::Survey), ShipOf(8, CommonLogic::ShipKind::Guard)};
+      BaseHarness docked(viewport, BaseFixture::Moment::WeekOne);
+      DockWith(docked, two);
+      docked.EditScreen().OpenDock(true);
+      static_cast<void>(docked.Frame());
+      Assert::AreEqual(std::size_t{2}, docked.Screen().Layout().dockShips.size());
+      for (const GameApp::BaseLayout::DockShip& touch : docked.Screen().Layout().dockShips)
+      {
+        BaseHarness tapped(viewport, BaseFixture::Moment::WeekOne);
+        DockWith(tapped, two);
+        tapped.EditScreen().OpenDock(true);
+        static_cast<void>(tapped.Frame());
+        static_cast<void>(tapped.TapAt(touch.touch.Center()));
+        Assert::IsTrue(tapped.Screen().Sending().value_or(GameApp::SendRequest{}).ship == touch.ship, L"Its own send sheet");
+      }
+    }
+
+    // The trader's ship, for an hour after it docks (D125); the seat's ship only while the seat is here.
+    BaseHarness harness(BASE_TABLET, BaseFixture::Moment::WeekOne);
+    std::optional<CommonLogic::SimTime> docked;
+    bool seat = false;
+    harness.AmendBase(
+      [&](BaseSnapshot& _base)
+      {
+        const auto open = std::ranges::find_if(_base.sites, [](const GameApp::BaseSite& _site) { return !_site.kind.has_value(); });
+        *open = {ModuleKind::Dock, 1};
+        _base.traderDocked = docked;
+        _base.seatDocked = seat;
+      });
+    docked = harness.Fixture().Snapshot().now;
+    static_cast<void>(harness.Frame());
+    Assert::AreEqual(std::size_t{1}, Drawn(harness, NeuronClient::StationPart::Trader));
+    Assert::AreEqual(std::size_t{0}, Drawn(harness, NeuronClient::StationPart::SeatShip), L"The seat is away");
+    Assert::IsTrue(harness.Screen().Layout().dockShips.empty(), L"The trader's is not the base's to send");
+    docked = *docked - CommonLogic::SimDuration::Minutes(61);
+    static_cast<void>(harness.Frame());
+    Assert::AreEqual(std::size_t{0}, Drawn(harness, NeuronClient::StationPart::Trader), L"Gone an hour after it docked");
+  }
+
+  TEST_METHOD(OpeningTheShipsPanelGlidesTheCameraToTheDockAndBack)
+  {
+    // C-18, D302: the Ships panel's heading opens it, and the camera glides to the Dock, where the ships are larger; at
+    // the display's pace while it glides, then at rest (D306). The marks give way there; closed, it glides back.
+    BaseHarness harness(BASE_TABLET, BaseFixture::Moment::WeekOne);
+    std::vector<GameApp::BaseShip> ships = {ShipOf(7, CommonLogic::ShipKind::Survey), ShipOf(8, CommonLogic::ShipKind::Settler)};
+    DockWith(harness, ships);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    const GameApp::BaseScreenResult rest = harness.Frame();
+    Assert::IsTrue(rest.redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"At rest, no frame is asked for");
+    const NeuronClient::Rect before = harness.Screen().Layout().dockShips.front().touch;
+    Assert::IsTrue(harness.Screen().Layout().shipsHeading.has_value());
+
+    const GameApp::BaseScreenResult tapped = harness.TapAt(harness.Screen().Layout().shipsHeading.value_or(NeuronClient::Rect{}).Center());
+    Assert::IsTrue(harness.Screen().DockOpen());
+    Assert::IsTrue(tapped.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS, L"It glides at the display's pace");
+    now += 600;
+    harness.EditScreen().SetClock(now);
+    const GameApp::BaseScreenResult half = harness.Frame();
+    Assert::IsTrue(harness.Screen().DockShare() > 0.0f && harness.Screen().DockShare() < 1.0f);
+    Assert::IsTrue(half.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS);
+    now += 700;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::AreEqual(1.0f, harness.Screen().DockShare());
+    const GameApp::BaseScreenResult there = harness.Frame();
+    Assert::IsTrue(there.redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"There, the view rests");
+    const NeuronClient::Rect after = harness.Screen().Layout().dockShips.front().touch;
+    Assert::IsTrue(after.Width() * after.Height() > before.Width() * before.Height(), L"The ship is larger at the Dock");
+    Assert::IsTrue(
+      std::ranges::all_of(harness.Screen().Layout().siteMarks, [](const NeuronClient::Rect& _mark) { return _mark.Width() == 0.0f; }),
+      L"The marks give way at the Dock");
+
+    // A ship tapped there opens its send sheet, and the camera stays while it is open.
+    static_cast<void>(harness.TapAt(after.Center()));
+    Assert::IsTrue(harness.Screen().Sending().value_or(GameApp::SendRequest{}).ship == 7u);
+    harness.EditScreen().OpenDock(false);
+    now += 2'000;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::AreEqual(1.0f, harness.Screen().DockShare(), L"At the Dock while the ship's send sheet is open");
+
+    // Without a clock, it is there or back at once.
+    BaseHarness still(BASE_TABLET, BaseFixture::Moment::WeekOne);
+    DockWith(still, ships);
+    still.EditScreen().OpenDock(true);
+    static_cast<void>(still.Frame());
+    Assert::AreEqual(1.0f, still.Screen().DockShare());
+    still.EditScreen().OpenDock(false);
+    static_cast<void>(still.Frame());
+    Assert::AreEqual(0.0f, still.Screen().DockShare());
+  }
+
+  TEST_METHOD(AShipSentBacksOffItsArmAndLeavesAndOneArrivingComesIn)
+  {
+    // C-18, Design/3DPlan.md section 4: a ship the report has newly flying from here backs off its arm and leaves along
+    // its course over SHIP_LEAVE_SECONDS, drawn at the display's pace, before the map takes it over; a ship newly docked
+    // from a flight here does the same backwards. The others keep their berths. A screen that was away replays nothing.
+    BaseHarness harness(BASE_TABLET, BaseFixture::Moment::WeekOne);
+    std::vector<GameApp::BaseShip> ships = {ShipOf(7, CommonLogic::ShipKind::Survey), ShipOf(8, CommonLogic::ShipKind::Guard),
+                                            ShipOf(9, CommonLogic::ShipKind::Freighter, CommonLogic::ShipStatus::Flying)};
+    ships[2].place = L"Veil";
+    DockWith(harness, ships);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    const auto worldOf = [&](NeuronClient::StationPart _hull)
+    {
+      for (const NeuronClient::MeshInstance& instance : harness.Draw().Meshes())
+      {
+        if (StationTable().parts[instance.part].partId == static_cast<std::uint32_t>(_hull))
+        {
+          return std::optional<NeuronClient::MeshTransform>{instance.world};
+        }
+      }
+      return std::optional<NeuronClient::MeshTransform>{};
+    };
+    const NeuronClient::MeshTransform berth = worldOf(NeuronClient::StationPart::SurveyShip).value_or(NeuronClient::MeshTransform{});
+    const NeuronClient::MeshTransform guard = worldOf(NeuronClient::StationPart::GuardShip).value_or(NeuronClient::MeshTransform{});
+    Assert::IsFalse(worldOf(NeuronClient::StationPart::Freighter).has_value(), L"The freighter is still on its way");
+    // The camera frames the Dock's places and not the ships at them, so it stays put as they come and go.
+    const NeuronClient::Rect framed = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
+    const auto same = [&]
+    {
+      const NeuronClient::Rect now = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
+      return now.left == framed.left && now.top == framed.top && now.right == framed.right && now.bottom == framed.bottom;
+    };
+
+    // The survey ship sent, and the freighter in.
+    ships[0].status = CommonLogic::ShipStatus::Flying;
+    ships[0].toPlace = L"Veil";
+    ships[2].status = CommonLogic::ShipStatus::Docked;
+    now += 16;
+    harness.EditScreen().SetClock(now);
+    const GameApp::BaseScreenResult leaving = harness.Frame();
+    Assert::IsTrue(leaving.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS);
+    Assert::IsTrue(worldOf(NeuronClient::StationPart::GuardShip) == guard, L"The guard ship keeps its berth");
+    Assert::IsTrue(same(), L"The frame stays as one leaves and one comes");
+    Assert::IsTrue(worldOf(NeuronClient::StationPart::Freighter).has_value(), L"The freighter coming in");
+    Assert::IsFalse(std::ranges::contains(harness.Screen().Layout().dockShips, 9u, &GameApp::BaseLayout::DockShip::ship),
+                    L"Not at its berth until it is in");
+    now += 2'500;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    const std::optional<NeuronClient::MeshTransform> midway = worldOf(NeuronClient::StationPart::SurveyShip);
+    Assert::IsTrue(midway.has_value(), L"Leaving");
+    const NeuronClient::MeshTransform away = midway.value_or(berth);
+    Assert::IsTrue(std::hypot(away[3], away[11]) > std::hypot(berth[3], berth[11]) + 50.0f, L"Backed off and away");
+    now += 2'600;
+    harness.EditScreen().SetClock(now);
+    const GameApp::BaseScreenResult gone = harness.Frame();
+    Assert::IsFalse(worldOf(NeuronClient::StationPart::SurveyShip).has_value(), L"The map has it");
+    Assert::IsTrue(std::ranges::contains(harness.Screen().Layout().dockShips, 9u, &GameApp::BaseLayout::DockShip::ship), L"In");
+    Assert::IsTrue(gone.redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"Then the view rests");
+    Assert::IsTrue(same(), L"And when it has gone");
+
+    // Sent while the screen was away, an hour of the game's time: it is simply gone.
+    ships[1].status = CommonLogic::ShipStatus::Flying;
+    ships[1].toPlace = L"Veil";
+    harness.Fixture().AdvanceTo(harness.Fixture().Now() + CommonLogic::SimDuration::Hours(1));
+    now += 16;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(worldOf(NeuronClient::StationPart::GuardShip).has_value());
+  }
+
+  TEST_METHOD(AShipsNameAndWhereItIsNeverOverlapInTheShipsPanel)
+  {
+    // C-18: on the Outpost tab's Ships panel the ship's name is whole and where it is stands apart from it, beside it
+    // where it fits and under it on a phone or a tablet where it does not; the heading's title and count stand apart the
+    // same way. At the narrowest phone, the tablet and the desktop, for the longest of the base's names and its status.
+    const auto apart = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b)
+    {
+      // Apart, or touching to within a hundredth of a pixel of rounding.
+      constexpr float SLACK = 0.01f;
+      return _a.right <= _b.left + SLACK || _b.right <= _a.left + SLACK || _a.bottom <= _b.top + SLACK || _b.bottom <= _a.top + SLACK;
+    };
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      for (const CommonLogic::ShipKind kind :
+           {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Guard, CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Freighter})
+      {
+        BaseHarness harness(viewport, BaseFixture::Moment::WeekOne);
+        harness.EditScreen().OfferSystem(true);
+        std::vector<GameApp::BaseShip> ships = {ShipOf(7, kind)};
+        DockWith(harness, ships);
+        static_cast<void>(harness.Frame());
+        const std::wstring name = GameApp::ShipLabel(kind);
+        const auto drawn = [&](const auto& _match) -> std::optional<NeuronClient::TextItem>
+        {
+          for (const NeuronClient::TextItem& item : harness.Draw().Texts())
+          {
+            if (_match(item.text))
+            {
+              return item;
+            }
+          }
+          return std::nullopt;
+        };
+        const std::optional<NeuronClient::TextItem> named = drawn([&](const std::wstring& _text) { return _text == name; });
+        const std::optional<NeuronClient::TextItem> where =
+          drawn([](const std::wstring& _text) { return _text.starts_with(L"Docked") || _text.starts_with(L"Dock"); });
+        Assert::IsTrue(named.has_value(), L"The ship's name, whole");
+        Assert::IsTrue(where.has_value(), L"Where it is");
+        Assert::IsTrue(apart(named.value_or(NeuronClient::TextItem{}).bounds, where.value_or(NeuronClient::TextItem{}).bounds),
+                       L"The name and where it is apart");
+        const std::optional<NeuronClient::TextItem> title = drawn([](const std::wstring& _text) { return _text == L"SHIPS"; });
+        const std::optional<NeuronClient::TextItem> count =
+          drawn([](const std::wstring& _text) { return _text.find(L"DOCK") != std::wstring::npos || _text.starts_with(L"1 /"); });
+        Assert::IsTrue(title.has_value() && count.has_value());
+        Assert::IsTrue(apart(title.value_or(NeuronClient::TextItem{}).bounds, count.value_or(NeuronClient::TextItem{}).bounds),
+                       L"The heading's title and count apart");
+      }
+    }
+  }
+
   TEST_METHOD(WithNoStationNothingOfTheBaseIsDrawn)
   {
     // D308: the station is the one base screen, and the client does not start without its table. A screen given none
