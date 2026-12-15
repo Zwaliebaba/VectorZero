@@ -104,7 +104,7 @@ A later launch opens on the lit station. A new base elsewhere comes up the same 
 
 **Previews on Linux.** Blender renders the parts for the owner's approval. The screen's preview draws the baked table with a small software rasterizer, as it mirrors the shaders today.
 
-**Frames at rest.** Today the screen does not redraw to animate. The station keeps that: it draws when something changes or is dragged, and stops a second after it settles.
+**Frames at rest.** Today the screen does not redraw to animate. The station keeps that: it draws when something changes or is dragged, and stops a few frames after it settles (ADR-072).
 
 ## 7. What it replaces, and what it keeps
 

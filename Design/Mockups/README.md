@@ -7,6 +7,7 @@ Pictures that set or record a direction for the game's look. They are illustrati
 | `D200/` | The approved mockups of the 3D system view: the full system, Hollin with Marrow, Hollin's group, and the group on a phone. The system map's art target (D223). | D200, D223 |
 | `UIReview/` | The outpost before and after the UI review's design system, and the tablet's body clear of the stats. | D206, D207, D208, D209 and D210, ADR-047 |
 | `Overhaul/` | The far colony's planet screen in stage B, drawn as last reported, with the governor's plan. | D104 |
+| `Station/` | The station in 3D and its ships, rendered from the Blender scripts of `Tools/StationModels/`: the whole station dark and lit, on a phone, each family, the Shield, the hulls, and ships at the Dock. | D296, D297, D302 |
 | `VECTOR_ZERO Command Console.webp` | The owner's original reference image for the look. | D49 |
 
 ## Removed on 10 December 2026
