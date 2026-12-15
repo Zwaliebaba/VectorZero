@@ -1192,7 +1192,7 @@ std::array<double, 3> StationCamera::BodyCenter() const noexcept
   return {0.0, -(m_bodyRadius + m_orbitHeight), 0.0};
 }
 
-double StationPitchOnLine(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::optional<StationReach> _ships) noexcept
+double StationPitchOnLine(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::optional<StationReach> _ships)
 {
   // Cradle's station at the start, framed in the same box: where it puts the horizon is the line.
   StationPlan start;

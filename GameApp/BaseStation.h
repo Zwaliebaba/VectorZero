@@ -432,7 +432,7 @@ private:
 /// depression is still the orbit's, so the limb's curve and its light do not change; the pitch is the camera's choice.
 /// Cradle's start gets StationPitchRadians() itself. Where no pitch in reach puts the horizon on the line, the nearest.
 [[nodiscard]] double StationPitchOnLine(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
-                                        std::optional<StationReach> _ships = std::nullopt) noexcept;
+                                        std::optional<StationReach> _ships = std::nullopt);
 
 /// The star as _camera sees it (right, up, toward the viewer): its bearing round the station from _bearing, a light as
 /// the camera sees it, such as the map's (D189), and its height over the level STATION_STAR_ELEVATION_DEGREES.
