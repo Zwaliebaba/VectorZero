@@ -1419,7 +1419,7 @@ A raid, a sack and a guard therefore mean the same here as in Arden.
 
 | Module | Max | Steps by level | Cost by level | What each level gives |
 |---|---|---|---|---|
-| Command | 5 | 4, 6, 7, 7, 8 | 3/0, 6/1, 9/2, 9/2, 15/2 | Sites on Cradle 6, 7, 8, 9, 10 (Veil has 2 fewer, and Command 4 at most). Staff 6, 7, 8, 9, 10. Queue slots 2, 3, 4, 4, 5. Crews building at once 1, 1, 2, 2, 2. Other modules may stand at most 3 levels above Command. Command 1 allows every kind of module except the Dock, which needs Command 2; Defences 1 needs only Command 1 (D133). |
+| Command | 5 | 4, 6, 7, 7, 8 | 3/0, 6/1, 9/2, 9/2, 15/2 | Sites on Cradle 6, 7, 8, 9, 10 (an outpost a settler founds has 2 fewer, and Command 4 at most, D314). Staff 6, 7, 8, 9, 10. Queue slots 2, 3, 4, 4, 5. Crews building at once 1, 1, 2, 2, 2. Other modules may stand at most 3 levels above Command. Command 1 allows every kind of module except the Dock, which needs Command 2; Defences 1 needs only Command 1 (D133). |
 | Mine | 8 | 1–8 | 2/0 at levels 1–5, then 3, 4, 8 | Materials a day 6, 8, 9, 10, 11, 12, 13, 14, by D214 for the whole game (D242); A's table read 12, 14, 16, 18 from level 5 |
 | Ice works | 8 | 1–8 | as Mine | Propellant a day 2, 3, 3, 4, 4, 5, 6, 7 |
 | Depot | 6 | 2–7 | 2/0 at levels 1–4, then 4, 6 | Store limit/reserve, materials: 80/40, 120/60, 170/85, 230/115, 300/150, 380/190. Propellant is about half. This adds to Command's own 150/30 and 60/15. |
@@ -1429,6 +1429,8 @@ A raid, a sack and a guard therefore mean the same here as in Arden.
 | Array | 4 | 1, 3, 5, 7 | 2/0 at levels 1–3, then 4/0 | Hard-burn, low-burn and coasting reach: 40 AU/0.3 AU/100,000 km; 40/1/200,000; 100/3/300,000; 100/10/400,000. Levels 3 and 4 need Deep array. Command's own sensor is 1 AU/0.1 AU/50,000 km, Pale Harbor's class. |
 | Defences (now the Shield, D198) | 5 | 3–7 | 2/0 at levels 1–3, then 4, 6 | Dug-in points 1, 2, 3, 4, 5. Takes no site (D131). Level 1 needs only Command 1 and no research; levels 2 and up need Dug-in defences (now Hardened shield, D198) (D133). |
 | Dock | 5 | 3–7 | 2/0 at levels 1–3, then 3, 4 | Berths beyond Command's 2: 2, 4, 6, 8, 10 |
+
+**Decided (D314). An outpost has fewer sites because it is an outpost, not because its body is small.** An outpost a settler founds, the colony's among them, has 2 sites fewer than Cradle at every Command level and its Command stops at 4. The reason is that it is a younger base fed from home, not the seat of the realm, whatever the size of its body. Until now the reason given was a smaller body than Cradle, which Veil no longer is: D194 made it Titan-class, 2,500 km in radius against Cradle's 1,700, so that it holds its air. The rules and the balance are unchanged; the constants are renamed `OUTPOST_FEWER_SITES` and `OUTPOST_COMMAND_HIGHEST_LEVEL`. **Set aside:** sites and the Command cap by the body's radius, which changes the balance and every save with an outpost; and leaving the reason as it was.
 
 **Staffing (D98), chosen.** A staffed module needs one staff at levels 1 and 2, two at levels 3 and 4, and so on. Command and Habitat need none.
 

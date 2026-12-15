@@ -58,7 +58,7 @@ The base is never scaled on the way. The thresholds are guesses.
 
 **The body sheet (D164)** is `BodySheet`. Its contents are `ReadBodyFacts`, worked out without a window from:
 - the survey the seat last heard of, with when and by whom the body is settled;
-- once surveyed, the sites a base founded there would have: Command 1's six less `SMALL_BODY_FEWER_SITES`, with Command up to `SMALL_BODY_COMMAND_HIGHEST_LEVEL`, as the Universe founds;
+- once surveyed, the sites a base founded there would have: Command 1's six less `OUTPOST_FEWER_SITES`, with Command up to `OUTPOST_COMMAND_HIGHEST_LEVEL`, as the Universe founds;
 - the errands that fit. A survey is offered while none has been heard. A founding is offered on a surveyed body that no one has settled, in the home group (D90). A move is always offered.
 
 In landscape the sheet stands beside the map. On a phone it covers the map, as the planet screen's sheets do. The map under it is then neither drawn nor touched.

@@ -359,7 +359,7 @@ public:
   /// propellant from its base's region. A survey ship surveys _to when it lands, and its report
   /// reaches each seat of its empire by light (S3.2). A settler founds a settlement on _to, which takes
   /// FOUND_BUILD_DAYS. On a body of its base's bound group the settlement is in its base's region and
-  /// shares its stores (D21), with an outpost on a smaller body. In another bound group it needs the
+  /// shares its stores (D21), with an outpost of fewer sites (D314). In another bound group it needs the
   /// Governor's charter (D90): it carries the colony's cargo, paid from its base's region when it is
   /// first sent, and the governor of _temperament (D146, D156), and founds a colony (FoundColony). On
   /// Govern, any ship of the home base docked at home carries a new governor of _temperament to a
@@ -745,7 +745,7 @@ private:
   [[nodiscard]] CommonLogic::ModuleCost SendChargeTenths(std::uint32_t _ship, const CommonLogic::Flight& _flight, CommonLogic::BodyId _to,
                                                          CommonLogic::ShipErrand _errand) const;
   /// _ship, a settler under the charter, has founded on the body it is docked at: a colony, a region
-  /// of its own with stores holding its cargo, an outpost of Command 1 on a smaller body, and a
+  /// of its own with stores holding its cargo, an outpost of Command 1 with fewer sites (D314), and a
   /// governor of the charter's temperament (D37, D21, D146, D156). False if the colony could not be made.
   bool FoundColony(std::uint32_t _ship);
   /// _ship has landed with a new governor, or a guard ship carrying one has arrived as its force: if it

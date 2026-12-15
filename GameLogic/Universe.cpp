@@ -1484,7 +1484,7 @@ void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)
   }
 
   // The settlement is in its base's region, so it shares the region's stores (D21), and its outpost
-  // is on a smaller body than Cradle: fewer sites, and a lower highest Command (Overhaul.md 3.1).
+  // is a younger base than Cradle: fewer sites, and a lower highest Command (Overhaul.md 3.1, D314).
   const std::optional<SettlementId> settlement =
     AddSettlement(ship.empire, ship.body, RegionOf(m_outposts[ship.outpost]), CommonLogic::SettlementKind::Outpost, {});
   if (!settlement.has_value())
@@ -1493,8 +1493,8 @@ void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)
   }
   Outpost::Desc desc;
   desc.settlement = *settlement;
-  desc.fewerSites = CommonLogic::SMALL_BODY_FEWER_SITES;
-  desc.commandHighestLevel = CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL;
+  desc.fewerSites = CommonLogic::OUTPOST_FEWER_SITES;
+  desc.commandHighestLevel = CommonLogic::OUTPOST_COMMAND_HIGHEST_LEVEL;
   desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Command)] = 1;
   static_cast<void>(AddOutpost(desc));
   m_ships[_ship].state = ShipState::Gone;
@@ -1527,8 +1527,8 @@ bool Universe::FoundColony(std::uint32_t _ship)
   // Command 1, sized as Veil (D146).
   Outpost::Desc desc;
   desc.settlement = *settlement;
-  desc.fewerSites = CommonLogic::SMALL_BODY_FEWER_SITES;
-  desc.commandHighestLevel = CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL;
+  desc.fewerSites = CommonLogic::OUTPOST_FEWER_SITES;
+  desc.commandHighestLevel = CommonLogic::OUTPOST_COMMAND_HIGHEST_LEVEL;
   desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Command)] = 1;
   // Governed from its first moment, so that what it sees reaches the seat as a far region's does (D145).
   m_world.Govern(region);

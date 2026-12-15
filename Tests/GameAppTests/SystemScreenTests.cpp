@@ -764,8 +764,8 @@ public:
     Assert::AreEqual(std::wstring(L"2 h old"), surveyed.report);
     // What the survey found is on the card, as D164's sheet had it (ADR-040).
     Assert::AreEqual(std::format(L"{} build sites, all free · Command up to {}",
-                                 CommonLogic::CommandSites(1) - CommonLogic::SMALL_BODY_FEWER_SITES,
-                                 CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL),
+                                 CommonLogic::CommandSites(1) - CommonLogic::OUTPOST_FEWER_SITES,
+                                 CommonLogic::OUTPOST_COMMAND_HIGHEST_LEVEL),
                      surveyed.sitesLine);
     Assert::IsTrue(surveyed.surveyLine.starts_with(L"Surveyed ") && surveyed.surveyLine.ends_with(L" · unclaimed"));
     Assert::IsTrue(unsurveyed.sitesLine.empty() && unsurveyed.surveyLine.empty(), L"An unsurveyed card stays as it was");

@@ -56,8 +56,9 @@ public:
   {
     SettlementId settlement;
 
-    /// A smaller body has fewer sites at every Command level than Cradle, and its Command stops
-    /// lower (SMALL_BODY_FEWER_SITES, SMALL_BODY_COMMAND_HIGHEST_LEVEL).
+    /// An outpost a settler founded has fewer sites at every Command level than Cradle, and its
+    /// Command stops lower, whatever the size of its body (OUTPOST_FEWER_SITES,
+    /// OUTPOST_COMMAND_HIGHEST_LEVEL, D314).
     std::int32_t fewerSites = 0;
     std::int32_t commandHighestLevel = CommonLogic::HighestLevel(CommonLogic::ModuleKind::Command);
 
