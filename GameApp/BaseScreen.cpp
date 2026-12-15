@@ -497,8 +497,28 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   // attention, and folded it gives the world its room.
   m_rail.Prepare(_base);
   m_rail.SetClock(m_pulseSeconds);
+  // A site's sheet and a decision's answer sheet share one place, and a site tapped closes the others.
+  if (m_sheet.Site().has_value())
+  {
+    m_answer.Close();
+    m_offer.Close();
+    m_request.Close();
+    m_plan.Close();
+    m_supply.Close();
+    m_send.Close();
+  }
+  const bool sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
+                         m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen();
+  // On a tablet an open sheet takes the Operations rail's place, its open column, and the rail comes back when the
+  // sheet closes (D311): the station keeps the middle of the screen at its size with no sheet.
+  const bool sheetOverRail = landscape && sheetOpen && _ui.Class() == NeuronClient::SizeClass::TwoPanes;
   Rect railArea;
-  if (landscape)
+  if (sheetOverRail)
+  {
+    railArea = {_area.right - EventRail::ColumnWidth(_ui, _area.Width()), topBar.bottom, _area.right, _area.bottom};
+    main.right = railArea.left;
+  }
+  else if (landscape)
   {
     railArea = {_area.right - m_rail.Width(_ui, _area.Width()), topBar.bottom, _area.right, _area.bottom};
     main.right = railArea.left;
@@ -552,22 +572,16 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   m_layout.ships = shipsArea;
 
-  // The sheet: beside the body in landscape, over the lower screen in portrait. A site's sheet and a
-  // decision's answer sheet share the place, and a site tapped closes the answer sheet.
-  if (m_sheet.Site().has_value())
-  {
-    m_answer.Close();
-    m_offer.Close();
-    m_request.Close();
-    m_plan.Close();
-    m_supply.Close();
-    m_send.Close();
-  }
+  // The sheet: in the rail's place on a tablet (D311), beside the body in landscape on a desktop, over the lower screen
+  // in portrait.
   std::optional<Rect> sheetArea;
-  if (m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_request.Request().has_value() ||
-      m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen())
+  if (sheetOpen)
   {
-    if (landscape)
+    if (sheetOverRail)
+    {
+      sheetArea = railArea;
+    }
+    else if (landscape)
     {
       const float width = std::min(_ui.Pixels(SHEET_WIDTH_MILLIMETERS), main.Width() * SHEET_SHARE_OF_MAIN);
       sheetArea = Rect{main.right - spacing - width, main.top + spacing, main.right - spacing, main.bottom - spacing};
@@ -713,7 +727,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       ShowShips(_ui, *shipsArea, _base);
     }
   }
-  if (const std::optional<RailJump> jump = m_rail.Show(_ui, railArea, _base, landscape ? RailForm::Column : RailForm::Strip);
+  if (const std::optional<RailJump> jump =
+        sheetOverRail ? std::nullopt : m_rail.Show(_ui, railArea, _base, landscape ? RailForm::Column : RailForm::Strip);
       jump.has_value())
   {
     // On a planet screen of the system screen, a jump may land elsewhere: the system screen routes it.
