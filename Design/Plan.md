@@ -88,7 +88,7 @@ None of these changes the save. C-14 to C-21 are the base as a station in 3D, wh
 | C-18 | The four hulls at the Dock; a tap sends; leaving and arriving | D296 | screens | C-16 | open |
 | C-19 | The arrival and the switch, and the first hint after it. The run's first save stays byte for byte today's | D298 | screens | C-16 | open |
 | C-20 | The handoff from the map to the station, and the other bases | D296; ADR-050 | screens | C-16 | open |
-| C-21 | The Shield as a magnetic field's glow: a pass of added light in the mesh pipeline, a rounded capsule in place of the lattice, a slow drift along the field's lines, brighter where struck; its cost measured on x64 and on the tablet | D305; `3DPlan.md` section 3 | the renderer, the baked table | C-14 | open |
+| C-21 | The Shield as a magnetic field's glow: a pass of added light in the mesh pipeline, a rounded capsule in place of the lattice, a slow drift along the field's lines, brighter where struck, redrawn at about 15 frames a second while it is seen; its cost measured on x64 and on the tablet | D305, D306; `3DPlan.md` section 3 | the renderer, the baked table | C-14 | open |
 | C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.

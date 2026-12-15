@@ -112,6 +112,8 @@ A later launch opens on the lit station. A new base elsewhere comes up the same 
 
 **Frames at rest.** Today the screen does not redraw to animate. The station keeps that: it draws when something changes or is dragged, and stops a few frames after it settles (ADR-072).
 
+**Decided (D306). The Shield's drift is the one exception.** While a built Shield is on screen, the view redraws at a low rate, about 15 frames a second, enough for its slow drift; it stops when the Shield is off screen or not built, and a drag, a glide or a siege draws at the display's rate as before. Its cost in battery on the tablet is measured with C-21. **Set aside:** a drift only while the screen already redraws, which leaves the Shield still on a quiet screen; and the display's full rate, which costs the most.
+
 ## 7. What it replaces, and what it keeps
 
 **Kept:** the top bar, the stats, the queue and Ships panels, the Operations panel, every sheet, the hints, the rules, the save, the wire, and the system map.
