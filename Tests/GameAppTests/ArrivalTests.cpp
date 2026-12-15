@@ -339,7 +339,7 @@ public:
     Assert::IsFalse(bench.Shows(PREMISE), L"The premise has gone as the camera drew back");
     const std::optional<NeuronClient::Rect> control = bench.screen.Layout().bringUp;
     Assert::IsTrue(control.has_value());
-    const GameApp::ArrivalResult pressed = bench.TapAt(control->Center());
+    const GameApp::ArrivalResult pressed = bench.TapAt(control.value_or(NeuronClient::Rect{}).Center());
     Assert::IsTrue(pressed.begun, L"The run begins at this moment (D298)");
     Assert::IsTrue(bench.screen.Phase(bench.now) == ArrivalPhase::Rising);
     results = bench.RunTo(bench.now + GameApp::ARRIVAL_RISE_MILLISECONDS + GameApp::ARRIVAL_HANDOFF_MILLISECONDS);
@@ -364,13 +364,45 @@ public:
     Assert::IsTrue(bench.Frame({enter}).begun);
   }
 
+  TEST_METHOD(EveryFrameOfTheArrivalDrawsText)
+  {
+    // The application's smoke test fails a frame with no glyphs, and presses Escape, Enter and Escape from an empty run
+    // folder: every frame the arrival draws, the frames those keys land on among them, carries text.
+    ArrivalBench bench;
+    const auto key = [&](NeuronClient::Key _key)
+    {
+      NeuronClient::InputEvent down;
+      down.kind = NeuronClient::InputKind::KeyDown;
+      down.key = _key;
+      bench.now += FRAME_MILLISECONDS;
+      static_cast<void>(bench.Frame({down}));
+      Assert::IsFalse(bench.Draw().Texts().empty());
+    };
+    for (std::int64_t at = START; at < START + 2'000; at += FRAME_MILLISECONDS)
+    {
+      bench.now = at;
+      static_cast<void>(bench.Frame());
+      Assert::IsFalse(bench.Draw().Texts().empty(), L"The black carries Skip");
+    }
+    key(NeuronClient::Key::Escape);
+    key(NeuronClient::Key::Enter);
+    for (int frame = 0; frame < 20; ++frame)
+    {
+      bench.now += FRAME_MILLISECONDS;
+      static_cast<void>(bench.Frame());
+      Assert::IsFalse(bench.Draw().Texts().empty(), L"The climb carries Skip");
+    }
+    key(NeuronClient::Key::Escape);
+    Assert::IsFalse(bench.screen.Covers(bench.now), L"The base screen draws the next frame");
+  }
+
   TEST_METHOD(TheSkipButtonSkipsTheApproach)
   {
     ArrivalBench bench(SYSTEM_PHONE);
     static_cast<void>(bench.RunTo(START + 4'000));
     const std::optional<NeuronClient::Rect> skip = bench.screen.Layout().skip;
     Assert::IsTrue(skip.has_value());
-    static_cast<void>(bench.TapAt(skip->Center()));
+    static_cast<void>(bench.TapAt(skip.value_or(NeuronClient::Rect{}).Center()));
     Assert::IsTrue(bench.screen.Phase(bench.now) == ArrivalPhase::Docked);
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"Bring the station up"));

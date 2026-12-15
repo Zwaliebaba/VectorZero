@@ -539,6 +539,10 @@ double Client::ShowBase()
 
 std::optional<std::int64_t> Client::ShowArrival()
 {
+  if (!m_arrival.has_value())
+  {
+    return std::nullopt;
+  }
   SeatFeed seat = m_runHost.seat();
   seat.system = &SystemOf(seat);
   const ArrivalResult result = m_arrival->Show(m_ui, m_ui.Bounds(), ArrivalBase(seat), WallClock::MonotonicNow());

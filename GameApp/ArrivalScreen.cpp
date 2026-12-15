@@ -134,10 +134,12 @@ void ArrivalScreen::ReadInput(const NeuronClient::Ui& _ui, const Rect& _area, st
 ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::int64_t _nowMilliseconds)
 {
   ArrivalResult result;
+  // The frame shows the phase it began in: a frame whose Escape skips the climb still draws the "Skip" it answered, and
+  // the base screen takes over on the next.
+  const ArrivalPhase phase = m_arrival.Phase(_nowMilliseconds);
   ReadInput(_ui, _area, _nowMilliseconds, result);
   const NeuronClient::Theme& theme = _ui.Colors();
   const std::int64_t now = _nowMilliseconds;
-  const ArrivalPhase phase = m_arrival.Phase(now);
   m_layout = {};
 
   const StationPlan plan = PlanStation(_base);
@@ -258,7 +260,8 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     for (std::size_t work = 0; work < plan.works.size(); ++work)
     {
       const float side = work % 2 == 0 ? -1.0f : 1.0f;
-      const float x = axis->x + side * _area.Width() * WORK_SHARE * (1.0f + static_cast<float>(work / 2));
+      const std::size_t pair = work / 2; // the third work and on stand farther out, a pair at a time
+      const float x = axis->x + side * _area.Width() * WORK_SHARE * (1.0f + static_cast<float>(pair));
       const float y = camera.HorizonAt(x, STATION_BODY_RADIUS_METERS, below).value_or(*horizonTop) + WORK_BELOW_PIXELS;
       _ui.Draw().FillGlow({x, y}, WORK_GLOW_PIXELS, WORK_LAMP.WithAlpha(0.45f * works));
       _ui.Draw().FillCircle({x, y}, WORK_LAMP_PIXELS, WORK_LAMP.WithAlpha(works));
@@ -335,7 +338,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
 
   // At the lock, the one control (D298).
-  if (m_arrival.Phase(now) == ArrivalPhase::Docked)
+  if (phase == ArrivalPhase::Docked)
   {
     TextStyle style = _ui.Body();
     style.singleLine = true;
