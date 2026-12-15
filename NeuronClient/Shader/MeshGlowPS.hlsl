@@ -54,6 +54,10 @@ static const float DRIFT_FASTEST_SHARE = 2.0;
 static const float FILAMENT_LIFE_SECONDS = 20.0;
 // How bright the poles are against the waist.
 static const float POLE_SHARE = 0.35;
+// The even haze between the filaments, and how much a filament adds over it (D310): a filament is a cell's value to
+// the fourth power, so they stand out of the haze, and the two together keep the shell's mean, 0.9, as before.
+static const float HAZE = 0.25;
+static const float FILAMENT_GAIN = 4.64;
 
 // A strike: its peak against the shell at rest, how wide it starts, how fast it runs along the line and across it.
 static const float STRIKE_SECONDS = 1.0;
@@ -92,7 +96,7 @@ float Filament(float _turnShare, float _along, float _cells, uint _seed)
   const float below = lerp(Hash(uint3(left, low, _seed)), Hash(uint3(right, low, _seed)), f);
   const float above = lerp(Hash(uint3(left, low + 1u, _seed)), Hash(uint3(right, low + 1u, _seed)), f);
   const float n = lerp(below, above, g);
-  return n * n * n;
+  return n * n * n * n;
 }
 
 /// The path through one wall, against the wall's thickness, for a line of sight at _cosine to its normal.
@@ -134,7 +138,7 @@ float4 main(GlowVertex _vertex) : SV_Target
     const float fine = Filament(turnShare, along * 2.0, FINE_FILAMENTS, seed + 7919u);
     filaments += weight * (0.7 * coarse + 0.3 * fine);
   }
-  float emission = g_glowColor.w * (POLE_SHARE + (1.0 - POLE_SHARE) * cosLatitude * cosLatitude) * (0.5 + 2.0 * filaments);
+  float emission = g_glowColor.w * (POLE_SHARE + (1.0 - POLE_SHARE) * cosLatitude * cosLatitude) * (HAZE + FILAMENT_GAIN * filaments);
 
   const float since = g_glowStrike.w;
   if (since >= 0.0 && since < STRIKE_SECONDS)
