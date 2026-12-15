@@ -37,19 +37,11 @@ static const float NIGHT_FILL = 0.10; // the night side's fill, as a share of fu
 // The planets pipeline draws through the back buffer's sRGB view and gives it light (C-25, ADR-072): the palettes are
 // authored as the screen shows them, so they are decoded where they enter the lighting, and the view encodes the light.
 // A face lit full keeps its colour; the ground seen from close is lit in light by its own normal, as an eye sees it. The
-// far disc's shading is tuned by eye in display values, its floor, its soft terminator, its night fill and its limb's
-// air, so its whole light is decoded as one factor, and the map's bodies keep the look that was approved.
+// far disc's shading is approved art tuned by eye in display values, its floor, its soft terminator, its night fill and
+// its limb's air, so it is worked out as before and decoded whole, and the map's bodies keep the look that was approved.
 float3 LinearFromDisplay(float3 _display)
 {
   const float3 display = saturate(_display);
-  return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
-}
-
-// A factor of light authored as a display value, which may pass 1, as the far disc's daylight does: the transfer's curve
-// carried on past 1 rather than cut there.
-float3 LinearFactor(float3 _display)
-{
-  const float3 display = max(_display, 0.0);
   return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
 }
 
@@ -278,7 +270,7 @@ float4 main(ShapeVertex _vertex) : SV_Target
   // The surface is laid on the body's frame; the light, the rim and the limb stay the view's.
   const float3 body = normal.x * g_right.xyz + normal.y * g_up.xyz + normal.z * g_toward.xyz;
   const float3 ground = Surface(body, normal.z, palette, seedOffset, haze, hazeColor, air, rimStrength);
-  const float3 surface = LinearFromDisplay(lerp(ground, hazeColor, haze));
+  const float3 surface = lerp(ground, hazeColor, haze);
 
   // A soft terminator, a little light wrapped round it, and a rim of the air, if any, brighter on the day side.
   // The night side keeps a faint cool fill, the light of its sky and its neighbours (ADR-047), so the limb
@@ -286,9 +278,10 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float facing = dot(normal, light);
   const float daylight = smoothstep(-0.18, 0.45, facing);
   const float3 night = float3(0.62, 0.70, 0.85) * (NIGHT_FILL * (1.0 - daylight));
-  const float3 lit = surface * LinearFactor(0.035 + daylight * 1.02 + night);
+  const float3 lit = surface * (0.035 + daylight * 1.02 + night);
   const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
-  const float3 shaded = saturate(lit + LinearFromDisplay(air * rim * rimStrength));
+  // The far disc's display value as it was approved, decoded whole to the light it stands for.
+  const float3 shaded = LinearFromDisplay(lit + air * rim * rimStrength);
   const float4 tint = LinearTint(_vertex.color);
   return float4(tint.rgb * shaded, tint.a) * coverage;
 }

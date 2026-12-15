@@ -56,12 +56,6 @@ def Encode(_linear):
   return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
 
 
-def LinearFactor(_display):
-  # PlanetPS.hlsl's LinearFactor: the transfer carried on past 1 for a factor of light that passes it.
-  display = np.maximum(np.asarray(_display, dtype=float), 0)
-  return np.where(display <= 0.04045, display / 12.92, ((display + 0.055) / 1.055) ** 2.4)
-
-
 def CompositeLinear(_image, _left, _top, _rgb, _alpha):
   # A 3D pass's straight colour _rgb, in light, over _image at (_left, _top) by its coverage _alpha, blended in light as
   # the sRGB view blends, and written back encoded (C-25).
@@ -267,11 +261,11 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
   surface, air, rimStrength = SurfacePattern(n, z, _packed)
   facing = np.sum(view * light, axis=-1)
   daylight = Smooth(-0.18, 0.45, facing)
-  # In light (C-25): the palette decoded, and the shading's whole factor, tuned by eye, decoded as one, as PlanetPS.hlsl.
   night = np.array([0.62, 0.70, 0.85]) * (0.10 * (1 - daylight))[..., None]  # NIGHT_FILL (ADR-047)
-  lit = Decode(surface) * LinearFactor(0.035 + daylight[..., None] * 1.02 + night)
+  lit = surface * (0.035 + daylight[..., None] * 1.02 + night)
   rim = (1 - z) ** 2.6 * (0.15 + 0.85 * Smooth(-0.3, 0.6, facing))
-  rgb = np.clip(lit + Decode(np.array(air) * rim[..., None] * rimStrength), 0, 1) * Decode(np.array(Color(_rgba)[:3]) / 255)
+  # The far disc's display value as it was approved, decoded whole to light, as PlanetPS.hlsl (C-25).
+  rgb = Decode(lit + np.array(air) * rim[..., None] * rimStrength) * Decode(np.array(Color(_rgba)[:3]) / 255)
   coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1) * _rgba[3]
   return rgb, coverage
 
