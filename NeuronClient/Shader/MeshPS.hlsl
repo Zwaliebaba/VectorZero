@@ -46,9 +46,9 @@ float4 main(MeshVertex _vertex) : SV_Target
   // The ground's fill on a face whose normal makes cosine c with straight down, as a share of a face looking down's:
   // 1 - b - k + b c + k c^2, a fit to the integral over the cone the ground fills (ADR-072).
   const float down = dot(normal, g_fillToward.xyz);
-  const float linear = g_fillToward.w;
-  const float square = g_fillColor.w;
-  const float fill = saturate(1.0 - linear - square + linear * down + square * down * down);
+  const float fillLinear = g_fillToward.w;
+  const float fillSquare = g_fillColor.w;
+  const float fill = saturate(1.0 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down);
   const float3 light = g_ambient.rgb + g_starColor.rgb * saturate(dot(normal, g_starToward.xyz)) + g_fillColor.rgb * fill;
   float3 color = base * (light + lamp * (LAMP_SPILL_SHARE * g_lamp));
   if (material == MATERIAL_LAMP)
