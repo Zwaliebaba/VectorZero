@@ -260,10 +260,11 @@ private:
   void QueueConstruction(NeuronClient::Ui& _ui, const BaseSnapshot& _base);
   void ShowPool(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowSummary(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, bool _oneLine);
-  /// The base as its station (D296, D303): the body's limb across the foot of _area, the station over it, and each
-  /// site's callout beside it. _clearRight is where the panels at the left end in landscape; the station and its
-  /// callouts stand to the right of it where there is room.
-  void ShowStation(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, float _clearRight, const BaseSnapshot& _base);
+  /// The base as its station (D296, D303): the system map's sky over _sky, laid on the station's camera (D307), the body's
+  /// limb across the foot of _area, the station over it, and each site's callout beside it. _clearRight is where the
+  /// panels at the left end in landscape; the station and its callouts stand to the right of it where there is room.
+  void ShowStation(NeuronClient::Ui& _ui, const NeuronClient::Rect& _sky, const NeuronClient::Rect& _area, float _clearRight,
+                   const BaseSnapshot& _base);
   /// The Shield round the station, once built (C-21): its parts added to _instances, turned as the station is, and its
   /// glow to _scene. Notes whether it is in the view and struck, for the pace of D306.
   void ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
@@ -318,6 +319,7 @@ private:
   const NeuronClient::ModelTable* m_station = nullptr; // the station's parts, while the mesh pipeline stands (ADR-072)
   std::optional<std::int64_t> m_clockMilliseconds;     // the monotonic clock, for the station's ease
   StationTurn m_turn;                                  // the station's turn under a drag
+  StationSky m_sky;                                    // the sky the station was last drawn on (D307)
   bool m_stationDrag = false;                          // the drag under way started on the station
   struct ShieldStrikeAt
   {

@@ -161,12 +161,15 @@ struct MeshPass
 /// The view's frame, for the pixel shaders that lay a surface or a sky on a direction (ADR-045): the
 /// view's right, up and toward-the-viewer, each in the frame the surfaces are laid on, whose y is a
 /// body's pole. The identity, the default, lays them on the view itself, as every screen but the 3D
-/// system view does.
+/// system view does. The backdrop also reads where the view's axis meets the screen, in pixels right of
+/// and below the viewport's middle: zero for a camera centred on the viewport, as the system view's is,
+/// and the station camera's own place on the screen behind a station (D307).
 struct ViewBasis
 {
   std::array<float, 3> right = {1.0f, 0.0f, 0.0f};
   std::array<float, 3> up = {0.0f, 1.0f, 0.0f};
   std::array<float, 3> toward = {0.0f, 0.0f, 1.0f};
+  std::array<float, 2> axisOffsetPixels = {0.0f, 0.0f};
 
   [[nodiscard]] friend bool operator==(const ViewBasis&, const ViewBasis&) noexcept = default;
 };

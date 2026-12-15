@@ -480,6 +480,11 @@ public:
           {
             out << ",\"v\":[" << basis.right[0] << "," << basis.right[1] << "," << basis.right[2] << "," << basis.up[0] << ","
                 << basis.up[1] << "," << basis.up[2] << "," << basis.toward[0] << "," << basis.toward[1] << "," << basis.toward[2] << "]";
+            // The backdrop's axis, where it is not the viewport's middle (D307).
+            if (basis.axisOffsetPixels != std::array<float, 2>{})
+            {
+              out << ",\"a\":[" << basis.axisOffsetPixels[0] << "," << basis.axisOffsetPixels[1] << "]";
+            }
           }
           out << "}";
         }
@@ -524,7 +529,7 @@ struct BaseScene
   GameApp::BaseFixture fixture;
   GameApp::BaseScreen screen;
   std::optional<std::int32_t> walls;          // the Shield's level, set over the fixture's (C-21)
-  std::int64_t clockMilliseconds = 1'000'000; // the screen's monotonic clock, which wait:N moves: the Shield's drift
+  std::int64_t clockMilliseconds = 1'000'000; // the screen's monotonic clock, which wait:N moves: the Shield's drift and a drag's hold
 
   Screen MakeScreen()
   {
@@ -532,10 +537,10 @@ struct BaseScene
     made.show = [this](NeuronClient::Ui& _ui)
     {
       screen.SetStation(StationTable());
+      screen.SetClock(clockMilliseconds);
       GameApp::BaseSnapshot snapshot = fixture.Snapshot();
       if (walls.has_value())
       {
-        screen.SetClock(clockMilliseconds);
         snapshot.walls = *walls;
       }
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, fixture.Orders()));

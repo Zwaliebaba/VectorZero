@@ -1,7 +1,8 @@
 // The backdrop pipeline's pixel shader (D200, ADR-045): the 3D system view's sky, a nebula and a
 // starfield, from noise alone with no image (R14). Both are laid on the direction a pixel looks in, from
 // the view basis and the camera's focal length, so the sky turns with the camera's turn and tilt and
-// stays put under a pan or a zoom: it reads as far away. One shape instance covers the rectangle:
+// stays put under a pan or a zoom: it reads as far away. Behind a station the same sky is laid on the
+// station camera's basis, about its own axis on the screen (D307). One shape instance covers the rectangle:
 //   ends = the rectangle, radius = the focal length in pixels, thickness = a star cell's side in pixels,
 //   color = a tint, alpha 1 for an opaque sky.
 // The stars are laid in cells of a fixed size on the screen, so a millimetre of every device holds as many
@@ -86,8 +87,9 @@ float4 main(ShapeVertex _vertex) : SV_Target
 {
   const float focal = max(_vertex.parameters.x, 1.0);
   const float2 pixel = _vertex.position.xy;
-  const float across = (pixel.x - g_viewportPixels.x * 0.5) / focal;
-  const float upward = (g_viewportPixels.y * 0.5 - pixel.y) / focal;
+  // The view's axis meets the screen at the viewport's middle, moved by the padding of right and up (D307).
+  const float across = (pixel.x - g_viewportPixels.x * 0.5 - g_right.w) / focal;
+  const float upward = (g_viewportPixels.y * 0.5 + g_up.w - pixel.y) / focal;
   const float3 look = normalize(-g_toward.xyz + g_right.xyz * across + g_up.xyz * upward);
 
   // The nebula: clouds of warped noise, violet and teal, over a dark sky, mottled by dust.

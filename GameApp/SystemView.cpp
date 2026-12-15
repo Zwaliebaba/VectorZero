@@ -80,9 +80,6 @@ constexpr float RING_LEAST_CHORD_PIXELS = 4.0f;
 constexpr float POINT_ALPHA = 0.90f;
 constexpr float POINT_RING_ALPHA = 0.45f;
 constexpr float POINT_RING_SHARE = 2.6f;
-/// A star cell of the backdrop, on a side: the same count of stars per millimetre on every device (D223, ADR-052),
-/// 2.5 mm, small and sparsely filled so the stars fall nearly at random, as the approved mockup's (D226).
-constexpr double BACKDROP_STAR_CELL_MILLIMETERS = 2.5;
 /// The star's light, warm, rising from the edge it lies beyond when it is off the view; faint enough
 /// that a body standing in it is never darker than its sky (AC-9, ADR-052).
 constexpr Color EDGE_LIGHT_COLOR = {1.0f, 0.72f, 0.38f, 0.20f};
@@ -1978,8 +1975,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   // ── The view, back to front: the sky, the rings, the bodies far to near, the plane's marks ─────
   draw.FillRect(map, theme.background);
   draw.SetViewBasis(SkyBasis(camera));
-  draw.FillBackdrop(map, static_cast<float>(camera.FocalPixels()),
-                    static_cast<float>(BACKDROP_STAR_CELL_MILLIMETERS * m_pixelsPerMillimeter), Color{1.0f, 1.0f, 1.0f, 1.0f});
+  draw.FillBackdrop(map, static_cast<float>(camera.FocalPixels()), static_cast<float>(SKY_STAR_CELL_MILLIMETERS * m_pixelsPerMillimeter),
+                    Color{1.0f, 1.0f, 1.0f, 1.0f});
   draw.SetViewBasis({});
   if (m_scene.starEdge.has_value() && m_scene.starEdge->glow > 0.0f)
   {

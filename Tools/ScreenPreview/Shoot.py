@@ -70,6 +70,7 @@ SHOTS = {
   't-base-run-walls': ('base-run', 'tablet', ['site:walls', 'tap:Add to build queue', 'advance:2']),
   'p-base-cancel': ('base-week1', 'phone', ['tap:Habitat 1']),
   'd-base-start': ('base-start', 'desktop', []),
+  't-base-turned': ('base-start', 'tablet', ['pan:600,0']),  # the station turned by a drag, its sky unmoved (D307)
   'd-base-week1': ('base-week1', 'desktop', []),
   # The system screen (SA.8, ADR-037, ADR-040): the inner system on the 3D view (D200), with far places
   # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and

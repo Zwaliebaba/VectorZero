@@ -3622,6 +3622,51 @@ public:
     Assert::AreEqual(0.0, harness.Screen().StationTurnRadians());
   }
 
+  /// The sky drawn behind the station in the last frame: each backdrop's rectangle, its tint and the basis it is laid on.
+  static std::vector<std::pair<NeuronClient::ShapeInstance, NeuronClient::ViewBasis>> Skies(BaseHarness& _harness)
+  {
+    std::vector<std::pair<NeuronClient::ShapeInstance, NeuronClient::ViewBasis>> skies;
+    for (const NeuronClient::Batch& batch : _harness.Draw().Batches())
+    {
+      for (std::size_t index = 0; batch.kind == NeuronClient::BatchKind::Backdrop && index < batch.count; ++index)
+      {
+        skies.emplace_back(_harness.Draw().Shapes()[batch.first + index], _harness.Draw().BasisAt(batch.basis));
+      }
+    }
+    return skies;
+  }
+
+  TEST_METHOD(TheSkyBehindTheStationIsTheMapsAndADragLeavesItsStarsWhereTheyAre)
+  {
+    // D307: at every size the system map's sky fills the screen behind the station, on the station camera's basis and
+    // about its axis, no brighter than the map's and dimmed by the lit limb and station (D193). A drag turns the station
+    // and not the camera (D193), so the sky is drawn the same: every star where it was, as Hollin, the limb and the light.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      static_cast<void>(harness.Frame());
+      const auto rested = Skies(harness);
+      Assert::IsFalse(rested.empty(), L"The sky is drawn");
+      const NeuronClient::ShapeInstance& sky = rested.front().first;
+      Assert::IsTrue(sky.x0 == 0.0f && sky.y0 == 0.0f && sky.x1 == viewport.width && sky.y1 == viewport.height, L"Over the screen");
+      Assert::IsTrue(sky.color[0] > 0.1f && sky.color[0] < 1.0f && sky.color[3] == 1.0f, L"Opaque, and dimmed by what is lit");
+      Assert::IsTrue(rested.front().second.axisOffsetPixels != std::array<float, 2>{}, L"About the station camera's own axis");
+      static_cast<void>(Drag(harness, 300.0f));
+      Assert::IsTrue(std::abs(harness.Screen().StationTurnRadians()) > 0.1, L"The drag turns the station");
+      const auto turned = Skies(harness);
+      Assert::AreEqual(rested.size(), turned.size());
+      for (std::size_t index = 0; index < rested.size(); ++index)
+      {
+        // The same rectangle, focal length, star cell, tint, basis and axis: every star at the same pixel.
+        const NeuronClient::ShapeInstance& before = rested[index].first;
+        const NeuronClient::ShapeInstance& after = turned[index].first;
+        Assert::IsTrue(before.x0 == after.x0 && before.y0 == after.y0 && before.x1 == after.x1 && before.y1 == after.y1);
+        Assert::IsTrue(before.radius == after.radius && before.thickness == after.thickness && before.color == after.color);
+        Assert::IsTrue(rested[index].second == turned[index].second, L"The drag leaves the sky's basis and axis as they were");
+      }
+    }
+  }
+
   TEST_METHOD(WithNoStationNothingOfTheBaseIsDrawn)
   {
     // D308: the station is the one base screen, and the client does not start without its table. A screen given none

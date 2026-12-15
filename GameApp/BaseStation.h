@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BaseArt.h"
 #include "BaseModel.h"
 #include "DrawList.h"
 #include "Geometry.h"
@@ -120,6 +121,11 @@ public:
   }
   /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
   [[nodiscard]] float FocalPixels() const noexcept;
+  /// The sky behind the station (D307): the camera's basis, gone _orbitRadians round the spire from its rest, as MeshTurned
+  /// turns about Y, its focal length, and where its axis meets the screen. Its brightness is the caller's. A drag turns the
+  /// station and not the camera, so the base screen passes 0 and its stars, like Hollin, the limb and the light, stay put;
+  /// the orbit is for real camera motion, the glide to the Dock (C-18) and the arrival's free look (C-19).
+  [[nodiscard]] StationSky Sky(double _orbitRadians) const noexcept;
   /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
   [[nodiscard]] const NeuronClient::Rect& Bounds() const noexcept
   {
@@ -140,6 +146,7 @@ private:
   float m_scaleX = 1.0f;
   float m_scaleY = 1.0f;
   float m_footNdc = 0.0f;
+  NeuronClient::Point m_frameMiddle; // the middle of the frame, which is the viewport the sky is drawn on
 };
 
 /// How the station turns under a drag and comes back to rest (Design/3DPlan.md section 3): a horizontal drag turns it

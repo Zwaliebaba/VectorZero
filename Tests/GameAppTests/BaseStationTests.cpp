@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "BaseArt.h"
 #include "BaseModel.h"
 #include "BaseStation.h"
 #include "DrawList.h"
@@ -197,6 +198,95 @@ public:
       Assert::IsTrue(turn.NextFrameMilliseconds(done).has_value());
     }
     Assert::IsFalse(turn.NextFrameMilliseconds(done).has_value());
+  }
+
+  TEST_METHOD(TheSkyOfACameraGoneRoundTheSpireIsWhereAFarPointOfTheWorldIs)
+  {
+    // D307: as the camera goes round the spire, for the glide to the Dock (C-18) or the arrival's free look (C-19), a star
+    // stands where a point of the world very far along its direction is drawn from there, and it moves across the screen.
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 3}, {std::nullopt, 0}}));
+    const NeuronClient::Rect frame = {0.0f, 0.0f, 1'000.0f, 2'000.0f};
+    const GameApp::StationCamera camera(plan, {200.0f, 300.0f, 800.0f, 1'500.0f}, frame);
+    const NeuronClient::Size viewport = {frame.Width(), frame.Height()};
+    const std::array<float, 3> star = {0.30f, 0.45f, -0.84f}; // behind the station and above it, in the world's frame
+    const NeuronClient::Point rested = GameApp::SkyPixel(camera.Sky(0.0), viewport, star).value_or(NeuronClient::Point{});
+    for (const double orbit : {0.0, 0.25, -0.6})
+    {
+      const std::optional<NeuronClient::Point> drawn = GameApp::SkyPixel(camera.Sky(orbit), viewport, star);
+      Assert::IsTrue(drawn.has_value(), L"The star is in front of the camera");
+      const NeuronClient::Point seen = drawn.value_or(NeuronClient::Point{});
+      // The camera gone round by orbit sees the world as the resting camera sees it turned back by orbit; 10^8 m out, the
+      // camera's place round the station is lost in the distance.
+      const float cosine = static_cast<float>(std::cos(orbit));
+      const float sine = static_cast<float>(std::sin(orbit));
+      constexpr float FAR_METERS = 1.0e8f;
+      const NeuronClient::Point distant = camera.ScreenAt(
+        {(cosine * star[0] - sine * star[2]) * FAR_METERS, star[1] * FAR_METERS, (cosine * star[2] + sine * star[0]) * FAR_METERS});
+      Assert::AreEqual(distant.x, seen.x, 0.5f);
+      Assert::AreEqual(distant.y, seen.y, 0.5f);
+      if (orbit != 0.0)
+      {
+        Assert::IsTrue(std::abs(seen.x - rested.x) > 50.0f, L"Moving the camera moves the star across the screen");
+      }
+    }
+  }
+
+  TEST_METHOD(MovingOrResizingTheStationsBoxKeepsItsSky)
+  {
+    // D307: the stars are the camera's sky, not the screen's. A box moved by a scroll or a panel takes the station and its
+    // sky with it, together; a box twice as large draws both twice as large about the station's foot.
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}));
+    const NeuronClient::Rect frame = {0.0f, 0.0f, 2'000.0f, 1'400.0f};
+    const NeuronClient::Size viewport = {frame.Width(), frame.Height()};
+    const std::array<float, 3> star = {-0.20f, 0.50f, -0.84f};
+    const auto offset = [&](const NeuronClient::Rect& _box)
+    {
+      const GameApp::StationCamera camera(plan, _box, frame);
+      const NeuronClient::Point foot = camera.ScreenAt({0.0f, 0.0f, 0.0f});
+      const NeuronClient::Point seen = GameApp::SkyPixel(camera.Sky(0.0), viewport, star).value_or(NeuronClient::Point{});
+      return NeuronClient::Point{seen.x - foot.x, seen.y - foot.y};
+    };
+    const NeuronClient::Point rest = offset({300.0f, 200.0f, 900.0f, 1'000.0f});
+    const NeuronClient::Point moved = offset({420.0f, 90.0f, 1'020.0f, 890.0f});
+    Assert::AreEqual(rest.x, moved.x, 0.05f);
+    Assert::AreEqual(rest.y, moved.y, 0.05f);
+    const NeuronClient::Point larger = offset({300.0f, 200.0f, 1'500.0f, 1'800.0f});
+    Assert::AreEqual(2.0f * rest.x, larger.x, 0.1f);
+    Assert::AreEqual(2.0f * rest.y, larger.y, 0.1f);
+  }
+
+  TEST_METHOD(TheSkyDimsSmoothlyAsTheViewFillsWithLightAndNeverPassesTheMaps)
+  {
+    // D193, D307: the system map's brightness with nothing lit, a quarter with the whole view lit, falling all the way and
+    // with no step between, and never brighter than the map's whatever share it is handed.
+    Assert::AreEqual(1.0f, GameApp::SkyBrightness(0.0f), 1e-6f);
+    Assert::AreEqual(0.25f, GameApp::SkyBrightness(1.0f), 1e-6f);
+    Assert::AreEqual(1.0f, GameApp::SkyBrightness(-0.5f), 1e-6f);
+    Assert::AreEqual(0.25f, GameApp::SkyBrightness(3.0f), 1e-6f);
+    float last = GameApp::SkyBrightness(0.0f);
+    for (int step = 1; step <= 100; ++step)
+    {
+      const float now = GameApp::SkyBrightness(static_cast<float>(step) / 100.0f);
+      Assert::IsTrue(now < last && last - now < 0.031f, L"It falls, a little at each step");
+      last = now;
+    }
+  }
+
+  TEST_METHOD(TheLitShareIsTheDaySideAndCountsEachPlaceOnce)
+  {
+    const NeuronClient::Rect view = {0.0f, 0.0f, 400.0f, 300.0f};
+    Assert::AreEqual(0.0f, GameApp::LitShare(view, {}, {}), 1e-6f);
+    // A disc over the whole view, lit from the viewer, is all day; lit from the right, its right half.
+    const GameApp::LitDisc full = {{200.0f, 150.0f}, 10'000.0f, {0.0f, 0.0f, 1.0f}, 1.0f};
+    Assert::AreEqual(1.0f, GameApp::LitShare(view, std::array{full}, {}), 1e-3f);
+    const GameApp::LitDisc half = {{200.0f, 150.0f}, 10'000.0f, {1.0f, 0.0f, 0.0f}, 1.0f};
+    Assert::AreEqual(0.5f, GameApp::LitShare(view, std::array{half}, {}), 0.02f);
+    // At its weight; and the station over the lit disc is counted once.
+    const GameApp::LitDisc faint = {{200.0f, 150.0f}, 10'000.0f, {0.0f, 0.0f, 1.0f}, 0.55f};
+    Assert::AreEqual(0.55f, GameApp::LitShare(view, std::array{faint}, {}), 1e-3f);
+    const std::array<NeuronClient::Rect, 1> station = {NeuronClient::Rect{0.0f, 0.0f, 400.0f, 150.0f}};
+    Assert::AreEqual(1.0f, GameApp::LitShare(view, std::array{full}, station), 1e-3f);
+    Assert::AreEqual(0.5f + 0.5f * 0.55f, GameApp::LitShare(view, std::array{faint}, station), 0.02f);
   }
 
   TEST_METHOD(WithNoClockItComesBackAtOnce)

@@ -5,11 +5,13 @@
 #include "DesignTokens.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -243,24 +245,76 @@ void DrawPropellantSign(DrawList& _draw, Point _center, float _sizePixels, Color
   Polyline(_draw, _center, half, width, _color, {{-0.53f, 0.16f}, {0.0f, -0.9f}, {0.53f, 0.16f}});
 }
 
-void DrawStarField(DrawList& _draw, const NeuronClient::Rect& _area, float _densityPerSquarePixel, std::uint32_t _seed)
+float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs, std::span<const NeuronClient::Rect> _solids) noexcept
 {
-  // A small linear congruential generator: the same field for the same area and seed, frame after frame.
-  std::uint32_t state = _seed * 2'654'435'761u + 1u;
-  const auto next = [&state]
+  constexpr int SAMPLES = 64; // a side of the grid: 4,096 samples, a percent of the view a sample is far finer than the curve needs
+  if (_view.Width() <= 0.0f || _view.Height() <= 0.0f)
   {
-    state = state * 1'664'525u + 1'013'904'223u;
-    return static_cast<float>(state >> 8) / static_cast<float>(1u << 24);
-  };
-  const float area = std::max(0.0f, _area.Width()) * std::max(0.0f, _area.Height());
-  const auto count = static_cast<std::uint32_t>(std::min(area * _densityPerSquarePixel, 2'000.0f));
-  for (std::uint32_t i = 0; i < count; ++i)
-  {
-    const Point at = {_area.left + next() * _area.Width(), _area.top + next() * _area.Height()};
-    const float brightness = 0.25f + 0.55f * next() * next();
-    const float radius = 0.6f + 1.1f * next() * next();
-    _draw.FillCircle(at, radius, Color{0.85f, 0.9f, 1.0f, brightness});
+    return 0.0f;
   }
+  float lit = 0.0f;
+  for (int row = 0; row < SAMPLES; ++row)
+  {
+    for (int column = 0; column < SAMPLES; ++column)
+    {
+      const Point at = {_view.left + (static_cast<float>(column) + 0.5f) * _view.Width() / SAMPLES,
+                        _view.top + (static_cast<float>(row) + 0.5f) * _view.Height() / SAMPLES};
+      float brightest = 0.0f;
+      for (const NeuronClient::Rect& solid : _solids)
+      {
+        if (solid.Contains(at))
+        {
+          brightest = 1.0f;
+        }
+      }
+      for (const LitDisc& disc : _discs)
+      {
+        if (disc.radiusPixels <= 0.0f)
+        {
+          continue;
+        }
+        // The sphere's normal under the sample, as seen: right, up and toward the viewer. It is day where the light falls.
+        const float x = (at.x - disc.center.x) / disc.radiusPixels;
+        const float y = (disc.center.y - at.y) / disc.radiusPixels;
+        const float z2 = 1.0f - x * x - y * y;
+        if (z2 > 0.0f && x * disc.light[0] + y * disc.light[1] + std::sqrt(z2) * disc.light[2] > 0.0f)
+        {
+          brightest = std::max(brightest, disc.weight);
+        }
+      }
+      lit += std::clamp(brightest, 0.0f, 1.0f);
+    }
+  }
+  return lit / static_cast<float>(SAMPLES * SAMPLES);
+}
+
+float SkyBrightness(float _litShare) noexcept
+{
+  return 1.0f / (1.0f + SKY_DIMMING_GAIN * std::clamp(_litShare, 0.0f, 1.0f));
+}
+
+std::optional<Point> SkyPixel(const StationSky& _sky, NeuronClient::Size _viewport, const std::array<float, 3>& _direction) noexcept
+{
+  // BackdropPS.hlsl's place for a star seen along _direction: the camera looks along -toward, about its axis.
+  const NeuronClient::ViewBasis& basis = _sky.basis;
+  const auto dot = [&](const std::array<float, 3>& _axis)
+  { return _direction[0] * _axis[0] + _direction[1] * _axis[1] + _direction[2] * _axis[2]; };
+  const float depth = -dot(basis.toward);
+  if (depth <= 0.0f)
+  {
+    return std::nullopt;
+  }
+  return Point{_viewport.width * 0.5f + basis.axisOffsetPixels[0] + _sky.focalPixels * dot(basis.right) / depth,
+               _viewport.height * 0.5f + basis.axisOffsetPixels[1] - _sky.focalPixels * dot(basis.up) / depth};
+}
+
+void DrawStationSky(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const StationSky& _sky)
+{
+  // The tint scales the whole sky, nebula and stars alike, as an exposure does; it is never above the map's.
+  const float brightness = std::clamp(_sky.brightness, 0.0f, 1.0f);
+  _ui.Draw().SetViewBasis(_sky.basis);
+  _ui.Draw().FillBackdrop(_area, _sky.focalPixels, _ui.Pixels(SKY_STAR_CELL_MILLIMETERS), Color{brightness, brightness, brightness, 1.0f});
+  _ui.Draw().SetViewBasis({});
 }
 
 void DrawDashedOutline(DrawList& _draw, std::span<const Point> _points, float _widthPixels, Color _color, float _dashPixels)
