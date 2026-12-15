@@ -452,13 +452,14 @@ void Client::ShowDeveloperControls()
     }
     else if (m_runHost.newRun(request) && m_dev.BeginRun(request, wall, m_clock.Anchor(), m_marks))
     {
-      // A run a developer began goes on at once, without an arrival, from the anchor the developer gave it.
-      if (!m_runBegun)
-      {
-        m_runBegun = true;
-        BeginRun();
-      }
-      m_arrival.reset();
+      // A run a developer began opens on its arrival, as a new run does (D315): until the station is brought up nothing
+      // of it is stepped, timed or saved, and BeginRun then anchors it as the developer's anchor would have, at one
+      // second a second from the start. The developer page closes so that the arrival is seen.
+      m_runBegun = false;
+      m_savePolicy.reset();
+      m_arrival.emplace(WallClock::MonotonicNow());
+      m_arrival->SetStation(&m_stationTable);
+      m_devOpen = false;
       m_devStatus = L"A new run began.";
       // What the seat was told belongs to the old run; a feed that kept it would refuse the new run's
       // reports, which start again at sim time 0.

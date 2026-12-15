@@ -20,13 +20,14 @@ msbuild VectorZero.slnx /p:Configuration=Release /p:Platform=ARM64 /m /v:minimal
 
 The output is `<Platform>\Release\VectorZero.exe`. The ARM64 build cross-compiles on x64 and runs only on the ARM64 device.
 
-**An old save.** The first launch of this build cannot read the old `Run.sav`. It renames it `Run.sav.unreadable-<format>`, writes a line to `Launch.log` in the run folder, and starts a new first week (`MvpPlan.md:79`, ADR-006).
+**An old save.** A `Run.sav` this build cannot read is renamed `Run.sav.unreadable-<format>`, with a line in `Launch.log` in the run folder, and a new first week starts (`MvpPlan.md:79`, ADR-006). A save it can read is resumed, without the arrival: section 1 says how to start the week afresh.
 
 ## 1. The first week, on x64 and on the ARM64 tablet
 
 Asked for by `MvpPlan.md:12` and `:79`, and by SA.5's "done when" (`MvpPlan.md:31`).
 
-- Launch with no options. The run lives in `%LOCALAPPDATA%\VectorZero\FirstWeek`.
+- Start the week from an empty run folder, so that it opens on the arrival (D298). A folder that holds a saved run resumes it on the lit station, and the arrival never plays. Before the first launch, rename `%LOCALAPPDATA%\VectorZero\FirstWeek` if it exists (to `FirstWeek-old`, say), then launch with no options. The run lives in that folder. Or launch with `--run` and a folder that does not exist yet.
+- The arrival plays once, at that first launch, and the run begins when the station is brought up. Every later launch from the same folder resumes the run.
 - Play it as a player would, in real time, visiting when the game says the next news comes. One run per device is the plan. `--run <folder>` can put one run in a folder both devices reach.
 - Afterwards, run `python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"` (Python 3.11 or later) and send the leader its output. Also send anything that looked wrong, with the device and the day.
 
@@ -49,7 +50,7 @@ Run them on a run of their own, so the first week's folder stays clean:
 VectorZero.exe --dev --run "%LOCALAPPDATA%\VectorZero\Hardware"
 ```
 
-Start the run from the developer page's new run, and go to day 2 08:26. H6 judges the art. H9 is H1 to H3 again on the Release builds of both platforms. The lines under the table (a pinch across the Operations panel, Tab order, the scale readout and the footer's words) are checked on the same run.
+Start the run from the developer page's new run. It opens on the arrival (D315): watch it or skip it, bring the station up, then open the developer page again and go to day 2 08:26. H6 judges the art. H9 is H1 to H3 again on the Release builds of both platforms. The lines under the table (a pinch across the Operations panel, Tab order, the scale readout and the footer's words) are checked on the same run.
 
 ## 4. Stage B's parts that were built but not run
 
