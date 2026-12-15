@@ -548,6 +548,37 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
   return berths;
 }
 
+std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships)
+{
+  std::uint32_t fixed = 0;
+  for (const StationSection& section : _plan.sections)
+  {
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Dock)
+    {
+      fixed += static_cast<std::uint32_t>(std::max(section.level, 0));
+    }
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
+    {
+      fixed += COMMAND_PLACES;
+    }
+  }
+  std::vector<StationShip> places;
+  places.reserve(fixed);
+  for (std::uint32_t slot = 0; slot < fixed; ++slot)
+  {
+    places.push_back({0, CommonLogic::ShipKind::Settler, slot});
+  }
+  std::vector<ShipBerth> framed = PlaceShips(_plan, places);
+  for (const ShipBerth& ship : _ships)
+  {
+    if (ship.slot >= fixed)
+    {
+      framed.push_back(ship);
+    }
+  }
+  return framed;
+}
+
 std::optional<MeshTransform> SeatShipAt(const StationPlan& _plan)
 {
   for (const StationSection& section : _plan.sections)

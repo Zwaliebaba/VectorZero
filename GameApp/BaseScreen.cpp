@@ -1968,8 +1968,16 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // where it has gone; the body's limb, 200 km below, does not move for a few hundred metres of it.
   const std::vector<ShipBerth> berths = ReadBerths(_base, plan);
   AdvanceGlide();
-  const StationCamera rest(plan, spireBox, _ui.Bounds(), berths);
-  const StationCamera camera(plan, spireBox, _ui.Bounds(), berths, {DockShot(plan, berths, STATION_REST_RADIANS), DockShare(), region});
+  // The camera frames the Dock's places, and not the ships at them, so it does not move as one comes or goes.
+  std::vector<ShipBerth> waiting = berths;
+  waiting.reserve(berths.size() + m_shipMoves.size());
+  for (const ShipMove& move : m_shipMoves)
+  {
+    waiting.push_back(move.berth);
+  }
+  const std::vector<ShipBerth> framed = FramedBerths(plan, waiting);
+  const StationCamera rest(plan, spireBox, _ui.Bounds(), framed);
+  const StationCamera camera(plan, spireBox, _ui.Bounds(), framed, {DockShot(plan, framed, STATION_REST_RADIANS), DockShare(), region});
   const bool atRest = DockShare() <= 0.0f;
   m_layout.station = rest.Bounds();
   const float axisX = rest.ScreenAt({0.0f, 0.0f, 0.0f}).x;

@@ -573,8 +573,8 @@ public:
       return std::hypot(roof.x - belly.x, roof.y - belly.y);
     };
     // The whole of every ship stays in the room, at true scale, so a settler's 120 m out from a 55 m arm bounds the gain:
-    // about 2.7 times here.
-    Assert::IsTrue(drawn(dock) > 2.0f * drawn(rest), L"Larger at the Dock");
+    // about twice here.
+    Assert::IsTrue(drawn(dock) > 1.8f * drawn(rest), L"Larger at the Dock");
     // And every ship inside the room at the end.
     for (const GameApp::ShipBerth& berth : berths)
     {

@@ -239,24 +239,25 @@ The states of `3DPlan.md` section 3's table are seen on the station, through lig
 
 **Where a ship waits** (`PlaceShips`, `Tools/StationModels/README.md` section 4). With a Dock, a ship's tail is at its arm's berth, 55 m out and 6 m up the arm, and its nose points out along the arm. Each ship has a slot:
 - the first slots are one at each arm, the topmost arm first;
-- the next slots are in line beyond those ships, an arm at a time, `SHIP_LINE_PITCH_METERS` (130 m, the longest hull and a gap) apart.
+- the next two are Command's berths (D97): along the lock's face at the lock's height, to either side of the seat's ship, each nose out to its side;
+- the rest are in line beyond the arms' ships, an arm at a time, `SHIP_LINE_PITCH_METERS` (130 m, the longest hull and a gap) apart.
 
-A ship keeps its slot while it waits, so nobody moves when a ship leaves. Without a Dock, ships wait at Command's berths (D97), to either side of the seat's ship at the lock, nose up the spire and belly to Command. Command's berths hold ships only while there is no Dock. With a Dock, a 120 m settler standing nose up beside Command would stretch the view at the Dock over most of the station.
+A ship keeps its slot while it waits, so nobody moves when a ship leaves. Without a Dock, every ship waits at Command's berths, each pair further out from the face. Command's berths lie along the face rather than nose up the spire: a 120 m settler standing up beside Command would stretch the Dock's shot over most of the station. They come before the line beyond the arms, whose ships reach 300 m out and would shrink the station at rest.
 
 **The seat's own ship** stands at Command's lock while the seat is docked here (`BaseSnapshot::seatDocked`, from `SeatLocation`). It is not sent from the base and takes no tap.
 
 **The trader's ship** is drawn at the first free slot for one hour of the game's time after it docks (`TRADER_AT_DOCK`), as the seat heard it (`BaseSnapshot::traderDocked`, from `ReadTrader`). The rules trade at the moment it docks and send it home, so the hour is a stated choice of the screen. It calls at the home base alone, and it is never the base's to send.
 
 **The Ships panel opens the Dock.** A tap on the panel's heading opens it, and the camera glides to the Dock; another tap closes it, and the camera glides back. The camera is also at the Dock while the send sheet is open on a ship. The glide is a real camera move (`StationCamera` with a `StationGlide`):
-- **The camera goes in and round.** It moves in toward the Dock's shot, its distance closing by the same factor each moment, and round the spire by `DOCK_ORBIT_RADIANS` (−0.8 rad, against the station's turn at rest). It keeps its focal length.
+- **The camera goes in and round.** It moves in toward the Dock's shot, its distance closing by the same factor each moment, and round the spire by `DOCK_ORBIT_RADIANS` (−0.4 rad, against the station's turn at rest, so the arms stand about 45 degrees from the screen's plane). It keeps its focal length.
 - **What stays fixed.** The stars stay put in the world, the camera's sky being the resting camera's `Sky(orbit)` (C-22). The light stays fixed in the world, so the station and the body are lit as before from where the camera has gone. Hollin moves with the sky. The limb, 200 km below, does not move for a few hundred metres of the camera.
 - **How it moves.** The glide takes 1.2 s (`DOCK_GLIDE_MILLISECONDS`), eased in and out, at the display's pace, and then the view rests (D306).
 - **The callouts give way.** The hairlines fade with the glide, and past half of it the marks give way to the ships.
 - **What the Dock is seen as.** The arms are seen three quarters on, so each hull shows its nose and a flank. The shot keeps the whole of every ship and the section they wait at in the station's area (`DockShot`).
 
-**At rest the ships are framed with the station.** The resting camera keeps each waiting ship in the station's box, as the drum its hull sweeps round the axis, so a ship never reaches over the callouts or the panels. A ship in line beyond an arm therefore makes the station smaller at rest.
+**The camera frames the Dock's places, not the ships at them** (`FramedBerths`). The places are every arm's first place and Command's two, each sized for the longest hull, plus any occupied place beyond them, as the drum each sweeps round the axis. The camera at rest and the Dock's shot keep them all in view. A ship never reaches over the callouts or the panels, and the frame does not move as ships come and go. The cost is that a station with a Dock stands a little smaller at rest, empty or not, and smaller still while a ship waits in line beyond an arm.
 
-**How large the ships get is bounded by true scale.** At the Dock a ship is drawn about 2.7 times as large as at rest, on a station about 400 m tall framed as on the tablet (`TheGlideToTheDockIsACameraMoveThatFramesItsShipsLarge`). A settler's 120 m out from a 55 m arm sets the width the shot must keep, so the gain is that and no more while the whole ship stays in view. It is less on a short station, which is already large at rest, and on a phone, whose width binds. On a phone, ships in line beyond the arms can be smaller than a fingertip there, and their touches overlap. The rule where touches overlap is that the smaller touch is laid last, so it takes the tap. The Ships panel's rows send them all the same. A larger gain would need the shot to crop the long hulls at the edge of the view, which is not built.
+**How large the ships get is bounded by true scale.** At the Dock a ship is drawn about twice as large as at rest, on a station about 400 m tall framed as on the tablet (`TheGlideToTheDockIsACameraMoveThatFramesItsShipsLarge`). A settler's 120 m out from a 55 m arm sets the width the shot must keep, so the gain is that and no more while the whole ship stays in view. A steeper orbit, at −0.8 rad, gave 2.7 times, but it turned a ship at the first arm nearly nose away from the camera, and its silhouette was lost. It is less on a short station, which is already large at rest, and on a phone, whose width binds. On a phone, ships in line beyond the arms can be smaller than a fingertip there, and their touches overlap. The rule where touches overlap is that the smaller touch is laid last, so it takes the tap. The Ships panel's rows send them all the same. A larger gain would need the shot to crop the long hulls at the edge of the view, which is not built.
 
 **A tap on a ship** opens its send sheet, as its row in the Ships panel does. Each ship of the base's takes a touch round what it covers on the screen, a full target at the least (`BaseLayout::dockShips`). At rest a site's mark beside the station takes a tap over a ship, which is a few pixels there; at the Dock the marks have given way. The send sheet itself is unchanged.
 
@@ -278,7 +279,7 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 `BaseStationScreenTests`:
 - each ship's hull, the seat's at the lock, the trader's for its hour, and a tap at the Dock opens the ship's own send sheet at every size;
 - the Ships panel's heading glides the camera there and back at the display's pace, and the camera stays at the Dock while a ship's send sheet is open;
-- a ship sent backs off and leaves while the others keep their berths, one arriving comes in, and a screen that was away replays nothing.
+- a ship sent backs off and leaves while the others keep their berths and the frame stays put, one arriving comes in, and a screen that was away replays nothing.
 
 **Previews.** All of them have the Ships panel open:
 - `base-dock`: a survey ship, a guard ship and a settler at a Dock of 2, with the trader calling;

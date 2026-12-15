@@ -145,6 +145,10 @@ struct HullSize
 inline constexpr float SHIP_LINE_PITCH_METERS = 130.0f;
 [[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships);
 
+/// What the station's camera frames of its ships (C-18): every arm's first place and Command's two, each as the
+/// longest hull, so that the frame does not move as ships come and go; and any of _ships waiting beyond them, in line.
+[[nodiscard]] std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships);
+
 /// Where the seat's own ship stands while the seat is docked here (README section 4): at Command's lock, nose up the
 /// spire and belly to the lock. Nothing without Command.
 [[nodiscard]] std::optional<NeuronClient::MeshTransform> SeatShipAt(const StationPlan& _plan);
@@ -174,8 +178,8 @@ struct StationShot
 /// a camera does: it goes in toward the shot and round the spire by DOCK_ORBIT_RADIANS times the share, and keeps its
 /// focal length, so the stars and every other direction turn with the orbit alone. At the Dock the arms are seen three
 /// quarters on, so each hull shows its nose and a flank, and a ship's true length takes less of the width: the camera
-/// goes round against the station's turn at rest, which the arms then point further from the screen's plane by.
-inline constexpr double DOCK_ORBIT_RADIANS = -0.8;
+/// goes round against the station's turn at rest, so the arms stand about 45 degrees from the screen's plane.
+inline constexpr double DOCK_ORBIT_RADIANS = -0.4;
 
 /// The Dock's shot, round _berths and the section they wait at, the Dock or Command without one, on the station turned
 /// _turnRadians, seen from the camera gone DOCK_ORBIT_RADIANS round.

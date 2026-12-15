@@ -3933,6 +3933,13 @@ public:
     const NeuronClient::MeshTransform berth = worldOf(NeuronClient::StationPart::SurveyShip).value_or(NeuronClient::MeshTransform{});
     const NeuronClient::MeshTransform guard = worldOf(NeuronClient::StationPart::GuardShip).value_or(NeuronClient::MeshTransform{});
     Assert::IsFalse(worldOf(NeuronClient::StationPart::Freighter).has_value(), L"The freighter is still on its way");
+    // The camera frames the Dock's places and not the ships at them, so it stays put as they come and go.
+    const NeuronClient::Rect framed = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
+    const auto same = [&]
+    {
+      const NeuronClient::Rect now = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
+      return now.left == framed.left && now.top == framed.top && now.right == framed.right && now.bottom == framed.bottom;
+    };
 
     // The survey ship sent, and the freighter in.
     ships[0].status = CommonLogic::ShipStatus::Flying;
@@ -3943,6 +3950,7 @@ public:
     const GameApp::BaseScreenResult leaving = harness.Frame();
     Assert::IsTrue(leaving.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS);
     Assert::IsTrue(worldOf(NeuronClient::StationPart::GuardShip) == guard, L"The guard ship keeps its berth");
+    Assert::IsTrue(same(), L"The frame stays as one leaves and one comes");
     Assert::IsTrue(worldOf(NeuronClient::StationPart::Freighter).has_value(), L"The freighter coming in");
     Assert::IsFalse(std::ranges::contains(harness.Screen().Layout().dockShips, 9u, &GameApp::BaseLayout::DockShip::ship),
                     L"Not at its berth until it is in");
@@ -3959,6 +3967,7 @@ public:
     Assert::IsFalse(worldOf(NeuronClient::StationPart::SurveyShip).has_value(), L"The map has it");
     Assert::IsTrue(std::ranges::contains(harness.Screen().Layout().dockShips, 9u, &GameApp::BaseLayout::DockShip::ship), L"In");
     Assert::IsTrue(gone.redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"Then the view rests");
+    Assert::IsTrue(same(), L"And when it has gone");
 
     // Sent while the screen was away, an hour of the game's time: it is simply gone.
     ships[1].status = CommonLogic::ShipStatus::Flying;
