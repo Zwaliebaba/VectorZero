@@ -159,9 +159,19 @@ double HorizonDepressionRadians() noexcept
   return std::acos(STATION_BODY_RADIUS_METERS / (STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS));
 }
 
+double HorizonDepressionRadians(const StationPlan& _plan) noexcept
+{
+  return std::acos(_plan.bodyRadiusMeters / (_plan.bodyRadiusMeters + _plan.orbitHeightMeters));
+}
+
 double StationPitchRadians() noexcept
 {
   return HorizonDepressionRadians() - FIELD_OF_VIEW_RADIANS * 0.5;
+}
+
+double StationPitchRadians(const StationPlan& _plan) noexcept
+{
+  return HorizonDepressionRadians(_plan) - FIELD_OF_VIEW_RADIANS * 0.5;
 }
 
 bool StandsOnSurface(ModuleKind _kind) noexcept
@@ -238,6 +248,10 @@ float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level) noexcept
 StationPlan PlanStation(const BaseSnapshot& _base)
 {
   StationPlan plan;
+  if (_base.bodyRadiusMeters.has_value() && *_base.bodyRadiusMeters > 0.0)
+  {
+    plan.bodyRadiusMeters = *_base.bodyRadiusMeters;
+  }
   float foot = 0.0f;
   const auto add = [&](StationSection _section, Girth _girth)
   {
@@ -647,7 +661,7 @@ StationShot DockShot(const StationPlan& _plan, std::span<const ShipBerth> _berth
 {
   // The camera at the Dock's axes: across, and up its view, which looks down by the pitch.
   const double orbit = DOCK_ORBIT_RADIANS;
-  const double pitch = StationPitchRadians();
+  const double pitch = StationPitchRadians(_plan);
   const std::array<double, 3> across = {std::cos(orbit), 0.0, -std::sin(orbit)};
   const std::array<double, 3> up = {-std::sin(pitch) * std::sin(orbit), std::cos(pitch), -std::sin(pitch) * std::cos(orbit)};
   const MeshTransform turned = NeuronClient::MeshTurned(MeshAxis::Y, _turnRadians);
@@ -740,6 +754,9 @@ std::optional<StationReach> ShipsReach(std::span<const ShipBerth> _ships)
 
 StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::optional<StationReach> _ships) noexcept
 {
+  m_bodyRadius = _plan.bodyRadiusMeters;
+  m_orbitHeight = _plan.orbitHeightMeters;
+  const double pitchRadians = StationPitchRadians(_plan);
   const double boxWidth = std::max(1.0, static_cast<double>(_box.Width()));
   const double boxHeight = std::max(1.0, static_cast<double>(_box.Height()));
   const double aspect = boxWidth / boxHeight;
@@ -763,8 +780,7 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   const double viewPerMeter = 2.0 * std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
   const double distance = std::max(height / viewPerMeter, 2.0 * reach / (aspect * viewPerMeter)) * 1.2;
   const std::array<double, 3> target = {0.0, height * 0.5, 0.0};
-  const std::array<double, 3> eye = {0.0, target[1] + distance * std::sin(StationPitchRadians()),
-                                     distance * std::cos(StationPitchRadians())};
+  const std::array<double, 3> eye = {0.0, target[1] + distance * std::sin(pitchRadians), distance * std::cos(pitchRadians)};
   m_eye = eye;
   m_distance = distance;
   m_aspect = aspect;
@@ -773,8 +789,8 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   m_around = around;
   m_view = NeuronClient::MeshLookAt(eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, aspect, std::max(1.0, distance - around),
                                     distance + std::max(around, RAIDER_STANDOFF_METERS * 1.25));
-  m_toward = Unit({0.0f, static_cast<float>(std::sin(StationPitchRadians())), static_cast<float>(std::cos(StationPitchRadians()))});
-  m_up = Unit({0.0f, static_cast<float>(std::cos(StationPitchRadians())), -static_cast<float>(std::sin(StationPitchRadians()))});
+  m_toward = Unit({0.0f, static_cast<float>(std::sin(pitchRadians)), static_cast<float>(std::cos(pitchRadians))});
+  m_up = Unit({0.0f, static_cast<float>(std::cos(pitchRadians)), -static_cast<float>(std::sin(pitchRadians))});
 
   // What the drums take in the camera's view, whichever way the station is turned.
   float lowX = std::numeric_limits<float>::max();
@@ -836,7 +852,7 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   const double shotDistance = std::max(focal * static_cast<double>(_glide.shot.halfWidthMeters) / roomX,
                                        focal * static_cast<double>(_glide.shot.halfHeightMeters) / roomY);
   // In toward the shot, the distance closing by the same factor each moment, and round the spire.
-  const std::array<double, 3> restTarget = {0.0, m_eye[1] - m_distance * std::sin(StationPitchRadians()), 0.0};
+  const std::array<double, 3> restTarget = {0.0, m_eye[1] - m_distance * std::sin(StationPitchRadians(_plan)), 0.0};
   const std::array<double, 3> target = {0.0, restTarget[1] + share * (static_cast<double>(_glide.shot.target[1]) - restTarget[1]), 0.0};
   const double distance = m_distance * std::pow(std::max(1.0, shotDistance) / m_distance, share);
   const double orbit = DOCK_ORBIT_RADIANS * share;
@@ -911,8 +927,7 @@ NeuronClient::NearBodyView StationCamera::NearBody() const noexcept
   view.toward = sky.basis.toward;
   view.axisOffsetPixels = sky.basis.axisOffsetPixels;
   view.focalPixels = sky.focalPixels;
-  view.distanceRadii =
-    static_cast<float>((STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS + m_eye[1]) / STATION_BODY_RADIUS_METERS);
+  view.distanceRadii = static_cast<float>((m_bodyRadius + m_orbitHeight + m_eye[1]) / m_bodyRadius);
   return view;
 }
 
@@ -945,8 +960,9 @@ float StationCamera::HorizonAt(float _x) const noexcept
   const double tangent = std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
   const double perPixel = tangent / static_cast<double>(m_scaleY);
   const double a = static_cast<double>(_x - m_centerX) * perPixel;
-  const double pitch = StationPitchRadians();
-  const double sine = std::sin(HorizonDepressionRadians());
+  const double depression = std::acos(m_bodyRadius / (m_bodyRadius + m_orbitHeight));
+  const double pitch = depression - FIELD_OF_VIEW_RADIANS * 0.5;
+  const double sine = std::sin(depression);
   const double c = std::cos(pitch);
   const double s = std::sin(pitch);
   // (b c - s)^2 = sine^2 (1 + a^2 + b^2), on the side where the ray goes down.

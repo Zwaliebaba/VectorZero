@@ -213,6 +213,10 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     ReadRaid(_feed, body, pane->snapshot);
     ReadTrader(_feed, pane->snapshot.home, pane->snapshot);
     pane->snapshot.seatDocked = !_feed.location.flight.has_value() && _feed.location.body == body;
+    if (body.index < system.BodyCount() && system.BodyAt(body).radiusKilometers > 0.0)
+    {
+      pane->snapshot.bodyRadiusMeters = system.BodyAt(body).radiusKilometers * 1'000.0;
+    }
     if (body.index < system.BodyCount())
     {
       pane->snapshot.group = Widen(system.GroupAt(system.BodyAt(body).group).name);

@@ -69,12 +69,20 @@ struct SurfaceWork
 inline constexpr float RECOVERY_LAMP_SHARE = 0.25f;
 
 /// The station a base's snapshot makes, and the works below it.
+/// The orbit a station is drawn in (Design/3DPlan.md section 3, D193): Cradle's radius and the station's height above
+/// it, in metres. Another base's station stands over its own body's radius (C-20); neither the rules nor the design give
+/// a base its own orbit's height, so every station is drawn this high above its body.
+inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
+inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
+
 struct StationPlan
 {
-  std::vector<StationSection> sections; // from the keel up
-  std::vector<SurfaceWork> works;       // in the order of their sites
-  float heightMeters = 0.0f;            // from the keel's foot to the top of the highest section
-  float lampShare = 1.0f;               // how far its lit lamps are lit: RECOVERY_LAMP_SHARE while it recovers (D284)
+  std::vector<StationSection> sections;                   // from the keel up
+  std::vector<SurfaceWork> works;                         // in the order of their sites
+  float heightMeters = 0.0f;                              // from the keel's foot to the top of the highest section
+  float lampShare = 1.0f;                                 // how far its lit lamps are lit: RECOVERY_LAMP_SHARE while it recovers (D284)
+  double bodyRadiusMeters = STATION_BODY_RADIUS_METERS;   // the body under it (C-20)
+  double orbitHeightMeters = STATION_ORBIT_HEIGHT_METERS; // its orbit's height above that body
 };
 
 /// Whether a module of _kind stands on the body below rather than on the station (D296).
@@ -203,10 +211,6 @@ struct StationGlide
   NeuronClient::Rect room; // what of the frame the shot may fill: wider than the station's box, since its ships reach out
 };
 
-/// The orbit the station is drawn in (Design/3DPlan.md section 3, D193): Cradle's radius and the station's height above
-/// it, in metres. Every base is drawn at this geometry for now; a body of its own radius is C-20's.
-inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
-inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
 /// How far beyond the station a siege's raiders hold, in metres (C-17): past the reach of a station's guns and of the
 /// Shield's field, close enough to strike it, at their true scale (D302).
 inline constexpr double RAIDER_STANDOFF_METERS = 3'000.0;
@@ -258,11 +262,14 @@ struct StationFill
 /// hull, panel, glass, lamp, truss and accent; decoded to light, so a face lit full shows the theme's colour (C-25).
 [[nodiscard]] std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept;
 
-/// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle.
+/// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle, and
+/// for _plan's body and orbit (C-20): 22.2 degrees for Veil and 31.0 for Marrow at 200 km.
 [[nodiscard]] double HorizonDepressionRadians() noexcept;
+[[nodiscard]] double HorizonDepressionRadians(const StationPlan& _plan) noexcept;
 /// How far the camera looks down: the horizon's depression less half its field, so that the horizon lies on the foot of
 /// the camera's own view, under the station, 16.5 degrees for Cradle.
 [[nodiscard]] double StationPitchRadians() noexcept;
+[[nodiscard]] double StationPitchRadians(const StationPlan& _plan) noexcept;
 
 /// The camera of a base's station (Design/3DPlan.md section 3): it looks from near +Z, down by StationPitchRadians,
 /// where the arms, the radiators and the booms are seen side on, and it frames the station in a box of the screen. The station's
@@ -343,7 +350,9 @@ private:
   NeuronClient::Point m_frameMiddle; // the middle of the frame, which is the viewport the sky is drawn on
   NeuronClient::Rect m_frame;
   double m_aspect = 1.0;
-  double m_around = 1.0; // the station's reach round its middle, which the near and far planes keep
+  double m_around = 1.0;                              // the station's reach round its middle, which the near and far planes keep
+  double m_bodyRadius = STATION_BODY_RADIUS_METERS;   // the body under the station (C-20)
+  double m_orbitHeight = STATION_ORBIT_HEIGHT_METERS; // and the station's height above it
 };
 
 /// The star as _camera sees it (right, up, toward the viewer): its bearing round the station from _bearing, a light as

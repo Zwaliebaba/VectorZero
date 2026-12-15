@@ -99,6 +99,11 @@ SHOTS = {
   't-dock-guard': ('base-dock-guard', 'tablet', ['wait:1300']),
   't-dock-freighter': ('base-dock-freighter', 'tablet', ['wait:1300']),
   't-dock-depart': ('base-depart', 'tablet', ['wait:1300', 'wait:16', 'wait:2000']),
+  # C-20: the other bases, each over its own body (D296).
+  't-base-veil': ('base-veil', 'tablet', []),
+  'd-base-veil': ('base-veil', 'desktop', []),
+  't-base-marrow': ('base-marrow', 'tablet', []),
+  'd-base-marrow': ('base-marrow', 'desktop', []),
   # The system screen (SA.8, ADR-037, ADR-040): the inner system on the 3D view (D200), with far places
   # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.
