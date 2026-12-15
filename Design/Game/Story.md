@@ -1,6 +1,6 @@
 # Vector:Zero: The Story
 
-**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026. Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
+**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D298 of 15 December amends one of them. Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
 
 ## 1. What is decided
 
@@ -14,6 +14,8 @@
 - Characters with voices. The design set them aside once for their cost (`Overhaul.md:118`), and one developer would write all of it.
 
 **Decided (D275). Before G0's build is cut the story adds text only:** a premise at the first sitting, one planted question, and one question in the debrief. The discoveries and the chronicle are designed after G1B, with the aim of the stage after B (D268).
+
+**Amended (D298).** One thing more than text goes in before the cut: the home station is the first expedition's, dark when the player arrives, and the player brings it up (`3DPlan.md`). It changes neither the save nor a rule.
 
 **Why.** After the cut nothing that changes the save or the first week's rules goes in (`MvpPlan.md:15`), and text changes neither. G0 then says whether the premise makes a newcomer curious, before thirty records are written on it.
 

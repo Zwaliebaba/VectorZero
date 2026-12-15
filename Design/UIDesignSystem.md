@@ -273,6 +273,8 @@ The size classes and their navigation are Interface.md 3's. Which class a screen
 
 ## 10. The Outpost screen
 
+By D296 the planet in this screen gives way to the base's station in 3D (`3DPlan.md`). The frame, the panels and the marks' shapes stand. This section describes the build until the station replaces the planet.
+
 ```
 ┌ VECTOR:ZERO  Outpost  System map ─────────── MATERIALS +6/day  PROPELLANT +1/day  STAFF 4 free  DAY 1 19:01 ┐
 │ ━ HOLLIN / HOME GROUP                                                        │ OPERATIONS   ALL CLEAR  › │
