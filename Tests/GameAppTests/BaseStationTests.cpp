@@ -545,6 +545,14 @@ public:
         Assert::AreEqual(-std::sin(GameApp::HorizonDepressionRadians()), static_cast<double>(ray[1]), 1e-4, L"On the horizon");
       }
     }
+    // The ice below is lit through the camera that has gone round (ADR-073): its near-body view is the glided camera's,
+    // so its terminator follows the camera's azimuth while the limb itself stays.
+    const NeuronClient::NearBodyView ice = dock.NearBody();
+    for (std::size_t axis = 0; axis < 3; ++axis)
+    {
+      Assert::AreEqual(gone.basis.right[axis], ice.right[axis], 1e-5f);
+      Assert::AreEqual(gone.basis.toward[axis], ice.toward[axis], 1e-5f);
+    }
     // The light stays in the world, so as seen it turns with the orbit, and the lit faces move as the camera goes round.
     const std::array<float, 3> light = {-0.5f, 0.6f, 0.62f};
     const std::array<float, 4> worldLight = rest.WorldToward(light);

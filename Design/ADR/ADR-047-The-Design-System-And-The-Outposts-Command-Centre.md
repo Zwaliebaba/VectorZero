@@ -250,7 +250,7 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 
 **The Ships panel opens the Dock.** A tap on the panel's heading opens it, and the camera glides to the Dock; another tap closes it, and the camera glides back. The camera is also at the Dock while the send sheet is open on a ship. The glide is a real camera move (`StationCamera` with a `StationGlide`):
 - **The camera goes in and round.** It moves in toward the Dock's shot, its distance closing by the same factor each moment, and round the spire by `DOCK_ORBIT_RADIANS` (−0.4 rad, against the station's turn at rest, so the arms stand about 45 degrees from the screen's plane). It keeps its focal length.
-- **What stays fixed.** The stars stay put in the world, the camera's sky being the resting camera's `Sky(orbit)` (C-22). The light stays fixed in the world, so the station and the body are lit as before from where the camera has gone. Hollin moves with the sky. The limb, 200 km below, does not move for a few hundred metres of the camera.
+- **What stays fixed.** The stars stay put in the world, the camera's sky being the resting camera's `Sky(orbit)` (C-22). The star stays fixed in the world where `StationStarSeen` puts it from the camera at rest, so the station is lit as before. The ice is lit per pixel through the glided camera's `NearBody` (ADR-073), so its terminator follows the camera's azimuth. Hollin moves with the sky. The limb, 200 km below, does not move for a few hundred metres of the camera.
 - **How it moves.** The glide takes 1.2 s (`DOCK_GLIDE_MILLISECONDS`), eased in and out, at the display's pace, and then the view rests (D306).
 - **The callouts give way.** The hairlines fade with the glide, and past half of it the marks give way to the ships.
 - **What the Dock is seen as.** The arms are seen three quarters on, so each hull shows its nose and a flank. The shot keeps the whole of every ship and the section they wait at in the station's area (`DockShot`).
@@ -274,7 +274,7 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 - a leaving ship's back-off and drive at its thrust;
 - the glide is a camera move with the orbiting sky (D307) and the ships larger;
 - the horizon is kept because the orbit is about the spire's axis along Cradle's local vertical: the ray through the horizon's pixel dips by the horizon's depression from the camera at rest and gone round, which fails if the axis is ever tilted;
-- the light stays in the world, so as seen it turns with the orbit and the lit faces move.
+- the light stays in the world, so as seen it turns with the orbit and the lit faces move; the ice below is lit through the glided camera's near-body view (ADR-073), so its terminator follows the camera's azimuth.
 
 `BaseStationScreenTests`:
 - each ship's hull, the seat's at the lock, the trader's for its hour, and a tap at the Dock opens the ship's own send sheet at every size;
