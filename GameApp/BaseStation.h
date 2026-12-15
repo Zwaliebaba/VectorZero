@@ -329,8 +329,27 @@ struct MapHandoff
   std::array<float, 4> tint = {1.0f, 1.0f, 1.0f, 1.0f}; // the disc's, as the map fades a far place
   std::array<float, 4> halo = {0.0f, 0.0f, 0.0f, 0.0f}; // its air's glow, none without
   float haloScale = 1.0f;                               // the glow's radius over the disc's
+  double mapLogScale = 0.0;                             // the map's pose the glide leaves, ln of its metres a millimetre
+  double poseLogScale = 0.0;                            // and the body's pose it ends on
   float share = 0.0f;
 };
+
+/// The approach's profile (C-20): the eye's log-distance from the station, ln(1 + d / D) with D its distance at rest, comes
+/// down from _logSpan at the start to 0 at rest as (1 - u)^a of the approach's time u: fast while far, slowing to rest
+/// as it comes near. a is 2, or more where the log-distance is long, so that the station is a tenth of its rest size by
+/// APPROACH_TENTH_SHARE of the time and grows to it over the rest.
+inline constexpr double APPROACH_TENTH_SHARE = 0.6;
+/// How far the camera stands from a station's middle at rest, where the screen has not drawn it yet: a Command 1 station
+/// on a tablet's Outpost tab. The approach's speed is matched by its logarithm, so a guess off by half moves it by 6%.
+inline constexpr double STATION_REST_DISTANCE_GUESS_METERS = 1'000.0;
+[[nodiscard]] double ApproachExponent(double _logSpan) noexcept;
+[[nodiscard]] double ApproachLogLeft(double _share, double _logSpan) noexcept;
+/// How fast the log-distance falls as the approach starts, per the approach's whole time: the map's leg ends at this
+/// speed, so the glide does not stop at the switch.
+[[nodiscard]] double ApproachStartSpeed(double _logSpan) noexcept;
+/// The approach's log-distance for _handoff's view of a body of _bodyRadiusMeters, and a station whose camera stands
+/// _restDistanceMeters from its middle at rest: the eye starts where the true sphere shows at the disc's drawn size.
+[[nodiscard]] double ApproachLogSpanOf(const MapHandoff& _handoff, double _bodyRadiusMeters, double _restDistanceMeters) noexcept;
 
 /// The camera of a base's station (Design/3DPlan.md section 3): it looks from near +Z, down by StationPitchRadians,
 /// where the arms, the radiators and the booms are seen side on, and it frames the station in a box of the screen. The station's
@@ -375,6 +394,11 @@ public:
   [[nodiscard]] const std::array<double, 3>& Eye() const noexcept
   {
     return m_eye;
+  }
+  /// How far the eye stands from the station's middle, in metres.
+  [[nodiscard]] double Distance() const noexcept
+  {
+    return m_distance;
   }
   /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
   [[nodiscard]] float FocalPixels() const noexcept;

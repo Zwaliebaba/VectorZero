@@ -95,40 +95,6 @@ constexpr NeuronClient::WidgetId MEMBERS_POPOVER = NeuronClient::MakeId("card-me
 /// Wider than any line, so that a measure does not wrap.
 constexpr float UNWRAPPED_PIXELS = 1.0e7f;
 
-/// Where a glide between the map and an outpost is, by its closeness (C-20, ADR-050): the map's camera comes to the body's
-/// disc, and the station's camera comes on from that view to its rest, each in its share of the glide's time, so that
-/// the one hands over to the other where the map's view ends. Body to body, the station left goes out to its disc first.
-struct GlideLegs
-{
-  double map = 0.0;               // the map's own glide, from its pose at 0 to the body's at 1
-  std::optional<double> leaving;  // on the station of the outpost left, 1 at its rest
-  std::optional<double> arriving; // on the station of the outpost entered, 1 at its rest
-};
-
-[[nodiscard]] GlideLegs LegsAt(double _closeness, bool _bodyToBody) noexcept
-{
-  // Each leg slows into the switch and leaves it slowly: the map's camera comes to rest on the body's disc as the
-  // station's starts from it, so that neither jumps in speed where the one hands over to the other.
-  GlideLegs legs;
-  const double at = std::clamp(_closeness, 0.0, 1.0) * (_bodyToBody ? 3.0 : 2.0);
-  const double mapStart = _bodyToBody ? 1.0 : 0.0;
-  if (_bodyToBody && at < 1.0)
-  {
-    legs.leaving = (1.0 - at) * (1.0 - at);
-  }
-  else if (at <= mapStart + 1.0)
-  {
-    const double gone = std::clamp(at - mapStart, 0.0, 1.0);
-    legs.map = _bodyToBody ? gone * gone * (3.0 - 2.0 * gone) : 1.0 - (1.0 - gone) * (1.0 - gone);
-  }
-  else
-  {
-    legs.map = 1.0;
-    legs.arriving = (at - mapStart - 1.0) * (at - mapStart - 1.0);
-  }
-  return legs;
-}
-
 /// What the expedition lacks, in words (C-03): "Short 19 propellant.", "Short 12 materials and 19 propellant.".
 [[nodiscard]] std::wstring ShortText(std::int64_t _materialsTenths, std::int64_t _propellantTenths)
 {
@@ -727,6 +693,33 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   m_layout.topBar = bar;
   Pane* shown = nullptr;
 
+  // The glide's legs (C-20): the map's, and each station's camera's, their log-distance speeds met where they hand over.
+  m_legs = {};
+  if (const std::optional<CommonLogic::BodyId> subject = m_zoom.Subject(); m_zoom.Gliding() && subject.has_value())
+  {
+    const Rect mapArea = MapAreaIn(_ui, content);
+    const auto speedOf = [&](CommonLogic::BodyId _body, const MapHandoff& _view)
+    {
+      const Pane* pane = PaneFor(_body);
+      const double rest = pane != nullptr ? pane->screen.RestDistanceMeters().value_or(STATION_REST_DISTANCE_GUESS_METERS)
+                                          : STATION_REST_DISTANCE_GUESS_METERS;
+      const double radius = _body.index < frame.system.BodyCount() && frame.system.BodyAt(_body).radiusKilometers > 0.0
+                              ? frame.system.BodyAt(_body).radiusKilometers * 1'000.0
+                              : STATION_BODY_RADIUS_METERS;
+      return ApproachStartSpeed(ApproachLogSpanOf(_view, radius, rest));
+    };
+    const MapHandoff onto = m_map.HandoffOnto(*subject, m_mapPose, _feed, mapArea, _ui.Pixels(1.0));
+    double span = std::abs(onto.poseLogScale - onto.mapLogScale);
+    double leave = 0.0;
+    if (const std::optional<CommonLogic::BodyId> from = m_zoom.From(); from.has_value())
+    {
+      const MapHandoff left = m_map.HandoffOnto(*from, m_mapPose, _feed, mapArea, _ui.Pixels(1.0));
+      span = std::abs(onto.poseLogScale - left.poseLogScale);
+      leave = speedOf(*from, left);
+    }
+    m_legs = HandoffLegsAt(m_zoom.Progress(_wallMilliseconds), m_zoom.From().has_value(), span, leave, speedOf(*subject, onto));
+  }
+
   // On a glide, the station's leg is drawn by its planet screen, on its camera's way from the map's view (C-20).
   std::optional<double> approach;
   if (m_zoom.Stage() == ZoomStage::Outpost)
@@ -740,7 +733,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   }
   else if (m_zoom.Gliding() && m_zoom.Subject().has_value())
   {
-    const GlideLegs legs = LegsAt(m_zoom.Closeness(_wallMilliseconds), m_zoom.From().has_value());
+    const HandoffLegs& legs = m_legs;
     const std::optional<CommonLogic::BodyId> on = legs.leaving.has_value()    ? m_zoom.From()
                                                   : legs.arriving.has_value() ? m_zoom.Subject()
                                                                               : std::nullopt;
@@ -932,8 +925,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   // Where the glide has reached: the map's leg of it (C-20).
   if (const std::optional<CommonLogic::BodyId> subject = m_zoom.Subject(); subject.has_value() && m_zoom.Gliding())
   {
-    const GlideLegs legs = LegsAt(m_zoom.Closeness(_frame.wallMilliseconds), m_zoom.From().has_value());
-    m_map.Glide({*subject, m_zoom.From(), m_mapPose, legs.map});
+    m_map.Glide({*subject, m_zoom.From(), m_mapPose, m_legs.map});
   }
 
   // The selection's card, from what the seat was told (D177): a body's, a group's primary's, the

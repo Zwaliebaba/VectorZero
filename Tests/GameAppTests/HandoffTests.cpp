@@ -27,6 +27,13 @@ namespace GameAppTests
 namespace
 {
 
+/// How far the sub-solar point's direction on the screen may turn in a tenth of the approach: a few degrees (measured at most
+/// 6.1, where the body fills the view and its middle is near the view's edge).
+constexpr double LIT_TURN_DEGREES = 8.0;
+
+/// Where the map's leg hands over to the station's, as a share of the handoff's time.
+constexpr double SWITCH = static_cast<double>(GameApp::HANDOFF_MAP_MILLISECONDS) / static_cast<double>(GameApp::HANDOFF_MILLISECONDS);
+
 /// The sky as a frame drew it: its basis and its focal length, from the backdrop's shape and batch.
 struct DrawnSky
 {
@@ -53,6 +60,8 @@ struct DrawnDisc
   NeuronClient::Point center;
   float radiusPixels = 0.0f;
   NeuronClient::ViewBasis basis;
+  std::array<float, 2> light = {}; // the light's right and up, as the disc's shape carries them
+  bool front = true;               // the light on the viewer's side
 };
 
 [[nodiscard]] std::vector<DrawnDisc> DiscsOf(const NeuronClient::DrawList& _draw)
@@ -69,8 +78,11 @@ struct DrawnDisc
       const NeuronClient::ShapeInstance& shape = _draw.Shapes()[index];
       if (shape.kind == NeuronClient::ShapeKind::SurfaceFront || shape.kind == NeuronClient::ShapeKind::SurfaceBehind)
       {
-        discs.push_back(
-          {{(shape.x0 + shape.x1) * 0.5f, (shape.y0 + shape.y1) * 0.5f}, (shape.x1 - shape.x0) * 0.5f, _draw.BasisAt(batch.basis)});
+        discs.push_back({{(shape.x0 + shape.x1) * 0.5f, (shape.y0 + shape.y1) * 0.5f},
+                         (shape.x1 - shape.x0) * 0.5f,
+                         _draw.BasisAt(batch.basis),
+                         {shape.thickness, shape.padding},
+                         shape.kind == NeuronClient::ShapeKind::SurfaceFront});
       }
     }
   }
@@ -88,6 +100,43 @@ void AreClose(const std::array<float, 3>& _expected, const std::array<float, 3>&
 [[nodiscard]] float Dot(const std::array<float, 3>& _a, const std::array<float, 3>& _b) noexcept
 {
   return _a[0] * _b[0] + _a[1] * _b[1] + _a[2] * _b[2];
+}
+
+/// The map's view of Cradle in _bench, where a glide from the map's pose now ends, in the station's frame.
+struct Switch
+{
+  GameApp::MapHandoff handoff;
+  GameApp::StationFrame frame;
+  GameApp::StationApproach approach;
+};
+
+[[nodiscard]] Switch SwitchOf(SystemBench& _bench)
+{
+  GameApp::SystemView map = _bench.screen.Map();
+  Switch at;
+  at.handoff =
+    map.HandoffOnto(_bench.cradle, _bench.screen.Map().Camera().Shown(), _bench.Feed(), _bench.screen.Layout().map, PIXELS_PER_MILLIMETER);
+  at.frame = GameApp::StationFrameOn(at.handoff.right, at.handoff.up, at.handoff.toward, at.handoff.star);
+  at.approach.right = at.frame.Local(at.handoff.right);
+  at.approach.up = at.frame.Local(at.handoff.up);
+  at.approach.toward = at.frame.Local(at.handoff.toward);
+  at.approach.focalPixels = at.handoff.focalPixels;
+  at.approach.axis = at.handoff.axis;
+  at.approach.body = at.handoff.body;
+  at.approach.bodyRadiusPixels = at.handoff.bodyRadiusPixels;
+  return at;
+}
+
+/// Where _camera draws the point _local of the station's frame, from its own axes and focal length: the screen's
+/// offset from its axis, y down.
+[[nodiscard]] std::array<double, 2> Drawn(const GameApp::StationCamera& _camera, const std::array<double, 3>& _local)
+{
+  const GameApp::StationSky sky = _camera.Sky(0.0);
+  const std::array<double, 3>& eye = _camera.Eye();
+  const std::array<double, 3> v = {_local[0] - eye[0], _local[1] - eye[1], _local[2] - eye[2]};
+  const auto dot = [&](const std::array<float, 3>& _axis) { return v[0] * _axis[0] + v[1] * _axis[1] + v[2] * _axis[2]; };
+  const double depth = -dot(sky.basis.toward);
+  return {sky.focalPixels * dot(sky.basis.right) / depth, -sky.focalPixels * dot(sky.basis.up) / depth};
 }
 
 /// Cradle's planet screen, drawn alone on _viewport as the system screen's pane draws it.
@@ -153,8 +202,8 @@ public:
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
 
       // Half way, the map's leg ends on the body's disc: the map's last frame.
-      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS / 2));
-      Assert::AreEqual(0.5, bench.screen.Zoom().Closeness(bench.wallMilliseconds), 1e-9);
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MAP_MILLISECONDS));
+      Assert::AreEqual(SWITCH, bench.screen.Zoom().Progress(bench.wallMilliseconds), 1e-9);
       GameApp::SystemView map = bench.screen.Map();
       const GameApp::MapHandoff handoff =
         map.HandoffOnto(bench.cradle, left, bench.Feed(), bench.screen.Layout().map, PIXELS_PER_MILLIMETER);
@@ -199,8 +248,10 @@ public:
         Assert::AreEqual(handoff.bodyRadiusPixels, disc.radiusPixels, 1.0f, L"And as large, within a pixel");
         AreClose(handoff.bodyBasis.right, disc.basis.right, 1e-3f, L"Its surface laid as the map lays it");
         AreClose(handoff.bodyBasis.up, disc.basis.up, 1e-3f, L"Its surface laid as the map lays it");
+        Assert::AreEqual(handoff.light[0], disc.light[0], 1e-3f, L"And lit as the map lights it");
+        Assert::AreEqual(handoff.light[1], disc.light[1], 1e-3f);
+        Assert::AreEqual(handoff.light[2] >= 0.0f, disc.front);
       }
-
       // The star stands 20 degrees over the station's level.
       Assert::AreEqual(GameApp::STATION_STAR_ELEVATION_DEGREES, std::asin(Dot(frame.star, frame.y)) * 180.0 / std::numbers::pi, 1e-3,
                        L"The star's height at the switch");
@@ -263,12 +314,14 @@ public:
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving);
     // The first half of the way out is the station's camera going back up to the map's view of the body, which it
     // reaches far off, as the map's disc.
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS / 4));
-    Assert::IsTrue(bench.screen.Zoom().Closeness(bench.wallMilliseconds) > 0.5);
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS / 4));
+    Assert::IsTrue(bench.screen.Zoom().Progress(bench.wallMilliseconds) > SWITCH);
     Assert::IsFalse(bench.Drawn().MeshPasses().empty(), L"Still the station's leg");
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS * 7 / 15 - GameApp::ZOOM_MILLISECONDS / 4));
-    const double closeness = bench.screen.Zoom().Closeness(bench.wallMilliseconds);
-    Assert::IsTrue(closeness > 0.5 && closeness < 0.6, L"Near the switch");
+    // Just short of the switch: 1% of the approach's time left.
+    static_cast<void>(
+      bench.Wait(GameApp::HANDOFF_MILLISECONDS - GameApp::HANDOFF_MAP_MILLISECONDS - 5 - GameApp::HANDOFF_MILLISECONDS / 4));
+    const double progress = bench.screen.Zoom().Progress(bench.wallMilliseconds);
+    Assert::IsTrue(progress > SWITCH && progress < SWITCH + 0.02, L"Near the switch");
     Assert::IsTrue(std::ranges::any_of(bench.Drawn().Shapes(),
                                        [](const NeuronClient::ShapeInstance& _shape) {
                                          return _shape.kind == NeuronClient::ShapeKind::SurfaceFront ||
@@ -276,10 +329,10 @@ public:
                                        }),
                    L"The body is the map's disc again, far off");
     // The second half is the map's.
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS / 4));
-    Assert::IsTrue(bench.screen.Zoom().Closeness(bench.wallMilliseconds) < 0.5);
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MAP_MILLISECONDS / 2));
+    Assert::IsTrue(bench.screen.Zoom().Progress(bench.wallMilliseconds) < SWITCH);
     Assert::IsTrue(bench.Drawn().MeshPasses().empty(), L"The map's leg draws no station");
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
   }
 
@@ -315,6 +368,87 @@ public:
     const GameApp::StationFrame along = GameApp::StationFrameOn(RIGHT, UP, TOWARD, TOWARD);
     AreClose(UP, along.y, 1e-6f, L"The top");
     Assert::AreEqual(0.0, height(along), 1e-4);
+  }
+
+  TEST_METHOD(TheLitSideMovesSmoothlyThroughTheGlide)
+  {
+    // D193: the sub-solar point is where the star truly is. On the screen its direction from the disc's middle starts
+    // where the map's light puts it, and turns by no more than a few degrees each tenth of the approach.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Switch at = SwitchOf(bench);
+    const GameApp::BaseFixture fixture(GameApp::BaseFixture::Moment::Start);
+    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot());
+    const NeuronClient::Rect box = {900.0f, 300.0f, 1800.0f, 1500.0f};
+    const NeuronClient::Rect whole = {0.0f, 0.0f, SYSTEM_TABLET.width, SYSTEM_TABLET.height};
+    const std::array<float, 3> star = at.frame.Local(at.frame.star);
+    const auto direction = [&](float _share)
+    {
+      at.approach.share = _share;
+      const GameApp::StationCamera camera(plan, box, whole, std::nullopt, at.approach);
+      const std::array<double, 3> middle = camera.BodyCenter();
+      const double step = GameApp::STATION_BODY_RADIUS_METERS * 0.05;
+      const std::array<double, 2> from = Drawn(camera, middle);
+      const std::array<double, 2> to = Drawn(camera, {middle[0] + step * star[0], middle[1] + step * star[1], middle[2] + step * star[2]});
+      return std::atan2(to[1] - from[1], to[0] - from[0]) * 180.0 / std::numbers::pi;
+    };
+    const auto turned = [](double _a, double _b) { return std::abs(std::remainder(_a - _b, 360.0)); };
+    // The map's own: its light as its camera sees it, right and up, on a screen whose y is down.
+    const double map = std::atan2(-at.handoff.light[1], at.handoff.light[0]) * 180.0 / std::numbers::pi;
+    Assert::IsTrue(turned(map, direction(0.0f)) < 1.0, L"At the switch, where the map lights it");
+    double last = direction(0.0f);
+    for (int step = 1; step <= 10; ++step)
+    {
+      const double now = direction(static_cast<float>(step) / 10.0f);
+      Assert::IsTrue(turned(last, now) < LIT_TURN_DEGREES, L"A few degrees a tenth at the most");
+      last = now;
+    }
+  }
+
+  TEST_METHOD(TheGlideKeepsItsSpeedAcrossTheSwitchAndTheStationGrowsOverItsLastTwoFifths)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Switch at = SwitchOf(bench);
+    const GameApp::BaseFixture fixture(GameApp::BaseFixture::Moment::Start);
+    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot());
+    const NeuronClient::Rect box = {900.0f, 300.0f, 1800.0f, 1500.0f};
+    const NeuronClient::Rect whole = {0.0f, 0.0f, SYSTEM_TABLET.width, SYSTEM_TABLET.height};
+    const GameApp::StationCamera rest(plan, box, whole);
+
+    // The map's log-scale speed as its leg ends, and the eye's log-distance speed as the approach starts, per ms.
+    const double mapSpan = std::abs(at.handoff.poseLogScale - at.handoff.mapLogScale);
+    const double arrive =
+      GameApp::ApproachStartSpeed(GameApp::ApproachLogSpanOf(at.handoff, GameApp::STATION_BODY_RADIUS_METERS, rest.Distance()));
+    const double total = static_cast<double>(GameApp::HANDOFF_MILLISECONDS);
+    const double nudge = 1e-4;
+    const double mapSpeed = (GameApp::HandoffLegsAt(SWITCH, false, mapSpan, 0.0, arrive).map -
+                             GameApp::HandoffLegsAt(SWITCH - nudge, false, mapSpan, 0.0, arrive).map) *
+                            mapSpan / (nudge * total);
+    const auto logDistance = [&](float _share)
+    {
+      at.approach.share = _share;
+      const GameApp::StationCamera camera(plan, box, whole, std::nullopt, at.approach);
+      return std::log(camera.Distance());
+    };
+    const double approachTime = total - static_cast<double>(GameApp::HANDOFF_MAP_MILLISECONDS);
+    const auto little = static_cast<float>(nudge);
+    const double stationSpeed = (logDistance(0.0f) - logDistance(little)) / (static_cast<double>(little) * approachTime);
+    Assert::AreEqual(1.0, mapSpeed / stationSpeed, 0.1, L"The same speed either side of the switch, within 10%");
+
+    // From 60% of the approach on, the station is drawn at least a tenth of its height at rest.
+    const auto height = [&](const GameApp::StationCamera& _camera)
+    { return std::abs(_camera.ScreenAt({0.0f, plan.heightMeters, 0.0f}).y - _camera.ScreenAt({0.0f, 0.0f, 0.0f}).y); };
+    const float full = height(rest);
+    for (int step = 6; step <= 10; ++step)
+    {
+      at.approach.share = static_cast<float>(step) / 10.0f;
+      Assert::IsTrue(height(GameApp::StationCamera(plan, box, whole, std::nullopt, at.approach)) >= 0.1f * full,
+                     L"A tenth of its height or more");
+    }
+    at.approach.share = 0.4f;
+    Assert::IsTrue(height(GameApp::StationCamera(plan, box, whole, std::nullopt, at.approach)) < 0.1f * full,
+                   L"And it grows from there over the last two fifths");
   }
 };
 
@@ -353,7 +487,7 @@ void ViewBase(SystemBench& _bench, CommonLogic::BodyId _body)
   _bench.screen.ChooseBody(_body);
   static_cast<void>(_bench.Frame());
   static_cast<void>(_bench.Tap(L"View base ↗"));
-  static_cast<void>(_bench.Wait(GameApp::ZOOM_MILLISECONDS));
+  static_cast<void>(_bench.Wait(GameApp::HANDOFF_MILLISECONDS));
   static_cast<void>(_bench.Frame());
 }
 
@@ -419,7 +553,7 @@ public:
     // Out and back: lit at once, with no climb.
     bench.screen.ZoomOut();
     static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     static_cast<void>(bench.Frame());
     ViewBase(bench, bench.veil);
     Assert::AreEqual(lit, LampsOn(bench.Drawn()), L"Once");

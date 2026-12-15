@@ -320,4 +320,4 @@ How far a station moves depends on how its box binds it. In that sample box a gr
 - Cradle's start at the old pitch exactly;
 - a grown Cradle, Veil and Marrow each off the line at the old pitch and on it, within half a pixel, at their own.
 
-`ASmallBodysCommandStopsAtFourSoItHasFewerCollars` already holds the shortened spire. The Command cap and the site count are the rules', an outpost's because it is an outpost (D314), and the screen draws what the snapshot gives.
+`AnOutpostsCommandStopsAtFourSoItHasFewerCollars` already holds the shortened spire. The Command cap and the site count are the rules', an outpost's because it is an outpost (D314), and the screen draws what the snapshot gives.

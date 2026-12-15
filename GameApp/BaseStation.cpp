@@ -196,6 +196,20 @@ using Turn = std::array<double, 4>;
   }
 }
 
+/// Part way from the unit vector _from to _to, by the shorter way round, at an even rate.
+[[nodiscard]] Vector Between(const Vector& _from, const Vector& _to, double _share) noexcept
+{
+  const double cosine = std::clamp(Dot(_from, _to), -1.0, 1.0);
+  const double angle = std::acos(cosine);
+  if (angle < 1e-9)
+  {
+    return _to;
+  }
+  const double a = std::sin((1.0 - _share) * angle) / std::sin(angle);
+  const double b = std::sin(_share * angle) / std::sin(angle);
+  return UnitOf(Vector{a * _from[0] + b * _to[0], a * _from[1] + b * _to[1], a * _from[2] + b * _to[2]});
+}
+
 /// Part way from _from to _to, by the shorter way, at an even rate.
 [[nodiscard]] Turn TurnBetween(const Turn& _from, Turn _to, double _share) noexcept
 {
@@ -245,6 +259,37 @@ std::array<float, 3> StationFrame::World(const std::array<float, 3>& _local) con
     world[axis] = _local[0] * x[axis] + _local[1] * y[axis] + _local[2] * z[axis];
   }
   return world;
+}
+
+/// How far through its log-distance the approach holds the limb on the rest's horizon line, from none at the switch; by
+/// when the eye's bearing from the station has bent onto the rest camera's line of sight; and by when the camera has
+/// turned from the map's axis to look at the station.
+constexpr double APPROACH_HORIZON_HELD_SHARE = 0.4;
+constexpr double APPROACH_BEND_SHARE = 0.5;
+constexpr double APPROACH_AIM_SHARE = 0.15;
+
+double ApproachExponent(double _logSpan) noexcept
+{
+  // (1 - u)^a of the log-distance left at u: a tenth of the station's rest size, ln 10 left, by 60% of the time.
+  const double logSpan = std::max(_logSpan, 1e-9);
+  return std::max(2.0, std::log(std::log(10.0) / logSpan) / std::log(1.0 - APPROACH_TENTH_SHARE));
+}
+
+double ApproachLogLeft(double _share, double _logSpan) noexcept
+{
+  const double share = std::clamp(_share, 0.0, 1.0);
+  return _logSpan * std::pow(1.0 - share, ApproachExponent(_logSpan));
+}
+
+double ApproachStartSpeed(double _logSpan) noexcept
+{
+  return ApproachExponent(_logSpan) * _logSpan;
+}
+
+double ApproachLogSpanOf(const MapHandoff& _handoff, double _bodyRadiusMeters, double _restDistanceMeters) noexcept
+{
+  const double seen = std::atan(std::max(0.5f, _handoff.bodyRadiusPixels) / std::max(1.0f, _handoff.focalPixels));
+  return std::log1p(_bodyRadiusMeters / std::sin(seen) / std::max(_restDistanceMeters, 1.0));
 }
 
 StationFrame StationFrameOn(const std::array<float, 3>& _right, const std::array<float, 3>& _up, const std::array<float, 3>& _toward,
@@ -1041,9 +1086,9 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
     return;
   }
   m_approaching = true;
-  const Vector restEye = m_eye;
   const double restFocal = FocalPixels();
   const Point restAxis = {m_centerX, m_footY + m_scaleY * m_footNdc};
+  const float restHorizon = HorizonAt(m_centerX);
 
   // Where the map's camera would stand to see the body as its disc: on the ray through the disc's middle, as far from the
   // body's centre as makes the sphere's edge the disc's radius from it.
@@ -1068,41 +1113,57 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
     mapEye[axis] = center[axis] - away * ray[axis];
   }
 
-  // The eye closes on the rest's by the same factor each moment, and slows to it.
-  Vector gap = {};
+  // The eye comes in toward the station's middle by its log-distance from it, fast while far and slowing as it comes
+  // near (ApproachLogLeft). Its bearing from the middle bends from the map camera's to the rest camera's line of sight
+  // over the first part, so that it comes in down the line the rest camera looks along: the station stays before it, and
+  // the horizon stands below it as it does at rest.
+  const Vector middle = {0.0, static_cast<double>(_plan.heightMeters) * 0.5, 0.0};
+  const Vector out = {mapEye[0] - middle[0], mapEye[1] - middle[1], mapEye[2] - middle[2]};
+  const double span = std::max(std::sqrt(Dot(out, out)), m_distance);
+  const double logSpan = std::log(span / m_distance);
+  const double logLeft = ApproachLogLeft(share, logSpan);
+  const double come = logSpan > 0.0 ? 1.0 - logLeft / logSpan : 1.0;
+  const Vector restToward = Wide(m_toward);
+  const double bend = std::clamp(come / APPROACH_BEND_SHARE, 0.0, 1.0);
+  const Vector bearing = Between(UnitOf(out), restToward, bend * bend * (3.0 - 2.0 * bend));
+  const double distance = m_distance * std::exp(logLeft);
   for (std::size_t axis = 0; axis < 3; ++axis)
   {
-    gap[axis] = mapEye[axis] - restEye[axis];
+    m_eye[axis] = middle[axis] + distance * bearing[axis];
   }
-  const double span = std::sqrt(Dot(gap, gap));
-  const double least = std::clamp(m_distance / std::max(span, 1.0), 1e-15, 0.5);
-  const double left = (std::pow(least, share) - least) / (1.0 - least);
-  for (std::size_t axis = 0; axis < 3; ++axis)
+  // The camera rolls from the map's axes to the rest's as the eye comes in, and looks from the map's axis to the
+  // station's middle over the start of the way: at both ends it is exactly the map's and the rest's.
+  const Turn turn = TurnBetween(TurnOf(mapRight, mapUp, mapToward), TurnOf(Wide(m_right), Wide(m_up), restToward), come);
+  const double aim = std::clamp(come / APPROACH_AIM_SHARE, 0.0, 1.0);
+  const Vector toward = Between(mapToward, bearing, aim * aim * (3.0 - 2.0 * aim));
+  const Vector right = UnitOf(Cross(TurnedAxis(turn, 1), toward));
+  m_toward = Narrow(toward);
+  m_right = Narrow(right);
+  m_up = Narrow(Cross(toward, right));
+  const double focal = mapFocal * std::pow(restFocal / mapFocal, come);
+  Point axisPixel = {_approach.axis.x + (restAxis.x - _approach.axis.x) * static_cast<float>(come),
+                     _approach.axis.y + (restAxis.y - _approach.axis.y) * static_cast<float>(come)};
+  // As it comes, the axis is raised or lowered on the screen so that the top of the body's limb above its column stands
+  // where the horizon does at rest: the camera looks down by less than at rest on its way, and the limb would fall out
+  // of the view's foot. A move of the axis on the screen turns no direction, so the sky, the light and the body's lit
+  // side are as they were. At rest it is the rest's axis.
   {
-    m_eye[axis] = restEye[axis] + left * gap[axis];
+    const Vector centerward = {center[0] - m_eye[0], center[1] - m_eye[1], center[2] - m_eye[2]};
+    const double reach = std::sqrt(Dot(centerward, centerward));
+    const double below = std::atan2(-Dot(centerward, Wide(m_up)), -Dot(centerward, Wide(m_toward)));
+    const double top = std::clamp(below - std::asin(std::min(1.0, m_bodyRadius / std::max(reach, m_bodyRadius))), -1.4, 1.4);
+    const double held = static_cast<double>(restHorizon) - focal * std::tan(top);
+    const double hold = std::clamp(come / APPROACH_HORIZON_HELD_SHARE, 0.0, 1.0);
+    const double weight = hold * hold * (3.0 - 2.0 * hold);
+    axisPixel.y += static_cast<float>(weight * (held - static_cast<double>(axisPixel.y)));
   }
-  // The camera turns from the map's axes to the rest's at an even rate, and its focal length and axis go with it.
-  const Turn turn = TurnBetween(TurnOf(mapRight, mapUp, mapToward), TurnOf(Wide(m_right), Wide(m_up), Wide(m_toward)), share);
-  m_right = Narrow(TurnedAxis(turn, 0));
-  m_up = Narrow(TurnedAxis(turn, 1));
-  m_toward = Narrow(TurnedAxis(turn, 2));
-  const double focal = mapFocal * std::pow(restFocal / mapFocal, share);
-  const Point axisPixel = {_approach.axis.x + (restAxis.x - _approach.axis.x) * static_cast<float>(share),
-                           _approach.axis.y + (restAxis.y - _approach.axis.y) * static_cast<float>(share)};
   m_scaleY = static_cast<float>(focal * std::tan(FIELD_OF_VIEW_RADIANS * 0.5));
   m_scaleX = m_scaleY * static_cast<float>(m_aspect);
   m_centerX = axisPixel.x;
   m_footY = axisPixel.y - m_scaleY * m_footNdc;
 
   // Looking along the view, through the station's middle's distance.
-  const Vector middle = {0.0, static_cast<double>(_plan.heightMeters) * 0.5, 0.0};
-  Vector fromMiddle = {};
-  for (std::size_t axis = 0; axis < 3; ++axis)
-  {
-    fromMiddle[axis] = m_eye[axis] - middle[axis];
-  }
-  const double distance = std::max(1.0, std::sqrt(Dot(fromMiddle, fromMiddle)));
-  m_distance = distance;
+  m_distance = std::max(1.0, distance);
   const std::array<double, 3> target = {m_eye[0] - distance * static_cast<double>(m_toward[0]),
                                         m_eye[1] - distance * static_cast<double>(m_toward[1]),
                                         m_eye[2] - distance * static_cast<double>(m_toward[2])};

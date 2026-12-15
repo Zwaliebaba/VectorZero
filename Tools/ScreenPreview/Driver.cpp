@@ -1370,7 +1370,9 @@ int Run(int _argc, char** _argv)
     {
       if (grown)
       {
-        // Cradle grown: Command at 4, and the free sites it brings (COMMAND_SITES).
+        // Cradle grown: Command at 4, the free sites it brings (COMMAND_SITES) and the staff it houses (COMMAND_STAFF).
+        _base.commandLevel = 4;
+        _base.staffHoused = CommonLogic::COMMAND_STAFF[3];
         for (GameApp::BaseSite& site : _base.sites)
         {
           if (site.kind == CommonLogic::ModuleKind::Command)

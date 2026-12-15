@@ -820,6 +820,9 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       DrawStationSky(_ui, below, m_sky);
     }
   }
+  // On a glide from the map the panels come in with the marks, over the last fifth of the approach, and going out they
+  // leave over its first (C-20): the frame's bar and the rail stand throughout.
+  const NeuronClient::DrawList::Mark panels = _ui.Draw().Here();
   if (m_offersSystem && founding)
   {
     // Only the frame's bar and rail stand, and one plain line where the stats are.
@@ -854,6 +857,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     {
       ShowShips(_ui, *shipsArea, _base);
     }
+  }
+  if (m_handoff.has_value())
+  {
+    _ui.Draw().FadeSince(panels, std::clamp((m_handoff->share - 0.8f) / 0.2f, 0.0f, 1.0f));
   }
   if (const std::optional<RailJump> jump =
         sheetOverRail ? std::nullopt : m_rail.Show(_ui, railArea, _base, landscape ? RailForm::Column : RailForm::Strip);
@@ -2196,6 +2203,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   plan.pitchRadians = StationPitchOnLine(plan, spireBox, _ui.Bounds(), ships);
   const std::vector<ShipBerth> places = FramedBerths(plan, waiting);
   const StationCamera rest(plan, spireBox, _ui.Bounds(), ships);
+  m_restDistance = rest.Distance();
   // On a glide from the map, the camera comes from the map's view of the body to its rest (C-20); otherwise it rests,
   // or goes to the Dock.
   const std::optional<StationApproach> approach = m_handoff.has_value() && m_stationFrame.has_value()

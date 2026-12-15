@@ -202,6 +202,11 @@ public:
   {
     m_climbFrom = _wallMilliseconds;
   }
+  /// How far the station's camera stood from its middle at rest when it was last drawn: nothing until it has been.
+  [[nodiscard]] std::optional<double> RestDistanceMeters() const noexcept
+  {
+    return m_restDistance;
+  }
 
   /// The baked table of the station's parts (ADR-072): the base is drawn as its station (D296), and there is no other
   /// base screen (D308). The client does not start without one; until it is given, nothing of the base is drawn. The
@@ -371,6 +376,7 @@ private:
   std::optional<MapHandoff> m_handoff;             // on a glide from the map or back to it (C-20)
   std::optional<std::int64_t> m_climbFrom;         // when the light started to climb (C-20)
   bool m_climbing = false;                         // the light is still climbing
+  std::optional<double> m_restDistance;            // the rest camera's distance from the station, as last drawn
   std::optional<double> m_pulseSeconds;            // the wall clock of the pulses, while the screen is awake (D201)
   bool m_pulsing = false;                          // something pulsed on this frame
   std::optional<CommonLogic::BodyId> m_outpost;

@@ -686,7 +686,11 @@ MapHandoff SystemView::HandoffOnto(CommonLogic::BodyId _body, const std::optiona
     m_homeTurn = m_opening->turnRadians;
   }
   SystemCamera on = m_camera;
-  on.Place(BodyPose(_body, _map.value_or(m_opening.value_or(m_camera.Shown())), system, seconds));
+  const MapPose left = _map.value_or(m_opening.value_or(m_camera.Shown()));
+  const MapPose pose = BodyPose(_body, left, system, seconds);
+  handoff.mapLogScale = left.logScale;
+  handoff.poseLogScale = pose.logScale;
+  on.Place(pose);
   const NeuronClient::PerspectiveCamera camera = on.CameraAt(system, seconds, m_viewport, m_pixelsPerMillimeter);
   const auto narrow = [](NeuronClient::WorldVector _axis)
   { return std::array{static_cast<float>(_axis.x), static_cast<float>(_axis.y), static_cast<float>(_axis.z)}; };

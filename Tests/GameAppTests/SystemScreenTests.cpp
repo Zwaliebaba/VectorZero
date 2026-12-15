@@ -96,16 +96,16 @@ public:
     SystemZoom zoom;
     Assert::IsTrue(zoom.Enter(FIRST, 0));
     Assert::IsTrue(zoom.Stage() == ZoomStage::Entering);
-    zoom.Tick(GameApp::ZOOM_MILLISECONDS - 1);
+    zoom.Tick(GameApp::HANDOFF_MILLISECONDS - 1);
     Assert::IsTrue(zoom.Stage() == ZoomStage::Entering);
-    Assert::IsTrue(zoom.RemainingMilliseconds(GameApp::ZOOM_MILLISECONDS - 1) == 1);
-    zoom.Tick(GameApp::ZOOM_MILLISECONDS);
+    Assert::IsTrue(zoom.RemainingMilliseconds(GameApp::HANDOFF_MILLISECONDS - 1) == 1);
+    zoom.Tick(GameApp::HANDOFF_MILLISECONDS);
     Assert::IsTrue(zoom.Stage() == ZoomStage::Outpost);
 
     Assert::IsTrue(zoom.Leave(1'000));
     Assert::IsTrue(zoom.Stage() == ZoomStage::Leaving);
     Assert::IsTrue(zoom.Subject() == FIRST);
-    zoom.Tick(1'000 + GameApp::ZOOM_MILLISECONDS);
+    zoom.Tick(1'000 + GameApp::HANDOFF_MILLISECONDS);
     Assert::IsTrue(zoom.Stage() == ZoomStage::Map);
     Assert::IsFalse(zoom.Subject().has_value());
     Assert::IsFalse(zoom.Leave(2'000), L"The map has nowhere to leave for");
@@ -119,7 +119,7 @@ public:
     Assert::IsTrue(zoom.Enter(SECOND, 0));
     Assert::IsTrue(zoom.From() == FIRST);
     Assert::IsTrue(zoom.Subject() == SECOND);
-    zoom.Tick(GameApp::ZOOM_MILLISECONDS);
+    zoom.Tick(GameApp::HANDOFF_MILLISECONDS);
     Assert::IsTrue(zoom.Stage() == ZoomStage::Outpost);
     Assert::IsFalse(zoom.From().has_value());
   }
@@ -131,7 +131,7 @@ public:
     Assert::IsTrue(zoom.Enter(FIRST, 0));
     Assert::IsFalse(zoom.Enter(SECOND, 10));
     Assert::IsFalse(zoom.Enter(FIRST, 10));
-    constexpr std::int64_t AT = GameApp::ZOOM_MILLISECONDS / 3;
+    constexpr std::int64_t AT = GameApp::HANDOFF_MILLISECONDS / 3;
     const double reached = zoom.Closeness(AT);
     Assert::IsTrue(zoom.Leave(AT));
     Assert::IsTrue(zoom.Stage() == ZoomStage::Leaving);
@@ -142,7 +142,7 @@ public:
     const double back = zoom.Closeness(AT + 60);
     Assert::IsTrue(zoom.Enter(FIRST, AT + 60));
     Assert::AreEqual(back, zoom.Closeness(AT + 60), 0.01);
-    zoom.Tick(AT + 60 + GameApp::ZOOM_MILLISECONDS);
+    zoom.Tick(AT + 60 + GameApp::HANDOFF_MILLISECONDS);
     Assert::IsTrue(zoom.Stage() == ZoomStage::Outpost);
     Assert::IsTrue(zoom.Subject() == FIRST);
   }
@@ -163,15 +163,15 @@ public:
     SystemZoom zoom;
     static_cast<void>(zoom.Enter(FIRST, 0));
     double last = -1.0;
-    for (std::int64_t step = 0; step <= GameApp::ZOOM_MILLISECONDS; step += GameApp::ZOOM_MILLISECONDS / 10)
+    for (std::int64_t step = 0; step <= GameApp::HANDOFF_MILLISECONDS; step += GameApp::HANDOFF_MILLISECONDS / 10)
     {
       const double closeness = zoom.Closeness(step);
       Assert::IsTrue(closeness >= last);
       last = closeness;
     }
     Assert::AreEqual(0.0, zoom.Closeness(0));
-    Assert::AreEqual(0.5, zoom.Closeness(GameApp::ZOOM_MILLISECONDS / 2), 1e-9);
-    Assert::AreEqual(1.0, zoom.Closeness(GameApp::ZOOM_MILLISECONDS), L"The frame that reaches the end draws exactly 1 (M29)");
+    Assert::AreEqual(0.5, zoom.Closeness(GameApp::HANDOFF_MILLISECONDS / 2), 1e-9);
+    Assert::AreEqual(1.0, zoom.Closeness(GameApp::HANDOFF_MILLISECONDS), L"The frame that reaches the end draws exactly 1 (M29)");
 
     // The scale halves its log at half way, the focus comes to the body as the width does, and each
     // end is the pose it was given, bit for bit (M29).
@@ -212,9 +212,9 @@ public:
       static_cast<void>(bench.Tap(L"System map"));
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving);
       Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::SystemMap);
-      const GameApp::SystemScreenResult gliding = bench.Wait(GameApp::ZOOM_MILLISECONDS / 2);
+      const GameApp::SystemScreenResult gliding = bench.Wait(GameApp::HANDOFF_MILLISECONDS / 2);
       Assert::IsTrue(gliding.redrawAfterWallMilliseconds.has_value(), L"A glide asks for its next frame");
-      const GameApp::SystemScreenResult out = bench.Wait(GameApp::ZOOM_MILLISECONDS);
+      const GameApp::SystemScreenResult out = bench.Wait(GameApp::HANDOFF_MILLISECONDS);
       static_cast<void>(bench.Frame());
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
       // The glide is over and the map rests: no more frames every 16 ms (M34). The star is off the
@@ -347,11 +347,11 @@ public:
     static_cast<void>(bench.Frame());
     static_cast<void>(bench.Key(2));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving);
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::SystemMap);
     static_cast<void>(bench.Key(1));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle, L"The Outpost tab goes back to the planet screen last shown");
   }
@@ -522,7 +522,7 @@ public:
       Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->hasBase);
       static_cast<void>(bench.Tap(L"View base ↗"));
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
-      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
       Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle);
       Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::Outpost);
@@ -541,7 +541,7 @@ public:
     bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.veil});
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering, L"A base named by a card is glided onto");
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil);
   }
 
@@ -569,7 +569,7 @@ public:
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
     Assert::IsTrue(bench.screen.HintPlanet() == bench.veil, L"Held while the glide is under way");
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil && bench.screen.HintPlanet() == bench.veil);
     bench.OnTheMap();
@@ -616,7 +616,7 @@ public:
       SystemBench bench(viewport);
       bench.OnTheMap();
       bench.screen.ChooseBody(bench.marrow);
-      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
       const auto drawsSplint = [&] {
         return std::ranges::any_of(bench.screen.Map().Scene().discs,
                                    [](const GameApp::SceneDisc& _disc) { return _disc.name == L"Splint"; });
@@ -630,7 +630,7 @@ public:
       const std::optional<BodyId> splint = bench.valen.FindBody("Splint");
       Assert::IsTrue(splint.has_value());
       bench.screen.ChooseBody(splint.value_or(BodyId{}));
-      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
       Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->name == L"Splint");
     }
   }
@@ -700,10 +700,10 @@ public:
 
     bench.screen.ChooseBody(bench.veil);
     static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     static_cast<void>(bench.Frame());
     static_cast<void>(bench.Tap(L"View base ↗"));
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil);
   }
@@ -717,7 +717,7 @@ public:
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
     Assert::IsFalse(bench.screen.PlanetScreen(bench.veil)->SheetSite().has_value());
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil);
     Assert::IsTrue(bench.screen.PlanetScreen(bench.veil)->SheetSite() == 3u);
@@ -2208,7 +2208,7 @@ public:
     bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.marrow});
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving);
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     Assert::IsTrue(bench.screen.Map().Camera().Shown() == left, L"The pose is restored");
     Assert::IsTrue(bench.screen.Map().SelectedBody() == bench.marrow, L"The place is selected");
     static_cast<void>(bench.Frame());
@@ -2745,7 +2745,7 @@ public:
                      L"Hollin's tag carries the seat");
 
       static_cast<void>(bench.Tap(L"Outpost"));
-      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
       Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle, L"The Outpost tab goes to the home base");
     }
@@ -2772,7 +2772,7 @@ public:
     Assert::AreEqual(std::size_t{1}, items.size());
     bench.screen.Jump(items[0].jump);
     static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost && bench.screen.Zoom().Subject() == bench.marrow);
     const GameApp::BaseScreen* marrow = bench.screen.PlanetScreen(bench.marrow);
@@ -2817,7 +2817,7 @@ public:
     Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->hasBase, L"Marrow's card has its base");
     static_cast<void>(bench.Tap(L"View base ↗"));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.marrow);
   }

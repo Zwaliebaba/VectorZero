@@ -237,6 +237,7 @@ private:
   /// opens them in a popover (M18). A chip selects its member and moves nothing.
   void ShowMembers(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
 
+  HandoffLegs m_legs;                                  // where this frame's glide is, by leg (C-20)
   std::deque<Pane> m_foundings;                        // a body a settler founds on, where no outpost stands yet (C-20)
   std::vector<CommonLogic::BodyId> m_climbed;          // the outposts whose screen this launch has drawn: their light climbs once (C-20)
   std::deque<Pane> m_panes;                            // a deque, so that a pane's BaseFeed, which its orders point at, never moves
