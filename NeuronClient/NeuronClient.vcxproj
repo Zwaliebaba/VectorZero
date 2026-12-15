@@ -192,10 +192,14 @@
     <ClInclude Include="Input.h" />
     <ClInclude Include="Layout.h" />
     <ClInclude Include="MapLabel.h" />
+    <ClInclude Include="MeshPipeline.h" />
+    <ClInclude Include="MeshView.h" />
+    <ClInclude Include="ModelTable.h" />
     <ClInclude Include="Monitor.h" />
     <ClInclude Include="PixMarkers.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="ScreenMetrics.h" />
+    <ClInclude Include="StationParts.h" />
     <ClInclude Include="SwapChain.h" />
     <ClInclude Include="TextStyle.h" />
     <ClInclude Include="TextSystem.h" />
@@ -215,6 +219,9 @@
     <ClCompile Include="GraphicsDevice.cpp" />
     <ClCompile Include="Layout.cpp" />
     <ClCompile Include="MapLabel.cpp" />
+    <ClCompile Include="MeshPipeline.cpp" />
+    <ClCompile Include="MeshView.cpp" />
+    <ClCompile Include="ModelTable.cpp" />
     <ClCompile Include="Monitor.cpp" />
     <ClCompile Include="PixMarkers.cpp" />
     <ClCompile Include="Renderer.cpp" />
@@ -231,6 +238,54 @@
   <ItemGroup>
     <FxCompile Include="Shader\BackdropPS.hlsl">
       <ShaderType>Pixel</ShaderType>
+      <ShaderModel>6.7</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput>
+      </ObjectFileOutput>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>6.7</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput>
+      </ObjectFileOutput>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshResolvePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>6.7</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput>
+      </ObjectFileOutput>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshResolveVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>6.7</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput>
+      </ObjectFileOutput>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
       <ShaderModel>6.7</ShaderModel>
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
@@ -321,6 +376,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+    <None Include="Model\StationParts.bin" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

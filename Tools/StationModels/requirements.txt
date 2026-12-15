@@ -1,0 +1,2 @@
+# Python 3.13. Blender as a Python module: the geometry kernel of the part scripts, and Cycles for the renders.
+bpy==5.3.1

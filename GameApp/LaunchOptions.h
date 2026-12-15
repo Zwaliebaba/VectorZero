@@ -15,6 +15,8 @@ struct LaunchOptions
   bool dev = false;                // the developer controls are offered
   bool software = false;           // WARP, only with --dev, for Windows rendering diagnostics
   bool frameLog = false;           // a line a frame to the debugger, for the application smoke test
+  bool station = false;            // the developer view of the station's spike in place of the game, only with --dev (ADR-072)
+  bool stationMultisample = false; // that view's solids at four samples a pixel, only with --station
 };
 
 /// LaunchOptions, or why there are none.
@@ -34,6 +36,10 @@ struct LaunchParse
 ///   --frame-log     writes each frame's CPU and GPU time and glyph count to the debugger, as
 ///                   "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs", which the application smoke
 ///                   test reads; without it a run writes nothing a frame;
+///   --station       shows the developer view of the station's spike in place of the game, only with --dev: a
+///                   spire of plain parts over Cradle's disc, with its frame's cost (ADR-072). No run is begun,
+///                   loaded, saved or logged under it;
+///   --station-msaa  draws that view's solids at four samples a pixel, only with --station;
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is
 ///                   what a launch runs (D138). It was the first week's option before, and
 ///                   shortcuts that still pass it keep working.

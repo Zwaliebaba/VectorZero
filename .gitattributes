@@ -102,3 +102,6 @@
 # normalization pass can never corrupt one.
 *.rc            -text
 *.rc2           -text
+
+# The baked table of models (ADR-072) is bytes a tool wrote, and the same bytes on every run: never a text file.
+*.bin           binary

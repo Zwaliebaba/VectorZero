@@ -209,6 +209,7 @@
   <ItemGroup>
     <ClCompile Include="BaseViewTests.cpp" />
     <ClCompile Include="DevControlsTests.cpp" />
+    <ClCompile Include="StationSpikeTests.cpp" />
     <ClCompile Include="FramingTests.cpp" />
     <ClCompile Include="KitCardScreenTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />

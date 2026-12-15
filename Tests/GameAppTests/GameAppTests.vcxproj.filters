@@ -53,6 +53,9 @@
     <ClCompile Include="DevControlsTests.cpp">
       <Filter>Developer</Filter>
     </ClCompile>
+    <ClCompile Include="StationSpikeTests.cpp">
+      <Filter>Developer</Filter>
+    </ClCompile>
     <ClCompile Include="FramingTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -99,6 +100,56 @@ public:
     copy.Append(draw);
     Assert::IsTrue(copy.Batches().size() == 4 && copy.Batches()[1].kind == BatchKind::Stars &&
                    copy.Batches()[2].kind == BatchKind::Coronas);
+  }
+
+  TEST_METHOD(AMeshPassIsABatchOfItsOwnInItsPlace)
+  {
+    // ADR-072: solids are drawn where the list has them, after what came before and before what comes after, and
+    // each pass keeps its own scene and its own run of instances.
+    NeuronClient::DrawList draw;
+    const Color white = {1, 1, 1, 1};
+    NeuronClient::MeshScene scene;
+    scene.clip[0] = 2.0f;
+    std::vector<NeuronClient::MeshInstance> instances(3);
+    instances[1].part = 4;
+    instances[2].lamp = 1.0f;
+
+    draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::IceShell, 1u, white, 0.0f, 0.0f, 1.0f);
+    draw.DrawMeshes(scene, instances);
+    draw.DrawMeshes(scene, {});
+    draw.FillRect({0, 0, 10, 10}, white);
+
+    const std::vector<NeuronClient::Batch>& batches = draw.Batches();
+    Assert::AreEqual(std::size_t{3}, batches.size(), L"A pass of nothing is not a pass");
+    Assert::IsTrue(batches[0].kind == BatchKind::Surfaces);
+    Assert::IsTrue(batches[1].kind == BatchKind::Meshes && batches[1].first == 0 && batches[1].count == 1);
+    Assert::IsTrue(batches[2].kind == BatchKind::Shapes);
+    Assert::AreEqual(std::size_t{2}, draw.Shapes().size(), L"A mesh pass adds no shape");
+    Assert::AreEqual(std::size_t{1}, draw.MeshPasses().size());
+    Assert::AreEqual(std::size_t{3}, draw.MeshPasses()[0].count);
+    Assert::AreEqual(2.0f, draw.MeshPasses()[0].scene.clip[0]);
+    Assert::AreEqual(4U, draw.Meshes()[1].part);
+
+    // A second pass straight after is another pass of the same batch, with the instances after the first's.
+    draw.DrawMeshes(scene, std::span(instances).first(2));
+    draw.DrawMeshes(scene, std::span(instances).last(1));
+    Assert::IsTrue(draw.Batches().back().kind == BatchKind::Meshes && draw.Batches().back().first == 1 && draw.Batches().back().count == 2);
+    Assert::AreEqual(std::size_t{5}, draw.MeshPasses()[2].first);
+    Assert::AreEqual(1.0f, draw.Meshes()[5].lamp);
+
+    // Appended, the passes keep their place among the other batches and their instances.
+    NeuronClient::DrawList copy;
+    copy.DrawMeshes(scene, std::span(instances).first(1));
+    copy.Append(draw);
+    Assert::AreEqual(std::size_t{4}, copy.MeshPasses().size());
+    Assert::AreEqual(std::size_t{7}, copy.Meshes().size());
+    Assert::IsTrue(copy.Batches()[0].kind == BatchKind::Meshes && copy.Batches()[1].kind == BatchKind::Surfaces);
+    Assert::IsTrue(copy.Batches()[2].kind == BatchKind::Meshes && copy.Batches()[2].first == 1);
+    Assert::AreEqual(std::size_t{1}, copy.MeshPasses()[1].first);
+    Assert::AreEqual(4U, copy.Meshes()[2].part);
+
+    draw.Clear();
+    Assert::IsTrue(draw.MeshPasses().empty() && draw.Meshes().empty());
   }
 
   TEST_METHOD(AViewBasisSplitsBatchesAndTheIdentityIsTheDefault)

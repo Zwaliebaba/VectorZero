@@ -23,7 +23,7 @@ LIBRARIES = ['NeuronCore', 'CommonLogic', 'GameLogic', 'NeuronClient', 'GameApp'
 # preview has no device, window, DirectWrite or WinPixEventRuntime.
 WINDOWS_ONLY = {
   'pch', 'QuicApi', 'Client', 'GraphicsDevice', 'SwapChain', 'Renderer', 'Window', 'Monitor', 'UploadRing', 'TextSystem',
-  'PixMarkers'
+  'PixMarkers', 'MeshPipeline'
 }
 
 # The Windows headers the libraries include, as empty files.
