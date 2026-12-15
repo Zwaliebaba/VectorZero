@@ -16,7 +16,7 @@ enum class StationPart : std::uint32_t
   ShipyardEnd = 3,  // the spider at each end of the Shipyard's frame
   ShipyardBay = 4,  // one bay of the frame a hull is built in: one a level
   HabitatRing = 5,  // one ring: one a level
-  DockHub = 6,      // the drum the arms stand out from
+  DockHub = 6,      // one length of the Dock's hub, the socket of one arm: one a level
   DockArm = 7,      // one arm, along +X: one a level
   CommandCore = 8,  // Command at level 1, with the lock toward +Z
   CommandDeck = 9,  // one deck on the core: one for each level above 1
@@ -28,7 +28,7 @@ enum class StationPart : std::uint32_t
   Collar = 15,      // the empty place of a free site
   BuildFrame = 16,  // the scaffold round a section in build, stretched along the spire to fit
   ShieldFrame = 17, // the Shield's ribs, made for a station 600 m tall
-  ShieldHoop = 18,  // one hoop of emitters: one a level
+  ShieldHoop = 18,  // one hoop of emitters, with no lamp: one a level
   SeatShip = 19,    // the seat's own ship, 30 m
   SurveyShip = 20,  // the survey ship, 45 m
   GuardShip = 21,   // the guard ship, 60 m

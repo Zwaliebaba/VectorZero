@@ -268,9 +268,10 @@ def Aim(_target, _azimuthDegrees, _elevationDegrees, _distance):
   return matrix
 
 
-def ShipAtArm(_stage, _hull, _dockHeight, _arm, _mode='lit'):
-  """A ship waiting at a Dock arm, its tail at the berth and its nose out."""
-  _stage.Part(_hull, Translate(0.0, _dockHeight, 0.0) @ Yaw(Assembly.DOCK_ARM_YAW_STEP * _arm)
+def ShipAtArm(_stage, _hull, _dockHeight, _arm, _dockLevel, _mode='lit'):
+  """A ship waiting at arm _arm of a Dock, its tail at the berth and its nose out."""
+  arm = [part for part in Assembly.Module('Dock', _dockLevel)[0] if part.part == 'DockArm'][_arm]
+  _stage.Part(_hull, Translate(0.0, _dockHeight + arm.height, 0.0) @ Yaw(arm.yawDegrees)
               @ Translate(ARM_BERTH + 0.5 * HULL_LENGTHS[_hull], ARM_HEIGHT, 0.0) @ Yaw(-90.0), _mode)
 
 
@@ -431,13 +432,15 @@ def DockCloseUp(_out, _name):
   levels = {kind: level for kind, level in Assembly.HOME_FULL.items() if kind != 'Array'}
   stage.Assembly(Assembly.Station(levels)[0])
   dock = HeightOf(levels, 'Dock')
-  for arm, hull in enumerate(('Freighter', 'SurveyShip', 'GuardShip', 'Settler', 'SurveyShip')):
-    ShipAtArm(stage, hull, dock, arm)
+  # One arm is left empty, so that an arm is seen as it is without its ship.
+  for arm, hull in ((0, 'GuardShip'), (1, 'Freighter'), (3, 'SurveyShip'), (4, 'Settler')):
+    ShipAtArm(stage, hull, dock, arm, levels['Dock'])
   SeatShipAtLock(stage, HeightOf(levels, 'Command'))
   stage.Camera((0.0, dock + 30.0, 0.0), 28.0, 16.0, 380.0)
   stage.Sun(-35.0, 25.0)
-  caption = "ships at the Dock, at true scale: freighter, survey ship, guard ship, settler; the seat's ship at the lock"
-  stage.Label(caption, stage.ScreenPoint(0.0, 112.0, (0.0, dock + 30.0, 0.0)), 5.6)
+  caption = ("ships at the Dock, at true scale:\n" "guard ship, freighter, survey ship, settler;\n"
+             "the seat's ship at the lock")
+  stage.Label(caption, stage.ScreenPoint(-115.0, -88.0, (0.0, dock + 30.0, 0.0)), 5.6)
   stage.Render(_out, _name)
 
 
@@ -452,7 +455,7 @@ PICTURES = {
     out, name, ('Array', 'Shipyard'), 420.0, 96.0, 100.0),
   'FamiliesCommandHabitatDepot': lambda out, name: FamilySheet(
     out, name, ('Command', 'Habitat', 'Depot'), 520.0, 84.0, 66.0, 1500, 560),
-  'FamiliesDockLab': lambda out, name: FamilySheet(out, name, ('Dock', 'Lab'), 520.0, 126.0, 46.0, 1500, 480),
+  'FamiliesDockLab': lambda out, name: FamilySheet(out, name, ('Dock', 'Lab'), 520.0, 126.0, 52.0, 1500, 520),
   'FamiliesKeelCollarFrame': FramesSheet,
   'Shield': ShieldSheet,
   'Hulls': lambda out, name: HullSheet(out, name, False, 'the hulls at one scale'),

@@ -4,6 +4,7 @@ The station and the ships are models, built by the Blender scripts in this folde
 
 - **a script for each family of part**, which builds its geometry in code on `Kit.py`;
 - **`Bake.py`**, which writes the table the game reads, `NeuronClient/Model/StationParts.bin`, and the enum that names its parts, `NeuronClient/StationParts.h`, and checks the table by reading it back;
+- **`Check.py`**, the same check alone, over the committed files, which needs no Blender;
 - **`Render.py`**, which draws the pictures in `Design/Mockups/Station/` for the owner's approval;
 - **`Assembly.py`**, which says which parts make which module at which level. The game assembles from the same table, in section 4 below.
 
@@ -18,13 +19,14 @@ python3.13 -m pip install -r Tools/StationModels/requirements.txt
 
 python3 Tools/StationModels/Bake.py            # build every part, write the two files, read the table back and check it
 python3 Tools/StationModels/Bake.py --check    # write nothing; fail unless the committed files are these bytes
+python3 Tools/StationModels/Check.py           # no Blender: is the committed table sound, and does the header name its parts
 python3 Tools/StationModels/Render.py          # every picture, to Design/Mockups/Station/
 python3 Tools/StationModels/Render.py Hulls StationPhone      # some of them
 python3 Tools/StationModels/Render.py --backfaces --out /tmp/x  # faces seen from behind in magenta
 python3 Tools/StationModels/Assembly.py        # print section 4's table of modules
 ```
 
-Measured on a four-core Linux container, 15 December 2026: a bake takes 0.85 s, of which building the 26 parts is 0.3 s and the rest is loading Blender; all eleven pictures take 14 s.
+Measured on a four-core Linux container, 15 December 2026: a bake takes 0.85 s, of which building the 26 parts is 0.3 s and the rest is loading Blender; `Check.py` takes 0.1 s; all eleven pictures take 14 s.
 
 **After changing a part:** bake, render, run `Render.py --backfaces` and look for magenta, and commit the scripts, the two generated files and the pictures together.
 
@@ -57,9 +59,11 @@ Indices, indexCount values of uint32
 
 **How the baker fills it.** The parts are in the order of their numbers, so record k is part k. Each part's indices and vertices follow the part before it, and its indices count from 0 within the part, so `baseVertex` is where its vertices begin. Corners that share a position, a normal and a material are one vertex. A round surface has smooth normals across its faces and a hard edge has two vertices; a solid of fewer than eight sides is faceted, as Command's hexagon is.
 
-**The budget** is 100,000 vertices and 3 MB for everything. The table holds 25,160 vertices and 19,048 triangles in 934,320 bytes: a quarter of the vertices and under a third of the bytes.
+**The budget** is 100,000 vertices and 3 MB for everything. The table holds 26,292 vertices and 19,940 triangles in 976,720 bytes: a quarter of the vertices and a third of the bytes.
 
-**The check.** `Bake.py` reads the written file back and fails on: a wrong magic or a size the counts do not explain; a count over the budget; a part number that is unknown or used twice; reserved words that are not zero; an index count that is not a multiple of 3; parts that do not follow one another or do not use every index and vertex; an index out of range; a vertex no triangle uses; bounds that are not its vertices'; a normal that is not finite or not unit length within 0.00001; a material above 5; a triangle with no area; and a triangle wound against its normals.
+**The check.** `Bake.py` reads the written file back, and `Check.py` reads the committed one, and each fails on: a wrong magic or a size the counts do not explain; a count over the budget; a part number that is unknown or used twice; reserved words that are not zero; an index count that is not a multiple of 3; parts that do not follow one another or do not use every index and vertex; an index out of range; a vertex no triangle uses; bounds that are not its vertices'; a normal that is not finite or not unit length within 0.00001; a material above 5; a triangle with no area; a triangle wound against its normals; and a header whose enum is not `PartNames.py`'s, name for name and number for number.
+
+**`Check.py` needs no Blender.** It imports only the standard library and `PartNames.py`, and runs on Python 3.11 and 3.12 as well as 3.13, so a build can run it where `bpy` cannot be installed. It says whether the committed table is sound. Whether the table is what the scripts bake is `Bake.py --check`'s question, and that one needs Blender.
 
 **What the check cannot see** is a whole face wound inside out, since its normal turns with it. `Render.py --backfaces` shows that: it paints every face seen from behind in magenta, and a sound set of parts shows none.
 
@@ -95,11 +99,11 @@ A **placement** is a part, the height of its origin, its turn about the spire an
 | Command | 3 | CommandCore + 2 CommandDeck + CommandCap | 68 | 6 |
 | Command | 4 | CommandCore + 3 CommandDeck + CommandCap | 80 | 8 |
 | Command | 5 | CommandCore + 4 CommandDeck + CommandCap | 92 | 10 |
-| Dock | 1 | DockHub + DockArm | 22 | 2 |
-| Dock | 2 | DockHub + 2 DockArm | 22 | 4 |
-| Dock | 3 | DockHub + 3 DockArm | 22 | 6 |
-| Dock | 4 | DockHub + 4 DockArm | 22 | 8 |
-| Dock | 5 | DockHub + 5 DockArm | 22 | 10 |
+| Dock | 1 | DockHub + DockArm | 12 | 2 |
+| Dock | 2 | 2 DockHub + 2 DockArm | 24 | 4 |
+| Dock | 3 | 3 DockHub + 3 DockArm | 36 | 6 |
+| Dock | 4 | 4 DockHub + 4 DockArm | 48 | 8 |
+| Dock | 5 | 5 DockHub + 5 DockArm | 60 | 10 |
 | Habitat | 1 | HabitatRing | 13 | 2 |
 | Habitat | 2 | 2 HabitatRing | 26 | 4 |
 | Habitat | 3 | 3 HabitatRing | 39 | 6 |
@@ -116,16 +120,16 @@ A **placement** is a part, the height of its origin, its turn about the spire an
 | Depot | 5 | 3 DepotTier + 5 DepotTank | 60 | 10 |
 | Depot | 6 | 3 DepotTier + 6 DepotTank | 60 | 12 |
 
-The home station with Command 1 and three free sites is 130 m tall. With every module at its highest it is 588 m.
+The home station with Command 1 and three free sites is 130 m tall. With every module at its highest it is 626 m.
 
 **Where each part of a module stands,** from the module's foot. Heights are in metres and turns in degrees; k counts from 0.
 
 | Module | Placements |
 |---|---|
 | Array, level n | `ArrayMast` k at height 24k, turned 90k, for k under n; `ArrayTip` at 24n |
-| Lab, level n | `LabCore` at 0; `LabBoom` k at heights 6.5, 12 and 17.5, turned 0, 60 and 120 |
+| Lab, level n | `LabCore` at 0; `LabBoom` k at heights 6.5, 12 and 17.5, turned 0, 180 and 0: all in one plane, the long end to one side and the other in turn |
 | Command, level n | `CommandCore` at 0; `CommandDeck` k at 36 + 12k, for k under n - 1; `CommandCap` at 36 + 12(n - 1) |
-| Dock, level n | `DockHub` at 0; `DockArm` k at 0, turned 72k |
+| Dock, level n | `DockHub` and `DockArm` k both at 12(n - 1 - k), the arm turned 180k: the first arm is the topmost, and the arms stand to one side and the other in turn |
 | Habitat, level n | `HabitatRing` k at 13k |
 | Shipyard, level n | `ShipyardEnd` at 0; `ShipyardBay` k at 3 + 42k; `ShipyardEnd` at 3 + 42n |
 | Depot, level n | `DepotTier` t at 20t, turned 60t, for t under (n + 1) / 2 rounded down; `DepotTank` k at tier k / 2 rounded down, turned 60 times the tier, and 180 more when k is odd |
@@ -137,7 +141,7 @@ The home station with Command 1 and three free sites is 130 m tall. With every m
 
 | Place | In whose space | Point | The ship |
 |---|---|---|---|
-| A Dock arm's berth | the `DockArm`'s | (55, 11, 0) | its tail at the point, its nose along +X, so its centre is half its length further out |
+| A Dock arm's berth | the `DockArm`'s | (55, 6, 0) | its tail at the point, its nose along +X, so its centre is half its length further out |
 | Command's lock | the `CommandCore`'s | (0, 15, 36), on the face toward +Z | the seat's ship, nose up the spire and belly to the lock, in the pictures |
 | The Shipyard's frame | the `ShipyardBay`'s | the axis | a hull up to 36 m across, its nose up or down the spire; a bay is 42 m long |
 
@@ -152,11 +156,11 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | 2 | `DepotTank` | `Depot.py` | one tank at +X of its tier, 15 m across |
 | 3 | `ShipyardEnd` | `Shipyard.py` | the spider between the spire's joint and the frame's four longerons |
 | 4 | `ShipyardBay` | `Shipyard.py` | one bay of the open frame, 40 m square and 42 m long |
-| 5 | `HabitatRing` | `Habitat.py` | one ring, 52 m across, on its length of spine |
-| 6 | `DockHub` | `Dock.py` | the drum the arms stand out from |
+| 5 | `HabitatRing` | `Habitat.py` | one ring, 52 m across, on its length of spine, a radiator to either side along Z |
+| 6 | `DockHub` | `Dock.py` | one length of the hub, 12 m, the socket of one arm |
 | 7 | `DockArm` | `Dock.py` | one arm along +X, its berth 55 m from the axis |
-| 8 | `CommandCore` | `Command.py` | Command at level 1: a hexagon 60 m across, the lock toward +Z |
-| 9 | `CommandDeck` | `Command.py` | one deck, 44 m across |
+| 8 | `CommandCore` | `Command.py` | Command at level 1: a hexagon 60 m across, the lock toward +Z, a radiator to either side along X |
+| 9 | `CommandDeck` | `Command.py` | one deck, 44 m across, with its own pair of radiators |
 | 10 | `CommandCap` | `Command.py` | the roof, with three whips |
 | 11 | `LabCore` | `Lab.py` | a drum 26 m across |
 | 12 | `LabBoom` | `Lab.py` | one boom through the drum: a sensor head at +X, a dish at -X |
@@ -165,20 +169,22 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | 15 | `Collar` | `Frames.py` | a free site: a thin spine in an open ring of struts |
 | 16 | `BuildFrame` | `Frames.py` | scaffold 64 m across and 20 m tall, stretched to its section |
 | 17 | `ShieldFrame` | `Shield.py` | six ribs round a station 600 m tall, 260 m across |
-| 18 | `ShieldHoop` | `Shield.py` | one hoop with six emitters |
-| 19 | `SeatShip` | `Hulls.py` | the seat's own ship, 30 m: a dart with a canopy and two swept radiators |
-| 20 | `SurveyShip` | `Hulls.py` | 45 m: a great dish forward, a probe, a boom to either side |
-| 21 | `GuardShip` | `Hulls.py` | 60 m: a broad armoured wedge with three gun mounts |
+| 18 | `ShieldHoop` | `Shield.py` | one hoop with six emitters, and no lamp |
+| 19 | `SeatShip` | `Hulls.py` | the seat's own ship, 30 m: a slim hull with a canopy, a tank to either side, two radiators aft |
+| 20 | `SurveyShip` | `Hulls.py` | 45 m: a great dish forward, a probe, a boom to either side, two radiators |
+| 21 | `GuardShip` | `Hulls.py` | 60 m: a broad armoured wedge with three gun mounts, four radiators over and under the engines |
 | 22 | `Freighter` | `Hulls.py` | 110 m: a spine with ten containers in twelve slots |
-| 23 | `Settler` | `Hulls.py` | 120 m: a shield plate, four landers, a habitat drum, four tanks |
-| 24 | `Trader` | `Hulls.py` | 80 m: three cargo spheres on a keel beam, a tall fin |
-| 25 | `Raider` | `Hulls.py` | 50 m: two prongs raked forward of a pod, engines on swept stubs |
+| 23 | `Settler` | `Hulls.py` | 120 m: a shield plate, four landers, a habitat drum, four tanks and four radiators |
+| 24 | `Trader` | `Hulls.py` | 80 m: three cargo spheres on a keel beam, two radiators aft |
+| 25 | `Raider` | `Hulls.py` | 50 m: two long prongs ahead of a pod, an engine out on a boom to either side |
 
-**A part's number is for good.** It is its value in `enum class StationPart` and its `partId` in the table. A new part takes the next free number in `Parts.py`, and a number is never given to another part.
+**A part's number is for good.** It is its value in `enum class StationPart` and its `partId` in the table. A new part takes the next free number in `PartNames.py`, and a number is never given to another part.
 
 **A level is a count of something:** dishes on the Array, booms on the Lab, decks on Command, arms on the Dock, rings on the Habitat, bays on the Shipyard, tanks on the Depot, hoops on the Shield.
 
-**Lamps.** The faces that are lights carry material 3, and the game sets their light for each drawn part. A module has two lamps a level (ADR-047), and section 4's table counts them. The part a level adds carries both: a mast's lit collar and the feed of its dish, a boom's two ends, a deck's two rows, an arm's two berth lights, a ring's two rows of ports, a bay's two floodlights, a tank's two bands. The Command core carries level 1's two rows. The keel has two lamps of its own, a hoop of the Shield has six emitters, and each hull has running lights.
+**Lamps.** The faces that are lights carry material 3, and the game sets their light for each drawn part. A module has two lamps a level (ADR-047), and section 4's table counts them. The part a level adds carries both: a mast's lit collar and the feed of its dish, a boom's two ends, a deck's two rows, an arm's two berth lights, a ring's two rows of ports, a bay's two floodlights, a tank's two bands. The Command core carries level 1's two rows. The keel has two lamps of its own, and each hull has running lights. The Shield has no lamp: it is all accent, and the game sets how bright the lattice is drawn.
+
+**Nothing is a wing (D193).** There is no air, so no hull has a wing, a fin or a swept surface. Every flat panel is a radiator: a rectangle on a short boom, edge on to the axis of the ship or of the spire. Heat is shed where it is made: the keel's reactor, Command's core and each of its decks, and each ring of the Habitat carry their own pair, so the area grows with the level. At 18 W/m² nothing here is a solar array.
 
 **Materials.** Hull is the pressure hull and the tanks. Panel is a radiator, a walkway or a dark container. Glass is a row of windows. Truss is a strut, a boom or an engine bell. Accent is a fitting in the seat's colour, and the whole of the Shield.
 
@@ -199,4 +205,4 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 
 **The light** is one hard distant light under a dark sky, with no bounce. A face in shadow shows a hundredth of its own colour, so that its edge can be seen. A lit lamp glows for the camera and lights nothing, as in the game, where a lamp's light is a value on the drawn part. The pictures are review material, not the game: the game's renderer draws the baked table its own way.
 
-**Three things in the pictures are not in the table,** and are the leader's and the owner's to settle: which sites stand free at Command 1 (the pictures show the Depot's, the Shipyard's and the Habitat's); the order of ships on the arms; and how the seat's ship sits at the lock.
+**Three things in the pictures are not in the table,** and are the leader's and the owner's to settle: which sites stand free at Command 1 (the pictures show three collars, which carry no module); which ship waits at which arm; and how the seat's ship sits at the lock.

@@ -4,9 +4,10 @@ from Kit import ACCENT, GLASS, HULL, JOINT_RADIUS, LAMP, PANEL, TRUSS, Builder, 
 
 LAB_CORE_HEIGHT = 24.0
 LAB_RADIUS = 13.0
-# A boom's height above the core's foot, and its turn about the axis, by level.
+# A boom's height above the core's foot, and its turn about the axis, by level: all in one plane, the long
+# end to one side and the other in turn, so that the booms can be counted from the station's resting view.
 LAB_BOOM_HEIGHTS = (6.5, 12.0, 17.5)
-LAB_BOOM_YAWS = (0.0, 60.0, 120.0)
+LAB_BOOM_YAWS = (0.0, 180.0, 0.0)
 
 
 def LabCore():

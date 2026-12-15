@@ -3,7 +3,7 @@
 A level is a deck: the core is level 1, and each level after it sets one deck on the core, under the cap.
 """
 
-from Kit import ACCENT, GLASS, HULL, JOINT_RADIUS, LAMP, TRUSS, Builder, Yaw
+from Kit import ACCENT, GLASS, HULL, JOINT_RADIUS, LAMP, PANEL, TRUSS, Builder, Yaw
 
 COMMAND_CORE_HEIGHT = 36.0
 COMMAND_DECK_HEIGHT = 12.0
@@ -13,6 +13,18 @@ DECK_RADIUS = 22.0
 # The lock, where the seat's ship docks: on the face toward +Z, in the core's own space.
 LOCK_HEIGHT = 15.0
 LOCK_REACH = 36.0
+
+
+def Radiators(_builder, _wall, _reach, _from, _to):
+  """A radiator to either side, along X: a flat panel edge on to the spire, on a boom from the wall.
+
+  The core has a pair and so has every deck, so the area grows with the heat a level adds (D193).
+  """
+  middle = 0.5 * (_from + _to)
+  for side in (-1.0, 1.0):
+    _builder.Strut((side * (_wall - 0.5), middle, 0.0), (side * _reach, middle, 0.0), 0.7, TRUSS)
+    _builder.Plate([(side * (_wall + 2.0), _from, 0.0), (side * _reach, _from, 0.0), (side * _reach, _to, 0.0),
+                    (side * (_wall + 2.0), _to, 0.0)], 0.4, PANEL)
 
 
 def CommandCore():
@@ -44,6 +56,7 @@ def CommandCore():
   b.Cylinder((0.0, LOCK_HEIGHT, LOCK_REACH - 1.2), (0.0, LOCK_HEIGHT, LOCK_REACH + 0.4), 4.6, 12, ACCENT)
   for side in (-1.0, 1.0):
     b.Strut((side * 9.0, LOCK_HEIGHT - 3.0, face - 0.5), (side * 4.0, LOCK_HEIGHT, LOCK_REACH - 0.6), 0.7, TRUSS)
+  Radiators(b, CORE_RADIUS, 44.0, 13.5, 23.5)
   return b
 
 
@@ -68,6 +81,7 @@ def CommandDeck():
     6,
     HULL,
   )
+  Radiators(b, DECK_RADIUS, 44.0, 2.4, 10.6)
   return b
 
 

@@ -25,7 +25,7 @@ Placement = namedtuple('Placement', 'part height yawDegrees stretch')
 # The decks from the keel up. The Mine and the Ice works stand on the moon and have no part (D296).
 STACK_ORDER = ('Depot', 'Shipyard', 'Habitat', 'Dock', 'Command', 'Lab', 'Array')
 MAX_LEVELS = {'Depot': 6, 'Shipyard': 3, 'Habitat': 6, 'Dock': 5, 'Command': 5, 'Lab': 3, 'Array': 4, 'Shield': 5}
-DOCK_ARM_YAW_STEP = 72.0
+DOCK_ARM_YAW_STEP = 180.0
 DEPOT_TIER_YAW_STEP = 60.0
 FREE = 0
 
@@ -55,7 +55,12 @@ def Module(_kind, _level):
   if _kind == 'Habitat':
     return [Put('HabitatRing', HABITAT_RING_HEIGHT * ring) for ring in range(_level)], HABITAT_RING_HEIGHT * _level
   if _kind == 'Dock':
-    return [Put('DockHub')] + [Put('DockArm', 0.0, DOCK_ARM_YAW_STEP * arm) for arm in range(_level)], DOCK_HUB_HEIGHT
+    # The first arm is the topmost, so that the Dock grows down the spire and its head stays under Command.
+    parts = []
+    for arm in range(_level):
+      height = DOCK_HUB_HEIGHT * (_level - 1 - arm)
+      parts += [Put('DockHub', height), Put('DockArm', height, DOCK_ARM_YAW_STEP * arm)]
+    return parts, DOCK_HUB_HEIGHT * _level
   if _kind == 'Command':
     parts = [Put('CommandCore')]
     parts += [Put('CommandDeck', COMMAND_CORE_HEIGHT + COMMAND_DECK_HEIGHT * deck) for deck in range(_level - 1)]

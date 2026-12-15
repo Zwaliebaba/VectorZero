@@ -29,21 +29,37 @@ def Nozzle(_builder, _x, _y, _z, _radius, _length):
     )
 
 
+def Radiator(_builder, _inner, _outer, _fromZ, _toZ, _material=PANEL):
+  """A radiator on a short boom: a flat rectangle standing out along +X, edge on to the ship's axis.
+
+  It lies in the plane of the axis, so that it never looks at the engine's plume or at its own pair. Turn
+  the builder to stand it elsewhere round the hull. Nothing here is a wing: there is no air (D193).
+  """
+  middle = 0.5 * (_fromZ + _toZ)
+  _builder.Strut((0.0, 0.0, middle), (_outer, 0.0, middle), 0.5, TRUSS)
+  corners = [(_inner, 0.0, _fromZ), (_inner, 0.0, _toZ), (_outer, 0.0, _toZ), (_outer, 0.0, _fromZ)]
+  _builder.Plate(corners, 0.3, _material)
+
+
 def Mirrored():
   """Both sides of the ship: a block is built once as written and once mirrored in X."""
   return (Scale(1.0, 1.0, 1.0), Scale(-1.0, 1.0, 1.0))
 
 
 def SeatShip():
-  """The seat's own ship, 30 m: a slim dart with a canopy and two swept radiators. The one that arrives."""
+  """The seat's own ship, 30 m: a slim hull with a canopy, a tank to either side, two radiators aft."""
   b = Builder()
   Body(b, [(-15.0, 0.4, 0.3), (-10.0, 1.7, 1.1), (-4.0, 2.6, 1.7), (6.0, 2.6, 2.0), (11.0, 2.0, 1.6)])
   Body(b, [(-9.5, 0.9, 0.2, 1.1), (-7.0, 1.4, 0.7, 1.7), (-3.5, 1.5, 0.8, 2.2), (-0.5, 1.0, 0.3, 2.1)], GLASS)
   Nozzle(b, 0.0, 0.0, 11.0, 1.9, 4.0)
   for side in Mirrored():
     with b.At(side):
-      b.Plate([(2.4, 0.0, -1.0), (2.4, 0.0, 8.0), (9.5, 0.6, 11.5), (9.5, 0.6, 7.0)], 0.35, PANEL)
-      b.Box((9.5, 0.6, 9.2), (0.7, 0.7, 5.2), HULL, {'+x': LAMP})
+      with b.At(Frame((3.7, -0.4, 1.5), AFT)):
+        b.Capsule(1.3, 5.0, 12, HULL, _rings=3)
+      b.Box((2.9, 0.4, -6.0), (0.4, 0.6, 1.6), LAMP)
+  for turn in (90.0, -90.0):
+    with b.At(Roll(turn)):
+      Radiator(b, 3.2, 7.4, 5.0, 10.5)
   return b
 
 
@@ -61,7 +77,9 @@ def SurveyShip():
     with b.At(side):
       b.Strut((3.4, 0.0, 6.0), (19.0, 0.0, 9.0), 0.5, TRUSS)
       b.Box((19.5, 0.0, 9.0), (2.4, 1.6, 4.0), HULL, {'+x': LAMP})
-      b.Plate([(3.6, 4.0, 4.0), (3.6, 4.0, 13.0), (3.6, 10.5, 14.0), (3.6, 10.5, 8.0)], 0.3, PANEL)
+  for turn in (90.0, -90.0):
+    with b.At(Roll(turn)):
+      Radiator(b, 4.6, 10.5, 3.0, 13.0)
   Nozzle(b, 0.0, 0.0, 15.0, 2.6, 7.5)
   return b
 
@@ -90,6 +108,11 @@ def GuardShip():
       b.Box((14.2, 0.0, 1.0), (0.4, 1.4, 4.0), LAMP)
       Nozzle(b, 7.5, 0.0, 25.0, 2.6, 5.0)
   Nozzle(b, 0.0, 0.0, 25.0, 3.2, 5.0)
+  # Two radiators over the engines and two under, clear of the guns' arcs forward.
+  for x in (-5.0, 5.0):
+    for turn in (90.0, -90.0):
+      with b.At(Translate(x, 0.0, 0.0) @ Roll(turn)):
+        Radiator(b, 6.6, 11.5, 18.5, 24.5)
   return b
 
 
@@ -112,7 +135,7 @@ def Freighter():
   for side in Mirrored():
     with b.At(side):
       Nozzle(b, 3.2, 0.0, 52.0, 2.7, 3.0)
-      b.Plate([(6.5, 0.0, 40.0), (6.5, 0.0, 51.0), (19.0, 0.0, 53.0), (19.0, 0.0, 44.0)], 0.4, PANEL)
+      Radiator(b, 7.5, 19.0, 41.0, 51.0)
       b.Box((5.2, 1.0, -47.5), (0.4, 1.2, 3.0), LAMP)
   return b
 
@@ -158,11 +181,12 @@ def Settler():
   for quarter in range(4):
     with b.At(Roll(45.0 + 90.0 * quarter)):
       Nozzle(b, 6.0, 0.0, 50.0, 4.4, 10.0)
+      Radiator(b, 6.5, 20.0, 15.0, 37.0)
   return b
 
 
 def Trader():
-  """The trader's ship, 80 m: three cargo spheres in a row on a keel beam, a cab ahead, a tall fin aft."""
+  """The trader's ship, 80 m: three cargo spheres in a row on a keel beam, a cab ahead, two radiators aft."""
   b = Builder()
   b.Box((0.0, -8.5, 2.0), (4.0, 3.0, 66.0), TRUSS)
   for index in range(3):
@@ -172,8 +196,11 @@ def Trader():
   Body(b, [(-40.0, 2.0, 1.6, -6.0), (-35.0, 4.6, 3.6, -5.0), (-29.0, 4.6, 3.6, -5.0)])
   Body(b, [(-38.5, 2.0, 0.3, -4.2), (-35.5, 3.0, 0.6, -1.6), (-32.5, 2.6, 0.3, -1.2)], GLASS)
   Body(b, [(33.0, 5.0, 5.0, -5.0), (37.0, 5.0, 5.0, -5.0)])
-  b.Plate([(0.0, -1.0, 31.0), (0.0, 15.0, 38.0), (0.0, 15.0, 40.0), (0.0, -1.0, 38.0)], 0.5, PANEL)
-  b.Box((0.0, 15.4, 39.0), (0.8, 0.8, 2.4), LAMP)
+  with b.At(Translate(0.0, -5.0, 0.0)):
+    for side in Mirrored():
+      with b.At(side):
+        Radiator(b, 6.0, 15.0, 31.0, 39.0)
+  b.Box((0.0, 0.4, 35.0), (0.8, 0.8, 2.4), LAMP)
   b.Box((0.0, -1.4, -36.0), (5.0, 0.5, 1.0), LAMP)
   for side in Mirrored():
     with b.At(side):
@@ -182,17 +209,17 @@ def Trader():
 
 
 def Raider():
-  """A raider, 50 m: two prongs raked forward of a pod set well back, engines out on swept stubs."""
+  """A raider, 50 m: two long prongs ahead of a pod set well back, an engine out on a boom to either side."""
   b = Builder()
   Body(b, [(-6.0, 1.5, 1.2), (0.0, 4.2, 3.0), (14.0, 4.6, 3.4), (20.0, 3.0, 2.4)], HULL, 0.45)
   Body(b, [(-3.5, 1.4, 0.3, 2.0), (0.5, 2.0, 0.7, 3.1), (4.5, 1.5, 0.3, 3.5)], GLASS)
-  b.Strut((0.0, -2.6, -2.0), (0.0, -2.6, -14.0), 0.9, TRUSS, _caps=True)
-  # A raked fin above and a shorter one below.
-  b.Plate([(0.0, 3.0, 8.0), (0.0, 11.0, 20.0), (0.0, 11.0, 23.0), (0.0, 3.0, 19.0)], 0.5, HULL)
-  b.Plate([(0.0, -3.0, 19.0), (0.0, -7.5, 22.0), (0.0, -7.5, 19.5), (0.0, -3.0, 10.0)], 0.5, HULL)
+  b.Strut((0.0, -2.6, -2.0), (0.0, -2.6, -14.0), 0.9, TRUSS)
+  for turn in (90.0, -90.0):
+    with b.At(Roll(turn)):
+      Radiator(b, 4.6, 9.0, 11.0, 19.0)
   for side in Mirrored():
     with b.At(side):
-      # The prong: a long spike from the stub's root to a point well ahead of the pod.
+      # The prong: a long spike from beside the pod to a point well ahead of it.
       b.Loft(
         [
           [(8.0, 0.0, -25.0), (8.2, 0.2, -25.0), (8.4, 0.0, -25.0), (8.2, -0.2, -25.0)],
@@ -202,7 +229,9 @@ def Raider():
         HULL,
         _materials={1: ACCENT},
       )
-      b.Plate([(4.0, 0.0, 4.0), (4.0, 0.0, 16.0), (15.0, 0.0, 14.0), (15.0, 0.0, 8.0)], 0.7, HULL)
+      # The engine stands out on two straight booms, clear of the pod: a truss, and nothing like a wing.
+      b.Strut((4.0, 0.0, 7.0), (15.0, 0.0, 9.0), 0.9, TRUSS)
+      b.Strut((4.0, 0.0, 16.0), (15.0, 0.0, 14.0), 0.9, TRUSS)
       with b.At(Frame((15.0, 0.0, 6.0), AFT)):
         b.Lathe([(0.0, 0.0), (1.9, 1.0), (2.3, 12.0), (0.0, 12.0)], 8, HULL)
         Band(b, 2.2, 3.0, 3.6, 8, LAMP)

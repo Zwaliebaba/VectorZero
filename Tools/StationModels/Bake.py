@@ -14,28 +14,17 @@ import math
 import struct
 import sys
 import time
-from pathlib import Path
 
 import bpy
 
-from Kit import BLENDER_VERSION, MATERIAL_NAMES
-from Parts import PART_IDS, PART_NOTES, Builders
+from Check import BUDGET_BYTES, BUDGET_VERTICES, HEADER, HEADER_FILE, INDEX, MAGIC, PART, ROOT, TABLE_FILE, VERTEX
+from Check import Check, CheckHeader
+from Kit import BLENDER_VERSION
+from PartNames import PART_IDS, PART_NOTES
+from Parts import Builders
 
-ROOT = Path(__file__).resolve().parents[2]
-TABLE_FILE = ROOT / 'NeuronClient' / 'Model' / 'StationParts.bin'
-HEADER_FILE = ROOT / 'NeuronClient' / 'StationParts.h'
-
-MAGIC = b'VZM1'
-HEADER = struct.Struct('<4sIII')
-PART = struct.Struct('<IIIi3f3fII')
-VERTEX = struct.Struct('<3f3fI')
-INDEX = struct.Struct('<I')
-
-BUDGET_VERTICES = 100_000
-BUDGET_BYTES = 3_000_000
 # A normal is rounded to this step and made unit again, so that a last bit of Blender's does not reach the bytes.
 NORMAL_STEP = 1.0e-4
-UNIT_TOLERANCE = 1.0e-5
 
 
 def Triangles(_builder):
@@ -78,8 +67,7 @@ def BuildTable():
     low = [min(vertex[0][axis] for vertex in partVertices) for axis in range(3)]
     high = [max(vertex[0][axis] for vertex in partVertices) for axis in range(3)]
     parts.append(PART.pack(number, len(indices), len(partIndices), len(vertices), *low, *high, 0, 0))
-    lamps = sum(1 for vertex in partVertices if MATERIAL_NAMES[vertex[2]] == 'lamp')
-    figures.append((name, len(partVertices), len(partIndices) // 3, low, high, lamps))
+    figures.append((name, len(partVertices), len(partIndices) // 3, low, high))
     vertices += partVertices
     indices += partIndices
   table = bytearray(HEADER.pack(MAGIC, len(parts), len(vertices), len(indices)))
@@ -124,79 +112,6 @@ def HeaderText():
   return '\r\n'.join(lines).encode('utf-8')
 
 
-def Check(_table):
-  """Reads a table back as the game will and returns what is wrong with it: nothing, if it is sound."""
-  wrong = []
-  magic, partCount, vertexCount, indexCount = HEADER.unpack_from(_table, 0)
-  if magic != MAGIC:
-    return [f'the magic is {magic!r}']
-  size = HEADER.size + partCount * PART.size + vertexCount * VERTEX.size + indexCount * INDEX.size
-  if size != len(_table):
-    return [f'the counts ask for {size} bytes and the file has {len(_table)}']
-  if vertexCount > BUDGET_VERTICES:
-    wrong.append(f'{vertexCount} vertices are over the budget of {BUDGET_VERTICES}')
-  if len(_table) > BUDGET_BYTES:
-    wrong.append(f'{len(_table)} bytes are over the budget of {BUDGET_BYTES}')
-  if partCount != len(PART_IDS):
-    wrong.append(f'{partCount} parts, and the enum has {len(PART_IDS)}')
-  vertexBase = HEADER.size + partCount * PART.size
-  indexBase = vertexBase + vertexCount * VERTEX.size
-  vertices = [VERTEX.unpack_from(_table, vertexBase + VERTEX.size * at) for at in range(vertexCount)]
-  indices = [INDEX.unpack_from(_table, indexBase + INDEX.size * at)[0] for at in range(indexCount)]
-  for at, vertex in enumerate(vertices):
-    if not all(math.isfinite(value) for value in vertex[:6]):
-      wrong.append(f'vertex {at} is not finite')
-    elif abs(math.sqrt(sum(value * value for value in vertex[3:6])) - 1.0) > UNIT_TOLERANCE:
-      wrong.append(f'vertex {at} has a normal that is not unit length')
-    if vertex[6] >= len(MATERIAL_NAMES):
-      wrong.append(f'vertex {at} has material {vertex[6]}')
-  names = {number: name for name, number in PART_IDS.items()}
-  nextIndex = 0
-  nextVertex = 0
-  seen = set()
-  for at in range(partCount):
-    record = PART.unpack_from(_table, HEADER.size + PART.size * at)
-    partId, firstIndex, count, baseVertex = record[:4]
-    low, high, reserved = record[4:7], record[7:10], record[10:]
-    name = names.get(partId, f'part {partId}')
-    if partId not in names or partId in seen:
-      wrong.append(f'{name}: an id that is unknown or used twice')
-    seen.add(partId)
-    if reserved != (0, 0):
-      wrong.append(f'{name}: the reserved words are not zero')
-    if count == 0 or count % 3:
-      wrong.append(f'{name}: {count} indices are not a whole number of triangles')
-      continue
-    if firstIndex != nextIndex or baseVertex != nextVertex or firstIndex + count > indexCount:
-      wrong.append(f'{name}: its indices or its vertices do not follow the part before it')
-      continue
-    own = indices[firstIndex:firstIndex + count]
-    used = max(own) + 1
-    if baseVertex + used > vertexCount:
-      wrong.append(f'{name}: an index is out of range')
-      continue
-    if sorted(set(own)) != list(range(used)):
-      wrong.append(f'{name}: a vertex no triangle uses')
-    positions = [vertices[baseVertex + index][:3] for index in range(used)]
-    for axis in range(3):
-      if min(point[axis] for point in positions) != low[axis] or max(point[axis] for point in positions) != high[axis]:
-        wrong.append(f'{name}: its bounds are not its vertices\' on axis {axis}')
-    for triangle in range(0, count, 3):
-      a, b, c = (vertices[baseVertex + index] for index in own[triangle:triangle + 3])
-      u = [b[axis] - a[axis] for axis in range(3)]
-      v = [c[axis] - a[axis] for axis in range(3)]
-      cross = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
-      if cross == (0.0, 0.0, 0.0):
-        wrong.append(f'{name}: triangle {triangle // 3} has no area')
-      elif sum(cross[axis] * (a[3 + axis] + b[3 + axis] + c[3 + axis]) for axis in range(3)) <= 0.0:
-        wrong.append(f'{name}: triangle {triangle // 3} is wound against its normals')
-    nextIndex = firstIndex + count
-    nextVertex = baseVertex + used
-  if nextIndex != indexCount or nextVertex != vertexCount:
-    wrong.append('the parts do not use every index and every vertex')
-  return wrong
-
-
 def Main():
   parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
   parser.add_argument('--check', action='store_true', help='write nothing; fail unless the committed files match')
@@ -208,14 +123,14 @@ def Main():
   header = HeaderText()
 
   print(f'{"part":<12} {"vertices":>8} {"triangles":>9}  bounds, m')
-  for name, vertexCount, triangleCount, low, high, _ in figures:
+  for name, vertexCount, triangleCount, low, high in figures:
     extent = ' x '.join(f'{high[axis] - low[axis]:.1f}' for axis in range(3))
     print(f'{name:<12} {vertexCount:>8} {triangleCount:>9}  {extent}')
   vertexTotal = sum(figure[1] for figure in figures)
   print(f'{len(figures)} parts, {vertexTotal} of {BUDGET_VERTICES} vertices, {sum(figure[2] for figure in figures)} '
         f'triangles, {len(table)} of {BUDGET_BYTES} bytes, built in {built:.1f} s with Blender {BLENDER_VERSION}')
 
-  wrong = Check(table)
+  wrong = Check(table) + CheckHeader(header.decode('utf-8'))
   if arguments.check:
     for path, content in ((TABLE_FILE, table), (HEADER_FILE, header)):
       if not path.is_file() or path.read_bytes() != content:
@@ -225,7 +140,7 @@ def Main():
     TABLE_FILE.write_bytes(table)
     HEADER_FILE.write_bytes(header)
     # What is checked is what is on the disk, read back as the game will read it.
-    wrong = Check(TABLE_FILE.read_bytes())
+    wrong = Check(TABLE_FILE.read_bytes()) + CheckHeader(HEADER_FILE.read_text(encoding='utf-8'))
   for line in wrong[:40]:
     print(f'error: {line}', file=sys.stderr)
   if wrong:

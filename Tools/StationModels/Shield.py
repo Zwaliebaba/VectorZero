@@ -1,12 +1,14 @@
 """The Shield: a faint lattice round the whole station. A level is a hoop of emitters on the lattice's ribs.
 
+It carries no lamp: it is one material, the accent, and the game sets how bright the lattice is drawn.
+
 Both parts are made for a station 600 m tall with its keel's foot at the origin, and the game stretches
 them along the spire to the station it has.
 """
 
 import math
 
-from Kit import ACCENT, LAMP, Builder, Translate, Yaw
+from Kit import ACCENT, Builder, Translate, Yaw
 
 SHIELD_STATION_HEIGHT = 600.0
 SHIELD_RADIUS = 130.0
@@ -40,7 +42,7 @@ def ShieldHoop():
   b.Polyline(Around(SHIELD_RADIUS, 0.0, 48), 1.1, ACCENT, _sides=3, _closed=True)
   for rib in range(SHIELD_RIBS):
     with b.At(Yaw(30.0 + 360.0 * rib / SHIELD_RIBS) @ Translate(SHIELD_RADIUS, 0.0, 0.0)):
-      b.Lathe([(0.0, -4.0), (3.0, 0.0), (0.0, 4.0)], 4, LAMP)
+      b.Lathe([(0.0, -3.0), (2.2, 0.0), (0.0, 3.0)], 4, ACCENT)
   return b
 
 
