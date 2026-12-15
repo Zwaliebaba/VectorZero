@@ -26,6 +26,7 @@ constexpr float SHIELD_MADE_FOR_METERS = 600.0f;
 constexpr float SHIELD_FIELD_RADIUS_METERS = 140.0f;
 constexpr float SHIELD_FIELD_LOW_METERS = -25.0f;
 constexpr float SHIELD_FIELD_HIGH_METERS = 625.0f;
+constexpr float SHIELD_LEAST_ACROSS_SHARE = 0.5f;
 
 } // namespace
 
@@ -78,7 +79,6 @@ bool PartInView(const NeuronClient::ClipTransform& _clip, const NeuronClient::Me
     beyond[3] = w < clip[1];
     beyond[4] = clip[2] < 0.0f;
     beyond[5] = w < clip[2];
-
     for (std::size_t plane = 0; plane < CLIP_PLANES; ++plane)
     {
       allBeyond[plane] = allBeyond[plane] && beyond[plane];
@@ -104,6 +104,26 @@ std::vector<float> ShieldCoilHeights(float _stationMeters, int _level, std::opti
   return heights;
 }
 
+float ShieldAcrossShare(float _stationMeters) noexcept
+{
+  return std::clamp(_stationMeters / SHIELD_MADE_FOR_METERS, SHIELD_LEAST_ACROSS_SHARE, 1.0f);
+}
+
+float ShieldRadiusMeters(float _stationMeters) noexcept
+{
+  return SHIELD_FIELD_RADIUS_METERS * ShieldAcrossShare(_stationMeters);
+}
+
+std::array<float, 3> ShieldPointAt(float _stationMeters, double _aroundRadians, float _heightShare) noexcept
+{
+  const float stretch = _stationMeters / SHIELD_MADE_FOR_METERS;
+  const float low = (SHIELD_FIELD_LOW_METERS + SHIELD_FIELD_RADIUS_METERS) * stretch;
+  const float high = (SHIELD_FIELD_HIGH_METERS - SHIELD_FIELD_RADIUS_METERS) * stretch;
+  const float radius = ShieldRadiusMeters(_stationMeters);
+  return {radius * static_cast<float>(std::cos(_aroundRadians)), low + (high - low) * std::clamp(_heightShare, 0.0f, 1.0f),
+          radius * static_cast<float>(std::sin(_aroundRadians))};
+}
+
 std::vector<NeuronClient::MeshInstance> PlaceShield(const NeuronClient::ModelTable& _table, float _stationMeters, int _level,
                                                     std::optional<std::array<float, 2>> _dockBand)
 {
@@ -118,28 +138,31 @@ std::vector<NeuronClient::MeshInstance> PlaceShield(const NeuronClient::ModelTab
       shield.push_back(instance); // the Shield has no lamp
     }
   };
-  add(NeuronClient::StationPart::ShieldField, NeuronClient::MeshStretched(1.0f, _stationMeters / SHIELD_MADE_FOR_METERS, 1.0f));
+  const float across = ShieldAcrossShare(_stationMeters);
+  add(NeuronClient::StationPart::ShieldField, NeuronClient::MeshStretched(across, _stationMeters / SHIELD_MADE_FOR_METERS, across));
   for (const float height : ShieldCoilHeights(_stationMeters, _level, _dockBand))
   {
-    add(NeuronClient::StationPart::ShieldCoil, NeuronClient::MeshMoved(0.0f, height, 0.0f));
+    add(NeuronClient::StationPart::ShieldCoil,
+        NeuronClient::MeshThen(NeuronClient::MeshStretched(across, 1.0f, across), NeuronClient::MeshMoved(0.0f, height, 0.0f)));
   }
   return shield;
 }
 
 float ShieldGlowAtRest(int _level) noexcept
-
 {
   const int level = std::clamp(_level, 1, SHIELD_TOP_LEVEL);
   return GLOW_AT_LEVEL_ONE + GLOW_PER_LEVEL * static_cast<float>(level - 1);
 }
 
-void SetShieldGlow(NeuronClient::MeshScene& _scene, const std::array<double, 3>& _eye, const std::array<float, 3>& _fieldMiddle, int _level,
+void SetShieldGlow(NeuronClient::MeshScene& _scene, const std::array<double, 3>& _eye, float _stationMeters, int _level,
                    double _driftSeconds, const std::optional<ShieldStrike>& _strike) noexcept
 {
-  _scene.eye = {static_cast<float>(_eye[0]), static_cast<float>(_eye[1]), static_cast<float>(_eye[2]), 0.0f};
+  // The eye's fourth is the shell's radius, which MeshGlowPS.hlsl's path through the wall and the field's reach take.
+  _scene.eye = {static_cast<float>(_eye[0]), static_cast<float>(_eye[1]), static_cast<float>(_eye[2]), ShieldRadiusMeters(_stationMeters)};
   _scene.glowColor = {SHIELD_GLOW_COLOR[0], SHIELD_GLOW_COLOR[1], SHIELD_GLOW_COLOR[2], ShieldGlowAtRest(_level)};
   const double drifted = std::fmod(std::max(0.0, _driftSeconds), SHIELD_DRIFT_WRAP_SECONDS);
-  _scene.glowField = {_fieldMiddle[0], _fieldMiddle[1], _fieldMiddle[2], static_cast<float>(drifted)};
+  const float middle = (SHIELD_FIELD_LOW_METERS + SHIELD_FIELD_HIGH_METERS) * 0.5f * _stationMeters / SHIELD_MADE_FOR_METERS;
+  _scene.glowField = {0.0f, middle, 0.0f, static_cast<float>(drifted)};
   if (_strike.has_value() && _strike->seconds >= 0.0 && _strike->seconds < SHIELD_STRIKE_SECONDS)
   {
     _scene.glowStrike = {_strike->at[0], _strike->at[1], _strike->at[2], static_cast<float>(_strike->seconds)};

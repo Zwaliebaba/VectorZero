@@ -17,7 +17,6 @@
 #include "SeatFeed.h"
 #include "Ship.h"
 #include "StarSystem.h"
-#include "StationSpike.h"
 #include "SystemScreen.h"
 #include "TopBar.h"
 #include "Tuning.h"
@@ -39,9 +38,7 @@
 #include <stdexcept>
 #include <functional>
 #include <iterator>
-#include <memory>
 #include <numbers>
-
 #include <optional>
 #include <span>
 #include <exception>
@@ -530,6 +527,8 @@ struct BaseScene
 {
   GameApp::BaseFixture fixture;
   GameApp::BaseScreen screen;
+  std::optional<std::int32_t> walls;          // the Shield's level, set over the fixture's (C-21)
+  std::int64_t clockMilliseconds = 1'000'000; // the screen's monotonic clock, which wait:N moves: the Shield's drift
 
   Screen MakeScreen()
   {
@@ -537,10 +536,16 @@ struct BaseScene
     made.show = [this](NeuronClient::Ui& _ui)
     {
       screen.SetStation(StationTable());
-      const GameApp::BaseSnapshot snapshot = fixture.Snapshot();
+      GameApp::BaseSnapshot snapshot = fixture.Snapshot();
+      if (walls.has_value())
+      {
+        screen.SetClock(clockMilliseconds);
+        snapshot.walls = *walls;
+      }
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, fixture.Orders()));
     };
     made.advance = [this](CommonLogic::SimDuration _duration) { fixture.AdvanceTo(fixture.Now() + _duration); };
+    made.wait = [this](std::int64_t _milliseconds) { clockMilliseconds += _milliseconds; };
     made.layout = [this]() { return &screen.Layout(); };
     return made;
   }
@@ -797,7 +802,7 @@ void Usage()
                "usage: Driver "
                "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
                "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-               "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|station-spike|station-spike-msaa> "
+               "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck> "
                "<phone|tablet|desktop> [action...]\n"
                "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
                "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
@@ -1026,8 +1031,7 @@ int Run(int _argc, char** _argv)
       }
     }
   }
-  else if (scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" && !scenario.starts_with("station-spike"))
-
+  else if (scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" && !scenario.starts_with("base-shield-"))
   {
     Usage();
     return 2;
@@ -1110,30 +1114,7 @@ int Run(int _argc, char** _argv)
     }
     screen = runBase->MakeScreen();
   }
-  else if (scenario == "station-spike" || scenario == "station-spike-msaa")
-  {
-    // The station's bench (ADR-072, C-21) over the baked table; wait:N moves its steady clock, so the Shield's plasma
-    // drifts and a strike ages. With -msaa it says its solids are at four samples, as Render.py then draws them when
-    // SCREEN_PREVIEW_MSAA=4 is set.
-    struct Bench
-    {
-      GameApp::StationSpike spike;
-      GameApp::FrameStats stats;
-      std::int64_t clockMilliseconds = 1'000;
-    };
-    const auto bench = std::make_shared<Bench>();
-    const bool multisampled = scenario == "station-spike-msaa";
-    screen.show = [bench, multisampled](NeuronClient::Ui& _ui)
-    {
-      if (const NeuronClient::ModelTable* table = StationTable(); table != nullptr)
-      {
-        static_cast<void>(bench->spike.Show(_ui, _ui.Bounds(), *table, bench->stats, multisampled, bench->clockMilliseconds));
-      }
-    };
-    screen.wait = [bench](std::int64_t _milliseconds) { bench->clockMilliseconds += _milliseconds; };
-  }
   else if (scenario == "topbar-stores")
-
   {
     // The system screen's top bar alone, with stores whose amounts carry a tenth: 103.3 of 150 materials
     // and 40.5 of 60 propellant, which on a phone once pushed the materials off the bar (D201).
@@ -1149,6 +1130,19 @@ int Run(int _argc, char** _argv)
       const bool twoRows = bounds.Height() > bounds.Width();
       static_cast<void>(bar.Show(_ui, {bounds.left, bounds.top, bounds.right, bounds.top + GameApp::TopBar::Height(_ui, twoRows)}, facts));
     };
+  }
+  else if (scenario.starts_with("base-shield-"))
+  {
+    // The base screen at its first week's station with the Shield at a level, or at 5 and struck on the side the camera
+    // looks from, half way up (C-21). wait:N moves the clock, so its plasma drifts and the strike ages.
+    base.emplace(GameApp::BaseFixture(GameApp::BaseFixture::Moment::WeekOne));
+    const bool struck = scenario == "base-shield-struck";
+    base->walls = struck ? GameApp::SHIELD_TOP_LEVEL : std::clamp(std::atoi(scenario.c_str() + 12), 1, GameApp::SHIELD_TOP_LEVEL);
+    if (struck)
+    {
+      base->screen.StrikeShield(75.0 * std::numbers::pi / 180.0, 0.55f, base->clockMilliseconds);
+    }
+    screen = base->MakeScreen();
   }
   else if (scenario.starts_with("base-"))
   {

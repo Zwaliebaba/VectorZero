@@ -34,7 +34,11 @@ inline constexpr double SHIELD_DRIFT_WRAP_SECONDS = 20'000.0;
 /// The colour of [O III] at 500.7 nm, the line a thin oxygen plasma glows in at low density (ADR-072): its hue in
 /// sRGB, brought into the gamut by adding white. Display values, as the theme's are (Ui.h).
 inline constexpr std::array<float, 3> SHIELD_GLOW_COLOR = {0.0f, 1.0f, 0.835f};
+/// How far a Shield's coils keep from the Dock's sections, above and below: its docked ships reach out past them. As
+/// Tools/StationModels/Assembly.py's DOCK_CLEARANCE.
+inline constexpr float SHIELD_DOCK_CLEARANCE_METERS = 15.0f;
 /// The Shield's highest level (D131).
+
 inline constexpr int SHIELD_TOP_LEVEL = 5;
 
 /// D306: a view of the station is drawn at the display's pace while anything in it moves; at the drift's pace while
@@ -61,9 +65,18 @@ inline constexpr int SHIELD_TOP_LEVEL = 5;
 /// CoilHeights.
 [[nodiscard]] std::vector<float> ShieldCoilHeights(float _stationMeters, int _level, std::optional<std::array<float, 2>> _dockBand);
 
+/// How wide a Shield is drawn, as a share of the 280 m it is made: its share of the 600 m station it is made for, from
+/// a half to the whole. A short station's field is smaller, and still clears its keel.
+[[nodiscard]] float ShieldAcrossShare(float _stationMeters) noexcept;
+/// The radius of a Shield's capsule round a station _stationMeters tall.
+[[nodiscard]] float ShieldRadiusMeters(float _stationMeters) noexcept;
+/// The point on a Shield's capsule round a station _stationMeters tall, _aroundRadians round the axis from +X toward
+/// +Z, and _heightShare of the way up its straight length: where a strike lands.
+[[nodiscard]] std::array<float, 3> ShieldPointAt(float _stationMeters, double _aroundRadians, float _heightShare) noexcept;
+
 /// A Shield of _level round a station _stationMeters tall whose keel's foot is at the origin: the glow's capsule,
-/// stretched to the station, and its coils, which are not (Tools/StationModels/README.md, section 4). A part the
-/// table lacks is left out.
+/// stretched to the station, and its coils, which are not; both drawn ShieldAcrossShare as wide
+/// (Tools/StationModels/README.md, section 4). A part the table lacks is left out.
 [[nodiscard]] std::vector<NeuronClient::MeshInstance> PlaceShield(const NeuronClient::ModelTable& _table, float _stationMeters, int _level,
                                                                   std::optional<std::array<float, 2>> _dockBand);
 
@@ -74,9 +87,10 @@ struct ShieldStrike
   double seconds = 0.0;
 };
 
-/// The scene's glow, for a Shield of _level whose field's middle is _fieldMiddle, seen from _eye, its plasma drifted
-/// _driftSeconds and, if it was, struck. A strike older than SHIELD_STRIKE_SECONDS is sent as none.
-void SetShieldGlow(NeuronClient::MeshScene& _scene, const std::array<double, 3>& _eye, const std::array<float, 3>& _fieldMiddle, int _level,
+/// The scene's glow, for a Shield of _level round a station _stationMeters tall whose keel's foot is at the origin, seen
+/// from _eye, its plasma drifted _driftSeconds and, if it was, struck. A strike older than SHIELD_STRIKE_SECONDS is
+/// sent as none.
+void SetShieldGlow(NeuronClient::MeshScene& _scene, const std::array<double, 3>& _eye, float _stationMeters, int _level,
                    double _driftSeconds, const std::optional<ShieldStrike>& _strike) noexcept;
 
 } // namespace GameApp

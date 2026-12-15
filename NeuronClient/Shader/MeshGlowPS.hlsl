@@ -23,7 +23,7 @@ cbuffer Scene : register(b0)
   float4 g_fillColor;
   float4 g_ambient;
   float4 g_materials[6];
-  float4 g_eye;        // the camera's place in the world
+  float4 g_eye;        // the camera's place in the world; w: the shell's radius
   float4 g_glowColor;  // the colour of the emission line; w: how bright the shell is at rest
   float4 g_glowField;  // the field's middle, on its axis; w: the seconds the plasma has drifted
   float4 g_glowStrike; // where the shell was struck; w: the seconds since, below 0 none
@@ -39,10 +39,10 @@ struct GlowVertex
 static const float PI = 3.14159265;
 static const float TAU = 6.28318531;
 
-// The shell: Tools/StationModels/Shield.py's radius, and a wall 10 m thick. Its path at the rim is sqrt(2R/t - 1),
-// about 5.2 times its path face on.
-static const float SHELL_RADIUS_METERS = 140.0;
+// The shell's wall, against its radius (g_eye.w, 140 m on a full station): 10 m on 140. Its path at the rim is
+// sqrt(2R/t - 1), about 5.2 times its path face on.
 static const float SHELL_THICKNESS_SHARE = 10.0 / 140.0;
+
 
 // The filaments: so many round the axis, a finer set beside them, and a few changes of brightness along each.
 static const float FILAMENTS = 56.0;
@@ -115,7 +115,8 @@ float4 main(GlowVertex _vertex) : SV_Target
   const float around = atan2(fromMiddle.z, fromMiddle.x);
   const float latitude = atan2(fromMiddle.y, outward);
   const float cosLatitude = outward / away;
-  const float reach = away / max(cosLatitude * cosLatitude, 1.0e-3) / SHELL_RADIUS_METERS;
+  const float reach = away / max(cosLatitude * cosLatitude, 1.0e-3) / max(g_eye.w, 1.0);
+
   const float drift = DRIFT_RADIANS_PER_SECOND * clamp(reach, 1.0, DRIFT_FASTEST_SHARE);
   const float along = (latitude / PI + 0.5) * CHANGES_ALONG;
 

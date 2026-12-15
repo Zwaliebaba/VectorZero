@@ -505,7 +505,6 @@ GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
 LAMP_SPILL_SHARE = 0.10
 GLOW = 6  # the glow material (C-21), drawn as MeshGlowPS.hlsl draws it, after the solids
 # As MeshGlowPS.hlsl.
-SHELL_RADIUS_METERS = 140.0
 SHELL_THICKNESS_SHARE = 10.0 / 140.0
 FILAMENTS = 56
 FINE_FILAMENTS = 151
@@ -579,7 +578,8 @@ def GlowLight(_pass, _world, _normal, _pixel):
   around = np.arctan2(d[..., 2], d[..., 0])
   latitude = np.arctan2(d[..., 1], outward)
   cosLatitude = outward / away
-  reach = away / np.maximum(cosLatitude * cosLatitude, 1e-3) / SHELL_RADIUS_METERS
+  reach = away / np.maximum(cosLatitude * cosLatitude, 1e-3) / max(_pass['eye'][3], 1.0)
+
   drift = DRIFT_RADIANS_PER_SECOND * np.clip(reach, 1.0, DRIFT_FASTEST_SHARE)
   along = (latitude / math.pi + 0.5) * CHANGES_ALONG
   filaments = np.zeros_like(around)
@@ -622,8 +622,8 @@ def DrawMeshes(_image, _pass):
   # of the pass's own, and each pixel lit by the star, the fill from the body below, what reaches every face and the
   # part's lamps. Then the parts of the glow material, as MeshGlowPS.hlsl draws them (C-21): both sides, behind the
   # solids' depth and writing none, their light added. One sample a pixel, as without --station-msaa; with
-  # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid over the
-  # frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
+  # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
+  # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
   parts, positions, normals, materials, indices = StationTable()
   width, height = _image.size
   frame = np.asarray(_image).astype(float) / 255.0
@@ -694,7 +694,8 @@ def DrawMeshes(_image, _pass):
         n = (pa[..., None] * normal[t, 0] + pb[..., None] * normal[t, 1] + pc[..., None] * normal[t, 2])
         region = pixels[y0:y1, x0:x1]
         if glowPass:
-          at = (pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]) / weights[..., None]
+          at = pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]
+          at = at / weights[..., None]
           light = GlowLight(_pass, at[inside], n[inside], np.stack([px[inside], py[inside]], axis=-1) / across)
           region[inside, :3] = np.clip(region[inside, :3] + light, 0, 1)
           continue

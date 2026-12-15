@@ -140,7 +140,6 @@ class Stage:
       self.m_materials[key] = Glow(material, self.glowShare)
       return material
     shader = nodes['Principled BSDF']
-
     color, roughness, metallic = SURFACES[_name]
     if _mode == 'black':
       color, roughness, metallic = (0.0, 0.0, 0.0), 1.0, 0.0
@@ -406,7 +405,6 @@ def ShieldSheet(_out, _name):
     foot = stage.ScreenPoint(right, 0.0)
     stage.glowShare = GLOW_SHARE_BY_LEVEL[level]
     stage.Assembly(Assembly.Station(Assembly.HOME_FULL, _shield=level)[0], (foot.x, 0.0, foot.z), 'lit')
-
     stage.Label(f'Shield {level}', stage.ScreenPoint(right, -350.0, (0.0, middle, 0.0)), 15.0)
   stage.Render(_out, _name)
 

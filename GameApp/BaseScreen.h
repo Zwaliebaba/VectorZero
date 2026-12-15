@@ -9,6 +9,7 @@
 #include "SupplySheet.h"
 #include "RequestSheet.h"
 #include "SendSheet.h"
+#include "ShieldGlow.h"
 #include "SiteSheet.h"
 #include "Ui.h"
 
@@ -193,6 +194,20 @@ public:
     return m_turn.Radians();
   }
 
+  /// The Shield was struck at _atMilliseconds on the clock SetClock gives, _aroundRadians round the axis from +X toward
+  /// +Z and _heightShare of the way up its capsule (C-21): its glow brightens there and along the field's line, and is
+  /// gone in SHIELD_STRIKE_SECONDS. A siege's fire is to call it (Design/3DPlan.md section 3).
+  void StrikeShield(double _aroundRadians, float _heightShare, std::int64_t _atMilliseconds) noexcept
+  {
+    m_strike = ShieldStrikeAt{_aroundRadians, _heightShare, _atMilliseconds};
+  }
+  /// Whether a built Shield's glow was in the view in the last frame: while it is, the screen asks for
+  /// SHIELD_DRIFT_FRAMES_PER_SECOND for its drift (D306).
+  [[nodiscard]] bool ShieldOnScreen() const noexcept
+  {
+    return m_shieldOnScreen;
+  }
+
   /// The wall clock, in seconds, for the slow pulses of LIVE and of the head of the job being built
   /// (D201, ADR-041). Without it the screen is at rest: nothing pulses, and both stand at full.
   void SetPulseClock(std::optional<double> _seconds) noexcept
@@ -251,6 +266,10 @@ private:
   /// site's callout beside it. _clearRight is where the panels at the left end in landscape; the station and its
   /// callouts stand to the right of it where there is room.
   void ShowStation(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, float _clearRight, const BaseSnapshot& _base);
+  /// The Shield round the station, once built (C-21): its parts added to _instances, turned as the station is, and its
+  /// glow to _scene. Notes whether it is in the view and struck, for the pace of D306.
+  void ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
+                  NeuronClient::MeshScene& _scene, std::vector<NeuronClient::MeshInstance>& _instances);
   /// What a site's label says: its name, and the line under it with its colour (empty when there is none).
   struct SiteWords
   {
@@ -302,6 +321,15 @@ private:
   std::optional<std::int64_t> m_clockMilliseconds;     // the monotonic clock, for the station's ease
   StationTurn m_turn;                                  // the station's turn under a drag
   bool m_stationDrag = false;                          // the drag under way started on the station
+  struct ShieldStrikeAt
+  {
+    double aroundRadians = 0.0;
+    float heightShare = 0.0f;
+    std::int64_t atMilliseconds = 0;
+  };
+  std::optional<ShieldStrikeAt> m_strike; // the Shield's last strike (C-21)
+  bool m_shieldOnScreen = false;          // a built Shield's glow was in the view in the last frame (D306)
+  bool m_shieldStruck = false;            // and a strike on it was still to be seen
   BaseLayout m_layout;
 };
 

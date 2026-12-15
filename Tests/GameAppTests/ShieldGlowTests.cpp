@@ -71,8 +71,9 @@ public:
   TEST_METHOD(TheSceneCarriesTheLineTheDriftAndARecentStrike)
   {
     NeuronClient::MeshScene scene;
-    GameApp::SetShieldGlow(scene, {1.0, 2.0, 3.0}, {0.0f, 313.0f, 0.0f}, 5, 20'012.5, GameApp::ShieldStrike{{0.0f, 200.0f, 140.0f}, 0.25});
+    GameApp::SetShieldGlow(scene, {1.0, 2.0, 3.0}, 626.0f, 5, 20'012.5, GameApp::ShieldStrike{{0.0f, 200.0f, 140.0f}, 0.25});
     Assert::AreEqual(3.0f, scene.eye[2]);
+    Assert::AreEqual(140.0f, scene.eye[3], 1e-4f, L"The shell's radius, for the path through its wall");
     Assert::AreEqual(GameApp::SHIELD_GLOW_COLOR[1], scene.glowColor[1]);
     Assert::AreEqual(GameApp::SHIELD_GLOW_COLOR[2], scene.glowColor[2]);
     Assert::AreEqual(GameApp::ShieldGlowAtRest(5), scene.glowColor[3]);
@@ -81,9 +82,9 @@ public:
     Assert::AreEqual(200.0f, scene.glowStrike[1]);
     Assert::AreEqual(0.25f, scene.glowStrike[3]);
 
-    GameApp::SetShieldGlow(scene, {1.0, 2.0, 3.0}, {0.0f, 313.0f, 0.0f}, 5, 1.0, GameApp::ShieldStrike{{0.0f, 200.0f, 140.0f}, 1.0});
+    GameApp::SetShieldGlow(scene, {1.0, 2.0, 3.0}, 626.0f, 5, 1.0, GameApp::ShieldStrike{{0.0f, 200.0f, 140.0f}, 1.0});
     Assert::IsTrue(scene.glowStrike[3] < 0.0f, L"A strike a second old is gone");
-    GameApp::SetShieldGlow(scene, {1.0, 2.0, 3.0}, {0.0f, 313.0f, 0.0f}, 5, 1.0, std::nullopt);
+    GameApp::SetShieldGlow(scene, {1.0, 2.0, 3.0}, 626.0f, 5, 1.0, std::nullopt);
     Assert::IsTrue(scene.glowStrike[3] < 0.0f);
   }
 
@@ -125,6 +126,18 @@ public:
     Assert::AreEqual(std::size_t{4}, shield.size(), L"the capsule and three coils");
     Assert::AreEqual(626.0f / 600.0f, shield.front().world[5], 1e-6f, L"the capsule stretched along the spire");
     Assert::AreEqual(1.0f, shield.back().world[5], 1e-6f, L"a coil not");
+
+    // A short station's Shield is drawn narrower, to half its width at the most, and still clears its keel's 47 m.
+    Assert::AreEqual(1.0f, GameApp::ShieldAcrossShare(626.0f));
+    Assert::AreEqual(0.5f, GameApp::ShieldAcrossShare(130.0f));
+    Assert::AreEqual(0.75f, GameApp::ShieldAcrossShare(450.0f), 1e-6f);
+    const std::vector<NeuronClient::MeshInstance> small = GameApp::PlaceShield(table, 130.0f, 1, std::nullopt);
+    Assert::AreEqual(0.5f, small.front().world[0], 1e-6f);
+    Assert::AreEqual(0.5f, small.back().world[10], 1e-6f);
+    Assert::IsTrue(GameApp::ShieldRadiusMeters(130.0f) > 47.0f);
+    const std::array<float, 3> struck = GameApp::ShieldPointAt(130.0f, 0.5 * 3.14159265358979, 0.5f);
+    Assert::AreEqual(70.0f, struck[2], 1e-3f, L"A strike lands on the capsule");
+    Assert::AreEqual(65.0f, struck[1], 1e-3f, L"half way up its straight length");
   }
 
   TEST_METHOD(AStrongerShieldHoldsMorePlasmaAndGlowsBrighter)

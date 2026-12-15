@@ -35,6 +35,7 @@
 #include "SeatBrief.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "StationParts.h"
 #include "StationTable.h"
 #include "Units.h"
 #include "SeatFeed.h"
@@ -68,6 +69,7 @@ using GameApp::ModuleKind;
 using GameApp::RailHeading;
 using GameApp::RailItem;
 using GameApp::RailSection;
+using NeuronClient::StationPart;
 
 namespace GameAppTests
 {
@@ -3523,6 +3525,67 @@ public:
     }
     Assert::IsTrue(frames < 1'000, L"It comes to rest and stops asking");
     Assert::AreEqual(0.0, harness.Screen().StationTurnRadians());
+  }
+
+  TEST_METHOD(ABuiltShieldIsDrawnWithACoilALevelAndDriftsAtFifteenFramesASecond)
+  {
+    // C-21, D305: the Shield is its field's glow round the station and a coil a level. D306: while it is in view the
+    // screen draws fifteen frames a second for its drift, and never rests; without it the screen rests as before.
+    BaseHarness harness(BASE_TABLET);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    const auto count = [&](StationPart _part)
+    {
+      return std::ranges::count_if(harness.Draw().Meshes(), [&](const NeuronClient::MeshInstance& _instance)
+                                   { return StationTable().parts[_instance.part].partId == static_cast<std::uint32_t>(_part); });
+    };
+    Assert::IsFalse(harness.Frame().redrawAfterMilliseconds.has_value(), L"No Shield built: at rest the screen asks for nothing");
+    Assert::AreEqual(std::ptrdiff_t{0}, count(StationPart::ShieldField));
+
+    harness.AmendBase([](GameApp::BaseSnapshot& _base) { _base.walls = 3; });
+    GameApp::BaseScreenResult result = harness.Frame();
+    Assert::AreEqual(std::ptrdiff_t{1}, count(StationPart::ShieldField));
+    Assert::AreEqual(std::ptrdiff_t{3}, count(StationPart::ShieldCoil), L"Shield 3: three coils");
+    Assert::IsTrue(harness.Screen().ShieldOnScreen());
+    const NeuronClient::MeshScene scene = harness.Draw().MeshPasses().front().scene;
+    Assert::AreEqual(GameApp::ShieldGlowAtRest(3), scene.glowColor[3], L"Its glow is sent to the pass");
+    Assert::IsTrue(scene.glowStrike[3] < 0.0f, L"and no strike");
+    for (int frame = 0; frame < 30; ++frame)
+    {
+      Assert::IsTrue(result.redrawAfterMilliseconds == std::int64_t{67}, L"A fifteenth of a second, frame after frame");
+      now += *result.redrawAfterMilliseconds;
+      harness.EditScreen().SetClock(now);
+      result = harness.Frame();
+    }
+    Assert::AreEqual(2.01f, harness.Draw().MeshPasses().front().scene.glowField[3] - scene.glowField[3], 0.01f,
+                     L"The plasma drifts by the clock");
+
+    // Without a clock nothing drifts, and the screen rests.
+    harness.EditScreen().SetClock(std::nullopt);
+    Assert::IsFalse(harness.Frame().redrawAfterMilliseconds.has_value());
+  }
+
+  TEST_METHOD(AStrikeOnTheShieldIsDrawnEveryFrameForASecond)
+  {
+    BaseHarness harness(BASE_TABLET);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    harness.AmendBase([](GameApp::BaseSnapshot& _base) { _base.walls = 5; });
+    harness.EditScreen().StrikeShield(1.3, 0.5f, now);
+    GameApp::BaseScreenResult result = harness.Frame();
+    Assert::IsTrue(result.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS, L"A strike is drawn at the display's pace");
+    Assert::AreEqual(0.0f, harness.Draw().MeshPasses().front().scene.glowStrike[3], 1e-6f);
+    int frames = 0;
+    while (result.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS && frames < 1'000)
+    {
+      now += *result.redrawAfterMilliseconds;
+      harness.EditScreen().SetClock(now);
+      result = harness.Frame();
+      ++frames;
+    }
+    Assert::IsTrue(frames > 55 && frames < 70, L"for its second");
+    Assert::IsTrue(result.redrawAfterMilliseconds == std::int64_t{67}, L"then the drift's pace again");
+    Assert::IsTrue(harness.Draw().MeshPasses().front().scene.glowStrike[3] < 0.0f, L"and the strike is gone");
   }
 
   TEST_METHOD(ADragLeavesThePinchOutToTheMap)

@@ -64,7 +64,7 @@ constexpr float LAB_METERS = 24.0f;
 constexpr std::size_t ARRAY_MASTS = 4;
 constexpr float ARRAY_MAST_METERS = 24.0f;
 constexpr int SHIELD_LEVEL = 5;
-constexpr float SHIELD_DOCK_CLEARANCE_METERS = 15.0f; // as Tools/StationModels/Assembly.py's DOCK_CLEARANCE
+
 // A Dock arm's berth, in the arm's own space, and Command's lock, in the core's.
 constexpr std::array<float, 3> BERTH = {55.0f, 6.0f, 0.0f};
 constexpr std::array<float, 3> LOCK = {0.0f, 15.0f, 36.0f};

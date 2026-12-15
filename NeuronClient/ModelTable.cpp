@@ -61,7 +61,6 @@ template <typename T> [[nodiscard]] T ValueAt(std::span<const std::byte> _bytes,
       const std::int64_t vertex = static_cast<std::int64_t>(_table.indices[_index]) + part.baseVertex;
       return _table.vertices[static_cast<std::size_t>(vertex)].material == MODEL_MATERIAL_GLOW;
     };
-
     part.glow = part.indexCount > 0 && glowAt(part.firstIndex);
     for (std::uint32_t index = part.firstIndex; index < part.firstIndex + part.indexCount; ++index)
     {

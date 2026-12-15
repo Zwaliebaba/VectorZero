@@ -405,7 +405,6 @@ bool MeshPipeline::CreatePipelines() noexcept
   {
     return false;
   }
-
   if (!m_multisample)
   {
     return true;
