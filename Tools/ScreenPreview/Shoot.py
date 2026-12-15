@@ -18,7 +18,7 @@ import Render  # noqa: E402
 SHOTS = {
   # The base view and its rail (SA.5, SA.6; ADR-030), over the base fixture.
   'p-base-start': ('base-start', 'phone', []),
-  'p-base-sheet': ('base-start', 'phone', ['at:390,775', 'tap:Shipyard']),
+  'p-base-sheet': ('base-start', 'phone', ['at:90,572', 'tap:Shipyard']),
   'p-base-week1': ('base-week1', 'phone', []),
   't-base-start': ('base-start', 'tablet', []),
   't-base-sheet': ('base-start', 'tablet', ['tap:+ Build', 'tap:Shipyard']),
@@ -28,11 +28,11 @@ SHOTS = {
   't-base-cancel': ('base-week1', 'tablet', ['tap:Mine 3']),
   't-base-walls': ('base-start', 'tablet', ['line:Shield']),
   'd-base-walls': ('base-start', 'desktop', ['line:Shield']),
-  'p-base-walls': ('base-start', 'phone', ['at:617,400']),
+  'p-base-walls': ('base-start', 'phone', ['at:90,710']),
   # D201: the job under way with its ring and the time it has left, and one waiting with its place.
   'd-base-run-two': ('base-run', 'desktop', ['tap:+ Build', 'tap:Shipyard', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2']),
   't-base-run-two': ('base-run', 'tablet', ['tap:+ Build', 'tap:Shipyard', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2']),
-  'p-base-run-two': ('base-run', 'phone', ['at:218,627', 'tap:Shipyard', 'tap:Add to build queue', 'at:617,400', 'tap:Add to build queue', 'advance:2']),
+  'p-base-run-two': ('base-run', 'phone', ['at:90,572', 'tap:Shipyard', 'tap:Add to build queue', 'at:90,710', 'tap:Add to build queue', 'advance:2']),
   'p-topbar-stores': ('topbar-stores', 'phone', []),
   't-topbar-stores': ('topbar-stores', 'tablet', []),
   'd-system-two': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
@@ -47,7 +47,7 @@ SHOTS = {
   't-base-scout-sent': ('base-run-scout', 'tablet', ['line:Unknown ships', 'tap:Raise the alert', 'line:Send:', 'advance:20']),
   't-base-assault': ('base-run-assault', 'tablet', []),
   't-base-shipyard': ('base-run-shipyard', 'tablet', ['tap:Shipyard 1']),
-  'p-base-shipyard': ('base-run-shipyard', 'phone', ['at:390,700']),
+  'p-base-shipyard': ('base-run-shipyard', 'phone', ['at:700,540']),
   't-base-shipyard-upgrade': ('base-run-shipyard', 'tablet', ['tap:Shipyard 1', 'tap:Upgrade']),
   't-base-lab': ('base-run-lab', 'tablet', ['tap:Lab 1']),
   'p-base-lab': ('base-run-lab', 'phone', []),
