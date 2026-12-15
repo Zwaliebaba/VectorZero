@@ -152,7 +152,8 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
       if (text.starts_with(L"Vector:Zero frame:") && text.find(L" glyphs") != std::wstring::npos)
       {
         std::fwprintf(stdout, L"+%llu ms %ls", elapsed(), text.c_str());
-        const auto comma = text.rfind(L',');
+        // The count is the number before " glyphs": the line goes on after it with the station's pass (ADR-072).
+        const auto comma = text.rfind(L',', text.find(L" glyphs"));
         const std::size_t glyphs = comma == std::wstring::npos ? 0 : std::stoull(text.substr(comma + 1));
         if (glyphs == 0)
         {

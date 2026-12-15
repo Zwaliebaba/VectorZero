@@ -508,7 +508,7 @@ def DrawMeshes(_image, _pass):
   # A pass of the mesh pipeline (ADR-072), drawn as MeshVS.hlsl and MeshPS.hlsl draw it: each part's triangles carried
   # by its rows, its normals by their inverse transpose, the back faces left out, the nearest face kept by a depth buffer
   # of the pass's own, and each pixel lit by the star, the fill from the body below, what reaches every face and the
-  # part's lamps. One sample a pixel, as without --station-msaa. Not a GPU capture.
+  # part's lamps. One sample a pixel, as the game draws the station (ADR-072). Not a GPU capture.
   parts, positions, normals, materials, indices = StationTable()
   width, height = _image.size
   pixels = np.asarray(_image).astype(float) / 255.0

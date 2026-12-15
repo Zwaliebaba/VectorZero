@@ -33,41 +33,13 @@ using NeuronClient::Point;
 using NeuronClient::Rect;
 using NeuronClient::TextStyle;
 
-// Where each site stands on the body, by index (ADR-030): Command in the middle of the face, the next
-// five on an inner ring on the surface, and the four that Command 2 to 5 open on an outer ring by the
-// rim, in the gaps of the inner one. A site never moves as the base grows, and the rule is the same
-// in every layout. Angles are in degrees from the right, clockwise (the screen's y runs down).
-struct SitePlace
-{
-  float angleDegrees = 0.0f;
-  float radiusShare = 0.0f; // of the body's radius
-};
-constexpr std::array<SitePlace, 10> SITE_PLACES = {{{0.0f, 0.0f},
-                                                    {234.0f, 0.56f},
-                                                    {306.0f, 0.56f},
-                                                    {180.0f, 0.56f},
-                                                    {0.0f, 0.56f},
-                                                    {90.0f, 0.56f},
-                                                    {270.0f, 0.87f},
-                                                    {135.0f, 0.87f},
-                                                    {45.0f, 0.87f},
-                                                    {207.0f, 0.87f}}};
-
-// The walls (D131): a ring just outside the body, and their badge on it in the one gap the sites
-// leave on the rim, to the upper right.
-constexpr float WALLS_RING_SHARE = 1.05f;
-constexpr float WALLS_BADGE_ANGLE_DEGREES = 315.0f;
-
-constexpr float SITE_MARK_SHARE = 0.125f; // a site's disc, against the body's radius
-constexpr double SITE_MARK_LARGEST_MILLIMETERS = 7.5;
-constexpr double SITE_MARK_SMALLEST_MILLIMETERS = 4.5; // a disc as wide as the smallest target
 constexpr double PANEL_PADDING_MILLIMETERS = NeuronClient::PANEL_PADDING_MILLIMETERS;
 constexpr double QUEUE_WIDTH_MILLIMETERS = 80.0;
 constexpr double SHEET_WIDTH_MILLIMETERS = 105.0;
 constexpr float SHEET_SHARE_OF_MAIN = 0.58f;
 constexpr float BODY_SHARE_OF_SQUARE = 0.45f;            // the body's radius against the side of the square it has
 constexpr double BODY_LARGEST_RADIUS_MILLIMETERS = 85.0; // on a large desktop the body stops growing
-constexpr float DOCKED_ORBIT_SHARE = 1.16f;              // the docked ships' orbit, the outermost thing drawn round the body
+constexpr float DOCKED_ORBIT_SHARE = 1.16f;              // the old body's outermost ring, which the body's area keeps clear of the stats
 constexpr int BODY_CLEARING_STEPS = 24;                  // halvings of the search for the body's left edge beside the title
 
 // The light falls from the upper left and a little towards the viewer, as on the map's spheres. Inside
@@ -100,19 +72,8 @@ constexpr std::array<float, 4> STATION_STAR_COLOR = {1.00f, 0.96f, 0.90f, 0.0f};
 constexpr std::array<float, 4> STATION_FILL_COLOR = {0.14f, 0.18f, 0.24f, 0.0f};
 constexpr std::array<float, 4> STATION_AMBIENT = {0.035f, 0.035f, 0.04f, 0.0f};
 
-[[nodiscard]] Point SiteCenter(std::size_t _site, Point _center, float _radius) noexcept
-{
-  const SitePlace& place = SITE_PLACES[std::min(_site, SITE_PLACES.size() - 1)];
-  const float angle = place.angleDegrees * std::numbers::pi_v<float> / 180.0f;
-  return {_center.x + place.radiusShare * _radius * std::cos(angle), _center.y + place.radiusShare * _radius * std::sin(angle)};
-}
-
-[[nodiscard]] bool Overlaps(const Rect& _a, const Rect& _b) noexcept
-{
-  return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom;
-}
-
-/// The body's radius in the area it is given, as ShowBody draws it.
+/// The body's radius in the area it is given, as the body was drawn before the station: what the body's area keeps clear
+/// of the stats (ADR-047), and where Hollin stands in the developer's view.
 [[nodiscard]] float BodyRadius(const NeuronClient::Ui& _ui, const Rect& _area) noexcept
 {
   const float side = std::max(1.0f, std::min(_area.Width(), _area.Height()));
@@ -655,6 +616,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_layout.title = landscape ? std::optional<Rect>{summaryArea} : std::nullopt;
   }
 
+  // The base is its station, and there is no other base screen (D308): the client gives every screen the table, or
+  // does not start. Without one, nothing of the base is drawn.
   if (m_station != nullptr)
   {
     // In landscape the station stands to the right of the panels at the left: the stats, the queue and the ships.
@@ -673,10 +636,6 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       _ui.Draw().FillRect(below, theme.background);
       DrawStarField(_ui.Draw(), below, 0.00012f, 7u);
     }
-  }
-  else
-  {
-    ShowBody(_ui, bodyArea, _base);
   }
   if (m_offersSystem)
   {
@@ -1235,275 +1194,6 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   if (!light.empty())
   {
     row(lightLabel, light, placeMarked);
-  }
-}
-
-void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
-{
-  const NeuronClient::Theme& theme = _ui.Colors();
-  const Point center = _area.Center();
-  const float radius = BodyRadius(_ui, _area);
-  m_layout.body = {center.x - radius, center.y - radius, center.x + radius, center.y + radius};
-  const std::array<float, 3> light = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
-  const float lightRight = light[0];
-  const float lightUp = light[1];
-  const float lightToward = light[2];
-
-  // Hollin, the gas giant the moon goes round, large and dim behind it to the upper right, banded (D196);
-  // then the moon itself, lit, with a faint halo of the light its air scatters, where it has air (D194).
-  // Inside the system screen the body stands alone against the stars, as the owner's mockup has it
-  // (D179); the giant is the map's to show.
-  if (!m_offersSystem)
-  {
-    const float giant = radius * 1.6f;
-    const Point giantCenter = {center.x + radius * 1.45f, center.y - radius * 1.25f};
-    const SurfaceLook hollin = SurfaceFor(L"Hollin");
-    _ui.Draw().FillSurface(giantCenter, giant, hollin.palette, hollin.seed, Color{0.55f, 0.55f, 0.55f, 0.55f}, lightRight, lightUp,
-                           lightToward);
-  }
-  // The body's procedural surface (D181), with its own palette and seed. A faint halo of the light its
-  // air scatters, where it has air (D194): none round an ice shell such as Cradle's, or bare rock.
-  const SurfaceLook look = SurfaceFor(_base.place);
-  if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
-  {
-    _ui.Draw().FillGlow(center, radius * 1.12f, theme.accent.WithAlpha(0.12f));
-  }
-  _ui.Draw().FillSurface(center, radius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, lightRight, lightUp, lightToward);
-
-  // The walls round the base (D131): dashed until Defences stand, then a solid ring, heavier with
-  // each level. They take no site.
-  if (_base.walls > 0)
-  {
-    _ui.Draw().StrokeCircle(center, radius * WALLS_RING_SHARE, 1.5f + static_cast<float>(_base.walls), theme.accent.WithAlpha(0.8f));
-  }
-  else
-  {
-    DrawDashedRing(_ui.Draw(), center, radius * WALLS_RING_SHARE, 1.5f, theme.mutedText.WithAlpha(0.6f), 48);
-  }
-
-  const float mark =
-    std::clamp(radius * SITE_MARK_SHARE, _ui.Pixels(SITE_MARK_SMALLEST_MILLIMETERS), _ui.Pixels(SITE_MARK_LARGEST_MILLIMETERS));
-  const TextStyle bold = BoldBody(_ui);
-  TextStyle boldCenter = bold;
-  boldCenter.align = NeuronClient::TextAlign::Center;
-  TextStyle regularCenter = OneLine(_ui);
-  regularCenter.align = NeuronClient::TextAlign::Center;
-  const float lineHeight = _ui.Measure(L"0", bold, _area.Width()).height;
-  const float labelPad = _ui.Pixels(1.0);
-
-  // The links from Command to each site, faint, under everything else; not in the owner's frame.
-  for (std::size_t site = 1; site < _base.sites.size() && !m_offersSystem; ++site)
-  {
-    _ui.Draw().Line(center, SiteCenter(site, center, radius), 1.5f, theme.accent.WithAlpha(0.25f));
-  }
-
-  // First every mark, so that the labels are placed clear of all of them.
-  std::vector<Rect> taken;
-  taken.reserve(2 * _base.sites.size()); // every mark, then every label
-  for (std::size_t site = 0; site < _base.sites.size(); ++site)
-  {
-    const Point at = SiteCenter(site, center, radius);
-    taken.push_back({at.x - mark, at.y - mark, at.x + mark, at.y + mark});
-  }
-  m_layout.siteMarks = taken;
-
-  // The walls' badge: a mark like a site's, on the walls' ring, so the labels keep clear of it.
-  const float wallsAngle = WALLS_BADGE_ANGLE_DEGREES * std::numbers::pi_v<float> / 180.0f;
-  const Point wallsAt = {center.x + radius * WALLS_RING_SHARE * std::cos(wallsAngle),
-                         center.y + radius * WALLS_RING_SHARE * std::sin(wallsAngle)};
-  m_layout.walls = {wallsAt.x - mark, wallsAt.y - mark, wallsAt.x + mark, wallsAt.y + mark};
-  taken.push_back(m_layout.walls);
-
-  if (m_offersSystem)
-  {
-    // The lights of what stands, where the ground under it is in night (ADR-047): a few warm points round
-    // each standing module, more with its level, fading in across the terminator. They follow the
-    // snapshot alone; a free or planned site has none.
-    const Color lamp = {1.0f, 0.88f, 0.66f, 1.0f};
-    for (std::size_t site = 0; site < _base.sites.size(); ++site)
-    {
-      const auto index = static_cast<std::uint32_t>(site);
-      const FacilityState state = FacilityStateOf(_base, index);
-      if (state != FacilityState::Operational && state != FacilityState::OutputLost)
-      {
-        continue;
-      }
-      const Point at = SiteCenter(site, center, radius);
-      for (const Point& offset : SiteLightOffsets(index, _base.sites[site].level))
-      {
-        const Point point = {at.x + offset.x * mark, at.y + offset.y * mark};
-        const float fromCenter = std::hypot(point.x - center.x, point.y - center.y);
-        const float night = NightShareAt(point, center, radius, light);
-        if (night < 0.05f || fromCenter > radius * 0.97f)
-        {
-          continue;
-        }
-        _ui.Draw().FillGlow(point, std::max(3.0f, mark * 0.28f), lamp.WithAlpha(0.35f * night));
-        _ui.Draw().FillCircle(point, std::max(1.0f, mark * 0.06f), lamp.WithAlpha(0.95f * night));
-      }
-    }
-
-    // The ships docked here, riding an orbit just outside the walls (ADR-047), each a small dart along its
-    // path; a tap on one opens its send sheet, as its row in the ships panel does.
-    std::vector<std::size_t> docked;
-    for (std::size_t ship = 0; ship < _base.ships.size(); ++ship)
-    {
-      if (_base.ships[ship].status == CommonLogic::ShipStatus::Docked && _base.ships[ship].place == _base.place)
-      {
-        docked.push_back(ship);
-      }
-    }
-    // No ring of its own: the walls' ring is just inside it, and a second dashed ring is clutter.
-    const float orbit = radius * DOCKED_ORBIT_SHARE;
-    for (std::size_t i = 0; i < docked.size(); ++i)
-    {
-      const float angle = DockedShipAngle(i, docked.size(), _base.now);
-      const Point at = {center.x + orbit * std::cos(angle), center.y + orbit * std::sin(angle)};
-      const Point along = {-std::sin(angle), std::cos(angle)};
-      const Point out = {std::cos(angle), std::sin(angle)};
-      const float size = std::max(4.0f, mark * 0.42f);
-      const std::array<Point, 3> dart = {
-        Point{at.x + along.x * size, at.y + along.y * size},
-        Point{at.x - along.x * size * 0.7f + out.x * size * 0.6f, at.y - along.y * size * 0.7f + out.y * size * 0.6f},
-        Point{at.x - along.x * size * 0.7f - out.x * size * 0.6f, at.y - along.y * size * 0.7f - out.y * size * 0.6f}};
-      _ui.Draw().FillCircle(at, size * 1.1f, theme.background.WithAlpha(0.6f));
-      _ui.FillPolygon(dart, theme.text);
-      const Rect target = {at.x - mark, at.y - mark, at.x + mark, at.y + mark};
-      if (_ui.Area(NeuronClient::MakeId("base-orbit-ship", i), target))
-      {
-        OpenSend({_base.ships[docked[i]].ship, std::nullopt});
-      }
-    }
-  }
-
-  for (std::size_t site = 0; site < _base.sites.size(); ++site)
-  {
-    const auto index = static_cast<std::uint32_t>(site);
-    const Point at = SiteCenter(site, center, radius);
-    const bool selected = m_selected == index;
-    DrawSiteMark(_ui, _base, index, at, mark, lineHeight, false);
-    const SiteWords words = WordsOf(_ui, _base, index);
-    const std::wstring& name = words.name;
-    const std::wstring& status = words.status;
-    const Color statusColor = words.statusColor;
-
-    // On one column there is no room for a label a site at body size (MvpPlan 3.9): the mark's sign,
-    // its level and its arc say what it is, and its sheet names it.
-    if (!m_layout.landscape)
-    {
-      m_layout.siteLabels.push_back({});
-      if (_ui.Area(NeuronClient::MakeId("base-site", site), {at.x - mark, at.y - mark, at.x + mark, at.y + mark}))
-      {
-        m_selected = index;
-        m_sheet.Open(index);
-        m_markQueue = false;
-        m_markPlace.reset();
-      }
-      continue;
-    }
-
-    // The label: a pill of the name and, under it, what is happening there. Below the mark if that is
-    // clear of every mark and label placed so far, else above it, else to the side away from the middle.
-    const float width = std::max(_ui.Measure(name, bold, _area.Width()).width,
-                                 status.empty() ? 0.0f : _ui.Measure(status, regularCenter, _area.Width()).width) +
-                        2.0f * labelPad + _ui.Pixels(1.0);
-    const float height = (status.empty() ? 1.0f : 2.0f) * lineHeight + labelPad;
-    const float gap = _ui.Pixels(0.8);
-    const float outward = at.x >= center.x ? 1.0f : -1.0f;
-    const Rect below = {at.x - width * 0.5f, at.y + mark + gap, at.x + width * 0.5f, at.y + mark + gap + height};
-    const Rect above = {at.x - width * 0.5f, at.y - mark - gap - height, at.x + width * 0.5f, at.y - mark - gap};
-    const Rect outside = outward > 0.0f ? Rect{at.x + mark + gap, at.y - height * 0.5f, at.x + mark + gap + width, at.y + height * 0.5f}
-                                        : Rect{at.x - mark - gap - width, at.y - height * 0.5f, at.x - mark - gap, at.y + height * 0.5f};
-    const Rect inside = outward > 0.0f ? Rect{at.x - mark - gap - width, at.y - height * 0.5f, at.x - mark - gap, at.y + height * 0.5f}
-                                       : Rect{at.x + mark + gap, at.y - height * 0.5f, at.x + mark + gap + width, at.y + height * 0.5f};
-    // In the owner's frame a label stands beside its diamond (D179); otherwise under its disc.
-    const std::array<Rect, 4> tries =
-      m_offersSystem ? std::array<Rect, 4>{outside, inside, below, above} : std::array<Rect, 4>{below, above, outside, inside};
-    // The first place clear of everything; failing that, the one that covers least. Each is first
-    // moved inside the view, so that it is judged where it would be drawn.
-    Rect label = tries[0];
-    float leastCovered = std::numeric_limits<float>::max();
-    for (Rect candidate : tries)
-    {
-      const float shiftX = std::max(0.0f, _area.left - candidate.left) - std::max(0.0f, candidate.right - _area.right);
-      candidate = {candidate.left + shiftX, candidate.top, candidate.right + shiftX, candidate.bottom};
-      float covered = 0.0f;
-      for (std::size_t other = 0; other < taken.size(); ++other)
-      {
-        if (Overlaps(candidate, taken[other])) // its own mark too: a label moved inside the view may land on it
-        {
-          covered += (std::min(candidate.right, taken[other].right) - std::max(candidate.left, taken[other].left)) *
-                     (std::min(candidate.bottom, taken[other].bottom) - std::max(candidate.top, taken[other].top));
-        }
-      }
-      if (covered < leastCovered)
-      {
-        leastCovered = covered;
-        label = candidate;
-      }
-      if (covered <= 0.0f)
-      {
-        break;
-      }
-    }
-    taken.push_back(label);
-    m_layout.siteLabels.push_back(label);
-    _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
-    _ui.Draw().StrokeRect(label, theme.mutedText.WithAlpha(selected ? 0.0f : 0.3f), 1.0f, _ui.Pixels(0.8));
-    _ui.LabelLine({label.left, label.top + labelPad * 0.5f, label.right, label.top + labelPad * 0.5f + lineHeight}, name, boldCenter,
-                  name == L"+ Build" || name.starts_with(L"Build site") ? theme.accent : theme.text);
-    if (!status.empty())
-    {
-      _ui.LabelLine({label.left, label.top + labelPad * 0.5f + lineHeight, label.right, label.bottom}, status, regularCenter, statusColor);
-    }
-
-    // The mark and its label each take a touch, so a finger on either opens the sheet.
-    if (_ui.Area(NeuronClient::MakeId("base-site", site), {at.x - mark, at.y - mark, at.x + mark, at.y + mark}) ||
-        _ui.Area(NeuronClient::MakeId("base-site-label", site), label))
-    {
-      m_selected = index;
-      m_sheet.Open(index);
-      m_markQueue = false;
-      m_markPlace.reset();
-    }
-  }
-
-  // The walls' badge, drawn last so it sits over the ring: the sign of Defences, its level, and
-  // a build's arc while one is under way.
-  DrawWallsMark(_ui, _base, wallsAt, mark, lineHeight, false);
-  const bool wallsBuilt = MarkStateOf(_base.walls) == ModuleMarkState::Built;
-  if (m_layout.landscape)
-  {
-    // Its name beside it, outside the body, as a site's is under it. Where an open sheet leaves no
-    // room to the right, it goes above the badge instead, kept inside the body's area.
-    const std::wstring name = WallsName(_base);
-    const float width = _ui.Measure(name, bold, _area.Width()).width + 2.0f * labelPad + _ui.Pixels(1.0);
-    const float height = lineHeight + labelPad;
-    Rect label = {wallsAt.x + mark + _ui.Pixels(0.8), wallsAt.y - height * 0.5f, wallsAt.x + mark + _ui.Pixels(0.8) + width,
-                  wallsAt.y + height * 0.5f};
-    if (label.right > _area.right)
-    {
-      const float left = std::clamp(wallsAt.x - width * 0.5f, _area.left, std::max(_area.left, _area.right - width));
-      const float bottom = wallsAt.y - mark - _ui.Pixels(0.8);
-      label = {left, bottom - height, left + width, bottom};
-    }
-    _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
-    _ui.LabelLine(label, name, boldCenter, wallsBuilt ? theme.text : theme.mutedText);
-    if (_ui.Area(NeuronClient::MakeId("base-walls-label"), label))
-    {
-      m_selected = WALLS;
-      m_sheet.Open(WALLS);
-      m_markQueue = false;
-      m_markPlace.reset();
-    }
-  }
-  DrawWallsQueue(_ui, _base, wallsAt, mark);
-  if (_ui.Area(NeuronClient::MakeId("base-walls"), m_layout.walls))
-  {
-    m_selected = WALLS;
-    m_sheet.Open(WALLS);
-    m_markQueue = false;
-    m_markPlace.reset();
   }
 }
 
