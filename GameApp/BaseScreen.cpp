@@ -76,6 +76,8 @@ constexpr float HOLLIN_SHADE = 0.55f;       // how bright Hollin is drawn behind
 // The ships at the station (C-18): the glide to the Dock and back, how long the trader's ship is seen at a berth after
 // it docks (D125), and the index it is known by there, which no ship of the base's has.
 constexpr std::int64_t DOCK_GLIDE_MILLISECONDS = 1'200;
+// The least a ship's name in the Ships panel is set at, of the body's size, to stay whole in a narrow row (C-18).
+constexpr float SHIP_NAME_LEAST = 0.7f;
 constexpr CommonLogic::SimDuration TRADER_AT_DOCK = CommonLogic::SimDuration::Hours(1);
 constexpr std::uint32_t TRADER_SHIP = std::numeric_limits<std::uint32_t>::max();
 // A ship's move is followed only from a snapshot this close in the game's time to the last one the screen drew: a
@@ -138,6 +140,40 @@ constexpr CommonLogic::SimDuration SHIP_MOVE_GAP = CommonLogic::SimDuration::Min
   TextStyle style = _ui.Body();
   style.singleLine = true;
   return style;
+}
+
+/// Where a name and the status beside it are drawn in a row (C-18): the name whole and at its own width, from the left.
+struct NamedLine
+{
+  Rect name;
+  Rect status;
+  bool below = false; // the status on a line of its own under the name
+};
+
+/// A name and its status in _row, apart: the status to the right of the name, aligned to the row's end, where it fits
+/// whole; where it does not and _twoLines, on its own line under the name, if the row has the height; and otherwise
+/// beside the name, where it is cut short. The name is cut only where it is wider than the row itself.
+[[nodiscard]] NamedLine LayOutNamed(const NeuronClient::Ui& _ui, const Rect& _row, std::wstring_view _name, const TextStyle& _nameStyle,
+                                    std::wstring_view _status, const TextStyle& _statusStyle, bool _twoLines)
+{
+  constexpr float UNWRAPPED = 1.0e7f;
+  const float gap = _ui.SpacingPixels();
+  const NeuronClient::Size name = _ui.Measure(_name, _nameStyle, UNWRAPPED);
+  const NeuronClient::Size status = _ui.Measure(_status, _statusStyle, UNWRAPPED);
+  const float nameWidth = std::min(_row.Width(), std::ceil(name.width) + 1.0f);
+  NamedLine line;
+  line.name = {_row.left, _row.top, _row.left + nameWidth, _row.bottom};
+  const float room = _row.right - (line.name.right + gap);
+  if (status.width <= room || !_twoLines || name.height + status.height > _row.Height())
+  {
+    line.status = {std::min(_row.right, line.name.right + gap), _row.top, _row.right, _row.bottom};
+    return line;
+  }
+  const float top = _row.Center().y - (name.height + status.height) * 0.5f;
+  line.name = {_row.left, top, _row.left + nameWidth, top + name.height};
+  line.status = {_row.left, top + name.height, _row.right, top + name.height + status.height};
+  line.below = true;
+  return line;
 }
 
 /// "+6/day", as the rules compute the rate (per day, not per hour).
@@ -2709,17 +2745,21 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   TextStyle smallRight = small;
   smallRight.align = NeuronClient::TextAlign::Trailing;
   const std::size_t docked = static_cast<std::size_t>(std::ranges::count(_base.ships, CommonLogic::ShipStatus::Docked, &BaseShip::status));
-  _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + line * 1.4f}, L"SHIPS", title, theme.text);
-  // The heading opens the panel, and the camera goes to the Dock (C-18); again, and it comes back.
+  // The heading: its title whole, and its count beside it, cut short where it does not fit (C-18).
   const Rect heading = {inner.left, inner.top, inner.right, inner.top + line * 1.4f};
+  const std::wstring count = _base.ships.empty() ? std::wstring(L"NONE") : std::format(L"{} / {} DOCKED", docked, _base.ships.size());
+  const NamedLine headingLine = LayOutNamed(_ui, heading, L"SHIPS", title, count, smallRight, false);
+  _ui.LabelLine(headingLine.name, L"SHIPS", title, theme.text);
+  if (headingLine.status.Width() > 0.0f)
+  {
+    _ui.LabelLine(headingLine.status, count, smallRight, theme.mutedText);
+  }
+  // The heading opens the panel, and the camera goes to the Dock (C-18); again, and it comes back.
   m_layout.shipsHeading = heading;
   if (_ui.Area(NeuronClient::MakeId("base-ships-heading"), heading))
   {
     m_dockOpen = !m_dockOpen;
   }
-  _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + line * 1.4f},
-                _base.ships.empty() ? std::wstring(L"NONE") : std::format(L"{} / {} DOCKED", docked, _base.ships.size()), smallRight,
-                theme.mutedText);
   float y = inner.top + line * 1.4f;
   const std::size_t rows = std::min<std::size_t>(_base.ships.size(), m_layout.landscape ? 2 : 1);
   for (std::size_t index = 0; index < rows; ++index)
@@ -2732,9 +2772,25 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     const std::wstring where = ship.status == CommonLogic::ShipStatus::Docked   ? L"Docked at " + ship.place + L" · tap to send"
                                : ship.status == CommonLogic::ShipStatus::Flying ? L"To " + ship.toPlace
                                                                                 : L"Founding on " + ship.place;
-    _ui.LabelLine({row.left + spacing, row.top, row.right - spacing, row.bottom}, ShipLabel(ship.kind), BoldBody(_ui),
-                  sendable ? theme.text : theme.mutedText);
-    _ui.LabelLine({row.left + spacing, row.top, row.right - spacing, row.bottom}, where, smallRight, theme.mutedText);
+    // The ship's name whole, and where it is beside it; on a phone or a tablet under it where it does not fit, and cut
+    // short where neither does (C-18).
+    const std::wstring name = ShipLabel(ship.kind);
+    const bool twoLines = _ui.Class() != NeuronClient::SizeClass::ThreePanes;
+    const Rect inside = {row.left + spacing, row.top, row.right - spacing, row.bottom};
+    // A name wider than the row, as on a phone's narrow column, is set a little smaller to stay whole, to SHIP_NAME_LEAST
+    // of its size; only past that is it cut.
+    TextStyle nameStyle = BoldBody(_ui);
+    const float nameWidth = _ui.Measure(name, nameStyle, 1.0e7f).width;
+    if (nameWidth > inside.Width() && nameWidth > 0.0f)
+    {
+      nameStyle.emPixels *= std::max(SHIP_NAME_LEAST, std::floor(inside.Width() / nameWidth * 100.0f) / 100.0f);
+    }
+    const NamedLine named = LayOutNamed(_ui, inside, name, nameStyle, where, smallRight, twoLines);
+    _ui.LabelLine(named.name, name, nameStyle, sendable ? theme.text : theme.mutedText);
+    if (named.status.Width() > 0.0f)
+    {
+      _ui.LabelLine(named.status, where, named.below ? small : smallRight, theme.mutedText);
+    }
     if (sendable && _ui.Area(NeuronClient::MakeId("base-ship-row", index), row))
     {
       OpenSend({ship.ship, std::nullopt});

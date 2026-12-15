@@ -3977,6 +3977,56 @@ public:
     Assert::IsFalse(worldOf(NeuronClient::StationPart::GuardShip).has_value());
   }
 
+  TEST_METHOD(AShipsNameAndWhereItIsNeverOverlapInTheShipsPanel)
+  {
+    // C-18: on the Outpost tab's Ships panel the ship's name is whole and where it is stands apart from it, beside it
+    // where it fits and under it on a phone or a tablet where it does not; the heading's title and count stand apart the
+    // same way. At the narrowest phone, the tablet and the desktop, for the longest of the base's names and its status.
+    const auto apart = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b)
+    {
+      // Apart, or touching to within a hundredth of a pixel of rounding.
+      constexpr float SLACK = 0.01f;
+      return _a.right <= _b.left + SLACK || _b.right <= _a.left + SLACK || _a.bottom <= _b.top + SLACK || _b.bottom <= _a.top + SLACK;
+    };
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      for (const CommonLogic::ShipKind kind :
+           {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Guard, CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Freighter})
+      {
+        BaseHarness harness(viewport, BaseFixture::Moment::WeekOne);
+        harness.EditScreen().OfferSystem(true);
+        std::vector<GameApp::BaseShip> ships = {ShipOf(7, kind)};
+        DockWith(harness, ships);
+        static_cast<void>(harness.Frame());
+        const std::wstring name = GameApp::ShipLabel(kind);
+        const auto drawn = [&](const auto& _match) -> std::optional<NeuronClient::TextItem>
+        {
+          for (const NeuronClient::TextItem& item : harness.Draw().Texts())
+          {
+            if (_match(item.text))
+            {
+              return item;
+            }
+          }
+          return std::nullopt;
+        };
+        const std::optional<NeuronClient::TextItem> named = drawn([&](const std::wstring& _text) { return _text == name; });
+        const std::optional<NeuronClient::TextItem> where =
+          drawn([](const std::wstring& _text) { return _text.starts_with(L"Docked") || _text.starts_with(L"Dock"); });
+        Assert::IsTrue(named.has_value(), L"The ship's name, whole");
+        Assert::IsTrue(where.has_value(), L"Where it is");
+        Assert::IsTrue(apart(named.value_or(NeuronClient::TextItem{}).bounds, where.value_or(NeuronClient::TextItem{}).bounds),
+                       L"The name and where it is apart");
+        const std::optional<NeuronClient::TextItem> title = drawn([](const std::wstring& _text) { return _text == L"SHIPS"; });
+        const std::optional<NeuronClient::TextItem> count =
+          drawn([](const std::wstring& _text) { return _text.find(L"DOCK") != std::wstring::npos || _text.starts_with(L"1 /"); });
+        Assert::IsTrue(title.has_value() && count.has_value());
+        Assert::IsTrue(apart(title.value_or(NeuronClient::TextItem{}).bounds, count.value_or(NeuronClient::TextItem{}).bounds),
+                       L"The heading's title and count apart");
+      }
+    }
+  }
+
   TEST_METHOD(WithNoStationNothingOfTheBaseIsDrawn)
   {
     // D308: the station is the one base screen, and the client does not start without its table. A screen given none
