@@ -8,6 +8,8 @@
 #include "RequestRail.h"
 #include "RaidRail.h"
 #include "RaidHours.h"
+#include "ResponseBudget.h"
+#include "SeatText.h"
 #include "BaseScreen.h"
 #include "DrawList.h"
 #include "FirstWeek.h"
@@ -35,6 +37,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <stdexcept>
 #include <functional>
@@ -1191,12 +1194,39 @@ int Run(int _argc, char** _argv)
     {
       // Raiders standing off, and a Shield of level 2 for their fire to land on, struck at the first frame.
       base->walls = 2;
-      base->amend = [](GameApp::BaseSnapshot& _base) { _base.siegeSince = _base.now; };
+      // Its card in "Next news", worded as RaidRailItems words it from the feed, which the base fixture has none of; the
+      // answers the seat's Briefing would offer are not drawn.
+      base->amend = [](GameApp::BaseSnapshot& _base)
+      {
+        _base.siegeSince = _base.now;
+        GameApp::RailItem card;
+        card.section = GameApp::RailSection::ComingUp;
+        card.title = _base.place + L" under siege";
+        const CommonLogic::SimTime sack = _base.now + CommonLogic::SiegeClock(CommonLogic::SettlementKind::Outpost);
+        card.detail = std::format(L"Raiders take the stores at {}. Help that beats them, or paying them off, ends it.",
+                                  GameApp::ClockText(sack, _base.now, _base.startSinceMonday));
+        card.at = sack;
+        card.jump = {GameApp::RailJump::Kind::Map, 0};
+        _base.rail.push_back(std::move(card));
+      };
     }
     else if (scenario == "base-recovering")
     {
       // Sacked, with output back in two days (D284).
-      base->amend = [](GameApp::BaseSnapshot& _base) { _base.recoveringUntil = _base.now + CommonLogic::SimDuration::Days(2); };
+      base->amend = [](GameApp::BaseSnapshot& _base)
+      {
+        const CommonLogic::SimTime returns = _base.now + CommonLogic::SimDuration::Days(2);
+        _base.recoveringUntil = returns;
+        // Its card in "Next news", worded as RaidRailItems words it from the feed.
+        GameApp::RailItem card;
+        card.section = GameApp::RailSection::ComingUp;
+        card.title = _base.place + L" recovering";
+        card.detail = std::format(L"Output returns at {}. The raiders took the stores above the reserve.",
+                                  GameApp::ClockText(returns, _base.now, _base.startSinceMonday));
+        card.at = returns;
+        card.jump = {GameApp::RailJump::Kind::Map, 0};
+        _base.rail.push_back(std::move(card));
+      };
     }
     screen = base->MakeScreen();
   }

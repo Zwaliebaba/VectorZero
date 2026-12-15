@@ -4,7 +4,10 @@
 #include "MeshView.h"
 #include "ModelTable.h"
 #include "ShieldGlow.h"
+#include "StationParts.h"
+#include "StationTable.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -138,6 +141,34 @@ public:
     const std::array<float, 3> struck = GameApp::ShieldPointAt(130.0f, 0.5 * 3.14159265358979, 0.5f);
     Assert::AreEqual(70.0f, struck[2], 1e-3f, L"A strike lands on the capsule");
     Assert::AreEqual(65.0f, struck[1], 1e-3f, L"half way up its straight length");
+  }
+
+  TEST_METHOD(ACoilNeverReachesPastTheCapsuleAtAnyStationHeight)
+  {
+    // The coils carry the field's currents inside it (D193): at every station height and level, drawn from the baked
+    // table's boxes, a coil's radius is inside the capsule's, and both are drawn at the same share across.
+    const NeuronClient::ModelTable& table = StationTable();
+    const auto radius = [&](const NeuronClient::MeshInstance& _instance)
+    {
+      const NeuronClient::ModelPart& part = table.parts[_instance.part];
+      return std::max(part.boundsMax[0] * _instance.world[0], part.boundsMax[2] * _instance.world[10]);
+    };
+    for (float meters = 40.0f; meters <= 1'200.0f; meters += 10.0f)
+    {
+      for (int level = 1; level <= GameApp::SHIELD_TOP_LEVEL; ++level)
+      {
+        const std::vector<NeuronClient::MeshInstance> shield = GameApp::PlaceShield(table, meters, level, std::nullopt);
+        Assert::AreEqual(static_cast<std::size_t>(level) + 1, shield.size());
+        Assert::AreEqual(static_cast<std::uint32_t>(NeuronClient::StationPart::ShieldField), table.parts[shield.front().part].partId);
+        const float capsule = radius(shield.front());
+        Assert::AreEqual(GameApp::ShieldRadiusMeters(meters), capsule, 0.5f, L"the capsule as wide as its strikes land");
+        for (std::size_t coil = 1; coil < shield.size(); ++coil)
+        {
+          Assert::AreEqual(static_cast<std::uint32_t>(NeuronClient::StationPart::ShieldCoil), table.parts[shield[coil].part].partId);
+          Assert::IsTrue(radius(shield[coil]) < capsule, L"a coil inside the capsule");
+        }
+      }
+    }
   }
 
   TEST_METHOD(AStrongerShieldHoldsMorePlasmaAndGlowsBrighter)

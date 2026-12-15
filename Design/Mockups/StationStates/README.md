@@ -22,4 +22,6 @@ These are pictures of the screen preview's software render of the draw list (`To
 | `recovering-tablet.png` | the same | tablet | 2560 × 1706 |
 | `recovering-desktop.png` | the same | desktop | 3200 × 2000 |
 
+The siege and recovery pictures carry their cards in "Next news", worded as `RaidRailItems` words them from the feed; the base fixture has no feed, so the preview adds the cards itself. A siege's answers come from the seat's Briefing, which the fixture does not hold either, so the rail's heading reads ALL CLEAR where the game would ask for a decision.
+
 The desktop and tablet pictures are scaled to half size. The phone pictures are at full size.
