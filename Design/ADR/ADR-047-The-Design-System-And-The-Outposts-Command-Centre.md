@@ -282,7 +282,7 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 - each ship's hull, the seat's at the lock, the trader's for its hour, and a tap at the Dock opens the ship's own send sheet at every size;
 - the Ships panel's heading glides the camera there and back at the display's pace, and the camera stays at the Dock while a ship's send sheet is open;
 - a ship sent backs off and leaves while the others keep their berths and the frame never jumps, one arriving comes in, and a screen that was away replays nothing;
-- a station with no ship is framed at rest as C-19 framed it, its box and its limb's disc pinned to C-19's numbers at three sizes on both views (`AtRestAStationWithNoShipIsFramedAsBeforeItHadShips`);
+- a station with no ship is framed at rest as C-19 framed it, its box and its horizon pinned to C-19's numbers at three sizes on both views (the limb's radius follows the body's area, which C-26 changed, and is not pinned) (`AtRestAStationWithNoShipIsFramedAsBeforeItHadShips`);
 - a ship coming or going eases the frame at rest and never steps it, and the frame comes back to the station's own (`AShipComingOrGoingEasesTheFrameAtRestAndNeverJumps`).
 
 **Previews.** All of them have the Ships panel open:

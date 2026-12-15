@@ -4302,7 +4302,7 @@ public:
   TEST_METHOD(AtRestAStationWithNoShipIsFramedAsBeforeItHadShips)
   {
     // C-18: a station with no ship docked is framed at rest as C-19 framed it, to the hundredth of a pixel: the
-    // station's box and the limb's disc, on the developer's view and the Outpost tab, at the start (Command 1, no Dock).
+    // station's box and the horizon, on the developer's view and the Outpost tab, at the start (Command 1, no Dock).
     struct Framing
     {
       bool system;
@@ -4332,8 +4332,11 @@ public:
       harness.EditScreen().OfferSystem(framing.system);
       static_cast<void>(harness.Frame());
       Assert::IsTrue(equal(harness.Screen().Layout().station.value_or(NeuronClient::Rect{}), framing.station, 0.01f), L"The station's box");
-      // The limb's disc is thousands of pixels across, so a hundredth of a pixel there is a float's rounding.
-      Assert::IsTrue(equal(harness.Screen().Layout().body, framing.body, 0.05f), L"The limb's disc, and so the horizon");
+      // The horizon: the top of the limb's disc where it crosses the station's axis, and the disc's middle across. Its
+      // radius follows the area the screen gives the body, which C-26's frame changed, and not the camera.
+      const NeuronClient::Rect body = harness.Screen().Layout().body;
+      Assert::AreEqual(framing.body.top, body.top, 0.05f, L"The horizon");
+      Assert::AreEqual(framing.body.Center().x, body.Center().x, 0.05f, L"The limb's middle");
     }
   }
 
