@@ -106,6 +106,8 @@ A later launch opens on the lit station. A new base elsewhere comes up the same 
 
 **The renderer gains** a depth buffer and one lit pipeline for triangles. The planet, the star and the text stay as they are, and the station is drawn over the body's disc.
 
+**Decided (D307). The station's views have the system map's sky.** Behind the station, on the base screen, in the developer bench and in the arrival, the stars are the system map's, laid on the sky by direction (D223, ADR-052), in place of the base screen's flat field. They stay fixed to the sky, so they move as the camera turns or glides to the Dock (D302) and in the arrival's free look, and never with the screen. They are faint, and dimmer while a sunlit moon or station fills the view, as an eye or a camera sees them at 1.3% of Earth's light (D193). **Set aside:** stars in the bench alone, which leaves the base screen's flat field to slide with the screen once the camera moves; and more or brighter stars, which the light out here does not allow.
+
 **The pipeline's cost is not known.** ADR-045's figures are estimates, and this adds depth and lit triangles on the ARM64 tablet. An ADR's figures are measured, so the first step is a spike on the device, and the ADR is written from its figures.
 
 **Previews on Linux.** Blender renders the parts for the owner's approval. The screen's preview draws the baked table with a small software rasterizer, as it mirrors the shaders today.
@@ -137,6 +139,7 @@ Each step is an item of band C in `Plan.md`, and one pull request unless it says
 | C-16 | The station in `BaseScreen` behind the same layout, with callouts | Every existing base test passes; three size classes previewed |
 | C-17 | The states of section 3, the Shield's among them | A scenario for each state |
 | C-21 | The Shield as the field's glow (D305): a pass of added light in the mesh pipeline, the capsule in place of the lattice, the drift along the field's lines and the brightening where it is struck | The owner approves its look; its cost is measured on x64 and on the tablet as an amendment of ADR-072 |
+| C-22 | The system map's sky behind the station's views (D307): the base screen, the bench and the arrival; the stars dimmed while a lit body or the station fills the view | The camera's turn and glide move the stars and the screen does not; the base tests unchanged |
 | C-18 | The four hulls at the Dock; tap to send; leaving and arriving | Send-sheet tests unchanged; a ship is told from another in silhouette |
 | C-19 | The arrival and the switch; the first hint after it | The run's first save is byte for byte today's; G0Report reads the first sitting as before |
 | C-20 | The handoff from the map, and the other bases | The map's tests; Veil and Marrow previewed |
