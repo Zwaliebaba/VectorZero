@@ -95,6 +95,40 @@ constexpr NeuronClient::WidgetId MEMBERS_POPOVER = NeuronClient::MakeId("card-me
 /// Wider than any line, so that a measure does not wrap.
 constexpr float UNWRAPPED_PIXELS = 1.0e7f;
 
+/// Where a glide between the map and an outpost is, by its closeness (C-20, ADR-050): the map's camera comes to the body's
+/// disc, and the station's camera comes on from that view to its rest, each in its share of the glide's time, so that
+/// the one hands over to the other where the map's view ends. Body to body, the station left goes out to its disc first.
+struct GlideLegs
+{
+  double map = 0.0;               // the map's own glide, from its pose at 0 to the body's at 1
+  std::optional<double> leaving;  // on the station of the outpost left, 1 at its rest
+  std::optional<double> arriving; // on the station of the outpost entered, 1 at its rest
+};
+
+[[nodiscard]] GlideLegs LegsAt(double _closeness, bool _bodyToBody) noexcept
+{
+  // Each leg slows into the switch and leaves it slowly: the map's camera comes to rest on the body's disc as the
+  // station's starts from it, so that neither jumps in speed where the one hands over to the other.
+  GlideLegs legs;
+  const double at = std::clamp(_closeness, 0.0, 1.0) * (_bodyToBody ? 3.0 : 2.0);
+  const double mapStart = _bodyToBody ? 1.0 : 0.0;
+  if (_bodyToBody && at < 1.0)
+  {
+    legs.leaving = (1.0 - at) * (1.0 - at);
+  }
+  else if (at <= mapStart + 1.0)
+  {
+    const double gone = std::clamp(at - mapStart, 0.0, 1.0);
+    legs.map = _bodyToBody ? gone * gone * (3.0 - 2.0 * gone) : 1.0 - (1.0 - gone) * (1.0 - gone);
+  }
+  else
+  {
+    legs.map = 1.0;
+    legs.arriving = (at - mapStart - 1.0) * (at - mapStart - 1.0);
+  }
+  return legs;
+}
+
 /// What the expedition lacks, in words (C-03): "Short 19 propellant.", "Short 12 materials and 19 propellant.".
 [[nodiscard]] std::wstring ShortText(std::int64_t _materialsTenths, std::int64_t _propellantTenths)
 {
@@ -119,13 +153,24 @@ constexpr float UNWRAPPED_PIXELS = 1.0e7f;
 SystemScreen::Pane* SystemScreen::PaneFor(CommonLogic::BodyId _body) noexcept
 {
   const auto found = std::ranges::find(m_panes, _body, &Pane::body);
-  return found != m_panes.end() ? &*found : nullptr;
+  if (found != m_panes.end())
+  {
+    return &*found;
+  }
+  // A body a settler founds on has its planet screen too, dark (C-20).
+  const auto founding = std::ranges::find(m_foundings, _body, &Pane::body);
+  return founding != m_foundings.end() ? &*founding : nullptr;
 }
 
 const BaseScreen* SystemScreen::PlanetScreen(CommonLogic::BodyId _body) const noexcept
 {
   const auto found = std::ranges::find(m_panes, _body, &Pane::body);
-  return found != m_panes.end() ? &found->screen : nullptr;
+  if (found != m_panes.end())
+  {
+    return &found->screen;
+  }
+  const auto founding = std::ranges::find(m_foundings, _body, &Pane::body);
+  return founding != m_foundings.end() ? &founding->screen : nullptr;
 }
 
 std::vector<CommonLogic::BodyId> SystemScreen::Outposts() const
@@ -247,6 +292,54 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     AddOpportunityOrders(pane->orders, _feed, orders, _startSinceMonday);
     AddRequestOrders(pane->orders, _feed, orders, _startSinceMonday, pane->feed.Report());
     ++index;
+  }
+
+  // A settler founding where no outpost stands yet (C-20): its body's planet screen shows the station dark, Command 1
+  // alone, the frame's bar and rail, and when the founding ends, and nothing can be ordered there. Client side only.
+  std::vector<std::pair<CommonLogic::BodyId, CommonLogic::SimTime>> founding;
+  for (const CommonLogic::OutpostReading& reading : outposts)
+  {
+    for (const CommonLogic::ShipReport& ship : reading.report.fleet)
+    {
+      if (ship.status == CommonLogic::ShipStatus::Founding && ship.ends.has_value() && ship.body.index < system.BodyCount() &&
+          std::ranges::find(m_panes, ship.body, &Pane::body) == m_panes.end())
+      {
+        founding.emplace_back(ship.body, *ship.ends);
+      }
+    }
+  }
+  std::erase_if(
+    m_foundings, [&](const Pane& _pane)
+    { return std::ranges::find(founding, _pane.body, &std::pair<CommonLogic::BodyId, CommonLogic::SimTime>::first) == founding.end(); });
+  for (const auto& [body, ends] : founding)
+  {
+    Pane* pane = nullptr;
+    if (const auto found = std::ranges::find(m_foundings, body, &Pane::body); found != m_foundings.end())
+    {
+      pane = &*found;
+    }
+    else
+    {
+      pane = &m_foundings.emplace_back(Pane{body, BaseFeed{}, BaseScreen{body}, BaseSnapshot{}, BaseOrders{}});
+    }
+    pane->screen.OfferSystem(true);
+    pane->screen.SetStation(m_station);
+    const NeuronClient::ViewVector light = m_map.LightAt(system.BodyPositionAt(body, _feed.now.InSeconds()));
+    pane->screen.FaceStar(static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
+    BaseSnapshot& snapshot = pane->snapshot;
+    snapshot = BaseSnapshot{};
+    snapshot.place = Widen(system.BodyAt(body).name);
+    snapshot.group = Widen(system.GroupAt(system.BodyAt(body).group).name);
+    snapshot.placeLine = L"Founding · " + snapshot.group;
+    snapshot.now = _feed.now;
+    snapshot.startSinceMonday = _startSinceMonday;
+    snapshot.sites = {BaseSite{ModuleKind::Command, 1}};
+    snapshot.foundingEnds = ends;
+    if (system.BodyAt(body).radiusKilometers > 0.0)
+    {
+      snapshot.bodyRadiusMeters = system.BodyAt(body).radiusKilometers * 1'000.0;
+    }
+    pane->orders = BaseOrders{};
   }
 }
 
@@ -634,6 +727,8 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   m_layout.topBar = bar;
   Pane* shown = nullptr;
 
+  // On a glide, the station's leg is drawn by its planet screen, on its camera's way from the map's view (C-20).
+  std::optional<double> approach;
   if (m_zoom.Stage() == ZoomStage::Outpost)
   {
     shown = m_zoom.Subject().has_value() ? PaneFor(*m_zoom.Subject()) : nullptr;
@@ -643,8 +738,34 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
       m_zoom.Lose();
     }
   }
+  else if (m_zoom.Gliding() && m_zoom.Subject().has_value())
+  {
+    const GlideLegs legs = LegsAt(m_zoom.Closeness(_wallMilliseconds), m_zoom.From().has_value());
+    const std::optional<CommonLogic::BodyId> on = legs.leaving.has_value()    ? m_zoom.From()
+                                                  : legs.arriving.has_value() ? m_zoom.Subject()
+                                                                              : std::nullopt;
+    shown = on.has_value() ? PaneFor(*on) : nullptr;
+    approach = legs.leaving.has_value() ? legs.leaving : legs.arriving;
+  }
   if (shown != nullptr)
   {
+    // Where the station stands, fixed to the star on the limb of the body as the map sees it where the glide onto it
+    // ends, and on a glide how far its camera has come from that view (C-20, ADR-050).
+    MapHandoff handoff = m_map.HandoffOnto(shown->body, m_mapPose, _feed, MapAreaIn(_ui, content), _ui.Pixels(1.0));
+    shown->screen.SetStationFrame(StationFrameOn(handoff.right, handoff.up, handoff.toward, handoff.star));
+    handoff.share = static_cast<float>(approach.value_or(1.0));
+    shown->screen.SetHandoff(approach.has_value() ? std::optional<MapHandoff>{handoff} : std::nullopt);
+    // The first time this launch draws an outpost founded less than a day ago, its light climbs, once (C-20). Held in
+    // memory only.
+    if (!shown->snapshot.foundingEnds.has_value() && std::ranges::find(m_climbed, shown->body) == m_climbed.end())
+    {
+      m_climbed.push_back(shown->body);
+      if (const std::optional<CommonLogic::SimTime> founded = FoundedAt(_feed, shown->body);
+          founded.has_value() && *founded <= _feed.now && _feed.now - *founded < CommonLogic::SimDuration::Days(1))
+      {
+        shown->screen.ClimbLight(_wallMilliseconds);
+      }
+    }
     m_lastOutpost = shown->body;
     const BaseSnapshot rail = RailOver(shown, _feed, start);
     // The footer along the foot of the outpost too (D179), under its rail.
@@ -747,6 +868,20 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   return result;
 }
 
+Rect SystemScreen::MapAreaIn(const NeuronClient::Ui& _ui, const Rect& _area) const
+{
+  // As ShowMap lays it out: the rail a column on the right in landscape, the footer along the foot, and in portrait the
+  // rail's bar under the footer.
+  const float target = _ui.TargetPixels();
+  const float footerHeight = target * 0.8f;
+  if (m_layout.landscape)
+  {
+    const float railWidth = m_railCollapsed ? target + _ui.SpacingPixels() : EventRail::ColumnWidth(_ui, _area.Width());
+    return {_area.left, _area.top, _area.right - railWidth, _area.bottom - footerHeight};
+  }
+  return {_area.left, _area.top, _area.right, _area.bottom - target - footerHeight};
+}
+
 void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame& _frame, SimDuration _startSinceMonday,
                            SystemScreenResult& _result)
 {
@@ -794,10 +929,11 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   m_layout.footer = footer;
   m_layout.map = mapArea;
 
-  // Where the glide has reached.
+  // Where the glide has reached: the map's leg of it (C-20).
   if (const std::optional<CommonLogic::BodyId> subject = m_zoom.Subject(); subject.has_value() && m_zoom.Gliding())
   {
-    m_map.Glide({*subject, m_zoom.From(), m_mapPose, m_zoom.Closeness(_frame.wallMilliseconds)});
+    const GlideLegs legs = LegsAt(m_zoom.Closeness(_frame.wallMilliseconds), m_zoom.From().has_value());
+    m_map.Glide({*subject, m_zoom.From(), m_mapPose, legs.map});
   }
 
   // The selection's card, from what the seat was told (D177): a body's, a group's primary's, the
@@ -818,6 +954,11 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       {
         m_card = ReadBodyCard(_frame.system, CommonLogic::BodyId{static_cast<std::uint16_t>(selected->index)}, *feed.view, *feed.brief,
                               feed.location, feed.now, feed.delayScaleHundredths, *m_homeGroup, Outposts(), _startSinceMonday);
+        // A body a settler founds on is viewed as a base is: its station, dark (C-20).
+        if (!m_card->hasBase && std::ranges::find(m_foundings, m_card->body, &Pane::body) != m_foundings.end())
+        {
+          m_card->hasBase = true;
+        }
       }
       break;
     case MapMarkKind::Primary:

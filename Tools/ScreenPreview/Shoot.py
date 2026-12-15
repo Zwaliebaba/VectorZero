@@ -100,10 +100,23 @@ SHOTS = {
   't-dock-freighter': ('base-dock-freighter', 'tablet', ['wait:1300']),
   't-dock-depart': ('base-depart', 'tablet', ['wait:1300', 'wait:16', 'wait:2000']),
   # C-20: the other bases, each over its own body (D296).
+  't-base-command4': ('base-command4', 'tablet', []),
   't-base-veil': ('base-veil', 'tablet', []),
   'd-base-veil': ('base-veil', 'desktop', []),
   't-base-marrow': ('base-marrow', 'tablet', []),
   'd-base-marrow': ('base-marrow', 'desktop', []),
+  't-base-founding': ('base-founding', 'tablet', []),
+  'd-base-founding': ('base-founding', 'desktop', []),
+  # C-20: the handoff from the map, on tablet: the map's leg ends on Cradle's disc half way (wait:225), and the station's
+  # camera comes on from that view to its rest.
+  't-handoff-150': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:150']),
+  't-handoff-225': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:225']),
+  't-handoff-235': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:235']),
+  't-handoff-260': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:260']),
+  't-handoff-300': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:300']),
+  't-handoff-340': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:340']),
+  't-handoff-390': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:390']),
+  't-handoff-450': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:450']),
   # The system screen (SA.8, ADR-037, ADR-040): the inner system on the 3D view (D200), with far places
   # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.

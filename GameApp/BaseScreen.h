@@ -184,6 +184,24 @@ public:
   /// viewer (D189, D193, ADR-043). The body is lit from there exactly as the map lights it. Until it
   /// is called the light is a fixed key from the upper left.
   void FaceStar(float _right, float _up, float _toward) noexcept;
+  /// Where the station stands in the map's world (C-20, ADR-050): the sky is the map's, seen from it, and the star
+  /// stands where it is over it, in place of FaceStar's bearing. Without one, the sky is laid on the station's own axes.
+  void SetStationFrame(std::optional<StationFrame> _frame) noexcept
+  {
+    m_stationFrame = _frame;
+  }
+  /// On a glide from the map, or back out to it, the map's view of the body and how far the station's camera has come
+  /// from it (C-20): the sky, the body and the station seen from there, and the marks only as it comes to rest.
+  void SetHandoff(std::optional<MapHandoff> _handoff) noexcept
+  {
+    m_handoff = _handoff;
+  }
+  /// The station's light climbs from Command both ways, from _wallMilliseconds on the screen's clock, as the arrival's
+  /// does (C-19): a base founded less than a day ago, the first time this launch draws it (C-20).
+  void ClimbLight(std::int64_t _wallMilliseconds) noexcept
+  {
+    m_climbFrom = _wallMilliseconds;
+  }
 
   /// The baked table of the station's parts (ADR-072): the base is drawn as its station (D296), and there is no other
   /// base screen (D308). The client does not start without one; until it is given, nothing of the base is drawn. The
@@ -349,6 +367,10 @@ private:
   std::optional<std::uint32_t> m_sendAnswers; // the request the send sheet's send answers, opened by its Alter (D243)
   bool m_offersSystem = false;
   std::optional<std::array<float, 3>> m_starLight; // right, up and toward, of unit length
+  std::optional<StationFrame> m_stationFrame;      // where the station stands in the map's world (C-20)
+  std::optional<MapHandoff> m_handoff;             // on a glide from the map or back to it (C-20)
+  std::optional<std::int64_t> m_climbFrom;         // when the light started to climb (C-20)
+  bool m_climbing = false;                         // the light is still climbing
   std::optional<double> m_pulseSeconds;            // the wall clock of the pulses, while the screen is awake (D201)
   bool m_pulsing = false;                          // something pulsed on this frame
   std::optional<CommonLogic::BodyId> m_outpost;

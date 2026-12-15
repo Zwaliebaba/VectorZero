@@ -77,6 +77,9 @@
     <ClCompile Include="MapIntentTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>
+    <ClCompile Include="HandoffTests.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
     <ClCompile Include="SystemCameraTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>

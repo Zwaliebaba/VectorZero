@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BaseStation.h"
 #include "BodyCard.h"
 #include "Framing.h"
 #include "MapIntent.h"
@@ -245,6 +246,11 @@ public:
     return pointed;
   }
 
+  /// The map's view of _body where a glide onto it from _map, or the first visit's composition without one, ends (C-20):
+  /// the camera, the body's disc and its light, on the map drawn in _area, as the next frame of the map would draw them.
+  /// The station's approach starts from it, and the glide out ends on it.
+  [[nodiscard]] MapHandoff HandoffOnto(CommonLogic::BodyId _body, const std::optional<MapPose>& _map, const SeatFeed& _feed,
+                                       const NeuronClient::Rect& _area, double _pixelsPerMillimeter);
   /// The next frame draws _frame of a glide (M29).
   void Glide(const GlideFrame& _frame) noexcept
   {

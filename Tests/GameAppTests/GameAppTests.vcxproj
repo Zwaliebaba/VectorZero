@@ -217,6 +217,7 @@
     <ClCompile Include="KitCardScreenTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
     <ClCompile Include="MapIntentTests.cpp" />
+    <ClCompile Include="HandoffTests.cpp" />
     <ClCompile Include="SystemCameraTests.cpp" />
     <ClCompile Include="SystemSceneTests.cpp" />
     <ClCompile Include="MapLabelsTests.cpp" />
