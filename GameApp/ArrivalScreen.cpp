@@ -1,0 +1,413 @@
+#include "pch.h"
+
+#include "ArrivalScreen.h"
+
+#include "BaseArt.h"
+#include "BaseFeed.h"
+#include "SeatText.h"
+#include "StationParts.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <numbers>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace GameApp
+{
+
+namespace
+{
+
+using NeuronClient::Color;
+using NeuronClient::Point;
+using NeuronClient::Rect;
+using NeuronClient::TextStyle;
+
+/// The story's premise (D277; Game/Story.md, section 3), told here on every device as the ship closes on the dark
+/// station (D309).
+constexpr std::wstring_view PREMISE =
+  L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+  L"ships are still out there, dark, where they stopped.";
+constexpr std::wstring_view BRING_UP = L"Bring the station up";
+constexpr std::wstring_view SKIP = L"Skip";
+
+constexpr NeuronClient::WidgetId SKIP_ID = NeuronClient::MakeId("arrival-skip");
+constexpr NeuronClient::WidgetId BRING_UP_ID = NeuronClient::MakeId("arrival-bring-up");
+
+/// The premise is no wider than this, and as wide as the frame less its gutters on a phone.
+constexpr double PREMISE_WIDTH_MILLIMETERS = 120.0;
+constexpr float PREMISE_EM_SHARE = 1.15f;   // of the body's size
+constexpr float PREMISE_FOOT_SHARE = 0.16f; // of the frame's height, kept under the premise for the limb
+/// The control is at least this wide.
+constexpr double CONTROL_WIDTH_MILLIMETERS = 52.0;
+
+/// How bright Hollin is drawn, as the base screen draws it behind the station.
+constexpr float HOLLIN_SHADE = 0.55f;
+/// A work on the limb is some 850 km away: its lamps are a point of light and their glow, the same few pixels at every
+/// size class, as the base screen draws them; they stand this share of the frame's width either side of the axis.
+constexpr float WORK_SHARE = 0.11f;
+constexpr float WORK_BELOW_PIXELS = 2.0f;
+constexpr float WORK_LAMP_PIXELS = 1.5f;
+constexpr float WORK_GLOW_PIXELS = 5.0f;
+constexpr Color WORK_LAMP = {1.0f, 0.88f, 0.66f, 1.0f};
+
+/// A drag across the whole frame turns the view half round, and one down its whole height a quarter; the view looks no
+/// further up or down than this.
+constexpr double LOOK_PITCH_MOST_RADIANS = 0.6;
+
+constexpr Color BLACK = {0.0f, 0.0f, 0.0f, 1.0f};
+
+[[nodiscard]] float Clamp01(float _value) noexcept
+{
+  return std::clamp(_value, 0.0f, 1.0f);
+}
+
+} // namespace
+
+double ArrivalScreen::LookPitchRadians() const noexcept
+{
+  return std::clamp(m_pitch.Radians(), -LOOK_PITCH_MOST_RADIANS, LOOK_PITCH_MOST_RADIANS);
+}
+
+void ArrivalScreen::ReadInput(const NeuronClient::Ui& _ui, const Rect& _area, std::int64_t _nowMilliseconds, ArrivalResult& _result)
+{
+  const auto onControl = [&](Point _at)
+  {
+    return (m_layout.skip.has_value() && m_layout.skip->Contains(_at)) || (m_layout.bringUp.has_value() && m_layout.bringUp->Contains(_at));
+  };
+  for (const NeuronClient::InputEvent& event : _ui.Input())
+  {
+    switch (event.kind)
+    {
+    case NeuronClient::InputKind::PanStart:
+      m_looking = _area.Contains(event.position) && !onControl(event.position);
+      break;
+    case NeuronClient::InputKind::Pan:
+      if (m_looking && _area.Width() > 0.0f && _area.Height() > 0.0f)
+      {
+        // The world goes with the finger: a drag to the right turns the view to the left, one down tips it up.
+        m_yaw.Drag(static_cast<double>(event.delta.x) / static_cast<double>(_area.Width()) * std::numbers::pi);
+        m_pitch.Drag(-static_cast<double>(event.delta.y) / static_cast<double>(_area.Height()) * std::numbers::pi * 0.5);
+      }
+      break;
+    case NeuronClient::InputKind::PanEnd:
+    case NeuronClient::InputKind::Cancel:
+    case NeuronClient::InputKind::Pinch:
+      if (m_looking || m_yaw.Dragging())
+      {
+        m_yaw.Release(_nowMilliseconds);
+        m_pitch.Release(_nowMilliseconds);
+      }
+      m_looking = false;
+      break;
+    case NeuronClient::InputKind::KeyDown:
+      if (event.key == NeuronClient::Key::Enter && !event.repeat && m_arrival.BringUp(_nowMilliseconds))
+      {
+        _result.begun = true;
+      }
+      break;
+    case NeuronClient::InputKind::Press:
+    case NeuronClient::InputKind::Tap:
+    case NeuronClient::InputKind::LongPress:
+    case NeuronClient::InputKind::Wheel:
+    case NeuronClient::InputKind::Twist:
+    case NeuronClient::InputKind::Tilt:
+    case NeuronClient::InputKind::TwoFingersUp:
+    case NeuronClient::InputKind::KeyUp:
+      break;
+    }
+  }
+  if (_ui.EscapePressed())
+  {
+    m_arrival.Skip(_nowMilliseconds);
+  }
+  m_yaw.Advance(_nowMilliseconds);
+  m_pitch.Advance(_nowMilliseconds);
+}
+
+ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::int64_t _nowMilliseconds)
+{
+  ArrivalResult result;
+  ReadInput(_ui, _area, _nowMilliseconds, result);
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const std::int64_t now = _nowMilliseconds;
+  const ArrivalPhase phase = m_arrival.Phase(now);
+  m_layout = {};
+
+  const StationPlan plan = PlanStation(_base);
+  float lockHeight = 0.0f;
+  for (const StationSection& section : plan.sections)
+  {
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
+    {
+      lockHeight = section.footMeters + 15.0f;
+    }
+  }
+  const double turn = STATION_REST_RADIANS;
+  const double aspect = static_cast<double>(std::max(1.0f, _area.Width())) / static_cast<double>(std::max(1.0f, _area.Height()));
+  const ArrivalCamera camera(ArrivalViewAt(m_arrival, plan, turn, aspect, m_yaw.Radians(), LookPitchRadians(), now), _ui.Bounds());
+  const std::array<float, 3> sun = ArrivalSunToward(turn);
+  const std::array<float, 3> seenSun = camera.Seen(sun);
+  const float skyShare = m_arrival.SkyShare(now);
+
+  _ui.Draw().FillRect(_area, BLACK);
+
+  // Cradle, straight below, its centre the orbit's height and its radius under the camera (Design/3DPlan.md section 3).
+  // Its disc is the circle through its horizon at the middle column and at the frame's farther edge, as the base screen
+  // draws its limb: the horizon is a gentle curve from 200 km up.
+  const double below = STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS + camera.Eye()[1];
+  const Point middle = _ui.Bounds().Center();
+  const std::optional<float> horizonTop = camera.HorizonAt(middle.x, STATION_BODY_RADIUS_METERS, below);
+  std::optional<Point> limbCenter;
+  float limbRadius = 0.0f;
+  if (horizonTop.has_value())
+  {
+    const float edge = std::max(middle.x - _area.left, _area.right - middle.x);
+    const float sag =
+      std::max(0.5f, camera.HorizonAt(middle.x + edge, STATION_BODY_RADIUS_METERS, below).value_or(*horizonTop + 0.5f) - *horizonTop);
+    limbRadius = std::min((edge * edge + sag * sag) / (2.0f * sag), 1.0e6f);
+    limbCenter = Point{middle.x, *horizonTop + limbRadius};
+  }
+
+  // Hollin, opposite the star and full (D193), where it truly is: behind the player as the ship comes in.
+  const std::array<float, 3> hollinToward = {-sun[0], -sun[1], -sun[2]};
+  const std::optional<Point> hollinCenter = camera.SkyAt(hollinToward);
+  const float hollinRadius = camera.FocalPixels() * static_cast<float>(std::tan(HollinAngularRadiusRadians()));
+
+  // The sky (D307), dimmed by what of the view is lit (D193): the limb's day side and Hollin's. A dark station adds
+  // nothing; once its light is up its sections count.
+  {
+    std::vector<LitDisc> discs;
+    if (limbCenter.has_value())
+    {
+      discs.push_back({*limbCenter, limbRadius, seenSun, 1.0f});
+    }
+    if (hollinCenter.has_value())
+    {
+      discs.push_back({*hollinCenter, hollinRadius, seenSun, HOLLIN_SHADE});
+    }
+    StationSky sky = camera.Sky();
+    sky.brightness = SkyBrightness(LitShare(_area, discs, {}));
+    DrawStationSky(_ui, _area, sky);
+  }
+  if (hollinCenter.has_value())
+  {
+    const SurfaceLook hollin = SurfaceFor(L"Hollin");
+    _ui.Draw().FillSurface(*hollinCenter, hollinRadius, hollin.palette, hollin.seed,
+                           Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE}, seenSun[0], seenSun[1], seenSun[2]);
+  }
+  if (limbCenter.has_value())
+  {
+    const SurfaceLook look = SurfaceFor(_base.place);
+    if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
+    {
+      _ui.Draw().FillGlow(*limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f));
+    }
+    _ui.Draw().FillSurface(*limbCenter, limbRadius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, seenSun[0], seenSun[1],
+                           seenSun[2]);
+  }
+
+  // The station and the ship (ADR-072). While the station is dark its only light is reflected sunlight: the star's, at the
+  // 18 W/m² the limb is drawn in, and the fill the ice below gives back. No lamp and no ambient: a shape that hides
+  // stars, lit at its edges from behind. Brought up, its lamps come on as the light climbs from Command both ways, and the
+  // light it spills fills its shadows.
+  const std::optional<std::int64_t> rising = m_arrival.RisingMilliseconds(now);
+  const float climbed = rising.has_value() ? Clamp01(static_cast<float>(*rising) / static_cast<float>(ARRIVAL_CLIMB_MILLISECONDS)) : 0.0f;
+  if (m_table != nullptr)
+  {
+    NeuronClient::MeshScene scene;
+    scene.clip = camera.Clip();
+    scene.starToward = {sun[0], sun[1], sun[2], 0.0f};
+    scene.starColor = STATION_STAR_COLOR;
+    scene.fillToward = {0.0f, -1.0f, 0.0f, 0.0f};
+    scene.fillColor = STATION_FILL_COLOR;
+    scene.ambient = {STATION_AMBIENT[0] * climbed, STATION_AMBIENT[1] * climbed, STATION_AMBIENT[2] * climbed, 0.0f};
+    scene.materials = StationMaterials(theme);
+    std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_table, plan, turn);
+    const float span = std::max(lockHeight, plan.heightMeters - lockHeight);
+    for (NeuronClient::MeshInstance& instance : instances)
+    {
+      // The part's foot is the fourth column of its second row: its height up the spire.
+      instance.lamp = instance.lamp > 0.0f ? m_arrival.LampAt(instance.world[7], lockHeight, span, now) : 0.0f;
+    }
+    // The seat's own ship (D302), its running lights lit.
+    if (const std::optional<std::size_t> ship = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SeatShip));
+        ship.has_value())
+    {
+      NeuronClient::MeshInstance hull;
+      hull.part = static_cast<std::uint32_t>(*ship);
+      hull.world = ArrivalShipPose(m_arrival, turn, lockHeight, now);
+      hull.lamp = 1.0f;
+      instances.push_back(hull);
+      m_layout.ship = camera.ScreenAt({hull.world[3], hull.world[7], hull.world[11]});
+    }
+    _ui.Draw().DrawMeshes(scene, instances);
+  }
+
+  // The two works on the ice come on below (D296), and the free collars show their outlines.
+  const float works = m_arrival.WorksShare(now);
+  const std::optional<Point> axis = camera.ScreenAt({0.0, 0.0, 0.0});
+  if (works > 0.0f && axis.has_value() && limbCenter.has_value())
+  {
+    for (std::size_t work = 0; work < plan.works.size(); ++work)
+    {
+      const float side = work % 2 == 0 ? -1.0f : 1.0f;
+      const float x = axis->x + side * _area.Width() * WORK_SHARE * (1.0f + static_cast<float>(work / 2));
+      const float y = camera.HorizonAt(x, STATION_BODY_RADIUS_METERS, below).value_or(*horizonTop) + WORK_BELOW_PIXELS;
+      _ui.Draw().FillGlow({x, y}, WORK_GLOW_PIXELS, WORK_LAMP.WithAlpha(0.45f * works));
+      _ui.Draw().FillCircle({x, y}, WORK_LAMP_PIXELS, WORK_LAMP.WithAlpha(works));
+    }
+  }
+  const float collars = m_arrival.CollarsShare(now);
+  if (collars > 0.0f)
+  {
+    for (const StationSection& section : plan.sections)
+    {
+      if (section.kind != StationSectionKind::Collar)
+      {
+        continue;
+      }
+      const float reach = section.reachMeters;
+      const float foot = section.footMeters;
+      const float head = section.footMeters + section.heightMeters;
+      const std::array<std::array<double, 3>, 4> corners = {
+        {{-reach, foot, 0.0}, {reach, foot, 0.0}, {reach, head, 0.0}, {-reach, head, 0.0}}};
+      std::vector<Point> outline;
+      for (const std::array<double, 3>& corner : corners)
+      {
+        if (const std::optional<Point> at = camera.ScreenAt(corner); at.has_value())
+        {
+          outline.push_back(*at);
+        }
+      }
+      if (outline.size() == corners.size())
+      {
+        DrawDashedOutline(_ui.Draw(), outline, std::max(1.0f, _ui.Pixels(0.25)), theme.accent.WithAlpha(0.8f * collars), _ui.Pixels(0.9));
+      }
+    }
+  }
+
+  // Out of the black.
+  if (skyShare < 1.0f)
+  {
+    _ui.Draw().FillRect(_area, BLACK.WithAlpha(1.0f - skyShare));
+  }
+
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  // "Skip", at the top right, while the black, the approach and the climb run (Design/3DPlan.md section 5: it can be
+  // skipped).
+  if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach || phase == ArrivalPhase::Rising)
+  {
+    TextStyle style = _ui.Body();
+    style.singleLine = true;
+    const float width = std::max(target * 1.6f, _ui.Measure(SKIP, style, _area.Width()).width + 2.0f * spacing);
+    const Rect skip = {_area.right - spacing - width, _area.top + spacing, _area.right - spacing, _area.top + spacing + target};
+    m_layout.skip = skip;
+    if (_ui.Button(SKIP_ID, skip, SKIP, NeuronClient::Emphasis::Quiet))
+    {
+      m_arrival.Skip(now);
+    }
+  }
+
+  // The premise (D277, D309), low in the frame above the limb, under the ship and the station it closes on, as the stars
+  // come up, and gone as the camera draws back.
+  const float premiseShare = std::min(skyShare, 1.0f - m_arrival.DrawBackShare(now));
+  if (premiseShare > 0.0f && phase != ArrivalPhase::Rising && phase != ArrivalPhase::Done)
+  {
+    TextStyle style = _ui.Body();
+    style.emPixels *= PREMISE_EM_SHARE;
+    style.align = NeuronClient::TextAlign::Center;
+    const float gutter = std::max(spacing * 2.0f, _ui.Pixels(4.0));
+    const float width = std::min(_area.Width() - 2.0f * gutter, _ui.Pixels(PREMISE_WIDTH_MILLIMETERS));
+    const float height = _ui.Measure(PREMISE, style, width).height;
+    const float left = (_area.left + _area.right - width) * 0.5f;
+    const float bottom = _area.bottom - _area.Height() * PREMISE_FOOT_SHARE;
+    const Rect premise = {left, bottom - height, left + width, bottom};
+    m_layout.premise = premise;
+    _ui.Label(premise, PREMISE, style, theme.text.WithAlpha(premiseShare));
+  }
+
+  // At the lock, the one control (D298).
+  if (m_arrival.Phase(now) == ArrivalPhase::Docked)
+  {
+    TextStyle style = _ui.Body();
+    style.singleLine = true;
+    const float width =
+      std::min(_area.Width() - 2.0f * spacing,
+               std::max(_ui.Pixels(CONTROL_WIDTH_MILLIMETERS), _ui.Measure(BRING_UP, style, _area.Width()).width + 4.0f * spacing));
+    const float left = (_area.left + _area.right - width) * 0.5f;
+    const Rect control = {left, _area.bottom - spacing * 3.0f - target, left + width, _area.bottom - spacing * 3.0f};
+    m_layout.bringUp = control;
+    if (_ui.Button(BRING_UP_ID, control, BRING_UP, NeuronClient::Emphasis::Primary) && m_arrival.BringUp(now))
+    {
+      result.begun = true;
+    }
+  }
+
+  // Into the black for the base screen.
+  if (const float shade = m_arrival.HandoffShade(now); shade > 0.0f)
+  {
+    _ui.Draw().FillRect(_area, BLACK.WithAlpha(shade));
+  }
+
+  const bool moving = m_arrival.Moving(now) || result.begun;
+  const std::optional<std::int64_t> yaw = m_yaw.NextFrameMilliseconds(now);
+  const std::optional<std::int64_t> pitch = m_pitch.NextFrameMilliseconds(now);
+  if (moving || m_looking)
+  {
+    result.redrawAfterMilliseconds = STATION_FRAME_MILLISECONDS;
+  }
+  else if (yaw.has_value() && pitch.has_value())
+  {
+    result.redrawAfterMilliseconds = std::min(*yaw, *pitch);
+  }
+  else
+  {
+    result.redrawAfterMilliseconds = yaw.has_value() ? yaw : pitch;
+  }
+  result.over = m_arrival.Over(now);
+  return result;
+}
+
+ArrivalResult ArrivalScreen::ShowOver(NeuronClient::Ui& _ui, const Rect& _area, std::int64_t _nowMilliseconds)
+{
+  ArrivalResult result;
+  if (const float shade = m_arrival.HandoffShade(_nowMilliseconds); shade > 0.0f)
+  {
+    _ui.Draw().FillRect(_area, BLACK.WithAlpha(shade));
+  }
+  result.over = m_arrival.Over(_nowMilliseconds);
+  if (!result.over)
+  {
+    result.redrawAfterMilliseconds = STATION_FRAME_MILLISECONDS;
+  }
+  return result;
+}
+
+BaseSnapshot ArrivalBase(const SeatFeed& _feed)
+{
+  if (_feed.view == nullptr || _feed.view->Outposts().empty())
+  {
+    return {};
+  }
+  const CommonLogic::OutpostReading& reading = _feed.view->Outposts().front();
+  BaseFeed feed;
+  BaseFeed::Names names;
+  // The body's name gives the limb its look (D194): Cradle's ice.
+  if (_feed.system != nullptr && reading.report.body.index < _feed.system->BodyCount())
+  {
+    names.place = Widen(_feed.system->BodyAt(reading.report.body).name);
+  }
+  feed.SetNames(std::move(names));
+  feed.Read(reading.report, reading.received);
+  return feed.Snapshot(reading.received);
+}
+
+} // namespace GameApp

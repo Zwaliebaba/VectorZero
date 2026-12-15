@@ -7,6 +7,7 @@
 #include "OpportunityRail.h"
 #include "RequestRail.h"
 #include "RaidRail.h"
+#include "ArrivalScreen.h"
 #include "BaseScreen.h"
 #include "DrawList.h"
 #include "FirstWeek.h"
@@ -797,13 +798,45 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   return held;
 }
 
+// The arrival (C-19, D298) before the first week's run begins, and the system screen it hands over to: the run as the
+// default launch begins it, its sim time held at the start, and the screen's monotonic clock moved only by wait:N, so
+// each moment of the arrival can be caught.
+struct RunArrivalScene
+{
+  RunSystemScene system;
+  GameApp::ArrivalScreen arrival{system.wallMilliseconds};
+
+  Screen MakeScreen()
+  {
+    Screen made = system.MakeScreen();
+    const std::function<void(NeuronClient::Ui&)> base = made.show;
+    made.show = [this, base](NeuronClient::Ui& _ui)
+    {
+      arrival.SetStation(StationTable());
+      if (arrival.Covers(system.wallMilliseconds))
+      {
+        GameApp::SeatFeed seat;
+        seat.view = &system.run.View();
+        seat.brief = &system.run.Brief();
+        seat.system = &system.system;
+        static_cast<void>(arrival.Show(_ui, _ui.Bounds(), GameApp::ArrivalBase(seat), system.wallMilliseconds));
+        return;
+      }
+      base(_ui);
+      static_cast<void>(arrival.ShowOver(_ui, _ui.Bounds(), system.wallMilliseconds));
+    };
+    return made;
+  }
+};
+
 void Usage()
 {
   std::fprintf(stderr,
                "usage: Driver "
                "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
                "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-               "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck> "
+               "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
+               "arrival> "
                "<phone|tablet|desktop> [action...]\n"
                "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
                "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
@@ -886,6 +919,15 @@ int Run(int _argc, char** _argv)
           : scenario == "base-run-scout" || scenario == "system-run-scout" ? GameLogic::FirstWeekTime(3, 10, 10)
                                                                            : GameLogic::FirstWeekTime(5, 10, 40);
     run.CatchUp(now);
+  }
+  else if (scenario == "arrival")
+  {
+    // A new run at its first launch, before it begins, held at its first moment as the client holds it (C-19).
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    run.CatchUp(now + CommonLogic::SimDuration::Milliseconds(GameApp::ARRIVAL_HOLD_MILLISECONDS));
   }
   else if (scenario == "base-run-shipyard" || scenario == "base-run-ships" || scenario == "system-run-ships")
   {
@@ -1032,7 +1074,8 @@ int Run(int _argc, char** _argv)
       }
     }
   }
-  else if (scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" && !scenario.starts_with("base-shield-"))
+  else if (scenario != "arrival" && scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" &&
+           !scenario.starts_with("base-shield-"))
   {
     Usage();
     return 2;
@@ -1087,8 +1130,14 @@ int Run(int _argc, char** _argv)
   std::optional<BaseScene> base;
   std::optional<RunBaseScene> runBase;
   std::optional<RunSystemScene> runSystem;
+  std::optional<RunArrivalScene> runArrival;
   Screen screen;
-  if (scenario.starts_with("system-run"))
+  if (scenario == "arrival")
+  {
+    runArrival.emplace(RunArrivalScene{RunSystemScene{run, now}});
+    screen = runArrival->MakeScreen();
+  }
+  else if (scenario.starts_with("system-run"))
   {
     runSystem.emplace(run, now);
     screen = runSystem->MakeScreen();

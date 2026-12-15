@@ -128,12 +128,14 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   // goes on, from the clock this client started. A run of the other scenario is kept as it is: this
   // run is neither saved over it nor logged beside it, and the player is told so (ADR-035).
   const std::wstring kept = m_runHost.keptRun ? m_runHost.keptRun(m_options.runFolder) : std::wstring();
+  bool resumed = false;
   if (kept.empty() && m_runHost.load)
   {
-    if (const std::optional<RunResume> resumed = m_runHost.load(m_options.runFolder); resumed.has_value())
+    if (const std::optional<RunResume> saved = m_runHost.load(m_options.runFolder); saved.has_value())
     {
-      m_clock.Anchor() = resumed->anchor;
-      m_marks = resumed->marks;
+      m_clock.Anchor() = saved->anchor;
+      m_marks = saved->marks;
+      resumed = true;
     }
     else
     {
@@ -142,13 +144,29 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       static_cast<void>(SetAsideUnreadableRun(m_options.runFolder));
     }
   }
-  if (kept.empty())
+  m_runSaved = kept.empty();
+  if (!kept.empty())
   {
-    m_savePolicy.emplace(WallClock::WallNow());
+    MessageBoxW(nullptr, kept.c_str(), WINDOW_TITLE, MB_OK | MB_ICONINFORMATION);
+  }
+  // A new run opens on its arrival, and begins when the station is brought up (D298, ADR-073): until then nothing of it
+  // is stepped, timed or saved. A run restored from its save opens on the lit station and goes on at once.
+  if (!resumed && m_runHost.seat)
+  {
+    m_arrival.emplace(WallClock::MonotonicNow());
+    m_runBegun = false;
+    // The run is held at its first moment while the arrival plays, as a launch without it is caught up on its first
+    // frame: the seat has its outpost's first report, whose station the arrival draws, and the server goes no further
+    // until the run begins. A catch-up to a moment already passed fires nothing, so re-anchoring at the start then
+    // changes nothing the server holds (ADR-073).
+    if (m_runHost.catchUp)
+    {
+      m_runHost.catchUp(CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Milliseconds(ARRIVAL_HOLD_MILLISECONDS));
+    }
   }
   else
   {
-    MessageBoxW(nullptr, kept.c_str(), WINDOW_TITLE, MB_OK | MB_ICONINFORMATION);
+    BeginRun();
   }
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
@@ -180,12 +198,16 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     return Finish(EXIT_STARTUP_FAILED);
   }
   m_systemScreen.SetStation(&m_stationTable);
+  if (m_arrival.has_value())
+  {
+    m_arrival->SetStation(&m_stationTable);
+  }
   RefreshMetrics();
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
   while (m_window.WaitAndDispatch())
   {
-    if (m_runHost.catchUp)
+    if (m_runHost.catchUp && m_runBegun)
     {
       // The server's step, in this process for the MVP (ADR-001).
       const NeuronClient::CpuScope event("Client.ServerCatchUp");
@@ -232,8 +254,9 @@ bool Client::Redraw()
   const NeuronClient::CpuScope frameEvent("Client.Frame");
   const std::vector<NeuronClient::InputEvent> input = m_window.TakeInput();
   m_frameDueWallMilliseconds.reset();
-  // A tap that answers the questions of a visit that has ended begins no new visit.
-  if (!input.empty() && !m_visits.Asking().has_value())
+  // A tap that answers the questions of a visit that has ended begins no new visit, and the arrival is no visit: the run
+  // has not begun (ADR-073).
+  if (!input.empty() && !m_visits.Asking().has_value() && m_runBegun)
   {
     m_visits.Activity(MomentNow());
   }
@@ -271,7 +294,15 @@ bool Client::Redraw()
       m_devOpen = true;
       m_window.RequestRedraw();
     }
-    if (m_runHost.seat)
+    if (m_runHost.seat && m_arrival.has_value() && m_arrival->Covers(WallClock::MonotonicNow()))
+    {
+      // A new run's arrival (C-19), at the display's pace while it moves (ADR-072, D306).
+      if (const std::optional<std::int64_t> due = ShowArrival(); due.has_value())
+      {
+        result.redrawAfterSeconds = static_cast<double>(*due) / 1000.0;
+      }
+    }
+    else if (m_runHost.seat)
     {
       const double simSeconds = ShowBase();
       result.redrawAfterSeconds = std::max(SEAT_FRAME_FLOOR_SECONDS, simSeconds / static_cast<double>(m_clock.Anchor().SpeedFactor()));
@@ -279,6 +310,19 @@ bool Client::Redraw()
       if (const std::optional<std::int64_t> glide = std::exchange(m_glideDueMilliseconds, std::nullopt); glide.has_value())
       {
         result.redrawAfterSeconds = static_cast<double>(*glide) / 1000.0;
+      }
+      // The arrival's dip through black lifting off the base screen's first frames.
+      if (m_arrival.has_value())
+      {
+        const ArrivalResult over = m_arrival->ShowOver(m_ui, m_ui.Bounds(), WallClock::MonotonicNow());
+        if (over.redrawAfterMilliseconds.has_value())
+        {
+          result.redrawAfterSeconds = static_cast<double>(*over.redrawAfterMilliseconds) / 1000.0;
+        }
+        if (over.over)
+        {
+          m_arrival.reset();
+        }
       }
     }
     else
@@ -358,13 +402,17 @@ void Client::ObserveAttention()
     return;
   }
   m_attending = attending;
-  if (attending)
+  // Before the run begins, its arrival is no visit (ADR-073): BeginRun starts the first one if the window has the player.
+  if (m_runBegun)
   {
-    m_visits.Attend(MomentNow());
-  }
-  else
-  {
-    m_visits.Leave(MomentNow());
+    if (attending)
+    {
+      m_visits.Attend(MomentNow());
+    }
+    else
+    {
+      m_visits.Leave(MomentNow());
+    }
   }
   m_window.RequestRedraw();
 }
@@ -412,6 +460,13 @@ void Client::ShowDeveloperControls()
     }
     else if (m_runHost.newRun(request) && m_dev.BeginRun(request, wall, m_clock.Anchor(), m_marks))
     {
+      // A run a developer began goes on at once, without an arrival, from the anchor the developer gave it.
+      if (!m_runBegun)
+      {
+        m_runBegun = true;
+        BeginRun();
+      }
+      m_arrival.reset();
       m_devStatus = L"A new run began.";
       // What the seat was told belongs to the old run; a feed that kept it would refuse the new run's
       // reports, which start again at sim time 0.
@@ -480,6 +535,39 @@ double Client::ShowBase()
   }
   m_glideDueMilliseconds = result.redrawAfterWallMilliseconds;
   return result.redrawAfterSimSeconds;
+}
+
+std::optional<std::int64_t> Client::ShowArrival()
+{
+  SeatFeed seat = m_runHost.seat();
+  seat.system = &SystemOf(seat);
+  const ArrivalResult result = m_arrival->Show(m_ui, m_ui.Bounds(), ArrivalBase(seat), WallClock::MonotonicNow());
+  if (result.begun)
+  {
+    BeginRun();
+  }
+  return result.redrawAfterMilliseconds;
+}
+
+void Client::BeginRun()
+{
+  const std::int64_t wall = WallClock::WallNow();
+  // A new run's sim time starts now, as a new clock would have started it at launch without the arrival (RunStartsAt);
+  // a restored run keeps its saved anchor. Its saves are timed from now, so the first is the save a launch without
+  // the arrival makes at the same moment, byte for byte.
+  if (!m_runBegun)
+  {
+    m_clock.Anchor() = RunStartsAt(wall);
+  }
+  m_runBegun = true;
+  if (m_runSaved)
+  {
+    m_savePolicy.emplace(wall);
+  }
+  if (m_attending)
+  {
+    m_visits.Attend(MomentNow());
+  }
 }
 
 void Client::PassOnVisits()

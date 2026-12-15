@@ -87,6 +87,12 @@
     <ClInclude Include="BaseStation.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="Arrival.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="ArrivalScreen.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="EventRail.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -285,6 +291,12 @@
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="BaseStation.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Arrival.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="ArrivalScreen.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="EventRail.cpp">

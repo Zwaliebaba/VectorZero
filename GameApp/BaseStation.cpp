@@ -105,6 +105,14 @@ constexpr double FIELD_OF_VIEW_RADIANS = STATION_FIELD_OF_VIEW_DEGREES * PI / 18
 
 } // namespace
 
+std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept
+{
+  const auto shade = [](const NeuronClient::Color& _color, float _share)
+  { return std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}; };
+  return {shade(_theme.standing, 0.62f), shade(_theme.mutedText, 0.42f), shade(_theme.background, 1.0f),
+          shade(_theme.needs, 1.0f),     shade(_theme.standing, 0.80f),  shade(_theme.accent, 0.85f)};
+}
+
 double HorizonDepressionRadians() noexcept
 {
   return std::acos(STATION_BODY_RADIUS_METERS / (STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS));

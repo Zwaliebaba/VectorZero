@@ -67,12 +67,6 @@ constexpr float SURFACE_WORK_BELOW_PIXELS = 2.0f;
 constexpr float SURFACE_WORK_LAMP_PIXELS = 1.5f;
 constexpr float SURFACE_WORK_GLOW_PIXELS = 5.0f;
 constexpr float HOLLIN_SHADE = 0.55f; // how bright Hollin is drawn behind the station, and so how much it lights the view
-constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0; // turned a little at rest, so its depth shows
-// The station's light, as the bench lights it (ADR-072): the star, the fill from the body below, and what reaches every
-// face, as much as the planets' night side keeps (ADR-041).
-constexpr std::array<float, 4> STATION_STAR_COLOR = {1.00f, 0.96f, 0.90f, 0.0f};
-constexpr std::array<float, 4> STATION_FILL_COLOR = {0.14f, 0.18f, 0.24f, 0.0f};
-constexpr std::array<float, 4> STATION_AMBIENT = {0.035f, 0.035f, 0.04f, 0.0f};
 
 /// The body's radius in the area it is given, as the body was drawn before the station: what the body's area keeps clear
 /// of the stats (ADR-047), and where Hollin stands in the developer's view.
@@ -464,14 +458,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   else
   {
-    // On a phone the strip keeps its own height while the station is drawn: the first hint shows its title and its
-    // instruction without the premise, which moves to the arrival (D309), so the station keeps its room.
-    float railHeight = m_rail.Height(_ui, _area.Width());
-    if (m_station != nullptr && _ui.Class() == NeuronClient::SizeClass::OneColumn && !m_rail.Collapsed())
-    {
-      railHeight = std::min(railHeight, EventRail::StripHeight(_ui));
-    }
-    railArea = {_area.left, _area.bottom - railHeight, _area.right, _area.bottom};
+    railArea = {_area.left, _area.bottom - m_rail.Height(_ui, _area.Width()), _area.right, _area.bottom};
     main.bottom = railArea.top;
   }
   m_layout.topBar = topBar;
@@ -1797,11 +1784,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   scene.fillToward = camera.WorldToward({0.0f, -0.98f, 0.20f});
   scene.fillColor = STATION_FILL_COLOR;
   scene.ambient = STATION_AMBIENT;
-  // The six materials from the theme's colours (Ui.h), as the bench has them (ADR-072).
-  const auto shade = [](const Color& _color, float _share)
-  { return std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}; };
-  scene.materials = {shade(theme.standing, 0.62f), shade(theme.mutedText, 0.42f), shade(theme.background, 1.0f),
-                     shade(theme.needs, 1.0f),     shade(theme.standing, 0.80f),  shade(theme.accent, 0.85f)};
+  scene.materials = StationMaterials(theme);
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
   std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);
   ShowShield(_base, plan, camera, turnRadians, scene, instances);

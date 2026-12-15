@@ -307,10 +307,12 @@ def CoronaLight(_width, _height, _center, _disc, _reach, _strength, _seconds, _r
 
 
 @functools.lru_cache(maxsize=128)
-def SphereImage(_diameter, _kind, _right, _up, _rgba):
-  # The same bounded material family as ShapePS.hlsl; not a GPU capture.
+def SphereImage(_diameter, _kind, _right, _up, _rgba, _window=None):
+  # The same bounded material family as ShapePS.hlsl; not a GPU capture. With _window, (left, top, width, height) of
+  # the disc's square, only that part, as for a disc far larger than the frame (the arrival's limb, C-19).
   size = max(1, int(math.ceil(_diameter)))
-  y, x = np.mgrid[:size, :size].astype(float)
+  left, top, width, height = _window if _window is not None else (0, 0, size, size)
+  y, x = np.mgrid[top:top + height, left:left + width].astype(float)
   radius = _diameter / 2
   x = (x + 0.5 - radius) / radius
   y = -(y + 0.5 - radius) / radius
@@ -477,8 +479,16 @@ def DrawShape(_draw, _item, _layer):
   else:  # native Lambert shading and smooth ocean/rock/ice materials
     if radius <= 0:
       return
-    sphere = SphereImage(round(radius * 2, 3), int(kind), round(thickness, 6), round(padding, 6), tuple(_item['c']))
-    _layer.alpha_composite(sphere, (int(math.floor(x0)), int(math.floor(y0))))
+    # Only what falls on the layer, as for a surface.
+    corner = (int(math.floor(x0)), int(math.floor(y0)))
+    size = max(1, int(math.ceil(radius * 2)))
+    left, top = max(0, -corner[0]), max(0, -corner[1])
+    right, bottom = min(size, _layer.width - corner[0]), min(size, _layer.height - corner[1])
+    if right <= left or bottom <= top:
+      return
+    window = None if (left, top, right, bottom) == (0, 0, size, size) else (left, top, right - left, bottom - top)
+    sphere = SphereImage(round(radius * 2, 3), int(kind), round(thickness, 6), round(padding, 6), tuple(_item['c']), window)
+    _layer.alpha_composite(sphere, (corner[0] + left, corner[1] + top))
 
 
 

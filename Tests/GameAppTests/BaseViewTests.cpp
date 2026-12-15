@@ -987,10 +987,10 @@ public:
     Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
   }
 
-  TEST_METHOD(TheFirstHintCarriesThePremiseUntilAnOrderIsSent)
+  TEST_METHOD(TheFirstHintCarriesNoPremise)
   {
-    // C-11 (D277; Game/Story.md, section 6): the premise is read on the first hint, while nothing has
-    // yet been ordered, so that it needs no saved flag; the first order sent retires it.
+    // D309 (Game/Story.md, section 6): the premise is told in the arrival (C-19), and the first hint holds the build
+    // alone, before an order is sent and after.
     RaidBench bench;
     CommonLogic::ChamberlainHint first;
     first.kind = CommonLogic::HintKind::FirstBuild;
@@ -999,17 +999,15 @@ public:
     constexpr std::wstring_view HOW = L"On a free site. It builds ships, starting with a survey ship.";
     const RailItem before = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
     Assert::AreEqual(std::wstring(L"Your first build: a Shipyard"), before.title);
-    Assert::AreEqual(std::wstring(L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
-                                  L"ships are still out there, dark, where they stopped."),
-                     before.lead, L"The premise, in a block of its own");
-    Assert::AreEqual(std::wstring(HOW), before.detail, L"The instruction, apart from it");
+    Assert::IsTrue(before.lead.empty(), L"No premise on the hint");
+    Assert::AreEqual(std::wstring(HOW), before.detail);
 
     CommonLogic::Order order;
     order.id = 1;
     order.kind = CommonLogic::OrderKind::AnswerRequest;
     bench.view.Record(order, {});
     const RailItem after = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
-    Assert::IsTrue(after.lead.empty(), L"The first order retires the premise");
+    Assert::IsTrue(after.lead.empty());
     Assert::AreEqual(std::wstring(HOW), after.detail);
   }
 

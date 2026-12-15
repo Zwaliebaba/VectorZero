@@ -6,9 +6,11 @@
 #include "Geometry.h"
 #include "MeshView.h"
 #include "ModelTable.h"
+#include "Ui.h"
 
 #include <array>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <vector>
 
@@ -84,6 +86,20 @@ inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
 inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
 /// The camera's field from the top of its own view to the bottom.
 inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
+/// How far the station is turned about its axis at rest, so that its depth shows: the base screen's, and the arrival's,
+/// which hands over to it (C-19).
+inline constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0;
+
+/// The station's light (ADR-072): the star, the fill from the body below, and what reaches every face, as much as the
+/// planets' night side keeps (ADR-041). The star's is the light the body's disc is drawn in, so the hull and the ice are
+/// seen at one exposure. A dark station is lit by the first two alone, reflected sunlight, and has no ambient (C-19).
+inline constexpr std::array<float, 4> STATION_STAR_COLOR = {1.00f, 0.96f, 0.90f, 0.0f};
+inline constexpr std::array<float, 4> STATION_FILL_COLOR = {0.14f, 0.18f, 0.24f, 0.0f};
+inline constexpr std::array<float, 4> STATION_AMBIENT = {0.035f, 0.035f, 0.04f, 0.0f};
+
+/// The six materials the station's parts are drawn in, from the theme's colours (Ui.h), as the bench had them (ADR-072):
+/// hull, panel, glass, lamp, truss and accent.
+[[nodiscard]] std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept;
 
 /// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle.
 [[nodiscard]] double HorizonDepressionRadians() noexcept;

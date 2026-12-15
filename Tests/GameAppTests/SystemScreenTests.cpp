@@ -947,11 +947,11 @@ public:
     Assert::IsTrue(home != nullptr && home->Layout().ships.has_value() && home->Layout().shipRows.empty());
   }
 
-  TEST_METHOD(ThePhonesStripGrowsForThePremiseUntilTheFirstOrder)
+  TEST_METHOD(TheFirstHintHoldsTheBuildAloneOnEveryDevice)
   {
-    // D309, amending D288 and C-11's ruling of 14 December 2026: the premise moves to C-19's arrival. Until then, on a
-    // phone the first hint shows its title and its instruction without the premise, and the strip keeps its own height,
-    // so that the station keeps its room; the first order sent changes nothing of the strip's height.
+    // D309, amending D288 and C-11's ruling of 14 December 2026: the premise is told in the arrival (C-19), on every
+    // device. The first hint shows its title and its instruction, and the strip keeps its own height, so that the
+    // station keeps its room; the first order sent changes nothing of the strip's height.
     constexpr std::wstring_view PREMISE =
       L"You are not the first to come to Valen. An expedition came before you and never sent word home. "
       L"Its ships are still out there, dark, where they stopped.";
@@ -968,10 +968,14 @@ public:
     home = bench.screen.PlanetScreen(bench.cradle);
     const float after = home != nullptr ? home->Layout().rail.Height() : 0.0f;
     Assert::AreEqual(after, first, 0.5f, L"The strip did not grow for the premise");
-    // The tablet keeps the premise on its first hint until C-19 (D309).
-    SystemBench tablet(SYSTEM_TABLET);
-    static_cast<void>(tablet.Frame());
-    Assert::IsTrue(tablet.Shows(PREMISE));
+    // Nor the tablet's or the desktop's.
+    for (const NeuronClient::Size size : {SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench wide(size);
+      static_cast<void>(wide.Frame());
+      Assert::IsTrue(wide.Shows(L"Your first build: a Shipyard"));
+      Assert::IsFalse(wide.Shows(PREMISE), L"The premise is told in the arrival");
+    }
   }
 
   TEST_METHOD(TheFirstBuildIsAHintNotADecision)
@@ -983,12 +987,7 @@ public:
     Assert::IsTrue(bench.Shows(L"HINT"));
     Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard"));
     Assert::IsTrue(bench.Shows(L"ALL CLEAR"), L"Nothing requires attention: a hint is not counted (ADR-047)");
-    // C-11: the story's premise and the hint's instruction are drawn as two blocks, the premise first,
-    // while nothing has yet been ordered.
-    Assert::IsTrue(bench.Shows(L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
-                               L"ships are still out there, dark, where they stopped."),
-                   L"The premise, a block of its own");
-    Assert::IsTrue(bench.Shows(L"On a free site. It builds ships, starting with a survey ship."), L"The instruction, a block of its own");
+    Assert::IsTrue(bench.Shows(L"On a free site. It builds ships, starting with a survey ship."), L"The instruction");
   }
 };
 

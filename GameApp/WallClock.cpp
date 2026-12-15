@@ -55,8 +55,13 @@ void ClockAnchor::Serialize(NeuronCore::SaveArchive& _archive)
   }
 }
 
+ClockAnchor RunStartsAt(std::int64_t _wallMilliseconds) noexcept
+{
+  return ClockAnchor(_wallMilliseconds, CommonLogic::SimTime::Start(), 1);
+}
+
 WallClock::WallClock() noexcept
-  : m_anchor(WallNow(), CommonLogic::SimTime::Start(), 1)
+  : m_anchor(RunStartsAt(WallNow()))
 {
 }
 
