@@ -265,12 +265,12 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
   light = np.array([_right, _up, toward])
   surface, air, rimStrength, minnaert = SurfacePattern(n, _packed)
   # In light, as PlanetPS.hlsl (C-27): the decoded palette, its face in full sun as approved (FACE_GAIN), times the sun it
-  # sends back; a faint night fill (NIGHT_FILL, ADR-047); and the air's glow at the limb as far as the sun lights it.
+  # sends back; a faint night fill (NIGHT_FILL, ADR-047); and the air's glow at the limb in the star's light alone.
   albedo = Decode(surface * 1.055)
   facing = np.sum(view * light, axis=-1)
   night = Decode(np.array([0.62, 0.70, 0.85])) * (0.03 * (1 - np.clip(facing, 0, 1)))[..., None]
   lit = albedo * (Minnaert(facing, z, minnaert)[..., None] + night)
-  rim = (1 - z) ** 2.6 * (0.03 + 0.97 * Smooth(-0.3, 0.6, facing))
+  rim = (1 - z) ** 2.6 * Smooth(-0.3, 0.6, facing)
   shaded = np.clip(lit + Decode(np.array(air)) * (rim * rimStrength)[..., None], 0, 1)
   rgb = shaded * Decode(np.array(Color(_rgba)[:3]) / 255)
   coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1) * _rgba[3]

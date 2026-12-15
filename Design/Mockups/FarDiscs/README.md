@@ -7,7 +7,7 @@ These are pictures of the screen preview's software render of the draw list (`To
 | Pair | Scenario and actions | What changes |
 |---|---|---|
 | `map-tablet`, `map-desktop` | `system-run`, `advance:805`, `hint`, `tap:System map`, `settle` | Valen stands to the side, so every body is half lit. The day side now falls off from the sub-solar limb to the terminator as the cosine does, where before it stayed full to 0.45 of the way and then faded softly. The terminator is sharp. |
-| `zoom-veil` | `system-run`, `tap:System map`, `settle`, `body:Veil`, `wheel:14@149,876`, `settle` | Veil's warm limb is kept on the lit side. Its face is darker toward the terminator, and its air glows faintly along the night limb as well. |
+| `zoom-veil` | `system-run`, `tap:System map`, `settle`, `body:Veil`, `wheel:14@149,876`, `settle` | Veil's warm limb is kept on the lit side. Its face is darker toward the terminator. Its air glows in the star's light alone, so the night limb is darker than before. |
 | `zoom-hollin` | `system-run`, `tap:System map`, `settle`, `body:Hollin`, `wheel:3@1473,875`, `settle` | Hollin's bands fall off by Minnaert's law. The lit limb is no longer darkened by the old eye-tuned factor, since the sun stands square on it. |
 | `arrival-tablet-3` | `arrival`, the look round to Hollin, 10.5 s in | Hollin is full, and darkens to its limb by Minnaert's law with k = 0.9, close to the approved profile. |
 

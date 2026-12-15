@@ -287,12 +287,12 @@ float4 main(ShapeVertex _vertex) : SV_Target
   // In light (C-27): the ground times the sun it sends back, so the day side falls off to the terminator as light does.
   // The night side keeps a faint cool fill, the light of its sky and its neighbours (ADR-047), so the limb still reads
   // against space and a mark on the dark half stands on ground rather than in a hole. The air, if any, glows at the limb
-  // as far as the sun lights it, and past the ground's terminator, since it stands above the ground.
+  // in the star's light alone, the fill being a viewing concession; it reaches a little past the ground's terminator,
+  // the twilight that forward scattering gives.
   const float facing = dot(normal, light);
   const float3 night = LinearFromDisplay(NIGHT_COLOR) * (NIGHT_FILL * (1.0 - saturate(facing)));
   const float3 lit = albedo * (Minnaert(facing, normal.z, minnaert) + night);
-  const float airLight = NIGHT_FILL + (1.0 - NIGHT_FILL) * smoothstep(-0.3, 0.6, facing);
-  const float rim = pow(saturate(1.0 - normal.z), 2.6) * airLight;
+  const float rim = pow(saturate(1.0 - normal.z), 2.6) * smoothstep(-0.3, 0.6, facing);
   const float3 shaded = saturate(lit + LinearFromDisplay(air) * (rim * rimStrength));
   const float4 tint = LinearTint(_vertex.color);
   return float4(tint.rgb * shaded, tint.a) * coverage;

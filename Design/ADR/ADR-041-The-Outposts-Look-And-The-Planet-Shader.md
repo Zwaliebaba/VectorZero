@@ -232,13 +232,13 @@ This amendment replaces the C-25 bullet above on the far disc. That disc (kinds 
 - before: 0.731, 0.698, 0.692, 0.614, 0.462;
 - with k = 0.9: 0.726, 0.688, 0.674, 0.621, 0.553.
 
-The outermost ring stays lighter than before, because the old factor fell to 0.3 at the edge. Lit from the side, as the map lights it, the old factor darkened even the limb that faces the sun. Minnaert's law does not, since the sun stands square on that limb.
+The outermost ring stays lighter than before, because the old factor fell to 0.3 at the edge. Lit from the side, as the map lights it, the old factor darkened even the limb that faces the sun. Minnaert's law does not, since the sun stands square on that limb. That brighter sunward limb is the physics and is kept, which the leader confirmed on 15 December 2026; AC-10 still passes (below).
 
 **The night fill** (ADR-047) is in light: `NIGHT_FILL` is 0.03 of full sun, in its cool tint decoded, on the share of the ground the sun does not reach, 1 − saturate(μ₀). It replaces 0.10 of the display value. The night side reads as before:
 - Hollin: 17.0 of 255 against 17.1;
 - Veil: 5.6 against 8.2, deeper red, as dim light is.
 
-**The air at the limb** glows in light: the air's colour decoded, times (1 − μ)^2.6, times how lit the air is, NIGHT_FILL + (1 − NIGHT_FILL) · smoothstep(−0.3, 0.6, μ₀). That light reaches past the ground's terminator, since the air stands above the ground, and at night the air is lit by the fill as the ground is. Each palette's rim strength was re-fitted in light so that the fully lit limb, sun on it and line of sight grazing, keeps the colour the display sum gave it:
+**The air at the limb** glows in light: the air's colour decoded, times (1 − μ)^2.6, times how lit the air is, smoothstep(−0.3, 0.6, μ₀). That reach past the ground's terminator is the twilight that forward scattering gives. The air takes the star's light alone: the night fill is a viewing concession (ADR-047), not light that reaches the air. Each palette's rim strength was re-fitted in light so that the fully lit limb, sun on it and line of sight grazing, keeps the colour the display sum gave it:
 
 | Palette | Before (display) | Now (light) |
 |---|---|---|
@@ -247,13 +247,13 @@ The outermost ring stays lighter than before, because the old factor fell to 0.3
 | Ice | 0.30 | 0.40 |
 | GasGiant (Hollin) | 0.25 | 0.10 |
 
-Hollin's strength was fitted to its full disc instead, with Minnaert's law, because its limb is not the palette's full colour. Veil's air now glows faintly along its night limb as well: at the very edge, about 0.15 of full where it was 0.07.
+Hollin's strength was fitted to its full disc instead, with Minnaert's law, because its limb is not the palette's full colour. Veil's night limb is darker than before: at the very edge about 0.02 of full in red, where it was 0.09.
 
 **The map's art checks** (`MapMetrics.py`, the nine map shots, the same dumps measured before and after) pass at the thresholds they had. **No threshold changes.** AC-11 on `t-map-widest` fails as it did, now "VEIL" at 3.1:1 where it was 2.9:1; that failure is not this change's. These values moved:
 - **AC-9, disc against its sky** (at least 1.3×). Before, then after:
-  - Veil: 2.63× → 2.03× (`d-map-first`), 2.33× → 1.79× (`t-map-first`), 1.84× → 1.41× (`p-map-first`, the closest to its threshold), 6.71× → 5.02× (`d-map-mid`);
-  - Cradle: 8.34× → 6.56×, 8.86× → 6.97× and 7.13× → 5.60× (the three `first` shots);
-  - Hollin: 10% to 14% down on every shot, for example 8.87× → 7.83× (`d-map-first`) and 5.73× → 5.03× (`p-map-widest`).
+  - Veil: 2.63× → 1.99× (`d-map-first`), 2.33× → 1.75× (`t-map-first`), 1.84× → 1.38× (`p-map-first`, the closest to its threshold), 6.71× → 4.81× (`d-map-mid`);
+  - Cradle: 8.34× → 6.55×, 8.86× → 6.96× and 7.13× → 5.59× (the three `first` shots);
+  - Hollin: 10% to 14% down on every shot, for example 8.87× → 7.82× (`d-map-first`) and 5.73× → 5.03× (`p-map-widest`).
 
   The half-lit discs are darker on average, because the day side no longer stays full to the terminator.
 - **AC-10** (`d-map-widest`): Valen 0.995 against everything else, now 0.952 where it was 0.916; `t-map-widest` and `p-map-widest` stay at 0.890. The 0.952 is Hollin's sunward limb. The old factor darkened that limb to 0.3. Minnaert's law with k = 0.9 brightens it slightly instead: μ^(−0.1) is 1.17 at μ = 0.2.
