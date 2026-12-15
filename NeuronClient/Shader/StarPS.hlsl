@@ -192,12 +192,24 @@ float4 Corona(ShapeVertex _vertex, float _phase)
   return float4(_vertex.color.rgb * hue * intensity, 0.0);
 }
 
+// The stars pipeline draws through the back buffer's sRGB view (C-25, ADR-072). The star is light of its own, authored
+// as the screen shows it, so what it gives is decoded to light here: the view writes the photosphere's colour back as it
+// was, and the corona's light is added to the light beneath it, as light adds.
+float3 LinearFromDisplay(float3 _display)
+{
+  const float3 display = saturate(_display);
+  return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
+}
+
 float4 main(ShapeVertex _vertex) : SV_Target
 {
   const float phase = frac(_vertex.parameters.y / PERIOD_SECONDS);
   if (_vertex.parameters.z < 15.5)
   {
-    return Photosphere(_vertex, phase);
+    // Premultiplied by its coverage: the colour decoded, the coverage kept.
+    const float4 disc = Photosphere(_vertex, phase);
+    return disc.a > 0.0 ? float4(LinearFromDisplay(disc.rgb / disc.a) * disc.a, disc.a) : disc;
   }
-  return Corona(_vertex, phase);
+  const float4 corona = Corona(_vertex, phase);
+  return float4(LinearFromDisplay(corona.rgb), corona.a);
 }

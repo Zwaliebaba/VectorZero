@@ -1,6 +1,8 @@
 // The mesh pipeline's light (ADR-072): one directional light, the star; the fill of the ground below, which fills a cone
 // of the sky round straight down; a little that reaches every face; and lamps that glow by the part's own factor. A
-// material is a flat colour, one of six.
+// material is a flat colour, one of six. Every colour and light the scene gives is light, not a display value: the game
+// decodes what it authored as the screen shows it, and the pass draws through the back buffer's sRGB view, which encodes
+// it (C-25, ADR-072).
 
 cbuffer Scene : register(b0)
 {
