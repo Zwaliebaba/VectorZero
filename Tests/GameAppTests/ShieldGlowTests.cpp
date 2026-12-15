@@ -184,6 +184,37 @@ public:
     // Almost unseen at rest: face on through both walls, a few of the frame's 255 steps at the top level.
     Assert::IsTrue(2.0f * GameApp::ShieldGlowAtRest(5) * 255.0f < 4.0f);
   }
+
+  TEST_METHOD(TheCalloutsAnchorIsTheRimOfTheNearestCoil)
+  {
+    // D313: the Shield's callout ends on the coil the player sees: the one nearest the height asked, at the reach of the
+    // coil's part as PlaceShield stretches it across, on the side asked.
+    const NeuronClient::ModelTable& table = StationTable();
+    const NeuronClient::ModelPart& coil =
+      table.parts[table.Find(static_cast<std::uint32_t>(NeuronClient::StationPart::ShieldCoil)).value_or(0)];
+    constexpr float STATION_METERS = 600.0f;
+    const std::vector<float> heights = GameApp::ShieldCoilHeights(STATION_METERS, 3, std::nullopt);
+    Assert::AreEqual(std::size_t{3}, heights.size());
+    const float across = GameApp::ShieldAcrossShare(STATION_METERS);
+    for (std::size_t index = 0; index < heights.size(); ++index)
+    {
+      const std::optional<std::array<float, 3>> right =
+        GameApp::ShieldCoilRim(table, STATION_METERS, 3, std::nullopt, heights[index] + 1.0f, 1.0f);
+      const std::optional<std::array<float, 3>> left =
+        GameApp::ShieldCoilRim(table, STATION_METERS, 3, std::nullopt, heights[index] - 1.0f, -1.0f);
+      Assert::IsTrue(right.has_value() && left.has_value());
+      Assert::AreEqual(heights[index], (*right)[1], 0.001f, L"The nearest coil");
+      Assert::AreEqual(heights[index], (*left)[1], 0.001f);
+      Assert::AreEqual(coil.boundsMax[0] * across, (*right)[0], 0.001f, L"Its rim, on the right");
+      Assert::AreEqual(coil.boundsMin[0] * across, (*left)[0], 0.001f, L"and on the left");
+      Assert::AreEqual(0.0f, (*right)[2], 0.0f);
+    }
+    // Below the lowest coil, the lowest; with no Shield, none.
+    Assert::AreEqual(heights.front(),
+                     GameApp::ShieldCoilRim(table, STATION_METERS, 3, std::nullopt, 0.0f, 1.0f).value_or(std::array<float, 3>{})[1],
+                     0.001f);
+    Assert::IsFalse(GameApp::ShieldCoilRim(table, STATION_METERS, 0, std::nullopt, 0.0f, 1.0f).has_value());
+  }
 };
 
 } // namespace GameAppTests

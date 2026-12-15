@@ -228,6 +228,11 @@ public:
   {
     return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text.starts_with(_text); });
   }
+  [[nodiscard]] std::size_t Count(std::wstring_view _text) const
+  {
+    return static_cast<std::size_t>(
+      std::ranges::count_if(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; }));
+  }
 
   [[nodiscard]] const GameApp::BaseScreen& Screen() const noexcept
   {
@@ -2420,12 +2425,14 @@ public:
     Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
     const std::vector<GameApp::RailCard> cards = GameApp::RailCards(fixture.Snapshot());
     Assert::IsFalse(std::ranges::any_of(cards, [](const GameApp::RailCard& _card)
-                                        { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 finished"; }));
+                                        { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 ends"; }));
     const auto queue = std::ranges::find(cards, std::wstring(L"Construction · 1 job"), &GameApp::RailCard::title);
     Assert::IsTrue(queue != cards.end());
     Assert::IsTrue(queue->heading == RailHeading::InFlight && queue->jump.kind == GameApp::RailJump::Kind::Queue);
-    Assert::AreEqual(std::wstring(L"Lab 1 finished."), queue->detail);
-    Assert::AreEqual(std::wstring(L"Lab 1 finished"), cards.back().title);
+    // D313: what is still to come ends; nothing is "finished" before it is.
+    Assert::AreEqual(std::wstring(L"next ends 07:08"), queue->when);
+    Assert::IsTrue(queue->detail.empty());
+    Assert::AreEqual(std::wstring(L"Lab 1 ends"), cards.back().title);
     Assert::AreEqual(std::wstring(L"07:08"), cards.back().when);
   }
 
@@ -2449,9 +2456,9 @@ public:
     const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
     const auto queue = std::ranges::find(cards, std::wstring(L"Construction · 2 jobs"), &GameApp::RailCard::title);
     Assert::IsTrue(queue != cards.end());
-    Assert::AreEqual(std::wstring(L"Settler ship researched."), queue->detail);
+    Assert::IsTrue(queue->when.starts_with(L"next ends "));
     Assert::IsTrue(cards.back().heading == RailHeading::NextNews);
-    Assert::AreEqual(std::wstring(L"Settler ship researched"), cards.back().title);
+    Assert::AreEqual(std::wstring(L"Settler ship research ends"), cards.back().title);
   }
 
   // A card that says the same as one before it is dropped (ADR-047).
@@ -3823,6 +3830,182 @@ public:
     Assert::IsTrue(Drawn(harness, NeuronClient::StationPart::ShipyardBay) > 0);
   }
 
+  /// The base's Outpost tab, as the game shows it, with two builds queued on free sites: the first under way, the second
+  /// waiting its turn, which fills Command 1's two slots.
+  static void QueueTwo(BaseHarness& _harness)
+  {
+    _harness.EditScreen().OfferSystem(true);
+    for (const ModuleKind kind : {ModuleKind::Lab, ModuleKind::Shipyard})
+    {
+      Assert::IsTrue(_harness.Fixture().Enqueue(FreeSite(_harness.Fixture().Snapshot()), kind));
+    }
+    Assert::AreEqual(std::size_t{2}, _harness.Fixture().Snapshot().queue.size());
+    static_cast<void>(_harness.Frame());
+  }
+
+  /// The colour the last frame drew the text _text in, if it drew it.
+  static std::optional<NeuronClient::Color> ColorOf(const BaseHarness& _harness, std::wstring_view _text)
+  {
+    for (const NeuronClient::TextItem& item : _harness.Draw().Texts())
+    {
+      if (item.text == _text)
+      {
+        return item.color;
+      }
+    }
+    return std::nullopt;
+  }
+
+  TEST_METHOD(AFullConstructionSectionSaysSoInPlaceOfItsAction)
+  {
+    // D313: the queue's Construction section counts its own slots, and while they are full it says so where its action
+    // stood. With a slot free, the action stands.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness open(viewport);
+      open.EditScreen().OfferSystem(true);
+      static_cast<void>(open.Frame());
+      Assert::IsTrue(open.Shows(L"Queue construction") && !open.Shows(L"Construction full"), L"With a slot free, the action");
+      Assert::IsTrue(open.Screen().Layout().queueConstruction.has_value(), L"The action's place");
+
+      BaseHarness full(viewport);
+      QueueTwo(full);
+      Assert::IsTrue(full.Shows(L"Construction full"), L"Full, it says so");
+      Assert::IsFalse(full.Shows(L"Queue construction"), L"and offers no action");
+      Assert::IsFalse(full.Screen().Layout().queueConstruction.has_value());
+      Assert::IsTrue(full.ShowsStarting(L"CONSTRUCTION") || full.ShowsStarting(L"BUILDS"), L"The section's name");
+      Assert::IsTrue(full.ShowsStarting(L"2 / 2"), L"Its count, with the phone's count of the rest after it");
+    }
+  }
+
+  TEST_METHOD(AJobWaitingItsTurnIsQueuedAndEndsAndItsMarkHasNoPlace)
+  {
+    // D313: one word for a job waiting its turn, "queued", on its queue row and under its callout's name; a time to come
+    // "ends", never "done"; and no queue-place badge on the mark.
+    BaseHarness harness(BASE_DESKTOP);
+    QueueTwo(harness);
+    const BaseSnapshot base = harness.Fixture().Snapshot();
+    const GameApp::BaseQueueEntry& waiting = base.queue[1];
+    Assert::IsFalse(waiting.UnderWay());
+    Assert::IsTrue(harness.Count(L"queued") >= 2, L"The row and the callout both say queued");
+    Assert::IsTrue(harness.ShowsStarting(L"ends " + GameApp::ClockText(waiting.finishes, base.now, base.startSinceMonday)) ||
+                   harness.ShowsStarting(L"queued · ends "));
+    Assert::IsFalse(harness.ShowsStarting(L"done "), L"A time to come is never done");
+    Assert::IsFalse(harness.Shows(L"Waiting"));
+    Assert::IsFalse(harness.Shows(GameApp::QueuePlaceText(2)), L"No 2nd on the mark");
+  }
+
+  TEST_METHOD(ARunningTimerIsInTheTextsColorNotAmber)
+  {
+    // D313: a timer is in the text's colour or the accent; amber stays for what needs the player.
+    BaseHarness harness(BASE_DESKTOP);
+    QueueTwo(harness);
+    const BaseSnapshot base = harness.Fixture().Snapshot();
+    const std::optional<NeuronClient::Color> timer = ColorOf(harness, GameApp::DurationText(base.queue[0].finishes - base.now));
+    Assert::IsTrue(timer.has_value(), L"The job under way shows its time left");
+    Assert::IsTrue(*timer == NeuronClient::DEFAULT_THEME.text || *timer == NeuronClient::DEFAULT_THEME.accent);
+    Assert::IsFalse(*timer == NeuronClient::DEFAULT_THEME.needs);
+  }
+
+  TEST_METHOD(NoTwoWordsOfTheQueuePanelOverlap)
+  {
+    // D313, as C-18 laid out the Ships panel: in both sections of the queue panel, the headings' names and counts and each
+    // row's name, time, state and end stand apart, at the narrowest phone, the tablet and the desktop.
+    const auto apart = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b)
+    {
+      constexpr float SLACK = 0.01f;
+      return _a.right <= _b.left + SLACK || _b.right <= _a.left + SLACK || _a.bottom <= _b.top + SLACK || _b.bottom <= _a.top + SLACK;
+    };
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      harness.AmendBase(
+        [](BaseSnapshot& _base)
+        {
+          // A Lab, and its two slots full: the settler ship under way, the guard ship waiting.
+          for (GameApp::BaseSite& site : _base.sites)
+          {
+            if (!site.kind.has_value() && _base.QueuedOn(static_cast<std::uint32_t>(&site - _base.sites.data())) == nullptr)
+            {
+              site.kind = ModuleKind::Lab;
+              site.level = 1;
+              break;
+            }
+          }
+          GameApp::BaseResearchEntry settler;
+          settler.item = CommonLogic::ResearchItem::SettlerShip;
+          settler.duration = CommonLogic::SimDuration::Hours(12);
+          settler.done = _base.now + CommonLogic::SimDuration::Hours(11);
+          settler.finishes = *settler.done;
+          GameApp::BaseResearchEntry guard = settler;
+          guard.item = CommonLogic::ResearchItem::GuardShip;
+          guard.done.reset();
+          guard.finishes = settler.finishes + settler.duration;
+          _base.research = {settler, guard};
+        });
+      QueueTwo(harness);
+      Assert::IsTrue(harness.ShowsStarting(L"RESEARCH"), L"Both sections");
+      const NeuronClient::Rect panel = harness.Screen().Layout().queue;
+      std::vector<NeuronClient::TextItem> words;
+      for (const NeuronClient::TextItem& item : harness.Draw().Texts())
+      {
+        if (!item.text.empty() && item.bounds.Center().x > panel.left && item.bounds.Center().x < panel.right &&
+            item.bounds.Center().y > panel.top && item.bounds.Center().y < panel.bottom)
+        {
+          words.push_back(item);
+        }
+      }
+      Assert::IsTrue(words.size() >= 8, L"The panel's words");
+      for (std::size_t i = 0; i < words.size(); ++i)
+      {
+        for (std::size_t j = i + 1; j < words.size(); ++j)
+        {
+          Assert::IsTrue(apart(words[i].bounds, words[j].bounds), (words[i].text + L" overlaps " + words[j].text).c_str());
+        }
+      }
+    }
+  }
+
+  TEST_METHOD(LightToAPlaceExplainsItselfWhenTapped)
+  {
+    // D313: "Light to Veil" opens a note on what light delay is, when tapped or clicked, the same on every device.
+    for (const NeuronClient::Size viewport : {BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      harness.EditScreen().OfferSystem(true);
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.ShowsStarting(L"Light takes"), L"Closed at first");
+      const std::optional<NeuronClient::Rect> row = harness.Screen().Layout().lightNote;
+      Assert::IsTrue(row.has_value(), L"The row of the light to the nearest place");
+      static_cast<void>(harness.TapAt(row.value_or(NeuronClient::Rect{}).Center()));
+      Assert::IsTrue(harness.ShowsStarting(L"Light takes "), L"Its note, open");
+    }
+  }
+
+  TEST_METHOD(TheShieldsHairlineEndsOnItsCoilAndATurnLeavesItThere)
+  {
+    // D313: a built Shield's callout ends on the rim of its coil nearest the keel, not at the keel; the coil is a ring
+    // round the spire, so turning the station leaves the end where it was.
+    BaseHarness bare(BASE_DESKTOP);
+    bare.EditScreen().OfferSystem(true);
+    static_cast<void>(bare.Frame());
+    const NeuronClient::Point keel = bare.Screen().Layout().wallsTarget;
+
+    BaseHarness shielded(BASE_DESKTOP);
+    shielded.EditScreen().OfferSystem(true);
+    shielded.AmendBase([](BaseSnapshot& _base) { _base.walls = 2; });
+    static_cast<void>(shielded.Frame());
+    const NeuronClient::Point coil = shielded.Screen().Layout().wallsTarget;
+    Assert::IsTrue(std::hypot(coil.x - keel.x, coil.y - keel.y) > 5.0f, L"The line ends on the coil, not at the keel");
+    const NeuronClient::Rect station = shielded.Screen().Layout().station.value_or(NeuronClient::Rect{});
+    Assert::IsTrue(coil.y > station.top && coil.y < station.bottom, L"On the station's height, where a coil stands");
+    Assert::IsTrue(std::abs(coil.x - station.Center().x) > 1.0f, L"On the coil's rim, off the axis");
+    static_cast<void>(Drag(shielded, 300.0f));
+    Assert::IsTrue(std::abs(shielded.Screen().StationTurnRadians()) > 0.1);
+    Assert::AreEqual(coil.x, shielded.Screen().Layout().wallsTarget.x, 0.01f);
+    Assert::AreEqual(coil.y, shielded.Screen().Layout().wallsTarget.y, 0.01f);
+  }
+
   /// The first week with a Dock of 2 on a free site and _ships docked here, the seat docked too (C-18).
   static void DockWith(BaseHarness& _harness, std::vector<GameApp::BaseShip>& _ships)
   {
@@ -4007,12 +4190,15 @@ public:
     const NeuronClient::MeshTransform berth = worldOf(NeuronClient::StationPart::SurveyShip).value_or(NeuronClient::MeshTransform{});
     const NeuronClient::MeshTransform guard = worldOf(NeuronClient::StationPart::GuardShip).value_or(NeuronClient::MeshTransform{});
     Assert::IsFalse(worldOf(NeuronClient::StationPart::Freighter).has_value(), L"The freighter is still on its way");
-    // The camera frames the Dock's places and not the ships at them, so it stays put as they come and go.
-    const NeuronClient::Rect framed = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
-    const auto same = [&]
+    // The camera at rest frames the ships waiting, and eases to a new frame as they come and go: it never jumps.
+    NeuronClient::Rect framed = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
+    const auto steady = [&]
     {
       const NeuronClient::Rect now = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
-      return now.left == framed.left && now.top == framed.top && now.right == framed.right && now.bottom == framed.bottom;
+      const bool close = std::abs(now.left - framed.left) < 2.0f && std::abs(now.top - framed.top) < 2.0f &&
+                         std::abs(now.right - framed.right) < 2.0f && std::abs(now.bottom - framed.bottom) < 2.0f;
+      framed = now;
+      return close;
     };
 
     // The survey ship sent, and the freighter in.
@@ -4024,7 +4210,7 @@ public:
     const GameApp::BaseScreenResult leaving = harness.Frame();
     Assert::IsTrue(leaving.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS);
     Assert::IsTrue(worldOf(NeuronClient::StationPart::GuardShip) == guard, L"The guard ship keeps its berth");
-    Assert::IsTrue(same(), L"The frame stays as one leaves and one comes");
+    Assert::IsTrue(steady(), L"The frame does not jump as one leaves and one comes");
     Assert::IsTrue(worldOf(NeuronClient::StationPart::Freighter).has_value(), L"The freighter coming in");
     Assert::IsFalse(std::ranges::contains(harness.Screen().Layout().dockShips, 9u, &GameApp::BaseLayout::DockShip::ship),
                     L"Not at its berth until it is in");
@@ -4033,15 +4219,20 @@ public:
     static_cast<void>(harness.Frame());
     const std::optional<NeuronClient::MeshTransform> midway = worldOf(NeuronClient::StationPart::SurveyShip);
     Assert::IsTrue(midway.has_value(), L"Leaving");
+    framed = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
     const NeuronClient::MeshTransform away = midway.value_or(berth);
     Assert::IsTrue(std::hypot(away[3], away[11]) > std::hypot(berth[3], berth[11]) + 50.0f, L"Backed off and away");
     now += 2'600;
     harness.EditScreen().SetClock(now);
-    const GameApp::BaseScreenResult gone = harness.Frame();
+    static_cast<void>(harness.Frame());
     Assert::IsFalse(worldOf(NeuronClient::StationPart::SurveyShip).has_value(), L"The map has it");
     Assert::IsTrue(std::ranges::contains(harness.Screen().Layout().dockShips, 9u, &GameApp::BaseLayout::DockShip::ship), L"In");
-    Assert::IsTrue(gone.redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"Then the view rests");
-    Assert::IsTrue(same(), L"And when it has gone");
+    Assert::IsTrue(steady(), L"Nor when it has gone");
+    // The frame eases to the ships now waiting over the glide's time, and then the view rests.
+    now += GameApp::STATION_FRAME_MILLISECONDS + 1'200;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Frame().redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"Then the view rests");
 
     // Sent while the screen was away, an hour of the game's time: it is simply gone.
     ships[1].status = CommonLogic::ShipStatus::Flying;
@@ -4099,8 +4290,109 @@ public:
         Assert::IsTrue(title.has_value() && count.has_value());
         Assert::IsTrue(apart(title.value_or(NeuronClient::TextItem{}).bounds, count.value_or(NeuronClient::TextItem{}).bounds),
                        L"The heading's title and count apart");
+        if (viewport.width == BASE_PHONE.width)
+        {
+          // D313: on a phone the count stands whole, without its word.
+          Assert::AreEqual(std::wstring(L"1 / 1"), count.value_or(NeuronClient::TextItem{}).text);
+        }
       }
     }
+  }
+
+  TEST_METHOD(AtRestAStationWithNoShipIsFramedAsBeforeItHadShips)
+  {
+    // C-18: a station with no ship docked is framed at rest as C-19 framed it, to the hundredth of a pixel: the
+    // station's box and the horizon, on the developer's view and the Outpost tab, at the start (Command 1, no Dock).
+    struct Framing
+    {
+      bool system;
+      NeuronClient::Size viewport;
+      NeuronClient::Rect station;
+      NeuronClient::Rect body;
+    };
+    const std::array<Framing, 6> framings = {{
+      {false, BASE_PHONE, {189.548126f, 312.000031f, 520.451904f, 740.789978f}, {-2194.965332f, 733.556885f, 2904.965332f, 5833.487305f}},
+      {false, BASE_TABLET, {961.0f, 455.703247f, 1771.0f, 1519.300049f}, {-7738.727539f, 1749.083008f, 10470.727539f, 19958.539062f}},
+      {false,
+       BASE_DESKTOP,
+       {1841.397217f, 179.999756f, 3561.102783f, 2407.399902f},
+       {-10741.051758f, 2356.791016f, 16143.551758f, 29241.394531f}},
+      {true, BASE_PHONE, {168.999985f, 210.080780f, 541.0f, 697.784546f}, {-3554.830566f, 785.520508f, 4264.830566f, 8605.181641f}},
+      {true, BASE_TABLET, {778.0f, 200.710815f, 1771.0f, 1498.900024f}, {-8281.881836f, 1657.197266f, 10830.881836f, 20769.960938f}},
+      {true, BASE_DESKTOP, {1755.448120f, 59.999756f, 3552.051758f, 2387.0f}, {-11127.083008f, 2334.127930f, 16434.582031f, 29895.792969f}},
+    }};
+    const auto equal = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b, float _tolerance)
+    {
+      return std::abs(_a.left - _b.left) < _tolerance && std::abs(_a.top - _b.top) < _tolerance &&
+             std::abs(_a.right - _b.right) < _tolerance && std::abs(_a.bottom - _b.bottom) < _tolerance;
+    };
+    for (const Framing& framing : framings)
+    {
+      BaseHarness harness(framing.viewport);
+      harness.EditScreen().OfferSystem(framing.system);
+      static_cast<void>(harness.Frame());
+      Assert::IsTrue(equal(harness.Screen().Layout().station.value_or(NeuronClient::Rect{}), framing.station, 0.01f), L"The station's box");
+      // The horizon: the top of the limb's disc where it crosses the station's axis, and the disc's middle across. Its
+      // radius follows the area the screen gives the body, which C-26's frame changed, and not the camera.
+      const NeuronClient::Rect body = harness.Screen().Layout().body;
+      Assert::AreEqual(framing.body.top, body.top, 0.05f, L"The horizon");
+      Assert::AreEqual(framing.body.Center().x, body.Center().x, 0.05f, L"The limb's middle");
+    }
+  }
+
+  TEST_METHOD(AShipComingOrGoingEasesTheFrameAtRestAndNeverJumps)
+  {
+    // C-18: a ship docking widens the frame at rest only as much as it needs, over the glide's time and never in a step;
+    // gone, the frame eases back to the station's own.
+    BaseHarness harness(BASE_TABLET);
+    std::vector<GameApp::BaseShip> ships;
+    harness.AmendBase(
+      [&ships](BaseSnapshot& _base)
+      {
+        for (GameApp::BaseShip ship : ships)
+        {
+          ship.place = _base.place;
+          _base.ships.push_back(ship);
+        }
+      });
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    const NeuronClient::Rect alone = harness.Screen().Layout().station.value_or(NeuronClient::Rect{});
+    const auto box = [&] { return harness.Screen().Layout().station.value_or(NeuronClient::Rect{}); };
+
+    // A settler built at the Shipyard, docked at Command's berth: no flight, so no arrival, and the frame eases.
+    ships.push_back(ShipOf(7, CommonLogic::ShipKind::Settler));
+    NeuronClient::Rect last = alone;
+    for (int step = 0; step <= 14; ++step)
+    {
+      now += 100;
+      harness.EditScreen().SetClock(now);
+      static_cast<void>(harness.Frame());
+      const NeuronClient::Rect seen = box();
+      Assert::IsTrue(std::abs(seen.Width() - last.Width()) < 0.25f * alone.Width(), L"Never a step");
+      last = seen;
+    }
+    const NeuronClient::Rect withShip = box();
+    Assert::IsTrue(withShip.Width() > alone.Width() || withShip.Height() < alone.Height(), L"The frame has made room for it");
+    Assert::IsTrue(harness.Frame().redrawAfterMilliseconds != GameApp::STATION_FRAME_MILLISECONDS, L"Then it rests");
+
+    // Sent away: it leaves, and then the frame eases back to the station's own.
+    ships[0].status = CommonLogic::ShipStatus::Flying;
+    ships[0].toPlace = L"Veil";
+    for (int step = 0; step <= 70; ++step)
+    {
+      now += 100;
+      harness.EditScreen().SetClock(now);
+      static_cast<void>(harness.Frame());
+      const NeuronClient::Rect seen = box();
+      Assert::IsTrue(std::abs(seen.Width() - last.Width()) < 0.25f * alone.Width(), L"Never a step");
+      last = seen;
+    }
+    const NeuronClient::Rect back = box();
+    Assert::IsTrue(std::abs(back.left - alone.left) < 0.01f && std::abs(back.top - alone.top) < 0.01f &&
+                     std::abs(back.right - alone.right) < 0.01f && std::abs(back.bottom - alone.bottom) < 0.01f,
+                   L"Back to the station's own frame");
   }
 
   TEST_METHOD(WithNoStationNothingOfTheBaseIsDrawn)

@@ -305,7 +305,7 @@ The pictures are in `Design/Mockups/UIReview/`, before and after, on the three s
 - **The Shield's callout** ends on the rim of its nearest coil, the structure the player can see.
 - **The desktop's callouts** as section 6.3 is amended.
 - **The title block.** One line above the base's name carries the group and the kind, "HOLLIN · HOME GROUP · HOME OUTPOST"; the name is about half today's size with the LIVE chip beside it; the separate kind line goes.
-- **Small points.** The top bar shows stores in whole units, rounded down. No panel shows a focus edge when nothing is focused. "Light to Veil" explains itself on hover. The bottom bar's key hints are secondary to its hint.
+- **Small points.** The top bar shows stores in whole units, rounded down. No panel shows a focus edge when nothing is focused. "Light to Veil" explains itself in a popover when tapped, since there is no hover (section 8). The bottom bar's key hints are secondary to its hint.
 
 **Set aside:** one "Work queue" with group labels; the Shield's line kept at the field's middle; the title halved with both lines kept. Built as C-26 (`Plan.md`).
 

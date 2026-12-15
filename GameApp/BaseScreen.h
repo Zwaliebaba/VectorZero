@@ -74,8 +74,11 @@ struct BaseLayout
   std::vector<NeuronClient::Rect> siteMarks;           // by site
   std::vector<NeuronClient::Rect> siteLabels;          // by site
   NeuronClient::Rect walls;                            // the walls' badge on the rim (D131), or their callout beside the station
+  NeuronClient::Point wallsTarget;                     // where the Shield's hairline ends: a built Shield's coil rim (D313)
   std::optional<NeuronClient::Rect> title;             // inside the system screen: the name and its stats (D179)
   std::optional<NeuronClient::Rect> queueConstruction; // inside the system screen: "+ Queue construction" (D180)
+  std::optional<NeuronClient::Rect> queueResearch;     // inside the system screen: "+ Queue research", to the Lab's sheet (D313)
+  std::optional<NeuronClient::Rect> lightNote;         // the title's "Light to" row, which opens its note when tapped (D313)
   std::optional<NeuronClient::Rect> plan;              // a governed colony's plan, in its place (SB.9)
   std::optional<NeuronClient::Rect> supplyRule;        // home's supply rule, under its ships (SB.4)
 };
@@ -298,6 +301,9 @@ private:
   /// The ships waiting at the station of _plan (C-18): the base's docked here and the trader's while it calls, kept in
   /// the berths they had, a ship newly flying from here leaving its berth and one newly docked from a flight arriving.
   [[nodiscard]] std::vector<ShipBerth> ReadBerths(const BaseSnapshot& _base, const StationPlan& _plan);
+  /// The drum of the ships framed at rest, eased from the last to _target over DOCK_GLIDE_MILLISECONDS when it changes, so
+  /// that the frame never jumps as a ship comes or goes (C-18).
+  [[nodiscard]] std::optional<StationReach> EaseShipsReach(std::optional<StationReach> _target, const StationPlan& _plan) noexcept;
   /// Whether the camera goes to the Dock: while the Ships panel or a ship's send sheet is open.
   [[nodiscard]] bool AtDock() const noexcept;
   /// Moves the glide to the Dock on, toward the Dock while the Ships panel or a ship's send sheet is open.
@@ -324,6 +330,8 @@ private:
   void DrawWallsQueue(NeuronClient::Ui& _ui, const BaseSnapshot& _base, NeuronClient::Point _at, float _mark);
   /// What the walls' label says.
   [[nodiscard]] std::wstring WallsName(const BaseSnapshot& _base) const;
+  /// The Shield's callout: its name, and under it the time left or "queued" while its job is in the queue (D313).
+  [[nodiscard]] SiteWords WallsWords(const NeuronClient::Ui& _ui, const BaseSnapshot& _base) const;
   /// A drag across the station turns it (Design/3DPlan.md section 3): one that starts on _region and not on a panel.
   void ReadStationDrag(const NeuronClient::Ui& _ui, const NeuronClient::Rect& _region);
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
@@ -382,6 +390,12 @@ private:
   std::vector<ShipBerth> m_berths;                 // the berths of the last frame, in their order
   std::vector<std::uint32_t> m_flyingHere;         // the base's ships flying here in the last frame
   std::optional<CommonLogic::SimTime> m_berthsNow; // the game's time of the last frame's berths
+  // The ships' drum framed at rest, and its ease when they change (C-18).
+  bool m_reachKnown = false;
+  std::optional<StationReach> m_reachFrom;
+  std::optional<StationReach> m_reachTo;
+  std::optional<StationReach> m_reachShown;
+  std::optional<std::int64_t> m_reachSince;
   BaseLayout m_layout;
 };
 

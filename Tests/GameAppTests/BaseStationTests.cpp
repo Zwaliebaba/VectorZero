@@ -518,9 +518,10 @@ public:
     const NeuronClient::Rect frame = {0.0f, 0.0f, 2000.0f, 1300.0f};
     const NeuronClient::Rect room = {500.0f, 100.0f, 1500.0f, 1250.0f};
     const GameApp::StationShot shot = GameApp::DockShot(plan, berths, 0.35);
-    const GameApp::StationCamera rest(plan, box, frame, berths);
-    const GameApp::StationCamera none(plan, box, frame, berths, {shot, 0.0f, room});
-    const GameApp::StationCamera dock(plan, box, frame, berths, {shot, 1.0f, room});
+    const std::optional<GameApp::StationReach> waiting = GameApp::ShipsReach(berths);
+    const GameApp::StationCamera rest(plan, box, frame, waiting);
+    const GameApp::StationCamera none(plan, box, frame, waiting, {shot, 0.0f, room});
+    const GameApp::StationCamera dock(plan, box, frame, waiting, {shot, 1.0f, room});
     Assert::IsTrue(none.Clip() == rest.Clip() && none.Eye() == rest.Eye(), L"At no share, the camera at rest");
 
     const GameApp::StationSky gone = rest.Sky(GameApp::DOCK_ORBIT_RADIANS);

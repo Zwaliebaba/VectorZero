@@ -261,8 +261,9 @@ std::vector<RailItem> ResearchRailItems(const BaseSnapshot& _base)
   {
     RailItem research;
     research.section = RailSection::ComingUp;
-    research.title = ResearchLabel(entry.item) + L" researched";
-    research.detail = entry.UnderWay() ? std::wstring(L"Researching now.") : std::wstring(L"Waiting in the Lab's queue.");
+    // A time to come: its research ends, and nothing is called researched before it is (D313).
+    research.title = ResearchLabel(entry.item) + L" research ends";
+    research.detail = entry.UnderWay() ? std::wstring(L"Researching now.") : std::wstring(L"Queued at the Lab.");
     research.at = entry.finishes;
     if (lab.has_value())
     {
@@ -357,7 +358,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   {
     RailItem build;
     build.section = RailSection::ComingUp;
-    build.title = ModuleLevelName(entry.kind, entry.level) + L" finished";
+    build.title = ModuleLevelName(entry.kind, entry.level) + L" ends";
     build.at = entry.finishes;
     build.jump = {RailJump::Kind::Site, entry.site};
     jobs.push_back(std::move(build));
@@ -370,15 +371,15 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   std::ranges::stable_sort(jobs, {}, [](const RailItem& _item) { return _item.at.value_or(NEVER); });
   if (!jobs.empty())
   {
-    // One card stands for the queue: how many jobs, and the one that ends first.
+    // One card stands for the queue: how many jobs, and when the next ends (D313), never a finished verb for what is
+    // still to come. Its panel lists them.
     RailCard queue;
     queue.heading = RailHeading::InFlight;
     queue.tag = L"Construction";
     queue.title = std::format(L"Construction · {} {}", jobs.size(), jobs.size() == 1 ? L"job" : L"jobs");
-    queue.detail = jobs.front().title + L".";
     if (jobs.front().at.has_value())
     {
-      queue.when = L"Next " + ClockText(*jobs.front().at, now, _base.startSinceMonday);
+      queue.when = L"next ends " + ClockText(*jobs.front().at, now, _base.startSinceMonday);
     }
     queue.jump = {RailJump::Kind::Queue, 0};
     cards.push_back(std::move(queue));
