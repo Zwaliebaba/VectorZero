@@ -68,7 +68,7 @@ constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
   {
     return {};
   }
-  return std::format(L"{}, done {}", _offer.startsNow ? L"Starts now" : L"After the queue",
+  return std::format(L"{}, ends {}", _offer.startsNow ? L"Starts now" : L"After the queue",
                      ClockText(*_offer.finishes, _now, _startSinceMonday));
 }
 
@@ -358,7 +358,7 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     const Rect row = {_area.left, y, _area.right, y + target};
     const std::wstring when = entry.UnderWay()
                                 ? std::format(L"Done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday))
-                                : std::format(L"Waits · done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
+                                : std::format(L"queued · ends {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
     _ui.LabelLine({row.left, row.top, row.right - buttonWidth - spacing, row.top + row.Height() * 0.5f}, ShipLabel(entry.kind), smallBold,
                   theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, row.right - buttonWidth - spacing, row.bottom}, when,
@@ -380,7 +380,7 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     const ShipOffer& offer = _ships[index];
     const Color ink = offer.Allowed() ? theme.text : theme.mutedText;
     const std::wstring cost =
-      std::format(L"{} materials{} · {} · done {}", UnitsText(offer.cost.materialsTenths),
+      std::format(L"{} materials{} · {} · ends {}", UnitsText(offer.cost.materialsTenths),
                   offer.cost.propellantTenths > 0 ? L", " + UnitsText(offer.cost.propellantTenths) + L" propellant" : std::wstring(),
                   DurationText(offer.duration), ClockText(offer.finishes, _base.now, _base.startSinceMonday));
     const float textRight = _area.right - (offer.Allowed() ? buttonWidth + spacing : 0.0f);
@@ -446,8 +446,8 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
     const bool cancellable = !CommonLogic::ResearchCancelRefusalFor(state, entry.item).has_value();
     const float textRight = row.right - (cancellable ? buttonWidth + spacing : 0.0f);
     const std::wstring when = entry.UnderWay()
-                                ? std::format(L"Researching · done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday))
-                                : std::format(L"Waits · done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
+                                ? std::format(L"Researching · ends {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday))
+                                : std::format(L"queued · ends {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
     _ui.LabelLine({row.left, row.top, textRight, row.top + row.Height() * 0.5f}, ResearchLabel(entry.item), smallBold, theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, textRight, row.bottom}, when, smallRegular, theme.mutedText);
     if (cancellable && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-research", place),
@@ -511,7 +511,7 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   { return _branch.researched == _branch.items ? std::wstring(L"Every item researched.") : std::wstring(L"The rest is in the queue."); };
   const auto costText = [&](const ResearchOffer& _offer)
   {
-    return std::format(L"{} materials{} · {} · done {}", UnitsText(_offer.cost.materialsTenths),
+    return std::format(L"{} materials{} · {} · ends {}", UnitsText(_offer.cost.materialsTenths),
                        _offer.cost.propellantTenths > 0 ? L", " + UnitsText(_offer.cost.propellantTenths) + L" propellant" : std::wstring(),
                        DurationText(_offer.duration), ClockText(_offer.finishes, _base.now, _base.startSinceMonday));
   };

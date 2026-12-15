@@ -228,6 +228,11 @@ public:
   {
     return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text.starts_with(_text); });
   }
+  [[nodiscard]] std::size_t Count(std::wstring_view _text) const
+  {
+    return static_cast<std::size_t>(
+      std::ranges::count_if(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; }));
+  }
 
   [[nodiscard]] const GameApp::BaseScreen& Screen() const noexcept
   {
@@ -2420,12 +2425,14 @@ public:
     Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
     const std::vector<GameApp::RailCard> cards = GameApp::RailCards(fixture.Snapshot());
     Assert::IsFalse(std::ranges::any_of(cards, [](const GameApp::RailCard& _card)
-                                        { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 finished"; }));
+                                        { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 ends"; }));
     const auto queue = std::ranges::find(cards, std::wstring(L"Construction · 1 job"), &GameApp::RailCard::title);
     Assert::IsTrue(queue != cards.end());
     Assert::IsTrue(queue->heading == RailHeading::InFlight && queue->jump.kind == GameApp::RailJump::Kind::Queue);
-    Assert::AreEqual(std::wstring(L"Lab 1 finished."), queue->detail);
-    Assert::AreEqual(std::wstring(L"Lab 1 finished"), cards.back().title);
+    // D313: what is still to come ends; nothing is "finished" before it is.
+    Assert::AreEqual(std::wstring(L"next ends 07:08"), queue->when);
+    Assert::IsTrue(queue->detail.empty());
+    Assert::AreEqual(std::wstring(L"Lab 1 ends"), cards.back().title);
     Assert::AreEqual(std::wstring(L"07:08"), cards.back().when);
   }
 
@@ -2449,9 +2456,9 @@ public:
     const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
     const auto queue = std::ranges::find(cards, std::wstring(L"Construction · 2 jobs"), &GameApp::RailCard::title);
     Assert::IsTrue(queue != cards.end());
-    Assert::AreEqual(std::wstring(L"Settler ship researched."), queue->detail);
+    Assert::IsTrue(queue->when.starts_with(L"next ends "));
     Assert::IsTrue(cards.back().heading == RailHeading::NextNews);
-    Assert::AreEqual(std::wstring(L"Settler ship researched"), cards.back().title);
+    Assert::AreEqual(std::wstring(L"Settler ship research ends"), cards.back().title);
   }
 
   // A card that says the same as one before it is dropped (ADR-047).
@@ -3745,6 +3752,107 @@ public:
     static_cast<void>(harness.Frame());
     Assert::AreEqual(std::size_t{1}, Drawn(harness, NeuronClient::StationPart::BuildFrame), L"The Shipyard rises in its frame");
     Assert::IsTrue(Drawn(harness, NeuronClient::StationPart::ShipyardBay) > 0);
+  }
+
+  /// The base's Outpost tab, as the game shows it, with two builds queued on free sites: the first under way, the second
+  /// waiting its turn, which fills Command 1's two slots.
+  static void QueueTwo(BaseHarness& _harness)
+  {
+    _harness.EditScreen().OfferSystem(true);
+    for (const ModuleKind kind : {ModuleKind::Lab, ModuleKind::Shipyard})
+    {
+      Assert::IsTrue(_harness.Fixture().Enqueue(FreeSite(_harness.Fixture().Snapshot()), kind));
+    }
+    Assert::AreEqual(std::size_t{2}, _harness.Fixture().Snapshot().queue.size());
+    static_cast<void>(_harness.Frame());
+  }
+
+  /// The colour the last frame drew the text _text in, if it drew it.
+  static std::optional<NeuronClient::Color> ColorOf(const BaseHarness& _harness, std::wstring_view _text)
+  {
+    for (const NeuronClient::TextItem& item : _harness.Draw().Texts())
+    {
+      if (item.text == _text)
+      {
+        return item.color;
+      }
+    }
+    return std::nullopt;
+  }
+
+  TEST_METHOD(AFullConstructionSectionSaysSoInPlaceOfItsAction)
+  {
+    // D313: the queue's Construction section counts its own slots, and while they are full it says so where its action
+    // stood. With a slot free, the action stands.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness open(viewport);
+      open.EditScreen().OfferSystem(true);
+      static_cast<void>(open.Frame());
+      Assert::IsTrue(open.Shows(L"Queue construction") && !open.Shows(L"Construction full"), L"With a slot free, the action");
+      Assert::IsTrue(open.Screen().Layout().queueConstruction.has_value(), L"The action's place");
+
+      BaseHarness full(viewport);
+      QueueTwo(full);
+      Assert::IsTrue(full.Shows(L"Construction full"), L"Full, it says so");
+      Assert::IsFalse(full.Shows(L"Queue construction"), L"and offers no action");
+      Assert::IsFalse(full.Screen().Layout().queueConstruction.has_value());
+      Assert::IsTrue(full.ShowsStarting(L"CONSTRUCTION") || full.ShowsStarting(L"BUILDS"), L"The section's name");
+      Assert::IsTrue(full.ShowsStarting(L"2 / 2"), L"Its count, with the phone's count of the rest after it");
+    }
+  }
+
+  TEST_METHOD(AJobWaitingItsTurnIsQueuedAndEndsAndItsMarkHasNoPlace)
+  {
+    // D313: one word for a job waiting its turn, "queued", on its queue row and under its callout's name; a time to come
+    // "ends", never "done"; and no queue-place badge on the mark.
+    BaseHarness harness(BASE_DESKTOP);
+    QueueTwo(harness);
+    const BaseSnapshot base = harness.Fixture().Snapshot();
+    const GameApp::BaseQueueEntry& waiting = base.queue[1];
+    Assert::IsFalse(waiting.UnderWay());
+    Assert::IsTrue(harness.Count(L"queued") >= 2, L"The row and the callout both say queued");
+    Assert::IsTrue(harness.ShowsStarting(L"ends " + GameApp::ClockText(waiting.finishes, base.now, base.startSinceMonday)) ||
+                   harness.ShowsStarting(L"queued · ends "));
+    Assert::IsFalse(harness.ShowsStarting(L"done "), L"A time to come is never done");
+    Assert::IsFalse(harness.Shows(L"Waiting"));
+    Assert::IsFalse(harness.Shows(GameApp::QueuePlaceText(2)), L"No 2nd on the mark");
+  }
+
+  TEST_METHOD(ARunningTimerIsInTheTextsColorNotAmber)
+  {
+    // D313: a timer is in the text's colour or the accent; amber stays for what needs the player.
+    BaseHarness harness(BASE_DESKTOP);
+    QueueTwo(harness);
+    const BaseSnapshot base = harness.Fixture().Snapshot();
+    const std::optional<NeuronClient::Color> timer = ColorOf(harness, GameApp::DurationText(base.queue[0].finishes - base.now));
+    Assert::IsTrue(timer.has_value(), L"The job under way shows its time left");
+    Assert::IsTrue(*timer == NeuronClient::DEFAULT_THEME.text || *timer == NeuronClient::DEFAULT_THEME.accent);
+    Assert::IsFalse(*timer == NeuronClient::DEFAULT_THEME.needs);
+  }
+
+  TEST_METHOD(TheShieldsHairlineEndsOnItsCoilAndATurnLeavesItThere)
+  {
+    // D313: a built Shield's callout ends on the rim of its coil nearest the keel, not at the keel; the coil is a ring
+    // round the spire, so turning the station leaves the end where it was.
+    BaseHarness bare(BASE_DESKTOP);
+    bare.EditScreen().OfferSystem(true);
+    static_cast<void>(bare.Frame());
+    const NeuronClient::Point keel = bare.Screen().Layout().wallsTarget;
+
+    BaseHarness shielded(BASE_DESKTOP);
+    shielded.EditScreen().OfferSystem(true);
+    shielded.AmendBase([](BaseSnapshot& _base) { _base.walls = 2; });
+    static_cast<void>(shielded.Frame());
+    const NeuronClient::Point coil = shielded.Screen().Layout().wallsTarget;
+    Assert::IsTrue(std::hypot(coil.x - keel.x, coil.y - keel.y) > 5.0f, L"The line ends on the coil, not at the keel");
+    const NeuronClient::Rect station = shielded.Screen().Layout().station.value_or(NeuronClient::Rect{});
+    Assert::IsTrue(coil.y > station.top && coil.y < station.bottom, L"On the station's height, where a coil stands");
+    Assert::IsTrue(std::abs(coil.x - station.Center().x) > 1.0f, L"On the coil's rim, off the axis");
+    static_cast<void>(Drag(shielded, 300.0f));
+    Assert::IsTrue(std::abs(shielded.Screen().StationTurnRadians()) > 0.1);
+    Assert::AreEqual(coil.x, shielded.Screen().Layout().wallsTarget.x, 0.01f);
+    Assert::AreEqual(coil.y, shielded.Screen().Layout().wallsTarget.y, 0.01f);
   }
 
   TEST_METHOD(WithNoStationNothingOfTheBaseIsDrawn)

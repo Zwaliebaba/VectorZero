@@ -822,9 +822,10 @@ public:
   {
     SystemBench bench(SYSTEM_TABLET);
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"HOLLIN / HOME GROUP"));
+    // D313: one line of where and what it is above the name, and no separate line of its kind.
+    Assert::IsTrue(bench.Shows(L"HOLLIN · HOME GROUP · HOME OUTPOST"));
     Assert::IsTrue(bench.Shows(L"CRADLE"));
-    Assert::IsTrue(bench.Shows(L"Home outpost"));
+    Assert::IsFalse(bench.Shows(L"Home outpost"));
     Assert::IsTrue(bench.Shows(L"LIVE"), L"The seat is at Cradle, so its pool is live");
     Assert::IsTrue(bench.Shows(L"Command level") && bench.Shows(L"Build sites") && bench.Shows(L"Staff assigned"));
     Assert::IsTrue(bench.Shows(L"Light to Veil"), L"The nearest other place of the group, from the client's system");
@@ -890,7 +891,7 @@ public:
     {
       SystemBench bench(viewport);
       static_cast<void>(bench.Frame());
-      Assert::IsTrue(bench.Shows(L"BUILD QUEUE") && bench.Shows(L"0 / 2 SLOTS"));
+      Assert::IsTrue(bench.Shows(L"CONSTRUCTION") && bench.Shows(L"0 / 2 SLOTS"));
       static_cast<void>(bench.Tap(L"Queue construction"));
       const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
       Assert::IsTrue(home != nullptr && home->SheetSite() == 3u, L"Sites 0 to 2 are built; 3 is the first free");
@@ -923,7 +924,7 @@ public:
     research.queue = {underWay};
     bench.Hear(research, bench.now);
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"Settler ship") && bench.Shows(L"Lab 1 of 2 · in progress"));
+    Assert::IsTrue(bench.Shows(L"Settler ship") && bench.Shows(L"Research in progress"));
 
     // The new run: a view that has heard only its outpost, at its start, and two days on, past the old
     // item's end.
@@ -933,7 +934,7 @@ public:
     bench.now = start + CommonLogic::SimDuration::Days(2);
     bench.screen.ForgetRun();
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"BUILD QUEUE") && bench.Shows(L"0 / 2 SLOTS"));
+    Assert::IsTrue(bench.Shows(L"CONSTRUCTION") && bench.Shows(L"0 / 2 SLOTS"));
     Assert::IsFalse(bench.Shows(L"Settler ship"), L"The old run's Lab is forgotten");
     Assert::IsFalse(bench.ShowsStarting(L"-"), L"No time left reads below zero");
   }

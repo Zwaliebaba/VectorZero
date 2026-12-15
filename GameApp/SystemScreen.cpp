@@ -56,6 +56,7 @@ constexpr std::wstring_view RECENTER_WORD = L"Recenter";
 /// A focus ring on the map has a keyline of the ground this wide outside it (M52); the ring itself
 /// stands this far outside what it rings and is as wide, as Ui draws it.
 constexpr double FOCUS_KEYLINE_MILLIMETERS = 0.3;
+constexpr float FOOTER_KEY_SHARE = 0.85f; // the footer's key hints, as a share of its hint's size (D313)
 constexpr float FOCUS_RING_OUTSET_PIXELS = 4.0f;
 constexpr double READOUT_BAR_MILLIMETERS = 1.6; // the bar's row, between its two lines (M48)
 /// What is drawn over the map's world is backed by the world labels' ground (M48).
@@ -280,8 +281,8 @@ BaseSnapshot SystemScreen::RailOver(const Pane* _owner, const SeatFeed& _feed, S
     {
       RailItem build;
       build.section = RailSection::ComingUp;
-      build.title = ModuleLevelName(entry.kind, entry.level) + L" finished";
-      build.detail = entry.UnderWay() ? std::wstring(L"Building now.") : std::wstring(L"Waiting in the queue.");
+      build.title = ModuleLevelName(entry.kind, entry.level) + L" ends";
+      build.detail = entry.UnderWay() ? std::wstring(L"Building now.") : std::wstring(L"Queued.");
       build.at = entry.finishes;
       build.jump = {RailJump::Kind::Site, entry.site, {}};
       ofThere(std::move(build));
@@ -1578,17 +1579,21 @@ std::optional<SystemTab> SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const R
   }
   std::optional<SystemTab> chosen;
   float x = _area.Center().x;
+  // The tabs' keys are secondary to the hint (D313): in the muted colour and smaller than it.
+  TextStyle keyStyle = small;
+  keyStyle.emPixels *= FOOTER_KEY_SHARE;
+  const float keyHeight = height * FOOTER_KEY_SHARE;
   for (const auto& [key, word] : std::array{std::pair{L"1", L"Outpost"}, std::pair{L"2", L"System map"}})
   {
-    const float keyWidth = height * 1.1f;
-    const Rect box = {x, middle - height * 0.6f, x + keyWidth, middle + height * 0.6f};
-    draw.StrokeRect(box, theme.mutedText.WithAlpha(0.6f), 1.0f);
-    TextStyle centered = small;
+    const float keyWidth = keyHeight * 1.1f;
+    const Rect box = {x, middle - keyHeight * 0.6f, x + keyWidth, middle + keyHeight * 0.6f};
+    draw.StrokeRect(box, theme.mutedText.WithAlpha(0.5f), 1.0f);
+    TextStyle centered = keyStyle;
     centered.align = NeuronClient::TextAlign::Center;
     _ui.LabelLine(box, key, centered, theme.mutedText);
     x = box.right + spacing * 0.5f;
-    const float wordWidth = _ui.Measure(word, small, _area.Width()).width + 2.0f;
-    _ui.LabelLine({x, middle - height * 0.5f, x + wordWidth, middle + height * 0.5f}, word, small, theme.mutedText);
+    const float wordWidth = _ui.Measure(word, keyStyle, _area.Width()).width + 2.0f;
+    _ui.LabelLine({x, middle - keyHeight * 0.5f, x + wordWidth, middle + keyHeight * 0.5f}, word, keyStyle, theme.mutedText);
     const SystemTab tab = key[0] == L'1' ? SystemTab::Outpost : SystemTab::SystemMap;
     if (_ui.Area(NeuronClient::MakeId("system-footer-tab", static_cast<std::size_t>(tab)),
                  {box.left, _area.top, x + wordWidth, _area.bottom}))

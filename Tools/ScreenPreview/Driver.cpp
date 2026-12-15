@@ -861,16 +861,17 @@ struct RunArrivalScene
 
 void Usage()
 {
-  std::fprintf(stderr,
-               "usage: Driver "
-               "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
-               "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-               "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
-               "base-building|base-planned|base-lost|base-siege|base-recovering|arrival> "
-               "<phone|tablet|desktop> [action...]\n"
-               "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
-               "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
-               "dump:path.json\n");
+  std::fprintf(
+    stderr,
+    "usage: Driver "
+    "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
+    "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|system-run-frame|base-run-offers|base-run-traded|"
+    "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
+    "base-building|base-planned|base-lost|base-siege|base-recovering|arrival> "
+    "<phone|tablet|desktop> [action...]\n"
+    "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
+    "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
+    "dump:path.json\n");
 }
 
 } // namespace
@@ -1031,6 +1032,55 @@ int Run(int _argc, char** _argv)
       return 1;
     }
     now = now + CommonLogic::SimDuration::Hours(3);
+    run.CatchUp(now);
+  }
+  else if (scenario == "system-run-frame")
+  {
+    // The owner's review of the base screen (D313): the first week with Lab 1 built on site 3, the settler ship and the
+    // guard ship researched from its sheet, then Mine 2 under way and Command 2 queued behind it, which fills Command 1's
+    // two slots.
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = Minutes(1);
+    run.CatchUp(now);
+    const CommonLogic::OutpostReport& report = run.View().Outposts().front().report;
+    CommonLogic::OrderRequest build;
+    build.kind = CommonLogic::OrderKind::Build;
+    build.recipient = report.region;
+    build.outpost = report.outpost;
+    build.module = CommonLogic::ModuleKind::Lab;
+    build.outpostSite = 3;
+    if (!run.Submit(build).has_value())
+    {
+      return 1;
+    }
+    now = now + CommonLogic::BuildDuration(CommonLogic::ModuleKind::Lab, 1) + CommonLogic::SimDuration::Minutes(1);
+    run.CatchUp(now);
+    for (const CommonLogic::ResearchItem item : {CommonLogic::ResearchItem::SettlerShip, CommonLogic::ResearchItem::GuardShip})
+    {
+      CommonLogic::OrderRequest research;
+      research.kind = CommonLogic::OrderKind::StartResearch;
+      research.recipient = report.region;
+      research.research = item;
+      if (!run.Submit(research).has_value())
+      {
+        return 1;
+      }
+    }
+    for (const CommonLogic::ModuleKind module : {CommonLogic::ModuleKind::Mine, CommonLogic::ModuleKind::Command})
+    {
+      const CommonLogic::OutpostReport& standing = run.View().Outposts().front().report;
+      CommonLogic::OrderRequest upgrade = build;
+      upgrade.module = module;
+      upgrade.outpostSite = standing.state.sites[static_cast<std::size_t>(module)];
+      if (!run.Submit(upgrade).has_value())
+      {
+        return 1;
+      }
+    }
+    now = now + CommonLogic::SimDuration::Minutes(2);
     run.CatchUp(now);
   }
   else if (scenario == "base-run-requests")
