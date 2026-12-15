@@ -175,3 +175,15 @@ Before, it was blue or rust by the body's index, whatever its air. The outpost's
   - *Closed by D205, 9 December 2026.* On a phone the base view's queue lists one row, the job that ends first, as ADR-030 and ADR-031 decided; its heading now says how many it leaves out ("BUILD QUEUE · 2 OF 2 SLOTS · 1 MORE", `QueueHeadingText`), and so does the system screen's queue panel ("2 / 2 SLOTS · 1 MORE"), whose phone row is one of the builds and the research. Where the heading is too narrow for all of it, as on a phone, the name gives way and the count of the rest never does: the base view's band reads "QUEUE · 2 OF 2 SLOTS · 1 MORE", then "2 OF 2 SLOTS · 1 MORE" (`HeadingLength`); the panel's half-width heading "QUEUE" beside "2 / 2 · 1 MORE".
   - On the phone's outpost inside the system screen, the ring of a job under way on a site can touch the diamond of the site beside it.
   - Inside the system screen, the outpost's stats can overlap the planet's limb on desktop and tablet. That was so before D201.
+
+## Amended, 15 December 2026: the body under its station
+
+A base is now drawn as its station in orbit round its body (D296, D303, `3DPlan.md` section 3, C-16). The planet shader stays the body's, and `PlanetPS.hlsl`, the packing and `ShapeInstance` are unchanged; what changes is where `BaseScreen` asks it to draw.
+
+- **The body is a limb.** It is drawn across the foot of the body's area, its disc 1.4 times the area's longer side and its top 17% of the area's height up from the foot, so most of it lies below the screen. Its centre stands under the station's axis. `BaseLayout::body` is still the square of the disc, now mostly off the screen, so `TheBodyLeavesTheStatsClear` and `FoldingThePanelGivesTheWorldItsRoom` read it as before.
+- **The light is the same.** The limb is lit from the star as the map lights it, as the amendment by ADR-043 says, and the developer's base view over the fixture keeps the fixed key. The station's mesh pass is lit by the same direction, turned into the station's world (`StationCamera::WorldToward`).
+- **Nothing lower than the body's area.** In portrait the limb's disc would reach under the queue and the rail, whose panels are translucent. The screen paints the background and its stars again below the body's area after the limb, so the panels stand on space as before.
+- **Hollin** is drawn as before, in the developer's base view only, from the same rule of the old body's size and place.
+- **Where the mesh pipeline cannot be made**, the client hands the screen no table (`BaseScreen::SetStation`), and the body is drawn large and centred with its marks, exactly as before this amendment.
+
+**Previews.** `Tools/ScreenPreview/Render.py` draws a surface only where it falls on the picture: the limb's square is several times the screen. The pixels it draws are the same as before.

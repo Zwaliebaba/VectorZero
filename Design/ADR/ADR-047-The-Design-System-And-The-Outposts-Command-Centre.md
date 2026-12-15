@@ -156,6 +156,7 @@ The review's own pictures showed the tablet's body running under the stats colum
 - **Test:** `TheBodyLeavesTheStatsClear`, on the tablet and the desktop. On Linux, under the same stand-in, it fails with the old layout and passes with the new.
 - **The picture:** `Mockups/UIReview/outpost-tablet-stats-clear.png`.
 
+
 ## What it forecloses
 
 - **The theme is a value, not a skin.** There is still one theme. A second one, such as high contrast, needs the `Theme` passed where `DEFAULT_THEME` is assumed today.
@@ -176,3 +177,27 @@ The review's own pictures showed the tablet's body running under the stats colum
 
 - **ADR-041:** the Outpost tab's sites are no longer all diamonds; the shapes are as above. The night side is no longer 3.5%.
 - **ADR-030:** the rail's sections render as Operations groups, and the queue's jobs leave the rail for one Active card.
+
+## Amended, 15 December 2026: the command centre round a station
+
+A base is now drawn as its station in orbit (D296), each module at its family's place on the spire whichever site it stands on, and a collar for each free site (D303, `3DPlan.md` section 3, C-16). The station is drawn by ADR-072's mesh pipeline from the baked table. The diagram this record built is kept, as callouts round it.
+
+**The marks.** Every site keeps its mark, by D209's shapes in the Outpost tab and D201's circles in the developer's base view, drawn by the same code as before (`BaseScreen::DrawSiteMark`, `DrawWallsMark`), at a half-size of 5 mm, never under half a target. They stand in columns beside the station, one side and the other in turn from the top, and each is joined by a hairline to what it names:
+- a module's or a collar's section, where its body meets the side of the callout;
+- a Mine's or an Ice works' work on the limb below (D296), drawn for now as a small lit block;
+- the Shield's, the keel, where its lattice will stand (C-17).
+
+`BaseLayout::siteMarks` and `siteLabels` are still by site; `walls` is the Shield's mark; `siteTargets` adds, by site, where each hairline ends, and `station` the box the station stands in. A hairline's end lies on the station's axis, out by its section's body, so turning the station does not move it.
+
+**The labels** stand beside their marks on the side away from the station, in landscape, as D179's labels stood beside their diamonds. On one column there are none, as before (MvpPlan 3.9). Where a side's marks do not fit one above the other, it takes another column outward, up to three, and its labels give way; where nothing fits, the marks of a column crowd closer than their size and each is still tapped at its middle.
+
+**The station stands clear of the stats.** In landscape the station and its callouts stand to the right of the panels at the left, where that leaves the station 14 mm; otherwise they use the whole area, under the panels. The rule of "The body clears the stats" still places the body's area.
+
+**What it replaces of "Rendering".**
+- *The lights of standing modules* on the surface are not drawn with the station: every built module is lit by its lamps instead (C-17 and C-19 bring what is dark).
+- *The docked ships' orbit* is gone. The ships wait beside the Dock's callout, or Command's while there is no Dock, as darts in a row toward the station; a tap opens the send sheet as before. The Ships panel is unchanged. Their hulls at the Dock are C-18.
+- `SiteLightOffsets`, `NightShareAt` and `DockedShipAngle` stay, for the body drawn where there is no station.
+
+**A drag turns the station** about its axis; let go, it holds for 3 s and eases back over 0.6 s (`StationTurn`). Only a drag that starts on the station's region and on no panel turns it; a pinch, the wheel and a tap are as before. While it holds, eases or settles, `BaseScreenResult::redrawAfterMilliseconds` asks for the next frame, and the system screen passes it on; at rest it asks for none.
+
+**Tests.** `BaseStationTests` holds the plan, the camera and the turn; `BaseStationScreenTests` the callouts, the drag and the fallback. The suites that drive the screen whole draw it as a station from a table of the parts' boxes (`Tests/GameAppTests/StationTable.h`), and their meaning is unchanged.
