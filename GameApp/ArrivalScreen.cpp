@@ -224,11 +224,12 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     NeuronClient::MeshScene scene;
     scene.clip = camera.Clip();
     scene.starToward = {sun[0], sun[1], sun[2], 0.0f};
-    scene.starColor = STATION_STAR_COLOR;
+    scene.starColor = LinearFromDisplay(STATION_STAR_COLOR);
     const StationFill fill = StationIceFill(scene.starToward);
     scene.fillToward = fill.toward;
     scene.fillColor = fill.color;
-    scene.ambient = {STATION_AMBIENT[0] * climbed, STATION_AMBIENT[1] * climbed, STATION_AMBIENT[2] * climbed, 0.0f};
+    const std::array<float, 4> ambient = LinearFromDisplay(STATION_AMBIENT);
+    scene.ambient = {ambient[0] * climbed, ambient[1] * climbed, ambient[2] * climbed, 0.0f};
     scene.materials = StationMaterials(theme);
     std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_table, plan, turn);
     const float span = std::max(lockHeight, plan.heightMeters - lockHeight);

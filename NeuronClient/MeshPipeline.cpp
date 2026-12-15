@@ -99,9 +99,10 @@ bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, boo
   m_multisample = false;
   if (_multisample)
   {
-    // Four samples of the back buffer's format is asked of every device at the game's feature level; ask all the same.
+    // Four samples of the sRGB view's format, which the pass lights through (C-25), is asked of every device at the
+    // game's feature level; ask all the same.
     D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS levels = {};
-    levels.Format = SwapChain::BACK_BUFFER_FORMAT;
+    levels.Format = SwapChain::LINEAR_TARGET_FORMAT;
     levels.SampleCount = SAMPLE_COUNT;
     levels.Flags = D3D12_MULTISAMPLE_QUALITY_LEVELS_FLAG_NONE;
     m_multisample = SUCCEEDED(m_device->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &levels, sizeof(levels))) &&
@@ -172,7 +173,8 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   }
 
   const D3D12_CPU_DESCRIPTOR_HANDLE depth = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
-  D3D12_CPU_DESCRIPTOR_HANDLE target = _frame.renderTarget;
+  // The pass gives light, so it draws through the back buffer's sRGB view, which encodes it as it is written (C-25).
+  D3D12_CPU_DESCRIPTOR_HANDLE target = _frame.linearTarget;
   commandList->SetGraphicsRootSignature(m_rootSignature.Get());
   if (m_multisample)
   {
@@ -219,7 +221,7 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
     }
   }
 
-  commandList->OMSetRenderTargets(1, &_frame.renderTarget, FALSE, nullptr);
+  commandList->OMSetRenderTargets(1, &_frame.linearTarget, FALSE, nullptr);
   if (m_multisample)
   {
     const GpuScope resolveEvent(commandList, "Mesh Resolve");
@@ -229,6 +231,8 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
     commandList->SetPipelineState(m_resolvePipeline.Get());
     commandList->DrawInstanced(RESOLVE_VERTICES, 1, 0, 0);
   }
+  // The interface after the pass draws display values through the buffer's own view.
+  commandList->OMSetRenderTargets(1, &_frame.renderTarget, FALSE, nullptr);
 
   if (timed)
   {
@@ -387,7 +391,7 @@ bool MeshPipeline::CreatePipelines() noexcept
     .InputLayout = {layout.data(), static_cast<UINT>(layout.size())},
     .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
     .NumRenderTargets = 1,
-    .RTVFormats = {SwapChain::BACK_BUFFER_FORMAT},
+    .RTVFormats = {SwapChain::LINEAR_TARGET_FORMAT},
     .DSVFormat = DEPTH_FORMAT,
     .SampleDesc = {m_multisample ? SAMPLE_COUNT : 1, 0},
   };
@@ -422,7 +426,7 @@ bool MeshPipeline::CreatePipelines() noexcept
     .DepthStencilState = noDepth,
     .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
     .NumRenderTargets = 1,
-    .RTVFormats = {SwapChain::BACK_BUFFER_FORMAT},
+    .RTVFormats = {SwapChain::LINEAR_TARGET_FORMAT},
     .SampleDesc = {1, 0},
   };
   return SUCCEEDED(m_device->CreateGraphicsPipelineState(&resolve, IID_PPV_ARGS(&m_resolvePipeline)));
@@ -549,9 +553,9 @@ bool MeshPipeline::EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heig
   if (m_multisample)
   {
     const D3D12_RESOURCE_DESC colorDesc =
-      TargetDesc(_widthPixels, _heightPixels, SwapChain::BACK_BUFFER_FORMAT, samples, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET);
+      TargetDesc(_widthPixels, _heightPixels, SwapChain::LINEAR_TARGET_FORMAT, samples, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET);
     D3D12_CLEAR_VALUE colorClear = {};
-    colorClear.Format = SwapChain::BACK_BUFFER_FORMAT;
+    colorClear.Format = SwapChain::LINEAR_TARGET_FORMAT;
     std::memcpy(colorClear.Color, CLEAR_COLOR.data(), sizeof(colorClear.Color));
     m_colorState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
     if (FAILED(
@@ -562,7 +566,7 @@ bool MeshPipeline::EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heig
     }
     m_device->CreateRenderTargetView(m_color.Get(), nullptr, m_colorTargetHeap->GetCPUDescriptorHandleForHeapStart());
     D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
-    view.Format = SwapChain::BACK_BUFFER_FORMAT;
+    view.Format = SwapChain::LINEAR_TARGET_FORMAT;
     view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
     view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
     m_device->CreateShaderResourceView(m_color.Get(), &view, m_colorHeap->GetCPUDescriptorHandleForHeapStart());

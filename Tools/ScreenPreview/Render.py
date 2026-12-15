@@ -44,6 +44,30 @@ def Color(_rgba, _premultiplied=True):
   return tuple(int(max(0.0, min(1.0, channel)) * 255) for channel in (red, green, blue, alpha))
 
 
+def Decode(_display):
+  # The sRGB transfer, as NeuronClient::LinearFromDisplay and the shaders' (C-25): light from a display value.
+  display = np.clip(np.asarray(_display, dtype=float), 0, 1)
+  return np.where(display <= 0.04045, display / 12.92, ((display + 0.055) / 1.055) ** 2.4)
+
+
+def Encode(_linear):
+  # What the back buffer's sRGB view writes for light (C-25): a display value from light.
+  linear = np.clip(np.asarray(_linear, dtype=float), 0, 1)
+  return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+
+
+def CompositeLinear(_image, _left, _top, _rgb, _alpha):
+  # A 3D pass's straight colour _rgb, in light, over _image at (_left, _top) by its coverage _alpha, blended in light as
+  # the sRGB view blends, and written back encoded (C-25).
+  height, width = _alpha.shape
+  region = np.asarray(_image.crop((_left, _top, _left + width, _top + height))).astype(float) / 255.0
+  under = Decode(region[..., :3])
+  a = _alpha[..., None]
+  region[..., :3] = Encode(_rgb * a + under * (1 - a))
+  region[..., 3] = _alpha + region[..., 3] * (1 - _alpha)
+  _image.paste(Image.fromarray(np.clip(region * 255 + 0.5, 0, 255).astype(np.uint8), 'RGBA'), (_left, _top))
+
+
 def Wrap(_text, _font, _maxWidth):
   """Greedy word wrap at spaces, the same as Driver.cpp's Measure."""
   lines = []
@@ -194,10 +218,11 @@ def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _di
   focal = 1.0 / max(np.linalg.norm(across), 1e-9)
   fromNadir = np.arccos(np.clip(-ray[..., 1], -1, 1))
   coverage = np.clip(0.5 + (math.asin(1.0 / _distance) - fromNadir) * focal, 0, 1)
-  pixels = np.zeros((_height, _width, 4), dtype=np.uint8)
+  rgb = np.zeros((_height, _width, 3))
+  alpha = np.zeros((_height, _width))
   hit = coverage > 0
   if not hit.any():
-    return Image.fromarray(pixels)
+    return rgb, alpha
   r = ray[hit]
   b = _distance * r[:, 1]
   t = -b - np.sqrt(np.maximum(b * b - _distance * _distance + 1.0, 0))
@@ -208,11 +233,11 @@ def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _di
   light = light / np.linalg.norm(light)
   mu = np.clip(-np.sum(r * normal, axis=-1), 0, 1)
   surface, _, _ = SurfacePattern(normal, mu, _packed)
-  lit = surface * np.clip(normal @ light, 0, 1)[:, None]
-  base = np.array(Color(_rgba)[:3]) / 255
-  pixels[hit, :3] = np.clip(np.clip(lit, 0, 1) * base * 255, 0, 255).astype(np.uint8)
-  pixels[hit, 3] = np.clip(coverage[hit] * _rgba[3] * 255, 0, 255).astype(np.uint8)
-  return Image.fromarray(pixels)
+  # Lambert's law in light: the ground's colour decoded, times the cosine (C-25).
+  lit = Decode(surface) * np.clip(normal @ light, 0, 1)[:, None]
+  rgb[hit] = np.clip(lit, 0, 1) * Decode(np.array(Color(_rgba)[:3]) / 255)
+  alpha[hit] = coverage[hit] * _rgba[3]
+  return rgb, alpha
 
 
 @functools.lru_cache(maxsize=64)
@@ -236,14 +261,13 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
   surface, air, rimStrength = SurfacePattern(n, z, _packed)
   facing = np.sum(view * light, axis=-1)
   daylight = Smooth(-0.18, 0.45, facing)
-  night = np.array([0.62, 0.70, 0.85]) * (0.10 * (1 - daylight))[..., None]  # NIGHT_FILL, as PlanetPS.hlsl (ADR-047)
+  night = np.array([0.62, 0.70, 0.85]) * (0.10 * (1 - daylight))[..., None]  # NIGHT_FILL (ADR-047)
   lit = surface * (0.035 + daylight[..., None] * 1.02 + night)
   rim = (1 - z) ** 2.6 * (0.15 + 0.85 * Smooth(-0.3, 0.6, facing))
-  base = np.array(Color(_rgba)[:3]) / 255
-  rgb = np.clip(lit + np.array(air) * rim[..., None] * rimStrength, 0, 1) * base
+  # The far disc's display value as it was approved, decoded whole to light, as PlanetPS.hlsl (C-25).
+  rgb = Decode(lit + np.array(air) * rim[..., None] * rimStrength) * Decode(np.array(Color(_rgba)[:3]) / 255)
   coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1) * _rgba[3]
-  pixels = np.dstack([np.clip(rgb * 255, 0, 255), coverage * 255]).astype(np.uint8)
-  return Image.fromarray(pixels)
+  return rgb, coverage
 
 
 def Hash3(_point):
@@ -502,22 +526,8 @@ def DrawShape(_draw, _item, _layer):
       _draw.ellipse([x - radius, y - radius, x + radius, y + radius], fill=color)
   elif kind == 18:  # a polyline's chord, flat ends
     _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
-  elif kind == 15:  # a star's photosphere, drawn by the stars pipeline
-    star = PhotosphereImage(round(x1 - x0, 3), round(thickness, 4), tuple(_item['c']))
-    _layer.alpha_composite(star, (int(math.floor(x0)), int(math.floor(y0))))
-  elif kind in (13, 14):  # a procedural surface, drawn by the planets pipeline
-    basis = tuple(round(v, 6) for v in _item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1)))
-    # Only what falls on the layer: the disc's square from its corner, cut to the layer.
-    corner = (int(math.floor(x0)), int(math.floor(y0)))
-    size = max(1, int(math.ceil(x1 - x0)))
-    left, top = max(0, -corner[0]), max(0, -corner[1])
-    right, bottom = min(size, _layer.width - corner[0]), min(size, _layer.height - corner[1])
-    if right <= left or bottom <= top:
-      return
-    window = None if (left, top, right, bottom) == (0, 0, size, size) else (left, top, right - left, bottom - top)
-    surface = SurfaceImage(round(x1 - x0, 3), int(kind), round(thickness, 6), round(padding, 6), int(round(radius)), tuple(_item['c']), basis,
-                           window)
-    _layer.alpha_composite(surface, (corner[0] + left, corner[1] + top))
+  elif kind in (13, 14, 15):  # the 3D passes' bodies and star: drawn in light by Draw (C-25)
+    raise ValueError('a 3D shape is drawn by Draw, in light')
   else:  # native Lambert shading and smooth ocean/rock/ice materials
     if radius <= 0:
       return
@@ -682,6 +692,9 @@ def DrawMeshes(_image, _pass):
   parts, positions, normals, materials, indices = StationTable()
   width, height = _image.size
   frame = np.asarray(_image).astype(float) / 255.0
+  # The pass lights in light and draws through the sRGB view (C-25): what is under it is decoded, and what it leaves
+  # is encoded.
+  frame[..., :3] = Decode(frame[..., :3])
   across = 2 if os.environ.get('SCREEN_PREVIEW_MSAA') == '4' else 1
   targetWidth, targetHeight = width * across, height * across
   pixels = frame.copy() if across == 1 else np.zeros((targetHeight, targetWidth, 4))
@@ -755,7 +768,7 @@ def DrawMeshes(_image, _pass):
           at = pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]
           at = at / weights[..., None]
           light = GlowLight(_pass, at[inside], n[inside], np.stack([px[inside], py[inside]], axis=-1) / across)
-          region[inside, :3] = np.clip(region[inside, :3] + light, 0, 1)
+          region[inside, :3] = np.clip(region[inside, :3] + Decode(light), 0, 1)
           continue
         n = n / np.maximum(np.linalg.norm(n, axis=-1), 1e-9)[..., None]
         m = int(min(material[t], 5))
@@ -775,6 +788,8 @@ def DrawMeshes(_image, _pass):
     mean = pixels.reshape(height, across, width, across, 4).mean(axis=(1, 3))
     frame[..., :3] = np.clip(mean[..., :3] + frame[..., :3] * (1 - mean[..., 3:4]), 0, 1)
     pixels = frame
+  pixels = pixels.copy()
+  pixels[..., :3] = Encode(pixels[..., :3])
   return Image.fromarray(np.clip(pixels * 255 + 0.5, 0, 255).astype(np.uint8), 'RGBA')
 
 
@@ -807,10 +822,13 @@ def Render(_in, _out):
   image.convert('RGB').save(_out)
 
 
-def Draw(dump, _withText=True, _until=None):
+def Draw(dump, _withText=True, _until=None, _no3d=None):
   # The dump's draw list as an RGBA image; for MapMetrics.py, without its text when _withText is false,
   # and only its first _until items when that is given.
   width, height = int(dump['w']), int(dump['h'])
+  # SCREEN_PREVIEW_NO_3D=1 leaves the 3D passes out, the bodies, the star and the station: the interface alone, to show
+  # it unchanged by how they are lit (C-25).
+  _no3d = os.environ.get('SCREEN_PREVIEW_NO_3D') == '1' if _no3d is None else _no3d
   image = Image.new('RGBA', (width, height), BACKGROUND)
   for item in dump['items'][:_until]:
     if 's' in item:
@@ -828,18 +846,40 @@ def Draw(dump, _withText=True, _until=None):
                             item.get('a', (0, 0)))
         image.paste(Image.fromarray(sky, 'RGBA'), (left, top))
         continue
-      if values[6] in (19, 20):  # a body seen from close above it, from its view basis (C-19)
-        near = NearSurfaceImage(right - left, bottom - top, left, top, (width, height), item['v'], item.get('a', (0, 0)), item['d'],
-                                int(round(values[4])), values[5], values[7], int(values[6]), item['c'])
-        image.alpha_composite(near, (left, top))
+      if _no3d and (values[6] in (13, 14, 15, 16, 19, 20)):
+        continue  # the 3D layer off: the interface alone (C-25)
+      if values[6] in (19, 20):  # a body seen from close above it, from its view basis (C-19), in light (C-25)
+        rgb, alpha = NearSurfaceImage(right - left, bottom - top, left, top, (width, height), item['v'], item.get('a', (0, 0)), item['d'],
+                                      int(round(values[4])), values[5], values[7], int(values[6]), item['c'])
+        CompositeLinear(image, left, top, rgb, alpha)
         continue
-      if values[6] == 16:  # a corona, added to what is under it by the additive pipeline
+      if values[6] in (13, 14, 15):  # a body's surface, or the star's photosphere, in light (C-25)
+        x0, y0, x1, y1, radius, thickness, kind, padding = values
+        corner = (int(math.floor(x0)), int(math.floor(y0)))
+        size = max(1, int(math.ceil(x1 - x0)))
+        # Only what falls on the frame: the disc's square from its corner, cut to it.
+        inLeft, inTop = max(0, -corner[0]), max(0, -corner[1])
+        inRight, inBottom = min(size, width - corner[0]), min(size, height - corner[1])
+        if inRight <= inLeft or inBottom <= inTop:
+          continue
+        if kind == 15:
+          star = np.asarray(PhotosphereImage(round(x1 - x0, 3), round(thickness, 4), tuple(item['c']))).astype(float) / 255.0
+          star = star[inTop:inBottom, inLeft:inRight]
+          rgb, alpha = Decode(star[..., :3]), star[..., 3]
+        else:
+          basis = tuple(round(v, 6) for v in item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1)))
+          window = None if (inLeft, inTop, inRight, inBottom) == (0, 0, size, size) else (inLeft, inTop, inRight - inLeft, inBottom - inTop)
+          rgb, alpha = SurfaceImage(round(x1 - x0, 3), int(kind), round(thickness, 6), round(padding, 6), int(round(radius)), tuple(item['c']),
+                                    basis, window)
+        CompositeLinear(image, corner[0] + inLeft, corner[1] + inTop, rgb, alpha)
+        continue
+      if values[6] == 16:  # a corona, its light added to the light under it by the additive pipeline (C-25)
         x0, y0, x1, y1, disc = values[:5]
         light = CoronaLight(right - left, bottom - top, ((x0 + x1) / 2 - left, (y0 + y1) / 2 - top), max(disc, 1.0),
                             max((x1 - x0) / 2 / max(disc, 1.0), 1.01), values[7], values[5], item['c'])
-        region = np.asarray(image.crop((left, top, right, bottom))).astype(float)
-        region[..., :3] = np.clip(region[..., :3] + light * 255, 0, 255)
-        image.paste(Image.fromarray(region.astype(np.uint8)), (left, top))
+        region = np.asarray(image.crop((left, top, right, bottom))).astype(float) / 255.0
+        region[..., :3] = Encode(Decode(region[..., :3]) + Decode(light))
+        image.paste(Image.fromarray(np.clip(region * 255 + 0.5, 0, 255).astype(np.uint8)), (left, top))
         continue
       layer = Image.new('RGBA', (right - left, bottom - top), (0, 0, 0, 0))
       local = dict(item)
@@ -851,7 +891,8 @@ def Draw(dump, _withText=True, _until=None):
       DrawShape(ImageDraw.Draw(layer), local, layer)
       image.alpha_composite(layer, (left, top))
     elif 'm' in item:
-      image = DrawMeshes(image, item['m'])
+      if not _no3d:
+        image = DrawMeshes(image, item['m'])
     elif _withText:
       layer = Image.new('RGBA', (width, height), (0, 0, 0, 0))
       DrawText(ImageDraw.Draw(layer), item)

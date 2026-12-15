@@ -372,7 +372,8 @@ public:
     }
     const NeuronClient::MeshScene& scene = bench.Draw().MeshPasses().front().scene;
     Assert::AreEqual(0.0f, scene.ambient[0] + scene.ambient[1] + scene.ambient[2]);
-    Assert::IsTrue(scene.starColor == GameApp::STATION_STAR_COLOR, L"The star's light, at the body's exposure");
+    Assert::IsTrue(scene.starColor == GameApp::LinearFromDisplay(GameApp::STATION_STAR_COLOR),
+                   L"The star's light, at the body's exposure, decoded to light (C-25)");
   }
 
   TEST_METHOD(TheOneControlBringsTheStationUpAndTheRunBeginsOnce)
@@ -571,7 +572,9 @@ public:
     const double share = (1'700.0 / 1'900.0) * (1'700.0 / 1'900.0);
     for (std::size_t channel = 0; channel < 3; ++channel)
     {
-      Assert::AreEqual(static_cast<double>(GameApp::STATION_STAR_COLOR[channel] * GameApp::ICE_MEAN_COLOR[channel]) * sun[1] * share,
+      Assert::AreEqual(static_cast<double>(NeuronClient::LinearFromDisplay(GameApp::STATION_STAR_COLOR[channel]) *
+                                           NeuronClient::LinearFromDisplay(GameApp::ICE_MEAN_COLOR[channel])) *
+                         sun[1] * share,
                        static_cast<double>(fill.color[channel]), 1e-5);
     }
     Assert::IsTrue(fill.color[0] > fill.color[2], L"Warm white off the ice");

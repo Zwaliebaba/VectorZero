@@ -106,6 +106,12 @@ float PathThroughWall(float _cosine)
   return (_cosine - sqrt(max(inner, 0.0))) / SHELL_THICKNESS_SHARE;
 }
 
+float3 LinearFromDisplay(float3 _display)
+{
+  const float3 display = saturate(_display);
+  return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
+}
+
 float4 main(GlowVertex _vertex) : SV_Target
 {
   const float3 normal = normalize(_vertex.normal);
@@ -163,5 +169,7 @@ float4 main(GlowVertex _vertex) : SV_Target
   // taken away.
   const float3 light = g_glowColor.rgb * (emission * path) * LEVELS;
   const float chance = frac(52.9829189 * frac(dot(_vertex.position.xy, float2(0.06711056, 0.00583715))));
-  return float4(floor(light + chance) / LEVELS, 0.0);
+  // The glow is authored, and rounded, as the screen shows it; the pass draws through the back buffer's sRGB view and is
+  // added as light (C-25), so the level is decoded to the light it stands for: over the dark sky it shows as before.
+  return float4(LinearFromDisplay(floor(light + chance) / LEVELS), 0.0);
 }

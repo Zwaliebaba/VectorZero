@@ -38,6 +38,9 @@
     <ClCompile Include="ModelTableTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="ColorTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="DrawListTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>

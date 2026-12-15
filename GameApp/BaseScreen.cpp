@@ -2089,11 +2089,11 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   NeuronClient::MeshScene scene;
   scene.clip = camera.Clip();
   scene.starToward = worldLight;
-  scene.starColor = STATION_STAR_COLOR;
+  scene.starColor = LinearFromDisplay(STATION_STAR_COLOR);
   const StationFill fill = StationIceFill(scene.starToward);
   scene.fillToward = fill.toward;
   scene.fillColor = fill.color;
-  scene.ambient = STATION_AMBIENT;
+  scene.ambient = LinearFromDisplay(STATION_AMBIENT);
   scene.materials = StationMaterials(theme);
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
   std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);

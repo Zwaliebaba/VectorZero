@@ -122,7 +122,12 @@ enum class BatchKind : std::uint8_t
 };
 
 /// What a mesh pass is seen and lit by (ADR-072), as Shader/MeshVS.hlsl and MeshPS.hlsl read it: its layout is theirs.
-/// Directions are unit vectors in the world, toward the light. A colour's fourth value is not read.
+/// Directions are unit vectors in the world, toward the light. A colour's fourth value is not read, but for the fill's,
+/// whose fourth values are its terms.
+/// The colours and lights it carries are light, not display values: the game decodes what it authored as the screen
+/// shows it, and the pass draws through the back buffer's sRGB view, which encodes what it gives (C-25, ADR-072). The
+/// glow's colour alone is a display value, since MeshGlowPS.hlsl rounds the glow to the screen's levels before it
+/// decodes it.
 struct MeshScene
 {
   ClipTransform clip = {};                            // the world to clip space

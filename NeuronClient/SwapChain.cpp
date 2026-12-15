@@ -75,7 +75,7 @@ bool SwapChain::Create(GraphicsDevice& _device, HWND _window, std::uint32_t _wid
 
   D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
   heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-  heapDesc.NumDescriptors = FRAME_COUNT;
+  heapDesc.NumDescriptors = FRAME_COUNT * 2; // each back buffer's own view, then its sRGB view (C-25)
   heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
   if (FAILED(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_targetHeap))))
   {
@@ -161,6 +161,8 @@ FrameResult SwapChain::BeginFrame(const Color& _clearColor, FrameTarget& _outTar
 
   _outTarget.commandList = m_commandList.Get();
   _outTarget.renderTarget = target;
+  _outTarget.linearTarget = target;
+  _outTarget.linearTarget.ptr += static_cast<SIZE_T>(FRAME_COUNT) * m_targetDescriptorSize;
   _outTarget.frameIndex = frameIndex;
   _outTarget.widthPixels = m_widthPixels;
   _outTarget.heightPixels = m_heightPixels;
@@ -301,6 +303,13 @@ bool SwapChain::CreateTargets() noexcept
       return false;
     }
     device->CreateRenderTargetView(m_backBuffers[index].Get(), nullptr, target);
+    // The same buffer through an sRGB view, FRAME_COUNT descriptors on (C-25).
+    D3D12_RENDER_TARGET_VIEW_DESC linear = {};
+    linear.Format = LINEAR_TARGET_FORMAT;
+    linear.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+    D3D12_CPU_DESCRIPTOR_HANDLE linearTarget = target;
+    linearTarget.ptr += static_cast<SIZE_T>(FRAME_COUNT) * m_targetDescriptorSize;
+    device->CreateRenderTargetView(m_backBuffers[index].Get(), &linear, linearTarget);
     target.ptr += m_targetDescriptorSize;
     m_frameFenceValues[index] = 0;
     m_timestampsWritten[index] = false;
