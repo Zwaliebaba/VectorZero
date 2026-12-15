@@ -165,7 +165,11 @@ float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level) noexcept
   case ModuleKind::Shipyard:
     return 2.0f * SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * count;
   case ModuleKind::Depot:
-    return DEPOT_TIER_METERS * static_cast<float>((level + 1) / 2);
+  {
+    // A tier for every two tanks, the odd one with a tier of its own: the count is whole.
+    const std::int32_t tiers = (level + 1) / 2;
+    return DEPOT_TIER_METERS * static_cast<float>(tiers);
+  }
   case ModuleKind::Mine:
   case ModuleKind::IceWorks:
   case ModuleKind::Defenses:

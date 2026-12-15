@@ -3428,7 +3428,7 @@ public:
       const GameApp::BaseLayout& layout = harness.Screen().Layout();
       Assert::IsTrue(layout.station.has_value());
       Assert::AreEqual(std::size_t{1}, harness.Draw().MeshPasses().size(), L"The station is one mesh pass");
-      const NeuronClient::Rect station = *layout.station;
+      const NeuronClient::Rect station = layout.station.value_or(NeuronClient::Rect{});
       Assert::AreEqual(layout.siteMarks.size(), layout.siteTargets.size());
       for (std::size_t site = 0; site < layout.siteMarks.size(); ++site)
       {

@@ -56,8 +56,8 @@ inline constexpr std::array<Box, 26> PART_BOXES = {{
 /// base as its station with it (D296).
 [[nodiscard]] inline const NeuronClient::ModelTable& StationTable()
 {
-  static const NeuronClient::ModelTable table = BoxedParts();
-  return table;
+  static const NeuronClient::ModelTable STATION_TABLE = BoxedParts();
+  return STATION_TABLE;
 }
 
 } // namespace GameAppTests
