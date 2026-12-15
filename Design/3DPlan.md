@@ -122,6 +122,8 @@ A later launch opens on the lit station. A new base elsewhere comes up the same 
 
 **Replaced:** the body with its marks inside `BaseScreen`, the darts on their orbit, and the walls' ring.
 
+**Decided (D308). One base screen, and no bench.** The station is the base screen at every launch, with no flag. The old screen, the body with its marks, goes, and so does its use as a fallback: a build whose station's models cannot be read or drawn stops at launch with a message. The developer bench of C-14 goes as well, with `--station`, `--station-msaa`, its keys and its readout. What is left to measure on a device is measured on the base screen, from `--frame-log`'s line a frame and with PIX. **Set aside:** the bench's keys moved onto the base screen under `--dev`, and the old screen kept for a GPU that cannot make the mesh pipeline.
+
 **The handoff from the map** (ADR-050) gains one more step of detail by approach (ADR-051): the glide to Cradle goes on to the station in its orbit, at the station's true place round the moon.
 
 **Other bases** (D296). An outpost on Veil and the colony at Marrow use the same parts, shorter: fewer collars, and Command stops at 4 on a small body.
@@ -143,6 +145,7 @@ Each step is an item of band C in `Plan.md`, and one pull request unless it says
 | C-18 | The four hulls at the Dock; tap to send; leaving and arriving | Send-sheet tests unchanged; a ship is told from another in silhouette |
 | C-19 | The arrival and the switch; the first hint after it | The run's first save is byte for byte today's; G0Report reads the first sitting as before |
 | C-20 | The handoff from the map, and the other bases | The map's tests; Veil and Marrow previewed |
+| C-23 | One base screen and no bench (D308): the old screen and its fallback removed, `--station` and `--station-msaa` and the bench removed, the station's pass time in `--frame-log`'s line | The game starts on the station; a table that cannot be read stops the launch with a message; ADR-072 says how a device is measured now |
 | C-12 | The owner's runs, once, on this build | The owner's pass; then C-13, the cut |
 
 ## 9. Risks, and what is open
