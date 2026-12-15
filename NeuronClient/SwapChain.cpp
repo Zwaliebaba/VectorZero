@@ -4,6 +4,7 @@
 
 #include "GraphicsDevice.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstring>
 
@@ -129,7 +130,9 @@ FrameResult SwapChain::BeginFrame(const Color& _clearColor, FrameTarget& _outTar
   const UINT frameIndex = m_swapChain->GetCurrentBackBufferIndex();
 
   // Do not reuse this frame's allocator until the GPU is done with what was last recorded into it.
+  const auto waitStarted = std::chrono::steady_clock::now();
   m_device->WaitForValue(m_frameFenceValues[frameIndex]);
+  m_lastWaitMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - waitStarted).count();
   ReadTimestamps(frameIndex);
 
   ID3D12CommandAllocator* allocator = m_allocators[frameIndex].Get();
@@ -210,7 +213,9 @@ FrameResult SwapChain::EndFrame() noexcept
     // Present blocks here when the display is behind: the CPU event is where that wait shows.
     const CpuScope presentCpuEvent("SwapChain.Present");
     const QueueScope presentQueueEvent(m_device->Queue(), "Present");
+    const auto presentStarted = std::chrono::steady_clock::now();
     presentResult = m_swapChain->Present(1, 0);
+    m_lastWaitMilliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - presentStarted).count();
   }
   m_frameFenceValues[frameIndex] = m_device->Signal();
   m_timestampsWritten[frameIndex] = m_timestampHeap != nullptr;
