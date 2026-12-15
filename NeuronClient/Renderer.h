@@ -73,9 +73,12 @@ public:
 
 private:
   [[nodiscard]] bool CreateRootSignature() noexcept;
-  /// Premultiplied-alpha blending, or with _additive the colour added to the target's and its alpha kept.
+  /// Premultiplied-alpha blending, or with _additive the colour added to the target's and its alpha kept. With _linear it
+  /// draws through the back buffer's sRGB view, for a 3D pass that gives light, which the view encodes and blends as
+  /// light (C-25); otherwise through its own, for the interface's display values.
   [[nodiscard]] bool CreatePipeline(const void* _vertexShader, std::size_t _vertexBytes, const void* _pixelShader, std::size_t _pixelBytes,
-                                    Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline, bool _additive = false) noexcept;
+                                    Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline, bool _additive = false,
+                                    bool _linear = false) noexcept;
   [[nodiscard]] bool CreateAtlas() noexcept;
   void TransitionAtlas(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept;
   [[nodiscard]] bool UploadGlyphs(ID3D12GraphicsCommandList* _commandList, const TextSystem& _text) noexcept;

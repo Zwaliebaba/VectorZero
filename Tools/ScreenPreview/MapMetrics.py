@@ -118,10 +118,11 @@ class Shot:
     # The disc alone, as the planets pipeline draws it, and its lit half.
     x0, y0, x1, y1, packed, right, kind, up = _item['s']
     diameter = round(x1 - x0, 3)
-    image = Render.SurfaceImage(diameter, int(kind), round(right, 6), round(up, 6), int(round(packed)),
-                                tuple(_item['c']),
-                                tuple(round(v, 6) for v in _item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1))))
-    rgba = np.asarray(image).astype(float) / 255
+    rgb, alpha = Render.SurfaceImage(diameter, int(kind), round(right, 6), round(up, 6), int(round(packed)),
+                                     tuple(_item['c']),
+                                     tuple(round(v, 6) for v in _item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1))))
+    # The surface is lit in light and written through the sRGB view (C-25): its pixels as the screen shows them.
+    rgba = np.dstack([Render.Encode(rgb), alpha])
     size = rgba.shape[0]
     y, x = np.mgrid[:size, :size].astype(float)
     x = (x + 0.5 - diameter / 2) / (diameter / 2)

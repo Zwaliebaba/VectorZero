@@ -77,7 +77,8 @@ void NativePreview::Create(std::uint32_t _width, std::uint32_t _height)
   target.Height = _height;
   target.DepthOrArraySize = 1;
   target.MipLevels = 1;
-  target.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  // Typeless, so that it can be viewed both as it is and through the 3D passes' sRGB view (C-25).
+  target.Format = DXGI_FORMAT_R8G8B8A8_TYPELESS;
   target.SampleDesc.Count = 1;
   target.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
   Check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &target, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr,
@@ -96,9 +97,19 @@ void NativePreview::Create(std::uint32_t _width, std::uint32_t _height)
                                         IID_PPV_ARGS(&m_readback)));
   D3D12_DESCRIPTOR_HEAP_DESC rtv = {};
   rtv.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-  rtv.NumDescriptors = 1;
+  rtv.NumDescriptors = 2;
   Check(device->CreateDescriptorHeap(&rtv, IID_PPV_ARGS(&m_rtv)));
-  device->CreateRenderTargetView(m_target.Get(), nullptr, m_rtv->GetCPUDescriptorHandleForHeapStart());
+  D3D12_RENDER_TARGET_VIEW_DESC display = {};
+  display.Format = NeuronClient::SwapChain::BACK_BUFFER_FORMAT;
+  display.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+  device->CreateRenderTargetView(m_target.Get(), &display, m_rtv->GetCPUDescriptorHandleForHeapStart());
+  // The 3D passes' sRGB view of the same target, as the swap chain's (C-25).
+  D3D12_RENDER_TARGET_VIEW_DESC linear = {};
+  linear.Format = NeuronClient::SwapChain::LINEAR_TARGET_FORMAT;
+  linear.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+  D3D12_CPU_DESCRIPTOR_HANDLE linearHandle = m_rtv->GetCPUDescriptorHandleForHeapStart();
+  linearHandle.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+  device->CreateRenderTargetView(m_target.Get(), &linear, linearHandle);
   Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&m_allocator)));
   Check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_allocator.Get(), nullptr, IID_PPV_ARGS(&m_commands)));
   Check(m_commands->Close());
@@ -124,7 +135,9 @@ void NativePreview::Capture(const NeuronClient::DrawList& _draw, const std::file
   const float clear[] = {background.red, background.green, background.blue, background.alpha};
   m_commands->OMSetRenderTargets(1, &handle, FALSE, nullptr);
   m_commands->ClearRenderTargetView(handle, clear, 0, nullptr);
-  if (!m_renderer.Record({m_commands.Get(), handle, 0, m_width, m_height}, _draw, m_text))
+  D3D12_CPU_DESCRIPTOR_HANDLE linearHandle = handle;
+  linearHandle.ptr += m_device.Device()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+  if (!m_renderer.Record({m_commands.Get(), handle, linearHandle, 0, m_width, m_height}, _draw, m_text))
   {
     throw std::runtime_error("Native preview: renderer did not record the frame");
   }
