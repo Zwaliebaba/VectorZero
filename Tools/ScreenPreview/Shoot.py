@@ -72,6 +72,22 @@ SHOTS = {
   'd-base-start': ('base-start', 'desktop', []),
   't-base-turned': ('base-start', 'tablet', ['pan:600,0']),  # the station turned by a drag, its sky unmoved (D307)
   'd-base-week1': ('base-week1', 'desktop', []),
+  # The station's states (C-17): free is base-start's and operational base-week1's; the rest, one scenario each.
+  'p-state-building': ('base-building', 'phone', []),
+  't-state-building': ('base-building', 'tablet', []),
+  'd-state-building': ('base-building', 'desktop', []),
+  'p-state-planned': ('base-planned', 'phone', []),
+  't-state-planned': ('base-planned', 'tablet', []),
+  'd-state-planned': ('base-planned', 'desktop', []),
+  'p-state-lost': ('base-lost', 'phone', []),
+  't-state-lost': ('base-lost', 'tablet', []),
+  'd-state-lost': ('base-lost', 'desktop', []),
+  'p-state-siege': ('base-siege', 'phone', []),
+  't-state-siege': ('base-siege', 'tablet', []),
+  'd-state-siege': ('base-siege', 'desktop', []),
+  'p-state-recovering': ('base-recovering', 'phone', []),
+  't-state-recovering': ('base-recovering', 'tablet', []),
+  'd-state-recovering': ('base-recovering', 'desktop', []),
   # The system screen (SA.8, ADR-037, ADR-040): the inner system on the 3D view (D200), with far places
   # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.

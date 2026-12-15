@@ -355,7 +355,8 @@ void DrawFacilityMark(NeuronClient::Ui& _ui, std::optional<ModuleKind> _kind, Fa
                   standing ? theme.panel.WithAlpha(NeuronClient::SURFACE_SHEET_ALPHA) : theme.background.WithAlpha(faint ? 0.45f : 0.7f));
 
   const float edgeWidth = std::max(1.5f, _half * 0.09f);
-  const Color edge = _state == FacilityState::OutputLost ? theme.warning : faint ? theme.accent.WithAlpha(0.6f) : theme.accent;
+  // Output lost asks for the player, in amber, as the station shows it with its lights out (C-17, Design/3DPlan.md section 3).
+  const Color edge = _state == FacilityState::OutputLost ? theme.needs : faint ? theme.accent.WithAlpha(0.6f) : theme.accent;
   if (standing || _state == FacilityState::Building)
   {
     for (std::size_t index = 0; index < outline.size(); ++index)

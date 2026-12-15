@@ -3667,6 +3667,88 @@ public:
     }
   }
 
+  /// How many of the last frame's solids are the part _part.
+  static std::size_t Drawn(const BaseHarness& _harness, NeuronClient::StationPart _part)
+  {
+    return static_cast<std::size_t>(
+      std::ranges::count_if(_harness.Draw().Meshes(), [&](const NeuronClient::MeshInstance& _instance)
+                            { return StationTable().parts[_instance.part].partId == static_cast<std::uint32_t>(_part); }));
+  }
+
+  TEST_METHOD(ASiegeStandsItsRaidersOffAndItsFireLandsOnTheShield)
+  {
+    // C-17: under siege the raiders stand off beyond the station at their true scale, and do not turn with it. Their
+    // fire is not drawn (D193); where it lands on a built Shield the glow is struck, once in SIEGE_STRIKE's six seconds,
+    // and the screen draws every frame only while a strike is seen, at the drift's pace otherwise (D306).
+    BaseHarness harness(BASE_TABLET);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    harness.AmendBase(
+      [](BaseSnapshot& _base)
+      {
+        _base.siegeSince = _base.now;
+        _base.walls = 1;
+      });
+    const GameApp::BaseScreenResult struck = harness.Frame();
+    Assert::AreEqual(std::size_t{3}, Drawn(harness, NeuronClient::StationPart::Raider));
+    for (const NeuronClient::MeshInstance& instance : harness.Draw().Meshes())
+    {
+      if (StationTable().parts[instance.part].partId == static_cast<std::uint32_t>(NeuronClient::StationPart::Raider))
+      {
+        const float away = std::hypot(instance.world[3], instance.world[11]);
+        Assert::IsTrue(away > 1'000.0f, L"Standing off, kilometres from the station");
+      }
+    }
+    Assert::IsTrue(struck.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS, L"A strike is seen at the display's pace");
+
+    now += 2'000;
+    harness.EditScreen().SetClock(now);
+    const GameApp::BaseScreenResult drifting = harness.Frame();
+    Assert::IsTrue(drifting.redrawAfterMilliseconds.value_or(0) > GameApp::STATION_FRAME_MILLISECONDS,
+                   L"Between strikes, the drift's pace");
+
+    now += 4'500;
+    harness.EditScreen().SetClock(now);
+    Assert::IsTrue(harness.Frame().redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS, L"The next strike, six seconds on");
+
+    // A drag turns the station and not the raiders.
+    const std::vector<NeuronClient::MeshInstance> before = harness.Draw().Meshes();
+    static_cast<void>(Drag(harness, 300.0f));
+    for (std::size_t index = 0; index < before.size(); ++index)
+    {
+      if (StationTable().parts[before[index].part].partId == static_cast<std::uint32_t>(NeuronClient::StationPart::Raider))
+      {
+        Assert::IsTrue(std::ranges::any_of(harness.Draw().Meshes(), [&](const NeuronClient::MeshInstance& _instance)
+                                           { return _instance.world == before[index].world; }));
+      }
+    }
+  }
+
+  TEST_METHOD(ASiegeWithoutAShieldDrawsItsRaidersAndNoStrike)
+  {
+    BaseHarness harness(BASE_TABLET);
+    harness.EditScreen().SetClock(1'000'000);
+    harness.AmendBase([](BaseSnapshot& _base) { _base.siegeSince = _base.now; });
+    const GameApp::BaseScreenResult result = harness.Frame();
+    Assert::AreEqual(std::size_t{3}, Drawn(harness, NeuronClient::StationPart::Raider));
+    Assert::IsFalse(result.redrawAfterMilliseconds.has_value(), L"Nothing moves: the screen rests");
+    BaseHarness peace(BASE_TABLET);
+    static_cast<void>(peace.Frame());
+    Assert::AreEqual(std::size_t{0}, Drawn(peace, NeuronClient::StationPart::Raider));
+  }
+
+  TEST_METHOD(ABuildUnderWayIsFramedOnTheStation)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    Assert::AreEqual(std::size_t{0}, Drawn(harness, NeuronClient::StationPart::BuildFrame));
+    const std::uint32_t free = FreeSite(harness.Fixture().Snapshot());
+    Assert::IsTrue(harness.Fixture().Enqueue(free, ModuleKind::Shipyard));
+    static_cast<void>(harness.Frame());
+    Assert::AreEqual(std::size_t{1}, Drawn(harness, NeuronClient::StationPart::BuildFrame), L"The Shipyard rises in its frame");
+    Assert::IsTrue(Drawn(harness, NeuronClient::StationPart::ShipyardBay) > 0);
+  }
+
   TEST_METHOD(WithNoStationNothingOfTheBaseIsDrawn)
   {
     // D308: the station is the one base screen, and the client does not start without its table. A screen given none

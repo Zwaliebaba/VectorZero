@@ -7,6 +7,7 @@
 #include "OpportunityRail.h"
 #include "RequestRail.h"
 #include "RaidRail.h"
+#include "RaidHours.h"
 #include "BaseScreen.h"
 #include "DrawList.h"
 #include "FirstWeek.h"
@@ -49,6 +50,13 @@
 
 namespace
 {
+
+/// The station's states' scenarios (C-17).
+bool IsStationState(std::string_view _scenario)
+{
+  return _scenario == "base-building" || _scenario == "base-planned" || _scenario == "base-lost" || _scenario == "base-siege" ||
+         _scenario == "base-recovering";
+}
 
 /// The baked table of the station's parts (ADR-072), read once from the repository, which Build.py names: the game
 /// carries it as a resource of its executable, and the preview has none. Nothing in the native driver, whose renderer
@@ -530,6 +538,7 @@ struct BaseScene
   GameApp::BaseScreen screen;
   std::optional<std::int32_t> walls;          // the Shield's level, set over the fixture's (C-21)
   std::int64_t clockMilliseconds = 1'000'000; // the screen's monotonic clock, which wait:N moves: the Shield's drift and a drag's hold
+  std::function<void(GameApp::BaseSnapshot&)> amend; // what a station's state needs that the fixture does not hold (C-17)
 
   Screen MakeScreen()
   {
@@ -542,6 +551,10 @@ struct BaseScene
       if (walls.has_value())
       {
         snapshot.walls = *walls;
+      }
+      if (amend)
+      {
+        amend(snapshot);
       }
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, fixture.Orders()));
     };
@@ -612,6 +625,7 @@ struct RunBaseScene
       {
         snapshot.rail.push_back(std::move(item));
       }
+      GameApp::ReadRaid(seat, reading.report.body, snapshot);
       GameApp::AddAnswerOrders(baseOrders, seat, orders, start);
       for (GameApp::RailItem& item : GameApp::OpportunityRailItems(seat))
       {
@@ -803,7 +817,8 @@ void Usage()
                "usage: Driver "
                "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
                "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-               "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck> "
+               "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
+               "base-building|base-planned|base-lost|base-siege|base-recovering> "
                "<phone|tablet|desktop> [action...]\n"
                "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
                "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
@@ -1032,7 +1047,8 @@ int Run(int _argc, char** _argv)
       }
     }
   }
-  else if (scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" && !scenario.starts_with("base-shield-"))
+  else if (scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" && !scenario.starts_with("base-shield-") &&
+           !IsStationState(scenario))
   {
     Usage();
     return 2;
@@ -1142,6 +1158,45 @@ int Run(int _argc, char** _argv)
     if (struck)
     {
       base->screen.StrikeShield(75.0 * std::numbers::pi / 180.0, 0.55f, base->clockMilliseconds);
+    }
+    screen = base->MakeScreen();
+  }
+  else if (IsStationState(scenario))
+  {
+    // The station's states (C-17), over the base fixture: free and operational are base-start's and base-week1's.
+    const bool weekOne = scenario == "base-recovering";
+    base.emplace(GameApp::BaseFixture(weekOne ? GameApp::BaseFixture::Moment::WeekOne : GameApp::BaseFixture::Moment::Start));
+    // Drawn as the Outpost tab draws them, with D209's marks, as the game shows them.
+    base->screen.OfferSystem(true);
+    if (scenario == "base-building" || scenario == "base-planned")
+    {
+      // A Shipyard under way on site 3, and for planned a Habitat behind it on site 4, waiting for the one crew.
+      bool queued = base->fixture.Enqueue(3, CommonLogic::ModuleKind::Shipyard);
+      if (scenario == "base-planned")
+      {
+        queued = queued && base->fixture.Enqueue(4, CommonLogic::ModuleKind::Habitat);
+      }
+      if (!queued)
+      {
+        std::fprintf(stderr, "::error::Driver: the fixture refused the builds of %s\n", scenario.c_str());
+        return 1;
+      }
+    }
+    else if (scenario == "base-lost")
+    {
+      // The materials' store full and still filling: the Mine's output is lost.
+      base->amend = [](GameApp::BaseSnapshot& _base) { _base.pool.materials.amountTenths = _base.pool.materials.limitTenths; };
+    }
+    else if (scenario == "base-siege")
+    {
+      // Raiders standing off, and a Shield of level 2 for their fire to land on, struck at the first frame.
+      base->walls = 2;
+      base->amend = [](GameApp::BaseSnapshot& _base) { _base.siegeSince = _base.now; };
+    }
+    else if (scenario == "base-recovering")
+    {
+      // Sacked, with output back in two days (D284).
+      base->amend = [](GameApp::BaseSnapshot& _base) { _base.recoveringUntil = _base.now + CommonLogic::SimDuration::Days(2); };
     }
     screen = base->MakeScreen();
   }

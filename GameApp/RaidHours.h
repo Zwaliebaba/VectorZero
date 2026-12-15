@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BaseModel.h"
 #include "Ids.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
@@ -47,5 +48,9 @@ struct Recovery
 
 /// Every recovery under way at the seat's clock, in the order the seat heard the falls.
 [[nodiscard]] std::vector<Recovery> Recoveries(const SeatFeed& _feed);
+
+/// Tells _base of the siege standing at _settlement and the recovery under way there, as the seat last heard them, so
+/// that its station shows them (C-17).
+void ReadRaid(const SeatFeed& _feed, CommonLogic::BodyId _settlement, BaseSnapshot& _base);
 
 } // namespace GameApp

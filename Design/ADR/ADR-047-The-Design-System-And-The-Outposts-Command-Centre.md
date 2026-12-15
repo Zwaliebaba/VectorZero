@@ -207,3 +207,28 @@ A base is now drawn as its station in orbit (D296), each module at its family's 
 **Tests.** `BaseStationTests` holds the plan, the camera and the turn; `BaseStationScreenTests` the callouts, the drag, the marks apart and the fallback. The suites that drive the screen whole draw it as a station from a table of the parts' boxes (`Tests/GameAppTests/StationTable.h`). Two tests changed by decision: `TheOutpostHasItsNameItsStatsAndItsSites` reads the labels on the desktop and the selected label on the tablet (D304), and `ThePhonesStripGrowsForThePremiseUntilTheFirstOrder` asserts D309.
 
 **Previews.** The tablet's shots tap a mark by its site, `site:N` or `site:walls`, since a tablet draws no labels to tap (`Tools/ScreenPreview/README.md`).
+
+## Amended, 15 December 2026: the station's states (C-17)
+
+The states of `3DPlan.md` section 3's table are seen on the station, through light and never through colour alone (D207). `PlanStation` gives each section a `StationState`, and `StationInstances` lights its parts by it:
+
+| State | On the station | In the code |
+|---|---|---|
+| Free | an empty collar, unlit; its mark a dashed circle with a "+" | `Collar`, lamp 0 |
+| Planned, waiting | the collar outlined by the lamps' spill on its struts (a collar has no lamp of its own), and the mark's place pill | `StationState::Planned`, lamp 1 |
+| Building, new | the module at its family's place (D303), dark, inside a frame of struts stretched to its height; the progress ring on its mark | `StationState::Rising`, lamp 0, and `BuildFrame` |
+| Building, an upgrade | the module at the level it stands at, lit, inside the frame | `StationState::Upgrading` |
+| Operational | lit, two lights a level, as the parts carry them | lamp 1 |
+| Output lost | a work's point of light on the limb goes out, a faint dot in its place; the mark's edge in `needs` | `SurfaceWork::lit` |
+| Under siege | the raiders standing off; their fire lands on a built Shield's glow | `BaseScreen::ShowSiege` |
+| Recovering after a sack | every lamp, the works' too, at a quarter until output returns (D284) | `RECOVERY_LAMP_SHARE` |
+
+**Output lost is amber now.** Before, a mark whose output was lost had its edge in `warning`, red. The station's table puts it in `needs`, amber: the store is full and asks for the player, nothing is destroyed. Its status line under the label, "Store full · output lost", keeps `warning` until the owner says otherwise.
+
+**The siege.** `BaseSnapshot` gains `siegeSince` and `recoveringUntil`, which `ReadRaid` fills from what the seat last heard (`RaidHours`, D284), on the system screen and in the preview. While a siege stands:
+- **three raiders** (part 25, 50 m) stand **3 km beyond the station** (`RAIDER_STANDOFF_METERS`): past the reach of a station's guns and of its field, near enough to strike it. They are drawn at their true scale (D302), each nose toward the station's axis, where the station's box shows them beside the spire (`SIEGE_RAIDER_PLACES`); the camera's far plane reaches past them. A drag turns the station and not them. The count is the screen's: the report carries no siege's strength to the base view.
+- **Their fire is not drawn.** A slug or a beam in vacuum is not seen on its way (D193). Where it lands on a built Shield, `BaseScreen::StrikeShield` brightens the glow (C-21): from each raider in turn, on the side of the capsule it fires from, at a height stepped by the golden ratio along the middle three fifths of the capsule, **once every six seconds at most** (`SIEGE_STRIKE_MILLISECONDS`). A strike is seen at the display's pace for its one second (C-21), so a siege keeps the screen at the drift's fifteen frames a second (D306) for five seconds in six, and no faster. Without a Shield, or without a clock, nothing lands and the raiders stand still: the screen rests.
+
+**Tests.** `BaseStationTests`: a queued module outlines its collar and one under way rises in its frame; an upgrade stays lit in its frame; a work's lights go out while its output is lost; a recovering base's lights stand at a share until output returns. `BaseStationScreenTests`: a siege stands its raiders off and its fire lands on the Shield at the pace above, and they do not turn with a drag; a siege without a Shield strikes nothing and rests; a build under way is framed.
+
+**Previews.** `base-building`, `base-planned`, `base-lost`, `base-siege` (a Shield of level 2, struck at the first frame) and `base-recovering`, at the three size classes as `p-`, `t-` and `d-state-*` in `Shoot.py`; free and operational are `base-start` and `base-week1`.

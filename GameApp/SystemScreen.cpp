@@ -8,6 +8,7 @@
 #include "FirstReport.h"
 #include "OpportunityRail.h"
 #include "OutcomeRail.h"
+#include "RaidHours.h"
 #include "RaidRail.h"
 #include "RequestRail.h"
 #include "LightDelay.h"
@@ -208,6 +209,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->feed.ReadResearch(_feed.view->Research());
     pane->snapshot = pane->feed.Snapshot(_feed.now);
     pane->snapshot.home = index == 0;
+    ReadRaid(_feed, body, pane->snapshot);
     if (body.index < system.BodyCount())
     {
       pane->snapshot.group = Widen(system.GroupAt(system.BodyAt(body).group).name);
