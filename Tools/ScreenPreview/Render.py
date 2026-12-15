@@ -514,6 +514,8 @@ DRIFT_RADIANS_PER_SECOND = 2.0 * math.pi / 120.0
 DRIFT_FASTEST_SHARE = 2.0
 FILAMENT_LIFE_SECONDS = 20.0
 POLE_SHARE = 0.35
+HAZE = 0.25
+FILAMENT_GAIN = 4.64
 STRIKE_SECONDS = 1.0
 STRIKE_PEAK = 1.2
 STRIKE_SPOT_METERS = 8.0
@@ -555,7 +557,7 @@ def Filament(_turnShare, _along, _cells, _seed):
   below = GlowHash(left, low, _seed) * (1 - f) + GlowHash(right, low, _seed) * f
   above = GlowHash(left, low + 1, _seed) * (1 - f) + GlowHash(right, low + 1, _seed) * f
   n = below * (1 - g) + above * g
-  return n * n * n
+  return n * n * n * n
 
 
 def GlowLight(_pass, _world, _normal, _pixel):
@@ -594,7 +596,7 @@ def GlowLight(_pass, _world, _normal, _pixel):
     coarse = Filament(turnShare, along, FILAMENTS, seed)
     fine = Filament(turnShare, along * 2.0, FINE_FILAMENTS, seed + 7919)
     filaments += weight * (0.7 * coarse + 0.3 * fine)
-  emission = atRest * (POLE_SHARE + (1 - POLE_SHARE) * cosLatitude * cosLatitude) * (0.5 + 2.0 * filaments)
+  emission = atRest * (POLE_SHARE + (1 - POLE_SHARE) * cosLatitude * cosLatitude) * (HAZE + FILAMENT_GAIN * filaments)
 
   since = strike[3]
   if 0 <= since < STRIKE_SECONDS:
