@@ -805,6 +805,7 @@ struct RunArrivalScene
 {
   RunSystemScene system;
   GameApp::ArrivalScreen arrival{system.wallMilliseconds};
+  std::optional<std::int64_t> begunAt; // the screen's clock when the station was brought up and the run began
 
   Screen MakeScreen()
   {
@@ -820,9 +821,15 @@ struct RunArrivalScene
         seat.brief = &system.run.Brief();
         seat.system = &system.system;
         seat.location = system.run.SeatNow();
-        static_cast<void>(arrival.Show(_ui, _ui.Bounds(), GameApp::ArrivalBase(seat), system.wallMilliseconds));
+        if (arrival.Show(_ui, _ui.Bounds(), GameApp::ArrivalBase(seat), system.wallMilliseconds).begun)
+        {
+          begunAt = system.wallMilliseconds;
+        }
         return;
       }
+      // From the press on the run is stepped by the clock, as the client steps it each frame.
+      system.now = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Milliseconds(system.wallMilliseconds - begunAt.value_or(0));
+      system.run.CatchUp(system.now);
       base(_ui);
       static_cast<void>(arrival.ShowOver(_ui, _ui.Bounds(), system.wallMilliseconds));
     };

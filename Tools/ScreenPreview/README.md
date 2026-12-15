@@ -64,7 +64,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `system-run` | The system screen over the same run a minute in, on Cradle's outpost: what the default launch opens on (D138, ADR-037) |
 | `system-run-colony` | The same with a far colony held: Marrow founded on day 7 by a settler sent on day 1, seen half a day later, its outpost reporting across its light delay (D90, D250). Its stores are topped up on the universe for the settler's cargo and flight, as the trader's scenario calls its trader there (P-21) |
 | `system-run-day14` | The same run left alone to day 14 at 19:00, past the week-2 raid (P-21) |
-| `arrival` | A new run's first launch before it begins (C-19, ADR-073): the arrival over the first week's run, held at its first moment, and the system screen it hands over to. Nothing moves but by `wait:N`, the screen's clock: the black, the approach, the lock, then `tap:Bring the station up`, the climb and the first hint. `Design/Mockups/Arrival/` holds its shots |
+| `arrival` | A new run's first launch before it begins (C-19, ADR-073): the arrival over the first week's run, not stepped until the station is brought up and then stepped by the screen's clock, as the client does, and the system screen it hands over to. Nothing moves but by `wait:N`, the screen's clock: the black, the approach, the lock, then `tap:Bring the station up`, the climb and the first hint. `Design/Mockups/Arrival/` holds its shots |
 
 **Sizes:**
 
