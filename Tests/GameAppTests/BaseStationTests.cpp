@@ -95,9 +95,9 @@ public:
     Assert::AreEqual(std::size_t{2}, plan.works.size());
   }
 
-  TEST_METHOD(ASmallBodysCommandStopsAtFourSoItHasFewerCollars)
+  TEST_METHOD(AnOutpostsCommandStopsAtFourSoItHasFewerCollars)
   {
-    // D296: an outpost on a small body uses the same parts, shorter. Its Command stops at 4, which opens fewer sites,
+    // D296: an outpost uses the same parts, shorter. Its Command stops at 4, which opens fewer sites,
     // and every site the snapshot holds is drawn, so the spire has fewer collars.
     std::vector<GameApp::BaseSite> sites = {{ModuleKind::Command, 4}, {ModuleKind::Mine, 1}};
     sites.resize(5);

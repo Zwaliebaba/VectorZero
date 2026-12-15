@@ -29,7 +29,7 @@ constexpr double SMALLEST_AU_SHOWN = 0.01;
 
 std::wstring FreeSitesText()
 {
-  return std::format(L"{} build sites, all free", CommonLogic::CommandSites(1) - CommonLogic::SMALL_BODY_FEWER_SITES);
+  return std::format(L"{} build sites, all free", CommonLogic::CommandSites(1) - CommonLogic::OUTPOST_FEWER_SITES);
 }
 
 std::optional<CommonLogic::SimTime> NewestReportOf(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body)
@@ -157,7 +157,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
     }
     else
     {
-      card.sitesLine = std::format(L"{} · Command up to {}", FreeSitesText(), CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL);
+      card.sitesLine = std::format(L"{} · Command up to {}", FreeSitesText(), CommonLogic::OUTPOST_COMMAND_HIGHEST_LEVEL);
     }
   }
 

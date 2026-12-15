@@ -218,7 +218,7 @@ public:
     const GameLogic::Settlement& settlement = game.universe.Truth().SettlementAt(outpost.SettlementOf());
     Assert::IsTrue(settlement.body == game.Far() && settlement.region == colony.region && settlement.empire == EMPIRE);
     Assert::AreEqual(1, outpost.Level(ModuleKind::Command));
-    Assert::AreEqual(CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL, outpost.CommandHighestLevel());
+    Assert::AreEqual(CommonLogic::OUTPOST_COMMAND_HIGHEST_LEVEL, outpost.CommandHighestLevel());
 
     const std::optional<std::uint32_t> store = game.universe.StoreOf(colony.region, CommonLogic::Resource::Materials);
     const std::optional<std::uint32_t> fuel = game.universe.StoreOf(colony.region, CommonLogic::Resource::Propellant);

@@ -419,7 +419,7 @@ public:
     outpost.At(CommonLogic::BuildDuration(ModuleKind::Mine, 4) + CommonLogic::BuildDuration(ModuleKind::Command, 2));
     Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
 
-    // A smaller body's Command stops at 4, and every Command stops at 5.
+    // An outpost's Command stops at 4, and every Command stops at 5.
     Game small = MakeOutpost(Levels(4, 1, 1), 150, 60, 2, 4);
     Assert::AreEqual(7, small.Outpost().Sites());
     Assert::IsTrue(Refused(small.Order(ModuleKind::Command), BuildRefusal::HighestLevel));
@@ -698,7 +698,7 @@ public:
     Assert::IsTrue(outpost.OrderAt(ModuleKind::Lab, 5).has_value());
     Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Depot, 5), BuildRefusal::SiteOccupied));
 
-    // Veil's smaller body has two sites fewer: site 4 of Command 4's is beyond it.
+    // Veil's outpost has two sites fewer: site 4 of Command 4's is beyond it.
     Game small = MakeOutpost(Levels(1, 1, 1), 150, 60, 2, 4);
     Assert::IsTrue(Refused(small.OrderAt(ModuleKind::Depot, 4), BuildRefusal::SiteOutOfRange));
     Assert::IsTrue(small.OrderAt(ModuleKind::Depot, 3).has_value());

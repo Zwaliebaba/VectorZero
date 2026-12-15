@@ -363,10 +363,11 @@ inline constexpr std::array<std::int32_t, 5> COMMAND_STAFF = {6, 7, 8, 9, 10};
 inline constexpr std::array<std::int32_t, 5> COMMAND_QUEUE_SLOTS = {2, 3, 4, 4, 5};
 inline constexpr std::array<std::int32_t, 5> COMMAND_CREWS = {1, 1, 2, 2, 2};
 
-/// A smaller body, such as Veil, has this many fewer sites at every Command level, and its Command
-/// stops at this level. Provisional (Overhaul.md 3.1, tuned on G0).
-inline constexpr std::int32_t SMALL_BODY_FEWER_SITES = 2;
-inline constexpr std::int32_t SMALL_BODY_COMMAND_HIGHEST_LEVEL = 4;
+/// An outpost a settler founds has this many fewer sites than Cradle at every Command level, and its
+/// Command stops at this level: it is a younger base fed from home, not the seat, whatever the size of
+/// its body (D314). Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t OUTPOST_FEWER_SITES = 2;
+inline constexpr std::int32_t OUTPOST_COMMAND_HIGHEST_LEVEL = 4;
 
 /// Every other module of a base stands at most this many levels above its Command. Provisional
 /// (Overhaul.md 3.1, tuned on G0).
