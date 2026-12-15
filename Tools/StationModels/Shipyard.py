@@ -1,6 +1,6 @@
 """The Shipyard: an open frame on the axis that a hull sits inside. A level is a bay of the frame."""
 
-from Kit import ACCENT, HULL, JOINT_RADIUS, LAMP, PANEL, TRUSS, Builder, Yaw
+from Kit import ACCENT, HULL, JOINT_RADIUS, LAMP, PANEL, Builder, Yaw
 
 SHIPYARD_BAY_HEIGHT = 42.0
 SHIPYARD_END_HEIGHT = 3.0

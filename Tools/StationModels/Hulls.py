@@ -22,8 +22,8 @@ def Nozzle(_builder, _x, _y, _z, _radius, _length):
   """An engine bell opening aft, its throat at _z."""
   with _builder.At(Frame((_x, _y, _z), AFT)):
     _builder.Lathe(
-      [(0.0, 0.0), (_radius * 0.45, 0.0), (_radius, _length), (_radius * 0.85, _length), (_radius * 0.35, 0.3 * _length),
-       (0.0, 0.3 * _length)],
+      [(0.0, 0.0), (_radius * 0.45, 0.0), (_radius, _length), (_radius * 0.85, _length),
+       (_radius * 0.35, 0.3 * _length), (0.0, 0.3 * _length)],
       12,
       TRUSS,
     )

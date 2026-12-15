@@ -2,7 +2,7 @@
 
 import math
 
-from Kit import ACCENT, HULL, TRUSS, Builder, Spine, Yaw
+from Kit import ACCENT, Builder, Spine, Yaw
 
 COLLAR_HEIGHT = 14.0
 COLLAR_RADIUS = 16.0

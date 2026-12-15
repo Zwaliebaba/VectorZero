@@ -20,8 +20,8 @@ SHIELD_HOOP_SPACING = 100.0
 
 
 def Around(_radius, _height, _count):
-  return [(_radius * math.cos(2.0 * math.pi * index / _count), _height, _radius * math.sin(2.0 * math.pi * index / _count))
-          for index in range(_count)]
+  angles = [2.0 * math.pi * index / _count for index in range(_count)]
+  return [(_radius * math.cos(angle), _height, _radius * math.sin(angle)) for angle in angles]
 
 
 def ShieldFrame():

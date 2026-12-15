@@ -159,8 +159,8 @@ class Stage:
   def Assembly(self, _placements, _at=(0.0, 0.0, 0.0), _mode='lit', _turnDegrees=0.0):
     base = Translate(*_at) @ Yaw(_turnDegrees)
     for part in _placements:
-      self.Part(part.part, base @ Translate(0.0, part.height, 0.0) @ Yaw(part.yawDegrees) @ Scale(1.0, part.stretch, 1.0),
-                _mode)
+      placed = Translate(0.0, part.height, 0.0) @ Yaw(part.yawDegrees) @ Scale(1.0, part.stretch, 1.0)
+      self.Part(part.part, base @ placed, _mode)
 
   def Camera(self, _target, _azimuthDegrees, _elevationDegrees, _widthMeters):
     """An orthographic camera looking at _target. Azimuth 0 looks from +Z; a positive one comes round toward +X."""
@@ -427,7 +427,8 @@ def HullSheet(_out, _name, _sideOn, _title):
 
 def DockCloseUp(_out, _name):
   stage = Stage(1400, 900)
-  levels = Assembly.HOME_FULL
+  # The Array's mast would stand behind the caption: this picture is of the Dock, so the station stops at the Lab.
+  levels = {kind: level for kind, level in Assembly.HOME_FULL.items() if kind != 'Array'}
   stage.Assembly(Assembly.Station(levels)[0])
   dock = HeightOf(levels, 'Dock')
   for arm, hull in enumerate(('Freighter', 'SurveyShip', 'GuardShip', 'Settler', 'SurveyShip')):
@@ -435,18 +436,20 @@ def DockCloseUp(_out, _name):
   SeatShipAtLock(stage, HeightOf(levels, 'Command'))
   stage.Camera((0.0, dock + 30.0, 0.0), 28.0, 16.0, 380.0)
   stage.Sun(-35.0, 25.0)
-  stage.Label('ships at the Dock, at true scale: freighter, survey ship, guard ship, settler; the seat\'s ship at the lock',
-              stage.ScreenPoint(0.0, -112.0, (0.0, dock + 30.0, 0.0)), 5.6)
+  caption = "ships at the Dock, at true scale: freighter, survey ship, guard ship, settler; the seat's ship at the lock"
+  stage.Label(caption, stage.ScreenPoint(0.0, 112.0, (0.0, dock + 30.0, 0.0)), 5.6)
   stage.Render(_out, _name)
 
 
 PICTURES = {
   'StationCommand1Dark': lambda out, name: StationPicture(
-    out, name, Assembly.HOME_AT_COMMAND_1, 'dark', 160.0, 12.0, 'the home station at Command 1, dark: three free sites'),
+    out, name, Assembly.HOME_AT_COMMAND_1, 'dark', 160.0, 12.0,
+    'the home station at Command 1, dark: three free sites'),
   'StationCommand5Lit': lambda out, name: StationPicture(
     out, name, Assembly.HOME_FULL, 'lit', -35.0, 25.0, 'the home station at Command 5, every module at its highest'),
   'StationPhone': PhoneSheet,
-  'FamiliesArrayShipyard': lambda out, name: FamilySheet(out, name, ('Array', 'Shipyard'), 420.0, 96.0, 100.0),
+  'FamiliesArrayShipyard': lambda out, name: FamilySheet(
+    out, name, ('Array', 'Shipyard'), 420.0, 96.0, 100.0),
   'FamiliesCommandHabitatDepot': lambda out, name: FamilySheet(
     out, name, ('Command', 'Habitat', 'Depot'), 520.0, 84.0, 66.0, 1500, 560),
   'FamiliesDockLab': lambda out, name: FamilySheet(out, name, ('Dock', 'Lab'), 520.0, 126.0, 46.0, 1500, 480),

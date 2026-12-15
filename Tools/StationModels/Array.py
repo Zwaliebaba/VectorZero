@@ -2,7 +2,7 @@
 
 import math
 
-from Kit import ACCENT, HULL, LAMP, TRUSS, Band, Builder, Frame, Yaw
+from Kit import ACCENT, HULL, LAMP, Band, Builder, Frame, Yaw
 
 ARRAY_MAST_HEIGHT = 24.0
 ARRAY_TIP_HEIGHT = 40.0

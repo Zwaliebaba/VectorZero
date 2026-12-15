@@ -1,6 +1,6 @@
 """The keel: the lifter's berth at the foot of the spire, with the reactor and its radiators. Always there."""
 
-from Kit import ACCENT, HULL, JOINT_RADIUS, LAMP, PANEL, TRUSS, Band, Builder, Translate, Yaw
+from Kit import ACCENT, HULL, JOINT_RADIUS, LAMP, PANEL, TRUSS, Band, Builder, Yaw
 
 KEEL_HEIGHT = 44.0
 BERTH_RADIUS = 14.0

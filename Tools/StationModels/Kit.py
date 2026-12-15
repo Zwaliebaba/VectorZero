@@ -10,8 +10,12 @@ library gives cannot reach the baked bytes.
 import math
 from contextlib import contextmanager
 
+import bpy  # first: bmesh and mathutils are Blender's, and load only once it has
 import bmesh
 from mathutils import Matrix, Vector
+
+# The table's bytes are promised for one version of Blender: the one requirements.txt pins.
+BLENDER_VERSION = bpy.app.version_string
 
 HULL = 0
 PANEL = 1
@@ -248,7 +252,8 @@ class Builder:
       profile.append((_radius * math.cos(angle) if index else 0.0, -0.5 * _straight + _radius * math.sin(angle)))
     for index in range(_rings + 1):
       angle = 0.5 * math.pi * index / _rings
-      profile.append((_radius * math.cos(angle) if index < _rings else 0.0, 0.5 * _straight + _radius * math.sin(angle)))
+      radius = _radius * math.cos(angle) if index < _rings else 0.0
+      profile.append((radius, 0.5 * _straight + _radius * math.sin(angle)))
     self.Lathe(profile, _segments, _material, _smoothProfile=True)
 
   def Dish(self, _radius, _depth, _segments, _material, _rings=3, _thickness=0.25):

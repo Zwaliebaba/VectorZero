@@ -3,7 +3,7 @@
 A level is a deck: the core is level 1, and each level after it sets one deck on the core, under the cap.
 """
 
-from Kit import ACCENT, GLASS, HULL, JOINT_RADIUS, LAMP, TRUSS, Builder
+from Kit import ACCENT, GLASS, HULL, JOINT_RADIUS, LAMP, TRUSS, Builder, Yaw
 
 COMMAND_CORE_HEIGHT = 36.0
 COMMAND_DECK_HEIGHT = 12.0
@@ -81,6 +81,11 @@ def CommandCap():
     HULL,
   )
   b.Lathe([(JOINT_RADIUS, 5.5), (JOINT_RADIUS, COMMAND_CAP_HEIGHT), (0.0, COMMAND_CAP_HEIGHT)], 12, HULL)
+  # Three whips on the roof's slope, between the corners, each shorter than the Lab's lowest boom is high.
+  for index, tall in enumerate((11.0, 8.0, 9.5)):
+    with b.At(Yaw(30.0 + 120.0 * index)):
+      b.Box((15.5, 4.2, 0.0), (1.4, 1.2, 1.4), ACCENT)
+      b.Strut((15.5, 4.2, 0.0), (15.5, 4.2 + tall, 0.0), 0.25, TRUSS)
   return b
 
 

@@ -1,6 +1,6 @@
 """The Dock: arms standing out from a hub, a ship at the end of each, nose out. A level is an arm."""
 
-from Kit import ACCENT, GLASS, HULL, JOINT_RADIUS, LAMP, Band, Builder
+from Kit import ACCENT, GLASS, HULL, JOINT_RADIUS, LAMP, Builder
 
 DOCK_HUB_HEIGHT = 22.0
 HUB_RADIUS = 12.0

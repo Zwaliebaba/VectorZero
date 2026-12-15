@@ -18,7 +18,7 @@ from pathlib import Path
 
 import bpy
 
-from Kit import MATERIAL_NAMES
+from Kit import BLENDER_VERSION, MATERIAL_NAMES
 from Parts import PART_IDS, PART_NOTES, Builders
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -166,6 +166,7 @@ def Check(_table):
       wrong.append(f'{name}: the reserved words are not zero')
     if count == 0 or count % 3:
       wrong.append(f'{name}: {count} indices are not a whole number of triangles')
+      continue
     if firstIndex != nextIndex or baseVertex != nextVertex or firstIndex + count > indexCount:
       wrong.append(f'{name}: its indices or its vertices do not follow the part before it')
       continue
@@ -212,7 +213,7 @@ def Main():
     print(f'{name:<12} {vertexCount:>8} {triangleCount:>9}  {extent}')
   vertexTotal = sum(figure[1] for figure in figures)
   print(f'{len(figures)} parts, {vertexTotal} of {BUDGET_VERTICES} vertices, {sum(figure[2] for figure in figures)} '
-        f'triangles, {len(table)} of {BUDGET_BYTES} bytes, built in {built:.1f} s')
+        f'triangles, {len(table)} of {BUDGET_BYTES} bytes, built in {built:.1f} s with Blender {BLENDER_VERSION}')
 
   wrong = Check(table)
   if arguments.check:
@@ -223,7 +224,8 @@ def Main():
     TABLE_FILE.parent.mkdir(parents=True, exist_ok=True)
     TABLE_FILE.write_bytes(table)
     HEADER_FILE.write_bytes(header)
-    wrong += Check(TABLE_FILE.read_bytes()) if TABLE_FILE.read_bytes() != table else []
+    # What is checked is what is on the disk, read back as the game will read it.
+    wrong = Check(TABLE_FILE.read_bytes())
   for line in wrong[:40]:
     print(f'error: {line}', file=sys.stderr)
   if wrong:
