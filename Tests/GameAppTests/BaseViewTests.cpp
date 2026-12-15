@@ -3497,6 +3497,7 @@ public:
       const NeuronClient::Rect sheet = open.sheet.value_or(NeuronClient::Rect{});
       Assert::IsTrue(sheet == open.rail, L"The sheet is the rail's rect");
       Assert::IsTrue(open.station == before.station, L"The station keeps its frame");
+      Assert::IsTrue(open.station.value_or(NeuronClient::Rect{}).right <= sheet.left, L"clear of the sheet");
       Assert::IsFalse(harness.Shows(L"OPERATIONS"), L"and the rail is not drawn under the sheet");
       for (std::size_t mark = 0; mark < open.siteMarks.size(); ++mark)
       {
@@ -3511,6 +3512,31 @@ public:
       Assert::IsTrue(harness.Screen().Layout().rail == before.rail);
       Assert::IsTrue(harness.Shows(L"OPERATIONS"));
     }
+
+    // With the rail folded the station is framed wider; a sheet then takes the rail's open column, and the station and
+    // its callouts stand as with the rail open, clear of it, and go back to the folded framing when it closes.
+    harness.EditScreen().SetRailCollapsed(true);
+    static_cast<void>(harness.Frame());
+    const GameApp::BaseLayout folded = harness.Screen().Layout();
+    Assert::IsTrue(folded.rail.Width() < before.rail.Width() * 0.3f);
+    Assert::IsFalse(folded.station == before.station, L"Folded, the station has more room");
+    static_cast<void>(harness.TapAt(folded.siteMarks[FreeSite(harness.Fixture().Snapshot())].Center()));
+    const GameApp::BaseLayout& open = harness.Screen().Layout();
+    Assert::IsTrue(open.sheet.has_value() && open.station.has_value());
+    const NeuronClient::Rect sheet = open.sheet.value_or(NeuronClient::Rect{});
+    Assert::IsTrue(sheet == before.rail, L"The sheet is the rail's open column");
+    Assert::IsTrue(open.station == before.station, L"The station is framed as with the rail open");
+    Assert::IsTrue(open.station.value_or(NeuronClient::Rect{}).right <= sheet.left, L"and no part of it is under the sheet");
+    for (std::size_t mark = 0; mark < open.siteMarks.size(); ++mark)
+    {
+      Assert::IsTrue(clear(open.siteMarks[mark], sheet));
+      Assert::IsTrue(open.siteTargets[mark].x < sheet.left);
+    }
+    Assert::IsTrue(clear(open.walls, sheet));
+    static_cast<void>(harness.TapClose("site-sheet"));
+    Assert::IsTrue(harness.Screen().RailCollapsed(), L"Closed, the rail is folded as it was");
+    Assert::IsTrue(harness.Screen().Layout().station == folded.station);
+    Assert::IsTrue(harness.Screen().Layout().rail == folded.rail);
   }
 
   TEST_METHOD(OnADesktopTheSheetStandsBesideTheStationAndTheRailStays)
