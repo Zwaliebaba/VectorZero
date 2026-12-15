@@ -1,13 +1,14 @@
-// The mesh pipeline's light (ADR-072): one directional light, the star; a dim fill from the body below; a little
-// that reaches every face; and lamps that glow by the part's own factor. A material is a flat colour, one of six.
+// The mesh pipeline's light (ADR-072): one directional light, the star; the fill of the ground below, which fills a cone
+// of the sky round straight down; a little that reaches every face; and lamps that glow by the part's own factor. A
+// material is a flat colour, one of six.
 
 cbuffer Scene : register(b0)
 {
   float4 g_clipRows[4];  // the world to clip space
   float4 g_starToward;   // a unit vector in the world, toward the star
   float4 g_starColor;
-  float4 g_fillToward;   // toward the body below
-  float4 g_fillColor;
+  float4 g_fillToward;   // straight down, toward the body's centre; the fourth, the fill's linear term
+  float4 g_fillColor;    // the fill on a face looking straight down; the fourth, its square term
   float4 g_ambient;
   float4 g_materials[6]; // hull, panel, glass, lamp, truss, accent
 };
@@ -42,8 +43,13 @@ float4 main(MeshVertex _vertex) : SV_Target
   const float3 base = g_materials[material].rgb;
   const float3 lamp = g_materials[MATERIAL_LAMP].rgb;
 
-  const float3 light = g_ambient.rgb + g_starColor.rgb * saturate(dot(normal, g_starToward.xyz)) +
-                       g_fillColor.rgb * saturate(dot(normal, g_fillToward.xyz));
+  // The ground's fill on a face whose normal makes cosine c with straight down, as a share of a face looking down's:
+  // 1 - b - k + b c + k c^2, a fit to the integral over the cone the ground fills (ADR-072).
+  const float down = dot(normal, g_fillToward.xyz);
+  const float fillLinear = g_fillToward.w;
+  const float fillSquare = g_fillColor.w;
+  const float fill = saturate(1.0 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down);
+  const float3 light = g_ambient.rgb + g_starColor.rgb * saturate(dot(normal, g_starToward.xyz)) + g_fillColor.rgb * fill;
   float3 color = base * (light + lamp * (LAMP_SPILL_SHARE * g_lamp));
   if (material == MATERIAL_LAMP)
   {

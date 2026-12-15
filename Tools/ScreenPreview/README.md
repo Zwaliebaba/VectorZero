@@ -64,6 +64,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `system-run` | The system screen over the same run a minute in, on Cradle's outpost: what the default launch opens on (D138, ADR-037) |
 | `system-run-colony` | The same with a far colony held: Marrow founded on day 7 by a settler sent on day 1, seen half a day later, its outpost reporting across its light delay (D90, D250). Its stores are topped up on the universe for the settler's cargo and flight, as the trader's scenario calls its trader there (P-21) |
 | `system-run-day14` | The same run left alone to day 14 at 19:00, past the week-2 raid (P-21) |
+| `arrival` | A new run's first launch before it begins (C-19, ADR-073): the arrival over the first week's run, not stepped until the station is brought up and then stepped by the screen's clock, as the client does, and the system screen it hands over to. Nothing moves but by `wait:N`, the screen's clock: the black, the approach, the lock, then `tap:Bring the station up`, the climb and the first hint. `Design/Mockups/Arrival/` holds its shots |
 
 **Sizes:**
 
@@ -153,8 +154,9 @@ the debugger ("Vector:Zero frame: CPU … ms, GPU … ms, N glyphs"), which an o
 glyphs and changing screens, sends the same number, zoom and developer-navigation keys to its real
 HWND, and requires exit 0.
 
-- The default launch, the first week (D138), from an empty run folder: the base view, then the
-  developer page and back. `application-smoke.json` records it. It is the only launch since SA.9
+- The default launch, the first week (D138), from an empty run folder: a new run's arrival (C-19,
+  ADR-073), skipped with Escape, the station brought up with Enter and its climb skipped with Escape,
+  then the base view, then the developer page and back. `application-smoke.json` records it. It is the only launch since SA.9
   retired the Ruler's Desk and its `--desk` run (D117).
  Normal launches continue to select a hardware adapter.
 This covers x64 startup, swap-chain presentation, the message loop and keyboard integration; WARP still

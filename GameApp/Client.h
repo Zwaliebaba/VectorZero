@@ -2,6 +2,7 @@
 
 #include "WindowsHeaders.h"
 
+#include "ArrivalScreen.h"
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
@@ -96,6 +97,12 @@ private:
   /// SA.9 retired the seat screens (D117). Returns how much sim time may pass before it must be drawn
   /// again; a glide of the zoom asks for its frame through m_glideDueMilliseconds.
   [[nodiscard]] double ShowBase();
+  /// A frame of the arrival, while it fills the screen (C-19, D298). Returns when its next frame is due, in wall
+  /// milliseconds from now; nothing while it rests at the lock waiting for the player.
+  [[nodiscard]] std::optional<std::int64_t> ShowArrival();
+  /// The run begins (D298): its sim time's start now, its saves and its visits from now. At launch for a run restored
+  /// from its save; for a new run, when the station is brought up at the end of the arrival (ADR-073).
+  void BeginRun();
   /// The map of the run _feed is from, of the system its brief names (ADR-035).
   [[nodiscard]] const CommonLogic::StarSystem& SystemOf(const SeatFeed& _feed);
   /// Hands each visit whose record is complete to the visit log.
@@ -140,7 +147,10 @@ private:
   CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
   SystemScreen m_systemScreen;                        // the first week's map and planet screens (SA.8)
   std::optional<std::int64_t> m_glideDueMilliseconds; // the zoom's next frame, in wall milliseconds
-  std::optional<SavePolicy> m_savePolicy;             // from the moment the run folder is known
+  std::optional<SavePolicy> m_savePolicy;             // from the moment the run begins, when it is saved
+  std::optional<ArrivalScreen> m_arrival;             // a new run's arrival, until the base screen has taken over (C-19)
+  bool m_runBegun = true;                             // false while a new run waits on its arrival: nothing is stepped, timed or saved
+  bool m_runSaved = false;                            // the run is saved and logged: not beside a kept run (ADR-035)
   bool m_askingSeen = false;                          // the questions now open were seen opening
   bool m_attending = false;
   std::optional<std::int64_t> m_frameDueWallMilliseconds;

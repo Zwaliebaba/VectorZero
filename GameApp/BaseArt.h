@@ -90,10 +90,25 @@ struct LitDisc
   float weight = 1.0f;
 };
 
-/// The share of _view that is lit, 0 to 1: the day side of each disc, at its weight, and each of _solids, the boxes a
-/// lit station takes on the screen, in full. Where they overlap the brightest counts, once. Sampled on a fixed grid.
-[[nodiscard]] float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs,
-                             std::span<const NeuronClient::Rect> _solids) noexcept;
+/// A body seen from close above it, as FillSurfaceNear draws it (C-19, ADR-041), for LitShare: its camera, the light as
+/// that camera sees it (right, up, toward the viewer), and the viewport its axis offset is measured from.
+struct LitNearBody
+{
+  NeuronClient::NearBodyView view;
+  std::array<float, 3> light = {0.0f, 0.0f, 1.0f};
+  NeuronClient::Size viewport;
+};
+
+/// Where the ray of the pixel _pixel meets the body _near.view stands over, as PlanetPS.hlsl's near surface follows it:
+/// the cosine of the star's angle from the ground's own normal there, below 0 on the night side. Nothing where the ray
+/// passes over the horizon.
+[[nodiscard]] std::optional<float> NearBodyFacing(const LitNearBody& _near, NeuronClient::Point _pixel) noexcept;
+
+/// The share of _view that is lit, 0 to 1: the day side of each disc, at its weight, each of _solids, the boxes a lit
+/// station takes on the screen, in full, and the day side of _near, a body seen from close, in full: its night side
+/// hides stars and lights nothing. Where they overlap the brightest counts, once. Sampled on a fixed grid.
+[[nodiscard]] float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs, std::span<const NeuronClient::Rect> _solids,
+                             const LitNearBody* _near = nullptr) noexcept;
 
 /// How bright the stars are drawn while _litShare of the view is lit (D193, D307): an eye or a camera sets its exposure
 /// by the light of the whole view, so the stars' fixed light reads as 1 / (1 + SKY_DIMMING_GAIN * share) of the dark
