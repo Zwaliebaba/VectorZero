@@ -368,8 +368,6 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
-# The parts' models (ADR-076) are .obj files, which the compiler's objects above would hide. Blender's OBJ exporter
-# writes a <Part>.mtl beside each part it exports; the game reads only Materials.mtl.
-!GameData/Models/*.obj
-GameData/Models/*.mtl
-!GameData/Models/Materials.mtl
+# The parts' models (ADR-077) are GameData/Models/<Part>.glb, and nothing else goes in that folder.
+GameData/Models/*
+!GameData/Models/*.glb

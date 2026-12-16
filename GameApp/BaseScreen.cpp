@@ -1886,7 +1886,7 @@ std::vector<ShipBerth> BaseScreen::ReadBerths(const BaseSnapshot& _base, const S
       taken.push_back(slot);
     }
   }
-  std::vector<ShipBerth> berths = PlaceShips(_plan, ships);
+  std::vector<ShipBerth> berths = PlaceShips(_plan, ships, StationPointsOf(m_station));
 
   // What left or came since the last frame, while the clock runs and the last frame was just now.
   if (!m_clockMilliseconds.has_value())
@@ -1950,7 +1950,7 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
   // The seat's own ship at Command's lock, while the seat is here; it is not sent from the base (section 4).
   if (_base.seatDocked)
   {
-    if (const std::optional<NeuronClient::MeshTransform> lock = SeatShipAt(_plan); lock.has_value())
+    if (const std::optional<NeuronClient::MeshTransform> lock = SeatShipAt(_plan, StationPointsOf(m_station)); lock.has_value())
     {
       static_cast<void>(add(NeuronClient::StationPart::SeatShip, *lock));
     }
@@ -2201,7 +2201,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // The camera looks down by what puts the horizon where Cradle's station at the start has it in this box, so every
   // station, taller or shorter, over whichever body, keeps the same strip of the limb under it (C-20, ADR-047).
   plan.pitchRadians = StationPitchOnLine(plan, spireBox, _ui.Bounds(), ships);
-  const std::vector<ShipBerth> places = FramedBerths(plan, waiting);
+  const std::vector<ShipBerth> places = FramedBerths(plan, waiting, StationPointsOf(m_station));
   const StationCamera rest(plan, spireBox, _ui.Bounds(), ships);
   m_restDistance = rest.Distance();
   // On a glide from the map, the camera comes from the map's view of the body to its rest (C-20); otherwise it rests,
@@ -2346,7 +2346,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   scene.fillToward = fill.toward;
   scene.fillColor = fill.color;
   scene.ambient = LinearFromDisplay(STATION_AMBIENT);
-  scene.materials = StationMaterials(theme);
+  scene.materials = m_station->palette;
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
   std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);
   // A base still being founded stands dark, lit by the star and the ice alone, with no lamp and no ambient; one founded

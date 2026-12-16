@@ -30,7 +30,7 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <CopyFileToFolders Include="..\GameData\Models\*.obj;..\GameData\Models\Materials.mtl">
+    <CopyFileToFolders Include="..\GameData\Models\*.glb">
       <Filter>Models</Filter>
     </CopyFileToFolders>
   </ItemGroup>

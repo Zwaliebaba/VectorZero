@@ -230,10 +230,10 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <!-- The parts' models are files the game reads at startup (ADR-076): beside the executable, where Client finds them.
+    <!-- The parts' models are files the game reads at startup (ADR-077): beside the executable, where Client finds them.
          CopyFileToFolders takes part in Visual Studio's fast up-to-date check, so a model exported from Blender is
          copied on F5 with no code changed. -->
-    <CopyFileToFolders Include="..\GameData\Models\*.obj;..\GameData\Models\Materials.mtl">
+    <CopyFileToFolders Include="..\GameData\Models\*.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
   </ItemGroup>

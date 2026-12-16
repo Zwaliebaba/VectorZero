@@ -1,12 +1,13 @@
-"""Builds every part in code and writes it over GameData/Models/<Part>.obj: retired on 16 December 2026 (ADR-076).
+"""Builds every part in code and writes it over GameData/Models/<Part>.glb: retired on 16 December 2026 (ADR-076, ADR-077).
 
 usage: python3 Tools/StationModels/Seed/Bake.py            build, write every OBJ file and the MTL, read them back
        python3 Tools/StationModels/Seed/Bake.py --check    build, and fail unless the committed files are what it writes
 
 RUNNING IT WITHOUT --check OVERWRITES EVERY HAND EDIT IN GameData/Models/. The models are edited in Blender now;
 this script and the part scripts beside it seeded the files once and are kept as the record of how the parts were
-made. It builds the table in the old baked layout (ADR-072, "VZM1") in memory, writes it as OBJ with WriteObj.py,
-and reads the files back with ObjModel.py, which must give the same table, byte for byte.
+made. It builds the table in the old baked layout (ADR-072, "VZM1") in memory, writes it as glTF with WriteGlb.py, the
+seed palette and the seed points included, and reads the files back with GltfModel.py, which must give the same table,
+byte for byte.
 
 It is a development tool under Tools/: it never ships. It needs Python 3.13 and bpy, as requirements.txt pins it.
 """
@@ -24,10 +25,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from Kit import BLENDER_VERSION  # noqa: E402
-from ObjModel import BUDGET_BYTES, BUDGET_VERTICES, ReadObj, TableBytes  # noqa: E402
+from GltfModel import BUDGET_BYTES, BUDGET_VERTICES, ReadGltf, TableBytes  # noqa: E402
 from PartNames import PART_IDS  # noqa: E402
 from Parts import Builders  # noqa: E402
-from WriteObj import HEADER, INDEX, MODELS, PART, ROOT, VERTEX, MtlText, ObjFiles, Write  # noqa: E402
+from WriteGlb import MODELS, ROOT, GlbBytes, Write  # noqa: E402
+
+HEADER = struct.Struct('<4sIII')
+PART = struct.Struct('<IIIi3f3fII')
+VERTEX = struct.Struct('<3f3fI')
+INDEX = struct.Struct('<I')
 
 MAGIC = b'VZM1'
 
@@ -57,7 +63,8 @@ def Triangles(_builder):
 
 
 def BuildTable():
-  """The table's bytes, and a line of figures for each part."""
+  """The table's bytes, a line of figures for each part, and each part's (name, vertices, indices)."""
+  built = []
   parts = []
   vertices = []
   indices = []
@@ -76,6 +83,7 @@ def BuildTable():
     high = [max(vertex[0][axis] for vertex in partVertices) for axis in range(3)]
     parts.append(PART.pack(number, len(indices), len(partIndices), len(vertices), *low, *high, 0, 0))
     figures.append((name, len(partVertices), len(partIndices) // 3, low, high))
+    built.append((name, partVertices, partIndices))
     vertices += partVertices
     indices += partIndices
   table = bytearray(HEADER.pack(MAGIC, len(parts), len(vertices), len(indices)))
@@ -85,7 +93,7 @@ def BuildTable():
     table += VERTEX.pack(*position, *normal, material)
   for index in indices:
     table += INDEX.pack(index)
-  return bytes(table), figures
+  return bytes(table), figures, built
 
 
 def Main():
@@ -94,7 +102,7 @@ def Main():
   arguments = parser.parse_args()
 
   started = time.perf_counter()
-  table, figures = BuildTable()
+  table, figures, partsBuilt = BuildTable()
   built = time.perf_counter() - started
 
   print(f'{"part":<12} {"vertices":>8} {"triangles":>9}  bounds, m')
@@ -105,20 +113,17 @@ def Main():
   print(f'{len(figures)} parts, {vertexTotal} of {BUDGET_VERTICES} vertices, {sum(figure[2] for figure in figures)} '
         f'triangles, {len(table)} of {BUDGET_BYTES} bytes, built in {built:.1f} s with Blender {BLENDER_VERSION}')
 
-  files = ObjFiles(table)
   wrong = []
   if arguments.check:
-    expected = dict((f'{name}.obj', text) for name, text in files.items())
-    expected['Materials.mtl'] = MtlText()
-    for name, text in expected.items():
-      path = MODELS / name
-      if not path.is_file() or path.read_bytes() != text.encode('utf-8'):
+    for name, vertices, indices in partsBuilt:
+      path = MODELS / f'{name}.glb'
+      if not path.is_file() or path.read_bytes() != GlbBytes(name, vertices, indices):
         wrong.append(f'{path.relative_to(ROOT).as_posix()} is not what the scripts write')
   else:
-    Write(table)
+    Write(partsBuilt)
   # What is on the disk, read back as the game reads it, is the table the scripts built.
   if not wrong:
-    parts = [(number, ReadObj((MODELS / f'{name}.obj').read_text(encoding='utf-8')))
+    parts = [(number, ReadGltf((MODELS / f'{name}.glb').read_bytes()))
              for name, number in sorted(PART_IDS.items(), key=lambda item: item[1])]
     if TableBytes(parts) != table:
       wrong.append('the files do not read back as the table the scripts built')

@@ -143,17 +143,18 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   m_layout = {};
 
   const StationPlan plan = PlanStation(_base);
+  const StationPoints points = StationPointsOf(m_table);
   float lockHeight = 0.0f;
   for (const StationSection& section : plan.sections)
   {
     if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
     {
-      lockHeight = section.footMeters + 15.0f;
+      lockHeight = section.footMeters + points.lock[1];
     }
   }
   const double turn = STATION_REST_RADIANS;
   const double aspect = static_cast<double>(std::max(1.0f, _area.Width())) / static_cast<double>(std::max(1.0f, _area.Height()));
-  const ArrivalCamera camera(ArrivalViewAt(m_arrival, plan, turn, aspect, m_yaw.Radians(), LookPitchRadians(), now), _ui.Bounds());
+  const ArrivalCamera camera(ArrivalViewAt(m_arrival, plan, points, turn, aspect, m_yaw.Radians(), LookPitchRadians(), now), _ui.Bounds());
   const std::array<float, 3> sun = ArrivalSunToward(turn);
   const std::array<float, 3> seenSun = camera.Seen(sun);
   const float skyShare = m_arrival.SkyShare(now);
@@ -230,7 +231,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     scene.fillColor = fill.color;
     const std::array<float, 4> ambient = LinearFromDisplay(STATION_AMBIENT);
     scene.ambient = {ambient[0] * climbed, ambient[1] * climbed, ambient[2] * climbed, 0.0f};
-    scene.materials = StationMaterials(theme);
+    scene.materials = m_table->palette;
     std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_table, plan, turn);
     const float span = std::max(lockHeight, plan.heightMeters - lockHeight);
     for (NeuronClient::MeshInstance& instance : instances)
@@ -244,7 +245,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     {
       NeuronClient::MeshInstance hull;
       hull.part = static_cast<std::uint32_t>(*ship);
-      hull.world = ArrivalShipPose(m_arrival, turn, lockHeight, now);
+      hull.world = ArrivalShipPose(m_arrival, turn, lockHeight, points, now);
       hull.lamp = 1.0f;
       instances.push_back(hull);
       m_layout.ship = camera.ScreenAt({hull.world[3], hull.world[7], hull.world[11]});

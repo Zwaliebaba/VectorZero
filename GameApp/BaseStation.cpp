@@ -49,12 +49,6 @@ constexpr std::array<float, 3> LAB_BOOM_METERS = {6.5f, 12.0f, 17.5f};
 constexpr float ARRAY_MAST_METERS = 24.0f;
 constexpr float ARRAY_TIP_METERS = 40.0f;
 
-// Where ships wait (README section 4): a Dock arm's berth in the arm's space, and Command's lock in its core's.
-constexpr float ARM_BERTH_METERS = 55.0f;
-constexpr float ARM_BERTH_HEIGHT_METERS = 6.0f;
-constexpr float LOCK_HEIGHT_METERS = 15.0f;
-constexpr float LOCK_REACH_METERS = 36.0f;
-constexpr float SEAT_SHIP_OUT_METERS = 2.4f; // the seat's ship's belly off the lock's face, as Render.py stands it
 // Command's berths (D97: COMMAND_BERTHS).
 constexpr std::uint32_t COMMAND_PLACES = 2;
 // How far apart ships wait beside the seat's ship at Command, in metres.
@@ -325,15 +319,6 @@ std::array<float, 4> LinearFromDisplay(const std::array<float, 4>& _display) noe
 {
   return {NeuronClient::LinearFromDisplay(_display[0]), NeuronClient::LinearFromDisplay(_display[1]),
           NeuronClient::LinearFromDisplay(_display[2]), _display[3]};
-}
-
-std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept
-{
-  // The theme's colour shaded as the bench had it, as the screen shows it, then decoded to light.
-  const auto shade = [](const NeuronClient::Color& _color, float _share)
-  { return LinearFromDisplay(std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}); };
-  return {shade(_theme.standing, 0.62f), shade(_theme.mutedText, 0.42f), shade(_theme.background, 1.0f),
-          shade(_theme.needs, 1.0f),     shade(_theme.standing, 0.80f),  shade(_theme.accent, 0.85f)};
 }
 
 StationFill StationIceFill(const std::array<float, 4>& _starToward) noexcept
@@ -701,7 +686,28 @@ HullSize HullSizeOf(StationPart _hull) noexcept
   }
 }
 
-std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships)
+StationPoints StationPointsOf(const NeuronClient::ModelTable* _table) noexcept
+{
+  StationPoints points;
+  if (_table == nullptr)
+  {
+    return points;
+  }
+  if (const NeuronClient::ModelAttach* lock =
+        _table->FindAttach(static_cast<std::uint32_t>(StationPart::CommandCore), NeuronClient::STATION_LOCK_NODE))
+  {
+    points.lock = lock->position;
+  }
+  if (const NeuronClient::ModelAttach* berth =
+        _table->FindAttach(static_cast<std::uint32_t>(StationPart::DockArm), NeuronClient::STATION_BERTH_NODE))
+  {
+    points.berth = berth->position;
+    points.berthNose = berth->forward;
+  }
+  return points;
+}
+
+std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships, const StationPoints& _points)
 {
   std::vector<ShipBerth> berths;
   const StationSection* dock = nullptr;
@@ -723,23 +729,31 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
     return berths;
   }
 
-  // An arm's ships in line out from its berth, nose out, the longest hull and a gap apart.
+  // An arm's ships in line out from its berth along the berth's nose, the longest hull and a gap apart.
   const auto atArm = [&](const StationShip& _ship, std::uint32_t _place)
   {
     const std::size_t arm = _place % arms;
     const std::size_t place = _place / arms; // how many ships out in line from the arm
     const auto inLine = static_cast<float>(place);
     const StationPart hull = HullOf(_ship.kind);
-    const float out = ARM_BERTH_METERS + inLine * SHIP_LINE_PITCH_METERS + 0.5f * HullSizeOf(hull).lengthMeters;
+    const float line = inLine * SHIP_LINE_PITCH_METERS;
+    const float half = 0.5f * HullSizeOf(hull).lengthMeters;
+    const std::array<float, 3>& at = _points.berth;
+    const std::array<float, 3>& nose = _points.berthNose;
     // The first arm is the topmost, and the arms stand to one side and the other in turn, as StationInstances has them.
-    const float height = dock->footMeters + DOCK_HUB_METERS * static_cast<float>(arms - 1 - arm) + ARM_BERTH_HEIGHT_METERS;
+    const float x = at[0] + nose[0] * line + nose[0] * half;
+    const float height = dock->footMeters + DOCK_HUB_METERS * static_cast<float>(arms - 1 - arm) + at[1] + nose[1] * line + nose[1] * half;
+    const float z = at[2] + nose[2] * line + nose[2] * half;
     const double turn = PI * static_cast<double>(arm % 2);
     ShipBerth berth{_ship.ship, _ship.kind, _ship.slot, hull};
-    // Its nose from -Z to +X, out along the arm, then turned with its arm and raised to it.
-    berth.world = NeuronClient::MeshThen(
-      NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, -0.5 * PI), NeuronClient::MeshMoved(out, height, 0.0f)),
-      NeuronClient::MeshTurned(MeshAxis::Y, turn));
-    berth.nose = {static_cast<float>(std::cos(turn)), 0.0f, -static_cast<float>(std::sin(turn))};
+    // Its nose from -Z to the berth's, out along the arm, then turned with its arm and raised to it.
+    const double yaw = std::atan2(-static_cast<double>(nose[0]), -static_cast<double>(nose[2]));
+    berth.world =
+      NeuronClient::MeshThen(NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, yaw), NeuronClient::MeshMoved(x, height, z)),
+                             NeuronClient::MeshTurned(MeshAxis::Y, turn));
+    const double cosine = std::cos(turn);
+    const double sine = std::sin(turn);
+    berth.nose = {static_cast<float>(nose[0] * cosine + nose[2] * sine), 0.0f, static_cast<float>(-nose[0] * sine + nose[2] * cosine)};
     berth.away = berth.nose;
     berths.push_back(berth);
   };
@@ -756,8 +770,8 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
     // Along the lock's face, its tail beside the seat's ship and its nose out to its side; a further pair stands
     // further out from the face.
     const float x = side * (seat.halfWidthMeters + SHIP_SIDE_GAP_METERS + 0.5f * size.lengthMeters);
-    const float y = command->footMeters + LOCK_HEIGHT_METERS;
-    const float z = LOCK_REACH_METERS + 1.0f + size.halfWidthMeters + ring * (2.0f * widest.halfWidthMeters + SHIP_SIDE_GAP_METERS);
+    const float y = command->footMeters + _points.lock[1];
+    const float z = _points.lock[2] + 1.0f + size.halfWidthMeters + ring * (2.0f * widest.halfWidthMeters + SHIP_SIDE_GAP_METERS);
     ShipBerth berth{_ship.ship, _ship.kind, _ship.slot, hull};
     // Its nose from -Z to +X or to -X, roof up.
     berth.world = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, -0.5 * side * PI), NeuronClient::MeshMoved(x, y, z));
@@ -791,7 +805,7 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
   return berths;
 }
 
-std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships)
+std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships, const StationPoints& _points)
 {
   std::uint32_t fixed = 0;
   for (const StationSection& section : _plan.sections)
@@ -811,7 +825,7 @@ std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const Sh
   {
     places.push_back({0, CommonLogic::ShipKind::Settler, slot});
   }
-  std::vector<ShipBerth> framed = PlaceShips(_plan, places);
+  std::vector<ShipBerth> framed = PlaceShips(_plan, places, _points);
   for (const ShipBerth& ship : _ships)
   {
     if (ship.slot >= fixed)
@@ -822,7 +836,7 @@ std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const Sh
   return framed;
 }
 
-std::optional<MeshTransform> SeatShipAt(const StationPlan& _plan)
+std::optional<MeshTransform> SeatShipAt(const StationPlan& _plan, const StationPoints& _points)
 {
   for (const StationSection& section : _plan.sections)
   {
@@ -830,7 +844,7 @@ std::optional<MeshTransform> SeatShipAt(const StationPlan& _plan)
     {
       return NeuronClient::MeshThen(
         NeuronClient::MeshTurned(MeshAxis::X, 0.5 * PI),
-        NeuronClient::MeshMoved(0.0f, section.footMeters + LOCK_HEIGHT_METERS, LOCK_REACH_METERS + SEAT_SHIP_OUT_METERS));
+        NeuronClient::MeshMoved(_points.lock[0], section.footMeters + _points.lock[1], _points.lock[2] + SEAT_SHIP_OUT_METERS));
     }
   }
   return std::nullopt;

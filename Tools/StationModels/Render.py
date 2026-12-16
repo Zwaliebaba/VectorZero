@@ -9,8 +9,8 @@ so that it keeps its edge against the sky; nothing else lights the scene.
 
 --backfaces paints every face seen from behind in magenta: a part wound wrongly shows at once.
 
-Each part is GameData/Models/<Part>.obj, imported by Blender's own OBJ importer with the settings README.md gives, so
-the pictures show the files as the owner edits them (ADR-076). Where the parts stand is Seed/Assembly.py's tables.
+Each part is GameData/Models/<Part>.glb, imported by Blender's own glTF importer, so the pictures show the files as the
+owner edits them (ADR-077). Where the parts stand is Seed/Assembly.py's tables.
 
 The pictures are owner-review material, not the game: the game's renderer draws the same files its own way.
 """
@@ -191,18 +191,23 @@ class Stage:
     return self.m_meshes[key]
 
   def Imported(self, _part):
-    """The part's file, as Blender's OBJ importer reads it with README.md's settings: its mesh, the object removed."""
+    """The part's file, as Blender's glTF importer reads it: its mesh, the objects removed (its empties are points)."""
     if _part not in self.m_imported:
       before = set(bpy.data.objects)
-      bpy.ops.wm.obj_import(filepath=str(MODELS / f'{_part}.obj'), forward_axis='NEGATIVE_Z', up_axis='Y')
+      bpy.ops.import_scene.gltf(filepath=str(MODELS / f'{_part}.glb'))
       added = [thing for thing in bpy.data.objects if thing not in before]
-      if len(added) != 1 or added[0].type != 'MESH':
-        raise RuntimeError(f'{_part}.obj imported as {len(added)} objects, not one mesh')
-      mesh = added[0].data
-      bpy.data.objects.remove(added[0])
+      meshes = [thing for thing in added if thing.type == 'MESH']
+      if len(meshes) != 1:
+        raise RuntimeError(f'{_part}.glb imported {len(meshes)} meshes, not one')
+      mesh = meshes[0].data
+      # The importer turns glTF's +Y up to Blender's +Z up in the mesh's own data; the pictures place parts in the game's
+      # axes, glTF's, so the mesh is turned back: Blender's (x, y, z) is glTF's (x, -z, y).
+      mesh.transform(Matrix.Rotation(-0.5 * math.pi, 4, 'X') @ meshes[0].matrix_world)
+      for thing in added:
+        bpy.data.objects.remove(thing)
       unknown = [material.name for material in mesh.materials if material.name.split('.')[0] not in MATERIAL_NAMES]
       if unknown:
-        raise RuntimeError(f'{_part}.obj names materials the game does not have: {unknown}')
+        raise RuntimeError(f'{_part}.glb names materials the game does not have: {unknown}')
       self.m_imported[_part] = mesh
     return self.m_imported[_part]
 

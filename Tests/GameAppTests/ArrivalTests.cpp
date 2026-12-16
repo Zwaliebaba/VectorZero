@@ -229,7 +229,7 @@ public:
     // centre 2.4 m out from it, its nose (its -Z) up the spire and its belly (its -Y) to the lock.
     const Arrival arrival(START);
     constexpr float LOCK = 101.0f;
-    const NeuronClient::MeshTransform docked = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, AT_LOCK);
+    const NeuronClient::MeshTransform docked = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationPoints{}, AT_LOCK);
     Assert::AreEqual(0.0f, docked[3], 1e-3f);
     Assert::AreEqual(LOCK, docked[7], 1e-3f);
     Assert::AreEqual(38.4f, docked[11], 1e-3f);
@@ -238,7 +238,7 @@ public:
     const std::array<float, 3> belly = NeuronClient::MeshPointAt(docked, {0.0f, -1.0f, 0.0f});
     Assert::AreEqual(37.4f, belly[2], 1e-3f, L"Belly to the lock");
     // Coming in, tail first along the lock's face, braking on its engine.
-    const NeuronClient::MeshTransform coming = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, START + 5'000);
+    const NeuronClient::MeshTransform coming = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationPoints{}, START + 5'000);
     const std::array<float, 3> tail = NeuronClient::MeshPointAt(coming, {0.0f, 0.0f, 1.0f});
     Assert::IsTrue(tail[2] < coming[11], L"Its tail toward the station");
     Assert::IsTrue(coming[11] > 1'000.0f);

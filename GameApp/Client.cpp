@@ -5,7 +5,7 @@
 #include "Arden.h"
 #include "BodyCard.h"
 #include "Monitor.h"
-#include "ObjModel.h"
+#include "GltfModel.h"
 #include "PixMarkers.h"
 #include "RunFile.h"
 #include "SeatReading.h"
@@ -27,6 +27,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -447,7 +448,7 @@ void Client::ObserveAttention()
 
 std::optional<std::wstring> Client::CreateStation()
 {
-  // The models are files the owner edits in Blender (ADR-076), copied by the build to GameData\Models beside the
+  // The models are files the owner edits in Blender (ADR-077), copied by the build to GameData\Models beside the
   // executable. The folder is found from the executable's own path, never the working directory, which a shortcut or a
   // test harness may set anywhere.
   std::filesystem::path folder = ExecutableFolder();
@@ -457,13 +458,19 @@ std::optional<std::wstring> Client::CreateStation()
   }
   folder /= L"GameData";
   folder /= L"Models";
-  std::array<NeuronClient::ObjFile, NeuronClient::STATION_PART_COUNT> files = {};
+  // Each part with the points the game places ships by, which its file must name.
+  std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
+  for (const NeuronClient::StationNode& node : NeuronClient::STATION_REQUIRED_NODES)
+  {
+    required[static_cast<std::size_t>(node.part)].push_back(node.name);
+  }
+  std::array<NeuronClient::GltfFile, NeuronClient::STATION_PART_COUNT> files = {};
   for (std::uint32_t part = 0; part < NeuronClient::STATION_PART_COUNT; ++part)
   {
-    files[part] = {part, NeuronClient::STATION_PART_NAMES[part]};
+    files[part] = {part, NeuronClient::STATION_PART_NAMES[part], required[part]};
   }
   std::size_t droppedTriangles = 0;
-  if (const std::optional<std::string> fault = NeuronClient::LoadObjFolder(folder, files, m_stationTable, droppedTriangles))
+  if (const std::optional<std::string> fault = NeuronClient::LoadGltfFolder(folder, files, m_stationTable, droppedTriangles))
   {
     return std::format(L"The station's models could not be read: GameData\\Models\\{}", WideFromUtf8(*fault));
   }

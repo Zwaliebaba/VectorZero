@@ -111,6 +111,21 @@ struct StationPlan
 [[nodiscard]] std::vector<NeuronClient::MeshInstance> StationInstances(const NeuronClient::ModelTable& _table, const StationPlan& _plan,
                                                                        double _turnRadians);
 
+/// Where ships stand by the station's parts, each in its part's own space (ADR-077): read from the named points of the
+/// parts' files (STATION_REQUIRED_NODES). The values here are the seed's, which the files were written with.
+struct StationPoints
+{
+  std::array<float, 3> lock = {0.0f, 15.0f, 36.0f};    // Command's lock, in its core's space: the middle of its face, toward +Z
+  std::array<float, 3> berth = {55.0f, 6.0f, 0.0f};    // a Dock arm's berth, in the arm's space: a waiting ship's tail
+  std::array<float, 3> berthNose = {1.0f, 0.0f, 0.0f}; // the way a ship at the berth points, unit length
+};
+/// How far the seat's ship's centre stands out from Command's lock, its belly on the face, in metres.
+inline constexpr float SEAT_SHIP_OUT_METERS = 2.4f;
+
+/// The points _table names; the seed's where it names none, or there is no table. A loaded table always names them: the
+/// loader refuses a file that lacks one (GameApp/Client.cpp), so only a table made by hand, or none, falls back.
+[[nodiscard]] StationPoints StationPointsOf(const NeuronClient::ModelTable* _table) noexcept;
+
 /// A ship waiting at the station (C-18, Design/3DPlan.md section 4): one of the base's own, docked here, or the trader's
 /// while it calls (D125), which is never sent. The seat's own ship is not one: it stands at Command's lock.
 struct StationShip
@@ -153,11 +168,13 @@ struct HullSize
 /// SHIP_LINE_PITCH_METERS apart. Without a Dock every ship waits at Command, each pair further out from the face.
 /// Without Command or a Dock there is no berth, and none is placed.
 inline constexpr float SHIP_LINE_PITCH_METERS = 130.0f;
-[[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships);
+[[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships,
+                                                const StationPoints& _points);
 
 /// What the Dock's shot frames of its ships (C-18): every arm's first place and Command's two, each as the longest hull,
 /// so that the view at the Dock does not move as ships come and go; and any of _ships waiting beyond them, in line.
-[[nodiscard]] std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships);
+[[nodiscard]] std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships,
+                                                  const StationPoints& _points);
 
 /// The drum round the station's axis that ships sweep whichever way it is turned: how far they reach from the axis,
 /// and their lowest and highest points along it, in metres.
@@ -172,7 +189,7 @@ struct StationReach
 
 /// Where the seat's own ship stands while the seat is docked here (README section 4): at Command's lock, nose up the
 /// spire and belly to the lock. Nothing without Command.
-[[nodiscard]] std::optional<NeuronClient::MeshTransform> SeatShipAt(const StationPlan& _plan);
+[[nodiscard]] std::optional<NeuronClient::MeshTransform> SeatShipAt(const StationPlan& _plan, const StationPoints& _points);
 
 /// How a ship leaves its berth (Design/3DPlan.md section 4, D193): it backs off on its thrusters at
 /// SHIP_BACK_OFF_MILLI_G for SHIP_BACK_OFF_SECONDS, then its drive takes it along its nose at its kind's thrust
@@ -258,10 +275,6 @@ struct StationFill
 /// _display's first three parts decoded from display values to light (NeuronClient::LinearFromDisplay), its fourth kept:
 /// how a colour authored as the screen shows it enters the mesh pass, which lights in light (C-25, ADR-072).
 [[nodiscard]] std::array<float, 4> LinearFromDisplay(const std::array<float, 4>& _display) noexcept;
-
-/// The six materials the station's parts are drawn in, from the theme's colours (Ui.h), as the bench had them (ADR-072):
-/// hull, panel, glass, lamp, truss and accent; decoded to light, so a face lit full shows the theme's colour (C-25).
-[[nodiscard]] std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept;
 
 /// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle, and
 /// for _plan's body and orbit (C-20): 22.2 degrees for Veil and 31.0 for Marrow at 200 km.

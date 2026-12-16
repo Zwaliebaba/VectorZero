@@ -34,6 +34,12 @@ namespace GameAppTests
 namespace
 {
 
+/// The points ships stand by, as the screens read them from the table (ADR-077).
+[[nodiscard]] GameApp::StationPoints Points()
+{
+  return GameApp::StationPointsOf(&StationTable());
+}
+
 /// A base of _sites, each a module of its kind and level or free.
 [[nodiscard]] BaseSnapshot BaseOf(std::vector<GameApp::BaseSite> _sites)
 {
@@ -465,7 +471,7 @@ public:
                                                         {8, CommonLogic::ShipKind::Guard, 1},
                                                         {9, CommonLogic::ShipKind::Settler, 4},
                                                         {10, CommonLogic::ShipKind::Freighter, 2}}};
-    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships, Points());
     Assert::AreEqual(std::size_t{4}, berths.size());
     const auto tail = [&](const GameApp::ShipBerth& _berth)
     { return NeuronClient::MeshPointAt(_berth.world, {0.0f, 0.0f, 0.5f * GameApp::HullSizeOf(_berth.hull).lengthMeters}); };
@@ -499,9 +505,9 @@ public:
     // the lock's height; with neither Command nor a Dock no ship has a berth, and the seat's ship stands nowhere.
     const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}));
     const std::array<GameApp::StationShip, 2> ships = {{{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Settler, 1}}};
-    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships, Points());
     Assert::AreEqual(std::size_t{2}, berths.size());
-    const std::optional<NeuronClient::MeshTransform> seat = GameApp::SeatShipAt(plan);
+    const std::optional<NeuronClient::MeshTransform> seat = GameApp::SeatShipAt(plan, Points());
     Assert::IsTrue(seat.has_value());
     const NeuronClient::MeshTransform lock = seat.value_or(NeuronClient::MeshTransform{});
     // The lock is 15 m up Command's 36 m core, on its face 36 m toward +Z: Command stands on the keel and one collar.
@@ -521,8 +527,40 @@ public:
       Assert::IsTrue(berth.world[11] - GameApp::HullSizeOf(berth.hull).halfWidthMeters > 36.0f, L"Out from the face");
       Assert::IsTrue(berth.away == std::array<float, 3>{0.0f, 0.0f, 1.0f});
     }
-    Assert::IsTrue(GameApp::PlaceShips(GameApp::PlanStation(BaseOf({{std::nullopt, 0}})), ships).empty());
-    Assert::IsFalse(GameApp::SeatShipAt(GameApp::PlanStation(BaseOf({{std::nullopt, 0}}))).has_value());
+    Assert::IsTrue(GameApp::PlaceShips(GameApp::PlanStation(BaseOf({{std::nullopt, 0}})), ships, Points()).empty());
+    Assert::IsFalse(GameApp::SeatShipAt(GameApp::PlanStation(BaseOf({{std::nullopt, 0}})), Points()).has_value());
+  }
+
+  TEST_METHOD(ShipsStandByThePointsTheTableNames)
+  {
+    // ADR-077: the berth and the lock are the parts' named points, not the code's. A table that moves them moves the ships.
+    NeuronClient::ModelTable moved = StationTable();
+    for (NeuronClient::ModelAttach& attach : moved.attaches)
+    {
+      if (attach.name == NeuronClient::STATION_BERTH_NODE)
+      {
+        attach.position = {60.0f, 7.0f, 0.0f};
+        attach.forward = {0.0f, 0.0f, -1.0f}; // nose along -Z, square to the arm
+      }
+      if (attach.name == NeuronClient::STATION_LOCK_NODE)
+      {
+        attach.position = {0.0f, 20.0f, 40.0f};
+      }
+    }
+    const GameApp::StationPoints points = GameApp::StationPointsOf(&moved);
+    Assert::IsTrue(points.berth == std::array<float, 3>{60.0f, 7.0f, 0.0f});
+    Assert::IsTrue(points.lock == std::array<float, 3>{0.0f, 20.0f, 40.0f});
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 1}}));
+    const std::array<GameApp::StationShip, 1> ships = {{{7, CommonLogic::ShipKind::Settler, 0}}};
+    const GameApp::ShipBerth berth = GameApp::PlaceShips(plan, ships, points).front();
+    const float half = 0.5f * GameApp::HullSizeOf(berth.hull).lengthMeters;
+    Assert::AreEqual(60.0f, berth.world[3], 1e-3f);
+    Assert::AreEqual(-half, berth.world[11], 1e-3f, L"Out along the berth's nose");
+    Assert::AreEqual(-1.0f, berth.nose[2], 1e-6f);
+    const NeuronClient::MeshTransform seat = GameApp::SeatShipAt(plan, points).value_or(NeuronClient::MeshTransform{});
+    Assert::AreEqual(40.0f + GameApp::SEAT_SHIP_OUT_METERS, seat[11], 1e-3f);
+    // Without a table, or with one that names none, the seed's points stand.
+    Assert::IsTrue(GameApp::StationPointsOf(nullptr).berth == GameApp::StationPoints{}.berth);
   }
 
   TEST_METHOD(ALeavingShipBacksOffThenItsDriveTakesItOutAtItsThrust)
@@ -531,7 +569,7 @@ public:
     // backing off at 0.02 g, 24 s of its own, is 56.5 m; then the drive along its nose at its kind's thrust.
     const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 1}}));
     const std::array<GameApp::StationShip, 1> ships = {{{7, CommonLogic::ShipKind::Settler}}};
-    const GameApp::ShipBerth berth = GameApp::PlaceShips(plan, ships).front();
+    const GameApp::ShipBerth berth = GameApp::PlaceShips(plan, ships, Points()).front();
     Assert::IsTrue(GameApp::LeavingBerth(berth, 0.0) == berth.world, L"It starts at its berth");
     const double backOff = 0.5 * 0.02 * 9.80665 * 24.0 * 24.0;
     Assert::AreEqual(berth.world[3] + static_cast<float>(backOff), GameApp::LeavingBerth(berth, 2.0)[3], 0.01f);
@@ -565,7 +603,7 @@ public:
                                                           {ModuleKind::Depot, 2},
                                                           {ModuleKind::Lab, 1}}));
     const std::array<GameApp::StationShip, 2> ships = {{{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Settler, 1}}};
-    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships, Points());
     const NeuronClient::Rect box = {700.0f, 150.0f, 1300.0f, 1200.0f};
     const NeuronClient::Rect frame = {0.0f, 0.0f, 2000.0f, 1300.0f};
     const NeuronClient::Rect room = {500.0f, 100.0f, 1500.0f, 1250.0f};
