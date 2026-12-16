@@ -760,9 +760,9 @@ bool MeshPipeline::EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heig
     view.Format = SwapChain::LINEAR_TARGET_FORMAT;
     view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
     view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    D3D12_CPU_DESCRIPTOR_HANDLE samples = m_shaderHeap->GetCPUDescriptorHandleForHeapStart();
-    samples.ptr += static_cast<SIZE_T>(HEAP_SAMPLES) * m_shaderDescriptorBytes;
-    m_device->CreateShaderResourceView(m_color.Get(), &view, samples);
+    D3D12_CPU_DESCRIPTOR_HANDLE samplesView = m_shaderHeap->GetCPUDescriptorHandleForHeapStart();
+    samplesView.ptr += static_cast<SIZE_T>(HEAP_SAMPLES) * m_shaderDescriptorBytes;
+    m_device->CreateShaderResourceView(m_color.Get(), &view, samplesView);
   }
   m_widthPixels = _widthPixels;
   m_heightPixels = _heightPixels;
