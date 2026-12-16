@@ -137,7 +137,7 @@ template <typename T> void HashValue(std::uint64_t& _hash, const T& _value)
   Hash(_hash, &_value, sizeof(T));
 }
 
-/// The table's hash as the old baked layout lays it out (ADR-072, "VZM1"), field by field.
+/// A hash of the whole table, field by field in the old baked layout's order (ADR-072): two tables that hash alike are alike.
 [[nodiscard]] std::uint64_t TableHash(const ModelTable& _table)
 {
   std::uint64_t hash = 14695981039346656037ULL;
@@ -165,15 +165,6 @@ template <typename T> void HashValue(std::uint64_t& _hash, const T& _value)
   }
   return hash;
 }
-
-/// What the scripts last baked, NeuronClient/Model/StationParts.bin before it was retired (ADR-076): each part's
-/// vertices and triangles, and FNV-1a over the file's 915,836 bytes.
-constexpr std::array<std::array<std::size_t, 2>, NeuronClient::STATION_PART_COUNT> SEED_COUNTS = {{
-  {1321, 1052}, {346, 256}, {582, 800}, {242, 176},  {528, 304},   {1430, 1384}, {362, 384},   {222, 140},  {568, 340},
-  {318, 176},   {285, 180}, {482, 480}, {248, 240},  {1626, 1052}, {748, 396},   {1262, 672},  {1296, 752}, {1538, 3072},
-  {768, 1536},  {646, 600}, {721, 652}, {1082, 776}, {982, 608},   {2706, 3120}, {1878, 2560}, {902, 632},
-}};
-constexpr std::uint64_t SEED_TABLE_HASH = 0xcf466d7c1e8d5437ULL;
 
 } // namespace
 
@@ -326,10 +317,10 @@ public:
     Assert::IsTrue(fault == std::optional<std::string>{"NoSuchPart.obj is missing"});
   }
 
-  // The committed files, as the build copies them beside the executable: they read clean, and they are the table the
-  // scripts last baked, to the bit. The first hand edit of a model changes that table: it updates SEED_COUNTS and
-  // SEED_TABLE_HASH, or drops them and keeps the rest.
-  TEST_METHOD(TheCommittedFilesReadCleanAndAreTheSeedTable)
+  // The committed files, as the build copies them beside the executable: every part reads clean, none is empty, no
+  // triangle is dropped, and the whole is within the budget. The files are the source (ADR-076): this holds whatever
+  // shapes the owner gives them in Blender.
+  TEST_METHOD(EveryCommittedFileReadsClean)
   {
     const std::vector<NeuronClient::ObjFile> files = StationFiles();
     ModelTable table;
@@ -346,12 +337,12 @@ public:
     Assert::AreEqual(std::size_t{0}, dropped);
     for (std::size_t part = 0; part < files.size(); ++part)
     {
-      const std::size_t next = part + 1 < files.size() ? static_cast<std::size_t>(table.parts[part + 1].baseVertex) : table.vertices.size();
       Assert::AreEqual(static_cast<std::uint32_t>(part), table.parts[part].partId);
-      Assert::AreEqual(SEED_COUNTS[part][0], next - static_cast<std::size_t>(table.parts[part].baseVertex));
-      Assert::AreEqual(SEED_COUNTS[part][1], std::size_t{table.parts[part].indexCount} / 3);
+      Assert::IsTrue(table.parts[part].indexCount > 0);
     }
-    Assert::AreEqual(SEED_TABLE_HASH, TableHash(table));
+    Assert::IsTrue(table.vertices.size() <= NeuronClient::MODEL_BUDGET_VERTICES);
+    Assert::IsTrue(NeuronClient::ModelTableBytes(table.parts.size(), table.vertices.size(), table.indices.size()) <=
+                   NeuronClient::MODEL_BUDGET_BYTES);
     Assert::IsTrue(table.parts[static_cast<std::size_t>(NeuronClient::StationPart::ShieldField)].glow);
   }
 };

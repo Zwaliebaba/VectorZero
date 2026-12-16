@@ -16,8 +16,8 @@ It is a development tool under `Tools/`: it never ships and never links, so R14 
 2. **Edit** it. Keep the conventions of section 2 and assign each face one of the seven materials. Use a modifier if you like: the export applies it.
 3. **Export** over the same file: File, Export, Wavefront (.obj), with **Limit to Selected Only** on and only the part selected, **Forward Axis -Z**, **Up Axis Y**, **Scale 1.0**, **Apply Modifiers** on, **Normals** on ("Write normals"), **Materials** on ("Write materials", which writes the `usemtl` lines the game reads), and **UV Coordinates** off, since the game passes them over. **Triangulated Mesh** is optional: the loader triangulates any polygon, concave ones included. The exporter also writes a `<Part>.mtl` beside the file; git ignores it, and the game reads only the names.
 4. **Check** it: `python3 Tools/StationModels/Check.py`. A fault names the file and the line.
-5. **Run the game.** The build copies `GameData/Models/` beside the executable, and the game reads it at launch; a file it refuses stops the launch with the same file and line.
-6. **Commit** the file, and the pictures if you rendered them. The first hand edit also updates or drops `SEED_COUNTS` and `SEED_TABLE_HASH` in `Tests/NeuronClientTests/ObjModelTests.cpp`, which hold the seed's exact table.
+5. **Run the game.** The build copies the files beside the executable, even when no code changed (F5 is enough), and the game reads them at launch; a file it refuses stops the launch with the same file and line.
+6. **Commit** the file, and the pictures if you rendered them. `ObjModelTests.EveryCommittedFileReadsClean` holds every committed file to the same rules on Windows; it pins no shape, so an edit needs no change to it.
 
 ```sh
 python3 Tools/StationModels/Check.py           # no Blender: every file reads clean, the budget holds, the header names the parts
