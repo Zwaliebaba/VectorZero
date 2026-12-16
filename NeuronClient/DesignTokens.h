@@ -10,10 +10,9 @@ namespace NeuronClient
 // Motion. Every motion in the interface says something about the world: the pulse is a thing under way
 // now, the new mark is a thing not yet seen, the flash is a value that just changed. None loops faster
 // than the pulse, and nothing flashes for good.
-inline constexpr double MOTION_PULSE_PERIOD_SECONDS = 2.0;  // LIVE and the job being built (D201)
-inline constexpr double MOTION_NEW_ITEM_SECONDS = 12.0;     // an operation the player has not seen stays marked
-inline constexpr double MOTION_CHANGE_FLASH_SECONDS = 1.5;  // a figure that changed is lit, then eases back
-inline constexpr double MOTION_ORBIT_PERIOD_SECONDS = 90.0; // a docked ship's slow turn round the base
+inline constexpr double MOTION_PULSE_PERIOD_SECONDS = 2.0; // LIVE and the job being built (D201)
+inline constexpr double MOTION_NEW_ITEM_SECONDS = 12.0;    // an operation the player has not seen stays marked
+inline constexpr double MOTION_CHANGE_FLASH_SECONDS = 1.5; // a figure that changed is lit, then eases back
 
 // Surfaces laid over the world. A panel is translucent, so that the world shows under it; only a
 // sheet that asks for a decision is close to opaque.

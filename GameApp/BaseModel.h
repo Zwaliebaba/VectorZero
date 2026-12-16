@@ -291,7 +291,6 @@ struct RailItem
   bool expires = false;                          // Decision: decideBy is when an offer expires (D120, ADR-033)
   std::optional<CommonLogic::SimTime> lightLeft; // a fact from a distance: its age runs from here
   RailJump jump;
-  std::wstring lead; // a block of its own above the title, muted: the story's premise on the first hint (C-11)
 };
 
 /// A governed colony's plan as the seat knows it (D101, SB.5, SB.9): from the seat's own records of its
