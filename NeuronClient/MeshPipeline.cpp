@@ -7,10 +7,13 @@
 #include "CompiledShader/MeshPS.h"
 #include "CompiledShader/MeshResolvePS.h"
 #include "CompiledShader/MeshResolveVS.h"
+#include "CompiledShader/MeshShadowPS.h"
+#include "CompiledShader/MeshShadowVS.h"
 #include "CompiledShader/MeshVS.h"
 #include "GraphicsDevice.h"
 #include "PixMarkers.h"
 
+#include <algorithm>
 #include <array>
 #include <climits>
 #include <cstddef>
@@ -23,12 +26,33 @@ namespace NeuronClient
 namespace
 {
 
-constexpr UINT ROOT_SCENE = 0;    // b0: the MeshScene, a constant buffer in upload memory
-constexpr UINT ROOT_INSTANCE = 1; // b1: the MeshInstance, as root constants
-constexpr UINT ROOT_SAMPLES = 2;  // t0: the multisampled colour target, for the resolve
+constexpr UINT ROOT_SCENE = 0;         // b0: the MeshScene, a constant buffer in upload memory
+constexpr UINT ROOT_INSTANCE = 1;      // b1: the MeshInstance, as root constants
+constexpr UINT ROOT_LIGHTS = 2;        // t1: the pass's lights, in upload memory
+constexpr UINT ROOT_LIGHT_INDICES = 3; // t2: each instance's run of them
+constexpr UINT ROOT_SHADOW_VIEWS = 4;  // t3: the lights' views
+constexpr UINT ROOT_SHADOWS = 5;       // t4: the shadow array
+constexpr UINT ROOT_SAMPLES = 6;       // t0: the multisampled colour target, for the resolve
 constexpr UINT INSTANCE_CONSTANT_COUNT = static_cast<UINT>(sizeof(MeshInstance) / sizeof(std::uint32_t));
 constexpr UINT RESOLVE_VERTICES = 3;
-constexpr UINT QUERIES_PER_FRAME = 2;
+// A frame's first pass: its start, the end of its shadow maps, and its end.
+constexpr UINT QUERIES_PER_FRAME = 3;
+// The shader-visible heap: the multisampled target's view, then the shadow array's.
+constexpr UINT HEAP_SAMPLES = 0;
+constexpr UINT HEAP_SHADOWS = 1;
+constexpr UINT HEAP_SIZE = 2;
+constexpr std::uint64_t BUFFER_ALIGNMENT = 256;
+
+/// What a shadow view is drawn with (Shader/MeshShadowVS.hlsl): the world to the view, where the part stands, and the
+/// light's place and reach.
+struct ShadowConstants
+{
+  ClipTransform view = {};
+  MeshTransform world = {};
+  std::array<float, 4> light = {};
+};
+constexpr UINT SHADOW_CONSTANT_COUNT = static_cast<UINT>(sizeof(ShadowConstants) / sizeof(std::uint32_t));
+static_assert(SHADOW_CONSTANT_COUNT == 32, "a shadow view's constants are 32 root constants");
 
 // What the multisampled colour target is cleared to: nothing, so that the resolve lays only the solids over the frame.
 constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -77,11 +101,11 @@ constexpr float CLEAR_DEPTH = 1.0f;
 }
 
 [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> MakeHeap(ID3D12Device* _device, D3D12_DESCRIPTOR_HEAP_TYPE _type,
-                                                                    D3D12_DESCRIPTOR_HEAP_FLAGS _flags) noexcept
+                                                                    D3D12_DESCRIPTOR_HEAP_FLAGS _flags, UINT _count = 1) noexcept
 {
   D3D12_DESCRIPTOR_HEAP_DESC desc = {};
   desc.Type = _type;
-  desc.NumDescriptors = 1;
+  desc.NumDescriptors = _count;
   desc.Flags = _flags;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
   if (FAILED(_device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&heap))))
@@ -91,10 +115,42 @@ constexpr float CLEAR_DEPTH = 1.0f;
   return heap;
 }
 
+/// _values copied into _ring at the buffer alignment, or a single zeroed element when there are none, so that a root view
+/// always names memory; nothing when the ring has no room.
+template <typename T>
+[[nodiscard]] std::optional<D3D12_GPU_VIRTUAL_ADDRESS> UploadAtLeastOne(UploadRing& _ring, std::span<const T> _values) noexcept
+{
+  const std::size_t count = std::max<std::size_t>(_values.size(), 1);
+  const std::optional<UploadAllocation> allocation = _ring.Allocate(sizeof(T) * count, BUFFER_ALIGNMENT);
+  if (!allocation.has_value())
+  {
+    return std::nullopt;
+  }
+  if (_values.empty())
+  {
+    std::memset(allocation->cpu, 0, sizeof(T));
+  }
+  else
+  {
+    std::memcpy(allocation->cpu, _values.data(), sizeof(T) * _values.size());
+  }
+  return allocation->gpu;
+}
+
 } // namespace
+
+std::uint64_t MeshPipeline::ReserveBytes(std::size_t _lightCount, std::size_t _lightIndexCount) noexcept
+{
+  // A point light has six views; at least one element of each, as UploadAtLeastOne takes.
+  const std::size_t lights = std::max<std::size_t>(_lightCount, 1);
+  return UploadRing::Reserve(sizeof(MeshLight) * lights, BUFFER_ALIGNMENT) +
+         UploadRing::Reserve(sizeof(std::uint32_t) * std::max<std::size_t>(_lightIndexCount, 1), BUFFER_ALIGNMENT) +
+         UploadRing::Reserve(sizeof(ClipTransform) * lights * 6, BUFFER_ALIGNMENT);
+}
 
 bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample)
 {
+  m_graphics = &_device;
   m_device = _device.Device();
   m_multisample = false;
   if (_multisample)
@@ -109,7 +165,7 @@ bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, boo
                     levels.NumQualityLevels > 0;
   }
   m_parts = _table.parts;
-  if (!CreateRootSignature() || !CreateGeometry(_table) || !CreateHeaps() || !CreatePipelines())
+  if (!CreateRootSignatures() || !CreateGeometry(_table) || !CreateHeaps() || !CreatePipelines())
   {
     m_pipeline.Reset();
     return false;
@@ -148,14 +204,19 @@ void MeshPipeline::BeginFrame(std::uint32_t _frameIndex) noexcept
   const D3D12_RANGE nothingWritten = {0, 0};
   m_timestampReadback->Unmap(0, &nothingWritten);
 
-  if (ticks[1] >= ticks[0])
+  const auto milliseconds = [this](std::uint64_t _from, std::uint64_t _to)
+  { return static_cast<double>(_to - _from) * 1000.0 / static_cast<double>(m_timestampFrequency); };
+  if (ticks[2] >= ticks[1] && ticks[1] >= ticks[0])
   {
-    m_lastGpuMilliseconds = static_cast<double>(ticks[1] - ticks[0]) * 1000.0 / static_cast<double>(m_timestampFrequency);
+    m_lastShadowGpuMilliseconds = milliseconds(ticks[0], ticks[1]);
+    m_lastLitGpuMilliseconds = milliseconds(ticks[1], ticks[2]);
+    m_lastGpuMilliseconds = milliseconds(ticks[0], ticks[2]);
   }
 }
 
-void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants,
-                          std::span<const MeshInstance> _instances) noexcept
+void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants, std::span<const MeshInstance> _instances,
+                          std::span<const MeshLight> _lights, std::span<const std::uint32_t> _lightIndices,
+                          const MeshTransform& _stationFrame, UploadRing& _ring) noexcept
 {
   if (!Ready() || _frame.frameIndex >= SwapChain::FRAME_COUNT || !EnsureTargets(_frame.widthPixels, _frame.heightPixels))
   {
@@ -164,7 +225,7 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   ID3D12GraphicsCommandList* commandList = _frame.commandList;
   UploadGeometry(commandList);
 
-  // Only the frame's first pass is timed: one pair of timestamps a frame in flight.
+  // Only the frame's first pass is timed: its start, the end of its shadow maps, and its end.
   const bool timed = m_timestampHeap != nullptr && !m_timedThisFrame;
   const UINT firstQuery = _frame.frameIndex * QUERIES_PER_FRAME;
   if (timed)
@@ -172,10 +233,54 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
     commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery);
   }
 
+  // The lamps' lights' maps, made where their keys are new (ADR-078), before the lit pass reads them.
+  m_lights.assign(_lights.begin(), _lights.end());
+  {
+    const GpuScope shadowEvent(commandList, "Mesh Shadows");
+    RecordShadows(commandList, _instances);
+  }
+  if (timed)
+  {
+    commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 1);
+  }
+  // The lit pass reads the lights and their views from the world: the station's space carried by its frame.
+  const MeshTransform fromWorld = MeshRigidInverse(_stationFrame);
+  m_worldLights.clear();
+  m_worldLights.reserve(m_lights.size());
+  for (const MeshLight& light : m_lights)
+  {
+    m_worldLights.push_back(MeshLightAt(light, _stationFrame));
+  }
+  m_worldViews.clear();
+  m_worldViews.reserve(m_views.size());
+  for (const ClipTransform& view : m_views)
+  {
+    m_worldViews.push_back(MeshClipAfter(fromWorld, view));
+  }
+  const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> lights = UploadAtLeastOne(_ring, std::span<const MeshLight>(m_worldLights));
+  const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> lightIndices = UploadAtLeastOne(_ring, _lightIndices);
+  const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> views = UploadAtLeastOne(_ring, std::span<const ClipTransform>(m_worldViews));
+  if (!lights.has_value() || !lightIndices.has_value() || !views.has_value())
+  {
+    return;
+  }
+
+  const D3D12_VIEWPORT viewport = {0.0f, 0.0f, static_cast<float>(_frame.widthPixels), static_cast<float>(_frame.heightPixels), 0.0f, 1.0f};
+  const D3D12_RECT scissor = {0, 0, static_cast<LONG>(_frame.widthPixels), static_cast<LONG>(_frame.heightPixels)};
+  commandList->RSSetViewports(1, &viewport);
+  commandList->RSSetScissorRects(1, &scissor);
+
   const D3D12_CPU_DESCRIPTOR_HANDLE depth = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
   // The pass gives light, so it draws through the back buffer's sRGB view, which encodes it as it is written (C-25).
   D3D12_CPU_DESCRIPTOR_HANDLE target = _frame.linearTarget;
   commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+  // Every table is set before anything is drawn, so that no draw meets a root parameter that was never set.
+  ID3D12DescriptorHeap* const heaps[] = {m_shaderHeap.Get()};
+  commandList->SetDescriptorHeaps(1, heaps);
+  D3D12_GPU_DESCRIPTOR_HANDLE shaderTable = m_shaderHeap->GetGPUDescriptorHandleForHeapStart();
+  D3D12_GPU_DESCRIPTOR_HANDLE shadowTable = shaderTable;
+  shadowTable.ptr += static_cast<UINT64>(HEAP_SHADOWS) * m_shaderDescriptorBytes;
+  commandList->SetGraphicsRootDescriptorTable(ROOT_SHADOWS, shadowTable);
   if (m_multisample)
   {
     target = m_colorTargetHeap->GetCPUDescriptorHandleForHeapStart();
@@ -186,16 +291,16 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
       m_colorState = D3D12_RESOURCE_STATE_RENDER_TARGET;
     }
     commandList->ClearRenderTargetView(target, CLEAR_COLOR.data(), 0, nullptr);
-    // The resolve's table is set before anything is drawn, so that no draw meets a root parameter that was never set.
-    ID3D12DescriptorHeap* const heaps[] = {m_colorHeap.Get()};
-    commandList->SetDescriptorHeaps(1, heaps);
-    commandList->SetGraphicsRootDescriptorTable(ROOT_SAMPLES, m_colorHeap->GetGPUDescriptorHandleForHeapStart());
+    commandList->SetGraphicsRootDescriptorTable(ROOT_SAMPLES, shaderTable);
   }
   commandList->ClearDepthStencilView(depth, D3D12_CLEAR_FLAG_DEPTH, CLEAR_DEPTH, 0, 0, nullptr);
   commandList->OMSetRenderTargets(1, &target, FALSE, &depth);
 
   commandList->SetPipelineState(m_pipeline.Get());
   commandList->SetGraphicsRootConstantBufferView(ROOT_SCENE, _sceneConstants);
+  commandList->SetGraphicsRootShaderResourceView(ROOT_LIGHTS, *lights);
+  commandList->SetGraphicsRootShaderResourceView(ROOT_LIGHT_INDICES, *lightIndices);
+  commandList->SetGraphicsRootShaderResourceView(ROOT_SHADOW_VIEWS, *views);
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   commandList->IASetVertexBuffers(0, 1, &m_vertexView);
   commandList->IASetIndexBuffer(&m_indexView);
@@ -216,7 +321,9 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
         glowing = true;
       }
       const ModelPart& part = m_parts[instance.part];
-      commandList->SetGraphicsRoot32BitConstants(ROOT_INSTANCE, INSTANCE_CONSTANT_COUNT, &instance, 0);
+      MeshInstance placed = instance;
+      placed.world = MeshThen(instance.world, _stationFrame);
+      commandList->SetGraphicsRoot32BitConstants(ROOT_INSTANCE, INSTANCE_CONSTANT_COUNT, &placed, 0);
       commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, part.baseVertex, 0);
     }
   }
@@ -236,7 +343,7 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
 
   if (timed)
   {
-    commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 1);
+    commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 2);
     commandList->ResolveQueryData(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery, QUERIES_PER_FRAME,
                                   m_timestampReadback.Get(), static_cast<UINT64>(firstQuery) * sizeof(std::uint64_t));
     m_timestampsWritten[_frame.frameIndex] = true;
@@ -244,15 +351,29 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   }
 }
 
-bool MeshPipeline::CreateRootSignature() noexcept
+bool MeshPipeline::CreateRootSignatures() noexcept
 {
+  const auto serialize = [this](const D3D12_ROOT_SIGNATURE_DESC& _desc, Microsoft::WRL::ComPtr<ID3D12RootSignature>& _outSignature)
+  {
+    Microsoft::WRL::ComPtr<ID3DBlob> serialized;
+    Microsoft::WRL::ComPtr<ID3DBlob> errors;
+    if (FAILED(D3D12SerializeRootSignature(&_desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &errors)))
+    {
+      return false;
+    }
+    return SUCCEEDED(
+      m_device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), IID_PPV_ARGS(&_outSignature)));
+  };
+
   D3D12_DESCRIPTOR_RANGE samplesRange = {};
   samplesRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
   samplesRange.NumDescriptors = 1;
   samplesRange.BaseShaderRegister = 0; // t0
   samplesRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+  D3D12_DESCRIPTOR_RANGE shadowsRange = samplesRange;
+  shadowsRange.BaseShaderRegister = 4; // t4
 
-  std::array<D3D12_ROOT_PARAMETER, 3> parameters = {};
+  std::array<D3D12_ROOT_PARAMETER, 7> parameters = {};
   parameters[ROOT_SCENE].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
   parameters[ROOT_SCENE].Descriptor.ShaderRegister = 0; // b0
   parameters[ROOT_SCENE].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -260,26 +381,57 @@ bool MeshPipeline::CreateRootSignature() noexcept
   parameters[ROOT_INSTANCE].Constants.ShaderRegister = 1; // b1
   parameters[ROOT_INSTANCE].Constants.Num32BitValues = INSTANCE_CONSTANT_COUNT;
   parameters[ROOT_INSTANCE].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  for (const auto& [parameter, reg] : {std::pair<UINT, UINT>{ROOT_LIGHTS, 1}, {ROOT_LIGHT_INDICES, 2}, {ROOT_SHADOW_VIEWS, 3}})
+  {
+    parameters[parameter].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+    parameters[parameter].Descriptor.ShaderRegister = reg; // t1, t2, t3
+    parameters[parameter].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  }
+  parameters[ROOT_SHADOWS].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[ROOT_SHADOWS].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[ROOT_SHADOWS].DescriptorTable.pDescriptorRanges = &shadowsRange;
+  parameters[ROOT_SHADOWS].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
   parameters[ROOT_SAMPLES].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
   parameters[ROOT_SAMPLES].DescriptorTable.NumDescriptorRanges = 1;
   parameters[ROOT_SAMPLES].DescriptorTable.pDescriptorRanges = &samplesRange;
   parameters[ROOT_SAMPLES].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
+  // The shadow maps are compared, filtered between texels (PCF); outside a map, as at its far end, is lit.
+  D3D12_STATIC_SAMPLER_DESC shadowSampler = {};
+  shadowSampler.Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
+  shadowSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+  shadowSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+  shadowSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+  shadowSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+  shadowSampler.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE;
+  shadowSampler.MaxLOD = 0.0f;
+  shadowSampler.ShaderRegister = 0; // s0
+  shadowSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
   D3D12_ROOT_SIGNATURE_DESC desc = {};
   // Without multisampling there is no resolve, and so no table for it.
   desc.NumParameters = m_multisample ? static_cast<UINT>(parameters.size()) : ROOT_SAMPLES;
   desc.pParameters = parameters.data();
+  desc.NumStaticSamplers = 1;
+  desc.pStaticSamplers = &shadowSampler;
   desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT | D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS |
                D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS | D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
-
-  Microsoft::WRL::ComPtr<ID3DBlob> serialized;
-  Microsoft::WRL::ComPtr<ID3DBlob> errors;
-  if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &errors)))
+  if (!serialize(desc, m_rootSignature))
   {
     return false;
   }
-  return SUCCEEDED(
-    m_device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), IID_PPV_ARGS(&m_rootSignature)));
+
+  // A shadow view's: its constants alone (Shader/MeshShadowVS.hlsl).
+  D3D12_ROOT_PARAMETER shadowConstants = {};
+  shadowConstants.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+  shadowConstants.Constants.ShaderRegister = 0; // b0
+  shadowConstants.Constants.Num32BitValues = SHADOW_CONSTANT_COUNT;
+  shadowConstants.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  D3D12_ROOT_SIGNATURE_DESC shadowDesc = {};
+  shadowDesc.NumParameters = 1;
+  shadowDesc.pParameters = &shadowConstants;
+  shadowDesc.Flags = desc.Flags;
+  return serialize(shadowDesc, m_shadowRootSignature);
 }
 
 bool MeshPipeline::CreatePipelines() noexcept
@@ -409,6 +561,32 @@ bool MeshPipeline::CreatePipelines() noexcept
   {
     return false;
   }
+
+  // A light's map (ADR-078): depth alone, the distance its pixel shader writes, from both sides, since a thin shell hides a
+  // light from either; at one sample, into a slice of the shadow array.
+  D3D12_RASTERIZER_DESC shadowRaster = solid;
+  shadowRaster.CullMode = D3D12_CULL_MODE_NONE;
+  shadowRaster.MultisampleEnable = FALSE;
+  const std::array<D3D12_INPUT_ELEMENT_DESC, 2> shadowLayout = {{
+    {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, static_cast<UINT>(offsetof(ModelVertex, position)),
+     D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+    {"MATERIAL", 0, DXGI_FORMAT_R32_UINT, 0, static_cast<UINT>(offsetof(ModelVertex, material)), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+     0},
+  }};
+  D3D12_GRAPHICS_PIPELINE_STATE_DESC shadow = desc;
+  shadow.pRootSignature = m_shadowRootSignature.Get();
+  shadow.VS = {g_MeshShadowVS, sizeof(g_MeshShadowVS)};
+  shadow.PS = {g_MeshShadowPS, sizeof(g_MeshShadowPS)};
+  shadow.RasterizerState = shadowRaster;
+  shadow.InputLayout = {shadowLayout.data(), static_cast<UINT>(shadowLayout.size())};
+  shadow.NumRenderTargets = 0;
+  shadow.RTVFormats[0] = DXGI_FORMAT_UNKNOWN;
+  shadow.DSVFormat = SHADOW_FORMAT;
+  shadow.SampleDesc = {1, 0};
+  if (FAILED(m_device->CreateGraphicsPipelineState(&shadow, IID_PPV_ARGS(&m_shadowPipeline))))
+  {
+    return false;
+  }
   if (!m_multisample)
   {
     return true;
@@ -482,17 +660,30 @@ bool MeshPipeline::CreateGeometry(const ModelTable& _table) noexcept
 bool MeshPipeline::CreateHeaps() noexcept
 {
   m_depthHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE);
-  if (m_depthHeap == nullptr)
+  m_shaderHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, HEAP_SIZE);
+  m_shadowTargetHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, MESH_SHADOW_SLICE_LIMIT);
+  if (m_depthHeap == nullptr || m_shaderHeap == nullptr || m_shadowTargetHeap == nullptr)
   {
     return false;
   }
+  m_shaderDescriptorBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+  m_shadowTargetBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+  // Until a light needs one there is no shadow array: its view names none, which reads as nothing and is never read.
+  D3D12_SHADER_RESOURCE_VIEW_DESC none = {};
+  none.Format = DXGI_FORMAT_R16_UNORM;
+  none.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+  none.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  none.Texture2DArray.MipLevels = 1;
+  none.Texture2DArray.ArraySize = 1;
+  D3D12_CPU_DESCRIPTOR_HANDLE shadows = m_shaderHeap->GetCPUDescriptorHandleForHeapStart();
+  shadows.ptr += static_cast<SIZE_T>(HEAP_SHADOWS) * m_shaderDescriptorBytes;
+  m_device->CreateShaderResourceView(nullptr, &none, shadows);
   if (!m_multisample)
   {
     return true;
   }
   m_colorTargetHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE);
-  m_colorHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE);
-  return m_colorTargetHeap != nullptr && m_colorHeap != nullptr;
+  return m_colorTargetHeap != nullptr;
 }
 
 void MeshPipeline::CreateTimestamps(GraphicsDevice& _device) noexcept
@@ -569,7 +760,9 @@ bool MeshPipeline::EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heig
     view.Format = SwapChain::LINEAR_TARGET_FORMAT;
     view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DMS;
     view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    m_device->CreateShaderResourceView(m_color.Get(), &view, m_colorHeap->GetCPUDescriptorHandleForHeapStart());
+    D3D12_CPU_DESCRIPTOR_HANDLE samples = m_shaderHeap->GetCPUDescriptorHandleForHeapStart();
+    samples.ptr += static_cast<SIZE_T>(HEAP_SAMPLES) * m_shaderDescriptorBytes;
+    m_device->CreateShaderResourceView(m_color.Get(), &view, samples);
   }
   m_widthPixels = _widthPixels;
   m_heightPixels = _heightPixels;
@@ -592,6 +785,175 @@ void MeshPipeline::UploadGeometry(ID3D12GraphicsCommandList* _commandList) noexc
   _commandList->ResourceBarrier(static_cast<UINT>(toDrawn.size()), toDrawn.data());
   m_geometryUploaded = true;
   m_framesSinceUpload = 0;
+}
+
+bool MeshPipeline::EnsureShadowArray(std::uint32_t _slices) noexcept
+{
+  if (m_shadows != nullptr && m_shadowCache.Slices() == _slices)
+  {
+    return true;
+  }
+  // A frame still in flight may read the old array: it goes once the GPU has finished with everything before it.
+  if (m_graphics != nullptr)
+  {
+    m_graphics->WaitForIdle();
+  }
+  m_shadows.Reset();
+  m_shadowBytes = 0;
+  m_shadowCache.Resize(0);
+  if (_slices == 0)
+  {
+    return true;
+  }
+  D3D12_RESOURCE_DESC desc = {};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  desc.Width = MESH_SHADOW_SIZE;
+  desc.Height = MESH_SHADOW_SIZE;
+  desc.DepthOrArraySize = static_cast<UINT16>(_slices);
+  desc.MipLevels = 1;
+  desc.Format = DXGI_FORMAT_R16_TYPELESS; // written as depth, read as a number
+  desc.SampleDesc.Count = 1;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+  desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+  D3D12_CLEAR_VALUE clear = {};
+  clear.Format = SHADOW_FORMAT;
+  clear.DepthStencil.Depth = CLEAR_DEPTH;
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
+  m_shadowState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+  if (FAILED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, m_shadowState, &clear, IID_PPV_ARGS(&m_shadows))))
+  {
+    m_shadows.Reset();
+    return false;
+  }
+  m_shadowBytes = m_device->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes;
+  for (std::uint32_t slice = 0; slice < _slices; ++slice)
+  {
+    D3D12_DEPTH_STENCIL_VIEW_DESC target = {};
+    target.Format = SHADOW_FORMAT;
+    target.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+    target.Texture2DArray.FirstArraySlice = slice;
+    target.Texture2DArray.ArraySize = 1;
+    D3D12_CPU_DESCRIPTOR_HANDLE handle = m_shadowTargetHeap->GetCPUDescriptorHandleForHeapStart();
+    handle.ptr += static_cast<SIZE_T>(slice) * m_shadowTargetBytes;
+    m_device->CreateDepthStencilView(m_shadows.Get(), &target, handle);
+  }
+  D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
+  view.Format = DXGI_FORMAT_R16_UNORM;
+  view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+  view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  view.Texture2DArray.MipLevels = 1;
+  view.Texture2DArray.ArraySize = _slices;
+  D3D12_CPU_DESCRIPTOR_HANDLE shadows = m_shaderHeap->GetCPUDescriptorHandleForHeapStart();
+  shadows.ptr += static_cast<SIZE_T>(HEAP_SHADOWS) * m_shaderDescriptorBytes;
+  m_device->CreateShaderResourceView(m_shadows.Get(), &view, shadows);
+  m_shadowCache.Resize(_slices);
+  return true;
+}
+
+void MeshPipeline::TransitionShadows(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept
+{
+  if (m_shadows == nullptr || m_shadowState == _state)
+  {
+    return;
+  }
+  const D3D12_RESOURCE_BARRIER barrier = Transition(m_shadows.Get(), m_shadowState, _state);
+  _commandList->ResourceBarrier(1, &barrier);
+  m_shadowState = _state;
+}
+
+void MeshPipeline::RecordShadows(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances) noexcept
+{
+  m_views.clear();
+  m_lastLightCount = m_lights.size();
+  m_lastShadowViewsMade = 0;
+  m_lastShadowFaults = 0;
+  if (m_lights.empty())
+  {
+    return;
+  }
+  m_keys.clear();
+  m_keys.reserve(m_lights.size());
+  for (const MeshLight& light : m_lights)
+  {
+    m_keys.push_back(MeshShadowKey(light, _instances, m_parts));
+  }
+  MeshShadowCache::Placement placement = m_shadowCache.Place(m_keys, m_lights);
+  if (placement.faults > 0 && m_shadowCache.Slices() < MESH_SHADOW_SLICE_LIMIT)
+  {
+    // The array grows to hold every light, a step at a time, and every map in it is made again.
+    const std::uint32_t steps = (placement.slicesWanted + MESH_SHADOW_SLICE_STEP - 1) / MESH_SHADOW_SLICE_STEP;
+    const std::uint32_t slices =
+      std::min(MESH_SHADOW_SLICE_LIMIT, std::max(steps * MESH_SHADOW_SLICE_STEP, m_shadowCache.Slices() + MESH_SHADOW_SLICE_STEP));
+    if (EnsureShadowArray(slices))
+    {
+      placement = m_shadowCache.Place(m_keys, m_lights);
+    }
+  }
+  m_lastShadowFaults = placement.faults;
+  m_views.reserve(m_lights.size() * 6);
+  for (std::size_t at = 0; at < m_lights.size(); ++at)
+  {
+    MeshLight& light = m_lights[at];
+    light.shadowSlice = placement.slices[at];
+    light.shadowView = static_cast<std::uint32_t>(m_views.size());
+    if (light.shadowSlice == MESH_NO_SHADOW)
+    {
+      continue;
+    }
+    for (std::uint32_t view = 0; view < MeshShadowViewCount(light); ++view)
+    {
+      m_views.push_back(MeshShadowView(light, view));
+    }
+  }
+  if (placement.made.empty() || m_shadows == nullptr)
+  {
+    return;
+  }
+
+  TransitionShadows(_commandList, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+  const D3D12_VIEWPORT viewport = {0.0f, 0.0f, static_cast<float>(MESH_SHADOW_SIZE), static_cast<float>(MESH_SHADOW_SIZE), 0.0f, 1.0f};
+  const D3D12_RECT scissor = {0, 0, static_cast<LONG>(MESH_SHADOW_SIZE), static_cast<LONG>(MESH_SHADOW_SIZE)};
+  _commandList->RSSetViewports(1, &viewport);
+  _commandList->RSSetScissorRects(1, &scissor);
+  _commandList->SetGraphicsRootSignature(m_shadowRootSignature.Get());
+  _commandList->SetPipelineState(m_shadowPipeline.Get());
+  _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+  _commandList->IASetVertexBuffers(0, 1, &m_vertexView);
+  _commandList->IASetIndexBuffer(&m_indexView);
+  ShadowConstants constants;
+  for (const std::size_t at : placement.made)
+  {
+    const MeshLight& light = m_lights[at];
+    const bool moves = (light.flags & MESH_LIGHT_MOVES) != 0;
+    constants.light = {light.position[0], light.position[1], light.position[2], light.reachMeters};
+    for (std::uint32_t view = 0; view < MeshShadowViewCount(light); ++view)
+    {
+      D3D12_CPU_DESCRIPTOR_HANDLE target = m_shadowTargetHeap->GetCPUDescriptorHandleForHeapStart();
+      target.ptr += static_cast<SIZE_T>(light.shadowSlice + view) * m_shadowTargetBytes;
+      _commandList->ClearDepthStencilView(target, D3D12_CLEAR_FLAG_DEPTH, CLEAR_DEPTH, 0, 0, nullptr);
+      _commandList->OMSetRenderTargets(0, nullptr, FALSE, &target);
+      constants.view = m_views[light.shadowView + view];
+      // The solids its reach meets, as its key holds them: a glow is never one, and a part that moves is one only for a
+      // light that moves.
+      for (const MeshInstance& instance : _instances)
+      {
+        if (instance.part >= m_parts.size() || m_parts[instance.part].glow || (!moves && (instance.flags & MESH_INSTANCE_MOVES) != 0))
+        {
+          continue;
+        }
+        const ModelPart& part = m_parts[instance.part];
+        if (!MeshBallMeetsBox(light.position, light.reachMeters, MeshBoxAt(instance.world, part.boundsMin, part.boundsMax)))
+        {
+          continue;
+        }
+        constants.world = instance.world;
+        _commandList->SetGraphicsRoot32BitConstants(0, SHADOW_CONSTANT_COUNT, &constants, 0);
+        _commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, part.baseVertex, 0);
+      }
+      ++m_lastShadowViewsMade;
+    }
+  }
+  TransitionShadows(_commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 }
 
 } // namespace NeuronClient

@@ -317,7 +317,7 @@ private:
   /// The Shield round the station, once built (C-21): its parts added to _instances, turned as the station is, and its
   /// glow to _scene. Notes whether it is in the view and struck, for the pace of D306.
   /// A siege's raiders standing off beyond the station, and their fire landing on a built Shield (C-17).
-  void ShowSiege(const BaseSnapshot& _base, const NeuronClient::Rect& _box, const StationCamera& _camera,
+  void ShowSiege(const BaseSnapshot& _base, const NeuronClient::Rect& _box, const StationCamera& _camera, double _turnRadians,
                  std::vector<NeuronClient::MeshInstance>& _instances);
   void ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
                   NeuronClient::MeshScene& _scene, std::vector<NeuronClient::MeshInstance>& _instances);

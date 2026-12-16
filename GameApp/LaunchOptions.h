@@ -15,6 +15,7 @@ struct LaunchOptions
   bool dev = false;                // the developer controls are offered
   bool software = false;           // WARP, only with --dev, for Windows rendering diagnostics
   bool frameLog = false;           // a line a frame to the debugger, for the application smoke test and a device's measure
+  bool measureLights = false;      // the measure of the lamps' lights, at launch, written into the run folder (ADR-078)
 };
 
 /// LaunchOptions, or why there are none.
@@ -35,6 +36,8 @@ struct LaunchParse
 ///                   the debugger, as "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms", which the
 ///                   application smoke test reads and a device is measured by (ADR-072); without it a run writes
 ///                   nothing a frame;
+///   --measure-lights  runs the measure of the lamps' lights once the station is read (ADR-078, LightBench.h) and writes
+///                   what it found into the run folder as LightMeasure-<date>-<time>.json; it needs no --dev;
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is
 ///                   what a launch runs (D138). It was the first week's option before, and
 ///                   shortcuts that still pass it keep working.

@@ -41,6 +41,9 @@
     <ClCompile Include="GltfModelTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="MeshLightsTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="ColorTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>

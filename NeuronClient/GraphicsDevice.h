@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include <cstdint>
+#include <string>
 
 namespace NeuronClient
 {
@@ -41,6 +42,9 @@ public:
   /// True when the device has been removed or reset: the driver crashed, was updated, or the GPU
   /// went away. Nothing made from this device can be used again.
   [[nodiscard]] bool IsLost() const noexcept;
+
+  /// The adapter's name, as DXGI gives it, for a measure's record; empty when it cannot be had.
+  [[nodiscard]] std::wstring AdapterName() const;
 
   [[nodiscard]] ID3D12Device* Device() const noexcept
   {

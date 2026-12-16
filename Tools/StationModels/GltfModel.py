@@ -15,9 +15,13 @@ same bounds, the same colours and the same attach points, to the bit. It imports
              glow's colour is never read: the game keeps the Shield's own (GameApp/ShieldGlow.h).
   Attach     a named node with no mesh, camera or light is an attach point: its position in the part's space, and its
              forward, its -Z, as a unit direction.
+  Lights     KHR_lights_punctual's point and spot lights on the scene's nodes (ADR-078): type, colour (0 to 1 a channel),
+             intensity in candela (no less than 0), range (above 0) where given, a spot's cone (0 <= inner < outer <=
+             pi/2), the node's origin in the part's space and a spot's axis, its -Z, as a unit direction.
   Faults     sparse accessors; Draco; any extensionsRequired; a mode other than 4; a buffer with a uri; a colour that
-             only a texture gives; and C-28's: a material outside the seven, a part with no faces, a part half glow.
-  Ignored    textures, UVs, tangents, skins, animations, cameras and lights (KHR_lights_punctual).
+             only a texture gives; a directional light, or a light outside those rules; and C-28's: a material outside
+             the seven, a part with no faces, a part half glow.
+  Ignored    textures, UVs, tangents, skins, animations and cameras.
   Corners    that share a position, a normal and a material are one vertex, in the order first used; a triangle whose
              cross product is no longer than 1e-9 m^2 is dropped and counted.
 """
@@ -73,6 +77,82 @@ class GltfPart:
     self.glow = False
     self.colors = {}  # material number: (r, g, b), the surfaces it uses
     self.attaches = {}  # name: (position, forward)
+    self.lights = []  # GltfLight, in the order the node tree reaches them
+
+
+QUARTER_TURN = math.pi / 2
+
+
+class GltfLight:
+  """A light a part carries, in its own space, as the loader reads it (ModelLight)."""
+
+  def __init__(self):
+    self.kind = 'point'
+    self.color = (1.0, 1.0, 1.0)
+    self.intensity = 1.0  # candela
+    self.range = None
+    self.inner = 0.0
+    self.outer = F32(QUARTER_TURN / 2)
+    self.position = (0.0, 0.0, 0.0)
+    self.direction = (0.0, 0.0, -1.0)
+    self.name = None
+
+
+def _Number(_value):
+  return isinstance(_value, (int, float)) and not isinstance(_value, bool) and math.isfinite(_value)
+
+
+def ReadLights(_json):
+  """The lights the file defines (KHR_lights_punctual), before any node places one."""
+  punctual = _json.get('extensions', {}).get('KHR_lights_punctual')
+  if punctual is None:
+    return []
+  base = 'extensions.KHR_lights_punctual.lights'
+  lights = punctual.get('lights') if isinstance(punctual, dict) else None
+  if not isinstance(lights, list) or not all(isinstance(light, dict) for light in lights):
+    raise GltfFault(base, 'not an array of objects')
+  read = []
+  for at, light in enumerate(lights):
+    where = f'{base}[{at}]'
+    one = GltfLight()
+    kind = light.get('type')
+    if not isinstance(kind, str):
+      raise GltfFault(f'{where}.type', 'a light names no type')
+    if kind == 'directional':
+      raise GltfFault(f'{where}.type', "a directional light: a part's light is a point or a spot, and the star is the scene's own")
+    if kind not in ('point', 'spot'):
+      raise GltfFault(f'{where}.type', f'{kind!r} is no light this reader knows')
+    one.kind = kind
+    if 'color' in light:
+      color = light['color']
+      if not isinstance(color, list) or len(color) != 3 or not all(_Number(value) and 0.0 <= value <= 1.0 for value in color):
+        raise GltfFault(f'{where}.color', 'not three numbers from 0 to 1')
+      one.color = tuple(F32(value) for value in color)
+    if 'intensity' in light:
+      intensity = light['intensity']
+      if not _Number(intensity) or intensity < 0.0:
+        raise GltfFault(f'{where}.intensity', f"{intensity!r}: a light's intensity is a number of candela, no less than 0")
+      one.intensity = F32(intensity)
+    if 'range' in light:
+      reach = light['range']
+      if not _Number(reach) or reach <= 0.0:
+        raise GltfFault(f'{where}.range', f"{reach!r}: a light's range is a number of metres above 0")
+      one.range = F32(reach)
+    if kind == 'spot':
+      spot = light.get('spot')
+      if not isinstance(spot, dict):
+        raise GltfFault(f'{where}.spot', 'a spot light has no cone')
+      inner, outer = 0.0, QUARTER_TURN / 2
+      for key in ('innerConeAngle', 'outerConeAngle'):
+        if key in spot and not _Number(spot[key]):
+          raise GltfFault(f'{where}.spot.{key}', 'not a number')
+      inner = spot.get('innerConeAngle', inner)
+      outer = spot.get('outerConeAngle', outer)
+      if inner < 0.0 or inner >= outer or outer > QUARTER_TURN:
+        raise GltfFault(f'{where}.spot', f'a cone from {inner} to {outer} radians: 0 <= inner < outer <= pi/2')
+      one.inner, one.outer = F32(inner), F32(outer)
+    read.append(one)
+  return read
 
 
 def F32(_value):
@@ -318,6 +398,7 @@ def ReadGltf(_bytes):
   scene = document.scenes[_Index(sceneAt, len(document.scenes), 'scene')]
   roots = scene.get('nodes', [])
   stack = [(_Index(root, len(document.nodes), f'scenes[{sceneAt}].nodes'), IDENTITY) for root in reversed(roots)]
+  defined = ReadLights(document.json)
   visited = set()
   while stack:
     at, parent = stack.pop()
@@ -330,9 +411,23 @@ def ReadGltf(_bytes):
     children = node.get('children', [])
     for child in reversed(children):
       stack.append((_Index(child, len(document.nodes), f'{where}.children'), world))
+    lighting = node.get('extensions', {}).get('KHR_lights_punctual')
+    if lighting is not None:
+      # A light in the part's space: at the node's origin, a spot along its -Z. A scale does not touch a light.
+      lightAt = _Index(lighting.get('light') if isinstance(lighting, dict) else None, len(defined),
+                       f'{where}.extensions.KHR_lights_punctual.light')
+      light = GltfLight()
+      light.__dict__.update(defined[lightAt].__dict__)
+      light.position = (F32(world[12]), F32(world[13]), F32(world[14]))
+      length = math.sqrt(world[8] * world[8] + world[9] * world[9] + world[10] * world[10])
+      if length == 0.0 or not math.isfinite(length) or not all(math.isfinite(value) for value in light.position):
+        raise GltfFault(where, 'a light with no direction')
+      light.direction = (F32(-world[8] / length), F32(-world[9] / length), F32(-world[10] / length))
+      light.name = node.get('name') if isinstance(node.get('name'), str) else None
+      part.lights.append(light)
     if 'mesh' in node:
       firstGlow = _AddMesh(document, part, seen, firstGlow, _Index(node['mesh'], len(document.meshes), f'{where}.mesh'), world, where)
-    elif 'camera' not in node and 'KHR_lights_punctual' not in node.get('extensions', {}) and isinstance(node.get('name'), str):
+    elif 'camera' not in node and lighting is None and isinstance(node.get('name'), str):
       name = node['name']
       if name in part.attaches:
         raise GltfFault(f'{where}.name', f'two nodes are named {name!r}')

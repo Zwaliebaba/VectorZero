@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from Check import MODELS, CheckAll, CheckHeader, CheckOnAxis, OrderedNames  # noqa: E402
 from PartNames import REQUIRED_NODES  # noqa: E402
-from GltfModel import BUDGET_VERTICES, GltfFault, GltfPart, CheckAttaches, CheckBudget, Palette, ReadGltf  # noqa: E402
+from GltfModel import BUDGET_VERTICES, F32, GltfFault, GltfPart, CheckAttaches, CheckBudget, Palette, ReadGltf  # noqa: E402
 
 SQUARE = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]
 UP = [(0.0, 0.0, 1.0)] * 4
@@ -189,6 +189,7 @@ def Main():
     _document['nodes'] = [{'mesh': 0}, {'name': 'Berth', 'translation': [55, 6, 0], 'rotation': [0, -half, 0, half]},
                           {'name': 'Light', 'extensions': {'KHR_lights_punctual': {'light': 0}}}, {'name': 'Camera', 'camera': 0}]
     _document['scenes'][0]['nodes'] = [0, 1, 2, 3]
+    _document['extensions'] = {'KHR_lights_punctual': {'lights': [{'type': 'point'}]}}
   pointed = ReadGltf(Square(Pointed))
   berth = pointed.attaches.get('Berth')
   Expect('an attach point', list(pointed.attaches) == ['Berth'] and berth[0] == (55.0, 6.0, 0.0) and Near(berth[1], (1.0, 0.0, 0.0)),
@@ -196,6 +197,39 @@ def Main():
   Expect('a missing attach node', CheckAttaches([('DockArm', part)], {'DockArm': ['Berth']}) ==
          ['DockArm.glb has no node named Berth, which the game places parts and ships by'])
   Expect('a present attach node', not CheckAttaches([('DockArm', pointed)], {'DockArm': ['Berth']}))
+
+  # ADR-078: a part's point and spot lights, in its space; a scale moves a light and never stretches it.
+  def Lit(_document):
+    _document['extensions'] = {'KHR_lights_punctual': {'lights': [
+      {'type': 'point', 'color': [1, 0.5, 0.25], 'intensity': 200, 'range': 40},
+      {'type': 'spot', 'intensity': 1000, 'spot': {'innerConeAngle': 0.2, 'outerConeAngle': 0.6}}]}}
+    _document['nodes'] += [{'scale': [3, 3, 3], 'children': [2]},
+                           {'name': 'Lamp', 'translation': [1, 2, 3], 'extensions': {'KHR_lights_punctual': {'light': 0}}},
+                           {'name': 'Flood', 'translation': [0, 10, 0], 'rotation': [-half, 0, 0, half],
+                            'extensions': {'KHR_lights_punctual': {'light': 1}}}]
+    _document['scenes'][0]['nodes'] = [0, 1, 3]
+  lit = ReadGltf(Square(Lit))
+  point, spot = lit.lights if len(lit.lights) == 2 else (None, None)
+  Expect('a point light', point is not None and point.kind == 'point' and point.color == (1.0, 0.5, 0.25) and point.intensity == 200.0
+         and point.range == 40.0 and Near(point.position, (3.0, 6.0, 9.0)) and not lit.attaches, f'{lit.lights} {lit.attaches}')
+  Expect('a spot light', spot is not None and spot.kind == 'spot' and spot.range is None and spot.inner == F32(0.2)
+         and spot.outer == F32(0.6) and Near(spot.direction, (0.0, -1.0, 0.0)) and spot.color == (1.0, 1.0, 1.0))
+
+  def WithLight(_light, _node=None):
+    def Change(_document):
+      _document['extensions'] = {'KHR_lights_punctual': {'lights': [_light]}}
+      _document['nodes'].append({'extensions': {'KHR_lights_punctual': _node or {'light': 0}}})
+      _document['scenes'][0]['nodes'].append(1)
+    return Square(Change)
+  ExpectFault('a directional light', WithLight({'type': 'directional'}), 'extensions.KHR_lights_punctual.lights[0].type', 'directional')
+  ExpectFault('a negative intensity', WithLight({'type': 'point', 'intensity': -5}), 'extensions.KHR_lights_punctual.lights[0].intensity',
+              'no less than 0')
+  ExpectFault('a range of 0', WithLight({'type': 'point', 'range': 0}), 'extensions.KHR_lights_punctual.lights[0].range', 'above 0')
+  ExpectFault('a colour over 1', WithLight({'type': 'point', 'color': [2, 1, 1]}), 'extensions.KHR_lights_punctual.lights[0].color', '0 to 1')
+  ExpectFault('a cone out of order', WithLight({'type': 'spot', 'spot': {'innerConeAngle': 0.7, 'outerConeAngle': 0.6}}),
+              'extensions.KHR_lights_punctual.lights[0].spot', 'inner < outer')
+  ExpectFault('a node naming no light', WithLight({'type': 'point'}, {'light': 1}), 'nodes[1].extensions.KHR_lights_punctual.light',
+              'names none')
 
   big = GltfPart()
   big.vertices = [((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0)] * (BUDGET_VERTICES // 2 + 1)

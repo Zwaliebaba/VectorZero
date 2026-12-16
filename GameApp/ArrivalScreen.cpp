@@ -246,10 +246,18 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       hull.part = static_cast<std::uint32_t>(*ship);
       hull.world = ArrivalShipPose(m_arrival, turn, lockHeight, plan.geometry, now);
       hull.lamp = 1.0f;
+      // While it comes in it moves against the station: its running lights' maps are made every frame, and it casts no
+      // shadow from the station's lamps (ADR-078). Docked, it is part of the station.
+      if (!(ArrivalShipPose(m_arrival, turn, lockHeight, plan.geometry, now + 1) == hull.world))
+      {
+        hull.flags = NeuronClient::MESH_INSTANCE_MOVES;
+      }
       instances.push_back(hull);
       m_layout.ship = camera.ScreenAt({hull.world[3], hull.world[7], hull.world[11]});
     }
-    _ui.Draw().DrawMeshes(scene, instances);
+    // The lamps' lights (ADR-078), each going up with its part's lamps as the light climbs.
+    const StationLights lit = LightStation(*m_table, instances);
+    _ui.Draw().DrawMeshes(scene, instances, lit.lights, lit.assignment.indices);
   }
 
   // The two works on the ice come on below (D296), and the free collars show their outlines.

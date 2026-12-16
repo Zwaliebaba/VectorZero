@@ -5,6 +5,7 @@
 #include "OutpostCues.h"
 #include "ShipKind.h"
 #include "StationParts.h"
+#include "Tuning.h"
 
 #include <algorithm>
 #include <array>
@@ -303,6 +304,29 @@ std::array<float, 4> LinearFromDisplay(const std::array<float, 4>& _display) noe
 {
   return {NeuronClient::LinearFromDisplay(_display[0]), NeuronClient::LinearFromDisplay(_display[1]),
           NeuronClient::LinearFromDisplay(_display[2]), _display[3]};
+}
+
+double StationStarLux() noexcept
+{
+  return SOLAR_ILLUMINANCE_AT_ONE_AU_LUX / (CommonLogic::HOLLIN_ORBIT_RADIUS_AU * CommonLogic::HOLLIN_ORBIT_RADIUS_AU);
+}
+
+NeuronClient::MeshLightScale StationLightScale() noexcept
+{
+  // The star's light in the scene is STATION_STAR_COLOR decoded; its luminance, by the weights of the scene's primaries
+  // (Rec. 709, sRGB's), is what StationStarLux lux look like, so a lux is that luminance over StationStarLux.
+  const std::array<float, 4> star = LinearFromDisplay(STATION_STAR_COLOR);
+  const double luminance = 0.2126 * star[0] + 0.7152 * star[1] + 0.0722 * star[2];
+  const double lux = StationStarLux();
+  return {luminance / lux, NeuronClient::MESH_LIGHT_REACH_SHARE * lux};
+}
+
+StationLights LightStation(const NeuronClient::ModelTable& _table, std::span<NeuronClient::MeshInstance> _instances)
+{
+  StationLights lit;
+  lit.lights = NeuronClient::MeshLightsOf(_table, _instances, StationLightScale());
+  lit.assignment = NeuronClient::AssignMeshLights(_table, _instances, lit.lights);
+  return lit;
 }
 
 StationFill StationIceFill(const std::array<float, 4>& _starToward) noexcept

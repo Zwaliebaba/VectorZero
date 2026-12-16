@@ -100,6 +100,13 @@ DevAction DevScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
   top += target + spacing * 3.0f;
 
+  // The measure of the lamps' lights (ADR-078): the full station drawn some 700 frames, then written to the run folder.
+  if (_ui.Button(NeuronClient::MakeId("dev-measure-lights"), {inside.left, top, right, top + target}, L"Measure the lamps' lights"))
+  {
+    action.measureLights = true;
+  }
+  top += target + spacing * 3.0f;
+
   if (!_status.empty())
   {
     top += _ui.Label({inside.left, top, inside.right, inside.bottom}, _status, _ui.Body(), theme.text) + spacing;

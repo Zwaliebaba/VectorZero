@@ -65,6 +65,44 @@ public:
     return m_meshes.LastGpuMilliseconds();
   }
 
+  /// Of the same pass, the lamps' lights' shadow maps it made alone, and its lit pass alone (ADR-078).
+  [[nodiscard]] std::optional<double> LastShadowGpuMilliseconds() const noexcept
+  {
+    return m_meshes.LastShadowGpuMilliseconds();
+  }
+  [[nodiscard]] std::optional<double> LastLitGpuMilliseconds() const noexcept
+  {
+    return m_meshes.LastLitGpuMilliseconds();
+  }
+
+  /// The lamps' lights of the last mesh pass, the shadow views it made, and its lights with no map, which were not drawn.
+  [[nodiscard]] std::size_t LastLightCount() const noexcept
+  {
+    return m_meshes.LastLightCount();
+  }
+  [[nodiscard]] std::size_t LastShadowViewsMade() const noexcept
+  {
+    return m_meshes.LastShadowViewsMade();
+  }
+  [[nodiscard]] std::size_t LastShadowFaults() const noexcept
+  {
+    return m_meshes.LastShadowFaults();
+  }
+  /// The slices of the shadow maps' array and the GPU memory it takes, in bytes.
+  [[nodiscard]] std::uint32_t ShadowSlices() const noexcept
+  {
+    return m_meshes.ShadowSlices();
+  }
+  [[nodiscard]] std::uint64_t ShadowBytes() const noexcept
+  {
+    return m_meshes.ShadowBytes();
+  }
+  /// Every shadow map is made again at the next mesh pass, as a change of station would (ADR-078).
+  void InvalidateShadows() noexcept
+  {
+    m_meshes.InvalidateShadows();
+  }
+
   /// How many bytes of upload memory the last frame used.
   [[nodiscard]] std::uint64_t LastUploadBytes() const noexcept
   {

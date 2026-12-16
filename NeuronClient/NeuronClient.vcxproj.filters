@@ -69,6 +69,9 @@
     <ClInclude Include="MeshView.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="MeshLights.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="ModelTable.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -152,6 +155,9 @@
     <ClCompile Include="MeshView.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="MeshLights.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="ModelTable.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
@@ -200,6 +206,12 @@
       <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\MeshGlowVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshShadowVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshShadowPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\MeshPS.hlsl">

@@ -9,6 +9,7 @@
 #include "FrameStats.h"
 #include "GraphicsDevice.h"
 #include "LaunchOptions.h"
+#include "LightBench.h"
 #include "MapUse.h"
 #include "ModelTable.h"
 #include "Renderer.h"
@@ -30,6 +31,7 @@
 #include "Window.h"
 #include "Workbench.h"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -90,6 +92,14 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
+  /// The measure of the lamps' lights (ADR-078, LightBench.h): begun, a frame of it, written to the run folder at its end,
+  /// and what became of it, shown until it is closed.
+  void StartLightBench();
+  void ShowLightBench(WorkbenchResult& _result);
+  void FinishLightBench();
+  void ShowLightBenchDone();
+  /// For a developer, the lamps' lights the last frame could not make a shadow map for, which were not drawn (ADR-078).
+  void ShowLightFaults();
   /// Reads the parts' models from GameData\Models beside the executable (ADR-076) and makes the pipeline that draws
   /// them (ADR-072). On failure, what to tell the player: the file and line that was refused, or that the pipeline
   /// could not be made.
@@ -138,6 +148,10 @@ private:
   DevControls m_dev;
   DevScreen m_devScreen;
   NeuronClient::ModelTable m_stationTable; // the parts' models, read from their files at every launch (ADR-076)
+  std::optional<LightBench> m_lightBench;  // the measure of the lamps' lights, while it runs (ADR-078)
+  LightBenchReading m_lightBenchReading;   // what the renderer read for its last frame
+  std::wstring m_lightBenchDone;           // what became of it, until it is closed
+  std::optional<std::chrono::steady_clock::time_point> m_lastFrameStarted;
   bool m_devOpen = false;
   std::wstring m_devStatus;
   RunMarks m_marks;

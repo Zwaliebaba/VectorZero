@@ -1685,7 +1685,7 @@ void BaseScreen::ReadStationDrag(const NeuronClient::Ui& _ui, const Rect& _regio
   }
 }
 
-void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const StationCamera& _camera,
+void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const StationCamera& _camera, double _turnRadians,
                            std::vector<NeuronClient::MeshInstance>& _instances)
 {
   // A siege's raiders standing off beyond the station at their true scale (D302), at RAIDER_STANDOFF_METERS, placed to
@@ -1708,11 +1708,14 @@ void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const St
     standing.push_back(world);
     // A hull's nose is its own -Z: turned about +Y until it points at the axis.
     const double heading = std::atan2(static_cast<double>(world[0]), static_cast<double>(world[2]));
+    // Given in the station's space, as every instance of the pass is, and moving against it, as they are no part of it.
     NeuronClient::MeshInstance instance;
     instance.part = static_cast<std::uint32_t>(*raider);
-    instance.world = NeuronClient::MeshThen(NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, heading),
-                                            NeuronClient::MeshMoved(world[0], world[1], world[2]));
+    instance.world = NeuronClient::MeshThen(NeuronClient::MeshThen(NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, heading),
+                                                                   NeuronClient::MeshMoved(world[0], world[1], world[2])),
+                                            NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, -_turnRadians));
     instance.lamp = 1.0f;
+    instance.flags = NeuronClient::MESH_INSTANCE_MOVES;
     _instances.push_back(instance);
   }
 
@@ -1749,12 +1752,12 @@ void BaseScreen::ShowShield(const BaseSnapshot& _base, const StationPlan& _plan,
   const int level = std::min(_base.walls, SHIELD_TOP_LEVEL);
   const std::optional<std::array<float, 2>> dock = ShieldDockBand(_plan);
   const NeuronClient::MeshTransform turned = NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, _turnRadians);
-  for (NeuronClient::MeshInstance instance : PlaceShield(*m_station, _plan.heightMeters, level, dock))
+  for (const NeuronClient::MeshInstance& instance : PlaceShield(*m_station, _plan.heightMeters, level, dock))
   {
-    instance.world = NeuronClient::MeshThen(instance.world, turned);
+    // In the station's own space, as the pass takes it; seen where its turn puts it.
     const NeuronClient::ModelPart& part = m_station->parts[instance.part];
     const bool field = part.partId == static_cast<std::uint32_t>(NeuronClient::StationPart::ShieldField);
-    m_shieldOnScreen = m_shieldOnScreen || (field && PartInView(_scene.clip, instance.world, part));
+    m_shieldOnScreen = m_shieldOnScreen || (field && PartInView(_scene.clip, NeuronClient::MeshThen(instance.world, turned), part));
     _instances.push_back(instance);
   }
 
@@ -1940,9 +1943,10 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
     {
       return nullptr;
     }
+    // In the station's own space, which its turn puts in the world (ShowStation).
     NeuronClient::MeshInstance instance;
     instance.part = static_cast<std::uint32_t>(*found);
-    instance.world = NeuronClient::MeshThen(_world, turned);
+    instance.world = _world;
     instance.lamp = 1.0f; // its running lights
     _instances.push_back(instance);
     return &_instances.back();
@@ -1962,7 +1966,12 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
   for (const ShipMove& move : m_shipMoves)
   {
     const double seconds = (now - static_cast<double>(move.startMilliseconds)) / 1'000.0;
-    static_cast<void>(add(move.berth.hull, LeavingBerth(move.berth, move.arriving ? SHIP_LEAVE_SECONDS - seconds : seconds)));
+    // A ship under way moves against the station: it casts no shadow from the lamps that stand still, and its own lights'
+    // maps are made every frame it moves (ADR-078).
+    if (add(move.berth.hull, LeavingBerth(move.berth, move.arriving ? SHIP_LEAVE_SECONDS - seconds : seconds)) != nullptr)
+    {
+      _instances.back().flags |= NeuronClient::MESH_INSTANCE_MOVES;
+    }
   }
 
   // Those at their berths. Each of the base's own takes a touch round what it covers on the screen, a full target at the
@@ -1987,7 +1996,7 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
       const std::array<float, 3> local = {(corner & 1U) != 0 ? part.boundsMax[0] : part.boundsMin[0],
                                           (corner & 2U) != 0 ? part.boundsMax[1] : part.boundsMin[1],
                                           (corner & 4U) != 0 ? part.boundsMax[2] : part.boundsMin[2]};
-      const Point at = _camera.ScreenAt(NeuronClient::MeshPointAt(instance->world, local));
+      const Point at = _camera.ScreenAt(NeuronClient::MeshPointAt(turned, NeuronClient::MeshPointAt(instance->world, local)));
       covers = {std::min(covers.left, at.x), std::min(covers.top, at.y), std::max(covers.right, at.x), std::max(covers.bottom, at.y)};
     }
     const Point middle = covers.Center();
@@ -2349,7 +2358,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   scene.ambient = LinearFromDisplay(STATION_AMBIENT);
   scene.materials = m_station->palette;
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
-  std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);
+  // The parts, the ships and the Shield in the station's own space, which its turn puts in the world: the lamps' shadow
+  // maps are kept in that space, so a drag that turns the station makes none (ADR-078).
+  std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, 0.0);
   // A base still being founded stands dark, lit by the star and the ice alone, with no lamp and no ambient; one founded
   // less than a day ago has its light climb from Command both ways the first time it is drawn, as the arrival's does
   // (C-19, C-20).
@@ -2389,9 +2400,12 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     }
   }
   ShowDockedShips(_ui, _base, plan, berths, camera, turnRadians, instances);
-  ShowSiege(_base, spireBox, camera, instances);
+  ShowSiege(_base, spireBox, camera, turnRadians, instances);
   ShowShield(_base, plan, camera, turnRadians, scene, instances);
-  _ui.Draw().DrawMeshes(scene, instances);
+  // The lamps' lights (ADR-078), each part lit by those that reach it; the lamp's share is each instance's.
+  const StationLights lit = LightStation(*m_station, instances);
+  _ui.Draw().DrawMeshes(scene, instances, lit.lights, lit.assignment.indices,
+                        NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, turnRadians));
 
   // The works on the surface (D296), small and lit on the limb below the station, each to the side of its callout and
   // clear of the marks beside the station.

@@ -595,8 +595,107 @@ struct ReadPart
   std::size_t dropped = 0;
   std::array<std::optional<Color>, MODEL_SURFACE_COUNT> colors = {};
   std::vector<ModelAttach> attaches;
+  std::vector<ModelLight> lights;
   std::map<CornerKey, std::uint32_t> seen;
 };
+
+constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
+
+/// The lights the file defines (KHR_lights_punctual), before any node places one: a part's light shines every way or in a
+/// cone, has a colour of 0 to 1 a channel, an intensity of no less than 0 and a range above 0 where it has one.
+[[nodiscard]] std::optional<GltfFault> ReadLights(const Document& _document, std::vector<ModelLight>& _outLights)
+{
+  const JsonValue* extensions = _document.json.Find("extensions");
+  const JsonValue* punctual = extensions != nullptr ? extensions->Find("KHR_lights_punctual") : nullptr;
+  if (punctual == nullptr)
+  {
+    return std::nullopt;
+  }
+  const JsonValue* lights = punctual->Find("lights");
+  const std::string base = "extensions.KHR_lights_punctual.lights";
+  if (lights == nullptr || lights->kind != JsonKind::Array ||
+      !std::ranges::all_of(lights->items, [](const JsonValue& _item) { return _item.kind == JsonKind::Object; }))
+  {
+    return Fault(base, "not an array of objects");
+  }
+  _outLights.reserve(lights->items.size());
+  for (std::size_t at = 0; at < lights->items.size(); ++at)
+  {
+    const JsonValue& light = lights->items[at];
+    const std::string where = Path(base, at);
+    ModelLight read;
+    const JsonValue* type = light.Find("type");
+    if (type == nullptr || type->kind != JsonKind::String)
+    {
+      return Fault(where + ".type", "a light names no type");
+    }
+    if (type->text == "directional")
+    {
+      return Fault(where + ".type", "a directional light: a part's light is a point or a spot, and the star is the scene's own");
+    }
+    if (type->text != "point" && type->text != "spot")
+    {
+      return Fault(where + ".type", std::format("{} is no light this reader knows", Quoted(type)));
+    }
+    read.kind = type->text == "spot" ? ModelLightKind::Spot : ModelLightKind::Point;
+    if (const JsonValue* color = light.Find("color"); color != nullptr)
+    {
+      if (!Numbers(color, 3) || !std::ranges::all_of(color->items, [](const JsonValue& _item)
+                                                     { return std::isfinite(_item.number) && _item.number >= 0.0 && _item.number <= 1.0; }))
+      {
+        return Fault(where + ".color", "not three numbers from 0 to 1");
+      }
+      read.color = {static_cast<float>(color->items[0].number), static_cast<float>(color->items[1].number),
+                    static_cast<float>(color->items[2].number)};
+    }
+    if (const JsonValue* intensity = light.Find("intensity"); intensity != nullptr)
+    {
+      if (!IsNumber(intensity) || !std::isfinite(intensity->number) || intensity->number < 0.0)
+      {
+        return Fault(where + ".intensity",
+                     std::format("{}: a light's intensity is a number of candela, no less than 0", Quoted(intensity)));
+      }
+      read.intensityCandela = static_cast<float>(intensity->number);
+    }
+    if (const JsonValue* range = light.Find("range"); range != nullptr)
+    {
+      if (!IsNumber(range) || !std::isfinite(range->number) || range->number <= 0.0)
+      {
+        return Fault(where + ".range", std::format("{}: a light's range is a number of metres above 0", Quoted(range)));
+      }
+      read.rangeMeters = static_cast<float>(range->number);
+    }
+    if (read.kind == ModelLightKind::Spot)
+    {
+      const JsonValue* spot = light.Find("spot");
+      if (spot == nullptr || spot->kind != JsonKind::Object)
+      {
+        return Fault(where + ".spot", "a spot light has no cone");
+      }
+      double inner = 0.0;
+      double outer = QUARTER_TURN_RADIANS * 0.5;
+      for (const auto& [key, target] : {std::pair<std::string_view, double*>{"innerConeAngle", &inner}, {"outerConeAngle", &outer}})
+      {
+        if (const JsonValue* angle = spot->Find(key); angle != nullptr)
+        {
+          if (!IsNumber(angle) || !std::isfinite(angle->number))
+          {
+            return Fault(std::format("{}.spot.{}", where, key), "not a number");
+          }
+          *target = angle->number;
+        }
+      }
+      if (inner < 0.0 || inner >= outer || outer > QUARTER_TURN_RADIANS)
+      {
+        return Fault(where + ".spot", std::format("a cone from {} to {} radians: 0 <= inner < outer <= pi/2", inner, outer));
+      }
+      read.innerConeRadians = static_cast<float>(inner);
+      read.outerConeRadians = static_cast<float>(outer);
+    }
+    _outLights.push_back(read);
+  }
+  return std::nullopt;
+}
 
 [[nodiscard]] std::optional<GltfFault> MakeUnit(Point& _normal, const std::string& _where)
 {
@@ -892,6 +991,11 @@ struct ReadPart
     }
     stack.emplace_back(node, IDENTITY);
   }
+  std::vector<ModelLight> defined;
+  if (auto fault = ReadLights(document, defined))
+  {
+    return fault;
+  }
   std::vector<bool> visited(nodeCount, false);
   while (!stack.empty())
   {
@@ -924,6 +1028,28 @@ struct ReadPart
     const JsonValue* meshIndex = node.Find("mesh");
     const JsonValue* extensions = node.Find("extensions");
     const JsonValue* name = node.Find("name");
+    const JsonValue* lighting = extensions != nullptr ? extensions->Find("KHR_lights_punctual") : nullptr;
+    if (lighting != nullptr)
+    {
+      // A light in the part's space: at the node's origin, a spot along its -Z. A scale does not touch a light.
+      std::size_t lightAt = 0;
+      if (auto fault = Index(lighting->kind == JsonKind::Object ? lighting->Find("light") : nullptr, defined.size(),
+                             where + ".extensions.KHR_lights_punctual.light", lightAt))
+      {
+        return fault;
+      }
+      ModelLight light = defined[lightAt];
+      light.position = {static_cast<float>(world[12]), static_cast<float>(world[13]), static_cast<float>(world[14])};
+      const double length = Length(world[8], world[9], world[10]);
+      if (length == 0.0 || !std::isfinite(length) ||
+          !std::ranges::all_of(light.position, [](float _value) { return std::isfinite(_value); }))
+      {
+        return Fault(where, "a light with no direction");
+      }
+      light.direction = {static_cast<float>(-world[8] / length), static_cast<float>(-world[9] / length),
+                         static_cast<float>(-world[10] / length)};
+      _part.lights.push_back(light);
+    }
     if (meshIndex != nullptr)
     {
       std::size_t meshAt = 0;
@@ -936,8 +1062,7 @@ struct ReadPart
         return fault;
       }
     }
-    else if (node.Find("camera") == nullptr && (extensions == nullptr || extensions->Find("KHR_lights_punctual") == nullptr) &&
-             name != nullptr && name->kind == JsonKind::String)
+    else if (node.Find("camera") == nullptr && lighting == nullptr && name != nullptr && name->kind == JsonKind::String)
     {
       if (std::ranges::find(_part.attaches, name->text, &ModelAttach::name) != _part.attaches.end())
       {
@@ -1049,6 +1174,13 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
   {
     attach.partId = _partId;
     _table.attaches.push_back(std::move(attach));
+  }
+  record.firstLight = static_cast<std::uint32_t>(_table.lights.size());
+  record.lightCount = static_cast<std::uint32_t>(part.lights.size());
+  for (ModelLight& light : part.lights)
+  {
+    light.partId = _partId;
+    _table.lights.push_back(light);
   }
   _table.parts.push_back(record);
   _table.vertices.insert(_table.vertices.end(), part.vertices.begin(), part.vertices.end());

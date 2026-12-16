@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -566,6 +567,44 @@ public:
     Assert::AreEqual(40.0f + GameApp::SEAT_SHIP_OUT_METERS, seat[11], 1e-3f);
     // Without a table the seed's points stand.
     Assert::IsTrue(GameApp::StationGeometryOf(nullptr).berth == GameApp::StationGeometry{}.berth);
+  }
+
+  TEST_METHOD(ALampsLightIsMeasuredAgainstTheStarInLux)
+  {
+    // ADR-078: the star at the station is the Sun's 128,000 lux at 1 AU over Hollin's 8.6 AU squared, 1.35 per cent of it
+    // (D193's 1.3 per cent); its light in the scene is the star's colour decoded, whose luminance those lux are.
+    Assert::AreEqual(128'000.0 / (8.6 * 8.6), GameApp::StationStarLux(), 1e-9);
+    Assert::AreEqual(1'730.66, GameApp::StationStarLux(), 0.01);
+    const std::array<float, 4> star = GameApp::LinearFromDisplay(GameApp::STATION_STAR_COLOR);
+    const double luminance = 0.2126 * star[0] + 0.7152 * star[1] + 0.0722 * star[2];
+    const NeuronClient::MeshLightScale scale = GameApp::StationLightScale();
+    Assert::AreEqual(luminance, scale.scenePerLux * GameApp::StationStarLux(), 1e-9, L"the star's lux are its luminance");
+    Assert::AreEqual(1.73066, scale.reachLux, 1e-4, L"a light reaches to a thousandth of the star");
+
+    // A white lamp of 1,000 cd on a part lights a face 2 m off with 250 lux, a 6.9th of the star's luminance there...
+    NeuronClient::ModelTable table = StationTable();
+    NeuronClient::ModelLight lamp;
+    lamp.partId = table.parts[0].partId;
+    lamp.intensityCandela = 1'000.0f;
+    table.parts[0].firstLight = static_cast<std::uint32_t>(table.lights.size());
+    table.parts[0].lightCount = 1;
+    table.lights.push_back(lamp);
+    NeuronClient::MeshInstance instance;
+    instance.part = 0;
+    instance.lamp = 1.0f;
+    const GameApp::StationLights lit = GameApp::LightStation(table, std::span(&instance, 1));
+    Assert::AreEqual(std::size_t{1}, lit.lights.size());
+    const double atTwoMeters = static_cast<double>(lit.lights[0].color[1]) / 4.0;
+    Assert::AreEqual(250.0 * scale.scenePerLux, atTwoMeters, 1e-6);
+    Assert::AreEqual(250.0 / GameApp::StationStarLux(), atTwoMeters / luminance, 1e-6);
+    // ...and reaches sqrt(1,000 / 1.73) m, about 24 m; the part it stands on is lit by it.
+    Assert::AreEqual(std::sqrt(1'000.0 / scale.reachLux), static_cast<double>(lit.lights[0].reachMeters), 1e-3);
+    Assert::AreEqual(std::uint16_t{1}, instance.lightCount);
+    // At the recovery's share (D284) it gives a quarter, and reaches as far: its map is the same.
+    instance.lamp = GameApp::RECOVERY_LAMP_SHARE;
+    const GameApp::StationLights dim = GameApp::LightStation(table, std::span(&instance, 1));
+    Assert::AreEqual(lit.lights[0].color[1] * GameApp::RECOVERY_LAMP_SHARE, dim.lights[0].color[1], 1e-6f);
+    Assert::AreEqual(lit.lights[0].reachMeters, dim.lights[0].reachMeters);
   }
 
   TEST_METHOD(TheStackIsTheTopsTheTableNames)

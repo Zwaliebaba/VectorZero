@@ -1,0 +1,136 @@
+#pragma once
+
+#include "BaseStation.h"
+#include "DrawList.h"
+#include "MeshLights.h"
+#include "ModelTable.h"
+#include "Ui.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace GameApp
+{
+
+// The measure of the lamps' lights (ADR-078, D319), for the owner's devices: the full station at its highest levels with
+// every lamp lit and the Dock full, in a fixed camera pose, drawn frame after frame while the GPU's times for the shadow
+// maps and the lit pass, the frame's time and the shadow maps' memory are taken, and then with every map made again, as a
+// change of station makes them. It is started from the developer page or by --measure-lights, and writes what it found
+// as JSON into the run folder. This half has no Windows in it: Client.cpp feeds it the renderer's readings.
+
+/// The frames the measure takes: to settle, then measured at rest, and then the changes of station, each watched long
+/// enough for its timestamps to come back.
+inline constexpr std::size_t LIGHT_BENCH_SETTLE_FRAMES = 30;
+inline constexpr std::size_t LIGHT_BENCH_FRAMES = 600;
+inline constexpr std::size_t LIGHT_BENCH_CHANGES = 10;
+inline constexpr std::size_t LIGHT_BENCH_CHANGE_FRAMES = 8;
+
+/// The ships of a full Dock: one at each of the five arms' berths and Command's two (PlaceShips), every hull there is.
+inline constexpr std::array<CommonLogic::ShipKind, 7> LIGHT_BENCH_SHIPS = {
+  CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Trader, CommonLogic::ShipKind::Freighter, CommonLogic::ShipKind::Guard,
+  CommonLogic::ShipKind::Survey,  CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Guard};
+
+/// What the renderer read for the frame before: its wall time since the frame before it, and the rest as the renderer
+/// gives them (Renderer.h).
+struct LightBenchReading
+{
+  double wallMilliseconds = 0.0;
+  std::optional<double> gpuMilliseconds;
+  std::optional<double> shadowMilliseconds;
+  std::optional<double> litMilliseconds;
+  std::size_t lights = 0;
+  std::size_t shadowViewsMade = 0;
+  std::size_t shadowFaults = 0;
+  std::uint32_t shadowSlices = 0;
+  std::uint64_t shadowBytes = 0;
+};
+
+/// What the device is, for the record.
+struct LightBenchDevice
+{
+  std::string adapter;
+  std::uint32_t widthPixels = 0;
+  std::uint32_t heightPixels = 0;
+  bool multisampled = false;
+};
+
+/// What a frame of the measure asks of the client.
+struct LightBenchStep
+{
+  bool invalidateShadows = false; // make every shadow map again on this frame: a change of station
+  bool finished = false;          // the measure is over; Json holds what it found
+};
+
+/// The middle and the 95th percentile of _samples, by the nearest rank; nothing for none.
+struct LightBenchSpread
+{
+  double median = 0.0;
+  double percentile95 = 0.0;
+  std::size_t count = 0;
+};
+[[nodiscard]] std::optional<LightBenchSpread> SpreadOf(std::vector<double> _samples);
+
+/// The full station the measure draws, in the station's own space: its parts at their highest levels, the Shield at its
+/// highest, every lamp lit, the Dock full of LIGHT_BENCH_SHIPS and the seat's ship at the lock.
+[[nodiscard]] std::vector<NeuronClient::MeshInstance> LightBenchInstances(const NeuronClient::ModelTable& _table);
+
+/// The measure, frame by frame.
+class LightBench
+{
+public:
+  explicit LightBench(const NeuronClient::ModelTable& _table);
+
+  /// The next frame of the measure, given what the renderer read for the frame before: what the frame needs.
+  [[nodiscard]] LightBenchStep Advance(const LightBenchReading& _last);
+
+  /// Draws the measure's frame into _ui over _area: the station in its fixed pose, and how far the measure has come.
+  void Draw(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area) const;
+
+  /// The station's lights, as drawn.
+  [[nodiscard]] const StationLights& Lights() const noexcept
+  {
+    return m_lit;
+  }
+  [[nodiscard]] const std::vector<NeuronClient::MeshInstance>& Instances() const noexcept
+  {
+    return m_instances;
+  }
+
+  /// What the measure found, as JSON; empty until it is over.
+  [[nodiscard]] std::string Json(const LightBenchDevice& _device) const;
+
+  [[nodiscard]] bool Finished() const noexcept
+  {
+    return m_frame >= TotalFrames();
+  }
+
+  /// The frames the whole measure takes.
+  [[nodiscard]] static constexpr std::size_t TotalFrames() noexcept
+  {
+    return LIGHT_BENCH_SETTLE_FRAMES + LIGHT_BENCH_FRAMES + LIGHT_BENCH_CHANGES * LIGHT_BENCH_CHANGE_FRAMES;
+  }
+
+private:
+  void Take(const LightBenchReading& _last);
+
+  const NeuronClient::ModelTable* m_table = nullptr;
+  std::vector<NeuronClient::MeshInstance> m_instances;
+  StationLights m_lit;
+  std::size_t m_frame = 0;
+  // At rest.
+  std::vector<double> m_wall;
+  std::vector<double> m_gpu;
+  std::vector<double> m_shadow;
+  std::vector<double> m_litPass;
+  double m_firstMake = 0.0;
+  // The changes of station: each one's shadow maps' time, the longest its frames read, and the views it made.
+  std::vector<double> m_changes;
+  std::size_t m_changeViews = 0;
+  LightBenchReading m_latest;
+};
+
+} // namespace GameApp

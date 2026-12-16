@@ -88,6 +88,16 @@ public:
     Assert::IsTrue(Held(ParseLaunchOptions(alone, {}).options).frameLog);
   }
 
+  TEST_METHOD(TheLampsLightsAreMeasuredWhenAskedAndOnlyThen)
+  {
+    // ADR-078: --measure-lights runs the measure of the lamps' lights at launch, with --dev or without.
+    Assert::IsFalse(Held(ParseLaunchOptions({}, LOCAL_APP_DATA).options).measureLights);
+    const std::vector<std::wstring> asked = {L"--measure-lights", L"--run", L"review"};
+    Assert::IsTrue(Held(ParseLaunchOptions(asked, {}).options).measureLights);
+    const std::vector<std::wstring> developer = {L"--dev", L"--measure-lights"};
+    Assert::IsTrue(Held(ParseLaunchOptions(developer, LOCAL_APP_DATA).options).measureLights);
+  }
+
   TEST_METHOD(TheStationsBenchIsRetired)
   {
     // D308: --station opened the station's bench and --station-msaa drew it at four samples a pixel. The bench is gone,

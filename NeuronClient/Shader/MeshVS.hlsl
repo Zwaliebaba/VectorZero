@@ -1,6 +1,7 @@
 // The mesh pipeline (ADR-072): solids from the baked table, as indexed triangles with a depth buffer. A vertex is
 // the table's own record of 28 bytes: a position in metres in its part's space, a unit normal, and a material.
-// Transforms are rows: a point is turned by each row's dot product with (x, y, z, 1) (MeshView.h).
+// Transforms are rows: a point is turned by each row's dot product with (x, y, z, 1) (MeshView.h). The pixel shader is
+// handed the point in the world too, for the lamps' lights and their shadows (ADR-078).
 
 cbuffer Scene : register(b0)
 {
@@ -17,7 +18,9 @@ cbuffer Instance : register(b1)
 {
   float4 g_worldRows[3]; // where the part stands
   float g_lamp;          // how far its lamps are lit, 0 to 1
-  float3 g_unused;
+  uint g_part;           // not read
+  uint g_lightFirst;     // its lights, in the pass's light indices (MeshPS.hlsl)
+  uint g_lightCount;     // the low 16 bits: how many
 };
 
 struct MeshInput
@@ -30,6 +33,7 @@ struct MeshInput
 struct MeshVertex
 {
   float4 position : SV_Position;
+  float3 world : WORLD;
   float3 normal : NORMAL;
   nointerpolation uint material : MATERIAL;
 };
@@ -41,6 +45,7 @@ MeshVertex main(MeshInput _input)
 
   MeshVertex vertex;
   vertex.position = float4(dot(g_clipRows[0], world), dot(g_clipRows[1], world), dot(g_clipRows[2], world), dot(g_clipRows[3], world));
+  vertex.world = world.xyz;
   // A normal is carried by the inverse transpose of the rows that carry a point, since a part may be stretched
   // along one axis (the build frame, the Shield). The cross products of the rows, two by two, are that matrix times
   // the rows' determinant, which is positive for a part that is not mirrored; the pixel shader makes it unit again.

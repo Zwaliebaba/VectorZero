@@ -27,9 +27,13 @@ namespace NeuronClient
 //              emissiveFactor times KHR_materials_emissive_strength when that is not black, each channel at most 1. The
 //              glow's colour is never read. Every part gives a material the same colour, within 1/1000 a channel.
 //   Attach     a named node with no mesh, camera or light: its position in the part's space and its -Z, made unit.
+//   Lights     KHR_lights_punctual's point and spot lights on the scene's nodes (ADR-078): type, colour (0 to 1 a channel),
+//              intensity in candela (no less than 0), range (above 0) where given, a spot's cone (0 <= inner < outer <=
+//              pi/2), the node's origin in the part's space, and a spot's axis, the node's -Z, made unit.
 //   Faults     sparse accessors, Draco, any extensionsRequired, a mode other than 4, a buffer with a uri, a colour only a
-//              texture gives; a material outside the seven; a part with no faces, or half glow; the budget.
-//   Ignored    textures, UVs, tangents, skins, animations, cameras and lights.
+//              texture gives; a material outside the seven; a part with no faces, or half glow; the budget; a
+//              directional light, or a light outside those rules.
+//   Ignored    textures, UVs, tangents, skins, animations and cameras.
 //   Corners    that share a position, a normal and a material are one vertex, in the order first used; a triangle whose
 //              cross product is no longer than 1e-9 m² is dropped and counted.
 
@@ -69,7 +73,7 @@ struct GltfFile
 [[nodiscard]] std::size_t ModelTableBytes(std::size_t _partCount, std::size_t _vertexCount, std::size_t _indexCount) noexcept;
 
 /// Reads the glTF binary _bytes as the part _partId and adds it at the end of _table: its triangles after the parts
-/// before it, its colours to the palette, its points to the attaches. On a fault _table is as it was: a colour another
+/// before it, its colours to the palette, its points to the attaches, its lights to the lights. On a fault _table is as it was: a colour another
 /// part gave otherwise, the budget over all of _table's parts, or anything the reader refuses. A triangle with no area is
 /// dropped and counted in _droppedTriangles.
 [[nodiscard]] std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uint32_t _partId, ModelTable& _table,

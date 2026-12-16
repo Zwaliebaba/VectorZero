@@ -111,6 +111,9 @@
     <ClInclude Include="DevScreen.h">
       <Filter>Developer</Filter>
     </ClInclude>
+    <ClInclude Include="LightBench.h">
+      <Filter>Developer</Filter>
+    </ClInclude>
     <ClInclude Include="ShieldGlow.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -315,6 +318,9 @@
       <Filter>Developer</Filter>
     </ClCompile>
     <ClCompile Include="DevScreen.cpp">
+      <Filter>Developer</Filter>
+    </ClCompile>
+    <ClCompile Include="LightBench.cpp">
       <Filter>Developer</Filter>
     </ClCompile>
     <ClCompile Include="ShieldGlow.cpp">

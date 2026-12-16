@@ -4,6 +4,7 @@
 #include "BaseModel.h"
 #include "DrawList.h"
 #include "Geometry.h"
+#include "MeshLights.h"
 #include "MeshView.h"
 #include "ModelTable.h"
 #include "ShipKind.h"
@@ -298,6 +299,28 @@ struct StationFill
   std::array<float, 4> color = {0.0f, 0.0f, 0.0f, ICE_FILL_SQUARE};
 };
 [[nodiscard]] StationFill StationIceFill(const std::array<float, 4>& _starToward) noexcept;
+
+/// The Sun's illuminance at one astronomical unit, outside any air: the solar illuminance constant, 128,000 lux (ADR-078).
+inline constexpr double SOLAR_ILLUMINANCE_AT_ONE_AU_LUX = 128'000.0;
+
+/// The star's illuminance at the station, in lux (ADR-078, D193): Valen is the Sun's twin (D199) and Cradle goes with
+/// Hollin, CommonLogic::HOLLIN_ORBIT_RADIUS_AU from it, so the Sun's constant over the square of that distance, some 1.35
+/// per cent of it. Cradle's own orbit round Hollin, 0.013 AU across, moves it by less than a per cent and is left out.
+[[nodiscard]] double StationStarLux() noexcept;
+
+/// The scale of the lamps' lights against the star (ADR-078): a lux is the share of the scene's star light, by its
+/// luminance, that one lux is of StationStarLux, so that a lamp of I candela at d metres lights a face as I / d² lux would
+/// beside the star; and a light reaches to NeuronClient::MESH_LIGHT_REACH_SHARE of the star's illuminance.
+[[nodiscard]] NeuronClient::MeshLightScale StationLightScale() noexcept;
+
+/// A station's lamps' lights, in the space its instances are given in, and which of them light each part (ADR-078).
+struct StationLights
+{
+  std::vector<NeuronClient::MeshLight> lights;
+  NeuronClient::MeshLightAssignment assignment;
+};
+/// The lights of _instances' lit parts at StationLightScale, each instance given its lights in turn.
+[[nodiscard]] StationLights LightStation(const NeuronClient::ModelTable& _table, std::span<NeuronClient::MeshInstance> _instances);
 
 /// _display's first three parts decoded from display values to light (NeuronClient::LinearFromDisplay), its fourth kept:
 /// how a colour authored as the screen shows it enters the mesh pass, which lights in light (C-25, ADR-072).
