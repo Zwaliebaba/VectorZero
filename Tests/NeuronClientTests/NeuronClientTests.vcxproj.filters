@@ -30,6 +30,9 @@
     <ClInclude Include="PngCorpus.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="TexturedSlabScene.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CameraTests.cpp">
@@ -51,6 +54,9 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="StarShadowTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="MeshParityTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="TexturesTests.cpp">
@@ -94,6 +100,9 @@
   </ItemGroup>
   <ItemGroup>
     <CopyFileToFolders Include="..\..\GameData\Models\*.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="Fixtures\*.glb;Fixtures\*.png">
       <Filter>Models</Filter>
     </CopyFileToFolders>
   </ItemGroup>

@@ -296,9 +296,27 @@ def Main():
 
   # ADR-079: a part's images, their wraps and the materials they serve; and each texture refusal, by where it is.
   textured = ReadGltf(Textured(Png(5, 3)))
-  Expect('a textured part', textured.images == [(5, 3)] and textured.textures == {0: (0, (1, 2), 1)} and
+  Expect('a textured part', textured.images == [(5, 3)] and textured.textures == {(0, 0): (0, (1, 2))} and
          textured.colors == {0: (0.5, 0.5, 0.5)} and len(textured.uvs) == 4 and Near(textured.uvs[2], (1.0, 0.0)),
          f'{textured.images} {textured.textures} {textured.colors} {textured.uvs}')
+  # Each material of a part carries its own images: the hull one image and the panel another, in the same part.
+  def TwoMaterials(_document):
+    primitive = dict(_document['meshes'][0]['primitives'][0])
+    primitive['material'] = 1
+    _document['meshes'][0]['primitives'].append(primitive)
+    _document['materials'].append({'name': 'panel', 'pbrMetallicRoughness': {'baseColorFactor': [0.3, 0.3, 0.3, 1.0],
+                                                                            'baseColorTexture': {'index': 1}}})
+    _document['textures'].append({'source': 1, 'sampler': 0})
+    _document['images'].append({'bufferView': 4, 'mimeType': 'image/png'})
+  two = ReadGltf(Textured(Png(5, 3), TwoMaterials))
+  Expect('two materials, two images', two.images == [(5, 3), (5, 3)] and two.textures == {(0, 0): (0, (1, 2)), (1, 0): (1, (1, 2))},
+         f'{two.images} {two.textures}')
+  def TwoHulls(_document):
+    TwoMaterials(_document)
+    _document['materials'][1]['name'] = 'hull'
+    _document['materials'][1]['pbrMetallicRoughness']['baseColorFactor'] = [0.5, 0.5, 0.5, 1.0]
+  ExpectFault('one material, two images', Textured(Png(5, 3), TwoHulls), 'meshes[0].primitives[1].material',
+              'hull takes two base colour images in this part')
   ExpectFault('a JPEG', Textured(Png(5, 3), _mimeType='image/jpeg'), 'images[0].mimeType', 'not JPEG')
   ExpectFault('no TEXCOORD_0', Textured(Png(5, 3), _uvs=False), 'meshes[0].primitives[0].attributes', 'no TEXCOORD_0')
   ExpectFault('an oversize image', Textured(Png(2049, 1)), 'images[0]', '2049 x 1 pixels, over the 2048')
@@ -310,6 +328,10 @@ def Main():
   ExpectFault('a glowing image', Textured(Png(5, 3), Set(['materials', 0], {'name': 'glow', 'emissiveFactor': [0.2, 0.5, 1],
                                                                          'emissiveTexture': {'index': 0}})), '', 'a glow part takes no image')
   ExpectFault('a bad CRC', Textured(Png(5, 3)[:-5] + b'\0' + Png(5, 3)[-4:]), 'images[0]', 'CRC')
+
+  slab = ReadGltf((Path(__file__).resolve().parents[2] / 'Tests' / 'NeuronClientTests' / 'Fixtures' / 'TexturedSlab.glb').read_bytes())
+  Expect('the textured slab fixture', slab.images == [(128, 128)] * 3 and set(slab.textures) == {(0, 0), (0, 1), (0, 2)} and len(slab.uvs) == 24,
+         f'{slab.images} {slab.textures}')
 
   wrong, parts = CheckAll(MODELS)
   Expect('the committed files', not wrong and len(parts) == len(names), f'{wrong}')

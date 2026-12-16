@@ -1,0 +1,269 @@
+#include "pch.h"
+
+#include "GltfModel.h"
+#include "GraphicsDevice.h"
+#include "MeshPipeline.h"
+#include "Png.h"
+#include "SwapChain.h"
+#include "TexturedSlabScene.h"
+#include "UploadRing.h"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace NeuronClientTests
+{
+
+namespace
+{
+
+/// Tests/NeuronClientTests/Fixtures, which the build copies beside the test DLL.
+[[nodiscard]] std::filesystem::path FixturesFolder()
+{
+  HMODULE module = nullptr;
+  const BOOL found = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                        reinterpret_cast<LPCWSTR>(&FixturesFolder), &module);
+  Assert::IsTrue(found != FALSE);
+  std::wstring path(MAX_PATH, L'\0');
+  for (;;)
+  {
+    const DWORD length = GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
+    Assert::IsTrue(length > 0);
+    if (length < path.size())
+    {
+      path.resize(length);
+      break;
+    }
+    path.resize(path.size() * 2);
+  }
+  return std::filesystem::path(path).parent_path() / L"Fixtures";
+}
+
+[[nodiscard]] std::vector<std::byte> ReadBytes(const std::filesystem::path& _path)
+{
+  std::ifstream in(_path, std::ios::binary);
+  Assert::IsTrue(in.good(), _path.c_str());
+  const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  std::vector<std::byte> bytes(raw.size());
+  std::memcpy(bytes.data(), raw.data(), raw.size());
+  return bytes;
+}
+
+/// The textured slab's table, with its images or without them (_bare).
+[[nodiscard]] NeuronClient::ModelTable SlabTable(bool _bare)
+{
+  NeuronClient::ModelTable table;
+  std::size_t dropped = 0;
+  const std::optional<NeuronClient::GltfFault> fault =
+    NeuronClient::AddGltfPart(ReadBytes(FixturesFolder() / L"TexturedSlab.glb"), 0, table, dropped);
+  Assert::IsFalse(fault.has_value());
+  if (_bare)
+  {
+    table.parts[0].looks = {};
+  }
+  return table;
+}
+
+/// The slab drawn by the game's mesh pass on _device, as the frame's pass draws it (Renderer.cpp): into a target cleared to
+/// black, through its sRGB view, at one sample, and read back as 8-bit RGBA rows.
+[[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table)
+{
+  ID3D12Device* device = _device.Device();
+  constexpr UINT WIDTH = TexturedSlab::WIDTH_PIXELS;
+  constexpr UINT HEIGHT = TexturedSlab::HEIGHT_PIXELS;
+  NeuronClient::MeshPipeline pipeline;
+  Assert::IsTrue(pipeline.Create(_device, _table, false), L"the mesh pipeline is made on WARP");
+
+  // A target whose views are the back buffer's: the display values, and the sRGB view the pass writes light through.
+  const D3D12_HEAP_PROPERTIES defaultHeap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
+  D3D12_RESOURCE_DESC targetDesc = {};
+  targetDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  targetDesc.Width = WIDTH;
+  targetDesc.Height = HEIGHT;
+  targetDesc.DepthOrArraySize = 1;
+  targetDesc.MipLevels = 1;
+  targetDesc.Format = DXGI_FORMAT_R8G8B8A8_TYPELESS;
+  targetDesc.SampleDesc.Count = 1;
+  targetDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+  targetDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+  Microsoft::WRL::ComPtr<ID3D12Resource> target;
+  Assert::IsTrue(SUCCEEDED(device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &targetDesc,
+                                                           D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(&target))));
+  D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+  heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+  heapDesc.NumDescriptors = 2;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> views;
+  Assert::IsTrue(SUCCEEDED(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&views))));
+  const UINT viewBytes = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+  NeuronClient::FrameTarget frame;
+  frame.renderTarget = views->GetCPUDescriptorHandleForHeapStart();
+  frame.linearTarget = {frame.renderTarget.ptr + viewBytes};
+  for (const auto& [handle, format] : {std::pair{frame.renderTarget, NeuronClient::SwapChain::BACK_BUFFER_FORMAT},
+                                       std::pair{frame.linearTarget, NeuronClient::SwapChain::LINEAR_TARGET_FORMAT}})
+  {
+    D3D12_RENDER_TARGET_VIEW_DESC view = {};
+    view.Format = format;
+    view.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+    device->CreateRenderTargetView(target.Get(), &view, handle);
+  }
+
+  Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
+  Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> list;
+  Assert::IsTrue(SUCCEEDED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator))));
+  Assert::IsTrue(SUCCEEDED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr, IID_PPV_ARGS(&list))));
+  constexpr std::array<float, 4> BLACK = {0.0f, 0.0f, 0.0f, 1.0f};
+  list->ClearRenderTargetView(frame.renderTarget, BLACK.data(), 0, nullptr);
+  list->OMSetRenderTargets(1, &frame.renderTarget, FALSE, nullptr);
+
+  NeuronClient::UploadRing ring;
+  Assert::IsTrue(ring.Create(device));
+  constexpr std::uint64_t CONSTANT_ALIGNMENT = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
+  Assert::IsTrue(ring.BeginFrame(0, NeuronClient::UploadRing::Reserve(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT) +
+                                      NeuronClient::MeshPipeline::ReserveBytes(0, 0)));
+  const NeuronClient::UploadAllocation scene =
+    ring.Allocate(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT).value_or(NeuronClient::UploadAllocation{});
+  Assert::IsTrue(scene.cpu != nullptr, L"the frame's upload memory holds the scene");
+  const NeuronClient::MeshScene sceneValue = TexturedSlab::Scene(_table);
+  std::memcpy(scene.cpu, &sceneValue, sizeof(sceneValue));
+
+  frame.commandList = list.Get();
+  frame.frameIndex = 0;
+  frame.widthPixels = WIDTH;
+  frame.heightPixels = HEIGHT;
+  pipeline.BeginFrame(0);
+  const std::array<NeuronClient::MeshInstance, 1> instances = {TexturedSlab::Instance()};
+  pipeline.Record(frame, scene.gpu, instances, {}, {}, NeuronClient::MESH_IDENTITY, ring);
+
+  // Read back.
+  D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
+  UINT64 readBytes = 0;
+  targetDesc.Format = NeuronClient::SwapChain::BACK_BUFFER_FORMAT;
+  device->GetCopyableFootprints(&targetDesc, 0, 1, 0, &footprint, nullptr, nullptr, &readBytes);
+  const D3D12_HEAP_PROPERTIES readbackHeap = {.Type = D3D12_HEAP_TYPE_READBACK};
+  D3D12_RESOURCE_DESC bufferDesc = {};
+  bufferDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+  bufferDesc.Width = readBytes;
+  bufferDesc.Height = 1;
+  bufferDesc.DepthOrArraySize = 1;
+  bufferDesc.MipLevels = 1;
+  bufferDesc.SampleDesc.Count = 1;
+  bufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  Microsoft::WRL::ComPtr<ID3D12Resource> readback;
+  Assert::IsTrue(SUCCEEDED(device->CreateCommittedResource(&readbackHeap, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_COPY_DEST,
+                                                           nullptr, IID_PPV_ARGS(&readback))));
+  D3D12_RESOURCE_BARRIER toCopy = {};
+  toCopy.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  toCopy.Transition.pResource = target.Get();
+  toCopy.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  toCopy.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
+  toCopy.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
+  list->ResourceBarrier(1, &toCopy);
+  D3D12_TEXTURE_COPY_LOCATION destination = {};
+  destination.pResource = readback.Get();
+  destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+  destination.PlacedFootprint = footprint;
+  D3D12_TEXTURE_COPY_LOCATION source = {};
+  source.pResource = target.Get();
+  source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  source.SubresourceIndex = 0;
+  list->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
+  Assert::IsTrue(SUCCEEDED(list->Close()));
+  ID3D12CommandList* const lists[] = {list.Get()};
+  _device.Queue()->ExecuteCommandLists(1, lists);
+  _device.WaitForIdle();
+  Assert::IsFalse(_device.IsLost());
+
+  std::vector<std::uint8_t> pixels(static_cast<std::size_t>(WIDTH) * HEIGHT * 4);
+  void* mapped = nullptr;
+  const D3D12_RANGE readRange = {0, static_cast<SIZE_T>(readBytes)};
+  Assert::IsTrue(SUCCEEDED(readback->Map(0, &readRange, &mapped)));
+  for (UINT row = 0; row < HEIGHT; ++row)
+  {
+    std::memcpy(pixels.data() + static_cast<std::size_t>(row) * WIDTH * 4,
+                static_cast<const std::byte*>(mapped) + footprint.Offset + static_cast<std::size_t>(row) * footprint.Footprint.RowPitch,
+                static_cast<std::size_t>(WIDTH) * 4);
+  }
+  const D3D12_RANGE nothingWritten = {0, 0};
+  readback->Unmap(0, &nothingWritten);
+  return pixels;
+}
+
+/// The game's picture against the preview's, in 8-bit levels: the mean absolute difference of the three channels over the
+/// pixels either drew the slab on, and that count.
+struct Difference
+{
+  double meanLevels = 0.0;
+  std::size_t pixels = 0;
+};
+
+[[nodiscard]] Difference Compare(const std::vector<std::uint8_t>& _game, const NeuronClient::PngImage& _preview)
+{
+  Assert::AreEqual(TexturedSlab::WIDTH_PIXELS, _preview.width);
+  Assert::AreEqual(TexturedSlab::HEIGHT_PIXELS, _preview.height);
+  Difference difference;
+  double sum = 0.0;
+  for (std::size_t at = 0; at < _game.size(); at += 4)
+  {
+    const bool drawn = _game[at] + _game[at + 1] + _game[at + 2] + _preview.rgba[at] + _preview.rgba[at + 1] + _preview.rgba[at + 2] > 0;
+    if (!drawn)
+    {
+      continue;
+    }
+    ++difference.pixels;
+    for (std::size_t channel = 0; channel < 3; ++channel)
+    {
+      sum += std::abs(static_cast<int>(_game[at + channel]) - static_cast<int>(_preview.rgba[at + channel]));
+    }
+  }
+  difference.meanLevels = difference.pixels == 0 ? 0.0 : sum / (3.0 * static_cast<double>(difference.pixels));
+  return difference;
+}
+
+[[nodiscard]] NeuronClient::PngImage Preview(const wchar_t* _name)
+{
+  NeuronClient::PngImage image;
+  const std::optional<std::string> fault = NeuronClient::DecodePng(ReadBytes(FixturesFolder() / _name), 4096, image);
+  Assert::IsFalse(fault.has_value());
+  return image;
+}
+
+} // namespace
+
+// ADR-079: the game's mesh pass, on WARP, and Tools/ScreenPreview draw the textured slab alike, as they draw it bare: the
+// preview's pictures (Tools/ScreenPreview/SlabGolden.py) against the pass read back from the GPU.
+TEST_CLASS(MeshParityTests)
+{
+public:
+  TEST_METHOD(TheGamesPassAndThePreviewDrawTheTexturedSlabAsAlikeAsTheBareOne)
+  {
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    const Difference bare = Compare(DrawSlab(device, SlabTable(true)), Preview(L"TexturedSlabBarePreview.png"));
+    const Difference textured = Compare(DrawSlab(device, SlabTable(false)), Preview(L"TexturedSlabPreview.png"));
+    const std::wstring figures = std::format(L"MeshParity: bare {:.3f} levels over {} pixels; textured {:.3f} levels over {} pixels",
+                                             bare.meanLevels, bare.pixels, textured.meanLevels, textured.pixels);
+    Logger::WriteMessage(figures.c_str());
+    Assert::IsTrue(bare.pixels > 10'000 && textured.pixels > 10'000, figures.c_str());
+    Assert::IsTrue(bare.meanLevels <= BARE_LIMIT_LEVELS, figures.c_str());
+    Assert::IsTrue(textured.meanLevels <= TEXTURED_LIMIT_LEVELS, figures.c_str());
+  }
+
+private:
+  static constexpr double BARE_LIMIT_LEVELS = 0.05;
+  static constexpr double TEXTURED_LIMIT_LEVELS = 1.0;
+};
+
+} // namespace NeuronClientTests

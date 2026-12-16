@@ -31,34 +31,47 @@ namespace NeuronClient
 namespace
 {
 
-constexpr UINT ROOT_SCENE = 0;            // b0: the MeshScene, a constant buffer in upload memory
-constexpr UINT ROOT_INSTANCE = 1;         // b1: the MeshInstance, as root constants
-constexpr UINT ROOT_LIGHTS = 2;           // t1: the pass's lights, in upload memory
-constexpr UINT ROOT_LIGHT_INDICES = 3;    // t2: each instance's run of them
-constexpr UINT ROOT_SHADOW_VIEWS = 4;     // t3: the lights' views
-constexpr UINT ROOT_SHADOWS = 5;          // t4: the shadow array
-constexpr UINT ROOT_PART = 6;             // b2: the part's images' constants, as root constants
-constexpr UINT ROOT_TEXTURES = 7;         // t5 to t7: the part's base colour, emission and normal map
-constexpr UINT ROOT_TEXTURE_SAMPLERS = 8; // s1 to s3: their samplers
-constexpr UINT ROOT_STAR_MAP = 9;         // t8: the star's shadow map (D321)
-constexpr UINT ROOT_STAR = 10;            // b3: the world to it and its texels' size, as root constants
-constexpr UINT ROOT_SAMPLES = 11;         // t0: the multisampled colour target, for the resolve
+constexpr UINT ROOT_SCENE = 0;         // b0: the MeshScene, a constant buffer in upload memory
+constexpr UINT ROOT_INSTANCE = 1;      // b1: the MeshInstance, as root constants
+constexpr UINT ROOT_LIGHTS = 2;        // t1: the pass's lights, in upload memory
+constexpr UINT ROOT_LIGHT_INDICES = 3; // t2: each instance's run of them
+constexpr UINT ROOT_SHADOW_VIEWS = 4;  // t3: the lights' views
+constexpr UINT ROOT_SHADOWS = 5;       // t4: the shadow array
+constexpr UINT ROOT_PART = 6;          // t0, space2: every part's materials' looks, read by the instance's part
+constexpr UINT ROOT_TEXTURES = 7;      // t0 to t17, space1: the part's images, three a material
+constexpr UINT ROOT_STAR_MAP = 8;      // t8: the star's shadow map (D321)
+constexpr UINT ROOT_STAR = 9;          // b3: the world to it and its texels' size, as root constants
+constexpr UINT ROOT_SAMPLES = 10;      // t0: the multisampled colour target, for the resolve
 constexpr UINT INSTANCE_CONSTANT_COUNT = static_cast<UINT>(sizeof(MeshInstance) / sizeof(std::uint32_t));
-constexpr UINT PART_CONSTANT_COUNT = 8;
+// The lit pass's root signature's size in DWORDs: a root view takes two, a table one, a constant one; static samplers
+// take none. At most 64 (ROOT_SIGNATURE_DWORDS, below).
+constexpr UINT ROOT_VIEW_DWORDS = 2;
 constexpr UINT RESOLVE_VERTICES = 3;
 // A frame's first pass: its start, the end of its copies to the GPU (the first pass's alone), the end of the lamps' shadow
 // maps, the end of the star's, and its end.
 constexpr UINT QUERIES_PER_FRAME = 5;
-// The shader-visible heap: the multisampled target's view, the shadow array's, the star's map's, the neutral textures' three, then three for
-// each part with an image. The sampler heap: the neutral three, then three for each part with an image.
+// The shader-visible heap: the multisampled target's view, the shadow array's, the star's map's, the neutral textures'
+// eighteen, then eighteen for each part with an image. There is no sampler heap: every sampler is static.
 constexpr UINT HEAP_SAMPLES = 0;
 constexpr UINT HEAP_SHADOWS = 1;
 constexpr UINT HEAP_STAR = 2;
 constexpr UINT HEAP_NEUTRAL = 3;
-constexpr UINT HEAP_FIXED = HEAP_NEUTRAL + MODEL_SLOT_COUNT;
-constexpr UINT SAMPLER_HEAP_LIMIT = 2048; // D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE
-// Every image is filtered trilinearly and anisotropically, whatever its file's sampler asks (ADR-079).
+// A part's images: three a material, for each of the six with a colour (ADR-079), t0 to t17 in space 1.
+constexpr UINT IMAGE_COUNT = static_cast<UINT>(MODEL_SURFACE_COUNT * MODEL_SLOT_COUNT);
+constexpr UINT HEAP_FIXED = HEAP_NEUTRAL + IMAGE_COUNT;
+// Every image is filtered trilinearly and anisotropically, whatever its file's sampler asks (ADR-079), through one static
+// sampler for each pair of wraps along u and v, s0 to s8 in space 1, at 3 x u's + v's.
 constexpr UINT TEXTURE_ANISOTROPY = 8;
+constexpr UINT WRAP_COUNT = 3;
+constexpr UINT IMAGE_SAMPLER_COUNT = WRAP_COUNT * WRAP_COUNT;
+// The pixel stage's samplers: the shadows' comparison and the images' nine. Resource binding tier 1, which feature level
+// 11_0 hardware may be, allows 16 a stage.
+constexpr UINT PIXEL_SAMPLER_COUNT = 1 + IMAGE_SAMPLER_COUNT;
+constexpr UINT TIER_1_SAMPLERS_PER_STAGE = 16;
+static_assert(PIXEL_SAMPLER_COUNT <= TIER_1_SAMPLERS_PER_STAGE, "the pixel shader's samplers must fit resource binding tier 1");
+// The bits an image's wrap code takes in PartLook::wraps, and how many codes a word holds.
+constexpr UINT WRAP_BITS = 4;
+constexpr UINT WRAPS_PER_WORD = 32 / WRAP_BITS;
 constexpr std::uint64_t BUFFER_ALIGNMENT = 256;
 
 /// What a shadow view is drawn with (Shader/MeshShadowVS.hlsl): the world to the view, where the part stands, and the
@@ -80,6 +93,24 @@ struct StarConstants
 };
 constexpr UINT STAR_CONSTANT_COUNT = static_cast<UINT>(sizeof(StarConstants) / sizeof(std::uint32_t));
 static_assert(STAR_CONSTANT_COUNT == 20, "the star's map's constants are 20 root constants");
+// The lit pass's root signature's size: 5 root views, the instance's and the star's constants, and 4 tables, the shadow
+// array's, the images', the star's map's and the resolve's.
+constexpr UINT ROOT_SIGNATURE_DWORDS = (5 * ROOT_VIEW_DWORDS) + INSTANCE_CONSTANT_COUNT + STAR_CONSTANT_COUNT + 4;
+static_assert(ROOT_SIGNATURE_DWORDS == 50, "the lit pass's root signature is 50 DWORDs: change ADR-079 and D321's ADR when it changes");
+static_assert(ROOT_SIGNATURE_DWORDS <= 64, "a root signature is at most 64 DWORDs");
+
+/// How a part's materials look, as Shader/MeshPS.hlsl reads it from g_partLooks by the instance's part: each material's
+/// emission factor times its strength, the fourth its normal map's scale; and which of its eighteen images it has, bit
+/// 3 x material + slot. A part with none has no bit set, and is drawn as it was before images. And each image's wraps,
+/// WrapCode's, WRAP_BITS an image, image i in wraps[i / WRAPS_PER_WORD]: the static sampler it is read through.
+struct PartLook
+{
+  std::array<std::array<float, 4>, MODEL_SURFACE_COUNT> emission = {};
+  std::uint32_t images = 0;
+  std::array<std::uint32_t, 3> wraps = {};
+};
+static_assert(sizeof(PartLook) == 112, "PartLook is read by Shader/MeshPS.hlsl as a 112-byte structure");
+static_assert(IMAGE_COUNT <= WRAPS_PER_WORD * PartLook{}.wraps.size(), "every image's wraps fit PartLook");
 static_assert(SHADOW_CONSTANT_COUNT == 32, "a shadow view's constants are 32 root constants");
 
 // What the multisampled colour target is cleared to: nothing, so that the resolve lays only the solids over the frame.
@@ -179,19 +210,29 @@ template <typename T>
   return D3D12_TEXTURE_ADDRESS_MODE_WRAP;
 }
 
-[[nodiscard]] D3D12_SAMPLER_DESC TextureSampler(const std::array<ModelWrap, 2>& _wrap) noexcept
+/// Which of the images' static samplers reads an image that wraps so: 3 x u's + v's.
+[[nodiscard]] std::uint32_t WrapCode(const std::array<ModelWrap, 2>& _wrap) noexcept
+{
+  return (static_cast<std::uint32_t>(_wrap[0]) * WRAP_COUNT) + static_cast<std::uint32_t>(_wrap[1]);
+}
+
+/// The images' static sampler _code, s_code in space 1.
+[[nodiscard]] D3D12_STATIC_SAMPLER_DESC ImageSampler(UINT _code) noexcept
 {
   return {
     .Filter = D3D12_FILTER_ANISOTROPIC,
-    .AddressU = AddressOf(_wrap[0]),
-    .AddressV = AddressOf(_wrap[1]),
+    .AddressU = AddressOf(static_cast<ModelWrap>(_code / WRAP_COUNT)),
+    .AddressV = AddressOf(static_cast<ModelWrap>(_code % WRAP_COUNT)),
     .AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
     .MipLODBias = 0.0f,
     .MaxAnisotropy = TEXTURE_ANISOTROPY,
     .ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER,
-    .BorderColor = {0.0f, 0.0f, 0.0f, 0.0f},
+    .BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK,
     .MinLOD = 0.0f,
     .MaxLOD = D3D12_FLOAT32_MAX,
+    .ShaderRegister = _code,
+    .RegisterSpace = 1,
+    .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
   };
 }
 
@@ -385,19 +426,14 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   D3D12_CPU_DESCRIPTOR_HANDLE target = _frame.linearTarget;
   commandList->SetGraphicsRootSignature(m_rootSignature.Get());
   // Every table is set before anything is drawn, so that no draw meets a root parameter that was never set.
-  ID3D12DescriptorHeap* const heaps[] = {m_shaderHeap.Get(), m_samplerHeap.Get()};
-  commandList->SetDescriptorHeaps(2, heaps);
+  ID3D12DescriptorHeap* const heaps[] = {m_shaderHeap.Get()};
+  commandList->SetDescriptorHeaps(1, heaps);
   const D3D12_GPU_DESCRIPTOR_HANDLE shaderTable = m_shaderHeap->GetGPUDescriptorHandleForHeapStart();
-  const D3D12_GPU_DESCRIPTOR_HANDLE samplerTable = m_samplerHeap->GetGPUDescriptorHandleForHeapStart();
   const auto viewsAt = [&](UINT _index)
   { return D3D12_GPU_DESCRIPTOR_HANDLE{shaderTable.ptr + static_cast<UINT64>(_index) * m_shaderDescriptorBytes}; };
-  const auto samplersAt = [&](UINT _index)
-  { return D3D12_GPU_DESCRIPTOR_HANDLE{samplerTable.ptr + static_cast<UINT64>(_index) * m_samplerDescriptorBytes}; };
   commandList->SetGraphicsRootDescriptorTable(ROOT_SHADOWS, viewsAt(HEAP_SHADOWS));
-  const PartConstants untextured;
-  commandList->SetGraphicsRoot32BitConstants(ROOT_PART, PART_CONSTANT_COUNT, &untextured, 0);
+  commandList->SetGraphicsRootShaderResourceView(ROOT_PART, m_looks->GetGPUVirtualAddress());
   commandList->SetGraphicsRootDescriptorTable(ROOT_TEXTURES, viewsAt(HEAP_NEUTRAL));
-  commandList->SetGraphicsRootDescriptorTable(ROOT_TEXTURE_SAMPLERS, samplersAt(0));
   // The star's map, seen from the world as the lamps' are.
   StarConstants star;
   if (m_starView.valid)
@@ -452,9 +488,7 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
       commandList->SetGraphicsRoot32BitConstants(ROOT_INSTANCE, INSTANCE_CONSTANT_COUNT, &placed, 0);
       // A part's images, or the neutral ones, which no material takes.
       const PartTextures& textures = m_partTextures[instance.part];
-      commandList->SetGraphicsRoot32BitConstants(ROOT_PART, PART_CONSTANT_COUNT, &textures.constants, 0);
       commandList->SetGraphicsRootDescriptorTable(ROOT_TEXTURES, viewsAt(textures.views));
-      commandList->SetGraphicsRootDescriptorTable(ROOT_TEXTURE_SAMPLERS, samplersAt(textures.samplers));
       commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, part.baseVertex, 0);
     }
   }
@@ -505,16 +539,13 @@ bool MeshPipeline::CreateRootSignatures() noexcept
   D3D12_DESCRIPTOR_RANGE shadowsRange = samplesRange;
   shadowsRange.BaseShaderRegister = 4; // t4
   D3D12_DESCRIPTOR_RANGE texturesRange = samplesRange;
-  texturesRange.NumDescriptors = MODEL_SLOT_COUNT;
-  texturesRange.BaseShaderRegister = 5; // t5 to t7
-  D3D12_DESCRIPTOR_RANGE samplersRange = texturesRange;
-  samplersRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
-  samplersRange.BaseShaderRegister = 1; // s1 to s3
+  texturesRange.NumDescriptors = IMAGE_COUNT;
+  texturesRange.BaseShaderRegister = 0; // t0 to t17, space 1
+  texturesRange.RegisterSpace = 1;
   D3D12_DESCRIPTOR_RANGE starRange = samplesRange;
   starRange.BaseShaderRegister = 8; // t8
-  static_assert(sizeof(PartConstants) == PART_CONSTANT_COUNT * sizeof(std::uint32_t), "a part's images take 8 root constants");
 
-  std::array<D3D12_ROOT_PARAMETER, 12> parameters = {};
+  std::array<D3D12_ROOT_PARAMETER, 11> parameters = {};
   parameters[ROOT_SCENE].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
   parameters[ROOT_SCENE].Descriptor.ShaderRegister = 0; // b0
   parameters[ROOT_SCENE].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -532,18 +563,14 @@ bool MeshPipeline::CreateRootSignatures() noexcept
   parameters[ROOT_SHADOWS].DescriptorTable.NumDescriptorRanges = 1;
   parameters[ROOT_SHADOWS].DescriptorTable.pDescriptorRanges = &shadowsRange;
   parameters[ROOT_SHADOWS].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  parameters[ROOT_PART].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-  parameters[ROOT_PART].Constants.ShaderRegister = 2; // b2
-  parameters[ROOT_PART].Constants.Num32BitValues = PART_CONSTANT_COUNT;
+  parameters[ROOT_PART].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  parameters[ROOT_PART].Descriptor.ShaderRegister = 0; // t0, space 2
+  parameters[ROOT_PART].Descriptor.RegisterSpace = 2;
   parameters[ROOT_PART].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
   parameters[ROOT_TEXTURES].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
   parameters[ROOT_TEXTURES].DescriptorTable.NumDescriptorRanges = 1;
   parameters[ROOT_TEXTURES].DescriptorTable.pDescriptorRanges = &texturesRange;
   parameters[ROOT_TEXTURES].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-  parameters[ROOT_TEXTURE_SAMPLERS].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  parameters[ROOT_TEXTURE_SAMPLERS].DescriptorTable.NumDescriptorRanges = 1;
-  parameters[ROOT_TEXTURE_SAMPLERS].DescriptorTable.pDescriptorRanges = &samplersRange;
-  parameters[ROOT_TEXTURE_SAMPLERS].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
   parameters[ROOT_STAR_MAP].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
   parameters[ROOT_STAR_MAP].DescriptorTable.NumDescriptorRanges = 1;
   parameters[ROOT_STAR_MAP].DescriptorTable.pDescriptorRanges = &starRange;
@@ -557,7 +584,8 @@ bool MeshPipeline::CreateRootSignatures() noexcept
   parameters[ROOT_SAMPLES].DescriptorTable.pDescriptorRanges = &samplesRange;
   parameters[ROOT_SAMPLES].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
-  // The shadow maps are compared, filtered between texels (PCF); outside a map, as at its far end, is lit.
+  // The shadow maps are compared, filtered between texels (PCF); outside a map, as at its far end, is lit. Then the
+  // images' nine.
   const D3D12_STATIC_SAMPLER_DESC shadowSampler = {
     .Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT,
     .AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER,
@@ -573,13 +601,18 @@ bool MeshPipeline::CreateRootSignatures() noexcept
     .RegisterSpace = 0,
     .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
   };
+  static_assert(PIXEL_SAMPLER_COUNT == 10, "the shadows' sampler and the images' nine, as Shader/MeshPS.hlsl names them");
+  const std::array<D3D12_STATIC_SAMPLER_DESC, PIXEL_SAMPLER_COUNT> samplers = {
+    shadowSampler,   ImageSampler(0), ImageSampler(1), ImageSampler(2), ImageSampler(3),
+    ImageSampler(4), ImageSampler(5), ImageSampler(6), ImageSampler(7), ImageSampler(8),
+  };
 
   D3D12_ROOT_SIGNATURE_DESC desc = {};
   // Without multisampling there is no resolve, and so no table for it.
   desc.NumParameters = m_multisample ? static_cast<UINT>(parameters.size()) : ROOT_SAMPLES;
   desc.pParameters = parameters.data();
-  desc.NumStaticSamplers = 1;
-  desc.pStaticSamplers = &shadowSampler;
+  desc.NumStaticSamplers = static_cast<UINT>(samplers.size());
+  desc.pStaticSamplers = samplers.data();
   desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT | D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS |
                D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS | D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
   if (!serialize(desc, m_rootSignature))
@@ -842,36 +875,30 @@ bool MeshPipeline::CreateHeaps() noexcept
 {
   m_depthHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE);
   m_shaderHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, m_shaderHeapSize);
-  m_samplerHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, m_samplerHeapSize);
   m_shadowTargetHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, MESH_SHADOW_SLICE_LIMIT);
-  if (m_depthHeap == nullptr || m_shaderHeap == nullptr || m_samplerHeap == nullptr || m_shadowTargetHeap == nullptr)
+  if (m_depthHeap == nullptr || m_shaderHeap == nullptr || m_shadowTargetHeap == nullptr)
   {
     return false;
   }
   m_shaderDescriptorBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-  m_samplerDescriptorBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
 
-  // The neutral textures' views and samplers, then each part's own, as CreateTextures placed them.
+  // The neutral textures' views, then each part's own, as CreateTextures placed them.
   const D3D12_CPU_DESCRIPTOR_HANDLE viewStart = m_shaderHeap->GetCPUDescriptorHandleForHeapStart();
-  const D3D12_CPU_DESCRIPTOR_HANDLE samplerStart = m_samplerHeap->GetCPUDescriptorHandleForHeapStart();
-  const PartTextures neutral;
-  const auto place = [&](const PartTextures& _textures, UINT _views, UINT _samplers) noexcept
+  const PartTextures neutral = {.views = HEAP_NEUTRAL};
+  const auto place = [&](const PartTextures& _textures) noexcept
   {
-    for (UINT slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+    for (UINT slot = 0; slot < IMAGE_COUNT; ++slot)
     {
-      const D3D12_CPU_DESCRIPTOR_HANDLE view = {viewStart.ptr + static_cast<SIZE_T>(_views + slot) * m_shaderDescriptorBytes};
+      const D3D12_CPU_DESCRIPTOR_HANDLE view = {viewStart.ptr + static_cast<SIZE_T>(_textures.views + slot) * m_shaderDescriptorBytes};
       m_device->CreateShaderResourceView(m_textures[_textures.texture[slot]].Get(), nullptr, view);
-      const D3D12_SAMPLER_DESC sampler = TextureSampler(_textures.wrap[slot]);
-      const D3D12_CPU_DESCRIPTOR_HANDLE samplerAt = {samplerStart.ptr + static_cast<SIZE_T>(_samplers + slot) * m_samplerDescriptorBytes};
-      m_device->CreateSampler(&sampler, samplerAt);
     }
   };
-  place(neutral, HEAP_NEUTRAL, 0);
+  place(neutral);
   for (const PartTextures& textures : m_partTextures)
   {
     if (textures.views != HEAP_NEUTRAL)
     {
-      place(textures, textures.views, textures.samplers);
+      place(textures);
     }
   }
   m_shadowTargetBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
@@ -998,49 +1025,65 @@ bool MeshPipeline::CreateTextures(const ModelTable& _table)
   std::vector<Source> sources = {{&neutral[0], MipKind::Color}, {&neutral[1], MipKind::Color}, {&neutral[2], MipKind::Normal}};
   std::map<std::pair<std::uint32_t, MipKind>, UINT> made;
   UINT views = HEAP_FIXED;
-  UINT samplers = MODEL_SLOT_COUNT;
+  std::vector<PartLook> looks(std::max<std::size_t>(m_parts.size(), 1));
   for (std::size_t at = 0; at < m_parts.size(); ++at)
   {
     const ModelPart& part = m_parts[at];
     PartTextures& textures = m_partTextures[at];
     textures.views = HEAP_NEUTRAL;
-    if (std::ranges::none_of(part.textures, [](const auto& _texture) { return _texture.has_value(); }))
+    if (!part.Textured())
     {
       continue;
     }
     textures.views = views;
-    textures.samplers = samplers;
-    views += MODEL_SLOT_COUNT;
-    samplers += MODEL_SLOT_COUNT;
-    textures.constants.emission = {part.emission[0], part.emission[1], part.emission[2], part.normalScale};
-    for (UINT slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+    views += IMAGE_COUNT;
+    for (std::size_t material = 0; material < MODEL_SURFACE_COUNT; ++material)
     {
-      const std::optional<ModelTexture>& texture = part.textures[slot];
-      if (!texture.has_value())
+      const ModelMaterialLook& look = part.looks[material];
+      looks[at].emission[material] = {look.emission[0], look.emission[1], look.emission[2], look.normalScale};
+      for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
       {
-        continue;
+        const std::optional<ModelTexture>& texture = look.textures[slot];
+        if (!texture.has_value())
+        {
+          continue;
+        }
+        if (texture->image >= _table.images.size())
+        {
+          return false;
+        }
+        const MipKind kind = slot == static_cast<std::size_t>(ModelSlot::Normal) ? MipKind::Normal : MipKind::Color;
+        const auto [found, isNew] = made.try_emplace({texture->image, kind}, static_cast<UINT>(sources.size()));
+        if (isNew)
+        {
+          sources.push_back({&_table.images[texture->image], kind});
+        }
+        const std::size_t image = material * MODEL_SLOT_COUNT + slot;
+        textures.texture[image] = found->second;
+        looks[at].images |= 1u << image;
+        looks[at].wraps[image / WRAPS_PER_WORD] |= WrapCode(texture->wrap) << ((image % WRAPS_PER_WORD) * WRAP_BITS);
       }
-      if (texture->image >= _table.images.size())
-      {
-        return false;
-      }
-      const MipKind kind = slot == static_cast<UINT>(ModelSlot::Normal) ? MipKind::Normal : MipKind::Color;
-      const auto [found, isNew] = made.try_emplace({texture->image, kind}, static_cast<UINT>(sources.size()));
-      if (isNew)
-      {
-        sources.push_back({&_table.images[texture->image], kind});
-      }
-      textures.texture[slot] = found->second;
-      textures.wrap[slot] = texture->wrap;
-      textures.constants.materials[slot] = texture->materials;
     }
   }
-  if (samplers > SAMPLER_HEAP_LIMIT)
+  // The parts' looks, in a buffer of upload memory the pixel shader reads for the whole of the table's life.
   {
-    return false;
+    const D3D12_HEAP_PROPERTIES uploadHeap = {.Type = D3D12_HEAP_TYPE_UPLOAD};
+    const D3D12_RESOURCE_DESC looksDesc = BufferDesc(sizeof(PartLook) * looks.size());
+    if (FAILED(m_device->CreateCommittedResource(&uploadHeap, D3D12_HEAP_FLAG_NONE, &looksDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
+                                                 IID_PPV_ARGS(&m_looks))))
+    {
+      return false;
+    }
+    void* mapped = nullptr;
+    const D3D12_RANGE nothingRead = {0, 0};
+    if (FAILED(m_looks->Map(0, &nothingRead, &mapped)))
+    {
+      return false;
+    }
+    std::memcpy(mapped, looks.data(), sizeof(PartLook) * looks.size());
+    m_looks->Unmap(0, nullptr);
   }
   m_shaderHeapSize = views;
-  m_samplerHeapSize = samplers;
 
   // Each texture in the GPU's memory, made in COPY_DEST; where each of its mipmaps lies in one upload buffer.
   const D3D12_HEAP_PROPERTIES defaultHeap = {.Type = D3D12_HEAP_TYPE_DEFAULT};

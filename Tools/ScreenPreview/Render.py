@@ -551,31 +551,39 @@ def DrawShape(_draw, _item, _layer):
 
 
 
-@functools.lru_cache(maxsize=1)
-def StationTable():
+@functools.lru_cache(maxsize=4)
+def StationTable(_source=''):
   # The station's table as the driver's loader, the game's own, reads it from GameData/Models (ADR-077), or from
   # SCREEN_PREVIEW_MODELS where it is set: the parts, then the vertices' positions, normals and materials, then the
   # indices; and for the images (ADR-079), each vertex's UV and tangent, each part's slots, and every image's mipmaps as
-  # MeshPipeline makes them, decoded by the game's own PNG reader (Driver.cpp, WriteTable).
+  # MeshPipeline makes them, decoded by the game's own PNG reader (Driver.cpp, WriteTable). _source is the pass's table:
+  # empty for the station's, 'slab' or 'slab-bare' for the textured slab of the textured-slab scenarios.
   import tempfile
   import Build
   with tempfile.TemporaryDirectory() as directory:
     path = Path(directory) / 'table.bin'
-    subprocess.run([str(Build.DRIVER), '--table', str(path)], check=True)
+    subprocess.run([str(Build.DRIVER), '--table', str(path), *([_source] if _source else [])], check=True)
     data = path.read_bytes()
   magic, version, partCount, vertexCount, indexCount, textureCount = struct.unpack_from('<6I', data, 0)
-  if magic != 0x54505A56 or version != 1:
+  if magic != 0x54505A56 or version != 2:
     raise RuntimeError('the driver wrote no table')
   at = 24
   parts, looks = [], []
   for _ in range(partCount):
     partId, first, count, base = struct.unpack_from('<3Ii', data, at)
-    emission = struct.unpack_from('<3f', data, at + 16)
-    scale = struct.unpack_from('<f', data, at + 28)[0]
-    slots = [struct.unpack_from('<i3I', data, at + 32 + 16 * slot) for slot in range(3)]
-    at += 32 + 48
+    low = struct.unpack_from('<3f', data, at + 16)
+    high = struct.unpack_from('<3f', data, at + 28)
+    at += 40
+    # Each of the six materials with a colour: its emission factor, its normal scale, and its three slots (ADR-079).
+    materials = []
+    for _ in range(6):
+      emission = struct.unpack_from('<3f', data, at)
+      scale = struct.unpack_from('<f', data, at + 12)[0]
+      slots = [struct.unpack_from('<i2I', data, at + 16 + 12 * slot) for slot in range(3)]
+      at += 16 + 36
+      materials.append({'emission': np.array(emission, dtype=float), 'scale': scale, 'slots': slots})
     parts.append((partId, first, count, base))
-    looks.append({'emission': np.array(emission, dtype=float), 'scale': scale, 'slots': slots})
+    looks.append({'low': low, 'high': high, 'materials': materials})
   vertices = np.frombuffer(data, dtype=np.dtype([('position', '<f4', 3), ('normal', '<f4', 3), ('material', '<u4'), ('uv', '<f4', 2),
                                                  ('tangent', '<f4', 4)]), count=vertexCount, offset=at)
   at += 52 * vertexCount
@@ -596,6 +604,9 @@ def StationTable():
     textures.append(levels)
   return (parts, vertices['position'].astype(float), vertices['normal'].astype(float), vertices['material'].astype(int), indices,
           vertices['uv'].astype(float), vertices['tangent'].astype(float), looks, textures)
+
+
+ANISOTROPY = 8  # MeshPipeline.cpp's TEXTURE_ANISOTROPY
 
 
 def Wrapped(_index, _size, _wrap):
@@ -634,13 +645,23 @@ def Sample(_levels, _uv, _lod, _wrap):
   return result
 
 
-def Lod(_uv, _levels, _across):
-  # The mipmap a pixel reads, from how far its UV moves across a pixel, as the GPU's derivatives give it.
+def Footprint(_uv, _levels, _across):
+  # How the pixel's footprint lies on the image, from its UVs' derivatives, as the GPU's derivatives give them: the
+  # mipmap it reads, and for the game's eight times anisotropy (ADR-079), its longer axis in UV and how many taps along it.
   height, width = _levels[0].shape[:2]
-  du = np.stack(np.gradient(_uv[..., 0] * width), axis=-1) * _across
-  dv = np.stack(np.gradient(_uv[..., 1] * height), axis=-1) * _across
-  footprint = np.maximum(np.hypot(du[..., 1], dv[..., 1]), np.hypot(du[..., 0], dv[..., 0]))
-  return np.log2(np.maximum(footprint, 1e-9))
+  du = np.stack(np.gradient(_uv[..., 0]), axis=-1) * _across  # (d/dy, d/dx) of u
+  dv = np.stack(np.gradient(_uv[..., 1]), axis=-1) * _across
+  alongX = np.stack([du[..., 1], dv[..., 1]], axis=-1)
+  alongY = np.stack([du[..., 0], dv[..., 0]], axis=-1)
+  scale = np.array([width, height], dtype=float)
+  lengthX = np.linalg.norm(alongX * scale, axis=-1)
+  lengthY = np.linalg.norm(alongY * scale, axis=-1)
+  major = np.maximum(lengthX, lengthY)
+  minor = np.maximum(np.minimum(lengthX, lengthY), 1e-9)
+  taps = np.clip(np.ceil(major / minor), 1, ANISOTROPY)
+  lod = np.log2(np.maximum(major / taps, 1e-9))
+  axis = np.where((lengthX >= lengthY)[..., None], alongX, alongY)
+  return lod, axis, taps
 
 
 GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
@@ -932,16 +953,23 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   # colour; its normal map, in glTF's tangent space and scaled, turns the normal the star and the fill meet, though a star
   # behind the face gives nothing; its emission adds the image times the factor times the lamp share, and lights nothing.
   pa, pb, pc, weights = _weights
-  bit = 1 << _material
   uv = (pa[..., None] * _uv[0] + pb[..., None] * _uv[1] + pc[..., None] * _uv[2]) / weights[..., None]
 
   def Texel(_slot):
-    texture, wrapU, wrapV, serves = _look['slots'][_slot]
-    if texture < 0 or not serves & bit:
+    texture, wrapU, wrapV = _look['materials'][_material]['slots'][_slot]
+    if texture < 0:
       return None
     levels = _textures[texture]
+    lod, axis, taps = Footprint(uv, levels, _across)
+    lod, axis, taps, at = lod[_inside], axis[_inside], taps[_inside], uv[_inside]
+    # Anisotropic: taps trilinear samples spread along the footprint's longer axis, at the mipmap of its shorter.
     texel = np.zeros(_face.shape)
-    texel[_inside] = Sample(levels, uv[_inside], Lod(uv, levels, _across)[_inside], (wrapU, wrapV))
+    total = np.zeros((len(at), 3))
+    for tap in range(ANISOTROPY):
+      used = tap < taps
+      offset = ((tap + 0.5) / np.maximum(taps, 1) - 0.5)[:, None] * axis
+      total[used] += Sample(levels, (at + offset)[used], lod[used], (wrapU, wrapV))
+    texel[_inside] = total / taps[:, None]
     return texel
 
   base = _base * np.ones(_face.shape)
@@ -954,7 +982,7 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   if normalTexel is not None:
     tangent = pa[..., None] * _along[0] + pb[..., None] * _along[1] + pc[..., None] * _along[2]
     tilt = normalTexel * 2.0 - 1.0
-    tilt[..., :2] *= _look['scale']
+    tilt[..., :2] *= _look['materials'][_material]['scale']
     across = tangent - _face * np.sum(_face * tangent, axis=-1, keepdims=True)
     across = across / np.maximum(np.linalg.norm(across, axis=-1), 1e-9)[..., None]
     up = np.cross(_face, across) * np.where(side < 0, -1.0, 1.0)[..., None]
@@ -976,7 +1004,7 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
     color = color + (_lampColor * GLASS_GLOW_SHARE - color) * _lamp
   emissionTexel = Texel(1)
   if emissionTexel is not None:
-    color = color + emissionTexel * _look['emission'] * _lamp
+    color = color + emissionTexel * _look['materials'][_material]['emission'] * _lamp
   return color
 
 
@@ -989,7 +1017,7 @@ def DrawMeshes(_image, _pass):
   # solids' depth and writing none, their light added. One sample a pixel, as the game draws the station (ADR-072); with
   # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
   # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
-  parts, positions, normals, materials, indices, uvs, tangents, looks, textures = StationTable()
+  parts, positions, normals, materials, indices, uvs, tangents, looks, textures = StationTable(_pass.get('table', ''))
   width, height = _image.size
   frame = np.asarray(_image).astype(float) / 255.0
   # The pass lights in light and draws through the sRGB view (C-25): what is under it is decoded, and what it leaves
@@ -1024,9 +1052,9 @@ def DrawMeshes(_image, _pass):
         continue
       lamp = part['l']
       rows = np.array(part['w'], dtype=float).reshape(3, 4)
-      # The part's images (ADR-079), each with the materials it serves; a part without any is drawn as before them.
+      # The part's images (ADR-079), each material its own; a part without any is drawn as before them.
       look = looks[part['p']]
-      textured = any(slot[0] >= 0 for slot in look['slots'])
+      textured = any(slot[0] >= 0 for material in look['materials'] for slot in material['slots'])
       world = positions[corner] @ rows[:, :3].T + rows[:, 3]
       seen = np.concatenate([world, np.ones((len(world), 1))], axis=1) @ clip.T
       carry = np.stack([np.cross(rows[1, :3], rows[2, :3]), np.cross(rows[2, :3], rows[0, :3]), np.cross(rows[0, :3], rows[1, :3])])
