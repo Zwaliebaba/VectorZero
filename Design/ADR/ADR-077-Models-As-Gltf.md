@@ -64,7 +64,8 @@ Measured, on the committed files:
 - **Files:** 26 GLB files of 1,306,588 bytes, from 11,900 (`ShipyardEnd`) to 165,976 (`Settler`). The 26 OBJ files and their MTL were 1,062,015 bytes. The table they read into is 915,836 bytes in the old layout, as before.
 - **Counts:** 26 parts, 23,089 vertices and 22,340 triangles; no triangle dropped; six colours and three points.
 - **Load time on Linux:** `LoadGltfFolder` over the 26 files, best of 20 on a four-core container: 15.4 ms with g++ -O2, 161 ms at -O0. `Check.py` takes 0.1 s.
-- **Load time on Windows, in Release:** measured by the timed test `GltfModelTests.EveryCommittedFileReadsClean`, one cold call of `LoadGltfFolder` over the 26 files beside the test DLL, reading and parsing included, on CI's `windows-latest` x64 runner in a manual Release run: see "Done".
+- **Load time on Windows, the figure that matters: 57.0 ms in Release.** Measured by the timed test `GltfModelTests.EveryCommittedFileReadsClean`: one cold call of `LoadGltfFolder` over the 26 files beside the test DLL, reading and parsing included, on CI's `windows-latest` x64 runner, in a manual Release run on the branch (run 49731708043). C-28's OBJ files took 43.3 ms and 34.8 ms the same way (ADR-076). The same test in Debug, as every push and pull request builds it, took 601.4 ms and 827.9 ms (runs 49729805066 and 49731698012). Each is one cold call on a shared runner, not a best of several. It is paid once, at launch, before the first frame.
+- **Not measured:** the load on the ARM64 tablet, which is the owner's device run (AGENTS.md section 3).
 
 ## What it forecloses
 
