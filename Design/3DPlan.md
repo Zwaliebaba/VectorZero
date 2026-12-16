@@ -100,7 +100,7 @@ A built ship waits at the Dock's arms as a small solid of its own: the survey sh
 3. Docked at Command, one control: **Bring the station up.**
 4. Light climbs from Command to the keel and the mast, the two works on the ice come on below, and the free collars show their outlines. The run begins at this moment: 19:00 on day 1, with Command, Mine 1 and Ice works 1 standing (D94). The first hint follows as today: "Your first build: a Shipyard".
 
-A later launch opens on the lit station. A new base elsewhere comes up the same way without a switch: a settler's two days of founding are the hull going from dark to lit.
+A later launch opens on the lit station while the empire is one bound group, and on the system map once a far colony is held (D91, D249). A new base elsewhere comes up the same way without a switch: a settler's two days of founding are the hull going from dark to lit.
 
 **Decided (D315). A run a developer begins opens on its arrival too.** The developer page's new run plays the arrival, as a new run's first launch does, so that the arrival can be seen again without emptying a run folder. The run begins when the station is brought up, as any new run does; the page closes so that the arrival is seen. A player still sees the arrival once, at a run's first launch. **Set aside:** a launch option that replays the arrival over a restored run, which would show a start that run never had.
 

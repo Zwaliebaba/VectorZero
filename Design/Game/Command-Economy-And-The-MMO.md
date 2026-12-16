@@ -260,6 +260,8 @@ The goal is that a player never has to act urgently at night (`GameDesign.md` 1)
 
 **Decided (D14). Starting values.** 24 hours for the smallest outpost; several days for a developed settlement. Both are provisional until a prototype has tested them.
 
+**Decided (D62). A second raid joins the siege that is running.** A second raid that reaches a settlement inside the siege clock of a raid it already holds against joins that siege, and one sack serves both. G1's thousand fortnights confirmed it as intended (`Playtests/Rules1-Checks.md`).
+
 **Decided (D54). The guard behind the shield.** A guard that would hold the field still prevents the siege. A guard that would not is taken inside instead of being destroyed. It is lost with the settlement or, at a home, when the home is plundered. Before that it may sally, without the advantage of being dug in, or leave.
 
 **Why.** Awake at the moment a neighbour's drives light, a player could move a guard out of the way for almost nothing; asleep, a guard that stood against double its strength was gone by morning, and it is worth more than the week of D12. This is D13's own argument taken one step further: it does not make the guard safe, it moves the guard's fate into the defender's waking hours. And of the two candidates it is the kinder to the attacker: a guard that withdraws escapes whole, while a guard inside is part of the prize unless its owner acts.

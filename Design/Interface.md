@@ -448,6 +448,8 @@ Changing an option does not send at once. The page collects the changes and its 
 
 Fourteen of today's nineteen buttons become options in a list with one selected state; "accepted odds 3:2" becomes "Up to 3 to 2 against" with a sentence.
 
+**Decided (D235). The answer sheet carries the standing order as one line.** Beside an answer, the answer sheet gives the standing order as one line, "Standing order: Raise the alert", with a Change that opens its choice; one set of answers shows at a time. Alone on the sheet, from the rail's standing hint, the choice is the sheet, as before.
+
 ### 6.3 Per size class
 
 - **Phone.** The region list; a region opens full screen; its standing orders are a further page with "‹ Vesper". regions-phone.png, standing-orders-phone.png.

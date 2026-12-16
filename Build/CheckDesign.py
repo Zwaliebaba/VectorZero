@@ -11,7 +11,9 @@ Design/Reviews/2026-12-14/DocumentationReview.md, section 6:
   1. The log. The rows of the decision log, kept one file per hundred in Design/Log/ (Design/DecisionLog.md), and
      the rows retired from it, kept in Design/Log/Retired.md, are together numbered D1 upward, each number once and
      none missing. Within a file the numbers go upward and the dates never go backwards. Each row that stands sits
-     in the file whose range, as its name gives it, covers its number, and each retired row says why it was retired.
+     in the file whose range, as its name gives it, covers its number, and names its Home, the page where its rule
+     is written, in a "See `Page.md`" or "See ADR-n" (Design/DecisionLog.md). Each retired row says why it was
+     retired.
   4. References. Every D number cited is a row of the log. Every ADR number cited has its file under Design/ADR/,
      but ADR-027, which is reserved for the held tutorial and not yet written. Every path cited resolves, or names a
      file a plan item is still to write (EXPECTED_FILES, which must not go stale). Every
@@ -57,6 +59,8 @@ LOG_FILE = re.compile(r'^D(\d+)-D(\d+)\.md$')
 # The file of retired rows, and a retired row: the three cells of a row and a fourth that gives the reason.
 RETIRED_LOG = 'Retired.md'
 RETIRED_ROW = re.compile(r'^\| D\d+ \| \d{4}-\d\d-\d\d \| .+ \| \S.* \|\s*$')
+# A standing row's Home: the page or ADR where its rule is written.
+HOME = re.compile(r'\bSee (?:`[^`]+`|ADR-\d{3}\b)')
 # A file name of the log cited in a line is a path and not a citation of its two numbers.
 LOG_FILE_NAME = re.compile(r'\bD\d+-D\d+\.md\b')
 # A colour such as #D36767 is not a decision.
@@ -230,6 +234,8 @@ def ReadLog(findings):
       number, date = int(match.group(1)), match.group(2)
       if named and not int(named.group(1)) <= number <= int(named.group(2)):
         findings.append(Finding(1, path, index, f'D{number} is in {path.name}, whose range does not cover it'))
+      if named and not HOME.search(line):
+        findings.append(Finding(1, path, index, f'D{number} names no Home: add "See `Page.md`" or "See ADR-n"'))
       if retired and not RETIRED_ROW.match(line):
         findings.append(Finding(1, path, index, f'D{number} is retired without a reason'))
       if number in rows:

@@ -126,7 +126,7 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-08 | What fought in a raid, told; a contact drawn on the Outpost | P-06, P-08 | the save | Q-17 | open |
 | A-09 | The phone's Operations as a sheet behind its bar; the ships panel folded when it says only "NONE" | F2-21; `UIImprovementReview.md:88` | screens | Q-18; C-03 | open |
 | A-10 | The pass on art direction, with mockups for the owner | D173; D301 | screens | | closed by the owner (D301): the art direction is the design system of 9 December and the station |
-| A-11 | The log moves to `Design/DecisionLog.md` with a State and a Home for every row | P-18, step 4; D295 | documents | N-06 | the move done (D295); the State done as D300 has it, what stands in the files and the rest in `Log/Retired.md`; Homes open |
+| A-11 | The log moves to `Design/DecisionLog.md` with a State and a Home for every row | P-18, step 4; D295 | documents | N-06 | done: the move (D295); the State as D300 has it, what stands in the files and the rest in `Log/Retired.md`; a Home for every standing row, which `Build/CheckDesign.py` holds |
 | A-12 | The pages for governors and colonies, and for economy and supply | P-20 | documents | A-11 | open |
 | A-13 | A warning before a store fills; staffing shown where it binds; the hint folded into the first decision | `UIImprovementReview.md:97`, `:98`, `:100` | the core for the first; screens | Q-12 for the third | open |
 | A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
