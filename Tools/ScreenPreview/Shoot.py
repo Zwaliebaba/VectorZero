@@ -102,6 +102,9 @@ SHOTS = {
   # C-20: the other bases, each over its own body (D296).
   't-base-command4': ('base-command4', 'tablet', []),
   't-base-veil': ('base-veil', 'tablet', []),
+  # ADR-079: the textured slab alone, as MeshParityTests draws it on WARP, with its images and without them.
+  't-textured': ('textured-slab', 'tablet', ['resize:480x300']),
+  't-textured-bare': ('textured-slab-bare', 'tablet', ['resize:480x300']),
   'd-base-veil': ('base-veil', 'desktop', []),
   't-base-marrow': ('base-marrow', 'tablet', []),
   'd-base-marrow': ('base-marrow', 'desktop', []),

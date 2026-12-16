@@ -551,17 +551,18 @@ def DrawShape(_draw, _item, _layer):
 
 
 
-@functools.lru_cache(maxsize=1)
-def StationTable():
+@functools.lru_cache(maxsize=4)
+def StationTable(_source=''):
   # The station's table as the driver's loader, the game's own, reads it from GameData/Models (ADR-077), or from
   # SCREEN_PREVIEW_MODELS where it is set: the parts, then the vertices' positions, normals and materials, then the
   # indices; and for the images (ADR-079), each vertex's UV and tangent, each part's slots, and every image's mipmaps as
-  # MeshPipeline makes them, decoded by the game's own PNG reader (Driver.cpp, WriteTable).
+  # MeshPipeline makes them, decoded by the game's own PNG reader (Driver.cpp, WriteTable). _source is the pass's table:
+  # empty for the station's, 'slab' or 'slab-bare' for the textured slab of the textured-slab scenarios.
   import tempfile
   import Build
   with tempfile.TemporaryDirectory() as directory:
     path = Path(directory) / 'table.bin'
-    subprocess.run([str(Build.DRIVER), '--table', str(path)], check=True)
+    subprocess.run([str(Build.DRIVER), '--table', str(path), *([_source] if _source else [])], check=True)
     data = path.read_bytes()
   magic, version, partCount, vertexCount, indexCount, textureCount = struct.unpack_from('<6I', data, 0)
   if magic != 0x54505A56 or version != 1:
@@ -821,7 +822,7 @@ def DrawMeshes(_image, _pass):
   # solids' depth and writing none, their light added. One sample a pixel, as the game draws the station (ADR-072); with
   # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
   # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
-  parts, positions, normals, materials, indices, uvs, tangents, looks, textures = StationTable()
+  parts, positions, normals, materials, indices, uvs, tangents, looks, textures = StationTable(_pass.get('table', ''))
   width, height = _image.size
   frame = np.asarray(_image).astype(float) / 255.0
   # The pass lights in light and draws through the sRGB view (C-25): what is under it is decoded, and what it leaves
