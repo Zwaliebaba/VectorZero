@@ -145,7 +145,7 @@ namespace
   frame.heightPixels = HEIGHT;
   pipeline.BeginFrame(0);
   const std::array<NeuronClient::MeshInstance, 1> instances = {TexturedSlab::Instance()};
-  pipeline.Record(frame, scene.gpu, instances, {}, {}, NeuronClient::MESH_IDENTITY, ring);
+  pipeline.Record(frame, scene.gpu, sceneValue.starToward, instances, {}, {}, NeuronClient::MESH_IDENTITY, ring);
 
   // Read back.
   D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};

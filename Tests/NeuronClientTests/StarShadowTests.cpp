@@ -2,6 +2,7 @@
 
 #include "MeshStarShadow.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
