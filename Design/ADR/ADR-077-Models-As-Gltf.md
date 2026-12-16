@@ -1,6 +1,6 @@
 # ADR-077 — The models are glTF files that give the colours and the points
 
-Status: **draft, 16 December 2026, for the leader's review.** It records C-29, built from the owner's decision of 16 December 2026 that the station's and the ships' models are glTF 2.0, that their files give the six surface colours, and that the places ships stand by are named points in them; the leader records it in the log and in `Design/3DPlan.md`. It supersedes ADR-076's format and loader, and amends ADR-072's materials.
+Status: accepted, 16 December 2026. It records C-29, built from D317 (`Design/3DPlan.md`): the station's and the ships' models are glTF 2.0, their files give the six surface colours, and the places ships stand by are named points in them. The stack from the files (D318) follows as C-32. It supersedes ADR-076's format and loader, and amends ADR-072's materials.
 
 ## Context
 
