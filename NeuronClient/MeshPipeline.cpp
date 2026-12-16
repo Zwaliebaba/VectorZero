@@ -537,9 +537,7 @@ bool MeshPipeline::CreateRootSignatures() noexcept
 
   // The shadow maps are compared, filtered between texels (PCF); outside a map, as at its far end, is lit. Then the
   // images' nine.
-  std::vector<D3D12_STATIC_SAMPLER_DESC> samplers;
-  samplers.reserve(PIXEL_SAMPLER_COUNT);
-  samplers.push_back({
+  const D3D12_STATIC_SAMPLER_DESC shadowSampler = {
     .Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT,
     .AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER,
     .AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER,
@@ -553,11 +551,12 @@ bool MeshPipeline::CreateRootSignatures() noexcept
     .ShaderRegister = 0, // s0
     .RegisterSpace = 0,
     .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
-  });
-  for (UINT code = 0; code < IMAGE_SAMPLER_COUNT; ++code)
-  {
-    samplers.push_back(ImageSampler(code));
-  }
+  };
+  static_assert(PIXEL_SAMPLER_COUNT == 10, "the shadows' sampler and the images' nine, as Shader/MeshPS.hlsl names them");
+  const std::array<D3D12_STATIC_SAMPLER_DESC, PIXEL_SAMPLER_COUNT> samplers = {
+    shadowSampler,   ImageSampler(0), ImageSampler(1), ImageSampler(2), ImageSampler(3),
+    ImageSampler(4), ImageSampler(5), ImageSampler(6), ImageSampler(7), ImageSampler(8),
+  };
 
   D3D12_ROOT_SIGNATURE_DESC desc = {};
   // Without multisampling there is no resolve, and so no table for it.

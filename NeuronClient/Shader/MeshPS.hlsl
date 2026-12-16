@@ -68,11 +68,20 @@ StructuredBuffer<ShadowView> g_shadowViews : register(t3);
 Texture2DArray<float> g_shadows : register(t4);
 SamplerComparisonState g_shadowSampler : register(s0);
 // A part's images, three a material: base colour and emission are sRGB, read as light; the normal map is linear, glTF's
-// tangent space with +Y green. Each is read through the static sampler of its wraps, one for each of the nine pairs,
-// trilinear and anisotropic whatever the file says. With g_shadowSampler that is ten samplers: resource binding tier 1
-// allows 16 a stage, and NeuronClient/MeshPipeline.cpp asserts it.
+// tangent space with +Y green. Each is read through the static sampler of its wraps, one for each of the nine pairs along
+// u and v, at 3 x u's + v's, trilinear and anisotropic whatever the file says. With g_shadowSampler that is ten samplers:
+// resource binding tier 1 allows 16 a stage, and NeuronClient/MeshPipeline.cpp asserts it. They are nine names, not an
+// array: an array must lie in one table's range, and static samplers are none.
 Texture2D<float4> g_images[18] : register(t0, space1);
-SamplerState g_imageSamplers[9] : register(s0, space1);
+SamplerState g_repeatRepeat : register(s0, space1);
+SamplerState g_repeatClamp : register(s1, space1);
+SamplerState g_repeatMirror : register(s2, space1);
+SamplerState g_clampRepeat : register(s3, space1);
+SamplerState g_clampClamp : register(s4, space1);
+SamplerState g_clampMirror : register(s5, space1);
+SamplerState g_mirrorRepeat : register(s6, space1);
+SamplerState g_mirrorClamp : register(s7, space1);
+SamplerState g_mirrorMirror : register(s8, space1);
 static const uint SLOT_BASE_COLOR = 0;
 static const uint SLOT_EMISSION = 1;
 static const uint SLOT_NORMAL = 2;
@@ -82,8 +91,39 @@ static const uint SLOT_NORMAL = 2;
 float3 PartImage(PartLook _look, uint _image, float2 _uv, float2 _uvDx, float2 _uvDy)
 {
   const uint wrap = (_look.wraps[_image / 8] >> ((_image % 8) * 4)) & 0xF;
-  const SamplerState wrapped = g_imageSamplers[NonUniformResourceIndex(wrap)];
-  return g_images[NonUniformResourceIndex(_image)].SampleGrad(wrapped, _uv, _uvDx, _uvDy).rgb;
+  Texture2D<float4> image = g_images[NonUniformResourceIndex(_image)];
+  float4 read;
+  [branch] switch (wrap)
+  {
+  case 1:
+    read = image.SampleGrad(g_repeatClamp, _uv, _uvDx, _uvDy);
+    break;
+  case 2:
+    read = image.SampleGrad(g_repeatMirror, _uv, _uvDx, _uvDy);
+    break;
+  case 3:
+    read = image.SampleGrad(g_clampRepeat, _uv, _uvDx, _uvDy);
+    break;
+  case 4:
+    read = image.SampleGrad(g_clampClamp, _uv, _uvDx, _uvDy);
+    break;
+  case 5:
+    read = image.SampleGrad(g_clampMirror, _uv, _uvDx, _uvDy);
+    break;
+  case 6:
+    read = image.SampleGrad(g_mirrorRepeat, _uv, _uvDx, _uvDy);
+    break;
+  case 7:
+    read = image.SampleGrad(g_mirrorClamp, _uv, _uvDx, _uvDy);
+    break;
+  case 8:
+    read = image.SampleGrad(g_mirrorMirror, _uv, _uvDx, _uvDy);
+    break;
+  default:
+    read = image.SampleGrad(g_repeatRepeat, _uv, _uvDx, _uvDy);
+    break;
+  }
+  return read.rgb;
 }
 
 struct MeshVertex
