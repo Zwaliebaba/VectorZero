@@ -303,7 +303,7 @@ jobs:
             if (-not (Test-Path $copy) -or (Get-FileHash $copy).Hash -ne (Get-FileHash $source.FullName).Hash) { throw "$copy is not a copy of $($source.Name)." }
           }
           Write-Output "$($sources.Count) models copied beside the executable."
-          $logs = @(Get-ChildItem "$env:PLATFORM/$env:CONFIGURATION/Intermediate" -Recurse -Filter '*.tlog' | Where-Object { (Get-Content -Raw $_.FullName) -match 'KEEL\.OBJ' })
+          $logs = @(Get-ChildItem "$env:PLATFORM/$env:CONFIGURATION/Intermediate" -Recurse -File -Filter '*.tlog' | Where-Object { (Get-Content -Raw $_.FullName) -match 'KEEL\.OBJ' })
           if ($logs.Count -eq 0) { throw 'No tracking log names Keel.obj: the fast up-to-date check would not see a changed model.' }
           $logs | ForEach-Object { Write-Output "tracked in $($_.FullName.Substring((Get-Location).Path.Length + 1))" }
           $model = 'GameData/Models/Keel.obj'
