@@ -25,6 +25,8 @@ Four facts shape this plan. Each was read from the tree.
 
 **Set aside:** the kit in code; a solid marched in the pixel shader; models made by hand or bought. Hand work may replace a scripted part later, through the same baker.
 
+**Decided (D316). The models are files the owner edits, and the game reads them.** Each of the 26 parts is a Wavefront OBJ file in `GameData/Models/`, with one shared file of the seven materials. The owner edits a part by hand in Blender and exports it over its file, and the game reads the files from beside the executable at every launch (ADR-076). A file that cannot be read stops the launch with its name and line, as a station that cannot be read did before (D308). The scripts wrote the files once, on 16 December 2026, the same geometry byte for byte, and are kept under `Tools/StationModels/Seed/` as a record; run again, they would overwrite the owner's edits. An edit changes a part's shape and not the assembly: the module heights, the Dock's berths and Command's lock stay numbers in the code. **Set aside:** OBJ files baked into the executable as before; `.blend` files baked by Blender; keeping the scripts as the source beside the files.
+
 **Decided (D298). The station is the first expedition's, and it is dark when the player arrives.** The player comes in a small ship that flies itself, looks round freely, docks, and brings the station up with one control. The run begins at that moment. It amends D275's "text only" by this one thing, and D91: a run's first launch opens on the arrival.
 
 **Set aside:** the player's own station, sent ahead; leaving it unsaid; flying the ship by hand; opening already docked.
@@ -106,7 +108,7 @@ A later launch opens on the lit station while the empire is one bound group, and
 
 ## 6. How it is drawn
 
-**From Blender to the build.** A script under `Tools/` builds each part in Blender: a section for each module and level, the collar, the trusses, the four hulls. It needs no hand work, so a part is a diff that can be reviewed. A baker turns the parts into one table of positions, normals and a material index, in the game's own layout, and the build compiles that in as it compiles shaders. The baked table is committed, so the Windows build needs no Blender. The executable reads no model format, so R14 stands: Blender is a tool and never ships.
+**From Blender to the build.** *Amended by D316: the parts are now files the owner edits and the game reads at launch, and what follows is how they were first made.* A script under `Tools/` builds each part in Blender: a section for each module and level, the collar, the trusses, the four hulls. It needs no hand work, so a part is a diff that can be reviewed. A baker turns the parts into one table of positions, normals and a material index, in the game's own layout, and the build compiles that in as it compiles shaders. The baked table is committed, so the Windows build needs no Blender. The executable reads no model format, so R14 stands: Blender is a tool and never ships.
 
 **Materials, no textures.** A part's faces carry one of a few materials from D207's palette: hull, panel, glass, lamp. Light does the rest. Textures can come later without changing the layout.
 
