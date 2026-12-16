@@ -75,6 +75,48 @@ inline constexpr float RECOVERY_LAMP_SHARE = 0.25f;
 inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
 inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
 
+/// A place on a part along the spire's axis: how far up it stands from the part's foot, and how far it turns about the
+/// axis, right-handed, in degrees.
+struct StationMark
+{
+  float heightMeters = 0.0f;
+  double turnDegrees = 0.0;
+};
+
+/// The station's geometry, read from the parts' files (ADR-077, D318): each stacking part's Top, the height it takes on the
+/// spire and the turn from one of it to the next where it repeats; the sockets a part carries another on; and where ships
+/// stand. The values here are the seed's, which the files were written with: a loaded table names every one of them, since
+/// the loader refuses a file that lacks one (STATION_REQUIRED_NODES), so only a table made by hand, or none, falls back.
+struct StationGeometry
+{
+  StationMark keelTop = {44.0f, 0.0};
+  StationMark collarTop = {14.0f, 0.0};
+  StationMark buildFrameTop = {20.0f, 0.0}; // the frame as made, stretched to the section it stands round
+  StationMark depotTierTop = {20.0f, 60.0};
+  std::array<StationMark, 2> depotTanks = {{{0.0f, 0.0}, {0.0f, 180.0}}}; // a tier's first and second tank
+  StationMark shipyardEndTop = {3.0f, 0.0};
+  StationMark shipyardBayTop = {42.0f, 0.0};
+  StationMark habitatRingTop = {13.0f, 0.0};
+  StationMark dockHubTop = {12.0f, 0.0};
+  StationMark dockArm = {0.0f, 0.0}; // where a hub carries its arm
+  StationMark commandCoreTop = {36.0f, 0.0};
+  StationMark commandDeckTop = {12.0f, 0.0};
+  StationMark commandCapTop = {8.0f, 0.0};
+  StationMark labCoreTop = {24.0f, 0.0};
+  std::array<StationMark, 3> labBooms = {{{6.5f, 0.0}, {12.0f, 180.0}, {17.5f, 0.0}}}; // where the drum carries its booms
+  StationMark arrayMastTop = {24.0f, 90.0};
+  StationMark arrayTipTop = {40.0f, 0.0};
+  std::array<float, 3> lock = {0.0f, 15.0f, 36.0f};    // Command's lock, in its core's space: the middle of its face, toward +Z
+  std::array<float, 3> berth = {55.0f, 6.0f, 0.0f};    // a Dock arm's berth, in the arm's space: a waiting ship's tail
+  std::array<float, 3> berthNose = {1.0f, 0.0f, 0.0f}; // the way a ship at the berth points, unit length
+};
+/// How far the seat's ship's centre stands out from Command's lock, its belly on the face, in metres.
+inline constexpr float SEAT_SHIP_OUT_METERS = 2.4f;
+
+/// The geometry _table names; the seed's where it names none, or there is no table. A point's turn is read from its -Z,
+/// to the whole degree where it is within a ten-thousandth of one, so that a turn held in singles reads as it was set.
+[[nodiscard]] StationGeometry StationGeometryOf(const NeuronClient::ModelTable* _table) noexcept;
+
 struct StationPlan
 {
   std::vector<StationSection> sections;                   // from the keel up
@@ -84,6 +126,7 @@ struct StationPlan
   double bodyRadiusMeters = STATION_BODY_RADIUS_METERS;   // the body under it (C-20)
   double orbitHeightMeters = STATION_ORBIT_HEIGHT_METERS; // its orbit's height above that body
   std::optional<double> pitchRadians; // how far its camera looks down, where a screen has chosen it (StationPitchOnLine)
+  StationGeometry geometry;           // the parts' Tops, sockets and points it was planned by
 };
 
 /// Whether a module of _kind stands on the body below rather than on the station (D296).
@@ -93,16 +136,17 @@ struct StationPlan
 /// it. Nothing for a family the station does not carry.
 [[nodiscard]] std::int32_t StationLevelOf(ModuleKind _kind, std::int32_t _level) noexcept;
 
-/// The height a module of _kind at _level takes on the spire, by the README's table; 0 for what the station does not
-/// carry.
-[[nodiscard]] float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level) noexcept;
+/// The height a module of _kind at _level takes on the spire: the sum of its parts' Tops as README section 4 stacks them
+/// (D318); 0 for what the station does not carry.
+[[nodiscard]] float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level, const StationGeometry& _geometry) noexcept;
 
 /// The station of _base: the keel, a collar for each free site, and each built module at its family's place (D303).
 /// A new module going up stands at its family's place too, Rising; one only queued leaves its site a collar, Planned;
 /// a standing module whose next level goes up is Upgrading. A work on the surface is dark while its output is lost or
 /// it goes up. While the base recovers from a sack its lamps are at RECOVERY_LAMP_SHARE (D284). The walls take no site
 /// and are not a section.
-[[nodiscard]] StationPlan PlanStation(const BaseSnapshot& _base);
+/// Every height is from _geometry's Tops, which the plan keeps.
+[[nodiscard]] StationPlan PlanStation(const BaseSnapshot& _base, const StationGeometry& _geometry);
 
 /// The parts of _plan from _table, turned _turnRadians about the spire's axis (C-17): a standing module and the keel
 /// lit at the plan's lamp share, a free collar dark, a planned collar outlined by its lamps' spill, a rising module dark
@@ -110,21 +154,6 @@ struct StationPlan
 /// left out.
 [[nodiscard]] std::vector<NeuronClient::MeshInstance> StationInstances(const NeuronClient::ModelTable& _table, const StationPlan& _plan,
                                                                        double _turnRadians);
-
-/// Where ships stand by the station's parts, each in its part's own space (ADR-077): read from the named points of the
-/// parts' files (STATION_REQUIRED_NODES). The values here are the seed's, which the files were written with.
-struct StationPoints
-{
-  std::array<float, 3> lock = {0.0f, 15.0f, 36.0f};    // Command's lock, in its core's space: the middle of its face, toward +Z
-  std::array<float, 3> berth = {55.0f, 6.0f, 0.0f};    // a Dock arm's berth, in the arm's space: a waiting ship's tail
-  std::array<float, 3> berthNose = {1.0f, 0.0f, 0.0f}; // the way a ship at the berth points, unit length
-};
-/// How far the seat's ship's centre stands out from Command's lock, its belly on the face, in metres.
-inline constexpr float SEAT_SHIP_OUT_METERS = 2.4f;
-
-/// The points _table names; the seed's where it names none, or there is no table. A loaded table always names them: the
-/// loader refuses a file that lacks one (GameApp/Client.cpp), so only a table made by hand, or none, falls back.
-[[nodiscard]] StationPoints StationPointsOf(const NeuronClient::ModelTable* _table) noexcept;
 
 /// A ship waiting at the station (C-18, Design/3DPlan.md section 4): one of the base's own, docked here, or the trader's
 /// while it calls (D125), which is never sent. The seat's own ship is not one: it stands at Command's lock.
@@ -168,13 +197,11 @@ struct HullSize
 /// SHIP_LINE_PITCH_METERS apart. Without a Dock every ship waits at Command, each pair further out from the face.
 /// Without Command or a Dock there is no berth, and none is placed.
 inline constexpr float SHIP_LINE_PITCH_METERS = 130.0f;
-[[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships,
-                                                const StationPoints& _points);
+[[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships);
 
 /// What the Dock's shot frames of its ships (C-18): every arm's first place and Command's two, each as the longest hull,
 /// so that the view at the Dock does not move as ships come and go; and any of _ships waiting beyond them, in line.
-[[nodiscard]] std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships,
-                                                  const StationPoints& _points);
+[[nodiscard]] std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships);
 
 /// The drum round the station's axis that ships sweep whichever way it is turned: how far they reach from the axis,
 /// and their lowest and highest points along it, in metres.
@@ -189,7 +216,7 @@ struct StationReach
 
 /// Where the seat's own ship stands while the seat is docked here (README section 4): at Command's lock, nose up the
 /// spire and belly to the lock. Nothing without Command.
-[[nodiscard]] std::optional<NeuronClient::MeshTransform> SeatShipAt(const StationPlan& _plan, const StationPoints& _points);
+[[nodiscard]] std::optional<NeuronClient::MeshTransform> SeatShipAt(const StationPlan& _plan);
 
 /// How a ship leaves its berth (Design/3DPlan.md section 4, D193): it backs off on its thrusters at
 /// SHIP_BACK_OFF_MILLI_G for SHIP_BACK_OFF_SECONDS, then its drive takes it along its nose at its kind's thrust

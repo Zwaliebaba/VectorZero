@@ -1092,7 +1092,7 @@ std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, 
     {
       if (table.FindAttach(file.partId, node) == nullptr)
       {
-        return std::format("{}: the part has no node named {}, which the game places ships by", fileName, node);
+        return std::format("{}: the part has no node named {}, which the game places parts and ships by", fileName, node);
       }
     }
   }

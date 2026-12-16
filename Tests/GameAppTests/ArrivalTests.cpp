@@ -229,7 +229,7 @@ public:
     // centre 2.4 m out from it, its nose (its -Z) up the spire and its belly (its -Y) to the lock.
     const Arrival arrival(START);
     constexpr float LOCK = 101.0f;
-    const NeuronClient::MeshTransform docked = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationPoints{}, AT_LOCK);
+    const NeuronClient::MeshTransform docked = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationGeometry{}, AT_LOCK);
     Assert::AreEqual(0.0f, docked[3], 1e-3f);
     Assert::AreEqual(LOCK, docked[7], 1e-3f);
     Assert::AreEqual(38.4f, docked[11], 1e-3f);
@@ -238,7 +238,7 @@ public:
     const std::array<float, 3> belly = NeuronClient::MeshPointAt(docked, {0.0f, -1.0f, 0.0f});
     Assert::AreEqual(37.4f, belly[2], 1e-3f, L"Belly to the lock");
     // Coming in, tail first along the lock's face, braking on its engine.
-    const NeuronClient::MeshTransform coming = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationPoints{}, START + 5'000);
+    const NeuronClient::MeshTransform coming = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationGeometry{}, START + 5'000);
     const std::array<float, 3> tail = NeuronClient::MeshPointAt(coming, {0.0f, 0.0f, 1.0f});
     Assert::IsTrue(tail[2] < coming[11], L"Its tail toward the station");
     Assert::IsTrue(coming[11] > 1'000.0f);
@@ -297,8 +297,9 @@ public:
     const GameApp::BaseSnapshot base = GameApp::ArrivalBase(feed);
     Assert::AreEqual(std::wstring(L"Cradle"), base.place);
     Assert::AreEqual(static_cast<std::size_t>(CommonLogic::CommandSites(CommonLogic::START_COMMAND_LEVEL)), base.sites.size());
-    const GameApp::StationPlan arriving = GameApp::PlanStation(base);
-    const GameApp::StationPlan fixture = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot());
+    const GameApp::StationPlan arriving = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
+    const GameApp::StationPlan fixture = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(),
+                                                              GameApp::StationGeometryOf(&StationTable()));
     Assert::AreEqual(fixture.sections.size(), arriving.sections.size());
     for (std::size_t section = 0; section < fixture.sections.size(); ++section)
     {
@@ -596,7 +597,8 @@ public:
   TEST_METHOD(TheBaseScreensStarHasTheMapsBearingAndTheOrbitsHeight)
   {
     // D189: the map gives the star's bearing; the orbit, at the arrival's moment, its height over the level.
-    const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot());
+    const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(),
+                                                           GameApp::StationGeometryOf(&StationTable()));
     const GameApp::StationCamera camera(plan, {100.0f, 100.0f, 700.0f, 900.0f}, {0.0f, 0.0f, 800.0f, 1'000.0f});
     const std::array<float, 3> seen = GameApp::StationStarSeen(camera, {-1.0f, 0.0f, 0.0f});
     const std::array<float, 4> world = camera.WorldToward(seen);

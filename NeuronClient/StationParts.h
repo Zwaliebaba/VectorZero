@@ -57,14 +57,32 @@ struct StationNode
   std::string_view name;
 };
 
+/// How far up the spire a stacking part takes: an empty on the axis at the height the next part stands on (D318). A
+/// repeated part's Top also turns the next one by its turn about the axis.
+inline constexpr std::string_view STATION_TOP_NODE = "Top";
 /// Command's lock: the middle of its face, its -Z out of the face. The seat's ship docks there and Command's berths line it.
 inline constexpr std::string_view STATION_LOCK_NODE = "Lock";
 /// A Dock arm's berth: a waiting ship's tail stands at it, its nose along the point's -Z.
 inline constexpr std::string_view STATION_BERTH_NODE = "Berth";
+/// Where a Dock hub carries its arm, and the arm's turn.
+inline constexpr std::string_view STATION_ARM_NODE = "Arm";
+/// Where a Depot tier carries its first and its second tank, and their turns.
+inline constexpr std::string_view STATION_TANK1_NODE = "Tank1";
+inline constexpr std::string_view STATION_TANK2_NODE = "Tank2";
+/// Where the Lab's drum carries its first, second and third boom, and their turns.
+inline constexpr std::string_view STATION_BOOM1_NODE = "Boom1";
+inline constexpr std::string_view STATION_BOOM2_NODE = "Boom2";
+inline constexpr std::string_view STATION_BOOM3_NODE = "Boom3";
 /// The points the game reads, which every load requires.
-inline constexpr std::array<StationNode, 2> STATION_REQUIRED_NODES = {{
-  {StationPart::CommandCore, STATION_LOCK_NODE},
-  {StationPart::DockArm, STATION_BERTH_NODE},
+inline constexpr std::array<StationNode, 22> STATION_REQUIRED_NODES = {{
+  {StationPart::Keel, STATION_TOP_NODE},        {StationPart::DepotTier, STATION_TOP_NODE},   {StationPart::DepotTier, STATION_TANK1_NODE},
+  {StationPart::DepotTier, STATION_TANK2_NODE}, {StationPart::ShipyardEnd, STATION_TOP_NODE}, {StationPart::ShipyardBay, STATION_TOP_NODE},
+  {StationPart::HabitatRing, STATION_TOP_NODE}, {StationPart::DockHub, STATION_TOP_NODE},     {StationPart::DockHub, STATION_ARM_NODE},
+  {StationPart::DockArm, STATION_BERTH_NODE},   {StationPart::CommandCore, STATION_TOP_NODE}, {StationPart::CommandCore, STATION_LOCK_NODE},
+  {StationPart::CommandDeck, STATION_TOP_NODE}, {StationPart::CommandCap, STATION_TOP_NODE},  {StationPart::LabCore, STATION_TOP_NODE},
+  {StationPart::LabCore, STATION_BOOM1_NODE},   {StationPart::LabCore, STATION_BOOM2_NODE},   {StationPart::LabCore, STATION_BOOM3_NODE},
+  {StationPart::ArrayMast, STATION_TOP_NODE},   {StationPart::ArrayTip, STATION_TOP_NODE},    {StationPart::Collar, STATION_TOP_NODE},
+  {StationPart::BuildFrame, STATION_TOP_NODE},
 }};
 
 } // namespace NeuronClient

@@ -17,7 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from Check import MODELS, CheckAll, CheckHeader, OrderedNames  # noqa: E402
+from Check import MODELS, CheckAll, CheckHeader, CheckOnAxis, OrderedNames  # noqa: E402
+from PartNames import REQUIRED_NODES  # noqa: E402
 from GltfModel import BUDGET_VERTICES, GltfFault, GltfPart, CheckAttaches, CheckBudget, Palette, ReadGltf  # noqa: E402
 
 SQUARE = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]
@@ -193,7 +194,7 @@ def Main():
   Expect('an attach point', list(pointed.attaches) == ['Berth'] and berth[0] == (55.0, 6.0, 0.0) and Near(berth[1], (1.0, 0.0, 0.0)),
          f'{pointed.attaches}')
   Expect('a missing attach node', CheckAttaches([('DockArm', part)], {'DockArm': ['Berth']}) ==
-         ['DockArm.glb has no node named Berth, which the game places ships by'])
+         ['DockArm.glb has no node named Berth, which the game places parts and ships by'])
   Expect('a present attach node', not CheckAttaches([('DockArm', pointed)], {'DockArm': ['Berth']}))
 
   big = GltfPart()
@@ -205,12 +206,28 @@ def Main():
   header = ('enum class StationPart : std::uint32_t\n{\n' + ''.join(f'  {name} = {at},\n' for at, name in enumerate(names)) +
             f'}};\ninline constexpr std::uint32_t STATION_PART_COUNT = {len(names)};\n'
             'STATION_PART_NAMES = {' + ', '.join(f'"{name}"' for name in names) + '};\n'
-            'inline constexpr std::string_view STATION_LOCK_NODE = "Lock";\ninline constexpr std::string_view STATION_BERTH_NODE = "Berth";\n'
-            'STATION_REQUIRED_NODES = {{\n  {StationPart::CommandCore, STATION_LOCK_NODE},\n  {StationPart::DockArm, STATION_BERTH_NODE},\n}};\n')
+            + ''.join(f'inline constexpr std::string_view STATION_{node.upper()}_NODE = "{node}";\n'
+                      for node in sorted({node for nodes in REQUIRED_NODES.values() for node in nodes}))
+            + 'STATION_REQUIRED_NODES = {{\n'
+            + ''.join(f'  {{StationPart::{part}, STATION_{node.upper()}_NODE}},\n' for part, nodes in REQUIRED_NODES.items() for node in nodes)
+            + '}};\n')
   Expect('the header', not CheckHeader(header), f'{CheckHeader(header)}')
   Expect('a header with a name out of order', CheckHeader(header.replace('"Keel", "DepotTier"', '"DepotTier", "Keel"')))
   Expect('a header with a number changed', CheckHeader(header.replace('Keel = 0', 'Keel = 30')))
   Expect('a header without a required node', CheckHeader(header.replace('  {StationPart::DockArm, STATION_BERTH_NODE},\n', '')))
+  Expect('a header without a Top', CheckHeader(header.replace('  {StationPart::HabitatRing, STATION_TOP_NODE},\n', '')))
+
+  # D318: a part without its Top, or a socket, is refused; and a Top or a socket stands on the spire's axis.
+  top = ReadGltf(Square(lambda _document: (_document['nodes'].append({'name': 'Top', 'translation': [0, 13, 0]}),
+                                           _document['scenes'][0]['nodes'].append(1))))
+  Expect('a missing Top', CheckAttaches([('HabitatRing', part)], REQUIRED_NODES) == ['HabitatRing.glb has no node named Top, which the game '
+                                                                                     'places parts and ships by'])
+  Expect('a Top', not CheckAttaches([('HabitatRing', top)], REQUIRED_NODES))
+  Expect('a missing socket', CheckAttaches([('LabCore', top)], REQUIRED_NODES) ==
+         [f'LabCore.glb has no node named {node}, which the game places parts and ships by' for node in ('Boom1', 'Boom2', 'Boom3')])
+  aside = ReadGltf(Square(lambda _document: (_document['nodes'].append({'name': 'Top', 'translation': [2, 13, 0]}),
+                                             _document['scenes'][0]['nodes'].append(1))))
+  Expect('a Top off the axis', len(CheckOnAxis([('HabitatRing', aside)])) == 1 and not CheckOnAxis([('HabitatRing', top)]))
 
   wrong, parts = CheckAll(MODELS)
   Expect('the committed files', not wrong and len(parts) == len(names), f'{wrong}')

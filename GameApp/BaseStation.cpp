@@ -14,6 +14,7 @@
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace GameApp
@@ -31,23 +32,6 @@ using NeuronClient::Rect;
 using NeuronClient::StationPart;
 
 constexpr double PI = std::numbers::pi;
-
-// Tools/StationModels/README.md section 4: the heights a part takes on the spire, in metres.
-constexpr float KEEL_METERS = 44.0f;
-constexpr float COLLAR_METERS = 14.0f;
-constexpr float BUILD_FRAME_METERS = 20.0f; // the build frame as made, stretched to the section it stands round
-constexpr float DEPOT_TIER_METERS = 20.0f;
-constexpr float SHIPYARD_END_METERS = 3.0f;
-constexpr float SHIPYARD_BAY_METERS = 42.0f;
-constexpr float HABITAT_RING_METERS = 13.0f;
-constexpr float DOCK_HUB_METERS = 12.0f;
-constexpr float COMMAND_CORE_METERS = 36.0f;
-constexpr float COMMAND_DECK_METERS = 12.0f;
-constexpr float COMMAND_CAP_METERS = 8.0f;
-constexpr float LAB_METERS = 24.0f;
-constexpr std::array<float, 3> LAB_BOOM_METERS = {6.5f, 12.0f, 17.5f};
-constexpr float ARRAY_MAST_METERS = 24.0f;
-constexpr float ARRAY_TIP_METERS = 40.0f;
 
 // Command's berths (D97: COMMAND_BERTHS).
 constexpr std::uint32_t COMMAND_PLACES = 2;
@@ -396,29 +380,30 @@ std::int32_t StationLevelOf(ModuleKind _kind, std::int32_t _level) noexcept
   return std::clamp(_level, 1, most);
 }
 
-float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level) noexcept
+float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level, const StationGeometry& _geometry) noexcept
 {
   const std::int32_t level = StationLevelOf(_kind, _level);
   const auto count = static_cast<float>(level);
+  const StationGeometry& g = _geometry;
   switch (_kind)
   {
   case ModuleKind::Array:
-    return ARRAY_MAST_METERS * count + ARRAY_TIP_METERS;
+    return g.arrayMastTop.heightMeters * count + g.arrayTipTop.heightMeters;
   case ModuleKind::Lab:
-    return LAB_METERS;
+    return g.labCoreTop.heightMeters;
   case ModuleKind::Command:
-    return COMMAND_CORE_METERS + COMMAND_DECK_METERS * (count - 1.0f) + COMMAND_CAP_METERS;
+    return g.commandCoreTop.heightMeters + g.commandDeckTop.heightMeters * (count - 1.0f) + g.commandCapTop.heightMeters;
   case ModuleKind::Dock:
-    return DOCK_HUB_METERS * count;
+    return g.dockHubTop.heightMeters * count;
   case ModuleKind::Habitat:
-    return HABITAT_RING_METERS * count;
+    return g.habitatRingTop.heightMeters * count;
   case ModuleKind::Shipyard:
-    return 2.0f * SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * count;
+    return 2.0f * g.shipyardEndTop.heightMeters + g.shipyardBayTop.heightMeters * count;
   case ModuleKind::Depot:
   {
     // A tier for every two tanks, the odd one with a tier of its own: the count is whole.
     const std::int32_t tiers = (level + 1) / 2;
-    return DEPOT_TIER_METERS * static_cast<float>(tiers);
+    return g.depotTierTop.heightMeters * static_cast<float>(tiers);
   }
   case ModuleKind::Mine:
   case ModuleKind::IceWorks:
@@ -428,9 +413,10 @@ float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level) noexcept
   return 0.0f;
 }
 
-StationPlan PlanStation(const BaseSnapshot& _base)
+StationPlan PlanStation(const BaseSnapshot& _base, const StationGeometry& _geometry)
 {
   StationPlan plan;
+  plan.geometry = _geometry;
   if (_base.bodyRadiusMeters.has_value() && *_base.bodyRadiusMeters > 0.0)
   {
     plan.bodyRadiusMeters = *_base.bodyRadiusMeters;
@@ -445,7 +431,8 @@ StationPlan PlanStation(const BaseSnapshot& _base)
     plan.sections.push_back(_section);
   };
 
-  add({StationSectionKind::Keel, StationState::Standing, ModuleKind::Command, 0, std::nullopt, 0.0f, KEEL_METERS}, KEEL_GIRTH);
+  add({StationSectionKind::Keel, StationState::Standing, ModuleKind::Command, 0, std::nullopt, 0.0f, _geometry.keelTop.heightMeters},
+      KEEL_GIRTH);
   // A base recovering from a sack shows its lights at a share until output returns (D284).
   if (_base.recoveringUntil.has_value() && _base.now < *_base.recoveringUntil)
   {
@@ -475,7 +462,8 @@ StationPlan PlanStation(const BaseSnapshot& _base)
     const bool built = held.kind.has_value() && held.level >= 1;
     if (!built && !(held.kind.has_value() && StandsOnSurface(*held.kind)) && !rising(site).has_value())
     {
-      StationSection collar = {StationSectionKind::Collar, StationState::Standing, ModuleKind::Command, 0, index, 0.0f, COLLAR_METERS};
+      StationSection collar = {StationSectionKind::Collar,      StationState::Standing, ModuleKind::Command, 0, index, 0.0f,
+                               _geometry.collarTop.heightMeters};
       collar.state = FacilityStateOf(_base, index) == FacilityState::Planned ? StationState::Planned : StationState::Standing;
       add(collar, COLLAR_GIRTH);
     }
@@ -492,14 +480,15 @@ StationPlan PlanStation(const BaseSnapshot& _base)
       if (held.kind == kind && held.level >= 1)
       {
         const StationState state = QueueMarkOn(_base, index).ring ? StationState::Upgrading : StationState::Standing;
-        add({StationSectionKind::Module, state, kind, StationLevelOf(kind, held.level), index, 0.0f, ModuleHeightMeters(kind, held.level)},
+        add({StationSectionKind::Module, state, kind, StationLevelOf(kind, held.level), index, 0.0f,
+             ModuleHeightMeters(kind, held.level, _geometry)},
             GirthOf(kind));
       }
       else if (rising(site) == kind)
       {
         const std::int32_t level = _base.QueuedOn(index)->level;
         add({StationSectionKind::Module, StationState::Rising, kind, StationLevelOf(kind, level), index, 0.0f,
-             ModuleHeightMeters(kind, level)},
+             ModuleHeightMeters(kind, level, _geometry)},
             GirthOf(kind));
       }
     }
@@ -540,6 +529,7 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
     station.push_back(instance);
   };
 
+  const StationGeometry& g = _plan.geometry;
   for (const StationSection& section : _plan.sections)
   {
     const float foot = section.footMeters;
@@ -559,69 +549,105 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
     case StationSectionKind::Module:
       break;
     }
+    // Each repeated part stands on the Top of the one below it, turned on by that Top's turn (D318).
     switch (section.module)
     {
     case ModuleKind::Depot:
-      // A tier for every two tanks, each turned 60 degrees on from the one below, and its tanks to one side and the other.
+    {
+      // A tier for every two tanks, each on its tier's socket: the first and the second to one side and the other.
+      float height = foot;
+      double turn = 0.0;
       for (std::size_t tank = 0; tank < count; ++tank)
       {
-        const std::size_t tier = tank / 2;
-        const float height = foot + DEPOT_TIER_METERS * static_cast<float>(tier);
-        const double turn = 60.0 * static_cast<double>(tier);
+        if (tank % 2 == 0 && tank > 0)
+        {
+          height += g.depotTierTop.heightMeters;
+          turn += g.depotTierTop.turnDegrees;
+        }
         if (tank % 2 == 0)
         {
           place(StationPart::DepotTier, height, turn, lit);
         }
-        place(StationPart::DepotTank, height, turn + (tank % 2 == 0 ? 0.0 : 180.0), lit);
+        const StationMark& socket = g.depotTanks[tank % 2];
+        place(StationPart::DepotTank, height + socket.heightMeters, turn + socket.turnDegrees, lit);
       }
       break;
+    }
     case ModuleKind::Shipyard:
+    {
       place(StationPart::ShipyardEnd, foot, 0.0, lit);
+      float height = foot + g.shipyardEndTop.heightMeters;
+      double turn = 0.0;
       for (std::size_t bay = 0; bay < count; ++bay)
       {
-        place(StationPart::ShipyardBay, foot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(bay), 0.0, lit);
+        place(StationPart::ShipyardBay, height, turn, lit);
+        height += g.shipyardBayTop.heightMeters;
+        turn += g.shipyardBayTop.turnDegrees;
       }
-      place(StationPart::ShipyardEnd, foot + SHIPYARD_END_METERS + SHIPYARD_BAY_METERS * static_cast<float>(count), 0.0, lit);
+      place(StationPart::ShipyardEnd, height, 0.0, lit);
       break;
+    }
     case ModuleKind::Habitat:
+    {
+      float height = foot;
+      double turn = 0.0;
       for (std::size_t ring = 0; ring < count; ++ring)
       {
-        place(StationPart::HabitatRing, foot + HABITAT_RING_METERS * static_cast<float>(ring), 0.0, lit);
+        place(StationPart::HabitatRing, height, turn, lit);
+        height += g.habitatRingTop.heightMeters;
+        turn += g.habitatRingTop.turnDegrees;
       }
       break;
+    }
     case ModuleKind::Dock:
-      // The first arm is the topmost, and the arms stand to one side and the other in turn.
+    {
+      // The first arm is the topmost, and the arms stand to one side and the other in turn, each on its hub's socket.
       for (std::size_t arm = 0; arm < count; ++arm)
       {
-        const float height = foot + DOCK_HUB_METERS * static_cast<float>(count - 1 - arm);
-        place(StationPart::DockHub, height, 0.0, lit);
-        place(StationPart::DockArm, height, 180.0 * static_cast<double>(arm), lit);
+        const auto below = static_cast<float>(count - 1 - arm); // how many hubs stand under this one
+        const float height = foot + g.dockHubTop.heightMeters * below;
+        const double turn = g.dockHubTop.turnDegrees * static_cast<double>(below);
+        place(StationPart::DockHub, height, turn, lit);
+        place(StationPart::DockArm, height + g.dockArm.heightMeters, turn + g.dockArm.turnDegrees + 180.0 * static_cast<double>(arm), lit);
       }
       break;
+    }
     case ModuleKind::Command:
+    {
       place(StationPart::CommandCore, foot, 0.0, lit);
+      float height = foot + g.commandCoreTop.heightMeters;
+      double turn = 0.0;
       for (std::size_t deck = 0; deck + 1 < count; ++deck)
       {
-        place(StationPart::CommandDeck, foot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(deck), 0.0, lit);
+        place(StationPart::CommandDeck, height, turn, lit);
+        height += g.commandDeckTop.heightMeters;
+        turn += g.commandDeckTop.turnDegrees;
       }
-      place(StationPart::CommandCap, foot + COMMAND_CORE_METERS + COMMAND_DECK_METERS * static_cast<float>(count - 1), 0.0, lit);
+      place(StationPart::CommandCap, height, 0.0, lit);
       break;
+    }
     case ModuleKind::Lab:
-      // The drum, and its booms in one plane, the long end to one side and the other in turn.
+      // The drum, and its booms on its sockets.
       place(StationPart::LabCore, foot, 0.0, lit);
-      for (std::size_t boom = 0; boom < std::min(count, LAB_BOOM_METERS.size()); ++boom)
+      for (std::size_t boom = 0; boom < std::min(count, g.labBooms.size()); ++boom)
       {
-        place(StationPart::LabBoom, foot + LAB_BOOM_METERS[boom], boom % 2 == 0 ? 0.0 : 180.0, lit);
+        place(StationPart::LabBoom, foot + g.labBooms[boom].heightMeters, g.labBooms[boom].turnDegrees, lit);
       }
       break;
     case ModuleKind::Array:
-      // Lengths of mast, each a quarter turn on, and the mast's head.
+    {
+      // Lengths of mast, each turned on by the Top of the one below, and the mast's head.
+      float height = foot;
+      double turn = 0.0;
       for (std::size_t mast = 0; mast < count; ++mast)
       {
-        place(StationPart::ArrayMast, foot + ARRAY_MAST_METERS * static_cast<float>(mast), 90.0 * static_cast<double>(mast), lit);
+        place(StationPart::ArrayMast, height, turn, lit);
+        height += g.arrayMastTop.heightMeters;
+        turn += g.arrayMastTop.turnDegrees;
       }
-      place(StationPart::ArrayTip, foot + ARRAY_MAST_METERS * static_cast<float>(count), 0.0, lit);
+      place(StationPart::ArrayTip, height, 0.0, lit);
       break;
+    }
     case ModuleKind::Mine:
     case ModuleKind::IceWorks:
     case ModuleKind::Defenses:
@@ -629,13 +655,14 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
     }
     if (section.state == StationState::Rising || section.state == StationState::Upgrading)
     {
-      // A frame of struts round the section going up, stretched to its height (README section 4); it has no lamp.
+      // A frame of struts round the section going up, stretched from its own Top to the section's height; it has no lamp.
       if (const std::optional<std::size_t> frame = _table.Find(static_cast<std::uint32_t>(StationPart::BuildFrame)); frame.has_value())
       {
         MeshInstance instance;
         instance.part = static_cast<std::uint32_t>(*frame);
-        const MeshTransform stretched = NeuronClient::MeshThen(
-          NeuronClient::MeshStretched(1.0f, section.heightMeters / BUILD_FRAME_METERS, 1.0f), NeuronClient::MeshMoved(0.0f, foot, 0.0f));
+        const MeshTransform stretched =
+          NeuronClient::MeshThen(NeuronClient::MeshStretched(1.0f, section.heightMeters / g.buildFrameTop.heightMeters, 1.0f),
+                                 NeuronClient::MeshMoved(0.0f, foot, 0.0f));
         instance.world = NeuronClient::MeshThen(stretched, turned);
         station.push_back(instance);
       }
@@ -686,29 +713,100 @@ HullSize HullSizeOf(StationPart _hull) noexcept
   }
 }
 
-StationPoints StationPointsOf(const NeuronClient::ModelTable* _table) noexcept
+namespace
 {
-  StationPoints points;
-  if (_table == nullptr)
+
+/// The turn a point's -Z gives about +Y, right-handed, in degrees from 0 up to 360: to the whole degree where it is within
+/// a ten-thousandth of one, which a direction held in singles cannot tell apart.
+[[nodiscard]] double TurnDegrees(const std::array<float, 3>& _forward) noexcept
+{
+  constexpr double SNAP_DEGREES = 1e-4;
+  double degrees = std::atan2(-static_cast<double>(_forward[0]), -static_cast<double>(_forward[2])) * 180.0 / PI;
+  if (const double whole = std::round(degrees); std::abs(degrees - whole) < SNAP_DEGREES)
   {
-    return points;
+    degrees = whole;
   }
-  if (const NeuronClient::ModelAttach* lock =
-        _table->FindAttach(static_cast<std::uint32_t>(StationPart::CommandCore), NeuronClient::STATION_LOCK_NODE))
+  if (degrees < 0.0)
   {
-    points.lock = lock->position;
+    degrees += 360.0;
   }
-  if (const NeuronClient::ModelAttach* berth =
-        _table->FindAttach(static_cast<std::uint32_t>(StationPart::DockArm), NeuronClient::STATION_BERTH_NODE))
-  {
-    points.berth = berth->position;
-    points.berthNose = berth->forward;
-  }
-  return points;
+  return degrees >= 360.0 ? degrees - 360.0 : degrees;
 }
 
-std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships, const StationPoints& _points)
+/// _forward with each part within a millionth of 0 or of 1 made exactly that, so that a direction along an axis, which
+/// a turn held in singles leaves a little off it, is the axis.
+[[nodiscard]] std::array<float, 3> Squared(const std::array<float, 3>& _forward) noexcept
 {
+  constexpr float SNAP = 1e-6f;
+  std::array<float, 3> squared = _forward;
+  for (float& part : squared)
+  {
+    if (std::abs(part) < SNAP)
+    {
+      part = 0.0f;
+    }
+    else if (std::abs(std::abs(part) - 1.0f) < SNAP)
+    {
+      part = part < 0.0f ? -1.0f : 1.0f;
+    }
+  }
+  return squared;
+}
+
+} // namespace
+
+StationGeometry StationGeometryOf(const NeuronClient::ModelTable* _table) noexcept
+{
+  StationGeometry geometry;
+  if (_table == nullptr)
+  {
+    return geometry;
+  }
+  const auto find = [&](StationPart _part, std::string_view _name) { return _table->FindAttach(static_cast<std::uint32_t>(_part), _name); };
+  // A Top or a socket: its height and its turn about the axis.
+  const auto mark = [&](StationPart _part, std::string_view _name, StationMark& _outMark)
+  {
+    if (const NeuronClient::ModelAttach* attach = find(_part, _name))
+    {
+      _outMark = {attach->position[1], TurnDegrees(attach->forward)};
+    }
+  };
+  const std::string_view top = NeuronClient::STATION_TOP_NODE;
+  mark(StationPart::Keel, top, geometry.keelTop);
+  mark(StationPart::Collar, top, geometry.collarTop);
+  mark(StationPart::BuildFrame, top, geometry.buildFrameTop);
+  mark(StationPart::DepotTier, top, geometry.depotTierTop);
+  mark(StationPart::DepotTier, NeuronClient::STATION_TANK1_NODE, geometry.depotTanks[0]);
+  mark(StationPart::DepotTier, NeuronClient::STATION_TANK2_NODE, geometry.depotTanks[1]);
+  mark(StationPart::ShipyardEnd, top, geometry.shipyardEndTop);
+  mark(StationPart::ShipyardBay, top, geometry.shipyardBayTop);
+  mark(StationPart::HabitatRing, top, geometry.habitatRingTop);
+  mark(StationPart::DockHub, top, geometry.dockHubTop);
+  mark(StationPart::DockHub, NeuronClient::STATION_ARM_NODE, geometry.dockArm);
+  mark(StationPart::CommandCore, top, geometry.commandCoreTop);
+  mark(StationPart::CommandDeck, top, geometry.commandDeckTop);
+  mark(StationPart::CommandCap, top, geometry.commandCapTop);
+  mark(StationPart::LabCore, top, geometry.labCoreTop);
+  mark(StationPart::LabCore, NeuronClient::STATION_BOOM1_NODE, geometry.labBooms[0]);
+  mark(StationPart::LabCore, NeuronClient::STATION_BOOM2_NODE, geometry.labBooms[1]);
+  mark(StationPart::LabCore, NeuronClient::STATION_BOOM3_NODE, geometry.labBooms[2]);
+  mark(StationPart::ArrayMast, top, geometry.arrayMastTop);
+  mark(StationPart::ArrayTip, top, geometry.arrayTipTop);
+  if (const NeuronClient::ModelAttach* lock = find(StationPart::CommandCore, NeuronClient::STATION_LOCK_NODE))
+  {
+    geometry.lock = lock->position;
+  }
+  if (const NeuronClient::ModelAttach* berth = find(StationPart::DockArm, NeuronClient::STATION_BERTH_NODE))
+  {
+    geometry.berth = berth->position;
+    geometry.berthNose = Squared(berth->forward);
+  }
+  return geometry;
+}
+
+std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships)
+{
+  const StationGeometry& g = _plan.geometry;
   std::vector<ShipBerth> berths;
   const StationSection* dock = nullptr;
   const StationSection* command = nullptr;
@@ -738,13 +836,17 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
     const StationPart hull = HullOf(_ship.kind);
     const float line = inLine * SHIP_LINE_PITCH_METERS;
     const float half = 0.5f * HullSizeOf(hull).lengthMeters;
-    const std::array<float, 3>& at = _points.berth;
-    const std::array<float, 3>& nose = _points.berthNose;
+    const std::array<float, 3>& at = g.berth;
+    const std::array<float, 3>& nose = g.berthNose;
     // The first arm is the topmost, and the arms stand to one side and the other in turn, as StationInstances has them.
     const float x = at[0] + nose[0] * line + nose[0] * half;
-    const float height = dock->footMeters + DOCK_HUB_METERS * static_cast<float>(arms - 1 - arm) + at[1] + nose[1] * line + nose[1] * half;
+    const auto below = static_cast<float>(arms - 1 - arm); // how many hubs stand under the arm's
+    const float height =
+      dock->footMeters + g.dockHubTop.heightMeters * below + g.dockArm.heightMeters + at[1] + nose[1] * line + nose[1] * half;
     const float z = at[2] + nose[2] * line + nose[2] * half;
-    const double turn = PI * static_cast<double>(arm % 2);
+    // The arm's own turn on its hub, and its hub's from the hubs under it, then to one side and the other in turn.
+    const double socketTurn = g.dockHubTop.turnDegrees * static_cast<double>(below) + g.dockArm.turnDegrees;
+    const double turn = socketTurn * PI / 180.0 + PI * static_cast<double>(arm % 2);
     ShipBerth berth{_ship.ship, _ship.kind, _ship.slot, hull};
     // Its nose from -Z to the berth's, out along the arm, then turned with its arm and raised to it.
     const double yaw = std::atan2(-static_cast<double>(nose[0]), -static_cast<double>(nose[2]));
@@ -753,7 +855,7 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
                              NeuronClient::MeshTurned(MeshAxis::Y, turn));
     const double cosine = std::cos(turn);
     const double sine = std::sin(turn);
-    berth.nose = {static_cast<float>(nose[0] * cosine + nose[2] * sine), 0.0f, static_cast<float>(-nose[0] * sine + nose[2] * cosine)};
+    berth.nose = {static_cast<float>(nose[0] * cosine + nose[2] * sine), 0.0f, static_cast<float>(-(nose[0] * sine - nose[2] * cosine))};
     berth.away = berth.nose;
     berths.push_back(berth);
   };
@@ -770,8 +872,8 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
     // Along the lock's face, its tail beside the seat's ship and its nose out to its side; a further pair stands
     // further out from the face.
     const float x = side * (seat.halfWidthMeters + SHIP_SIDE_GAP_METERS + 0.5f * size.lengthMeters);
-    const float y = command->footMeters + _points.lock[1];
-    const float z = _points.lock[2] + 1.0f + size.halfWidthMeters + ring * (2.0f * widest.halfWidthMeters + SHIP_SIDE_GAP_METERS);
+    const float y = command->footMeters + g.lock[1];
+    const float z = g.lock[2] + 1.0f + size.halfWidthMeters + ring * (2.0f * widest.halfWidthMeters + SHIP_SIDE_GAP_METERS);
     ShipBerth berth{_ship.ship, _ship.kind, _ship.slot, hull};
     // Its nose from -Z to +X or to -X, roof up.
     berth.world = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::Y, -0.5 * side * PI), NeuronClient::MeshMoved(x, y, z));
@@ -805,7 +907,7 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
   return berths;
 }
 
-std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships, const StationPoints& _points)
+std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships)
 {
   std::uint32_t fixed = 0;
   for (const StationSection& section : _plan.sections)
@@ -825,7 +927,7 @@ std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const Sh
   {
     places.push_back({0, CommonLogic::ShipKind::Settler, slot});
   }
-  std::vector<ShipBerth> framed = PlaceShips(_plan, places, _points);
+  std::vector<ShipBerth> framed = PlaceShips(_plan, places);
   for (const ShipBerth& ship : _ships)
   {
     if (ship.slot >= fixed)
@@ -836,15 +938,15 @@ std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const Sh
   return framed;
 }
 
-std::optional<MeshTransform> SeatShipAt(const StationPlan& _plan, const StationPoints& _points)
+std::optional<MeshTransform> SeatShipAt(const StationPlan& _plan)
 {
   for (const StationSection& section : _plan.sections)
   {
     if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
     {
-      return NeuronClient::MeshThen(
-        NeuronClient::MeshTurned(MeshAxis::X, 0.5 * PI),
-        NeuronClient::MeshMoved(_points.lock[0], section.footMeters + _points.lock[1], _points.lock[2] + SEAT_SHIP_OUT_METERS));
+      return NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::X, 0.5 * PI),
+                                    NeuronClient::MeshMoved(_plan.geometry.lock[0], section.footMeters + _plan.geometry.lock[1],
+                                                            _plan.geometry.lock[2] + SEAT_SHIP_OUT_METERS));
     }
   }
   return std::nullopt;
@@ -1278,12 +1380,13 @@ double StationPitchOnLine(const StationPlan& _plan, const Rect& _box, const Rect
       {_kind, StationState::Standing, ModuleKind::Command, _level, _site, foot, _height, _girth.coreMeters, _girth.reachMeters});
     foot += _height;
   };
-  add(StationSectionKind::Keel, std::nullopt, 0, KEEL_METERS, KEEL_GIRTH);
+  add(StationSectionKind::Keel, std::nullopt, 0, _plan.geometry.keelTop.heightMeters, KEEL_GIRTH);
   for (std::uint32_t site = 1; site <= 3; ++site)
   {
-    add(StationSectionKind::Collar, site, 0, COLLAR_METERS, COLLAR_GIRTH);
+    add(StationSectionKind::Collar, site, 0, _plan.geometry.collarTop.heightMeters, COLLAR_GIRTH);
   }
-  add(StationSectionKind::Module, 0, 1, ModuleHeightMeters(ModuleKind::Command, 1), GirthOf(ModuleKind::Command));
+  add(StationSectionKind::Module, 0, 1, ModuleHeightMeters(ModuleKind::Command, 1, _plan.geometry), GirthOf(ModuleKind::Command));
+  start.geometry = _plan.geometry;
   start.heightMeters = foot;
   const float axis = (_box.left + _box.right) * 0.5f;
   const float line = StationCamera(start, _box, _frame).HorizonAt(axis);

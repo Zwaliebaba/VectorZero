@@ -33,6 +33,42 @@ from Kit import MATERIAL_NAMES, Pitch, Scale, Translate, Yaw  # noqa: E402
 
 MODELS = Path(__file__).resolve().parents[2] / 'GameData' / 'Models'
 
+
+def StackFromFiles():
+  """Seed/Assembly.py's heights and turns, and the lock and the berth, taken from the files' Tops, sockets and points
+  (D318), so that the pictures stand the parts as the game does. Assembly.py's rules are kept; its numbers are the seed's."""
+  global LOCK_HEIGHT, LOCK_REACH, ARM_BERTH, ARM_HEIGHT
+  sys.path.insert(0, str(Path(__file__).resolve().parent))
+  from GltfModel import ReadGltf
+
+  def Read(_part):
+    return ReadGltf((MODELS / f'{_part}.glb').read_bytes())
+
+  def Turn(_forward):
+    return round(math.degrees(math.atan2(-_forward[0], -_forward[2])), 4) % 360.0
+
+  def Top(_part):
+    return Read(_part).attaches['Top']
+
+  for name, part in (('KEEL_HEIGHT', 'Keel'), ('COLLAR_HEIGHT', 'Collar'), ('BUILD_FRAME_HEIGHT', 'BuildFrame'),
+                     ('DEPOT_TIER_HEIGHT', 'DepotTier'), ('SHIPYARD_END_HEIGHT', 'ShipyardEnd'), ('SHIPYARD_BAY_HEIGHT', 'ShipyardBay'),
+                     ('HABITAT_RING_HEIGHT', 'HabitatRing'), ('DOCK_HUB_HEIGHT', 'DockHub'), ('COMMAND_CORE_HEIGHT', 'CommandCore'),
+                     ('COMMAND_DECK_HEIGHT', 'CommandDeck'), ('COMMAND_CAP_HEIGHT', 'CommandCap'), ('LAB_CORE_HEIGHT', 'LabCore'),
+                     ('ARRAY_MAST_HEIGHT', 'ArrayMast'), ('ARRAY_TIP_HEIGHT', 'ArrayTip')):
+    setattr(Assembly, name, Top(part)[0][1])
+  Assembly.DEPOT_TIER_YAW_STEP = Turn(Top('DepotTier')[1])
+  Assembly.ARRAY_MAST_YAW_STEP = Turn(Top('ArrayMast')[1])
+  lab = Read('LabCore').attaches
+  Assembly.LAB_BOOM_HEIGHTS = tuple(lab[f'Boom{at}'][0][1] for at in (1, 2, 3))
+  Assembly.LAB_BOOM_YAWS = tuple(Turn(lab[f'Boom{at}'][1]) for at in (1, 2, 3))
+  field = Read('ShieldField')
+  Assembly.SHIELD_FIELD_LOW, Assembly.SHIELD_FIELD_HIGH = field.low[1], field.high[1]
+  Assembly.SHIELD_FIELD_RADIUS = max(field.high[0], -field.low[0], field.high[2], -field.low[2])
+  lock = Read('CommandCore').attaches['Lock'][0]
+  berth = Read('DockArm').attaches['Berth'][0]
+  LOCK_HEIGHT, LOCK_REACH = lock[1], lock[2]
+  ARM_BERTH, ARM_HEIGHT = berth[0], berth[1]
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'Design' / 'Mockups' / 'Station'
 MAX_PICTURE_BYTES = 400_000
@@ -532,6 +568,7 @@ PICTURES = {
 
 
 def Main():
+  StackFromFiles()
   global g_backfaces
   parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
   parser.add_argument('names', nargs='*', help=f'which pictures; all if none: {", ".join(PICTURES)}')

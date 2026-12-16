@@ -189,18 +189,18 @@ private:
 
 /// The pose of the seat's ship (D302: "it is the small ship of the arrival") on the arrival's course: where its part
 /// stands in the world, about the station turned _turnRadians, with Command's lock _lockHeightMeters up the spire and
-/// _points.lock out from its axis.
+/// _geometry.lock out from its axis.
 [[nodiscard]] NeuronClient::MeshTransform ArrivalShipPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters,
-                                                          const StationPoints& _points, std::int64_t _nowMilliseconds) noexcept;
+                                                          const StationGeometry& _geometry, std::int64_t _nowMilliseconds) noexcept;
 
 /// The point the ship's centre docks at: Command's lock, out from its face by the ship's belly (README section 4).
-[[nodiscard]] std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters, const StationPoints& _points) noexcept;
+[[nodiscard]] std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters,
+                                                     const StationGeometry& _geometry) noexcept;
 
 /// The camera of the arrival at _nowMilliseconds over a frame of _aspect: behind the ship and above it as it comes in,
 /// looking past it to the station; drawn back once it is docked to the whole of _plan, the limb at its foot. _lookYaw and
 /// _lookPitch are the player's free look, turned from there.
-[[nodiscard]] ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, const StationPoints& _points,
-                                        double _turnRadians, double _aspect, double _lookYawRadians, double _lookPitchRadians,
-                                        std::int64_t _nowMilliseconds) noexcept;
+[[nodiscard]] ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians, double _aspect,
+                                        double _lookYawRadians, double _lookPitchRadians, std::int64_t _nowMilliseconds) noexcept;
 
 } // namespace GameApp

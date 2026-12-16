@@ -210,6 +210,7 @@
   <ItemGroup>
     <ClCompile Include="BaseViewTests.cpp" />
     <ClCompile Include="BaseStationTests.cpp" />
+    <ClCompile Include="SeedStackTests.cpp" />
     <ClCompile Include="ArrivalTests.cpp" />
     <ClCompile Include="DevControlsTests.cpp" />
     <ClCompile Include="ShieldGlowTests.cpp" />
@@ -253,6 +254,12 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The parts' models, beside the test DLL, for SeedStackTests to read (ADR-077). -->
+    <CopyFileToFolders Include="..\..\GameData\Models\*.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -1764,10 +1764,11 @@ void BaseScreen::ShowShield(const BaseSnapshot& _base, const StationPlan& _plan,
   if (m_strike.has_value() && m_clockMilliseconds.has_value())
   {
     const double since = static_cast<double>(*m_clockMilliseconds - m_strike->atMilliseconds) / 1000.0;
-    strike = ShieldStrike{ShieldPointAt(_plan.heightMeters, m_strike->aroundRadians, m_strike->heightShare), since};
+    strike =
+      ShieldStrike{ShieldPointAt(ShieldShapeOf(m_station), _plan.heightMeters, m_strike->aroundRadians, m_strike->heightShare), since};
     m_shieldStruck = since >= 0.0 && since < SHIELD_STRIKE_SECONDS;
   }
-  SetShieldGlow(_scene, _camera.Eye(), _plan.heightMeters, level, seconds, strike);
+  SetShieldGlow(_scene, ShieldShapeOf(m_station), _camera.Eye(), _plan.heightMeters, level, seconds, strike);
 }
 
 std::optional<StationReach> BaseScreen::EaseShipsReach(std::optional<StationReach> _target, const StationPlan& _plan) noexcept
@@ -1886,7 +1887,7 @@ std::vector<ShipBerth> BaseScreen::ReadBerths(const BaseSnapshot& _base, const S
       taken.push_back(slot);
     }
   }
-  std::vector<ShipBerth> berths = PlaceShips(_plan, ships, StationPointsOf(m_station));
+  std::vector<ShipBerth> berths = PlaceShips(_plan, ships);
 
   // What left or came since the last frame, while the clock runs and the last frame was just now.
   if (!m_clockMilliseconds.has_value())
@@ -1950,7 +1951,7 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
   // The seat's own ship at Command's lock, while the seat is here; it is not sent from the base (section 4).
   if (_base.seatDocked)
   {
-    if (const std::optional<NeuronClient::MeshTransform> lock = SeatShipAt(_plan, StationPointsOf(m_station)); lock.has_value())
+    if (const std::optional<NeuronClient::MeshTransform> lock = SeatShipAt(_plan); lock.has_value())
     {
       static_cast<void>(add(NeuronClient::StationPart::SeatShip, *lock));
     }
@@ -2014,7 +2015,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
   const std::array<float, 3> bearing = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
-  StationPlan plan = PlanStation(_base);
+  StationPlan plan = PlanStation(_base, StationGeometryOf(m_station));
 
   // The callouts, from the top of the station down, and to one side and the other in turn (Design/3DPlan.md section
   // 3): each site's, at its section, its collar or its work on the surface, and the walls', at the keel. The works on
@@ -2201,7 +2202,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // The camera looks down by what puts the horizon where Cradle's station at the start has it in this box, so every
   // station, taller or shorter, over whichever body, keeps the same strip of the limb under it (C-20, ADR-047).
   plan.pitchRadians = StationPitchOnLine(plan, spireBox, _ui.Bounds(), ships);
-  const std::vector<ShipBerth> places = FramedBerths(plan, waiting, StationPointsOf(m_station));
+  const std::vector<ShipBerth> places = FramedBerths(plan, waiting);
   const StationCamera rest(plan, spireBox, _ui.Bounds(), ships);
   m_restDistance = rest.Distance();
   // On a glide from the map, the camera comes from the map's view of the body to its rest (C-20); otherwise it rests,

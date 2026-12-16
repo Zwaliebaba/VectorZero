@@ -505,7 +505,7 @@ def CheckAttaches(_parts, _required):
   for name, part in _parts:
     for node in _required.get(name, ()):
       if node not in part.attaches:
-        wrong.append(f'{name}.glb has no node named {node}, which the game places ships by')
+        wrong.append(f'{name}.glb has no node named {node}, which the game places parts and ships by')
   return wrong
 
 

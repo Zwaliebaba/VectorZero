@@ -49,15 +49,36 @@ SURFACE = {'hull': (0.55, 0.35), 'panel': (0.35, 0.6), 'glass': (0.08, 0.0), 'la
            'accent': (0.5, 0.2), 'glow': (1.0, 0.0)}
 
 HALF = math.sqrt(0.5)
-# Where ships stand, in the part's own space: a named empty node, its position and its rotation (x, y, z, w), whose -Z
-# is the direction the game reads (README section 4).
+
+
+def Turn(_degrees):
+  """The rotation (x, y, z, w) that turns _degrees about +Y, right-handed: the node's -Z is the direction it turns to."""
+  half = math.radians(_degrees) * 0.5
+  return (0.0, math.sin(half), 0.0, math.cos(half))
+
+
+# Where things stand on each part, in the part's own space: a named empty node, its position and its rotation (x, y, z,
+# w), whose -Z is the direction the game reads (README section 4). The seed values are the numbers GameApp's code held.
 ATTACHES = {
-  # Command's lock: the middle of its face, the face toward +Z.
-  'CommandCore': [('Lock', (0.0, 15.0, 36.0), (0.0, 1.0, 0.0, 0.0))],
+  # How far up the spire each stacking part takes, its Top on the axis; a repeated part's Top also turns the next one.
+  'Keel': [('Top', (0.0, 44.0, 0.0), Turn(0.0))],
+  'Collar': [('Top', (0.0, 14.0, 0.0), Turn(0.0))],
+  'BuildFrame': [('Top', (0.0, 20.0, 0.0), Turn(0.0))],
+  'DepotTier': [('Top', (0.0, 20.0, 0.0), Turn(60.0)), ('Tank1', (0.0, 0.0, 0.0), Turn(0.0)), ('Tank2', (0.0, 0.0, 0.0), Turn(180.0))],
+  'ShipyardEnd': [('Top', (0.0, 3.0, 0.0), Turn(0.0))],
+  'ShipyardBay': [('Top', (0.0, 42.0, 0.0), Turn(0.0)), ('Frame', (0.0, 21.0, 0.0), (HALF, 0.0, 0.0, HALF))],
+  'HabitatRing': [('Top', (0.0, 13.0, 0.0), Turn(0.0))],
+  'DockHub': [('Top', (0.0, 12.0, 0.0), Turn(0.0)), ('Arm', (0.0, 0.0, 0.0), Turn(0.0))],
   # A Dock arm's berth: a ship's tail stands at the point, its nose along +X.
   'DockArm': [('Berth', (55.0, 6.0, 0.0), (0.0, -HALF, 0.0, HALF))],
-  # The Shipyard's frame: the middle of the bay on the axis, a hull's nose up the spire. The game does not read it yet.
-  'ShipyardBay': [('Frame', (0.0, 21.0, 0.0), (HALF, 0.0, 0.0, HALF))],
+  # Command's lock: the middle of its face, the face toward +Z.
+  'CommandCore': [('Top', (0.0, 36.0, 0.0), Turn(0.0)), ('Lock', (0.0, 15.0, 36.0), (0.0, 1.0, 0.0, 0.0))],
+  'CommandDeck': [('Top', (0.0, 12.0, 0.0), Turn(0.0))],
+  'CommandCap': [('Top', (0.0, 8.0, 0.0), Turn(0.0))],
+  'LabCore': [('Top', (0.0, 24.0, 0.0), Turn(0.0)), ('Boom1', (0.0, 6.5, 0.0), Turn(0.0)), ('Boom2', (0.0, 12.0, 0.0), Turn(180.0)),
+              ('Boom3', (0.0, 17.5, 0.0), Turn(0.0))],
+  'ArrayMast': [('Top', (0.0, 24.0, 0.0), Turn(90.0))],
+  'ArrayTip': [('Top', (0.0, 40.0, 0.0), Turn(0.0))],
 }
 
 

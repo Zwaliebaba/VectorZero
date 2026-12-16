@@ -14,7 +14,7 @@ It is a development tool under `Tools/`: it never ships and never links, so R14 
 
 1. **Import** the part in Blender: File, Import, glTF 2.0 (.glb/.gltf), `GameData/Models/<Part>.glb`, with the importer's defaults. Blender shows it with +Z up, as Blender does; the export turns it back.
 2. **Edit** it. Keep the conventions of section 2. Give each face one of the seven materials, **named exactly** `hull`, `panel`, `glass`, `lamp`, `truss`, `accent` or `glow`: a copy Blender names `hull.001` is refused. A surface's colour is its Principled BSDF **Base Color**; the lamp's is its **Emission** colour times its strength, where that is not black. The glow's colour is never read. Use a modifier if you like: the export applies it.
-3. **Keep the points.** A point the game places by is an **empty**, named exactly, its position the point and its -Z the way it faces (section 4). Command's core needs `Lock` and a Dock arm needs `Berth`; a file without one is refused. Add or move empties freely otherwise.
+3. **Keep the points.** A point the game places by is an **empty**, named exactly, its position the point and its -Z the way it faces (section 4). Every stacking part needs its `Top`, on the spire's axis at the height the next part stands on; the Lab's core needs `Boom1` to `Boom3`, a Depot tier `Tank1` and `Tank2`, a Dock hub `Arm`, Command's core `Lock` and a Dock arm `Berth`. A file without one is refused. Move them to reshape the station: the game stacks by them. Turn an empty about the spire's axis to turn what stands on it, and a repeated part's Top to turn the next one; the game reads the turn to the whole degree where it is within a ten-thousandth of one.
 4. **Export** over the same file: File, Export, glTF 2.0 (.glb/.gltf), with **Format: glTF Binary (.glb)**; Include **Limit to Selected Objects** with the part and its empties selected, or nothing else in the scene; Transform **+Y Up** on; Data, Mesh: **Apply Modifiers** on, **Normals** on, **UVs** off; Material: **Materials: Export**; Lighting: **Punctual Lights** off; **Compression** off (Draco is refused). Images do not matter: the game draws no texture, and a material whose colour is only a texture is refused.
 5. **Check** it: `python3 Tools/StationModels/Check.py`. A fault names the file and where in it.
 6. **Run the game.** The build copies the files beside the executable, even when no code changed (F5 is enough), and the game reads them at launch; a file it refuses stops the launch with the same file and place. `GltfModelTests.EveryCommittedFileReadsClean` holds every committed file to the same rules on Windows; it pins no shape, so an edit needs no change to it.
@@ -55,7 +55,7 @@ Measured on a four-core Linux container, 16 December 2026: `Check.py` takes 0.1 
 
 **The budget** is 100,000 vertices and 3,000,000 bytes over every part, the bytes counted as the old baked layout would hold them (ADR-072). The seed holds 23,089 vertices and 22,340 triangles in 915,836 bytes. Its 26 files are 1,306,588 bytes.
 
-**`Check.py` also holds** that every part has its file and the folder holds nothing else, and that `StationParts.h`'s enum, `STATION_PART_COUNT`, `STATION_PART_NAMES` and `STATION_REQUIRED_NODES` are `PartNames.py`'s, name for name and number for number. It runs on Python 3.11 or later with the standard library alone; CI's Linux job runs it and `TestCheck.py` on every change.
+**`Check.py` also holds** that every part has its file and the folder holds nothing else, that every Top and socket stands on the spire's axis, and that `StationParts.h`'s enum, `STATION_PART_COUNT`, `STATION_PART_NAMES` and `STATION_REQUIRED_NODES` are `PartNames.py`'s, name for name and number for number. It runs on Python 3.11 or later with the standard library alone; CI's Linux job runs it and `TestCheck.py` on every change.
 
 **What the check cannot see** is a whole face wound inside out, since its normal turns with it. `Render.py --backfaces` shows that: it paints every face seen from behind in magenta, and a sound set of parts shows none.
 
@@ -67,65 +67,62 @@ The files were written on 16 December 2026 by `Seed/WriteGlb.py` from C-28's OBJ
 
 ## 4. Which parts make which module
 
-A **placement** is a part, the height of its origin, its turn about the spire and a stretch along it. The turn is right-handed about +Y: seen from above it is counter-clockwise, and it carries +X toward -Z. The transform of a placed part is `Translate(0, height, 0) · RotateY(turn) · Scale(1, stretch, 1)`. The stretch is 1 for everything but the build frame and the Shield.
+A **placement** is a part, the height of its origin, its turn about the spire and a stretch along it, all from the parts' files (D318). The turn is right-handed about +Y: seen from above it is counter-clockwise, and it carries +X toward -Z. The transform of a placed part is `Translate(0, height, 0) · RotateY(turn) · Scale(1, stretch, 1)`. The stretch is 1 for everything but the build frame and the Shield.
 
-**The stack**, from the keel up: the keel, 44 m, always there; then Depot, Shipyard, Habitat, Dock, Command, Lab, Array. A module's foot stands at the sum of the heights under it. A free site is one `Collar`, 14 m. The Mine and the Ice works are on the moon and have no part (D296).
+**The stack**, from the keel up (D318): the keel, always there; then Depot, Shipyard, Habitat, Dock, Command, Lab, Array. Every part that stacks on the spire carries an empty named **`Top`** on the axis, at the height the next part stands on: a module's foot is the sum of the Tops under it, the keel's included, and a free site is one `Collar` and its Top. A repeated part is spaced by its own Top, and turned on from the one below by its Top's turn. The Mine and the Ice works are on the moon and have no part (D296).
 
-**A module's height is in this table, and in the game's code (`GameApp/BaseStation.cpp`), not in a part's file or bounds:** antennae, arms and booms stand outside the height a part takes on the spire.
+**A module's height is the sum its placements give from the Tops,** never a table in code; antennae, arms and booms stand outside it. The levels, the counts and which parts make a module are the game's rules and stay in `GameApp/BaseStation.cpp`; only the geometry is in the files. A **socket** is a named empty a part carries another part on, on the axis: the game reads its height and its turn. Command's lock, a Dock arm's berth and the Shipyard's frame are points ships stand by (below). `Check.py` refuses a Top or a socket off the axis.
 
-| Module | Level | Parts | Height, m | Lamps |
-|---|---|---|---|---|
-| Array | 1 | ArrayMast + ArrayTip | 64 | 2 |
-| Array | 2 | 2 ArrayMast + ArrayTip | 88 | 4 |
-| Array | 3 | 3 ArrayMast + ArrayTip | 112 | 6 |
-| Array | 4 | 4 ArrayMast + ArrayTip | 136 | 8 |
-| Lab | 1 | LabCore + LabBoom | 24 | 2 |
-| Lab | 2 | LabCore + 2 LabBoom | 24 | 4 |
-| Lab | 3 | LabCore + 3 LabBoom | 24 | 6 |
-| Command | 1 | CommandCore + CommandCap | 44 | 2 |
-| Command | 2 | CommandCore + CommandDeck + CommandCap | 56 | 4 |
-| Command | 3 | CommandCore + 2 CommandDeck + CommandCap | 68 | 6 |
-| Command | 4 | CommandCore + 3 CommandDeck + CommandCap | 80 | 8 |
-| Command | 5 | CommandCore + 4 CommandDeck + CommandCap | 92 | 10 |
-| Dock | 1 | DockHub + DockArm | 12 | 2 |
-| Dock | 2 | 2 DockHub + 2 DockArm | 24 | 4 |
-| Dock | 3 | 3 DockHub + 3 DockArm | 36 | 6 |
-| Dock | 4 | 4 DockHub + 4 DockArm | 48 | 8 |
-| Dock | 5 | 5 DockHub + 5 DockArm | 60 | 10 |
-| Habitat | 1 | HabitatRing | 13 | 2 |
-| Habitat | 2 | 2 HabitatRing | 26 | 4 |
-| Habitat | 3 | 3 HabitatRing | 39 | 6 |
-| Habitat | 4 | 4 HabitatRing | 52 | 8 |
-| Habitat | 5 | 5 HabitatRing | 65 | 10 |
-| Habitat | 6 | 6 HabitatRing | 78 | 12 |
-| Shipyard | 1 | 2 ShipyardEnd + ShipyardBay | 48 | 2 |
-| Shipyard | 2 | 2 ShipyardEnd + 2 ShipyardBay | 90 | 4 |
-| Shipyard | 3 | 2 ShipyardEnd + 3 ShipyardBay | 132 | 6 |
-| Depot | 1 | DepotTier + DepotTank | 20 | 2 |
-| Depot | 2 | DepotTier + 2 DepotTank | 20 | 4 |
-| Depot | 3 | 2 DepotTier + 3 DepotTank | 40 | 6 |
-| Depot | 4 | 2 DepotTier + 4 DepotTank | 40 | 8 |
-| Depot | 5 | 3 DepotTier + 5 DepotTank | 60 | 10 |
-| Depot | 6 | 3 DepotTier + 6 DepotTank | 60 | 12 |
-
-The home station with Command 1 and three free sites is 130 m tall. With every module at its highest it is 626 m.
-
-**Where each part of a module stands,** from the module's foot. Heights are in metres and turns in degrees; k counts from 0.
+**How each module stacks,** from its foot. k counts from 0; "a Top" is that part's Top, its height and its turn.
 
 | Module | Placements |
 |---|---|
-| Array, level n | `ArrayMast` k at height 24k, turned 90k, for k under n; `ArrayTip` at 24n |
-| Lab, level n | `LabCore` at 0; `LabBoom` k at heights 6.5, 12 and 17.5, turned 0, 180 and 0: all in one plane, the long end to one side and the other in turn |
-| Command, level n | `CommandCore` at 0; `CommandDeck` k at 36 + 12k, for k under n - 1; `CommandCap` at 36 + 12(n - 1) |
-| Dock, level n | `DockHub` and `DockArm` k both at 12(n - 1 - k), the arm turned 180k: the first arm is the topmost, and the arms stand to one side and the other in turn |
-| Habitat, level n | `HabitatRing` k at 13k |
-| Shipyard, level n | `ShipyardEnd` at 0; `ShipyardBay` k at 3 + 42k; `ShipyardEnd` at 3 + 42n |
-| Depot, level n | `DepotTier` t at 20t, turned 60t, for t under (n + 1) / 2 rounded down; `DepotTank` k at tier k / 2 rounded down, turned 60 times the tier, and 180 more when k is odd |
-| A free site | `Collar` at 0 |
-| A module in build | `BuildFrame` at the module's foot, stretched by the module's height / 20 |
-| Shield, level n | `ShieldField` at the keel's foot, stretched by the station's height / 600; `ShieldCoil` k for k under n, not stretched, at the middle of the k-th of n equal shares of the capsule's straight length (115 m to 485 m times that stretch), the shares stepping over the Dock's sections and 15 m either side of them, where its ships stand out past the coils (`Seed/Assembly.py`'s `CoilHeights`). The game also draws both narrower round a station shorter than 600 m, by its share of 600 m and never under a half (`ShieldAcrossShare`, `GameApp/ShieldGlow.h`); the pictures are of the full station, where the share is 1 |
+| Array, level n | n `ArrayMast`, each on the Top of the one below and turned on by it; then `ArrayTip` on the last mast's Top, not turned. Height: n mast Tops and the tip's Top |
+| Lab, level n | `LabCore`; then `LabBoom` k for k under n, at `LabCore`'s socket `Boom1`, `Boom2` or `Boom3`, at its height and turn. Height: the core's Top |
+| Command, level n | `CommandCore`; then n - 1 `CommandDeck`, the first on the core's Top and each on the Top of the one below; then `CommandCap` on the last Top. Height: the core's, the decks' and the cap's Tops |
+| Dock, level n | n `DockHub`, each on the Top of the one below; on each hub its `DockArm` at the hub's socket `Arm`, turned by it, and by 180 more for every arm, so that the first arm, the topmost, and the next stand to one side and the other. Height: n hub Tops |
+| Habitat, level n | n `HabitatRing`, each on the Top of the one below. Height: n ring Tops |
+| Shipyard, level n | `ShipyardEnd`; n `ShipyardBay`, the first on the end's Top and each on the Top of the one below; a second `ShipyardEnd` on the last bay's Top. Height: two end Tops and n bay Tops |
+| Depot, level n | a `DepotTier` for every two tanks, each on the Top of the one below and turned on by it; on each tier its first `DepotTank` at the tier's socket `Tank1` and its second at `Tank2`, each at its height and turn. Height: the tiers' Tops |
+| A free site | `Collar`. Height: its Top |
+| A module in build | `BuildFrame` at the module's foot, stretched along the spire by the module's height over the frame's own Top |
+| Shield, level n | `ShieldField` at the keel's foot, stretched by the station's height / 600; `ShieldCoil` k for k under n, not stretched, at the middle of the k-th of n equal shares of the capsule's straight length, the shares stepping over the Dock's sections and 15 m either side of them (`Seed/Assembly.py`'s `CoilHeights`). The capsule's ends and radius are the `ShieldField` part's bounds, its lowest and highest points and its reach from the axis; the stretch, the 600 m it is made for, the shares and the 15 m are rules and stay in code. The game also draws both narrower round a station shorter than 600 m, by its share of 600 m and never under a half (`ShieldAcrossShare`, `GameApp/ShieldGlow.h`) |
 
-**Where a ship stands.** These are named empties in the parts' files (ADR-077), and the game reads them from there: `Lock` and `Berth` are required, `Frame` is there for the Shipyard's ships to come. `Render.py` uses the same places for its pictures. The heights of the modules and the order of the stack stay in the code.
+**The seed's numbers,** which the files were written with and the code held before D318. Each is a Top's or a socket's height, in metres, and a turn in degrees where it has one:
+
+| Part | Top | Sockets |
+|---|---|---|
+| `Keel` | 44 | |
+| `Collar` | 14 | |
+| `BuildFrame` | 20 | |
+| `DepotTier` | 20, turned 60 | `Tank1` at 0; `Tank2` at 0, turned 180 |
+| `ShipyardEnd` | 3 | |
+| `ShipyardBay` | 42 | |
+| `HabitatRing` | 13 | |
+| `DockHub` | 12 | `Arm` at 0 |
+| `CommandCore` | 36 | |
+| `CommandDeck` | 12 | |
+| `CommandCap` | 8 | |
+| `LabCore` | 24 | `Boom1` at 6.5; `Boom2` at 12, turned 180; `Boom3` at 17.5 |
+| `ArrayMast` | 24, turned 90 | |
+| `ArrayTip` | 40 | |
+| `ShieldField` | bounds from -25 to 625 m, 140 m from the axis | |
+
+They give these heights, in metres, and two lamps a level (ADR-047):
+
+| Module | Levels 1 to the highest |
+|---|---|
+| Array | 64, 88, 112, 136 |
+| Lab | 24, 24, 24 |
+| Command | 44, 56, 68, 80, 92 |
+| Dock | 12, 24, 36, 48, 60 |
+| Habitat | 13, 26, 39, 52, 65, 78 |
+| Shipyard | 48, 90, 132 |
+| Depot | 20, 20, 40, 40, 60, 60 |
+
+The home station with Command 1 and three free sites is 130 m tall. With every module at its highest it is 626 m.
+
+**Where a ship stands.** These are named empties in the parts' files (ADR-077), and the game reads them from there: `Lock` and `Berth` are required, `Frame` is there for the Shipyard's ships to come. `Render.py` uses the same places for its pictures.
 
 | Place | Empty | In whose space | Seed point | Its -Z | The ship |
 |---|---|---|---|---|---|
@@ -178,7 +175,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 
 ## 6. The pictures
 
-`Render.py` imports each part's file with Blender's own glTF importer, places the parts by `Seed/Assembly.py`'s tables, and writes eleven PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
+`Render.py` imports each part's file with Blender's own glTF importer, places the parts by `Seed/Assembly.py`'s rules with the files' Tops, sockets, lock and berth (the Depot's tanks and the Dock's arms keep the seed's turns there), and writes eleven PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
 
 | File | What it shows |
 |---|---|
