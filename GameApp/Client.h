@@ -32,6 +32,7 @@
 #include "Workbench.h"
 
 #include <chrono>
+#include <filesystem>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -95,6 +96,10 @@ private:
   /// The measure of the lamps' lights (ADR-078, LightBench.h): begun, a frame of it, written to the run folder at its end,
   /// and what became of it, shown until it is closed.
   void StartLightBench();
+  /// The measure of the parts' textures (ADR-079): the textured parts in _folder read, drawn, measured, and the station's
+  /// own drawn again at its end.
+  void StartTextureBench(const std::filesystem::path& _folder);
+  void RestoreStationMeshes();
   void ShowLightBench(WorkbenchResult& _result);
   void FinishLightBench();
   void ShowLightBenchDone();
@@ -149,6 +154,7 @@ private:
   DevScreen m_devScreen;
   NeuronClient::ModelTable m_stationTable; // the parts' models, read from their files at every launch (ADR-076)
   std::optional<LightBench> m_lightBench;  // the measure of the lamps' lights, while it runs (ADR-078)
+  NeuronClient::ModelTable m_measureTable; // the textured parts, while the measure of textures runs (ADR-079)
   LightBenchReading m_lightBenchReading;   // what the renderer read for its last frame
   std::wstring m_lightBenchDone;           // what became of it, until it is closed
   std::optional<std::chrono::steady_clock::time_point> m_lastFrameStarted;

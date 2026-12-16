@@ -2,8 +2,10 @@
 
 #include "GltfModel.h"
 #include "Json.h"
+#include "Png.h"
 #include "StationParts.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -227,6 +229,57 @@ void WriteFile(const std::filesystem::path& _path, const std::vector<std::byte>&
 {
   std::ofstream out(_path, std::ios::binary);
   out.write(reinterpret_cast<const char*>(_bytes.data()), static_cast<std::streamsize>(_bytes.size()));
+}
+
+/// A square with texture coordinates, as Blender lays an image on it, and one PNG image: positions at 0, normals at 48,
+/// indices at 96, coordinates at 108, tangents after them where asked, and the image last. The document's textures,
+/// images and samplers are _textures; the material is _material.
+struct Textured
+{
+  std::string material = R"({"name":"hull","pbrMetallicRoughness":{"baseColorFactor":[0.25,0.5,0.75,1],"baseColorTexture":{"index":0}}})";
+  std::string textures = R"("textures":[{"source":0,"sampler":0}],"images":[{"bufferView":4,"mimeType":"image/png"}],)"
+                         R"("samplers":[{"wrapS":33071,"wrapT":33648}])";
+  bool uvs = true;
+  std::optional<std::array<float, 4>> tangent; // every corner's, when the file gives them
+  std::string nodes = R"([{"mesh":0}])";
+  std::uint32_t imageWidth = 2;
+  std::uint32_t imageHeight = 2;
+};
+
+[[nodiscard]] std::vector<std::byte> Make(const Textured& _doc)
+{
+  constexpr std::array<std::array<float, 2>, 4> UVS = {{{0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f}}};
+  Bin bin = SquareBin();
+  const std::size_t uvAt = bin.Put(std::span<const std::array<float, 2>>(UVS));
+  std::size_t tangentAt = 0;
+  if (_doc.tangent.has_value())
+  {
+    const std::array<std::array<float, 4>, 4> tangents = {*_doc.tangent, *_doc.tangent, *_doc.tangent, *_doc.tangent};
+    tangentAt = bin.Put(std::span<const std::array<float, 4>>(tangents));
+  }
+  NeuronClient::PngImage image;
+  image.width = _doc.imageWidth;
+  image.height = _doc.imageHeight;
+  image.rgba.assign(static_cast<std::size_t>(image.width) * image.height * 4, 200);
+  const std::vector<std::byte> png = NeuronClient::EncodePng(image);
+  const std::size_t pngAt = bin.Put(std::span<const std::byte>(png));
+  Doc doc;
+  doc.materials = "[" + _doc.material + "]";
+  doc.nodes = _doc.nodes;
+  doc.sceneNodes = "[0]";
+  doc.primitive = std::string(R"("attributes":{"POSITION":0,"NORMAL":1)") + (_doc.uvs ? R"(,"TEXCOORD_0":3)" : "") +
+                  (_doc.tangent.has_value() ? R"(,"TANGENT":4)" : "") + R"(},"indices":2,"material":0)";
+  doc.accessors = R"([{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3"},)"
+                  R"({"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"},)"
+                  R"({"bufferView":2,"componentType":5123,"count":6,"type":"SCALAR"},)"
+                  R"({"bufferView":3,"componentType":5126,"count":4,"type":"VEC2"},)"
+                  R"({"bufferView":5,"componentType":5126,"count":4,"type":"VEC4"}])";
+  doc.views = std::format(R"([{{"buffer":0,"byteOffset":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":48}},)"
+                          R"({{"buffer":0,"byteOffset":96,"byteLength":12}},{{"buffer":0,"byteOffset":{},"byteLength":32}},)"
+                          R"({{"buffer":0,"byteOffset":{},"byteLength":{}}},{{"buffer":0,"byteOffset":{},"byteLength":64}}])",
+                          uvAt, pngAt, png.size(), _doc.tangent.has_value() ? tangentAt : 0);
+  doc.extra = "," + _doc.textures;
+  return Make(doc, bin);
 }
 
 } // namespace
@@ -572,6 +625,105 @@ public:
                 "extensions.KHR_lights_punctual.lights[0].spot", "inner < outer");
     ExpectFault(with(R"({"type":"point"})", R"({"light":1})"), "nodes[1].extensions.KHR_lights_punctual.light", "names none");
     Assert::IsTrue(ReadOne(with(R"({"type":"point"})")).table.lights[0].intensityCandela == 1.0f, L"glTF's default intensity");
+  }
+
+  TEST_METHOD(ATexturedPartReadsItsImagesTheirWrapsAndItsCoordinates)
+  {
+    // ADR-079: one image in all three slots of the hull, its sampler clamped along u and mirrored along v; the emission's
+    // factor times its strength; the normal map's scale; and tangents made at load, the file giving none.
+    Textured textured;
+    textured.material =
+      R"({"name":"hull","pbrMetallicRoughness":{"baseColorFactor":[0.25,0.5,0.75,1],"baseColorTexture":{"index":0}},)"
+      R"("emissiveTexture":{"index":0},"emissiveFactor":[1,0.5,0.25],)"
+      R"("extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":2}},"normalTexture":{"index":0,"scale":0.5}})";
+    const Read read = ReadOne(Make(textured));
+    const std::string why = read.fault.has_value() ? read.fault->message : std::string();
+    Assert::IsFalse(read.fault.has_value(), std::wstring(why.begin(), why.end()).c_str());
+    Assert::AreEqual(std::size_t{1}, read.table.images.size(), L"one image, read once for its three slots");
+    Assert::AreEqual(2u, read.table.images[0].width);
+    Assert::AreEqual(std::uint8_t{200}, read.table.images[0].rgba[5]);
+    const NeuronClient::ModelPart& part = read.table.parts[0];
+    for (const std::optional<NeuronClient::ModelTexture>& texture : part.textures)
+    {
+      Assert::IsTrue(texture.has_value());
+      Assert::AreEqual(0u, texture.value_or(NeuronClient::ModelTexture{}).image);
+      Assert::AreEqual(1u, texture.value_or(NeuronClient::ModelTexture{}).materials, L"the hull, material 0");
+      Assert::IsTrue(texture.value_or(NeuronClient::ModelTexture{}).wrap ==
+                     std::array<NeuronClient::ModelWrap, 2>{NeuronClient::ModelWrap::Clamp, NeuronClient::ModelWrap::Mirror});
+    }
+    Assert::IsTrue(part.emission == Point{2.0f, 1.0f, 0.5f});
+    Assert::AreEqual(0.5f, part.normalScale);
+    Assert::IsTrue(read.table.palette[0] == std::array<float, 4>{0.25f, 0.5f, 0.75f, 1.0f}, L"the palette is the factor");
+    Assert::AreEqual(std::size_t{4}, read.table.vertices.size());
+    Assert::IsTrue(read.table.vertices[2].uv == std::array<float, 2>{1.0f, 0.0f});
+    for (const NeuronClient::ModelVertex& vertex : read.table.vertices)
+    {
+      Assert::IsTrue(vertex.tangent == std::array<float, 4>{1.0f, 0.0f, 0.0f, 1.0f}, L"made as MikkTSpace makes it");
+    }
+
+    // A part with no image is as it was: no slot, its coordinates 0, its tangent's sign 1.
+    const Read plain = ReadOne(Make(Doc{}));
+    Assert::IsTrue(std::ranges::none_of(plain.table.parts[0].textures, [](const auto& _texture) { return _texture.has_value(); }));
+    Assert::IsTrue(plain.table.images.empty());
+    Assert::IsTrue(plain.table.vertices[0].uv == std::array<float, 2>{0.0f, 0.0f});
+    Assert::IsTrue(plain.table.vertices[0].tangent == std::array<float, 4>{0.0f, 0.0f, 0.0f, 1.0f});
+  }
+
+  TEST_METHOD(ATangentTheFileGivesTurnsWithItsPartAndAMirrorTurnsItsSign)
+  {
+    Textured textured;
+    textured.material = R"({"name":"hull","pbrMetallicRoughness":{"baseColorFactor":[0.25,0.5,0.75,1]},"normalTexture":{"index":0}})";
+    textured.tangent = std::array<float, 4>{1.0f, 0.0f, 0.0f, 1.0f};
+    // A quarter turn about +Z carries +X to +Y.
+    textured.nodes = R"([{"mesh":0,"rotation":[0,0,0.7071067811865476,0.7071067811865476]}])";
+    const Read turned = ReadOne(Make(textured));
+    Assert::IsFalse(turned.fault.has_value());
+    Assert::IsTrue(Near({turned.table.vertices[0].tangent[0], turned.table.vertices[0].tangent[1], turned.table.vertices[0].tangent[2]},
+                        {0.0f, 1.0f, 0.0f}));
+    Assert::AreEqual(1.0f, turned.table.vertices[0].tangent[3]);
+    textured.nodes = R"([{"mesh":0,"scale":[-1,1,1]}])";
+    const Read mirrored = ReadOne(Make(textured));
+    Assert::IsTrue(
+      Near({mirrored.table.vertices[0].tangent[0], mirrored.table.vertices[0].tangent[1], mirrored.table.vertices[0].tangent[2]},
+           {-1.0f, 0.0f, 0.0f}));
+    Assert::AreEqual(-1.0f, mirrored.table.vertices[0].tangent[3], L"a mirror turns the bitangent");
+  }
+
+  TEST_METHOD(EachTextureFaultSaysWhere)
+  {
+    const auto with = [](std::string _textures)
+    {
+      Textured textured;
+      textured.textures = std::move(_textures);
+      return Make(textured);
+    };
+    ExpectFault(with(R"("textures":[{"source":0}],"images":[{"bufferView":4,"mimeType":"image/jpeg"}])"), "images[0].mimeType",
+                "PNG alone");
+    ExpectFault(with(R"("textures":[{"source":0}],"images":[{"uri":"panel.png"}])"), "images[0].uri", "inside its .glb");
+    ExpectFault(
+      with(
+        R"("textures":[{"source":0,"extensions":{"KHR_texture_basisu":{"source":0}}}],"images":[{"bufferView":4,"mimeType":"image/png"}])"),
+      "textures[0].extensions", "KTX2");
+    Textured set;
+    set.material = R"({"name":"hull","pbrMetallicRoughness":{"baseColorFactor":[1,1,1,1],"baseColorTexture":{"index":0,"texCoord":1}}})";
+    ExpectFault(Make(set), "materials[0].pbrMetallicRoughness.baseColorTexture.texCoord", "TEXCOORD_0 alone");
+    Textured moved;
+    moved.material = R"({"name":"hull","pbrMetallicRoughness":{"baseColorFactor":[1,1,1,1],"baseColorTexture":{"index":0,)"
+                     R"("extensions":{"KHR_texture_transform":{"scale":[2,2]}}}}})";
+    ExpectFault(Make(moved), "materials[0].pbrMetallicRoughness.baseColorTexture.extensions", "KHR_texture_transform");
+    Textured bare;
+    bare.uvs = false;
+    ExpectFault(Make(bare), "meshes[0].primitives[0].attributes", "no TEXCOORD_0");
+    Textured big;
+    big.imageWidth = 2049;
+    big.imageHeight = 1;
+    ExpectFault(Make(big), "images[0]", "over the 2048");
+    Textured only;
+    only.material = R"({"name":"hull","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}})";
+    ExpectFault(Make(only), "materials[0].pbrMetallicRoughness", "Mix node");
+    Textured glow;
+    glow.material = R"({"name":"glow","emissiveFactor":[0.2,0.5,1],"emissiveTexture":{"index":0}})";
+    ExpectFault(Make(glow), "", "a glow part takes no image");
   }
 
   TEST_METHOD(APaletteMismatchNamesBothFiles)

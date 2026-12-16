@@ -72,6 +72,12 @@
     <ClInclude Include="MeshLights.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="Png.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="TextureMips.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="ModelTable.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -156,6 +162,12 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="MeshLights.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="Png.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="TextureMips.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="ModelTable.cpp">

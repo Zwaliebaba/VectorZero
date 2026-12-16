@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Png.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,14 +17,46 @@ namespace NeuronClient
 // as the mesh pipeline draws them, the colours of the six surfaces, the named points ships stand by, and the lamps' lights.
 // GltfModel.h reads them from the parts' files. The conventions are glTF's: right-handed, a front face counter-clockwise. This file has no Windows in it: it builds wherever the portable code does.
 
-/// The bytes of one vertex, in the vertex buffer as in the baked layout ADR-072 had.
-inline constexpr std::size_t MODEL_VERTEX_BYTES = 28;
+/// The bytes of one vertex in the vertex buffer: ADR-072's 28 and a texture's coordinates and tangent (ADR-079).
+inline constexpr std::size_t MODEL_VERTEX_BYTES = 52;
+/// The bytes of one vertex in the baked layout ADR-072 had, which the proof of C-29's seed still lays out (ADR-077).
+inline constexpr std::size_t MODEL_BAKED_VERTEX_BYTES = 28;
 /// How many materials a vertex may name: hull, panel, glass, lamp, truss, accent and glow, 0 to 6.
 inline constexpr std::uint32_t MODEL_MATERIAL_COUNT = 7;
 /// The glow: light added over the solids and never a solid itself (C-21). A part is all glow or has none.
 inline constexpr std::uint32_t MODEL_MATERIAL_GLOW = 6;
 /// The materials with a colour of their own, the six before the glow: their colours are the table's palette.
 inline constexpr std::size_t MODEL_SURFACE_COUNT = 6;
+
+/// A part's three images (ADR-079): a base colour that multiplies its material's colour, an emission that goes with its
+/// lamps, and a normal map. Each is optional.
+enum class ModelSlot : std::uint32_t
+{
+  BaseColor = 0,
+  Emission = 1,
+  Normal = 2
+};
+inline constexpr std::size_t MODEL_SLOT_COUNT = 3;
+/// The most pixels an image may have a side, for now: the budget is set from what the textures cost (D320).
+inline constexpr std::uint32_t MODEL_IMAGE_MOST_PIXELS = 2048;
+
+/// How a texture's coordinates outside 0 to 1 are taken, as glTF's sampler says (the filter is always trilinear and
+/// anisotropic, whatever it says).
+enum class ModelWrap : std::uint32_t
+{
+  Repeat = 0,
+  Clamp = 1,
+  Mirror = 2
+};
+
+/// One image of a part, in one of its slots: which of the table's images, how it wraps along u and v, and which of the
+/// part's materials take it, a bit a material (bit m for material m).
+struct ModelTexture
+{
+  std::uint32_t image = 0;
+  std::array<ModelWrap, 2> wrap = {ModelWrap::Repeat, ModelWrap::Repeat};
+  std::uint32_t materials = 0;
+};
 
 /// One part of the table: a run of the index table, and the box that holds it, in the part's own space.
 struct ModelPart
@@ -36,6 +70,9 @@ struct ModelPart
   bool glow = false;            // every face is of the glow material: drawn as added light, by the pipeline's second pass
   std::uint32_t firstLight = 0; // its lights, a run of the table's lights (ADR-078)
   std::uint32_t lightCount = 0;
+  std::array<std::optional<ModelTexture>, MODEL_SLOT_COUNT> textures = {}; // by ModelSlot (ADR-079)
+  std::array<float, 3> emission = {1.0f, 1.0f, 1.0f}; // the emission's factor times its strength, linear, for its materials
+  float normalScale = 1.0f;                           // glTF's normalTexture scale
 };
 
 /// One vertex, as the table holds it and as the mesh pipeline's input layout reads it (Shader/MeshVS.hlsl).
@@ -44,8 +81,10 @@ struct ModelVertex
   std::array<float, 3> position = {};
   std::array<float, 3> normal = {};
   std::uint32_t material = 0;
+  std::array<float, 2> uv = {};                            // TEXCOORD_0: 0 for a part with no image
+  std::array<float, 4> tangent = {0.0f, 0.0f, 0.0f, 1.0f}; // glTF's TANGENT: its direction, and its fourth the bitangent's sign
 };
-static_assert(sizeof(ModelVertex) == MODEL_VERTEX_BYTES, "ModelVertex is the vertex buffer's 28-byte record");
+static_assert(sizeof(ModelVertex) == MODEL_VERTEX_BYTES, "ModelVertex is the vertex buffer's 52-byte record");
 
 /// A named point of a part, in the part's own space: where something stands by it, and the way it faces (ADR-077).
 struct ModelAttach
@@ -97,6 +136,8 @@ struct ModelTable
   std::vector<ModelAttach> attaches;
   /// Every part's lights, part by part in the order of parts: a part's are lights[firstLight, firstLight + lightCount).
   std::vector<ModelLight> lights;
+  /// Every part's images, read from their PNG, 8-bit RGBA, each once; a part's slots name them (ADR-079).
+  std::vector<PngImage> images;
 
   /// Where the part with _partId is in parts, or nothing when the table has none.
   [[nodiscard]] std::optional<std::size_t> Find(std::uint32_t _partId) const noexcept;

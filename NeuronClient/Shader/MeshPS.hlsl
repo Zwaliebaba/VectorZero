@@ -1,7 +1,9 @@
 // The mesh pipeline's light (ADR-072, ADR-078): one directional light, the star; the fill of the ground below, which fills
 // a cone of the sky round straight down; a little that reaches every face; the lamps' own glow by the part's factor; and
 // the lamps' lights, points and spots placed on the parts, each falling off as the square of its distance and hidden by
-// its shadow map. A material is a flat colour, one of six. Every colour and light the scene gives is light, not a display
+// its shadow map. A material is a flat colour, one of six, which a part's base colour image multiplies; a part's emission
+// image adds light to its own faces by its lamps' share, and its normal map turns the normal the light meets (ADR-079).
+// Every colour and light the scene gives is light, not a display
 // value: the game decodes what it authored as the screen shows it, and the pass draws through the back buffer's sRGB
 // view, which encodes it (C-25, ADR-072). A lamp's light is in the star's units: the star's illuminance at the station is
 // the scene's star colour, and a lamp of I candela gives I / d^2 lux on that scale (ADR-078).
@@ -24,6 +26,14 @@ cbuffer Instance : register(b1)
   uint g_part;           // not read
   uint g_lightFirst;     // its lights: the first of them in g_lightIndices
   uint g_lightCount;     // the low 16 bits: how many, at most MESH_LIGHTS_PER_PART
+};
+
+// The part's images (ADR-079): which materials each serves, a bit a material, base colour, emission and normal map in
+// turn; the emission's factor times its strength; and the normal map's scale. A part without images serves none.
+cbuffer Part : register(b2)
+{
+  float4 g_emission;         // the fourth, the normal map's scale
+  uint4 g_textureMaterials;  // base colour, emission, normal map; the fourth not read
 };
 
 // One light of the pass, in the world (NeuronClient/MeshLights.h, MeshLight).
@@ -53,6 +63,14 @@ StructuredBuffer<ShadowView> g_shadowViews : register(t3);
 // Each light's distance to what it lights first, over its reach, by view (MeshShadowPS.hlsl).
 Texture2DArray<float> g_shadows : register(t4);
 SamplerComparisonState g_shadowSampler : register(s0);
+// Base colour and emission are sRGB, read as light; the normal map is linear, glTF's tangent space with +Y green.
+Texture2D<float4> g_baseColorImage : register(t5);
+Texture2D<float4> g_emissionImage : register(t6);
+Texture2D<float4> g_normalImage : register(t7);
+// Each with its sampler's wraps; trilinear and anisotropic whatever the file says.
+SamplerState g_baseColorSampler : register(s1);
+SamplerState g_emissionSampler : register(s2);
+SamplerState g_normalSampler : register(s3);
 
 struct MeshVertex
 {
@@ -60,6 +78,8 @@ struct MeshVertex
   float3 world : WORLD;
   float3 normal : NORMAL;
   nointerpolation uint material : MATERIAL;
+  float2 uv : TEXCOORD;
+  float4 tangent : TANGENT;
 };
 
 static const uint MATERIAL_GLASS = 2;
@@ -137,9 +157,10 @@ float Shadow(MeshLight _light, float3 _world, float3 _normal)
   return lit / 9.0;
 }
 
-// The lamps' lights on a face at _world with _normal: each by the inverse square, faded to nothing at its reach, by its
-// cone, by the angle it meets the face at, and by its map.
-float3 LampLight(float3 _world, float3 _normal)
+// The lamps' lights on a face at _world with _normal, which a normal map may have turned from the face's own, _face:
+// each by the inverse square, faded to nothing at its reach, by its cone, by the angle it meets _normal at, and by its
+// map, which is looked up from the face's own. A light behind the face gives nothing, whatever the normal map says.
+float3 LampLight(float3 _world, float3 _normal, float3 _face)
 {
   float3 sum = float3(0.0, 0.0, 0.0);
   const uint count = min(g_lightCount & 0xFFFF, MESH_LIGHTS_PER_PART);
@@ -159,7 +180,7 @@ float3 LampLight(float3 _world, float3 _normal)
     }
     const float3 unit = toward / max(meters, 1.0e-4);
     const float facing = saturate(dot(_normal, unit));
-    if (facing <= 0.0)
+    if (facing <= 0.0 || dot(_face, unit) <= 0.0)
     {
       continue;
     }
@@ -173,16 +194,37 @@ float3 LampLight(float3 _world, float3 _normal)
     {
       continue;
     }
-    sum += light.color * (strength * Shadow(light, _world, _normal));
+    sum += light.color * (strength * Shadow(light, _world, _face));
   }
   return sum;
 }
 
+// _face turned by the normal map's texel _texel, in glTF's tangent space, along _tangent: its scale stretches the tilt.
+float3 MappedNormal(float3 _face, float4 _tangent, float3 _texel)
+{
+  float3 tilt = _texel * 2.0 - 1.0;
+  tilt.xy *= g_emission.w;
+  const float3 along = normalize(_tangent.xyz - _face * dot(_face, _tangent.xyz));
+  const float3 up = cross(_face, along) * (_tangent.w < 0.0 ? -1.0 : 1.0);
+  return normalize(along * tilt.x + up * tilt.y + _face * tilt.z);
+}
+
 float4 main(MeshVertex _vertex) : SV_Target
 {
-  const float3 normal = normalize(_vertex.normal);
+  const float3 face = normalize(_vertex.normal);
   const uint material = min(_vertex.material, MATERIAL_LAST);
-  const float3 base = g_materials[material].rgb;
+  const uint bit = 1u << material;
+  // Each image is read only where it serves the material: a part without images draws as it did before them.
+  float3 base = g_materials[material].rgb;
+  if ((g_textureMaterials.x & bit) != 0)
+  {
+    base *= g_baseColorImage.Sample(g_baseColorSampler, _vertex.uv).rgb;
+  }
+  float3 normal = face;
+  if ((g_textureMaterials.z & bit) != 0 && _vertex.tangent.w != 0.0)
+  {
+    normal = MappedNormal(face, _vertex.tangent, g_normalImage.Sample(g_normalSampler, _vertex.uv).rgb);
+  }
   const float3 lamp = g_materials[MATERIAL_LAMP].rgb;
 
   // The ground's fill on a face whose normal makes cosine c with straight down, as a share of a face looking down's:
@@ -191,8 +233,10 @@ float4 main(MeshVertex _vertex) : SV_Target
   const float fillLinear = g_fillToward.w;
   const float fillSquare = g_fillColor.w;
   const float fill = saturate(1.0 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down);
-  const float3 light = g_ambient.rgb + g_starColor.rgb * saturate(dot(normal, g_starToward.xyz)) + g_fillColor.rgb * fill;
-  float3 color = base * (light + LampLight(_vertex.world, normal));
+  // The star lights no face that looks away from it, whatever the normal map says; its shadows stay the geometry's.
+  const float starFacing = dot(face, g_starToward.xyz) > 0.0 ? saturate(dot(normal, g_starToward.xyz)) : 0.0;
+  const float3 light = g_ambient.rgb + g_starColor.rgb * starFacing + g_fillColor.rgb * fill;
+  float3 color = base * (light + LampLight(_vertex.world, normal, face));
   if (material == MATERIAL_LAMP)
   {
     color = lerp(color, lamp, g_lamp);
@@ -200,6 +244,11 @@ float4 main(MeshVertex _vertex) : SV_Target
   else if (material == MATERIAL_GLASS)
   {
     color = lerp(color, lamp * GLASS_GLOW_SHARE, g_lamp);
+  }
+  // Emission adds light to its own face by the lamps' share, and lights nothing else.
+  if ((g_textureMaterials.y & bit) != 0)
+  {
+    color += g_emissionImage.Sample(g_emissionSampler, _vertex.uv).rgb * g_emission.rgb * g_lamp;
   }
   return float4(saturate(color), 1.0);
 }

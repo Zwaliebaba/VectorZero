@@ -97,6 +97,24 @@ public:
   {
     return m_meshes.ShadowBytes();
   }
+  /// The parts' textures (ADR-079): their count, their GPU memory, the CPU's time to make them ready, and the GPU's to copy
+  /// them at the first pass.
+  [[nodiscard]] std::size_t TextureCount() const noexcept
+  {
+    return m_meshes.TextureCount();
+  }
+  [[nodiscard]] std::uint64_t TextureBytes() const noexcept
+  {
+    return m_meshes.TextureBytes();
+  }
+  [[nodiscard]] double TexturePrepareMilliseconds() const noexcept
+  {
+    return m_meshes.TexturePrepareMilliseconds();
+  }
+  [[nodiscard]] std::optional<double> UploadGpuMilliseconds() const noexcept
+  {
+    return m_meshes.UploadGpuMilliseconds();
+  }
   /// Every shadow map is made again at the next mesh pass, as a change of station would (ADR-078).
   void InvalidateShadows() noexcept
   {

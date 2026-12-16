@@ -11,11 +11,12 @@ namespace GameApp
 /// What the command line asks of the client (MvpPlan 3.7, 3.8).
 struct LaunchOptions
 {
-  std::filesystem::path runFolder; // where Run.sav and the logs live
-  bool dev = false;                // the developer controls are offered
-  bool software = false;           // WARP, only with --dev, for Windows rendering diagnostics
-  bool frameLog = false;           // a line a frame to the debugger, for the application smoke test and a device's measure
-  bool measureLights = false;      // the measure of the lamps' lights, at launch, written into the run folder (ADR-078)
+  std::filesystem::path runFolder;       // where Run.sav and the logs live
+  bool dev = false;                      // the developer controls are offered
+  bool software = false;                 // WARP, only with --dev, for Windows rendering diagnostics
+  bool frameLog = false;                 // a line a frame to the debugger, for the application smoke test and a device's measure
+  bool measureLights = false;            // the measure of the lamps' lights, at launch, written into the run folder (ADR-078)
+  std::filesystem::path measureTextures; // the folder of textured parts to measure, at launch; empty for none (ADR-079)
 };
 
 /// LaunchOptions, or why there are none.
@@ -38,6 +39,9 @@ struct LaunchParse
 ///                   nothing a frame;
 ///   --measure-lights  runs the measure of the lamps' lights once the station is read (ADR-078, LightBench.h) and writes
 ///                   what it found into the run folder as LightMeasure-<date>-<time>.json; it needs no --dev;
+///   --measure-textures <folder>  runs the same measure on the parts in <folder>, which
+///                   Tools/StationModels/MakeTextureMeasure.py writes with three images on each, and writes what it
+///                   found as TextureMeasure-<date>-<time>.json (ADR-079); not with --measure-lights;
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is
 ///                   what a launch runs (D138). It was the first week's option before, and
 ///                   shortcuts that still pass it keep working.

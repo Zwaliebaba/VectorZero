@@ -17,6 +17,7 @@
 #include "HostedRun.h"
 #include "ModelTable.h"
 #include "GltfModel.h"
+#include "TextureMips.h"
 #include "Message.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
@@ -76,9 +77,24 @@ bool IsDockScene(std::string_view _scenario)
          _scenario == "base-dock-guard" || _scenario == "base-dock-freighter" || _scenario == "base-depart";
 }
 
-/// The station's parts (ADR-077), read once from the repository's GameData/Models, which Build.py names, by the game's
-/// own loader: the game reads the copy beside its executable. Nothing in the native driver, whose renderer makes no mesh
-/// pipeline, so that its base views draw no base (D308).
+/// The folder the station's parts are read from: SCREEN_PREVIEW_MODELS where it is set, as for the textured parts of
+/// ADR-079's proof, else the repository's GameData/Models, which Build.py names.
+std::string ModelFolder()
+{
+  if (const char* folder = std::getenv("SCREEN_PREVIEW_MODELS"); folder != nullptr && *folder != '\0')
+  {
+    return folder;
+  }
+#if defined(VECTOR_ZERO_MODEL_FOLDER)
+  return VECTOR_ZERO_MODEL_FOLDER;
+#else
+  return {};
+#endif
+}
+
+/// The station's parts (ADR-077), read once from ModelFolder() by the game's own loader: the game reads the copy beside
+/// its executable. Nothing in the native driver, whose renderer makes no mesh pipeline, so that its base views draw no
+/// base (D308).
 const NeuronClient::ModelTable* StationTable()
 {
 #if defined(VECTOR_ZERO_MODEL_FOLDER) && !defined(VECTOR_ZERO_NATIVE_PREVIEW)
@@ -96,7 +112,7 @@ const NeuronClient::ModelTable* StationTable()
     }
     NeuronClient::ModelTable read;
     std::size_t dropped = 0;
-    if (const std::optional<std::string> fault = NeuronClient::LoadGltfFolder(VECTOR_ZERO_MODEL_FOLDER, files, read, dropped))
+    if (const std::optional<std::string> fault = NeuronClient::LoadGltfFolder(ModelFolder(), files, read, dropped))
     {
       std::fprintf(stderr, "::error::Driver: the station's models could not be read: %s\n", fault->c_str());
       return std::nullopt;
@@ -895,15 +911,104 @@ void Usage()
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
     "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival> "
     "<phone|tablet|desktop> [action...]\n"
+    "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
     "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
     "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
     "dump:path.json\n");
+}
+
+/// Writes the table StationTable() read to _path, for Render.py to draw from (ADR-079): the game's own vertices, with
+/// their UVs and tangents, its parts with their images' slots, and every image's mipmaps as MeshPipeline makes them, an
+/// image once for each way its mipmaps are made. Little-endian, "VZPT" version 1:
+///   magic, version, parts, vertices, indices, textures: six u32;
+///   each part: id, first index, index count, base vertex, emission (3 f32), normal scale (f32), and for each of the three
+///   slots its texture (i32, -1 for none), its wraps along u and v and its materials (u32);
+///   the vertices as ModelVertex, 52 bytes each; the indices, u32;
+///   each texture: its kind (0 a colour, 1 a normal map) and its levels (u32), then each level's width and height (u32)
+///   and its RGBA bytes.
+int WriteTable(const char* _path)
+{
+  const NeuronClient::ModelTable* table = StationTable();
+  if (table == nullptr)
+  {
+    return 1;
+  }
+  std::ofstream out(_path, std::ios::binary | std::ios::trunc);
+  const auto put = [&out](const auto& _value) { out.write(reinterpret_cast<const char*>(&_value), sizeof(_value)); };
+  std::vector<std::pair<std::uint32_t, NeuronClient::MipKind>> textures;
+  std::vector<std::array<std::int32_t, NeuronClient::MODEL_SLOT_COUNT>> slots;
+  for (const NeuronClient::ModelPart& part : table->parts)
+  {
+    std::array<std::int32_t, NeuronClient::MODEL_SLOT_COUNT> named = {-1, -1, -1};
+    for (std::size_t slot = 0; slot < NeuronClient::MODEL_SLOT_COUNT; ++slot)
+    {
+      if (const std::optional<NeuronClient::ModelTexture>& texture = part.textures[slot]; texture.has_value())
+      {
+        const NeuronClient::MipKind kind =
+          slot == static_cast<std::size_t>(NeuronClient::ModelSlot::Normal) ? NeuronClient::MipKind::Normal : NeuronClient::MipKind::Color;
+        const std::pair<std::uint32_t, NeuronClient::MipKind> key = {texture->image, kind};
+        const auto found = std::ranges::find(textures, key);
+        named[slot] = static_cast<std::int32_t>(found - textures.begin());
+        if (found == textures.end())
+        {
+          textures.push_back(key);
+        }
+      }
+    }
+    slots.push_back(named);
+  }
+  for (const std::uint32_t value :
+       {0x54505A56u, 1u, static_cast<std::uint32_t>(table->parts.size()), static_cast<std::uint32_t>(table->vertices.size()),
+        static_cast<std::uint32_t>(table->indices.size()), static_cast<std::uint32_t>(textures.size())})
+  {
+    put(value);
+  }
+  for (std::size_t at = 0; at < table->parts.size(); ++at)
+  {
+    const NeuronClient::ModelPart& part = table->parts[at];
+    put(part.partId);
+    put(part.firstIndex);
+    put(part.indexCount);
+    put(part.baseVertex);
+    put(part.emission);
+    put(part.normalScale);
+    for (std::size_t slot = 0; slot < NeuronClient::MODEL_SLOT_COUNT; ++slot)
+    {
+      const std::optional<NeuronClient::ModelTexture>& texture = part.textures[slot];
+      put(slots[at][slot]);
+      put(texture.has_value() ? static_cast<std::uint32_t>(texture->wrap[0]) : 0u);
+      put(texture.has_value() ? static_cast<std::uint32_t>(texture->wrap[1]) : 0u);
+      put(texture.has_value() ? texture->materials : 0u);
+    }
+  }
+  static_assert(sizeof(NeuronClient::ModelVertex) == 52, "the table's vertex is 52 bytes");
+  out.write(reinterpret_cast<const char*>(table->vertices.data()), static_cast<std::streamsize>(table->vertices.size() * 52));
+  out.write(reinterpret_cast<const char*>(table->indices.data()), static_cast<std::streamsize>(table->indices.size() * 4));
+  for (const auto& [image, kind] : textures)
+  {
+    const NeuronClient::PngImage& top = table->images[image];
+    const std::vector<NeuronClient::PngImage> mips = NeuronClient::MakeMips(top, kind);
+    put(static_cast<std::uint32_t>(kind == NeuronClient::MipKind::Normal ? 1 : 0));
+    put(static_cast<std::uint32_t>(mips.size() + 1));
+    for (std::size_t level = 0; level <= mips.size(); ++level)
+    {
+      const NeuronClient::PngImage& at = level == 0 ? top : mips[level - 1];
+      put(at.width);
+      put(at.height);
+      out.write(reinterpret_cast<const char*>(at.rgba.data()), static_cast<std::streamsize>(at.rgba.size()));
+    }
+  }
+  return out.good() ? 0 : 1;
 }
 
 } // namespace
 
 int Run(int _argc, char** _argv)
 {
+  if (_argc == 3 && std::string_view(_argv[1]) == "--table")
+  {
+    return WriteTable(_argv[2]);
+  }
   if (_argc < 3)
   {
     Usage();

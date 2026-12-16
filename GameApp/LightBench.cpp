@@ -8,6 +8,7 @@
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <utility>
 
 namespace GameApp
 {
@@ -126,8 +127,9 @@ std::vector<NeuronClient::MeshInstance> LightBenchInstances(const NeuronClient::
   return instances;
 }
 
-LightBench::LightBench(const NeuronClient::ModelTable& _table)
+LightBench::LightBench(const NeuronClient::ModelTable& _table, std::optional<LightBenchTextures> _textures)
   : m_table(&_table),
+    m_textures(std::move(_textures)),
     m_instances(LightBenchInstances(_table))
 {
   m_lit = LightStation(_table, m_instances);
@@ -223,7 +225,8 @@ void LightBench::Draw(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area) co
   _ui.Draw().FillRect(_area, NeuronClient::Color{0.0f, 0.0f, 0.0f, 1.0f});
   _ui.Draw().DrawMeshes(scene, m_instances, m_lit.lights, m_lit.assignment.indices);
   const std::wstring progress =
-    std::format(L"Measuring the lamps' lights: frame {} of {}, {} lights", m_frame, TotalFrames(), m_lit.lights.size());
+    std::format(L"Measuring the {}: frame {} of {}, {} lights", m_textures.has_value() ? L"parts' textures" : L"lamps' lights", m_frame,
+                TotalFrames(), m_lit.lights.size());
   static_cast<void>(_ui.Label(_area.Inflated(-_ui.SpacingPixels()), progress, _ui.Body(), _ui.Colors().text));
 }
 
@@ -238,21 +241,34 @@ std::string LightBench::Json(const LightBenchDevice& _device) const
   {
     changes += std::format("{}{:.4f}", changes.empty() ? "" : ",", change);
   }
+  const auto number = [](std::optional<double> _value)
+  { return _value.has_value() ? std::format("{:.4f}", *_value) : std::string("null"); };
+  // The parts' textures, which without --measure-textures are the neutral three alone.
+  const std::string textures =
+    std::format(R"({{"count": {}, "gpuBytes": {}, "mipsAndUploadMemoryMilliseconds": {:.4f}, "uploadGpuMilliseconds": {}, "images": {}, )"
+                R"("folderReadMilliseconds": {}, "folder": "{}"}})",
+                m_latest.textures, m_latest.textureBytes, m_latest.texturePrepareMilliseconds, number(m_latest.uploadMilliseconds),
+                m_textures.has_value() ? m_textures->images : 0,
+                number(m_textures.has_value() ? std::optional<double>(m_textures->readMilliseconds) : std::nullopt),
+                Escaped(m_textures.has_value() ? m_textures->folder : std::string()));
   return std::format(
     "{{\n"
-    "  \"measure\": \"the lamps' lights and their shadows (ADR-078, D319)\",\n"
+    "  \"measure\": \"{}\",\n"
     "  \"device\": {{\"adapter\": \"{}\", \"widthPixels\": {}, \"heightPixels\": {}, \"multisampled\": {}}},\n"
     "  \"scene\": {{\"parts\": {}, \"lights\": {}, \"lightsPerPartLimit\": {}, \"mostLightsMeetingAPart\": {}, \"partsMetByMore\": {},\n"
     "            \"shadowSlices\": {}, \"shadowMapBytes\": {}, \"shadowFaults\": {}}},\n"
     "  \"atRest\": {{\"frames\": {}, \"wallMilliseconds\": {}, \"gpuFrameMilliseconds\": {}, \"shadowPassMilliseconds\": {},\n"
     "             \"litPassMilliseconds\": {}}},\n"
     "  \"firstShadowMakeMilliseconds\": {:.4f},\n"
-    "  \"stationChange\": {{\"count\": {}, \"shadowViewsMade\": {}, \"shadowPassMilliseconds\": [{}], \"spread\": {}}}\n"
+    "  \"stationChange\": {{\"count\": {}, \"shadowViewsMade\": {}, \"shadowPassMilliseconds\": [{}], \"spread\": {}}},\n"
+    "  \"textures\": {}\n"
     "}}\n",
+    m_textures.has_value() ? "the parts' textures, three images on each part (ADR-079, D320)"
+                           : "the lamps' lights and their shadows (ADR-078, D319)",
     Escaped(_device.adapter), _device.widthPixels, _device.heightPixels, _device.multisampled ? "true" : "false", m_instances.size(),
     m_lit.lights.size(), NeuronClient::MESH_LIGHTS_PER_PART, m_lit.assignment.mostMet, m_lit.assignment.capped, m_latest.shadowSlices,
     m_latest.shadowBytes, m_latest.shadowFaults, m_wall.size(), Spread(m_wall), Spread(m_gpu), Spread(m_shadow), Spread(m_litPass),
-    m_firstMake, m_changes.size(), m_changeViews, changes, Spread(m_changes));
+    m_firstMake, m_changes.size(), m_changeViews, changes, Spread(m_changes), textures);
 }
 
 } // namespace GameApp

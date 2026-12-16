@@ -27,7 +27,9 @@ using Color = std::array<float, 3>;
 
 /// A corner as it is deduplicated: its position, its normal and its material. std::tuple orders floats by <, so 0 and -0
 /// are one key, as they are in the Python mirror's dictionary.
-using CornerKey = std::tuple<float, float, float, float, float, float, std::uint32_t>;
+using CornerKey = std::tuple<float, float, float, float, float, float, float, float, float, float, float, float, std::uint32_t>;
+using Uv = std::array<float, 2>;
+using Tangent = std::array<float, 4>;
 
 constexpr Matrix IDENTITY = {1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0};
 constexpr std::uint32_t GLB_MAGIC = 0x46546C67;
@@ -245,6 +247,9 @@ struct Document
   const JsonValue* materials = nullptr;
   const JsonValue* nodes = nullptr;
   const JsonValue* scenes = nullptr;
+  const JsonValue* textures = nullptr;
+  const JsonValue* images = nullptr;
+  const JsonValue* samplers = nullptr;
 };
 
 [[nodiscard]] std::size_t CountOf(const JsonValue* _array) noexcept
@@ -357,7 +362,10 @@ struct Document
                                     {"meshes", &_document.meshes},
                                     {"materials", &_document.materials},
                                     {"nodes", &_document.nodes},
-                                    {"scenes", &_document.scenes}})
+                                    {"scenes", &_document.scenes},
+                                    {"textures", &_document.textures},
+                                    {"images", &_document.images},
+                                    {"samplers", &_document.samplers}})
   {
     if (auto fault = ArrayOf(json, key, *target))
     {
@@ -413,7 +421,8 @@ struct Span
     return Fault(where, std::format("componentType {} and type {} are not read here", Quoted(componentType), Quoted(type)));
   }
   const double component = componentType->number;
-  _outSize = component == COMPONENT_FLOAT ? 12 : component == COMPONENT_U32 ? 4 : component == COMPONENT_U16 ? 2 : 1;
+  const std::size_t components = _type == "VEC2" ? 2 : _type == "VEC3" ? 3 : _type == "VEC4" ? 4 : 1;
+  _outSize = components * (component == COMPONENT_FLOAT || component == COMPONENT_U32 ? 4 : component == COMPONENT_U16 ? 2 : 1);
   const JsonValue* count = accessor.Find("count");
   const std::optional<std::size_t> elements = count != nullptr ? count->Size() : std::nullopt;
   if (!elements.has_value() || *elements < 1)
@@ -472,6 +481,30 @@ struct Span
   for (std::size_t element = 0; element < span.count; ++element)
   {
     std::memcpy(_outPoints[element].data(), _document.binary.data() + span.base + span.stride * element, sizeof(Point));
+  }
+  return std::nullopt;
+}
+
+/// The accessor _at as float32 elements of N components: a texture's coordinates (VEC2) or a tangent (VEC4).
+template <std::size_t N>
+[[nodiscard]] std::optional<GltfFault> ReadFloats(const Document& _document, std::size_t _at, std::string_view _type,
+                                                  std::vector<std::array<float, N>>& _outValues)
+{
+  constexpr std::array<double, 1> FLOATS = {COMPONENT_FLOAT};
+  std::size_t size = 0;
+  Span span;
+  if (auto fault = Locate(_document, _at, FLOATS, _type, size, span))
+  {
+    return fault;
+  }
+  _outValues.resize(span.count);
+  for (std::size_t element = 0; element < span.count; ++element)
+  {
+    std::memcpy(_outValues[element].data(), _document.binary.data() + span.base + span.stride * element, sizeof(std::array<float, N>));
+    if (!std::ranges::all_of(_outValues[element], [](float _value) { return std::isfinite(_value); }))
+    {
+      return Fault(Path("accessors", _at), "a value that is not finite");
+    }
   }
   return std::nullopt;
 }
@@ -559,7 +592,9 @@ struct Span
   const JsonValue* factor = pbr != nullptr ? pbr->Find("baseColorFactor") : nullptr;
   if (factor == nullptr && pbr != nullptr && pbr->Find("baseColorTexture") != nullptr)
   {
-    return Fault(where + ".pbrMetallicRoughness", "its colour is only a texture, which the game cannot draw: set Base Color");
+    return Fault(where + ".pbrMetallicRoughness",
+                 "its colour is only a texture, with no baseColorFactor: multiply the image by the colour with a Mix node, "
+                 "set to Multiply, so that the factor is written (README section 8)");
   }
   if (factor != nullptr && !Numbers(factor, 4))
   {
@@ -571,6 +606,87 @@ struct Span
     color[channel] = static_cast<float>(factor->items[channel].number);
   }
   _outColor = color;
+  return std::nullopt;
+}
+
+/// Which images a material takes (ADR-079): a glTF texture's index in each slot it uses, the normal map's scale, and its
+/// emission's factor times its strength.
+struct MaterialUse
+{
+  std::array<std::optional<std::size_t>, MODEL_SLOT_COUNT> textures = {};
+  float normalScale = 1.0f;
+  Color emission = {0.0f, 0.0f, 0.0f};
+};
+
+/// A textureInfo at _where: its texture's index. A texture on a coordinate set other than 0, or moved by
+/// KHR_texture_transform, is refused.
+[[nodiscard]] std::optional<GltfFault> TextureInfo(const Document& _document, const JsonValue& _info, const std::string& _where,
+                                                   std::size_t& _outTexture)
+{
+  if (_info.kind != JsonKind::Object)
+  {
+    return Fault(_where, "not a textureInfo");
+  }
+  if (const JsonValue* set = _info.Find("texCoord"); set != nullptr && !(IsNumber(set) && set->number == 0.0))
+  {
+    return Fault(_where + ".texCoord", std::format("texture coordinates {}: the game reads TEXCOORD_0 alone", Quoted(set)));
+  }
+  if (const JsonValue* extensions = _info.Find("extensions"); extensions != nullptr && extensions->Find("KHR_texture_transform") != nullptr)
+  {
+    return Fault(_where + ".extensions", "KHR_texture_transform: the game moves no texture; bake the move into the coordinates");
+  }
+  return Index(_info.Find("index"), CountOf(_document.textures), _where + ".index", _outTexture);
+}
+
+[[nodiscard]] std::optional<GltfFault> MaterialTextures(const Document& _document, std::size_t _at, MaterialUse& _outUse)
+{
+  _outUse = MaterialUse{};
+  const std::string where = Path("materials", _at);
+  const JsonValue& material = _document.materials->items[_at];
+  const JsonValue* pbr = material.Find("pbrMetallicRoughness");
+  const JsonValue* base = pbr != nullptr ? pbr->Find("baseColorTexture") : nullptr;
+  const JsonValue* emissive = material.Find("emissiveTexture");
+  const JsonValue* normal = material.Find("normalTexture");
+  const std::array<std::pair<const JsonValue*, std::string>, MODEL_SLOT_COUNT> infos = {
+    {{base, where + ".pbrMetallicRoughness.baseColorTexture"}, {emissive, where + ".emissiveTexture"}, {normal, where + ".normalTexture"}}};
+  for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+  {
+    if (infos[slot].first == nullptr)
+    {
+      continue;
+    }
+    std::size_t texture = 0;
+    if (auto fault = TextureInfo(_document, *infos[slot].first, infos[slot].second, texture))
+    {
+      return fault;
+    }
+    _outUse.textures[slot] = texture;
+  }
+  if (normal != nullptr)
+  {
+    if (const JsonValue* scale = normal->Find("scale"); scale != nullptr)
+    {
+      if (!IsNumber(scale) || !std::isfinite(scale->number))
+      {
+        return Fault(where + ".normalTexture.scale", "not a number");
+      }
+      _outUse.normalScale = static_cast<float>(scale->number);
+    }
+  }
+  // The emission a texture is multiplied by: its factor, black when none is given as glTF says, times its strength.
+  const JsonValue* factor = material.Find("emissiveFactor");
+  if (factor != nullptr && !Numbers(factor, 3))
+  {
+    return Fault(where + ".emissiveFactor", "not three numbers");
+  }
+  const JsonValue* extensions = material.Find("extensions");
+  const JsonValue* extension = extensions != nullptr ? extensions->Find("KHR_materials_emissive_strength") : nullptr;
+  const JsonValue* strength = extension != nullptr ? extension->Find("emissiveStrength") : nullptr;
+  const double times = IsNumber(strength) ? strength->number : 1.0;
+  for (std::size_t channel = 0; factor != nullptr && channel < 3; ++channel)
+  {
+    _outUse.emission[channel] = static_cast<float>(factor->items[channel].number * times);
+  }
   return std::nullopt;
 }
 
@@ -597,6 +713,14 @@ struct ReadPart
   std::vector<ModelAttach> attaches;
   std::vector<ModelLight> lights;
   std::map<CornerKey, std::uint32_t> seen;
+  // Its images (ADR-079): in each slot the glTF texture its materials take, and which materials, a bit each; the part's
+  // emission factor and normal scale; and the images read, by their glTF index, in the order first read.
+  std::array<std::optional<std::size_t>, MODEL_SLOT_COUNT> slotTextures = {};
+  std::array<std::uint32_t, MODEL_SLOT_COUNT> slotMaterials = {};
+  std::optional<Color> emission;
+  std::optional<float> normalScale;
+  std::array<std::optional<ModelTexture>, MODEL_SLOT_COUNT> textures = {};
+  std::vector<PngImage> images;
 };
 
 constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
@@ -730,6 +854,8 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   const std::size_t primitiveCount = primitives != nullptr && primitives->kind == JsonKind::Array ? primitives->items.size() : 0;
   std::vector<Point> positions;
   std::vector<Point> normals;
+  std::vector<Uv> uvs;
+  std::vector<Tangent> tangents;
   std::vector<std::uint32_t> indices;
   for (std::size_t primitiveAt = 0; primitiveAt < primitiveCount; ++primitiveAt)
   {
@@ -772,6 +898,45 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
         return Fault(where + ".material", std::format("{} is given two colours in this part", MODEL_MATERIAL_NAMES[material]));
       }
     }
+    MaterialUse use;
+    if (auto fault = MaterialTextures(_document, materialAt, use))
+    {
+      return fault;
+    }
+    // A part carries one image a slot: every material that takes one takes the same, and agrees on its factor.
+    constexpr std::array<std::string_view, MODEL_SLOT_COUNT> SLOT_NAMES = {"base colour", "emission", "normal map"};
+    bool textured = false;
+    for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+    {
+      if (!use.textures[slot].has_value())
+      {
+        continue;
+      }
+      textured = true;
+      if (_part.slotTextures[slot].has_value() && *_part.slotTextures[slot] != *use.textures[slot])
+      {
+        return Fault(where + ".material", std::format("a part carries one {} image, and its materials name two", SLOT_NAMES[slot]));
+      }
+      _part.slotTextures[slot] = use.textures[slot];
+      _part.slotMaterials[slot] |= 1u << material;
+    }
+    if (use.textures[static_cast<std::size_t>(ModelSlot::Emission)].has_value())
+    {
+      if (_part.emission.has_value() && !Agrees(*_part.emission, use.emission))
+      {
+        return Fault(where + ".material", "two materials of the part give its emission image two factors");
+      }
+      _part.emission = use.emission;
+    }
+    if (use.textures[static_cast<std::size_t>(ModelSlot::Normal)].has_value())
+    {
+      if (_part.normalScale.has_value() && std::abs(*_part.normalScale - use.normalScale) > MODEL_PALETTE_TOLERANCE)
+      {
+        return Fault(where + ".material", "two materials of the part give its normal map two scales");
+      }
+      _part.normalScale = use.normalScale;
+    }
+    const bool normalMapped = use.textures[static_cast<std::size_t>(ModelSlot::Normal)].has_value();
     const JsonValue* attributes = primitive.Find("attributes");
     const JsonValue* positionIndex = attributes != nullptr ? attributes->Find("POSITION") : nullptr;
     if (positionIndex == nullptr)
@@ -812,6 +977,46 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
         return Fault(Path("accessors", normalAt), "NORMAL and POSITION count differently");
       }
     }
+    // A texture's coordinates, which a material with an image needs; its tangents, made at load where a normal map has
+    // none (MakeTangents).
+    uvs.clear();
+    tangents.clear();
+    if (const JsonValue* uvIndex = attributes->Find("TEXCOORD_0"); uvIndex != nullptr)
+    {
+      std::size_t uvAt = 0;
+      if (auto fault = Index(uvIndex, CountOf(_document.accessors), where + ".attributes.TEXCOORD_0", uvAt))
+      {
+        return fault;
+      }
+      if (auto fault = ReadFloats<2>(_document, uvAt, "VEC2", uvs))
+      {
+        return fault;
+      }
+      if (uvs.size() != positions.size())
+      {
+        return Fault(Path("accessors", uvAt), "TEXCOORD_0 and POSITION count differently");
+      }
+    }
+    else if (textured)
+    {
+      return Fault(where + ".attributes", "its material takes an image and it has no TEXCOORD_0: export it with UVs");
+    }
+    if (const JsonValue* tangentIndex = attributes->Find("TANGENT"); tangentIndex != nullptr && normalMapped)
+    {
+      std::size_t tangentAt = 0;
+      if (auto fault = Index(tangentIndex, CountOf(_document.accessors), where + ".attributes.TANGENT", tangentAt))
+      {
+        return fault;
+      }
+      if (auto fault = ReadFloats<4>(_document, tangentAt, "VEC4", tangents))
+      {
+        return fault;
+      }
+      if (tangents.size() != positions.size())
+      {
+        return Fault(Path("accessors", tangentAt), "TANGENT and POSITION count differently");
+      }
+    }
     if (const JsonValue* indexIndex = primitive.Find("indices"))
     {
       std::size_t indexAt = 0;
@@ -845,9 +1050,16 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
     }
 
     // Every vertex the primitive's triangles use, in the part's space, made as it is first used.
-    std::map<std::uint32_t, std::pair<Point, std::optional<Point>>> placed;
+    struct Placed
+    {
+      Point position;
+      std::optional<Point> normal;
+      Uv uv;
+      Tangent tangent;
+    };
+    std::map<std::uint32_t, Placed> placed;
     std::optional<GltfFault> cornerFault;
-    const auto corner = [&](std::uint32_t _index) -> const std::pair<Point, std::optional<Point>>*
+    const auto corner = [&](std::uint32_t _index) -> const Placed*
     {
       if (const auto found = placed.find(_index); found != placed.end())
       {
@@ -894,7 +1106,31 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
         }
         normal = given;
       }
-      return &placed.emplace(_index, std::pair{position, normal}).first->second;
+      // A tangent turns with the part's points, not by their inverse transpose, and a mirror turns its bitangent; one
+      // with no TANGENT has a fourth of 0, which MakeTangents fills, and one with no normal map none at all.
+      Tangent tangent = {0.0f, 0.0f, 0.0f, normalMapped ? 0.0f : 1.0f};
+      if (!tangents.empty())
+      {
+        const Tangent& given = tangents[_index];
+        const double x = given[0];
+        const double y = given[1];
+        const double z = given[2];
+        const Matrix& w = _world;
+        const double tx = identity ? x : w[0] * x + w[4] * y + w[8] * z;
+        const double ty = identity ? y : w[1] * x + w[5] * y + w[9] * z;
+        const double tz = identity ? z : w[2] * x + w[6] * y + w[10] * z;
+        const double length = Length(tx, ty, tz);
+        if (length == 0.0 || !std::isfinite(length))
+        {
+          cornerFault = Fault(where + ".attributes.TANGENT", "a tangent of zero length");
+          return nullptr;
+        }
+        const float sign = given[3] < 0.0f ? -1.0f : 1.0f;
+        tangent = {static_cast<float>(tx / length), static_cast<float>(ty / length), static_cast<float>(tz / length),
+                   mirrored ? -sign : sign};
+      }
+      const Uv uv = uvs.empty() ? Uv{} : uvs[_index];
+      return &placed.emplace(_index, Placed{position, normal, uv, tangent}).first->second;
     };
 
     for (std::size_t at = 0; at < indices.size(); at += 3)
@@ -906,15 +1142,19 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
       }
       std::array<Point, 3> points = {};
       std::array<Point, 3> cornerNormals = {};
+      std::array<Uv, 3> cornerUvs = {};
+      std::array<Tangent, 3> cornerTangents = {};
       for (std::size_t k = 0; k < 3; ++k)
       {
-        const auto* made = corner(triangle[k]);
+        const Placed* made = corner(triangle[k]);
         if (made == nullptr)
         {
           return cornerFault;
         }
-        points[k] = made->first;
-        cornerNormals[k] = made->second.value_or(Point{});
+        points[k] = made->position;
+        cornerNormals[k] = made->normal.value_or(Point{});
+        cornerUvs[k] = made->uv;
+        cornerTangents[k] = made->tangent;
       }
       if (Degenerate(points[0], points[1], points[2]))
       {
@@ -944,15 +1184,126 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
       {
         const Point& position = points[k];
         const Point& normal = cornerNormals[k];
-        const CornerKey key = {position[0], position[1], position[2], normal[0], normal[1], normal[2], material};
+        const Uv& uv = cornerUvs[k];
+        const Tangent& tangent = cornerTangents[k];
+        const CornerKey key = {position[0], position[1], position[2], normal[0],  normal[1],  normal[2], uv[0],
+                               uv[1],       tangent[0],  tangent[1],  tangent[2], tangent[3], material};
         const auto [found, added] = _part.seen.try_emplace(key, static_cast<std::uint32_t>(_part.vertices.size()));
         if (added)
         {
-          _part.vertices.push_back({position, normal, material});
+          _part.vertices.push_back({position, normal, material, uv, tangent});
         }
         _part.indices.push_back(found->second);
       }
     }
+  }
+  return std::nullopt;
+}
+
+/// The PNG of glTF image _at, read: from its bufferView, PNG alone, no larger than MODEL_IMAGE_MOST_PIXELS a side.
+[[nodiscard]] std::optional<GltfFault> ReadImage(const Document& _document, std::size_t _at, PngImage& _outImage)
+{
+  const std::string where = Path("images", _at);
+  const JsonValue& image = _document.images->items[_at];
+  if (image.Find("uri") != nullptr)
+  {
+    return Fault(where + ".uri", "an image in a file of its own: a part's images are PNG inside its .glb (Images: PNG)");
+  }
+  const JsonValue* type = image.Find("mimeType");
+  if (type == nullptr || type->kind != JsonKind::String || type->text != "image/png")
+  {
+    const std::string named = type != nullptr && type->kind == JsonKind::String ? type->text : std::string("none");
+    return Fault(where + ".mimeType", std::format("{}: the game reads PNG alone, not JPEG, WebP or KTX2 (Images: PNG)", named));
+  }
+  std::size_t viewAt = 0;
+  if (auto fault = Index(image.Find("bufferView"), CountOf(_document.views), where + ".bufferView", viewAt))
+  {
+    return fault;
+  }
+  const JsonValue& view = _document.views->items[viewAt];
+  const JsonValue* offsetValue = view.Find("byteOffset");
+  const JsonValue* lengthValue = view.Find("byteLength");
+  const std::optional<std::size_t> offset = offsetValue != nullptr ? offsetValue->Size() : std::optional<std::size_t>{0};
+  const std::optional<std::size_t> length = lengthValue != nullptr ? lengthValue->Size() : std::nullopt;
+  if (!offset.has_value() || !length.has_value() || *offset + *length > _document.bufferBytes)
+  {
+    return Fault(Path("bufferViews", viewAt), "an image's bytes run past the buffer");
+  }
+  if (auto fault = DecodePng(_document.binary.subspan(*offset, *length), MODEL_IMAGE_MOST_PIXELS, _outImage))
+  {
+    return Fault(where, *fault);
+  }
+  return std::nullopt;
+}
+
+[[nodiscard]] ModelWrap WrapOf(const JsonValue* _mode) noexcept
+{
+  constexpr double CLAMP = 33'071.0;
+  constexpr double MIRROR = 33'648.0;
+  if (IsNumber(_mode) && _mode->number == CLAMP)
+  {
+    return ModelWrap::Clamp;
+  }
+  return IsNumber(_mode) && _mode->number == MIRROR ? ModelWrap::Mirror : ModelWrap::Repeat;
+}
+
+/// The part's textures: each slot's image read once, and its sampler's wraps. A texture of KTX2 or WebP is refused.
+[[nodiscard]] std::optional<GltfFault> ReadTextures(const Document& _document, ReadPart& _part)
+{
+  if (_part.glow.value_or(false) && std::ranges::any_of(_part.slotTextures, [](const auto& _texture) { return _texture.has_value(); }))
+  {
+    return Fault("", "a glow part takes no image: the glow is drawn as light added and reads none (ADR-079)");
+  }
+  std::map<std::size_t, std::uint32_t> read; // a glTF image's index: where it is in _part.images
+  for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+  {
+    const std::optional<std::size_t>& slotTexture = _part.slotTextures[slot];
+    if (!slotTexture.has_value())
+    {
+      continue;
+    }
+    const std::size_t textureAt = *slotTexture;
+    const std::string where = Path("textures", textureAt);
+    const JsonValue& texture = _document.textures->items[textureAt];
+    if (const JsonValue* extensions = texture.Find("extensions"); extensions != nullptr && extensions->kind == JsonKind::Object)
+    {
+      for (const std::string& name : extensions->keys)
+      {
+        if (name == "KHR_texture_basisu" || name == "EXT_texture_webp")
+        {
+          return Fault(where + ".extensions", std::format("{}: the game reads PNG alone, not KTX2 or WebP (Images: PNG)", name));
+        }
+      }
+    }
+    std::size_t imageAt = 0;
+    if (auto fault = Index(texture.Find("source"), CountOf(_document.images), where + ".source", imageAt))
+    {
+      return fault;
+    }
+    if (!read.contains(imageAt))
+    {
+      PngImage image;
+      if (auto fault = ReadImage(_document, imageAt, image))
+      {
+        return fault;
+      }
+      read.emplace(imageAt, static_cast<std::uint32_t>(_part.images.size()));
+      _part.images.push_back(std::move(image));
+    }
+    ModelTexture made;
+    made.image = read.at(imageAt);
+    made.materials = _part.slotMaterials[slot];
+    if (const JsonValue* samplerIndex = texture.Find("sampler"); samplerIndex != nullptr)
+    {
+      std::size_t samplerAt = 0;
+      if (auto fault = Index(samplerIndex, CountOf(_document.samplers), where + ".sampler", samplerAt))
+      {
+        return fault;
+      }
+      const JsonValue& sampler = _document.samplers->items[samplerAt];
+      made.wrap = {WrapOf(sampler.Find("wrapS")), WrapOf(sampler.Find("wrapT"))};
+    }
+    _part.textures[slot] = made;
   }
   return std::nullopt;
 }
@@ -1088,10 +1439,97 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   {
     return Fault("", "the part has no faces");
   }
-  return std::nullopt;
+  MakeTangents(_part.vertices, _part.indices);
+  return ReadTextures(document, _part);
 }
 
 } // namespace
+
+void MakeTangents(std::vector<ModelVertex>& _vertices, std::span<const std::uint32_t> _indices)
+{
+  using Vector = std::array<double, 3>;
+  const auto minus = [](const Point& _a, const Point& _b)
+  { return Vector{double{_a[0]} - _b[0], double{_a[1]} - _b[1], double{_a[2]} - _b[2]}; };
+  const auto dot = [](const Vector& _a, const Vector& _b) { return _a[0] * _b[0] + _a[1] * _b[1] + _a[2] * _b[2]; };
+  const auto cross = [](const Vector& _a, const Vector& _b)
+  { return Vector{_a[1] * _b[2] - _a[2] * _b[1], _a[2] * _b[0] - _a[0] * _b[2], _a[0] * _b[1] - _a[1] * _b[0]}; };
+  const auto along = [&](const Vector& _v, const Vector& _normal)
+  {
+    // _v laid in the plane the normal stands on, and made unit; nothing when it stands along the normal.
+    const double share = dot(_v, _normal);
+    const Vector flat = {_v[0] - _normal[0] * share, _v[1] - _normal[1] * share, _v[2] - _normal[2] * share};
+    const double length = std::sqrt(dot(flat, flat));
+    return length > 1e-12 ? std::optional<Vector>{Vector{flat[0] / length, flat[1] / length, flat[2] / length}} : std::nullopt;
+  };
+  std::vector<Vector> tangents(_vertices.size(), Vector{});
+  std::vector<Vector> bitangents(_vertices.size(), Vector{});
+  bool needed = false;
+  for (std::size_t at = 0; at + 2 < _indices.size(); at += 3)
+  {
+    const std::array<std::uint32_t, 3> corners = {_indices[at], _indices[at + 1], _indices[at + 2]};
+    if (std::ranges::none_of(corners, [&](std::uint32_t _corner) { return _vertices[_corner].tangent[3] == 0.0f; }))
+    {
+      continue;
+    }
+    needed = true;
+    const ModelVertex& a = _vertices[corners[0]];
+    const ModelVertex& b = _vertices[corners[1]];
+    const ModelVertex& c = _vertices[corners[2]];
+    const Vector edge1 = minus(b.position, a.position);
+    const Vector edge2 = minus(c.position, a.position);
+    const double du1 = double{b.uv[0]} - a.uv[0];
+    const double dv1 = double{b.uv[1]} - a.uv[1];
+    const double du2 = double{c.uv[0]} - a.uv[0];
+    const double dv2 = double{c.uv[1]} - a.uv[1];
+    const double area = du1 * dv2 - du2 * dv1;
+    if (std::abs(area) < 1e-20)
+    {
+      continue; // no extent in the image: it gives no direction
+    }
+    // The way u grows, and the bitangent: glTF's v runs down the image, so up the image is the way v shrinks, as
+    // Blender's exporter writes a tangent's sign.
+    const Vector toward = {(edge1[0] * dv2 - edge2[0] * dv1) / area, (edge1[1] * dv2 - edge2[1] * dv1) / area,
+                           (edge1[2] * dv2 - edge2[2] * dv1) / area};
+    const Vector up = {-(edge2[0] * du1 - edge1[0] * du2) / area, -(edge2[1] * du1 - edge1[1] * du2) / area,
+                       -(edge2[2] * du1 - edge1[2] * du2) / area};
+    for (std::size_t k = 0; k < 3; ++k)
+    {
+      // MikkTSpace's weight: each corner takes the triangle's directions, laid on its own normal, by the angle there.
+      const ModelVertex& here = _vertices[corners[k]];
+      const Vector normal = {here.normal[0], here.normal[1], here.normal[2]};
+      const Vector toNext = minus(_vertices[corners[(k + 1) % 3]].position, here.position);
+      const Vector toLast = minus(_vertices[corners[(k + 2) % 3]].position, here.position);
+      const double lengths = std::sqrt(dot(toNext, toNext) * dot(toLast, toLast));
+      const double angle = lengths > 0.0 ? std::acos(std::clamp(dot(toNext, toLast) / lengths, -1.0, 1.0)) : 0.0;
+      const std::optional<Vector> laid = along(toward, normal);
+      const std::optional<Vector> laidUp = along(up, normal);
+      for (std::size_t axis = 0; axis < 3; ++axis)
+      {
+        tangents[corners[k]][axis] += laid.has_value() ? (*laid)[axis] * angle : 0.0;
+        bitangents[corners[k]][axis] += laidUp.has_value() ? (*laidUp)[axis] * angle : 0.0;
+      }
+    }
+  }
+  if (!needed)
+  {
+    return;
+  }
+  for (std::size_t at = 0; at < _vertices.size(); ++at)
+  {
+    ModelVertex& vertex = _vertices[at];
+    if (vertex.tangent[3] != 0.0f)
+    {
+      continue;
+    }
+    const Vector normal = {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
+    // A corner its triangles give no direction takes any that stands across its normal.
+    const Vector fallback = std::abs(normal[0]) < 0.9 ? Vector{1.0, 0.0, 0.0} : Vector{0.0, 1.0, 0.0};
+    const Vector tangent = along(tangents[at], normal).value_or(along(fallback, normal).value_or(Vector{1.0, 0.0, 0.0}));
+    const double sign = dot(cross(normal, tangent), bitangents[at]) < 0.0 ? -1.0 : 1.0;
+    vertex.tangent = {static_cast<float>(tangent[0]), static_cast<float>(tangent[1]), static_cast<float>(tangent[2]),
+                      static_cast<float>(sign)};
+  }
+}
 
 std::size_t ModelTableBytes(std::size_t _partCount, std::size_t _vertexCount, std::size_t _indexCount) noexcept
 {
@@ -1174,6 +1612,22 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
   {
     attach.partId = _partId;
     _table.attaches.push_back(std::move(attach));
+  }
+  // The part's images, after every image before them; its slots name them there.
+  for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+  {
+    if (const std::optional<ModelTexture>& partTexture = part.textures[slot]; partTexture.has_value())
+    {
+      ModelTexture texture = *partTexture;
+      texture.image += static_cast<std::uint32_t>(_table.images.size());
+      record.textures[slot] = texture;
+    }
+  }
+  record.emission = part.emission.value_or(Color{1.0f, 1.0f, 1.0f});
+  record.normalScale = part.normalScale.value_or(1.0f);
+  for (PngImage& image : part.images)
+  {
+    _table.images.push_back(std::move(image));
   }
   record.firstLight = static_cast<std::uint32_t>(_table.lights.size());
   record.lightCount = static_cast<std::uint32_t>(part.lights.size());

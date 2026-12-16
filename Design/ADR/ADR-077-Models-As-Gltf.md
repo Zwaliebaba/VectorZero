@@ -1,6 +1,6 @@
 # ADR-077 — The models are glTF files that give the colours and the points
 
-Status: accepted, 16 December 2026. It records C-29 and C-32, built from D317 and D318 (`Design/3DPlan.md`): the station's and the ships' models are glTF 2.0, their files give the six surface colours, the places ships stand by are named points in them, and the modules' heights and the stack come from the files too. It supersedes ADR-076's format and loader, and amends ADR-072's materials. **Amended by ADR-078 (C-30):** the files carry the lamps' lights.
+Status: accepted, 16 December 2026. It records C-29 and C-32, built from D317 and D318 (`Design/3DPlan.md`): the station's and the ships' models are glTF 2.0, their files give the six surface colours, the places ships stand by are named points in them, and the modules' heights and the stack come from the files too. It supersedes ADR-076's format and loader, and amends ADR-072's materials. **Amended by ADR-078 (C-30):** the files carry the lamps' lights; **by ADR-079 (C-31):** and their images.
 
 ## Context
 
@@ -108,3 +108,7 @@ Measured, on the committed files:
 ## Amended, 16 December 2026: the files carry the lamps' lights (C-30, ADR-078)
 
 A part's lights are `KHR_lights_punctual` point and spot lights on its nodes (D319, ADR-078), which the loader now reads, where this record passed them over: type, colour, intensity in candela, range, a spot's cone, position and direction. A directional light, a negative intensity, a range of 0 or less, a colour outside 0 to 1 and a cone out of order are refused. A light's node is still no point. `Seed/WriteGlb.py --relight` added 85 seed lights to the 26 files from their own lamp faces; the files are 1,323,948 bytes, the table's SHA-256 is still `584cd8c5…7f11`, and the palette and the points are as they were. Export with Punctual Lights on and Lighting Mode: Standard.
+
+## Amended, 16 December 2026: the files carry images (C-31, ADR-079)
+
+A material's base colour, emission and normal images are read, where this record passed them over (D320, ADR-079): each a PNG in a bufferView, with its sampler's wraps, on TEXCOORD_0, with TANGENT or tangents made at load. A JPEG, WebP or KTX2 image, an image beside the `.glb`, one over 2,048 pixels a side, another coordinate set, `KHR_texture_transform`, a textured material without TEXCOORD_0, two images in one slot of a part and an image on a glow part are refused. "A colour only a texture gives" is still refused, and the fault now names the Mix node that writes the factor (`bpy` 5.3.1). Corners are one vertex when they share a UV and a tangent too. The committed files carry no image: the table's SHA-256 is still `584cd8c5…7f11`. Export with UVs on, Tangents on and Images: PNG.

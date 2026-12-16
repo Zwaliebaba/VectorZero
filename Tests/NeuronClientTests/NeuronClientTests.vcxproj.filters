@@ -27,6 +27,9 @@
     <ClInclude Include="pch.h">
       <Filter>Build</Filter>
     </ClInclude>
+    <ClInclude Include="PngCorpus.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CameraTests.cpp">
@@ -42,6 +45,12 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="MeshLightsTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="PngTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="TexturesTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="ColorTests.cpp">

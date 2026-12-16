@@ -1,11 +1,13 @@
-# Station models (C-15, C-28, C-29, C-30, ADR-072, ADR-077, ADR-078)
+# Station models (C-15, C-28, C-29, C-30, C-31, ADR-072, ADR-077, ADR-078, ADR-079)
 
-The station and the ships are models the owner edits by hand in Blender: one glTF 2.0 binary file a part, `GameData/Models/<Part>.glb`, which the game reads at startup (ADR-077). A file gives the part's triangles, the colours of its materials, and its named points. This folder holds:
+The station and the ships are models the owner edits by hand in Blender: one glTF 2.0 binary file a part, `GameData/Models/<Part>.glb`, which the game reads at startup (ADR-077). A file gives the part's triangles, the colours of its materials, its named points, its lamps' lights and, if it has them, its three images. This folder holds:
 
 - **`PartNames.py`**, every part with its number for good, and the points the game needs, which `NeuronClient/StationParts.h` repeats by hand;
 - **`GltfModel.py`**, the game's loader (`NeuronClient/GltfModel.cpp`) in plain Python: the same rules in the same order;
 - **`Check.py`**, which reads every file as the game will, and **`TestCheck.py`**, which tests it; neither needs Blender;
 - **`Render.py`**, which draws the pictures in `Design/Mockups/Station/` for the owner's approval from the files, with Blender;
+- **`TexturedPart.py`**, which makes a textured part in Blender as section 8 says, exports it, and checks what comes through, with Blender;
+- **`MakeTextureMeasure.py`**, which writes the textured parts the measure of textures draws (section 8), and **`MakePngCorpus.py`**, which writes the PNG decoder's test corpus (`Tests/NeuronClientTests/PngCorpus.h`); neither needs Blender;
 - **`Seed/`**, the scripts that built the parts in code and wrote the first files. They are retired: `Seed/README.md` says what running them again would do.
 
 It is a development tool under `Tools/`: it never ships and never links, so R14 does not bind it. The game's loader and its JSON reader are our own code (R14).
@@ -16,7 +18,7 @@ It is a development tool under `Tools/`: it never ships and never links, so R14 
 2. **Edit** it. Keep the conventions of section 2. Give each face one of the seven materials, **named exactly** `hull`, `panel`, `glass`, `lamp`, `truss`, `accent` or `glow`: a copy Blender names `hull.001` is refused. A surface's colour is its Principled BSDF **Base Color**; the lamp's is its **Emission** colour times its strength, where that is not black. The glow's colour is never read. Use a modifier if you like: the export applies it.
 3. **Keep the points.** A point the game places by is an **empty**, named exactly, its position the point and its -Z the way it faces (section 4). Every stacking part needs its `Top`, on the spire's axis at the height the next part stands on; the Lab's core needs `Boom1` to `Boom3`, a Depot tier `Tank1` and `Tank2`, a Dock hub `Arm`, Command's core `Lock` and a Dock arm `Berth`. A file without one is refused. Move them to reshape the station: the game stacks by them. Turn an empty about the spire's axis to turn what stands on it, and a repeated part's Top to turn the next one; the game reads the turn to the whole degree where it is within a ten-thousandth of one.
 4. **Light it, if you like.** A lamp's light is a Blender **point** or **spot** light (ADR-078, section 7), a child of the part or beside it, placed where the light comes from, at least 0.25 m clear of any surface it lights past. Its colour and power are the light's own. A sun light is refused: the star is the scene's. Each light casts shadows in the game, whatever Blender's shadow setting says, and goes up and down with its part's lamps.
-5. **Export** over the same file: File, Export, glTF 2.0 (.glb/.gltf), with **Format: glTF Binary (.glb)**; Include **Limit to Selected Objects** with the part and its empties selected, or nothing else in the scene; Transform **+Y Up** on; Data, Mesh: **Apply Modifiers** on, **Normals** on, **UVs** off; Material: **Materials: Export**; Lighting: **Punctual Lights** on, **Lighting Mode: Standard**, so that Blender's watts become candela as glTF defines them; **Compression** off (Draco is refused). Images do not matter: the game draws no texture, and a material whose colour is only a texture is refused.
+5. **Export** over the same file: File, Export, glTF 2.0 (.glb/.gltf), with **Format: glTF Binary (.glb)**; Include **Limit to Selected Objects** with the part and its empties selected, or nothing else in the scene; Transform **+Y Up** on; Data, Mesh: **Apply Modifiers** on, **Normals** on, **UVs** on, **Tangents** on; Material: **Materials: Export**, **Images: PNG** (or Automatic, which keeps a PNG a PNG); Lighting: **Punctual Lights** on, **Lighting Mode: Standard**, so that Blender's watts become candela as glTF defines them; **Compression** off (Draco is refused). UVs and Tangents matter only to a part with images (section 8); they do no harm to one without.
 6. **Check** it: `python3 Tools/StationModels/Check.py`. A fault names the file and where in it.
 7. **Run the game.** The build copies the files beside the executable, even when no code changed (F5 is enough), and the game reads them at launch; a file it refuses stops the launch with the same file and place. `GltfModelTests.EveryCommittedFileReadsClean` holds every committed file to the same rules on Windows; it pins no shape, so an edit needs no change to it.
 8. **Commit** the file, and the pictures if you rendered them.
@@ -37,7 +39,7 @@ Measured on a four-core Linux container, 16 December 2026: `Check.py` takes 0.1 
 
 **What Blender does to a file on the way through,** measured by importing every seed file and exporting it with the settings above, on `bpy` 5.3.1: every triangle, material name, colour (to the bit), empty and bound survives. Blender writes one primitive a material where the seed has one a run, reorders the nodes, keeps an empty's rotation to a single's precision, and stores normals to about 0.0001, so corners that were one vertex can become two: 5 to 40 per cent more vertices a part, well inside the budget. It writes `KHR_materials_emissive_strength` only for a strength above 1.
 
-**What does nothing yet.** Textures, UVs, tangents, skins, animations and cameras are passed over. A light is read (section 7). A file may require no extension (`extensionsRequired`), and Draco compression and sparse accessors are refused.
+**What does nothing yet.** Skins, animations and cameras are passed over. A light is read (section 7), and a part's images, its UVs and its tangents (section 8). A file may require no extension (`extensionsRequired`), and Draco compression and sparse accessors are refused.
 
 ## 2. The files and the rules
 
@@ -51,11 +53,12 @@ Measured on a four-core Linux container, 16 December 2026: `Check.py` takes 0.1 
 - primitives of mode 4, triangles; POSITION as float32 VEC3; NORMAL as float32 VEC3, or the triangle's flat normal when there is none; indices of 8, 16 or 32 bits, or none; any byteStride and byteOffset;
 - each named node with no mesh, camera or light, as a point: its position in the part's space and its -Z.
 - each node with a `KHR_lights_punctual` light, as one of the part's lights (ADR-078): its type, point or spot; its colour, linear, 0 to 1 a channel; its intensity in candela, no less than 0; its range, above 0, where it has one; a spot's cone, 0 <= inner < outer <= pi/2; its position, the node's origin in the part's space; and a spot's direction, the node's -Z. A scale moves a light and never stretches it.
-- Corners that share a position, a normal and a material are one vertex. A triangle whose cross product is no longer than 1e-9 m² has no area to draw: it is dropped and counted, not refused. `Check.py` prints how many.
+- a part's three images (ADR-079, section 8): a material's `baseColorTexture`, `emissiveTexture` and `normalTexture` with its `scale`, each a PNG in a bufferView, with its sampler's wraps; TEXCOORD_0 as float32 VEC2; TANGENT as float32 VEC4, or tangents made at load where a normal map has none.
+- Corners that share a position, a normal, a material, a UV and a tangent are one vertex. A triangle whose cross product is no longer than 1e-9 m² has no area to draw: it is dropped and counted, not refused. `Check.py` prints how many.
 
-**What it refuses,** naming the file and a JSON path: a container that is not GLB 2; JSON that does not parse; any `extensionsRequired`; a buffer with a `uri`; a sparse accessor; Draco; a mode other than 4; an accessor of another type, or past its view; an index out of range; a primitive with no material; a material named outside the seven; a colour only a texture gives; a normal of zero length; a part with no faces; a part with some faces of glow and some not; two parts giving a material two colours; a part without a point the game needs; a directional light, a light of another type, a negative intensity, a range of 0 or less, a colour outside 0 to 1, a cone out of order, or a node naming a light the file does not define; and the budget.
+**What it refuses,** naming the file and a JSON path: a container that is not GLB 2; JSON that does not parse; any `extensionsRequired`; a buffer with a `uri`; a sparse accessor; Draco; a mode other than 4; an accessor of another type, or past its view; an index out of range; a primitive with no material; a material named outside the seven; a colour only a texture gives; a normal of zero length; a part with no faces; a part with some faces of glow and some not; two parts giving a material two colours; a part without a point the game needs; a directional light, a light of another type, a negative intensity, a range of 0 or less, a colour outside 0 to 1, a cone out of order, or a node naming a light the file does not define; an image that is not PNG inside the .glb (JPEG, WebP, KTX2, or a file beside it), over 2,048 pixels a side, interlaced, or whose chunks or data do not check; a texture on another coordinate set than TEXCOORD_0, or moved by `KHR_texture_transform`; a textured material on a mesh with no TEXCOORD_0; two images in one slot of a part, two emission factors or two normal scales in a part; an image on a glow part; and the budget.
 
-**The budget** is 100,000 vertices and 3,000,000 bytes over every part, the bytes counted as the old baked layout would hold them (ADR-072). The seed holds 23,089 vertices and 22,340 triangles in 915,836 bytes, and 85 lights. Its 26 files are 1,323,948 bytes.
+**The budget** is 100,000 vertices and 3,000,000 bytes over every part, the bytes counted as the table holds them, a vertex of 52 bytes since images came (ADR-079; 28 before, as ADR-072's baked layout held it). The seed holds 23,089 vertices and 22,340 triangles in 1,469,972 bytes, and 85 lights, and no image. The images have no budget yet: it is set from the measure of section 8. Its 26 files are 1,323,948 bytes.
 
 **`Check.py` also holds** that every part has its file and the folder holds nothing else, that every Top and socket stands on the spire's axis, and that `StationParts.h`'s enum, `STATION_PART_COUNT`, `STATION_PART_NAMES` and `STATION_REQUIRED_NODES` are `PartNames.py`'s, name for name and number for number. It runs on Python 3.11 or later with the standard library alone; CI's Linux job runs it and `TestCheck.py` on every change.
 
@@ -177,7 +180,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 
 ## 6. The pictures
 
-`Render.py` imports each part's file with Blender's own glTF importer, places the parts by `Seed/Assembly.py`'s rules with the files' Tops, sockets, lock and berth (the Depot's tanks and the Dock's arms keep the seed's turns there), and writes twelve PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
+`Render.py` imports each part's file with Blender's own glTF importer, places the parts by `Seed/Assembly.py`'s rules with the files' Tops, sockets, lock and berth (the Depot's tanks and the Dock's arms keep the seed's turns there), and writes thirteen PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
 
 | File | What it shows |
 |---|---|
@@ -190,6 +193,9 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | `Hulls.png`, `HullsSilhouette.png` | the seven hulls at one scale: lit and three quarters on, then side on as black shapes |
 | `DockWithShips.png` | ships at the Dock's arms and the seat's ship at the lock, at true scale |
 | `DockAtNight.png` | the same from the side the star does not light, where the lamps' lights are all there is |
+| `Textured.png` | a part with its three images (section 8): the slab `TexturedPart.py` makes, exported as section 8 says and imported again, drawn in the pictures' own materials as every part is, its images kept: its panels and seams in the base colour, its lit windows in the emission, its seams' grooves in the normal map, the star low from its right |
+
+A part's images are drawn in every picture: the pictures give each material their own colour and finish, and keep the images the file gives it (`Stage.WithImages`), the base colour multiplying the colour, the emission added when the lamps are lit, the normal map at the file's scale. `Design/Mockups/Station/TexturedPreview.png`, beside them, is `Tools/ScreenPreview`'s picture of the station with `MakeTextureMeasure.py`'s textured parts (its README says how).
 
 **The light** is one hard distant light under a dark sky, with no bounce, and on a lit part its lamps' lights, each as strong against the star as the game makes it (section 7): Blender's point light of 4 pi x the sun's strength x I / 1,731 W for a light of I candela. A face in shadow shows a hundredth of its own colour, so that its edge can be seen. A lit lamp's own face glows for the camera. The pictures before `DockAtNight.png` were rendered before the lights lit them; rendered again, fewer than 300 pixels of `DockWithShips.png` change by more than 8 of 255, since the star outshines a lamp on any face it reaches. The pictures are review material, not the game: the game's renderer draws the same files its own way.
 
@@ -240,3 +246,51 @@ The game measures the lamps' lights itself: the full station at every module's h
 6. **Run it three times** on each machine and send the six files.
 
 Each file holds the adapter, the frame's size, the scene (parts, lights, the limit of eight and the most lights meeting one part, the shadow array's slices, its GPU memory in bytes, and lights with no map), the frames at rest (the wall time between frames, the GPU's time for the frame, the shadow maps' and the lit pass's GPU times, each as median and 95th percentile), the first making of every map, and the ten changes of the station, each one's shadow maps' GPU time with their median and 95th percentile and the views each made.
+
+## 8. Texture a part
+
+A part's file may carry three images (ADR-079, D320), each optional:
+- a **base colour**, which multiplies its material's colour, so that the palette holds: the palette still compares the materials' factors, never the images;
+- an **emission**, a pattern of light such as rows of windows, which goes up and down with its part's lamps: full when they are lit, none when dark, a quarter in the recovery. It adds light to its own face and lights nothing else: a lit window does not light the hull beside it, which is the lamps' lights' work (section 7);
+- a **normal map**, fine relief in glTF's tangent space, lit by the star and the lamps' lights. Shadows stay the geometry's: a groove casts none.
+
+An image is the owner's, or made by a tool; never third-party art.
+
+### In Blender
+
+Measured with `TexturedPart.py` on `bpy` 5.3.1, which builds exactly this and checks the file.
+
+1. **Unwrap the part.** The game reads the first UV map alone, TEXCOORD_0. Blender's exporter turns its v, which runs up the image, into glTF's, which runs down it.
+2. **Base colour.** Add an **Image Texture** with the image, and a **Mix** node: Data Type **Color**, Blending **Multiply**, Factor **1**. Link the image's Color to **A**, set **B** to the material's colour, and link the Mix's Result to the Principled BSDF's **Base Color**. Blender then writes B as `baseColorFactor` and the image as `baseColorTexture` (either order of A and B does). An image linked straight to Base Color writes no factor, and nor does the legacy MixRGB node: the game refuses a material whose colour is only an image, and says to use the Mix node, rather than let it in as white and fail the palette.
+3. **Emission.** The same: an Image Texture, a Mix node set to Multiply with the emission's colour in B, its Result to **Emission Color**, and **Emission Strength** 1; a strength above 1 is written as `KHR_materials_emissive_strength`, which the game reads. Linked straight, the image is written with a factor of 1. Any material may take an emission; on the `lamp` material its factor is also the lamp's colour, which only the `lamp` material gives the palette.
+4. **Normal map.** An Image Texture with the image, its **Color Space** set to **Non-Color**, into a **Normal Map** node (Tangent Space, the first UV map), its Normal to the Principled BSDF's **Normal**. The node's **Strength** is written as the normal map's `scale`. The map is glTF's and Blender's convention, green up the image (+Y); a map made for DirectX, green down, needs its green channel inverted first.
+5. **How it wraps.** The Image Texture's **Extension** is the image's wrap: Repeat repeats, Extend clamps, Mirror mirrors. Its Interpolation is not read: the game filters every image trilinearly with 8 times anisotropy, from mipmaps it makes at load, whatever the file's sampler asks.
+6. **Export** as section 1 says, with **UVs** on, **Tangents** on and **Images: PNG**. With Tangents on, Blender's own tangents travel in the file; without, the game makes them at load, by the corners' angles and without splitting a vertex, which matched Blender's within 0.02 degrees on a smooth sphere.
+
+**The rules.** An image is a PNG inside the `.glb`: JPEG, WebP, KTX2 and a file beside the `.glb` are refused. It is 8- or 16-bit grey, grey and alpha, RGB, RGBA, or a palette of 1 to 8 bits, 16 bits taken to 8, not interlaced (Blender never interlaces), at most 2,048 pixels a side; its alpha is read and not used, since nothing is transparent. A texture reads TEXCOORD_0 alone and is not moved by `KHR_texture_transform`. A part has one image in each slot: the materials of a part that take a base colour take the same image, and the same for the emission, with one emission factor and one normal scale between them. A glow part takes no image.
+
+**What Blender does on the way through,** measured with `TexturedPart.py`: it kept each PNG byte for byte; it wrote the factor, the emission's factor and the normal map's scale exactly, to a single's precision; the UVs came through with v turned down the image, and the tangents unit, at right angles to their faces, along +u with w = +1. It writes `doubleSided: true`, which the game passes over (a closed part's back faces are culled), and a sampler that names its filters and, for Repeat, no wraps. Importing the file and exporting it again with the same settings changed nothing.
+
+```sh
+python3 Tools/StationModels/TexturedPart.py                 # with bpy: the textured slab made, exported, read back, round-tripped
+python3 Tools/StationModels/Render.py Textured              # with bpy: Design/Mockups/Station/Textured.png
+```
+
+**How the game draws them.** Base colour and emission are `R8G8B8A8_UNORM_SRGB`, read as light; a normal map is `R8G8B8A8_UNORM`. Each has its full chain of mipmaps, made at load: a colour's averaged in linear light, a normal map's averaged and made unit again. A vertex is 52 bytes: position, normal, material, UV and tangent. A part without images draws exactly as before them.
+
+### Measuring their cost, on the tablet and on the desktop
+
+The game measures the textures as it measures the lamps' lights (section 7): the same full station, frames and changes, over parts that each carry three images of 1,024 x 1,024, made by `MakeTextureMeasure.py` and kept out of `GameData`. Their budget is set from these figures. CI's runner has no real GPU, so they are the owner's to take.
+
+1. **Build Release** for the machine, as in section 7.
+2. **Make the textured parts**, on any machine with Python 3.11 or later: `python Tools\StationModels\MakeTextureMeasure.py C:\VZ\TextureMeasure`. It writes the 26 parts with 75 images (the Shield, which is glow, takes none), about 105 MB, in some 25 seconds. If you made them on another machine, copy the folder to the tablet. Never write it into `GameData`.
+3. **Plug the tablet in** and set Windows' power mode to Best performance on both machines; close other programs. Leave the display at its own resolution and refresh rate.
+4. **Start the measure:** run `VectorZero.exe --measure-textures C:\VZ\TextureMeasure` from a terminal in the build's folder (`x64\Release` or `ARM64\Release`). The game reads the station's own parts, then the textured ones, which takes some seconds before the first frame; then it opens full screen. Touch nothing.
+5. **Wait** about 700 frames, some 12 seconds at 60 Hz.
+6. **Read where it wrote.** The screen names the file: `TextureMeasure-<date>-<time>.json`, in UTC, in the run folder, `%LOCALAPPDATA%\VectorZero\FirstWeek` unless `--run` names another. Close the message with the cross. The game then draws its own parts again.
+7. **Run `--measure-lights` once** on each machine with the same build, for the same figures without images beside them.
+8. **Run the measure of textures three times** on each machine, and send the files.
+
+Each file holds what the lamps' lights' measure holds, and under `textures`: the count of textures, the neutral three among them; their GPU memory as Direct3D allocates it (`gpuBytes`); the CPU's time to make their mipmaps and lay them in upload memory (`mipsAndUploadMemoryMilliseconds`); the GPU's time to copy them, the vertices and the indices at the first frame (`uploadGpuMilliseconds`); the images, and the CPU's time to read the folder, every PNG decoded and every tangent made (`folderReadMilliseconds`).
+
+On a four-core Linux container, 16 December 2026, the folder reads in 2.4 s and the mipmaps take 1.5 s: a hint of the order, not the tablet's figure. The 75 images take about 419 MB of GPU memory with their mipmaps, and as much again in upload memory until the first frames have copied them.

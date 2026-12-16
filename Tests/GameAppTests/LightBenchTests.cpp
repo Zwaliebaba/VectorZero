@@ -104,6 +104,30 @@ public:
     Assert::IsTrue(json.find(R"("stationChange": {"count": 10, "shadowViewsMade": 18)") != std::string::npos);
     Assert::IsTrue(json.find(R"("spread": {"median":7.0000,"p95":7.0000,"count":10})") != std::string::npos);
     Assert::IsTrue(json.find(R"("shadowMapBytes": 12582912)") != std::string::npos);
+    Assert::IsTrue(json.find(R"j("measure": "the lamps' lights and their shadows (ADR-078, D319)")j") != std::string::npos);
+    Assert::IsTrue(json.find(R"("uploadGpuMilliseconds": null, "images": 0, "folderReadMilliseconds": null)") != std::string::npos);
+  }
+
+  TEST_METHOD(TheMeasureOfTexturesSaysWhatTheTexturesCost)
+  {
+    // ADR-079: the same frames over parts with three images each, and what reading them, their mipmaps and their copy to
+    // the GPU cost, with their memory.
+    GameApp::LightBench bench(StationTable(), GameApp::LightBenchTextures{"D:\\Measure", 78, 3100.0});
+    Assert::IsTrue(bench.MeasuresTextures());
+    GameApp::LightBenchReading reading;
+    while (!bench.Advance(reading).finished)
+    {
+      reading = {};
+      reading.textures = 81;
+      reading.textureBytes = 436'207'616;
+      reading.texturePrepareMilliseconds = 2'200.0;
+      reading.uploadMilliseconds = 2.5;
+    }
+    const std::string json = bench.Json({"Adapter", 2560, 1600, true});
+    Assert::IsTrue(json.find(R"j("measure": "the parts' textures, three images on each part (ADR-079, D320)")j") != std::string::npos);
+    Assert::IsTrue(json.find(R"("textures": {"count": 81, "gpuBytes": 436207616, "mipsAndUploadMemoryMilliseconds": 2200.0000, )"
+                             R"("uploadGpuMilliseconds": 2.5000, "images": 78, "folderReadMilliseconds": 3100.0000, )"
+                             R"("folder": "D:\\Measure"})") != std::string::npos);
   }
 };
 

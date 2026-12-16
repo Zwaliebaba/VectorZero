@@ -1,5 +1,6 @@
 // The mesh pipeline (ADR-072): solids from the baked table, as indexed triangles with a depth buffer. A vertex is
-// the table's own record of 28 bytes: a position in metres in its part's space, a unit normal, and a material.
+// the table's own record of 52 bytes: a position in metres in its part's space, a unit normal, a material, its place on
+// the part's images and the tangent its normal map is read along (ADR-079).
 // Transforms are rows: a point is turned by each row's dot product with (x, y, z, 1) (MeshView.h). The pixel shader is
 // handed the point in the world too, for the lamps' lights and their shadows (ADR-078).
 
@@ -28,6 +29,8 @@ struct MeshInput
   float3 position : POSITION;
   float3 normal : NORMAL;
   uint material : MATERIAL;
+  float2 uv : TEXCOORD;
+  float4 tangent : TANGENT; // the fourth, the bitangent's sign; 0 where the part has no normal map
 };
 
 struct MeshVertex
@@ -36,6 +39,8 @@ struct MeshVertex
   float3 world : WORLD;
   float3 normal : NORMAL;
   nointerpolation uint material : MATERIAL;
+  float2 uv : TEXCOORD;
+  float4 tangent : TANGENT;
 };
 
 MeshVertex main(MeshInput _input)
@@ -54,5 +59,12 @@ MeshVertex main(MeshInput _input)
   const float3 toward = cross(g_worldRows[0].xyz, g_worldRows[1].xyz);
   vertex.normal = float3(dot(across, _input.normal), dot(upward, _input.normal), dot(toward, _input.normal));
   vertex.material = _input.material;
+  vertex.uv = _input.uv;
+  // A tangent lies along the surface, so it is carried as a point's direction is, by the rows alone; a mirror turns
+  // the bitangent's side with it.
+  const float3 tangent = float3(dot(g_worldRows[0].xyz, _input.tangent.xyz), dot(g_worldRows[1].xyz, _input.tangent.xyz),
+                                dot(g_worldRows[2].xyz, _input.tangent.xyz));
+  const float mirror = dot(g_worldRows[0].xyz, across) < 0.0 ? -1.0 : 1.0;
+  vertex.tangent = float4(tangent, _input.tangent.w * mirror);
   return vertex;
 }
