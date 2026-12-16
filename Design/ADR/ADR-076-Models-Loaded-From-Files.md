@@ -1,6 +1,6 @@
 # ADR-076 — The models are files the game loads at startup
 
-Status: **draft, 16 December 2026, for the leader's review.** It records C-28, built from the owner's decision of 16 December 2026 that the station's and the ships' models are edited by hand in Blender, which the leader records in the log and in `Design/3DPlan.md` section 6. It amends ADR-072, whose baked table, reader and resource it replaces; its pipeline, light and glow are unchanged.
+Status: accepted, 16 December 2026. It records C-28, built from D316: the station's and the ships' models are files the owner edits by hand in Blender, and the game reads them (`Design/3DPlan.md`). It amends ADR-072, whose baked table, reader and resource it replaces; its pipeline, light and glow are unchanged.
 
 ## Context
 
