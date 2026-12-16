@@ -133,14 +133,11 @@ namespace
   constexpr std::uint64_t CONSTANT_ALIGNMENT = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
   Assert::IsTrue(ring.BeginFrame(0, NeuronClient::UploadRing::Reserve(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT) +
                                       NeuronClient::MeshPipeline::ReserveBytes(0, 0)));
-  const std::optional<NeuronClient::UploadAllocation> scene = ring.Allocate(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT);
-  if (!scene.has_value())
-  {
-    Assert::Fail(L"the frame's upload memory holds the scene");
-    return {};
-  }
+  const NeuronClient::UploadAllocation scene =
+    ring.Allocate(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT).value_or(NeuronClient::UploadAllocation{});
+  Assert::IsTrue(scene.cpu != nullptr, L"the frame's upload memory holds the scene");
   const NeuronClient::MeshScene sceneValue = TexturedSlab::Scene(_table);
-  std::memcpy(scene->cpu, &sceneValue, sizeof(sceneValue));
+  std::memcpy(scene.cpu, &sceneValue, sizeof(sceneValue));
 
   frame.commandList = list.Get();
   frame.frameIndex = 0;
@@ -148,7 +145,7 @@ namespace
   frame.heightPixels = HEIGHT;
   pipeline.BeginFrame(0);
   const std::array<NeuronClient::MeshInstance, 1> instances = {TexturedSlab::Instance()};
-  pipeline.Record(frame, scene->gpu, instances, {}, {}, NeuronClient::MESH_IDENTITY, ring);
+  pipeline.Record(frame, scene.gpu, instances, {}, {}, NeuronClient::MESH_IDENTITY, ring);
 
   // Read back.
   D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
