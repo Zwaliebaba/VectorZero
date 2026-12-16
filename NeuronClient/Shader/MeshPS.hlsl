@@ -23,18 +23,21 @@ cbuffer Instance : register(b1)
 {
   float4 g_worldRows[3]; // where the part stands
   float g_lamp;          // how far its lamps are lit, 0 to 1
-  uint g_part;           // not read
+  uint g_part;           // which part: its looks in g_partLooks
   uint g_lightFirst;     // its lights: the first of them in g_lightIndices
   uint g_lightCount;     // the low 16 bits: how many, at most MESH_LIGHTS_PER_PART
 };
 
-// The part's images (ADR-079): which materials each serves, a bit a material, base colour, emission and normal map in
-// turn; the emission's factor times its strength; and the normal map's scale. A part without images serves none.
-cbuffer Part : register(b2)
+// How a part's materials look (ADR-079), each its own: its emission's factor times its strength, the fourth its normal
+// map's scale; and which of the part's eighteen images it has, bit 3 x material + slot, base colour, emission and normal
+// map in turn. A part without images has no bit set.
+struct PartLook
 {
-  float4 g_emission;         // the fourth, the normal map's scale
-  uint4 g_textureMaterials;  // base colour, emission, normal map; the fourth not read
+  float4 emission[6];
+  uint images;
+  uint3 unused;
 };
+StructuredBuffer<PartLook> g_partLooks : register(t0, space2);
 
 // One light of the pass, in the world (NeuronClient/MeshLights.h, MeshLight).
 struct MeshLight
@@ -63,14 +66,19 @@ StructuredBuffer<ShadowView> g_shadowViews : register(t3);
 // Each light's distance to what it lights first, over its reach, by view (MeshShadowPS.hlsl).
 Texture2DArray<float> g_shadows : register(t4);
 SamplerComparisonState g_shadowSampler : register(s0);
-// Base colour and emission are sRGB, read as light; the normal map is linear, glTF's tangent space with +Y green.
-Texture2D<float4> g_baseColorImage : register(t5);
-Texture2D<float4> g_emissionImage : register(t6);
-Texture2D<float4> g_normalImage : register(t7);
-// Each with its sampler's wraps; trilinear and anisotropic whatever the file says.
-SamplerState g_baseColorSampler : register(s1);
-SamplerState g_emissionSampler : register(s2);
-SamplerState g_normalSampler : register(s3);
+// A part's images, three a material: base colour and emission are sRGB, read as light; the normal map is linear, glTF's
+// tangent space with +Y green. Each with its sampler's wraps; trilinear and anisotropic whatever the file says.
+Texture2D<float4> g_images[18] : register(t0, space1);
+SamplerState g_imageSamplers[18] : register(s0, space1);
+static const uint SLOT_BASE_COLOR = 0;
+static const uint SLOT_EMISSION = 1;
+static const uint SLOT_NORMAL = 2;
+
+// The part's image _image, at _uv: its index is the triangle's material's, which may differ from one triangle to the next.
+float3 PartImage(uint _image, float2 _uv)
+{
+  return g_images[NonUniformResourceIndex(_image)].Sample(g_imageSamplers[NonUniformResourceIndex(_image)], _uv).rgb;
+}
 
 struct MeshVertex
 {
@@ -200,10 +208,10 @@ float3 LampLight(float3 _world, float3 _normal, float3 _face)
 }
 
 // _face turned by the normal map's texel _texel, in glTF's tangent space, along _tangent: its scale stretches the tilt.
-float3 MappedNormal(float3 _face, float4 _tangent, float3 _texel)
+float3 MappedNormal(float3 _face, float4 _tangent, float3 _texel, float _scale)
 {
   float3 tilt = _texel * 2.0 - 1.0;
-  tilt.xy *= g_emission.w;
+  tilt.xy *= _scale;
   const float3 along = normalize(_tangent.xyz - _face * dot(_face, _tangent.xyz));
   const float3 up = cross(_face, along) * (_tangent.w < 0.0 ? -1.0 : 1.0);
   return normalize(along * tilt.x + up * tilt.y + _face * tilt.z);
@@ -213,17 +221,18 @@ float4 main(MeshVertex _vertex) : SV_Target
 {
   const float3 face = normalize(_vertex.normal);
   const uint material = min(_vertex.material, MATERIAL_LAST);
-  const uint bit = 1u << material;
-  // Each image is read only where it serves the material: a part without images draws as it did before them.
+  // The face's material's own images, each read only where it has one: a part without images draws as it did before them.
+  const PartLook look = g_partLooks[g_part];
+  const uint first = material * 3;
   float3 base = g_materials[material].rgb;
-  if ((g_textureMaterials.x & bit) != 0)
+  if ((look.images & (1u << (first + SLOT_BASE_COLOR))) != 0)
   {
-    base *= g_baseColorImage.Sample(g_baseColorSampler, _vertex.uv).rgb;
+    base *= PartImage(first + SLOT_BASE_COLOR, _vertex.uv);
   }
   float3 normal = face;
-  if ((g_textureMaterials.z & bit) != 0 && _vertex.tangent.w != 0.0)
+  if ((look.images & (1u << (first + SLOT_NORMAL))) != 0 && _vertex.tangent.w != 0.0)
   {
-    normal = MappedNormal(face, _vertex.tangent, g_normalImage.Sample(g_normalSampler, _vertex.uv).rgb);
+    normal = MappedNormal(face, _vertex.tangent, PartImage(first + SLOT_NORMAL, _vertex.uv), look.emission[material].w);
   }
   const float3 lamp = g_materials[MATERIAL_LAMP].rgb;
 
@@ -246,9 +255,9 @@ float4 main(MeshVertex _vertex) : SV_Target
     color = lerp(color, lamp * GLASS_GLOW_SHARE, g_lamp);
   }
   // Emission adds light to its own face by the lamps' share, and lights nothing else.
-  if ((g_textureMaterials.y & bit) != 0)
+  if ((look.images & (1u << (first + SLOT_EMISSION))) != 0)
   {
-    color += g_emissionImage.Sample(g_emissionSampler, _vertex.uv).rgb * g_emission.rgb * g_lamp;
+    color += PartImage(first + SLOT_EMISSION, _vertex.uv) * look.emission[material].rgb * g_lamp;
   }
   return float4(saturate(color), 1.0);
 }

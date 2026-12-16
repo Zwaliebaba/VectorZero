@@ -216,7 +216,7 @@ def Main():
   Expect('the emission factor is the windows colour', all(abs(a - b) < 1e-6 for a, b in zip(emissive, WINDOWS)), f'{emissive}')
   scale = material.get('normalTexture', {}).get('scale', 1.0)
   Expect('the Normal Map node\'s strength is the scale', abs(scale - NORMAL_STRENGTH) < 1e-6, f'{scale}')
-  Expect('the part reads its slots', set(part.textures) == {0, 1, 2} and all(texture[2] == 1 for texture in part.textures.values()),
+  Expect('the part reads its slots, all the hull\'s', set(part.textures) == {(0, 0), (0, 1), (0, 2)},
          f'{part.textures}')
   sources = dict(zip(('panels', 'windows', 'grooves'), Images(IMAGE_PIXELS, 3, SEAM_PIXELS)))
   infos = (material['pbrMetallicRoughness']['baseColorTexture'], material['emissiveTexture'], material['normalTexture'])

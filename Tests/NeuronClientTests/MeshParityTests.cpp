@@ -72,7 +72,7 @@ namespace
   Assert::IsFalse(fault.has_value());
   if (_bare)
   {
-    table.parts[0].textures = {};
+    table.parts[0].looks = {};
   }
   return table;
 }

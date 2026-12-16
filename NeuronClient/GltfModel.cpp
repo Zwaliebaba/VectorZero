@@ -713,13 +713,13 @@ struct ReadPart
   std::vector<ModelAttach> attaches;
   std::vector<ModelLight> lights;
   std::map<CornerKey, std::uint32_t> seen;
-  // Its images (ADR-079): in each slot the glTF texture its materials take, and which materials, a bit each; the part's
-  // emission factor and normal scale; and the images read, by their glTF index, in the order first read.
-  std::array<std::optional<std::size_t>, MODEL_SLOT_COUNT> slotTextures = {};
-  std::array<std::uint32_t, MODEL_SLOT_COUNT> slotMaterials = {};
-  std::optional<Color> emission;
-  std::optional<float> normalScale;
-  std::array<std::optional<ModelTexture>, MODEL_SLOT_COUNT> textures = {};
+  // Its images (ADR-079), material by material: in each slot the glTF texture the material takes, its emission factor and
+  // its normal scale; their looks once read; and the images read, by their glTF index, in the order first read.
+  std::array<std::array<std::optional<std::size_t>, MODEL_SLOT_COUNT>, MODEL_SURFACE_COUNT> materialTextures = {};
+  std::array<std::optional<Color>, MODEL_SURFACE_COUNT> emissions = {};
+  std::array<std::optional<float>, MODEL_SURFACE_COUNT> normalScales = {};
+  std::array<ModelMaterialLook, MODEL_SURFACE_COUNT> looks = {};
+  bool glowTextured = false;
   std::vector<PngImage> images;
 };
 
@@ -903,38 +903,44 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
     {
       return fault;
     }
-    // A part carries one image a slot: every material that takes one takes the same, and agrees on its factor.
+    // Each material of a part carries its own images, one a slot, with one emission factor and one normal scale: two
+    // primitives of the same material take the same.
     constexpr std::array<std::string_view, MODEL_SLOT_COUNT> SLOT_NAMES = {"base colour", "emission", "normal map"};
-    bool textured = false;
-    for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+    const bool textured = std::ranges::any_of(use.textures, [](const auto& _texture) { return _texture.has_value(); });
+    if (textured && material >= MODEL_SURFACE_COUNT)
     {
-      if (!use.textures[slot].has_value())
-      {
-        continue;
-      }
-      textured = true;
-      if (_part.slotTextures[slot].has_value() && *_part.slotTextures[slot] != *use.textures[slot])
-      {
-        return Fault(where + ".material", std::format("a part carries one {} image, and its materials name two", SLOT_NAMES[slot]));
-      }
-      _part.slotTextures[slot] = use.textures[slot];
-      _part.slotMaterials[slot] |= 1u << material;
+      _part.glowTextured = true;
     }
-    if (use.textures[static_cast<std::size_t>(ModelSlot::Emission)].has_value())
+    else if (textured)
     {
-      if (_part.emission.has_value() && !Agrees(*_part.emission, use.emission))
+      const std::string_view name = MODEL_MATERIAL_NAMES[material];
+      for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
       {
-        return Fault(where + ".material", "two materials of the part give its emission image two factors");
+        std::optional<std::size_t>& known = _part.materialTextures[material][slot];
+        if (known.has_value() && use.textures[slot] != known)
+        {
+          return Fault(where + ".material", std::format("{} takes two {} images in this part", name, SLOT_NAMES[slot]));
+        }
+        known = use.textures[slot];
       }
-      _part.emission = use.emission;
-    }
-    if (use.textures[static_cast<std::size_t>(ModelSlot::Normal)].has_value())
-    {
-      if (_part.normalScale.has_value() && std::abs(*_part.normalScale - use.normalScale) > MODEL_PALETTE_TOLERANCE)
+      if (use.textures[static_cast<std::size_t>(ModelSlot::Emission)].has_value())
       {
-        return Fault(where + ".material", "two materials of the part give its normal map two scales");
+        std::optional<Color>& known = _part.emissions[material];
+        if (known.has_value() && !Agrees(*known, use.emission))
+        {
+          return Fault(where + ".material", std::format("{} gives its emission image two factors in this part", name));
+        }
+        known = use.emission;
       }
-      _part.normalScale = use.normalScale;
+      if (use.textures[static_cast<std::size_t>(ModelSlot::Normal)].has_value())
+      {
+        std::optional<float>& known = _part.normalScales[material];
+        if (known.has_value() && std::abs(*known - use.normalScale) > MODEL_PALETTE_TOLERANCE)
+        {
+          return Fault(where + ".material", std::format("{} gives its normal map two scales in this part", name));
+        }
+        known = use.normalScale;
+      }
     }
     const bool normalMapped = use.textures[static_cast<std::size_t>(ModelSlot::Normal)].has_value();
     const JsonValue* attributes = primitive.Find("attributes");
@@ -1250,14 +1256,19 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
 /// The part's textures: each slot's image read once, and its sampler's wraps. A texture of KTX2 or WebP is refused.
 [[nodiscard]] std::optional<GltfFault> ReadTextures(const Document& _document, ReadPart& _part)
 {
-  if (_part.glow.value_or(false) && std::ranges::any_of(_part.slotTextures, [](const auto& _texture) { return _texture.has_value(); }))
+  if (_part.glowTextured)
   {
     return Fault("", "a glow part takes no image: the glow is drawn as light added and reads none (ADR-079)");
   }
-  std::map<std::size_t, std::uint32_t> read; // a glTF image's index: where it is in _part.images
-  for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+  std::map<std::size_t, std::uint32_t> read; // a glTF image's index: where it is in _part.images, read once for all
+  for (std::size_t at = 0; at < MODEL_SURFACE_COUNT * MODEL_SLOT_COUNT; ++at)
   {
-    const std::optional<std::size_t>& slotTexture = _part.slotTextures[slot];
+    const std::size_t material = at / MODEL_SLOT_COUNT;
+    const std::size_t slot = at % MODEL_SLOT_COUNT;
+    ModelMaterialLook& look = _part.looks[material];
+    look.emission = _part.emissions[material].value_or(Color{1.0f, 1.0f, 1.0f});
+    look.normalScale = _part.normalScales[material].value_or(1.0f);
+    const std::optional<std::size_t>& slotTexture = _part.materialTextures[material][slot];
     if (!slotTexture.has_value())
     {
       continue;
@@ -1292,7 +1303,6 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
     }
     ModelTexture made;
     made.image = read.at(imageAt);
-    made.materials = _part.slotMaterials[slot];
     if (const JsonValue* samplerIndex = texture.Find("sampler"); samplerIndex != nullptr)
     {
       std::size_t samplerAt = 0;
@@ -1303,7 +1313,7 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
       const JsonValue& sampler = _document.samplers->items[samplerAt];
       made.wrap = {WrapOf(sampler.Find("wrapS")), WrapOf(sampler.Find("wrapT"))};
     }
-    _part.textures[slot] = made;
+    look.textures[slot] = made;
   }
   return std::nullopt;
 }
@@ -1613,18 +1623,18 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
     attach.partId = _partId;
     _table.attaches.push_back(std::move(attach));
   }
-  // The part's images, after every image before them; its slots name them there.
-  for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+  // The part's images, after every image before them; its materials' slots name them there.
+  record.looks = part.looks;
+  for (ModelMaterialLook& look : record.looks)
   {
-    if (const std::optional<ModelTexture>& partTexture = part.textures[slot]; partTexture.has_value())
+    for (std::optional<ModelTexture>& texture : look.textures)
     {
-      ModelTexture texture = *partTexture;
-      texture.image += static_cast<std::uint32_t>(_table.images.size());
-      record.textures[slot] = texture;
+      if (texture.has_value())
+      {
+        texture->image += static_cast<std::uint32_t>(_table.images.size());
+      }
     }
   }
-  record.emission = part.emission.value_or(Color{1.0f, 1.0f, 1.0f});
-  record.normalScale = part.normalScale.value_or(1.0f);
   for (PngImage& image : part.images)
   {
     _table.images.push_back(std::move(image));

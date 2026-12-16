@@ -10,7 +10,7 @@ It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
     CRC checked, on TEXCOORD_0 alone and unmoved by KHR_texture_transform;
   - every part gives a material the same colour, and each part names the points the game needs (REQUIRED_NODES), every
     Top and socket on the spire's axis;
-  - the parts together are within the budget, 100,000 vertices and 3 MB as a table of 52-byte vertices (images apart);
+  - the parts together are within the budget, 100,000 vertices and 6.5 MB as a table of 52-byte vertices (images apart);
   - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's.
 It needs no Blender and no package: Python 3.11 or later.
 """

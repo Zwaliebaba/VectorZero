@@ -195,22 +195,14 @@ private:
   bool m_geometryUploaded = false;
   std::uint32_t m_framesSinceUpload = 0;
 
-  /// A part's images as the pixel shader reads them (Shader/MeshPS.hlsl, b2): the emission's factor, the normal map's scale,
-  /// and which materials each slot serves.
-  struct PartConstants
-  {
-    std::array<float, 4> emission = {1.0f, 1.0f, 1.0f, 1.0f};
-    std::array<std::uint32_t, 4> materials = {};
-  };
-  /// Where a part's three views and three samplers start in their heaps, its constants, and by slot which of m_textures
-  /// each view names and how it wraps: the neutral three until a slot has an image.
+  /// Where a part's eighteen views and samplers start in their heaps, three a material, and for each which of m_textures it
+  /// names and how it wraps: the neutral white, black and flat until a material's slot has an image.
   struct PartTextures
   {
     UINT views = 0;
     UINT samplers = 0;
-    PartConstants constants;
-    std::array<UINT, MODEL_SLOT_COUNT> texture = {0, 1, 2};
-    std::array<std::array<ModelWrap, 2>, MODEL_SLOT_COUNT> wrap = {};
+    std::array<UINT, MODEL_SURFACE_COUNT * MODEL_SLOT_COUNT> texture = {0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2};
+    std::array<std::array<ModelWrap, 2>, MODEL_SURFACE_COUNT * MODEL_SLOT_COUNT> wrap = {};
   };
   /// One copy of a texture's mipmap from upload memory.
   struct TextureCopy
@@ -223,6 +215,7 @@ private:
   std::vector<PartTextures> m_partTextures;                       // by part
   std::vector<TextureCopy> m_textureCopies;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_textureStaging;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_looks; // every part's materials' looks (PartLook), for the pixel shader
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_samplerHeap;
   UINT m_samplerDescriptorBytes = 0;
   UINT m_shaderHeapSize = 0;

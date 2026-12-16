@@ -285,6 +285,8 @@ class Stage:
     images = ImagesOf(_imported)
     if not images or _mode == 'black' or _material.name.startswith('glow'):
       return _material
+    # Each material of a part has its own images and factors (ADR-079): this one's, by its number.
+    number = MATERIAL_NAMES.index(_imported.name.split('.')[0])
     material = _material.copy()
     material.name = f'{_material.name}-{_part}'
     tree = material.node_tree
@@ -305,7 +307,7 @@ class Stage:
       texture = tree.nodes.new('ShaderNodeTexImage')
       texture.image = images['normal']
       mapped = tree.nodes.new('ShaderNodeNormalMap')
-      mapped.inputs['Strength'].default_value = self.Read(_part).normalScale
+      mapped.inputs['Strength'].default_value = self.Read(_part).normalScale.get(number, 1.0)
       tree.links.new(texture.outputs['Color'], mapped.inputs['Color'])
       tree.links.new(mapped.outputs['Normal'], shader.inputs['Normal'])
     if 'emission' in images and _mode == 'lit':
@@ -317,7 +319,7 @@ class Stage:
       mix.blend_type = 'MULTIPLY'
       mix.inputs['Factor'].default_value = 1.0
       tree.links.new(texture.outputs['Color'], mix.inputs[6])
-      mix.inputs[7].default_value = (*self.Read(_part).emission, 1.0)
+      mix.inputs[7].default_value = (*self.Read(_part).emission.get(number, (1.0, 1.0, 1.0)), 1.0)
       emission = tree.nodes.new('ShaderNodeEmission')
       tree.links.new(mix.outputs[2], emission.inputs['Color'])
       added = tree.nodes.new('ShaderNodeAddShader')

@@ -36,7 +36,7 @@ SURFACE_COUNT = 6
 LAMP = MATERIAL_NAMES.index('lamp')
 GLOW = MATERIAL_NAMES.index('glow')
 BUDGET_VERTICES = 100_000
-BUDGET_BYTES = 3_000_000
+BUDGET_BYTES = 6_500_000  # 100,000 vertices at 52 bytes and 3 indices a vertex, with 26 parts and the header: 6,401,264 (ADR-079)
 UNIT_TOLERANCE = 1.0e-5
 DEGENERATE_CROSS_SQUARED = 1.0e-18
 # Two parts give a material one colour when every channel agrees within this.
@@ -83,10 +83,10 @@ class GltfPart:
     self.attaches = {}  # name: (position, forward)
     self.lights = []  # GltfLight, in the order the node tree reaches them
     self.uvs = []  # each vertex's TEXCOORD_0, (0, 0) where it has none
-    self.textures = {}  # slot number: (image index, (wrapS, wrapT), material bits), as ModelTexture
+    self.textures = {}  # (material number, slot number): (image index, (wrapS, wrapT)), as ModelMaterialLook's
     self.images = []  # (width, height) of each image read, in the order first read
-    self.emission = (1.0, 1.0, 1.0)
-    self.normalScale = 1.0
+    self.emission = {}  # material number: its emission's factor times its strength, where it has an emission image
+    self.normalScale = {}  # material number: its normal map's scale, where it has one
 
 
 QUARTER_TURN = math.pi / 2
@@ -483,11 +483,13 @@ def CheckPng(_bytes, _where):
 WRAPS = {10497: 0, 33071: 1, 33648: 2}  # repeat, clamp, mirror, as ModelWrap
 
 
-def ReadTextures(_document, _part, _slots, _materials):
-  """The part's textures, as NeuronClient's ReadTextures reads them: each slot's image once, its sampler's wraps."""
+def ReadTextures(_document, _part, _materialSlots):
+  """The part's textures, as NeuronClient's ReadTextures reads them: each material's slots, each image once, its sampler's
+  wraps."""
   read = {}
-  for slot in sorted(_slots):
-    textureAt = _slots[slot]
+  for material, slot in sorted((material, slot) for material, named in _materialSlots.items() for slot in range(3)
+                               if named[slot] is not None):
+    textureAt = _materialSlots[material][slot]
     where = f'textures[{textureAt}]'
     texture = _document.textures[textureAt]
     for name in texture.get('extensions', {}):
@@ -512,16 +514,15 @@ def ReadTextures(_document, _part, _slots, _materials):
     if 'sampler' in texture:
       sampler = _document.samplers[_Index(texture['sampler'], len(_document.samplers), f'{where}.sampler')]
       wraps = (WRAPS.get(sampler.get('wrapS', 10497), 0), WRAPS.get(sampler.get('wrapT', 10497), 0))
-    _part.textures[slot] = (read[imageAt], wraps, _materials[slot])
+    _part.textures[(material, slot)] = (read[imageAt], wraps)
 
 
 def ReadGltf(_bytes):
   """The part _bytes holds, read as the game reads it. Raises GltfFault on what the game refuses."""
   document = Document(_bytes)
   part = GltfPart()
-  part.slots = {}  # slot: the glTF texture its materials take
-  part.slotMaterials = {0: 0, 1: 0, 2: 0}
-  part.slotFactors = {}
+  part.materialSlots = {}  # material number: the glTF textures of its three slots, None where it has none
+  part.glowTextured = False
   seen = {}
   firstGlow = None
   sceneAt = document.json.get('scene', 0)
@@ -572,11 +573,9 @@ def ReadGltf(_bytes):
   if not part.indices:
     raise GltfFault('', 'the part has no faces')
   part.glow = firstGlow
-  if part.glow and part.slots:
+  if part.glowTextured:
     raise GltfFault('', 'a glow part takes no image: the glow is drawn as light added and reads none (ADR-079)')
-  ReadTextures(document, part, part.slots, part.slotMaterials)
-  part.emission = part.slotFactors.get('emission', (1.0, 1.0, 1.0))
-  part.normalScale = part.slotFactors.get('scale', 1.0)
+  ReadTextures(document, part, part.materialSlots)
   low = list(part.vertices[0][0])
   high = list(part.vertices[0][0])
   for position, _, _ in part.vertices:
@@ -614,21 +613,27 @@ def _AddMesh(_document, _part, _seen, _firstGlow, _meshAt, _world, _nodeWhere):
       elif any(abs(a - b) > PALETTE_TOLERANCE for a, b in zip(known, color)):
         raise GltfFault(f'{where}.material', f'{MATERIAL_NAMES[material]} is given two colours in this part')
     textures, scale, emission = MaterialTextures(_document, primitive['material'])
-    for slot, texture in textures.items():
-      if _part.slots.get(slot, texture) != texture:
-        raise GltfFault(f'{where}.material', f'a part carries one {SLOT_NAMES[slot]} image, and its materials name two')
-      _part.slots[slot] = texture
-      _part.slotMaterials[slot] |= 1 << material
-    if 1 in textures:
-      known = _part.slotFactors.get('emission')
-      if known is not None and any(abs(a - b) > PALETTE_TOLERANCE for a, b in zip(known, emission)):
-        raise GltfFault(f'{where}.material', 'two materials of the part give its emission image two factors')
-      _part.slotFactors['emission'] = emission
-    if 2 in textures:
-      known = _part.slotFactors.get('scale')
-      if known is not None and abs(known - scale) > PALETTE_TOLERANCE:
-        raise GltfFault(f'{where}.material', 'two materials of the part give its normal map two scales')
-      _part.slotFactors['scale'] = scale
+    # Each material of a part carries its own images, one a slot, with one emission factor and one normal scale.
+    if textures and material == GLOW:
+      _part.glowTextured = True
+    elif textures:
+      name = MATERIAL_NAMES[material]
+      named = tuple(textures.get(slot) for slot in range(3))
+      known = _part.materialSlots.get(material)
+      if known is not None and known != named:
+        slot = next(slot for slot in range(3) if known[slot] != named[slot])
+        raise GltfFault(f'{where}.material', f'{name} takes two {SLOT_NAMES[slot]} images in this part')
+      _part.materialSlots[material] = named
+      if 1 in textures:
+        known = _part.emission.get(material)
+        if known is not None and any(abs(a - b) > PALETTE_TOLERANCE for a, b in zip(known, emission)):
+          raise GltfFault(f'{where}.material', f'{name} gives its emission image two factors in this part')
+        _part.emission[material] = emission
+      if 2 in textures:
+        known = _part.normalScale.get(material)
+        if known is not None and abs(known - scale) > PALETTE_TOLERANCE:
+          raise GltfFault(f'{where}.material', f'{name} gives its normal map two scales in this part')
+        _part.normalScale[material] = scale
     normalMapped = 2 in textures
     attributes = primitive.get('attributes', {})
     if 'POSITION' not in attributes:

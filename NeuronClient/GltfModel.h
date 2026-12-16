@@ -52,7 +52,7 @@ inline constexpr std::array<std::string_view, MODEL_MATERIAL_COUNT> MODEL_MATERI
 inline constexpr std::uint32_t MODEL_MATERIAL_LAMP = 3;
 /// The budget over every part: the vertices, and the bytes the baked layout would take for them (ADR-072).
 inline constexpr std::size_t MODEL_BUDGET_VERTICES = 100'000;
-inline constexpr std::size_t MODEL_BUDGET_BYTES = 3'000'000;
+inline constexpr std::size_t MODEL_BUDGET_BYTES = 6'500'000; // 100,000 vertices at 52 bytes and 3 indices a vertex: ADR-079
 /// A normal further than this from unit length is made unit.
 inline constexpr double MODEL_UNIT_TOLERANCE = 1.0e-5;
 /// A triangle whose cross product's square is no more than this, in m⁴, has no area to draw and is dropped.
