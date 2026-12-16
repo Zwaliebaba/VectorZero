@@ -263,7 +263,7 @@ public:
 
 private:
   static constexpr double BARE_LIMIT_LEVELS = 0.05;
-  static constexpr double TEXTURED_LIMIT_LEVELS = 2.0;
+  static constexpr double TEXTURED_LIMIT_LEVELS = 1.0;
 };
 
 } // namespace NeuronClientTests
