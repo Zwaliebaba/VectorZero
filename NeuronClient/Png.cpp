@@ -4,9 +4,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <format>
 #include <string_view>
+#include <utility>
 
 namespace NeuronClient
 {
@@ -85,7 +89,7 @@ public:
   }
 
   /// _count whole bytes, after ToByte, or nothing past the end.
-  [[nodiscard]] bool Bytes(std::size_t _count, std::vector<std::uint8_t>& _out) noexcept
+  [[nodiscard]] bool Bytes(std::size_t _count, std::vector<std::uint8_t>& _out)
   {
     while (_count > 0 && m_held >= 8)
     {
