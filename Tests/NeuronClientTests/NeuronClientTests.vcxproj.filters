@@ -50,6 +50,9 @@
     <ClCompile Include="PngTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="StarShadowTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="TexturesTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>

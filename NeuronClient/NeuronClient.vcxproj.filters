@@ -72,6 +72,9 @@
     <ClInclude Include="MeshLights.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="MeshStarShadow.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="Png.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -164,6 +167,9 @@
     <ClCompile Include="MeshLights.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="MeshStarShadow.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="Png.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
@@ -221,6 +227,9 @@
       <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\MeshShadowVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshStarShadowVS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\MeshShadowPS.hlsl">

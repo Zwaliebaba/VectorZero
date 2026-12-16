@@ -120,6 +120,28 @@ public:
   {
     m_meshes.InvalidateShadows();
   }
+  /// The star's shadow (D321): its map's GPU time on the last frame read back, whether the last pass made it, its view,
+  /// and its memory; and a call to make it again at the next pass.
+  [[nodiscard]] std::optional<double> LastStarShadowGpuMilliseconds() const noexcept
+  {
+    return m_meshes.LastStarShadowGpuMilliseconds();
+  }
+  [[nodiscard]] bool LastStarShadowMade() const noexcept
+  {
+    return m_meshes.LastStarShadowMade();
+  }
+  [[nodiscard]] const MeshStarView& StarView() const noexcept
+  {
+    return m_meshes.StarView();
+  }
+  [[nodiscard]] std::uint64_t StarShadowBytes() const noexcept
+  {
+    return m_meshes.StarShadowBytes();
+  }
+  void InvalidateStarShadow() noexcept
+  {
+    m_meshes.InvalidateStarShadow();
+  }
 
   /// How many bytes of upload memory the last frame used.
   [[nodiscard]] std::uint64_t LastUploadBytes() const noexcept

@@ -7,6 +7,7 @@
 
 #include "DrawList.h"
 #include "MeshLights.h"
+#include "MeshStarShadow.h"
 #include "ModelTable.h"
 #include "SwapChain.h"
 #include "UploadRing.h"
@@ -32,6 +33,12 @@ class GraphicsDevice;
 /// (MeshShadowCache): a change of the station or of a lamp, never a move of the camera, and every frame for a light that
 /// moves. A light whose map has no room is not drawn and is counted as a fault.
 ///
+/// The star casts shadows too (D321): one orthographic map of 2,048 x 2,048 texels of 16-bit depth from the star over the
+/// station and the ships at it, in the station's own space, made when the star's direction in that space changes, a drag
+/// that turns the station, or when what it falls on does, a change of layout or a ship that moves (MeshStarShadowKey). Every
+/// solid casts into it, a lamp's faces among them; the glow does not. The lit pass multiplies the star's light by it, with
+/// a penumbra as wide as the star's disc makes it and never narrower than the lamps' 3 x 3 filter (MeshStarVisibility).
+///
 /// A part of the glow material (C-21) is drawn by a second pipeline after the solids: as light added, tested against
 /// the solids' depth and writing none, from both sides, so it is never a solid surface (Shader/MeshGlowPS.hlsl).
 ///
@@ -39,7 +46,7 @@ class GraphicsDevice;
 /// target of four samples a pixel and lays the mean over the frame (Shader/MeshResolvePS.hlsl), so that only the
 /// solids pay for the samples.
 ///
-/// The GPU's time for a frame's first pass is measured with timestamps of its own, its shadow maps and its lit pass apart,
+/// The GPU's time for a frame's first pass is measured with timestamps of its own, its lamps' shadow maps, the star's and its lit pass apart,
 /// and read back when the same frame in flight comes round again, as the swap chain reads the frame's.
 ///
 /// A part's images (ADR-079) are made into textures once, with their mipmaps, at Create, and copied to the GPU with the
@@ -87,14 +94,20 @@ public:
   /// which _stationFrame puts in the world; the maps are made and kept in that space (ADR-078). It leaves the command list on its own root signature,
   /// pipeline, topology, descriptor heap and a viewport of the frame, and on the frame's render target with no depth:
   /// whoever draws next sets what it needs again.
-  void Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants, std::span<const MeshInstance> _instances,
-              std::span<const MeshLight> _lights, std::span<const std::uint32_t> _lightIndices, const MeshTransform& _stationFrame,
-              UploadRing& _ring);
+  /// _starToward is the scene's, in the world, from which the star's map is made in the station's space.
+  void Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants, const std::array<float, 4>& _starToward,
+              std::span<const MeshInstance> _instances, std::span<const MeshLight> _lights, std::span<const std::uint32_t> _lightIndices,
+              const MeshTransform& _stationFrame, UploadRing& _ring);
 
   /// Every shadow map is made again at the next pass, as a change of station would: the measure of that cost (ADR-078).
   void InvalidateShadows() noexcept
   {
     m_shadowCache.Invalidate();
+  }
+  /// The star's map is made again at the next pass (D321).
+  void InvalidateStarShadow() noexcept
+  {
+    m_starKey.reset();
   }
 
   /// The GPU's time for the first mesh pass of the most recent frame whose timestamps have been read back, in
@@ -112,6 +125,20 @@ public:
   {
     return m_lastLitGpuMilliseconds;
   }
+  /// Of the same, the star's map alone, which is nothing on a frame that did not make it; and whether it made it.
+  [[nodiscard]] std::optional<double> LastStarShadowGpuMilliseconds() const noexcept
+  {
+    return m_lastStarShadowGpuMilliseconds;
+  }
+  [[nodiscard]] bool LastStarShadowMade() const noexcept
+  {
+    return m_lastStarShadowMade;
+  }
+  /// The star's map's view, as last made: its texels' size and its depth's range.
+  [[nodiscard]] const MeshStarView& StarView() const noexcept
+  {
+    return m_starView;
+  }
 
   /// The last pass's lights, the shadow views it made, and its lights that had no map and were not drawn.
   [[nodiscard]] std::size_t LastLightCount() const noexcept
@@ -126,14 +153,18 @@ public:
   {
     return m_lastShadowFaults;
   }
-  /// The slices the shadow array holds, and the GPU memory it takes, in bytes.
+  /// The slices the shadow array holds, and the GPU memory the shadows take, the array's and the star's map's, in bytes.
   [[nodiscard]] std::uint32_t ShadowSlices() const noexcept
   {
     return m_shadowCache.Slices();
   }
   [[nodiscard]] std::uint64_t ShadowBytes() const noexcept
   {
-    return m_shadowBytes;
+    return m_shadowBytes + m_starShadowBytes;
+  }
+  [[nodiscard]] std::uint64_t StarShadowBytes() const noexcept
+  {
+    return m_starShadowBytes;
   }
 
   /// The parts' textures (ADR-079): how many, the GPU memory they take with their mipmaps, in bytes, the neutral ones among
@@ -173,6 +204,11 @@ private:
   /// Places every light's map, making those whose key is new, and fills m_lights' slices and m_views.
   void RecordShadows(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances);
   void TransitionShadows(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept;
+  /// The star's map and its views; made at Create, once.
+  [[nodiscard]] bool CreateStarShadow() noexcept;
+  /// Makes the star's map from _towardStar, in the station's space, where its key is new.
+  void RecordStarShadow(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances,
+                        const std::array<float, 3>& _towardStar);
 
   GraphicsDevice* m_graphics = nullptr;
   ID3D12Device* m_device = nullptr;
@@ -258,6 +294,16 @@ private:
   std::size_t m_lastShadowViewsMade = 0;
   std::size_t m_lastShadowFaults = 0;
 
+  // The star's map (D321).
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_starShadowPipeline;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_starShadow;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_starTargetHeap;
+  D3D12_RESOURCE_STATES m_starState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+  std::uint64_t m_starShadowBytes = 0;
+  std::optional<std::uint64_t> m_starKey;
+  MeshStarView m_starView;
+  bool m_lastStarShadowMade = false;
+
   Microsoft::WRL::ComPtr<ID3D12QueryHeap> m_timestampHeap;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_timestampReadback;
   std::uint64_t m_timestampFrequency = 0;
@@ -267,6 +313,7 @@ private:
   std::optional<double> m_lastGpuMilliseconds;
   std::optional<double> m_lastShadowGpuMilliseconds;
   std::optional<double> m_lastLitGpuMilliseconds;
+  std::optional<double> m_lastStarShadowGpuMilliseconds;
 };
 
 } // namespace NeuronClient

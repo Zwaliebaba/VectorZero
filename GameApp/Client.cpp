@@ -461,6 +461,10 @@ bool Client::Redraw()
     m_lightBenchReading.textureBytes = m_renderer.TextureBytes();
     m_lightBenchReading.texturePrepareMilliseconds = m_renderer.TexturePrepareMilliseconds();
     m_lightBenchReading.uploadMilliseconds = m_renderer.UploadGpuMilliseconds();
+    m_lightBenchReading.starMilliseconds = m_renderer.LastStarShadowGpuMilliseconds();
+    m_lightBenchReading.starTexelMeters = m_renderer.StarView().texelMeters;
+    m_lightBenchReading.starDepthMeters = m_renderer.StarView().depthMeters;
+    m_lightBenchReading.starShadowBytes = m_renderer.StarShadowBytes();
   }
   // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it, a device is
   // measured by it (ADR-072), and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time

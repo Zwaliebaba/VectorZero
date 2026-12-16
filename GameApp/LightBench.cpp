@@ -137,6 +137,10 @@ LightBench::LightBench(const NeuronClient::ModelTable& _table, std::optional<Lig
   m_gpu.reserve(LIGHT_BENCH_FRAMES);
   m_shadow.reserve(LIGHT_BENCH_FRAMES);
   m_litPass.reserve(LIGHT_BENCH_FRAMES);
+  m_starAtRest.reserve(LIGHT_BENCH_FRAMES);
+  m_dragStar.reserve(LIGHT_BENCH_DRAG_FRAMES);
+  m_dragGpu.reserve(LIGHT_BENCH_DRAG_FRAMES);
+  m_dragLit.reserve(LIGHT_BENCH_DRAG_FRAMES);
   m_changes.assign(LIGHT_BENCH_CHANGES, 0.0);
 }
 
@@ -170,6 +174,26 @@ void LightBench::Take(const LightBenchReading& _last)
     {
       m_litPass.push_back(*_last.litMilliseconds);
     }
+    if (_last.starMilliseconds.has_value())
+    {
+      m_starAtRest.push_back(*_last.starMilliseconds);
+    }
+    return;
+  }
+  if (drawn >= DragStart())
+  {
+    // The drag: every frame makes the star's map again; its first frames' timestamps are the frames' before it.
+    if (drawn >= DragStart() + LIGHT_BENCH_DRAG_LAG_FRAMES)
+    {
+      for (const auto& [value, samples] : {std::pair{_last.starMilliseconds, &m_dragStar}, std::pair{_last.gpuMilliseconds, &m_dragGpu},
+                                           std::pair{_last.litMilliseconds, &m_dragLit}})
+      {
+        if (value.has_value())
+        {
+          samples->push_back(*value);
+        }
+      }
+    }
     return;
   }
   const std::size_t change = (drawn - LIGHT_BENCH_SETTLE_FRAMES - LIGHT_BENCH_FRAMES) / LIGHT_BENCH_CHANGE_FRAMES;
@@ -191,9 +215,20 @@ LightBenchStep LightBench::Advance(const LightBenchReading& _last)
   }
   // Each change of station starts its run of frames with every map made again.
   constexpr std::size_t AT_REST_END = LIGHT_BENCH_SETTLE_FRAMES + LIGHT_BENCH_FRAMES;
-  step.invalidateShadows = m_frame >= AT_REST_END && (m_frame - AT_REST_END) % LIGHT_BENCH_CHANGE_FRAMES == 0;
+  step.invalidateShadows = m_frame >= AT_REST_END && m_frame < DragStart() && (m_frame - AT_REST_END) % LIGHT_BENCH_CHANGE_FRAMES == 0;
   ++m_frame;
   return step;
+}
+
+NeuronClient::MeshTransform LightBench::Frame() const noexcept
+{
+  // m_frame counts the frame being drawn from 1.
+  if (m_frame <= DragStart())
+  {
+    return NeuronClient::MESH_IDENTITY;
+  }
+  return NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y,
+                                  static_cast<double>(m_frame - DragStart()) * LIGHT_BENCH_DRAG_RADIANS_PER_FRAME);
 }
 
 void LightBench::Draw(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area) const
@@ -223,7 +258,7 @@ void LightBench::Draw(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area) co
   SetShieldGlow(scene, ShieldShapeOf(m_table), eye, plan.heightMeters, SHIELD_TOP_LEVEL, 0.0, std::nullopt);
 
   _ui.Draw().FillRect(_area, NeuronClient::Color{0.0f, 0.0f, 0.0f, 1.0f});
-  _ui.Draw().DrawMeshes(scene, m_instances, m_lit.lights, m_lit.assignment.indices);
+  _ui.Draw().DrawMeshes(scene, m_instances, m_lit.lights, m_lit.assignment.indices, Frame());
   const std::wstring progress =
     std::format(L"Measuring the {}: frame {} of {}, {} lights", m_textures.has_value() ? L"parts' textures" : L"lamps' lights", m_frame,
                 TotalFrames(), m_lit.lights.size());
@@ -251,6 +286,12 @@ std::string LightBench::Json(const LightBenchDevice& _device) const
                 m_textures.has_value() ? m_textures->images : 0,
                 number(m_textures.has_value() ? std::optional<double>(m_textures->readMilliseconds) : std::nullopt),
                 Escaped(m_textures.has_value() ? m_textures->folder : std::string()));
+  // The star's map (D321): its memory and view, its time at rest, where it should be made on no frame, and the drag.
+  const std::string star = std::format(
+    R"({{"mapBytes": {}, "texelMeters": [{:.4f}, {:.4f}], "depthMeters": {:.1f}, "atRestMilliseconds": {}, )"
+    R"("drag": {{"frames": {}, "radiansPerFrame": {}, "remakeMilliseconds": {}, "gpuFrameMilliseconds": {}, "litPassMilliseconds": {}}}}})",
+    m_latest.starShadowBytes, m_latest.starTexelMeters[0], m_latest.starTexelMeters[1], m_latest.starDepthMeters, Spread(m_starAtRest),
+    LIGHT_BENCH_DRAG_FRAMES, LIGHT_BENCH_DRAG_RADIANS_PER_FRAME, Spread(m_dragStar), Spread(m_dragGpu), Spread(m_dragLit));
   return std::format(
     "{{\n"
     "  \"measure\": \"{}\",\n"
@@ -261,14 +302,15 @@ std::string LightBench::Json(const LightBenchDevice& _device) const
     "             \"litPassMilliseconds\": {}}},\n"
     "  \"firstShadowMakeMilliseconds\": {:.4f},\n"
     "  \"stationChange\": {{\"count\": {}, \"shadowViewsMade\": {}, \"shadowPassMilliseconds\": [{}], \"spread\": {}}},\n"
-    "  \"textures\": {}\n"
+    "  \"textures\": {},\n"
+    "  \"starShadow\": {}\n"
     "}}\n",
     m_textures.has_value() ? "the parts' textures, three images on each part (ADR-079, D320)"
                            : "the lamps' lights and their shadows (ADR-078, D319)",
     Escaped(_device.adapter), _device.widthPixels, _device.heightPixels, _device.multisampled ? "true" : "false", m_instances.size(),
     m_lit.lights.size(), NeuronClient::MESH_LIGHTS_PER_PART, m_lit.assignment.mostMet, m_lit.assignment.capped, m_latest.shadowSlices,
     m_latest.shadowBytes, m_latest.shadowFaults, m_wall.size(), Spread(m_wall), Spread(m_gpu), Spread(m_shadow), Spread(m_litPass),
-    m_firstMake, m_changes.size(), m_changeViews, changes, Spread(m_changes), textures);
+    m_firstMake, m_changes.size(), m_changeViews, changes, Spread(m_changes), textures, star);
 }
 
 } // namespace GameApp

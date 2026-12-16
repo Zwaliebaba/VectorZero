@@ -1,12 +1,16 @@
 #include "pch.h"
 
+#include "BaseFixture.h"
 #include "LightBench.h"
+#include "MeshStarShadow.h"
 #include "ShieldGlow.h"
 #include "StationParts.h"
 #include "StationTable.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <string>
 #include <vector>
@@ -64,6 +68,7 @@ public:
     GameApp::LightBench bench(StationTable());
     std::size_t invalidations = 0;
     std::size_t frames = 0;
+    std::size_t turned = 0;
     GameApp::LightBenchReading reading;
     for (std::size_t call = 0; call < GameApp::LightBench::TotalFrames() + 5; ++call)
     {
@@ -73,6 +78,7 @@ public:
         break;
       }
       ++frames;
+      turned += bench.Frame() == NeuronClient::MESH_IDENTITY ? 0 : 1;
       invalidations += step.invalidateShadows ? 1 : 0;
       // The renderer's readings for the frame just drawn: the first make's time comes back on the third frame, a frame at
       // rest makes nothing, and a change's maps take 7 ms, read back two frames after it.
@@ -85,6 +91,11 @@ public:
       reading.shadowSlices = 96;
       reading.shadowBytes = 12'582'912;
       reading.lights = 3;
+      // D321: the star's map is made on no frame at rest, and on every frame of the drag, 2.5 ms each.
+      reading.starMilliseconds = drawn >= GameApp::LightBench::DragStart() ? 2.5 : 0.001;
+      reading.starShadowBytes = 8'388'608;
+      reading.starTexelMeters = {0.2f, 0.38f};
+      reading.starDepthMeters = 605.0f;
       if (drawn >= GameApp::LIGHT_BENCH_SETTLE_FRAMES + GameApp::LIGHT_BENCH_FRAMES)
       {
         const std::size_t into =
@@ -95,6 +106,7 @@ public:
     }
     Assert::AreEqual(GameApp::LightBench::TotalFrames(), frames);
     Assert::AreEqual(GameApp::LIGHT_BENCH_CHANGES, invalidations, L"one forced re-render a change of station");
+    Assert::AreEqual(GameApp::LIGHT_BENCH_DRAG_FRAMES, turned, L"the station turns on the drag's frames alone");
     Assert::IsTrue(bench.Finished());
     const std::string json = bench.Json({"Adapter \"X\"", 2560, 1600, true});
     Assert::IsTrue(json.find(R"("adapter": "Adapter \"X\"")") != std::string::npos);
@@ -104,6 +116,11 @@ public:
     Assert::IsTrue(json.find(R"("stationChange": {"count": 10, "shadowViewsMade": 18)") != std::string::npos);
     Assert::IsTrue(json.find(R"("spread": {"median":7.0000,"p95":7.0000,"count":10})") != std::string::npos);
     Assert::IsTrue(json.find(R"("shadowMapBytes": 12582912)") != std::string::npos);
+    Assert::IsTrue(json.find(R"("starShadow": {"mapBytes": 8388608, "texelMeters": [0.2000, 0.3800], "depthMeters": 605.0, )"
+                             R"("atRestMilliseconds": {"median":0.0010,"p95":0.0010,"count":600}, "drag": {"frames": 120, )"
+                             R"("radiansPerFrame": 0.01, "remakeMilliseconds": {"median":2.5000,"p95":2.5000,"count":117})") !=
+                     std::string::npos,
+                   std::wstring(json.begin(), json.end()).c_str());
     Assert::IsTrue(json.find(R"j("measure": "the lamps' lights and their shadows (ADR-078, D319)")j") != std::string::npos);
     Assert::IsTrue(json.find(R"("uploadGpuMilliseconds": null, "images": 0, "folderReadMilliseconds": null)") != std::string::npos);
   }
@@ -128,6 +145,49 @@ public:
     Assert::IsTrue(json.find(R"("textures": {"count": 81, "gpuBytes": 436207616, "mipsAndUploadMemoryMilliseconds": 2200.0000, )"
                              R"("uploadGpuMilliseconds": 2.5000, "images": 78, "folderReadMilliseconds": 3100.0000, )"
                              R"("folder": "D:\\Measure"})") != std::string::npos);
+  }
+
+  TEST_METHOD(TheStarsMapCoversTheStationAndItsShipsAtBothHeights)
+  {
+    // D321: the star's view is fitted to every part and ship that stands still, at the home station's start (Command 1,
+    // 130 m) and at its highest with the Dock full (626 m), for a star from the side, the measure's star and one high
+    // overhead. Every corner lies on the map; the figures are the texels' size across the map.
+    const NeuronClient::ModelTable& table = StationTable();
+    const GameApp::StationPlan low =
+      GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(), GameApp::StationGeometryOf(&table));
+    const std::vector<NeuronClient::MeshInstance> start = GameApp::StationInstances(table, low, 0.0);
+    const std::vector<NeuronClient::MeshInstance> full = GameApp::LightBenchInstances(table);
+    for (const auto& [name, instances] : {std::pair{"Command 1", &start}, std::pair{"highest, Dock full", &full}})
+    {
+      float top = 0.0f;
+      for (const std::array<float, 3> star :
+           {std::array<float, 3>{1.0f, 0.0f, 0.0f}, std::array<float, 3>{0.55f, 0.35f, -0.76f}, std::array<float, 3>{0.2f, 0.95f, 0.24f}})
+      {
+        const NeuronClient::MeshStarView view = NeuronClient::MeshStarShadowView(star, *instances, table.parts);
+        Assert::IsTrue(view.valid);
+        for (const NeuronClient::MeshInstance& instance : *instances)
+        {
+          const NeuronClient::ModelPart& part = table.parts[instance.part];
+          if (part.glow)
+          {
+            continue;
+          }
+          const NeuronClient::MeshBox box = NeuronClient::MeshBoxAt(instance.world, part.boundsMin, part.boundsMax);
+          top = std::max(top, box.high[1]);
+          for (std::size_t corner = 0; corner < 8; ++corner)
+          {
+            const std::array<float, 3> at = {(corner & 1u) != 0 ? box.high[0] : box.low[0], (corner & 2u) != 0 ? box.high[1] : box.low[1],
+                                             (corner & 4u) != 0 ? box.high[2] : box.low[2]};
+            const std::array<float, 4> clip = NeuronClient::MeshClipAt(view.clip, at);
+            Assert::IsTrue(std::abs(clip[0]) <= 1.0f && std::abs(clip[1]) <= 1.0f && clip[2] >= 0.0f && clip[2] <= 1.0f);
+          }
+        }
+        Logger::WriteMessage(
+          std::format("StarShadow: {} ({:.0f} m), star ({:.2f}, {:.2f}, {:.2f}): texels {:.3f} x {:.3f} m, depth {:.0f} m\n", name, top,
+                      star[0], star[1], star[2], view.texelMeters[0], view.texelMeters[1], view.depthMeters)
+            .c_str());
+      }
+    }
   }
 };
 
