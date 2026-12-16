@@ -27,7 +27,6 @@
 #include <limits>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -77,7 +76,7 @@ constexpr bool STATION_MULTISAMPLE = false;
 }
 
 /// _text, UTF-8, as the wide text a message box shows.
-[[nodiscard]] std::wstring WideFromUtf8(std::string_view _text)
+[[nodiscard]] std::wstring WideFromUtf8(const std::string& _text)
 {
   if (_text.empty())
   {

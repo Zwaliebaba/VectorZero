@@ -113,6 +113,7 @@ void ExpectFault(std::string_view _text, std::size_t _line, std::string_view _wo
 [[nodiscard]] std::vector<NeuronClient::ObjFile> StationFiles()
 {
   std::vector<NeuronClient::ObjFile> files;
+  files.reserve(NeuronClient::STATION_PART_COUNT);
   for (std::uint32_t part = 0; part < NeuronClient::STATION_PART_COUNT; ++part)
   {
     files.push_back({part, NeuronClient::STATION_PART_NAMES[part]});
