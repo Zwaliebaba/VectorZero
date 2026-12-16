@@ -150,6 +150,7 @@ public:
     ModelTable table = Boxes(12, 10, 1'000.0f);
     table.parts[11].glow = true;
     std::vector<MeshInstance> instances;
+    instances.reserve(13);
     for (std::uint32_t at = 0; at < 10; ++at)
     {
       instances.push_back(At(at, 3.0f * static_cast<float>(at + 1), 0.0f, 0.0f));

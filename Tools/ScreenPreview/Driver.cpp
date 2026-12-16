@@ -498,7 +498,8 @@ public:
           {
             const NeuronClient::MeshInstance& instance = m_draw.Meshes()[pass.first + i];
             out << (i == 0 ? "{" : ",{") << "\"p\":" << instance.part << ",\"l\":" << instance.lamp << ",\"w\":[";
-            numbers(instance.world);
+            // In the world: the pass gives its parts in the station's own space, which its frame puts there (ADR-078).
+            numbers(NeuronClient::MeshThen(instance.world, pass.frame));
             out << "]}";
           }
           out << "]}}";

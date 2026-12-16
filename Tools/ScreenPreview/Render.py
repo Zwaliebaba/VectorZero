@@ -572,7 +572,6 @@ def StationTable():
 
 
 GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
-LAMP_SPILL_SHARE = 0.10
 GLOW = 6  # the glow material (C-21), drawn as MeshGlowPS.hlsl draws it, after the solids
 # As MeshGlowPS.hlsl.
 SHELL_THICKNESS_SHARE = 10.0 / 140.0
@@ -692,7 +691,8 @@ def DrawMeshes(_image, _pass):
   # A pass of the mesh pipeline (ADR-072), drawn as MeshVS.hlsl and MeshPS.hlsl draw it: each part's triangles carried
   # by its rows, its normals by their inverse transpose, the back faces left out, the nearest face kept by a depth buffer
   # of the pass's own, and each pixel lit by the star, the fill from the body below, what reaches every face and the
-  # part's lamps. Then the parts of the glow material, as MeshGlowPS.hlsl draws them (C-21): both sides, behind the
+  # part's lamps. The lamps' lights and their shadow maps (ADR-078) are left out: the preview has no shadow maps, and a
+  # light without its map would reach through a hull, which D319 never lets one do. Then the parts of the glow material, as MeshGlowPS.hlsl draws them (C-21): both sides, behind the
   # solids' depth and writing none, their light added. One sample a pixel, as the game draws the station (ADR-072); with
   # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
   # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
@@ -782,7 +782,7 @@ def DrawMeshes(_image, _pass):
         down = n @ fill
         fillShare = np.clip(1 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down, 0, 1)
         light = ambient + starColor * np.clip(n @ star, 0, 1)[..., None] + fillColor * fillShare[..., None]
-        color = palette[m] * (light + lampColor * (LAMP_SPILL_SHARE * lamp))
+        color = palette[m] * light
         if m == 3:
           color = color + (lampColor - color) * lamp
         elif m == 2:

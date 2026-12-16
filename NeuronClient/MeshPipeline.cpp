@@ -397,16 +397,21 @@ bool MeshPipeline::CreateRootSignatures() noexcept
   parameters[ROOT_SAMPLES].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
   // The shadow maps are compared, filtered between texels (PCF); outside a map, as at its far end, is lit.
-  D3D12_STATIC_SAMPLER_DESC shadowSampler = {};
-  shadowSampler.Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
-  shadowSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-  shadowSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-  shadowSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-  shadowSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-  shadowSampler.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE;
-  shadowSampler.MaxLOD = 0.0f;
-  shadowSampler.ShaderRegister = 0; // s0
-  shadowSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  const D3D12_STATIC_SAMPLER_DESC shadowSampler = {
+    .Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT,
+    .AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER,
+    .AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER,
+    .AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+    .MipLODBias = 0.0f,
+    .MaxAnisotropy = 1,
+    .ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL,
+    .BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE,
+    .MinLOD = 0.0f,
+    .MaxLOD = 0.0f,
+    .ShaderRegister = 0, // s0
+    .RegisterSpace = 0,
+    .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
+  };
 
   D3D12_ROOT_SIGNATURE_DESC desc = {};
   // Without multisampling there is no resolve, and so no table for it.

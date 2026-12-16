@@ -153,6 +153,12 @@ float MeshLightReach(float _intensityCandela, const std::array<float, 3>& _color
 std::vector<MeshLight> MeshLightsOf(const ModelTable& _table, std::span<const MeshInstance> _instances, const MeshLightScale& _scale)
 {
   std::vector<MeshLight> lights;
+  std::size_t count = 0;
+  for (const MeshInstance& instance : _instances)
+  {
+    count += instance.lamp > 0.0f && instance.part < _table.parts.size() ? _table.parts[instance.part].lightCount : 0;
+  }
+  lights.reserve(count);
   for (const MeshInstance& instance : _instances)
   {
     if (instance.lamp <= 0.0f || instance.part >= _table.parts.size())
@@ -199,6 +205,7 @@ MeshLightAssignment AssignMeshLights(const ModelTable& _table, std::span<MeshIns
   MeshLightAssignment assignment;
   std::vector<std::pair<float, std::uint32_t>> met;
   met.reserve(_lights.size());
+  assignment.indices.reserve(_instances.size() * MESH_LIGHTS_PER_PART);
   for (MeshInstance& instance : _instances)
   {
     instance.lightFirst = static_cast<std::uint32_t>(assignment.indices.size());
@@ -396,6 +403,8 @@ MeshShadowCache::Placement MeshShadowCache::Place(std::span<const std::uint64_t>
     }
   }
   placement.slicesWanted = points * POINT_VIEWS + spots;
+  placement.made.reserve(count);
+  m_maps.reserve(m_maps.size() + count);
   for (std::size_t light = 0; light < count; ++light)
   {
     if (placement.slices[light] != MESH_NO_SHADOW)

@@ -1,6 +1,6 @@
 # ADR-077 — The models are glTF files that give the colours and the points
 
-Status: accepted, 16 December 2026. It records C-29 and C-32, built from D317 and D318 (`Design/3DPlan.md`): the station's and the ships' models are glTF 2.0, their files give the six surface colours, the places ships stand by are named points in them, and the modules' heights and the stack come from the files too. It supersedes ADR-076's format and loader, and amends ADR-072's materials.
+Status: accepted, 16 December 2026. It records C-29 and C-32, built from D317 and D318 (`Design/3DPlan.md`): the station's and the ships' models are glTF 2.0, their files give the six surface colours, the places ships stand by are named points in them, and the modules' heights and the stack come from the files too. It supersedes ADR-076's format and loader, and amends ADR-072's materials. **Amended by ADR-078 (C-30):** the files carry the lamps' lights.
 
 ## Context
 
@@ -104,3 +104,7 @@ Measured, on the committed files:
 - `GameAppTests`: the boxed table carries the seed palette, Tops, sockets and points; a test moves the points in a table and finds the ships move with them, and another lengthens Command's decks and moves a boom's socket and finds the stack follows; `SeedStackTests`, for one CI run (49736866191), proved the stack bit-equal to the old constants.
 - `Tools/StationModels`: `GltfModel.py`, `Check.py` and `TestCheck.py` in the standard library, and `Render.py` by Blender's glTF importer. `Seed/` gains `WriteGlb.py` and keeps C-28's `ObjModel.py` for its record. The README is rewritten for the Blender flow. `Tools/ScreenPreview`: the driver reads the files with the game's reader, and `Render.py` with the Python one.
 - The build copies `GameData/Models/*.glb` by `CopyFileToFolders`, and CI's step that proves an edited model is copied again reads `Keel.glb`; `.gitattributes` marks `*.glb` binary, and `.gitignore` keeps the folder to the parts' files.
+
+## Amended, 16 December 2026: the files carry the lamps' lights (C-30, ADR-078)
+
+A part's lights are `KHR_lights_punctual` point and spot lights on its nodes (D319, ADR-078), which the loader now reads, where this record passed them over: type, colour, intensity in candela, range, a spot's cone, position and direction. A directional light, a negative intensity, a range of 0 or less, a colour outside 0 to 1 and a cone out of order are refused. A light's node is still no point. `Seed/WriteGlb.py --relight` added 85 seed lights to the 26 files from their own lamp faces; the files are 1,323,948 bytes, the table's SHA-256 is still `584cd8c5…7f11`, and the palette and the points are as they were. Export with Punctual Lights on and Lighting Mode: Standard.

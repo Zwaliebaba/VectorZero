@@ -27,6 +27,7 @@ public:
     Assert::AreEqual(3.0, five.median);
     Assert::AreEqual(5.0, five.percentile95);
     std::vector<double> hundred;
+    hundred.reserve(100);
     for (int at = 100; at >= 1; --at)
     {
       hundred.push_back(static_cast<double>(at));

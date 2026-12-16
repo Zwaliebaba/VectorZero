@@ -27,6 +27,7 @@ constexpr double CAMERA_ROOM = 1.1;
 [[nodiscard]] StationPlan HighestPlan(const NeuronClient::ModelTable& _table)
 {
   BaseSnapshot base;
+  base.sites.reserve(FAMILIES.size());
   for (std::size_t family = 0; family < FAMILIES.size(); ++family)
   {
     base.sites.push_back({FAMILIES[family], HIGHEST[family]});
