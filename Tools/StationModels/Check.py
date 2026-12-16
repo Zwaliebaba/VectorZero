@@ -3,11 +3,11 @@
 usage: python3 Tools/StationModels/Check.py
 
 It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
-  - every part of PartNames.py has its file, <Part>.obj, and there is no .obj that no part names;
-  - Materials.mtl defines the seven materials by the names the game reads;
-  - each file reads clean under the loader's rules (ObjModel.py, the mirror of NeuronClient/ObjModel.cpp);
+  - every part of PartNames.py has its file, <Part>.glb, and the folder holds nothing else;
+  - each file reads clean under the loader's rules (GltfModel.py, the mirror of NeuronClient/GltfModel.cpp);
+  - every part gives a material the same colour, and each part names the points the game needs (REQUIRED_NODES);
   - the parts together are within the budget, 100,000 vertices and 3 MB;
-  - StationParts.h's enum and its STATION_PART_NAMES are PartNames.py's, name for name and number for number.
+  - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's.
 It needs no Blender and no package: Python 3.11 or later.
 """
 
@@ -18,12 +18,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ObjModel import BUDGET_BYTES, BUDGET_VERTICES, MATERIAL_NAMES, CheckBudget, ObjFault, ReadObj, TableSize  # noqa: E402
-from PartNames import PART_IDS  # noqa: E402
+from GltfModel import BUDGET_BYTES, BUDGET_VERTICES, MATERIAL_NAMES, CheckAttaches, CheckBudget, GltfFault, Palette, ReadGltf, TableSize  # noqa: E402
+from PartNames import PART_IDS, REQUIRED_NODES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / 'GameData' / 'Models'
-MATERIALS_FILE = MODELS / 'Materials.mtl'
 HEADER_FILE = ROOT / 'NeuronClient' / 'StationParts.h'
 
 
@@ -32,7 +31,7 @@ def OrderedNames():
 
 
 def CheckHeader(_text):
-  """What is wrong with StationParts.h: nothing, if its enum and its names are PART_IDS'."""
+  """What is wrong with StationParts.h: nothing, if its enum, its names and its required nodes are PartNames.py's."""
   wrong = []
   body = re.search(r'enum class StationPart : std::uint32_t\s*\{(.*?)\};', _text, re.DOTALL)
   if body is None:
@@ -46,36 +45,48 @@ def CheckHeader(_text):
   names = re.search(r'STATION_PART_NAMES = \{(.*?)\};', _text, re.DOTALL)
   if names is None or re.findall(r'"(\w+)"', names.group(1)) != OrderedNames():
     wrong.append('StationParts.h\'s STATION_PART_NAMES are not PartNames.py\'s, in the order of their numbers')
+  constants = dict(re.findall(r'inline constexpr std::string_view (STATION_\w+_NODE) = "(\w+)";', _text))
+  nodes = re.search(r'STATION_REQUIRED_NODES = \{\{(.*?)\}\};', _text, re.DOTALL)
+  required = {}
+  if nodes is not None:
+    for part, constant in re.findall(r'\{StationPart::(\w+), (STATION_\w+_NODE)\}', nodes.group(1)):
+      required.setdefault(part, []).append(constants.get(constant, constant))
+  if required != REQUIRED_NODES:
+    wrong.append(f'StationParts.h\'s STATION_REQUIRED_NODES are {required}, and PartNames.py\'s REQUIRED_NODES {REQUIRED_NODES}')
   return wrong
 
 
-def CheckMaterials(_text):
-  """What is wrong with Materials.mtl: nothing, if it defines each of the seven materials once."""
-  defined = re.findall(r'^\s*newmtl\s+(.+?)\s*$', _text, re.MULTILINE)
-  if sorted(defined) != sorted(MATERIAL_NAMES):
-    return [f'Materials.mtl defines {defined}, and the game reads {list(MATERIAL_NAMES)}']
-  return []
-
-
 def ReadParts(_folder):
-  """Every part's file in _folder, read: ([(name, ObjPart)], what is wrong)."""
+  """Every part's file in _folder, read: ([(name, GltfPart)], what is wrong)."""
   wrong = []
   parts = []
   for name in OrderedNames():
-    path = _folder / f'{name}.obj'
+    path = _folder / f'{name}.glb'
     if not path.is_file():
-      wrong.append(f'{name}.obj is missing')
+      wrong.append(f'{name}.glb is missing')
       continue
     try:
-      parts.append((name, ReadObj(path.read_bytes().decode('utf-8'))))
-    except UnicodeDecodeError:
-      wrong.append(f'{name}.obj is not UTF-8 text')
-    except ObjFault as fault:
-      wrong.append(f'{name}.obj, line {fault.line}: {fault.message}' if fault.line else f'{name}.obj: {fault.message}')
-  for path in sorted(_folder.glob('*.obj')):
-    if path.stem not in PART_IDS:
-      wrong.append(f'{path.name} is the file of no part in PartNames.py')
+      parts.append((name, ReadGltf(path.read_bytes())))
+    except GltfFault as fault:
+      wrong.append(f'{name}.glb, {fault.where}: {fault.message}' if fault.where else f'{name}.glb: {fault.message}')
+  for path in sorted(_folder.iterdir()):
+    if path.is_file() and (path.suffix != '.glb' or path.stem not in PART_IDS):
+      wrong.append(f'{path.name} is the file of no part in PartNames.py: the folder holds the parts\' .glb files alone')
   return parts, wrong
+
+
+def CheckAll(_folder):
+  """What is wrong with the parts in _folder, and the parts read."""
+  parts, wrong = ReadParts(_folder)
+  if wrong:
+    return wrong, parts
+  wrong += CheckBudget(parts)
+  wrong += CheckAttaches(parts, REQUIRED_NODES)
+  try:
+    Palette(parts)
+  except GltfFault as fault:
+    wrong.append(fault.message)
+  return wrong, parts
 
 
 def Main():
@@ -85,14 +96,8 @@ def Main():
     wrong.append(f'{HEADER_FILE.relative_to(ROOT).as_posix()} is missing')
   else:
     wrong += CheckHeader(HEADER_FILE.read_text(encoding='utf-8'))
-  if not MATERIALS_FILE.is_file():
-    wrong.append('GameData/Models/Materials.mtl is missing')
-  else:
-    wrong += CheckMaterials(MATERIALS_FILE.read_text(encoding='utf-8'))
-  parts, faults = ReadParts(MODELS)
+  faults, parts = CheckAll(MODELS)
   wrong += faults
-  if not faults:
-    wrong += CheckBudget(parts)
   for line in wrong[:40]:
     print(f'error: {line}', file=sys.stderr)
   if wrong:
@@ -100,10 +105,12 @@ def Main():
   vertexCount = sum(len(part.vertices) for _, part in parts)
   indexCount = sum(len(part.indices) for _, part in parts)
   dropped = sum(part.dropped for _, part in parts)
+  palette, _ = Palette(parts)
   size = sum(path.stat().st_size for path in MODELS.iterdir() if path.is_file())
   print(f'GameData/Models reads clean: {len(parts)} parts, {vertexCount} of {BUDGET_VERTICES} vertices, {indexCount // 3} '
         f'triangles, {TableSize(len(parts), vertexCount, indexCount)} of {BUDGET_BYTES} bytes as a table, {dropped} '
-        f'triangles dropped, {size} bytes of files; StationParts.h names the parts. {time.perf_counter() - started:.2f} s.')
+        f'triangles dropped, {size} bytes of files; one colour each for {", ".join(MATERIAL_NAMES[:len(palette)])}; '
+        f'StationParts.h names the parts and their points. {time.perf_counter() - started:.2f} s.')
   return 0
 
 

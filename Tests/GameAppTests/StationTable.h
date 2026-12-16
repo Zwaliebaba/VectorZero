@@ -2,12 +2,15 @@
 
 #include "ModelTable.h"
 
+#include "StationParts.h"
+
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 
-// The baked table's parts as boxes, for the suites that draw the station without the executable's resource
-// (ADR-072): the resource is the executable's, so a test DLL builds its own table.
+// The parts as boxes, for the suites that draw the station without the models' files (ADR-077): a test DLL builds its
+// own table, with the seed's colours and points, which the files were written with.
 
 namespace GameAppTests
 {
@@ -18,7 +21,7 @@ struct Box
   std::array<float, 3> high;
 };
 
-// The boxes of the 26 parts of the baked table, to a tenth of a metre, in the order of their numbers.
+// The boxes of the 26 parts, to a tenth of a metre, in the order of their numbers.
 inline constexpr std::array<Box, 26> PART_BOXES = {{
   {{-47.0f, 0.2f, -14.9f}, {47.0f, 44.0f, 14.9f}},     {{-8.3f, 0.0f, -9.5f}, {8.3f, 20.0f, 9.5f}},
   {{4.5f, 1.0f, -7.7f}, {23.1f, 19.9f, 7.7f}},         {{-20.8f, 0.0f, -20.8f}, {20.8f, 3.0f, 20.8f}},
@@ -49,6 +52,17 @@ inline constexpr std::array<Box, 26> PART_BOXES = {{
     part.boundsMax = PART_BOXES[number].high;
     table.parts.push_back(part);
   }
+  // The seed palette, the colours the files give (hull, panel, glass, lamp, truss, accent), to the bit.
+  const auto color = [](std::uint32_t _red, std::uint32_t _green, std::uint32_t _blue)
+  { return std::array<float, 4>{std::bit_cast<float>(_red), std::bit_cast<float>(_green), std::bit_cast<float>(_blue), 1.0f}; };
+  table.palette = {color(0x3e1ecf2d, 0x3e3d120b, 0x3e551625), color(0x3d6fcf1e, 0x3d927d1b, 0x3dac81ba),
+                   color(0x3b709c42, 0x3be37378, 0x3c55c259), color(0x3f2a3443, 0x3ee3ea1f, 0x3e2f9270),
+                   color(0x3e8997e6, 0x3ea488ad, 0x3eb9f586), color(0x3e42d9f3, 0x3ea327de, 0x3ed70e9c)};
+  // The seed's points: Command's lock, a Dock arm's berth and the Shipyard's frame.
+  const auto part = [](NeuronClient::StationPart _part) { return static_cast<std::uint32_t>(_part); };
+  table.attaches = {{part(NeuronClient::StationPart::CommandCore), "Lock", {0.0f, 15.0f, 36.0f}, {0.0f, 0.0f, 1.0f}},
+                    {part(NeuronClient::StationPart::DockArm), "Berth", {55.0f, 6.0f, 0.0f}, {1.0f, 0.0f, 0.0f}},
+                    {part(NeuronClient::StationPart::ShipyardBay), "Frame", {0.0f, 21.0f, 0.0f}, {0.0f, 1.0f, 0.0f}}};
   return table;
 }
 

@@ -16,7 +16,7 @@
 #include "FirstWeek.h"
 #include "HostedRun.h"
 #include "ModelTable.h"
-#include "ObjModel.h"
+#include "GltfModel.h"
 #include "Message.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
@@ -76,7 +76,7 @@ bool IsDockScene(std::string_view _scenario)
          _scenario == "base-dock-guard" || _scenario == "base-dock-freighter" || _scenario == "base-depart";
 }
 
-/// The station's parts (ADR-076), read once from the repository's GameData/Models, which Build.py names, by the game's
+/// The station's parts (ADR-077), read once from the repository's GameData/Models, which Build.py names, by the game's
 /// own loader: the game reads the copy beside its executable. Nothing in the native driver, whose renderer makes no mesh
 /// pipeline, so that its base views draw no base (D308).
 const NeuronClient::ModelTable* StationTable()
@@ -84,14 +84,19 @@ const NeuronClient::ModelTable* StationTable()
 #if defined(VECTOR_ZERO_MODEL_FOLDER) && !defined(VECTOR_ZERO_NATIVE_PREVIEW)
   static const std::optional<NeuronClient::ModelTable> table = []() -> std::optional<NeuronClient::ModelTable>
   {
-    std::vector<NeuronClient::ObjFile> files;
+    std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
+    for (const NeuronClient::StationNode& node : NeuronClient::STATION_REQUIRED_NODES)
+    {
+      required[static_cast<std::size_t>(node.part)].push_back(node.name);
+    }
+    std::vector<NeuronClient::GltfFile> files;
     for (std::uint32_t part = 0; part < NeuronClient::STATION_PART_COUNT; ++part)
     {
-      files.push_back({part, NeuronClient::STATION_PART_NAMES[part]});
+      files.push_back({part, NeuronClient::STATION_PART_NAMES[part], required[part]});
     }
     NeuronClient::ModelTable read;
     std::size_t dropped = 0;
-    if (const std::optional<std::string> fault = NeuronClient::LoadObjFolder(VECTOR_ZERO_MODEL_FOLDER, files, read, dropped))
+    if (const std::optional<std::string> fault = NeuronClient::LoadGltfFolder(VECTOR_ZERO_MODEL_FOLDER, files, read, dropped))
     {
       std::fprintf(stderr, "::error::Driver: the station's models could not be read: %s\n", fault->c_str());
       return std::nullopt;

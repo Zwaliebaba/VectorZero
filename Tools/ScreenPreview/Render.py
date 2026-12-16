@@ -21,7 +21,7 @@ BOLD = INTER / 'Inter-Bold.otf'
 FALLBACK = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')  # the glyphs Inter lacks: ⛨ ▸ ⌖
 LINE_EMS = 1.33  # as Driver.cpp measures
 BACKGROUND = (11, 17, 25, 255)  # Ui::DEFAULT_THEME.background
-STATION_MODELS = Path(__file__).resolve().parent.parent / 'StationModels'  # ObjModel.py, the game's loader in Python
+STATION_MODELS = Path(__file__).resolve().parent.parent / 'StationModels'  # GltfModel.py, the game's loader in Python
 NOTICE = 'Software preview of the draw list (Inter for Segoe UI); not a GPU capture. Tools/ScreenPreview'
 
 g_fonts = {}
@@ -552,17 +552,17 @@ def DrawShape(_draw, _item, _layer):
 
 @functools.lru_cache(maxsize=1)
 def StationTable():
-  # The parts' files in GameData/Models (ADR-076), read under the game's rules by ObjModel.py, the mirror of
-  # NeuronClient/ObjModel.cpp, into the table the driver's loader makes: the parts, then the vertices' positions,
+  # The parts' files in GameData/Models (ADR-077), read under the game's rules by GltfModel.py, the mirror of
+  # NeuronClient/GltfModel.cpp, into the table the driver's loader makes: the parts, then the vertices' positions,
   # normals and materials, then the indices.
   sys.path.insert(0, str(STATION_MODELS))
-  from ObjModel import ReadObj
+  from GltfModel import ReadGltf
   from PartNames import PART_IDS
   models = STATION_MODELS.parent.parent / 'GameData' / 'Models'
   parts = []
   positions, normals, materials, indices = [], [], [], []
   for name, partId in sorted(PART_IDS.items(), key=lambda item: item[1]):
-    part = ReadObj((models / f'{name}.obj').read_text(encoding='utf-8'))
+    part = ReadGltf((models / f'{name}.glb').read_bytes())
     parts.append((partId, len(indices), len(part.indices), len(positions)))
     positions += [vertex[0] for vertex in part.vertices]
     normals += [vertex[1] for vertex in part.vertices]

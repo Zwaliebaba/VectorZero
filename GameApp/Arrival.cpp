@@ -24,12 +24,6 @@ using NeuronClient::Rect;
 
 constexpr double PI = std::numbers::pi;
 
-/// Command's lock, up its core from Command's foot, and how far the ship's centre stands out from the core's axis when
-/// it is docked: the lock's face, 36 m out, and 2.4 m more for the ship's belly (Tools/StationModels/README.md section 4,
-/// Render.py's SeatShipAtLock).
-constexpr double LOCK_UP_METERS = 15.0;
-constexpr double DOCKED_OUT_METERS = 38.4;
-
 /// The camera behind the ship as it comes in: back along its course, above it and to its right, so that the ship, 30 m
 /// long, is some 9 degrees across, below and to the left of the station it closes on rather than in front of it. 36 degrees from the top of the view to the bottom, looking 12 degrees
 /// down: the station near the top third, the ship below it, and Cradle's limb, 26.5 degrees below the level, across the
@@ -399,19 +393,22 @@ std::optional<float> ArrivalCamera::HorizonAt(float _x, double _radiusMeters, do
   return m_middle.y - m_focalPixels * static_cast<float>(*upper);
 }
 
-std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters) noexcept
+std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters, const StationPoints& _points) noexcept
 {
+  // How far the ship's centre stands out from the core's axis when it is docked: the lock's face, and the ship's belly.
+  const double out = static_cast<double>(_points.lock[2]) + static_cast<double>(SEAT_SHIP_OUT_METERS);
   const std::array<double, 3> face = LockFace(_turnRadians);
-  return {face[0] * DOCKED_OUT_METERS, static_cast<double>(_lockHeightMeters), face[2] * DOCKED_OUT_METERS};
+  return {face[0] * out, static_cast<double>(_lockHeightMeters), face[2] * out};
 }
 
-MeshTransform ArrivalShipPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters, std::int64_t _nowMilliseconds) noexcept
+MeshTransform ArrivalShipPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters, const StationPoints& _points,
+                              std::int64_t _nowMilliseconds) noexcept
 {
   // The hull's nose is its -Z and its belly its -Y (Tools/StationModels/Hulls.py). It comes in tail first, braking on its
   // engine, belly away from the spire: half a turn about X. At the lock it lies nose up the spire and belly to the lock, a
   // quarter turn about X, as Render.py puts it there: the thrusters turn it the other quarter as it closes.
   const double pitch = PI - PI * 0.5 * static_cast<double>(_arrival.ShipTurnShare(_nowMilliseconds));
-  const std::array<double, 3> dock = ArrivalDockPoint(_turnRadians, _lockHeightMeters);
+  const std::array<double, 3> dock = ArrivalDockPoint(_turnRadians, _lockHeightMeters, _points);
   const std::array<double, 3> face = LockFace(_turnRadians);
   const double out = _arrival.ShipOutMeters(_nowMilliseconds);
   const MeshTransform turned =
@@ -420,8 +417,8 @@ MeshTransform ArrivalShipPose(const Arrival& _arrival, double _turnRadians, floa
                                                                 static_cast<float>(dock[2] + face[2] * out)));
 }
 
-ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians, double _aspect, double _lookYawRadians,
-                          double _lookPitchRadians, std::int64_t _nowMilliseconds) noexcept
+ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, const StationPoints& _points, double _turnRadians,
+                          double _aspect, double _lookYawRadians, double _lookPitchRadians, std::int64_t _nowMilliseconds) noexcept
 {
   float lockHeight = 0.0f;
   double reach = 1.0;
@@ -430,13 +427,13 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
     reach = std::max(reach, static_cast<double>(section.reachMeters));
     if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
     {
-      lockHeight = section.footMeters + static_cast<float>(LOCK_UP_METERS);
+      lockHeight = section.footMeters + _points.lock[1];
     }
   }
   const std::array<double, 3> face = LockFace(_turnRadians);
   const std::array<double, 3> right = {face[2], 0.0, -face[0]}; // the view's right, looking in along the face
   const double out = _arrival.ShipOutMeters(_nowMilliseconds);
-  const std::array<double, 3> dock = ArrivalDockPoint(_turnRadians, lockHeight);
+  const std::array<double, 3> dock = ArrivalDockPoint(_turnRadians, lockHeight, _points);
 
   // Behind the ship as it comes in, looking in along the lock's face.
   ArrivalView chase;

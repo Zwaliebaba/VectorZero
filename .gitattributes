@@ -103,6 +103,5 @@
 *.rc            -text
 *.rc2           -text
 
-# The parts' models (ADR-076): text Blender writes with LF, and that a Windows checkout must not rewrite.
-*.obj           text eol=lf
-*.mtl           text eol=lf
+# The parts' models (ADR-077): glTF binary files Blender writes, never text.
+*.glb           binary

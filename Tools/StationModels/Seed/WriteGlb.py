@@ -1,0 +1,173 @@
+"""Writes the parts as glTF binary files, one a part, from their triangles, the seed palette and the seed attach points.
+
+usage: python3 Tools/StationModels/Seed/WriteGlb.py OBJ_FOLDER    write GameData/Models/*.glb from C-28's OBJ files
+
+Run once, on 16 December 2026, from the OBJ files C-28 seeded (ADR-076), read by ObjModel.py, C-28's reader (ADR-077).
+Running it again overwrites every hand edit in GameData/Models/. Bake.py calls Write too, after building the parts.
+
+Each file is written so that the game's loader, and GltfModel.py, read back exactly the table it came from: every
+number is a single as it is, the triangles are the table's in the table's order, one primitive a run of one material,
+each primitive's vertices the corners it uses in the order it first uses them. The colours are the ones the game drew
+the station in before the files gave them (GameApp/BaseStation.cpp's StationMaterials of the default theme, to the
+bit), and the attach points the ones GameApp's code held (BaseStation.cpp).
+"""
+
+import json
+import math
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+from GltfModel import MATERIAL_NAMES  # noqa: E402
+from PartNames import PART_IDS, PART_NOTES  # noqa: E402
+
+ROOT = HERE.parents[2]
+MODELS = ROOT / 'GameData' / 'Models'
+
+
+def Single(_bits):
+  return struct.unpack('<f', struct.pack('<I', _bits))[0]
+
+
+# StationMaterials(DEFAULT_THEME), as the game computed it, bit for bit (hull, panel, glass, lamp, truss, accent).
+PALETTE = {
+  'hull': (Single(0x3e1ecf2d), Single(0x3e3d120b), Single(0x3e551625)),
+  'panel': (Single(0x3d6fcf1e), Single(0x3d927d1b), Single(0x3dac81ba)),
+  'glass': (Single(0x3b709c42), Single(0x3be37378), Single(0x3c55c259)),
+  'lamp': (Single(0x3f2a3443), Single(0x3ee3ea1f), Single(0x3e2f9270)),
+  'truss': (Single(0x3e8997e6), Single(0x3ea488ad), Single(0x3eb9f586)),
+  'accent': (Single(0x3e42d9f3), Single(0x3ea327de), Single(0x3ed70e9c)),
+}
+# The Shield's glow, for Blender's eye only: the game draws it in GameApp/ShieldGlow.h's SHIELD_GLOW_COLOR and reads no
+# colour of the glow material.
+GLOW_DISPLAY = (0.0, 1.0, 0.835)
+# How rough and how metallic each material looks in Blender and Render.py's pictures; the game reads neither.
+SURFACE = {'hull': (0.55, 0.35), 'panel': (0.35, 0.6), 'glass': (0.08, 0.0), 'lamp': (0.5, 0.0), 'truss': (0.6, 0.5),
+           'accent': (0.5, 0.2), 'glow': (1.0, 0.0)}
+
+HALF = math.sqrt(0.5)
+# Where ships stand, in the part's own space: a named empty node, its position and its rotation (x, y, z, w), whose -Z
+# is the direction the game reads (README section 4).
+ATTACHES = {
+  # Command's lock: the middle of its face, the face toward +Z.
+  'CommandCore': [('Lock', (0.0, 15.0, 36.0), (0.0, 1.0, 0.0, 0.0))],
+  # A Dock arm's berth: a ship's tail stands at the point, its nose along +X.
+  'DockArm': [('Berth', (55.0, 6.0, 0.0), (0.0, -HALF, 0.0, HALF))],
+  # The Shipyard's frame: the middle of the bay on the axis, a hull's nose up the spire. The game does not read it yet.
+  'ShipyardBay': [('Frame', (0.0, 21.0, 0.0), (HALF, 0.0, 0.0, HALF))],
+}
+
+
+def GlbBytes(_name, _vertices, _indices):
+  """One part: its vertices (position, normal, material number), its indices into them, three a triangle."""
+  # Runs of one material, in order: each is a primitive.
+  runs = []
+  for at in range(0, len(_indices), 3):
+    corners = [_vertices[index] for index in _indices[at:at + 3]]
+    material = corners[0][2]
+    if any(corner[2] != material for corner in corners):
+      raise ValueError(f'{_name}: a triangle of two materials')
+    if not runs or runs[-1][0] != material:
+      runs.append((material, []))
+    runs[-1][1].append(corners)
+  used = sorted({material for material, _ in runs})
+  materialAt = {material: at for at, material in enumerate(used)}
+
+  binary = bytearray()
+  views = []
+  accessors = []
+
+  def View(_data, _target):
+    while len(binary) % 4:
+      binary.append(0)
+    views.append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': len(_data), 'target': _target})
+    binary.extend(_data)
+    return len(views) - 1
+
+  primitives = []
+  for material, triangles in runs:
+    local = {}
+    order = []
+    indices = []
+    for corners in triangles:
+      for position, normal, _ in corners:
+        key = (struct.pack('<3f', *position), struct.pack('<3f', *normal))
+        if key not in local:
+          local[key] = len(order)
+          order.append((position, normal))
+        indices.append(local[key])
+    positions = b''.join(struct.pack('<3f', *position) for position, _ in order)
+    normals = b''.join(struct.pack('<3f', *normal) for _, normal in order)
+    wide = len(order) > 0xFFFF
+    packed = b''.join(struct.pack('<I' if wide else '<H', index) for index in indices)
+    low = [min(position[axis] for position, _ in order) for axis in range(3)]
+    high = [max(position[axis] for position, _ in order) for axis in range(3)]
+    accessors.append({'bufferView': View(positions, 34962), 'componentType': 5126, 'count': len(order), 'type': 'VEC3',
+                      'min': low, 'max': high})
+    accessors.append({'bufferView': View(normals, 34962), 'componentType': 5126, 'count': len(order), 'type': 'VEC3'})
+    accessors.append({'bufferView': View(packed, 34963), 'componentType': 5125 if wide else 5123, 'count': len(indices),
+                      'type': 'SCALAR'})
+    primitives.append({'attributes': {'POSITION': len(accessors) - 3, 'NORMAL': len(accessors) - 2},
+                       'indices': len(accessors) - 1, 'material': materialAt[material], 'mode': 4})
+  while len(binary) % 4:
+    binary.append(0)
+
+  materials = []
+  for material in used:
+    name = MATERIAL_NAMES[material]
+    roughness, metallic = SURFACE[name]
+    color = GLOW_DISPLAY if name == 'glow' else PALETTE[name]
+    entry = {'name': name, 'pbrMetallicRoughness': {'baseColorFactor': [*color, 1.0], 'metallicFactor': metallic,
+                                                     'roughnessFactor': roughness}}
+    if name == 'lamp':
+      entry['emissiveFactor'] = list(PALETTE['lamp'])
+    materials.append(entry)
+
+  nodes = [{'name': _name, 'mesh': 0}]
+  for node, translation, rotation in ATTACHES.get(_name, []):
+    nodes.append({'name': node, 'translation': list(translation), 'rotation': list(rotation)})
+  document = {
+    'asset': {'version': '2.0', 'generator': 'Vector:Zero seed (Tools/StationModels/Seed/WriteGlb.py)',
+              'extras': {'part': _name, 'note': PART_NOTES[_name]}},
+    'scene': 0,
+    'scenes': [{'nodes': list(range(len(nodes)))}],
+    'nodes': nodes,
+    'meshes': [{'name': _name, 'primitives': primitives}],
+    'materials': materials,
+    'accessors': accessors,
+    'bufferViews': views,
+    'buffers': [{'byteLength': len(binary)}],
+  }
+  text = json.dumps(document, separators=(',', ':')).encode('utf-8')
+  text += b' ' * (-len(text) % 4)
+  chunks = struct.pack('<II', len(text), 0x4E4F534A) + text + struct.pack('<II', len(binary), 0x004E4942) + bytes(binary)
+  return struct.pack('<III', 0x46546C67, 2, 12 + len(chunks)) + chunks
+
+
+def Write(_parts):
+  """_parts: (name, vertices, indices) for every part, in the order of their numbers."""
+  MODELS.mkdir(parents=True, exist_ok=True)
+  for name, vertices, indices in _parts:
+    (MODELS / f'{name}.glb').write_bytes(GlbBytes(name, vertices, indices))
+
+
+def Main():
+  if len(sys.argv) != 2:
+    print(__doc__, file=sys.stderr)
+    return 2
+  from ObjModel import ReadObj
+  folder = Path(sys.argv[1])
+  parts = []
+  for name, _ in sorted(PART_IDS.items(), key=lambda item: item[1]):
+    part = ReadObj((folder / f'{name}.obj').read_text(encoding='utf-8'))
+    parts.append((name, part.vertices, part.indices))
+  Write(parts)
+  print(f'Wrote {len(parts)} parts to {MODELS.relative_to(ROOT).as_posix()}/.')
+  return 0
+
+
+if __name__ == '__main__':
+  sys.exit(Main())

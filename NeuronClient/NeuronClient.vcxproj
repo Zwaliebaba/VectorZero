@@ -195,7 +195,8 @@
     <ClInclude Include="MeshPipeline.h" />
     <ClInclude Include="MeshView.h" />
     <ClInclude Include="ModelTable.h" />
-    <ClInclude Include="ObjModel.h" />
+    <ClInclude Include="GltfModel.h" />
+    <ClInclude Include="Json.h" />
     <ClInclude Include="Monitor.h" />
     <ClInclude Include="PixMarkers.h" />
     <ClInclude Include="Renderer.h" />
@@ -223,7 +224,8 @@
     <ClCompile Include="MeshPipeline.cpp" />
     <ClCompile Include="MeshView.cpp" />
     <ClCompile Include="ModelTable.cpp" />
-    <ClCompile Include="ObjModel.cpp" />
+    <ClCompile Include="GltfModel.cpp" />
+    <ClCompile Include="Json.cpp" />
     <ClCompile Include="Monitor.cpp" />
     <ClCompile Include="PixMarkers.cpp" />
     <ClCompile Include="Renderer.cpp" />

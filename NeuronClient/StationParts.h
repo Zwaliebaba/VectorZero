@@ -8,7 +8,7 @@ namespace NeuronClient
 {
 
 // Every part of the station and the ships, edited by hand with Tools/StationModels/PartNames.py, which Check.py holds it
-// equal to, name for name and number for number. A part's file is GameData/Models/<name>.obj (ADR-076), and its number
+// equal to, name for name and number for number. A part's file is GameData/Models/<name>.glb (ADR-077), and its number
 // is its partId in the table. A new part takes the next free number, and a number is never given to another part.
 enum class StationPart : std::uint32_t
 {
@@ -42,11 +42,29 @@ enum class StationPart : std::uint32_t
 
 inline constexpr std::uint32_t STATION_PART_COUNT = 26;
 
-/// Each part's file, GameData/Models/<name>.obj, in the order of the parts' numbers.
+/// Each part's file, GameData/Models/<name>.glb, in the order of the parts' numbers.
 inline constexpr std::array<std::string_view, STATION_PART_COUNT> STATION_PART_NAMES = {
   "Keel",        "DepotTier",  "DepotTank",  "ShipyardEnd", "ShipyardBay", "HabitatRing", "DockHub", "DockArm",    "CommandCore",
   "CommandDeck", "CommandCap", "LabCore",    "LabBoom",     "ArrayMast",   "ArrayTip",    "Collar",  "BuildFrame", "ShieldField",
   "ShieldCoil",  "SeatShip",   "SurveyShip", "GuardShip",   "Freighter",   "Settler",     "Trader",  "Raider",
 };
+
+/// A named point of a part that the game places by (ADR-077): an empty node of that name in the part's file. A part
+/// whose file lacks one the game needs is refused at load.
+struct StationNode
+{
+  StationPart part;
+  std::string_view name;
+};
+
+/// Command's lock: the middle of its face, its -Z out of the face. The seat's ship docks there and Command's berths line it.
+inline constexpr std::string_view STATION_LOCK_NODE = "Lock";
+/// A Dock arm's berth: a waiting ship's tail stands at it, its nose along the point's -Z.
+inline constexpr std::string_view STATION_BERTH_NODE = "Berth";
+/// The points the game reads, which every load requires.
+inline constexpr std::array<StationNode, 2> STATION_REQUIRED_NODES = {{
+  {StationPart::CommandCore, STATION_LOCK_NODE},
+  {StationPart::DockArm, STATION_BERTH_NODE},
+}};
 
 } // namespace NeuronClient

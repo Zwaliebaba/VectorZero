@@ -47,7 +47,7 @@ public:
   MeshPipeline(MeshPipeline&&) = delete;
   MeshPipeline& operator=(MeshPipeline&&) = delete;
 
-  /// Makes the pipeline for _table, which LoadObjFolder accepted (ObjModel.h). With _multisample it draws at four samples a
+  /// Makes the pipeline for _table, which LoadGltfFolder accepted (GltfModel.h). With _multisample it draws at four samples a
   /// pixel, where the device can; where it cannot, it draws at one and Multisampled says so.
   [[nodiscard]] bool Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample);
 

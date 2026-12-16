@@ -1,28 +1,60 @@
 #!/usr/bin/env python3
-"""Tests that Check.py and ObjModel.py read and refuse what they say they do, as the game's loader does (ADR-076).
+"""Tests that Check.py and GltfModel.py read and refuse what they say they do, as the game's loader does (ADR-077).
 
   python3 Tools/StationModels/TestCheck.py
 
-It needs no Blender. Each case is a small OBJ text in memory, read under the loader's rules: the forms of a face,
-negative indices, a concave polygon, shared corners, flat normals, each fault with its line, the glow rule, the budget
-and the header. NeuronClientTests' ObjModelTests holds the C++ loader to the same cases. It fails unless each case is
-as expected and the committed files read clean.
+It needs no Blender. Each case is a small glTF binary file made in memory: the forms of an accessor, node transforms,
+flat normals, shared corners, each fault, the glow rule, the palette across two files, a missing attach node, the budget
+and the header. NeuronClientTests' GltfModelTests holds the C++ loader to the same cases. It fails unless each case is as
+expected and the committed files read clean.
 """
 
+import json
 import math
+import struct
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from Check import MODELS, CheckHeader, CheckMaterials, OrderedNames, ReadParts  # noqa: E402
-from ObjModel import BUDGET_VERTICES, GLOW, ObjFault, ObjPart, CheckBudget, ReadObj  # noqa: E402
+from Check import MODELS, CheckAll, CheckHeader, OrderedNames  # noqa: E402
+from GltfModel import BUDGET_VERTICES, GltfFault, GltfPart, CheckAttaches, CheckBudget, Palette, ReadGltf  # noqa: E402
 
-SQUARE = 'v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvn 0 0 1\nvt 0 0\n'
-# An L of six corners in the plane z = 0, counter-clockwise from +Z: concave at (1, 1).
-ELL = 'usemtl hull\nv 0 0 0\nv 2 0 0\nv 2 1 0\nv 1 1 0\nv 1 2 0\nv 0 2 0\nf 1 2 3 4 5 6\n'
+SQUARE = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]
+UP = [(0.0, 0.0, 1.0)] * 4
+HULL = {'name': 'hull', 'pbrMetallicRoughness': {'baseColorFactor': [0.25, 0.5, 0.75, 1.0]}}
 
 g_failures = []
+
+
+def Glb(_document, _binary):
+  text = json.dumps(_document).encode('utf-8')
+  text += b' ' * (-len(text) % 4)
+  binary = bytes(_binary) + b'\0' * (-len(_binary) % 4)
+  chunks = struct.pack('<II', len(text), 0x4E4F534A) + text
+  if binary:
+    chunks += struct.pack('<II', len(binary), 0x004E4942) + binary
+  return struct.pack('<III', 0x46546C67, 2, 12 + len(chunks)) + chunks
+
+
+def Square(_change=None, _indices=(0, 1, 2, 0, 2, 3), _code='<H', _component=5123):
+  """The unit square as a document, with _change(document) applied to it before it is packed."""
+  binary = b''.join(struct.pack('<3f', *point) for point in SQUARE) + b''.join(struct.pack('<3f', *normal) for normal in UP)
+  indices = b''.join(struct.pack(_code, index) for index in _indices)
+  document = {
+    'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}],
+    'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1}, 'indices': 2, 'material': 0}]}],
+    'materials': [dict(HULL)],
+    'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': 4, 'type': 'VEC3'},
+                  {'bufferView': 1, 'componentType': 5126, 'count': 4, 'type': 'VEC3'},
+                  {'bufferView': 2, 'componentType': _component, 'count': len(_indices), 'type': 'SCALAR'}],
+    'bufferViews': [{'buffer': 0, 'byteOffset': 0, 'byteLength': 48}, {'buffer': 0, 'byteOffset': 48, 'byteLength': 48},
+                    {'buffer': 0, 'byteOffset': 96, 'byteLength': len(indices)}],
+    'buffers': [{'byteLength': 96 + len(indices)}],
+  }
+  if _change is not None:
+    _change(document)
+  return Glb(document, binary + indices)
 
 
 def Expect(_name, _condition, _detail=''):
@@ -30,109 +62,157 @@ def Expect(_name, _condition, _detail=''):
     g_failures.append(f'{_name}: {_detail}')
 
 
-def Fault(_text):
+def ExpectFault(_name, _bytes, _where, _words):
   try:
-    ReadObj(_text)
-  except ObjFault as fault:
-    return fault
-  return None
+    ReadGltf(_bytes)
+  except GltfFault as fault:
+    Expect(_name, fault.where == _where and _words in fault.message, f'got {fault.where!r}: {fault.message!r}')
+    return
+  Expect(_name, False, 'accepted')
 
 
-def ExpectFault(_name, _text, _line, _words):
-  fault = Fault(_text)
-  Expect(_name, fault is not None and fault.line == _line and _words in fault.message, f'got {fault}')
+def Near(_a, _b, _tolerance=1e-6):
+  return all(abs(x - y) <= _tolerance for x, y in zip(_a, _b))
 
 
-def Area(_part):
-  total = 0.0
-  for at in range(0, len(_part.indices), 3):
-    a, b, c = (_part.vertices[index][0] for index in _part.indices[at:at + 3])
-    u = [b[k] - a[k] for k in range(3)]
-    v = [c[k] - a[k] for k in range(3)]
-    total += 0.5 * (u[0] * v[1] - u[1] * v[0])
-  return total
+def Set(_path, _value):
+  """A change that sets the member at _path, a list of keys and indices, to _value."""
+  def Change(_document):
+    target = _document
+    for key in _path[:-1]:
+      target = target[key]
+    target[_path[-1]] = _value
+  return Change
 
 
 def Main():
-  # Every form of a corner reads, and the comment, vt, o, g, s, mtllib and l are passed over.
-  forms = ('# a comment\nmtllib Materials.mtl\no Square\ng side\ns 1\nl 1 2\nusemtl panel\n' + SQUARE +
-           'f 1 2 3\nf 1/1 3/1 4/1\nf 1//1 2//1 3//1 # after\nf 1/1/1 3/1/1 4/1/1\nfoo bar\n')
-  part = ReadObj(forms)
-  Expect('every form', len(part.indices) == 12 and part.dropped == 0, f'{len(part.indices)} indices')
-  Expect('every form: material', all(vertex[2] == 1 for vertex in part.vertices))
-  # A flat normal from the plane and the vn given are the same here, so the corners are shared: 4 vertices.
-  Expect('every form: shared corners', len(part.vertices) == 4, f'{len(part.vertices)} vertices')
+  part = ReadGltf(Square())
+  Expect('the square', part.indices == [0, 1, 2, 0, 2, 3] and len(part.vertices) == 4, f'{part.indices}')
+  Expect('its colour', part.colors == {0: (0.25, 0.5, 0.75)}, f'{part.colors}')
+  for code, component in (('<B', 5121), ('<I', 5125)):
+    Expect(f'indices {component}', ReadGltf(Square(_code=code, _component=component)).indices == [0, 1, 2, 0, 2, 3])
 
-  negative = ReadObj('usemtl hull\n' + SQUARE + 'f -4//-1 -3//-1 -2//-1\nf -4//1 -2//1 -1//1\n')
-  positive = ReadObj('usemtl hull\n' + SQUARE + 'f 1//1 2//1 3//1\nf 1//1 3//1 4//1\n')
-  Expect('negative indices', negative.vertices == positive.vertices and negative.indices == positive.indices)
+  def NoIndices(_document):
+    del _document['meshes'][0]['primitives'][0]['indices']
+    _document['accessors'][0]['count'] = 3
+    _document['accessors'][1]['count'] = 3
+  Expect('no indices', ReadGltf(Square(NoIndices)).indices == [0, 1, 2])
 
-  quad = ReadObj('usemtl hull\n' + SQUARE + 'f 1 2 3 4\n')
-  Expect('a quad is a fan', quad.indices == [0, 1, 2, 0, 2, 3], f'{quad.indices}')
+  # Positions and normals interleaved by a stride of 24, the normals 12 bytes into it.
+  binary = b''.join(struct.pack('<3f3f', *point, *normal) for point, normal in zip(SQUARE, UP))
+  binary += b''.join(struct.pack('<H', index) for index in (0, 1, 2, 0, 2, 3))
+  document = {
+    'asset': {'version': '2.0'}, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}],
+    'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1}, 'indices': 2, 'material': 0}]}], 'materials': [HULL],
+    'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': 4, 'type': 'VEC3'},
+                  {'bufferView': 0, 'byteOffset': 12, 'componentType': 5126, 'count': 4, 'type': 'VEC3'},
+                  {'bufferView': 1, 'componentType': 5123, 'count': 6, 'type': 'SCALAR'}],
+    'bufferViews': [{'buffer': 0, 'byteLength': 96, 'byteStride': 24}, {'buffer': 0, 'byteOffset': 96, 'byteLength': 12}],
+    'buffers': [{'byteLength': len(binary)}]}
+  interleaved = ReadGltf(Glb(document, binary))
+  Expect('a stride', interleaved.vertices[2][0] == (1.0, 1.0, 0.0) and interleaved.vertices[2][1] == (0.0, 0.0, 1.0), f'{interleaved.vertices}')
 
-  ell = ReadObj(ELL)
-  Expect('concave: four triangles', len(ell.indices) == 12, f'{len(ell.indices)}')
-  Expect('concave: its area', math.isclose(Area(ell), 3.0), f'{Area(ell)}')
-  Expect('concave: wound as the polygon', all(vertex[1] == (0.0, 0.0, 1.0) for vertex in ell.vertices))
-  # The same L turned to face -X, in the plane x = 0: it is clipped in its own plane.
-  turned = ReadObj('usemtl hull\nv 0 0 0\nv 0 0 2\nv 0 1 2\nv 0 1 1\nv 0 2 1\nv 0 2 0\nf 1 2 3 4 5 6\n')
-  Expect('concave, turned', len(turned.indices) == 12 and all(vertex[1] == (-1.0, 0.0, 0.0) for vertex in turned.vertices))
+  flat = ReadGltf(Square(Set(['meshes', 0, 'primitives', 0, 'attributes'], {'POSITION': 0})))
+  Expect('a flat normal', all(vertex[1] == (0.0, 0.0, 1.0) for vertex in flat.vertices), f'{flat.vertices[:1]}')
 
-  shared = ReadObj('usemtl hull\n' + SQUARE + 'vn 0 0 -1\nf 1//1 2//1 3//1\nf 1//1 3//1 4//1\nf 1//2 3//2 2//2\n'
-                   'usemtl truss\nf 1//1 3//1 4//1\n')
-  Expect('dedup: by position, normal and material', len(shared.vertices) == 4 + 3 + 3, f'{len(shared.vertices)}')
-  Expect('dedup: in the order first used', shared.indices[:6] == [0, 1, 2, 0, 2, 3], f'{shared.indices[:6]}')
+  half = math.sqrt(0.5)
+  turned = ReadGltf(Square(Set(['nodes'], [{'rotation': [0, half, 0, half], 'children': [1]}, {'mesh': 0, 'translation': [10, 0, 0]}])))
+  Expect('a parent turns its child', Near(turned.vertices[0][0], (0.0, 0.0, -10.0), 1e-5) and Near(turned.vertices[0][1], (1.0, 0.0, 0.0)),
+         f'{turned.vertices[0]}')
+  # A face 45 degrees between +X and +Y, stretched twice along X, faces more toward +Y: the inverse transpose.
+  def Slant(_document):
+    _document['nodes'] = [{'mesh': 0, 'scale': [2, 1, 1]}]
+    _document['accessors'][0]['count'] = 3
+    _document['accessors'][1]['count'] = 3
+    del _document['meshes'][0]['primitives'][0]['indices']
+  binary = b''.join(struct.pack('<3f', *point) for point in ((1, 0, 0), (0, 1, 0), (0, 1, 1)))
+  binary += b'\0' * 12 + b''.join(struct.pack('<3f', half, half, 0.0) for _ in range(3)) + b'\0' * 12 + b'\0' * 12
+  slantDocument = json.loads(Square()[20:20 + struct.unpack_from('<I', Square(), 12)[0]].decode())
+  Slant(slantDocument)
+  stretched = ReadGltf(Glb(slantDocument, binary))
+  length = math.sqrt(0.25 + 1.0)
+  Expect('a scale that is not uniform', Near(stretched.vertices[0][1], (0.5 / length, 1.0 / length, 0.0)) and
+         stretched.vertices[0][0] == (2.0, 0.0, 0.0), f'{stretched.vertices[0]}')
+  slant = ReadGltf(Square(Set(['nodes'], [{'mesh': 0, 'matrix': [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]}])))
+  Expect('a matrix', slant.vertices[1][0] == (2.0, 0.0, 0.0), f'{slant.vertices[1]}')
+  mirrored = ReadGltf(Square(Set(['nodes'], [{'mesh': 0, 'scale': [-1, 1, 1]}])))
+  Expect('a mirror reverses the winding', mirrored.indices == [0, 1, 2, 0, 3, 1] and mirrored.vertices[2][0] == (-1.0, 0.0, 0.0),
+         f'{mirrored.indices}')
 
-  flat = ReadObj('usemtl hull\nv 0 0 0\nv 0 0 -1\nv 0 1 0\nf 1 2 3\n')
-  Expect('flat normal', all(vertex[1] == (1.0, 0.0, 0.0) for vertex in flat.vertices), f'{flat.vertices}')
-  long = ReadObj('usemtl hull\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 2\nf 1//1 2//1 3//1\n')
-  Expect('a long normal made unit', all(vertex[1] == (0.0, 0.0, 1.0) for vertex in long.vertices))
+  shared = ReadGltf(Square(_indices=(0, 1, 2, 0, 2, 3, 0, 1, 2, 0, 0, 1)))
+  Expect('shared corners and a dropped triangle', len(shared.vertices) == 4 and len(shared.indices) == 9 and shared.dropped == 1,
+         f'{len(shared.vertices)} {len(shared.indices)} {shared.dropped}')
 
-  dropped = ReadObj('usemtl hull\n' + SQUARE + 'v 2 0 0\nf 1 2 3\nf 1 2 5\nf 1 1 2\n')
-  Expect('zero area dropped', len(dropped.indices) == 3 and dropped.dropped == 2, f'{dropped.dropped}')
+  ExpectFault('sparse', Square(Set(['accessors', 0, 'sparse'], {'count': 1})), 'accessors[0].sparse', 'sparse')
+  ExpectFault('Draco', Square(Set(['meshes', 0, 'primitives', 0, 'extensions'], {'KHR_draco_mesh_compression': {}})),
+              'meshes[0].primitives[0].extensions', 'Draco')
+  ExpectFault('extensionsRequired', Square(Set(['extensionsRequired'], ['KHR_texture_transform'])), 'extensionsRequired', 'no extension')
+  ExpectFault('a mode', Square(Set(['meshes', 0, 'primitives', 0, 'mode'], 1)), 'meshes[0].primitives[0].mode', 'only triangles')
+  ExpectFault('an external buffer', Square(Set(['buffers', 0, 'uri'], 'part.bin')), 'buffers[0].uri', 'external')
+  ExpectFault('a texture-only colour', Square(Set(['materials', 0], {'name': 'hull', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}}})),
+              'materials[0].pbrMetallicRoughness', 'only a texture')
+  ExpectFault('a copied material', Square(Set(['materials', 0], {'name': 'hull.001'})), 'materials[0].name', 'hull.001')
 
-  ExpectFault('an unknown material', 'usemtl hull.001\n' + SQUARE + 'f 1 2 3\n', 1, 'hull.001')
-  ExpectFault('a face before usemtl', SQUARE + 'f 1 2 3\n', 7, 'before any usemtl')
-  ExpectFault('an index past the end', 'usemtl hull\n' + SQUARE + 'f 1 2 5\n', 8, 'vertex 5')
-  ExpectFault('index 0', 'usemtl hull\n' + SQUARE + 'f 0 1 2\n', 8, 'vertex 0')
-  ExpectFault('a negative index past the start', 'usemtl hull\n' + SQUARE + 'f -5 1 2\n', 8, 'vertex -5')
-  ExpectFault('a normal past the end', 'usemtl hull\n' + SQUARE + 'f 1//2 2//2 3//2\n', 8, 'normal 2')
-  ExpectFault('a zero normal', 'usemtl hull\nvn 0 0 0\n', 2, 'zero length')
-  ExpectFault('not a number', 'usemtl hull\nv 0 x 0\n', 2, '"x"')
-  ExpectFault('not finite', 'usemtl hull\nv 0 1e39 0\n', 2, 'not finite')
-  ExpectFault('nan', 'usemtl hull\nvn nan 0 1\n', 2, 'not finite')
-  ExpectFault('two corners', 'usemtl hull\n' + SQUARE + 'f 1 2\n', 8, 'three corners')
-  ExpectFault('normals at some corners', 'usemtl hull\n' + SQUARE + 'f 1//1 2 3\n', 8, 'some corners')
-  ExpectFault('no faces', 'usemtl hull\n' + SQUARE, 0, 'no faces')
-  ExpectFault('only faces of no area', 'usemtl hull\n' + SQUARE + 'f 1 1 2\n', 0, 'no faces')
+  def NoMaterial(_document):
+    del _document['meshes'][0]['primitives'][0]['material']
+  ExpectFault('no material', Square(NoMaterial), 'meshes[0].primitives[0]', 'no material')
+  ExpectFault('past its view', Square(Set(['accessors', 0, 'count'], 5)), 'accessors[0]', 'runs past')
+  ExpectFault('no faces', Square(Set(['nodes'], [{'name': 'Lock'}])), '', 'no faces')
+  ExpectFault('no magic', b'X' + Square()[1:], 'the container', 'magic')
 
-  allGlow = ReadObj('usemtl glow\n' + SQUARE + 'f 1 2 3\n')
-  Expect('a part all glow', allGlow.glow and all(vertex[2] == GLOW for vertex in allGlow.vertices))
-  Expect('a part with no glow', not ReadObj('usemtl lamp\n' + SQUARE + 'f 1 2 3\n').glow)
-  ExpectFault('a part half glow', 'usemtl glow\n' + SQUARE + 'f 1 2 3\nusemtl hull\nf 1 3 4\n', 10, 'glow and some are not')
+  glow = ReadGltf(Square(Set(['materials', 0], {'name': 'glow', 'pbrMetallicRoughness': {'baseColorFactor': [0, 1, 0, 1]}})))
+  Expect('all glow, its colour unread', glow.glow and glow.colors == {}, f'{glow.colors}')
 
-  big = ObjPart()
+  def HalfGlow(_document):
+    _document['materials'].append({'name': 'glow'})
+    _document['meshes'].append({'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1}, 'indices': 2, 'material': 1}]})
+    _document['nodes'].append({'mesh': 1})
+    _document['scenes'][0]['nodes'].append(1)
+  ExpectFault('half glow', Square(HalfGlow), 'meshes[1].primitives[0]', 'glow and some are not')
+
+  lamp = ReadGltf(Square(Set(['materials', 0], {'name': 'lamp', 'emissiveFactor': [0.5, 0.25, 0.125],
+                                                'extensions': {'KHR_materials_emissive_strength': {'emissiveStrength': 4}},
+                                                'pbrMetallicRoughness': {'baseColorFactor': [0.1, 0.1, 0.1, 1]}})))
+  Expect('a lamp\'s emission, at most 1', lamp.colors == {3: (1.0, 1.0, 0.5)}, f'{lamp.colors}')
+
+  other = ReadGltf(Square(Set(['materials', 0, 'pbrMetallicRoughness', 'baseColorFactor'], [0.9, 0.5, 0.75, 1])))
+  close = ReadGltf(Square(Set(['materials', 0, 'pbrMetallicRoughness', 'baseColorFactor'], [0.2505, 0.5, 0.75, 1])))
+  try:
+    Palette([('First', part), ('Close', close)])
+    Palette([('First', part), ('Second', other)])
+    Expect('a palette mismatch across two files', False, 'accepted')
+  except GltfFault as fault:
+    Expect('a palette mismatch across two files', 'Second.glb' in fault.message and 'First.glb' in fault.message, fault.message)
+
+  def Pointed(_document):
+    _document['nodes'] = [{'mesh': 0}, {'name': 'Berth', 'translation': [55, 6, 0], 'rotation': [0, -half, 0, half]},
+                          {'name': 'Light', 'extensions': {'KHR_lights_punctual': {'light': 0}}}, {'name': 'Camera', 'camera': 0}]
+    _document['scenes'][0]['nodes'] = [0, 1, 2, 3]
+  pointed = ReadGltf(Square(Pointed))
+  berth = pointed.attaches.get('Berth')
+  Expect('an attach point', list(pointed.attaches) == ['Berth'] and berth[0] == (55.0, 6.0, 0.0) and Near(berth[1], (1.0, 0.0, 0.0)),
+         f'{pointed.attaches}')
+  Expect('a missing attach node', CheckAttaches([('DockArm', part)], {'DockArm': ['Berth']}) ==
+         ['DockArm.glb has no node named Berth, which the game places ships by'])
+  Expect('a present attach node', not CheckAttaches([('DockArm', pointed)], {'DockArm': ['Berth']}))
+
+  big = GltfPart()
   big.vertices = [((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0)] * (BUDGET_VERTICES // 2 + 1)
-  Expect('within the budget', not CheckBudget([('A', big)]))
   over = CheckBudget([('A', big), ('B', big)])
-  Expect('over the budget', len(over) == 1 and over[0].startswith('B.obj') and 'vertices' in over[0], f'{over}')
-  heavy = ObjPart()
-  heavy.indices = [0] * 750_000
-  over = CheckBudget([('A', heavy)])
-  Expect('over the bytes', len(over) == 1 and 'bytes' in over[0], f'{over}')
+  Expect('over the budget', len(over) == 1 and over[0].startswith('B.glb'), f'{over}')
 
   names = OrderedNames()
   header = ('enum class StationPart : std::uint32_t\n{\n' + ''.join(f'  {name} = {at},\n' for at, name in enumerate(names)) +
             f'}};\ninline constexpr std::uint32_t STATION_PART_COUNT = {len(names)};\n'
-            'STATION_PART_NAMES = {' + ', '.join(f'"{name}"' for name in names) + '};\n')
+            'STATION_PART_NAMES = {' + ', '.join(f'"{name}"' for name in names) + '};\n'
+            'inline constexpr std::string_view STATION_LOCK_NODE = "Lock";\ninline constexpr std::string_view STATION_BERTH_NODE = "Berth";\n'
+            'STATION_REQUIRED_NODES = {{\n  {StationPart::CommandCore, STATION_LOCK_NODE},\n  {StationPart::DockArm, STATION_BERTH_NODE},\n}};\n')
   Expect('the header', not CheckHeader(header), f'{CheckHeader(header)}')
   Expect('a header with a name out of order', CheckHeader(header.replace('"Keel", "DepotTier"', '"DepotTier", "Keel"')))
   Expect('a header with a number changed', CheckHeader(header.replace('Keel = 0', 'Keel = 30')))
-  Expect('the materials', not CheckMaterials(''.join(f'newmtl {name}\n' for name in
-                                                      ('hull', 'panel', 'glass', 'lamp', 'truss', 'accent', 'glow'))))
-  Expect('a material missing', CheckMaterials('newmtl hull\n'))
+  Expect('a header without a required node', CheckHeader(header.replace('  {StationPart::DockArm, STATION_BERTH_NODE},\n', '')))
 
-  parts, wrong = ReadParts(MODELS)
+  wrong, parts = CheckAll(MODELS)
   Expect('the committed files', not wrong and len(parts) == len(names), f'{wrong}')
 
   for failure in g_failures:

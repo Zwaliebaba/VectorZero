@@ -1,7 +1,7 @@
 """Every part of the station and the ships, with the number it has for good, and what StationParts.h says of it.
 
 A part's number is its value in enum class StationPart, edited by hand in NeuronClient/StationParts.h, and its file is
-GameData/Models/<name>.obj (ADR-076). Check.py holds the header equal to this table. A new part takes the next free
+GameData/Models/<name>.glb (ADR-077). Check.py holds the header equal to this table. A new part takes the next free
 number and a file of its name; a number is never given to another part, so the game's code and the files cannot come to
 disagree about what a number means.
 
@@ -65,4 +65,11 @@ PART_NOTES = {
   'Settler': 'the settler, 120 m',
   'Trader': "the trader's ship, 80 m",
   'Raider': 'a raider, 50 m',
+}
+
+# The named points the game places ships by (ADR-077): the empty nodes each part's file must hold. StationParts.h's
+# STATION_REQUIRED_NODES says the same, and Check.py holds the two equal.
+REQUIRED_NODES = {
+  'CommandCore': ['Lock'],
+  'DockArm': ['Berth'],
 }

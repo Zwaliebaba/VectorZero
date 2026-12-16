@@ -72,7 +72,10 @@
     <ClInclude Include="ModelTable.h">
       <Filter>Rendering</Filter>
     </ClInclude>
-    <ClInclude Include="ObjModel.h">
+    <ClInclude Include="GltfModel.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Json.h">
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClInclude Include="StationParts.h">
@@ -152,7 +155,10 @@
     <ClCompile Include="ModelTable.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
-    <ClCompile Include="ObjModel.cpp">
+    <ClCompile Include="GltfModel.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="Json.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="Monitor.cpp">
