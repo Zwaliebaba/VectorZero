@@ -4,7 +4,7 @@
   python3 Tools/StationModels/TestCheck.py
 
 It needs no Blender. Each case is a small glTF binary file made in memory: the forms of an accessor, node transforms,
-flat normals, shared corners, each fault, the glow rule, the palette across two files, a missing attach node, the budget
+flat normals, shared corners, each fault, the glow rule, textures and their refusals (ADR-079), the palette across two files, a missing attach node, the budget
 and the header. NeuronClientTests' GltfModelTests holds the C++ loader to the same cases. It fails unless each case is as
 expected and the committed files read clean.
 """
@@ -13,6 +13,7 @@ import json
 import math
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -55,7 +56,37 @@ def Square(_change=None, _indices=(0, 1, 2, 0, 2, 3), _code='<H', _component=512
   }
   if _change is not None:
     _change(document)
-  return Glb(document, binary + indices)
+  extra = document.pop('binary', b'')
+  return Glb(document, binary + indices + extra)
+
+
+def Png(_width, _height):
+  """An 8-bit grey PNG of _width by _height pixels, every row filtered by none: what Blender's Images: PNG writes, smaller."""
+  def Chunk(_kind, _body):
+    return struct.pack('>I', len(_body)) + _kind + _body + struct.pack('>I', zlib.crc32(_kind + _body) & 0xFFFFFFFF)
+  rows = b''.join(b'\0' + bytes((x * 7 + y) & 0xFF for x in range(_width)) for y in range(_height))
+  return (b'\x89PNG\r\n\x1a\n' + Chunk(b'IHDR', struct.pack('>IIBBBBB', _width, _height, 8, 0, 0, 0, 0)) +
+          Chunk(b'IDAT', zlib.compress(rows)) + Chunk(b'IEND', b''))
+
+
+def Textured(_png, _change=None, _mimeType='image/png', _uvs=True):
+  """The unit square with a base colour image _png, a factor, a clamped sampler and TEXCOORD_0 unless not _uvs."""
+  def Change(_document):
+    uvs = b''.join(struct.pack('<2f', point[0], 1.0 - point[1]) for point in SQUARE)
+    image = bytes(_png) + b'\0' * (-len(_png) % 4)
+    _document['binary'] = uvs + image
+    if _uvs:
+      _document['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_0'] = 3
+    _document['accessors'].append({'bufferView': 3, 'componentType': 5126, 'count': 4, 'type': 'VEC2'})
+    _document['bufferViews'] += [{'buffer': 0, 'byteOffset': 108, 'byteLength': 32}, {'buffer': 0, 'byteOffset': 140, 'byteLength': len(_png)}]
+    _document['buffers'][0]['byteLength'] = 140 + len(image)
+    _document['materials'][0] = {'name': 'hull', 'pbrMetallicRoughness': {'baseColorFactor': [0.5, 0.5, 0.5, 1.0], 'baseColorTexture': {'index': 0}}}
+    _document['textures'] = [{'source': 0, 'sampler': 0}]
+    _document['samplers'] = [{'wrapS': 33071, 'wrapT': 33648}]
+    _document['images'] = [{'bufferView': 4, 'mimeType': _mimeType}]
+    if _change is not None:
+      _change(_document)
+  return Square(Change)
 
 
 def Expect(_name, _condition, _detail=''):
@@ -262,6 +293,21 @@ def Main():
   aside = ReadGltf(Square(lambda _document: (_document['nodes'].append({'name': 'Top', 'translation': [2, 13, 0]}),
                                              _document['scenes'][0]['nodes'].append(1))))
   Expect('a Top off the axis', len(CheckOnAxis([('HabitatRing', aside)])) == 1 and not CheckOnAxis([('HabitatRing', top)]))
+
+  # ADR-079: a part's images, their wraps and the materials they serve; and each texture refusal, by where it is.
+  textured = ReadGltf(Textured(Png(5, 3)))
+  Expect('a textured part', textured.images == [(5, 3)] and textured.textures == {0: (0, (1, 2), 1)} and
+         textured.colors == {0: (0.5, 0.5, 0.5)} and len(textured.uvs) == 4 and Near(textured.uvs[2], (1.0, 0.0)),
+         f'{textured.images} {textured.textures} {textured.colors} {textured.uvs}')
+  ExpectFault('a JPEG', Textured(Png(5, 3), _mimeType='image/jpeg'), 'images[0].mimeType', 'not JPEG')
+  ExpectFault('no TEXCOORD_0', Textured(Png(5, 3), _uvs=False), 'meshes[0].primitives[0].attributes', 'no TEXCOORD_0')
+  ExpectFault('an oversize image', Textured(Png(2049, 1)), 'images[0]', '2049 x 1 pixels, over the 2048')
+  ExpectFault('a second coordinate set', Textured(Png(5, 3), Set(['materials', 0, 'pbrMetallicRoughness', 'baseColorTexture', 'texCoord'], 1)),
+              'materials[0].pbrMetallicRoughness.baseColorTexture.texCoord', 'TEXCOORD_0 alone')
+  ExpectFault('a moved texture', Textured(Png(5, 3), Set(['materials', 0, 'pbrMetallicRoughness', 'baseColorTexture', 'extensions'],
+                                                         {'KHR_texture_transform': {}})), 'materials[0].pbrMetallicRoughness.baseColorTexture.extensions',
+              'KHR_texture_transform')
+  ExpectFault('a bad CRC', Textured(Png(5, 3)[:-5] + b'\0' + Png(5, 3)[-4:]), 'images[0]', 'CRC')
 
   wrong, parts = CheckAll(MODELS)
   Expect('the committed files', not wrong and len(parts) == len(names), f'{wrong}')

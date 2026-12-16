@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace NeuronClient
 {
@@ -32,8 +33,15 @@ namespace NeuronClient
 //              pi/2), the node's origin in the part's space, and a spot's axis, the node's -Z, made unit.
 //   Faults     sparse accessors, Draco, any extensionsRequired, a mode other than 4, a buffer with a uri, a colour only a
 //              texture gives; a material outside the seven; a part with no faces, or half glow; the budget; a
-//              directional light, or a light outside those rules.
-//   Ignored    textures, UVs, tangents, skins, animations and cameras.
+//              directional light, or a light outside those rules; an image of JPEG, WebP or KTX2, or in a file of its own;
+//              a texture on a coordinate set other than 0, or moved by KHR_texture_transform; a base colour that only
+//              its texture gives; a primitive with an image and no TEXCOORD_0; a part with two images in one slot.
+//   Textures   a part's three images (ADR-079): a material's baseColorTexture, emissiveTexture and normalTexture with its
+//              scale, each a glTF texture whose image is PNG in a bufferView, no larger than 2048 a side, its sampler's wraps
+//              kept; TEXCOORD_0, float32 VEC2, which a primitive whose material takes an image must have; and TANGENT,
+//              float32 VEC4, or tangents made at load (MakeTangents) where a normal map has none. A part takes one image a
+//              slot, and its materials agree on the emission's factor and the normal map's scale.
+//   Ignored    skins, animations and cameras, a sampler's filters, and an image's alpha.
 //   Corners    that share a position, a normal and a material are one vertex, in the order first used; a triangle whose
 //              cross product is no longer than 1e-9 m² is dropped and counted.
 
@@ -69,7 +77,14 @@ struct GltfFile
   std::span<const std::string_view> requiredNodes;
 };
 
-/// The bytes the baked layout would take for a table of these counts (ADR-072): what the budget counts.
+/// Gives each of _vertices whose tangent's fourth is 0 a tangent from the triangles of _indices that use it, as MikkTSpace
+/// weighs them: each triangle's way u grows, laid on the corner's normal and weighed by the corner's angle, summed and made
+/// unit; and the sign of its bitangent, the way up the image, which glTF's v runs down (ADR-079). A corner with no extent
+/// in the image takes any direction across its normal. Vertices are already one per position, normal and coordinates,
+/// so MikkTSpace's split of a vertex whose corners disagree is not made.
+void MakeTangents(std::vector<ModelVertex>& _vertices, std::span<const std::uint32_t> _indices);
+
+/// The bytes a table of these counts would take, each vertex MODEL_VERTEX_BYTES: what the budget counts.
 [[nodiscard]] std::size_t ModelTableBytes(std::size_t _partCount, std::size_t _vertexCount, std::size_t _indexCount) noexcept;
 
 /// Reads the glTF binary _bytes as the part _partId and adds it at the end of _table: its triangles after the parts

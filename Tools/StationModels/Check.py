@@ -5,10 +5,12 @@ usage: python3 Tools/StationModels/Check.py
 It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
   - every part of PartNames.py has its file, <Part>.glb, and the folder holds nothing else;
   - each file reads clean under the loader's rules (GltfModel.py, the mirror of NeuronClient/GltfModel.cpp), its lights
-    (ADR-078) among them: a point or a spot, never a directional light, of an intensity no less than 0;
+    (ADR-078) among them: a point or a spot, never a directional light, of an intensity no less than 0; and its images
+    (ADR-079): PNG inside the .glb, never JPEG, WebP, KTX2 or a file beside it, at most 2048 pixels a side, every chunk's
+    CRC checked, on TEXCOORD_0 alone and unmoved by KHR_texture_transform;
   - every part gives a material the same colour, and each part names the points the game needs (REQUIRED_NODES), every
     Top and socket on the spire's axis;
-  - the parts together are within the budget, 100,000 vertices and 3 MB;
+  - the parts together are within the budget, 100,000 vertices and 3 MB as a table of 52-byte vertices (images apart);
   - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's.
 It needs no Blender and no package: Python 3.11 or later.
 """
@@ -123,11 +125,12 @@ def Main():
   indexCount = sum(len(part.indices) for _, part in parts)
   dropped = sum(part.dropped for _, part in parts)
   lights = sum(len(part.lights) for _, part in parts)
+  images = sum(len(part.images) for _, part in parts)
   palette, _ = Palette(parts)
   size = sum(path.stat().st_size for path in MODELS.iterdir() if path.is_file())
   print(f'GameData/Models reads clean: {len(parts)} parts, {vertexCount} of {BUDGET_VERTICES} vertices, {indexCount // 3} '
         f'triangles, {TableSize(len(parts), vertexCount, indexCount)} of {BUDGET_BYTES} bytes as a table, {dropped} '
-        f'triangles dropped, {lights} lights, {size} bytes of files; one colour each for {", ".join(MATERIAL_NAMES[:len(palette)])}; '
+        f'triangles dropped, {lights} lights, {images} images, {size} bytes of files; one colour each for {", ".join(MATERIAL_NAMES[:len(palette)])}; '
         f'StationParts.h names the parts and their points. {time.perf_counter() - started:.2f} s.')
   return 0
 

@@ -29,6 +29,7 @@ same bounds, the same colours and the same attach points, to the bit. It imports
 import json
 import math
 import struct
+import zlib
 
 MATERIAL_NAMES = ('hull', 'panel', 'glass', 'lamp', 'truss', 'accent', 'glow')
 SURFACE_COUNT = 6
@@ -43,7 +44,10 @@ PALETTE_TOLERANCE = 1.0e-3
 
 HEADER_BYTES = 16
 PART_BYTES = 48
-VERTEX_BYTES = 28
+VERTEX_BYTES = 52  # the vertex buffer's, with a texture's coordinates and tangent (ADR-079)
+BAKED_VERTEX_BYTES = 28  # the old baked layout's, which the proof of C-29's seed lays out
+SLOT_NAMES = ('base colour', 'emission', 'normal map')
+IMAGE_MOST_PIXELS = 2048
 INDEX_BYTES = 4
 
 GLB_MAGIC = 0x46546C67
@@ -78,6 +82,11 @@ class GltfPart:
     self.colors = {}  # material number: (r, g, b), the surfaces it uses
     self.attaches = {}  # name: (position, forward)
     self.lights = []  # GltfLight, in the order the node tree reaches them
+    self.uvs = []  # each vertex's TEXCOORD_0, (0, 0) where it has none
+    self.textures = {}  # slot number: (image index, (wrapS, wrapT), material bits), as ModelTexture
+    self.images = []  # (width, height) of each image read, in the order first read
+    self.emission = (1.0, 1.0, 1.0)
+    self.normalScale = 1.0
 
 
 QUARTER_TURN = math.pi / 2
@@ -278,6 +287,9 @@ class Document:
     self.materials = _Array(self.json, 'materials')
     self.nodes = _Array(self.json, 'nodes')
     self.scenes = _Array(self.json, 'scenes')
+    self.textures = _Array(self.json, 'textures')
+    self.images = _Array(self.json, 'images')
+    self.samplers = _Array(self.json, 'samplers')
     for at, buffer in enumerate(self.buffers):
       if 'uri' in buffer:
         raise GltfFault(f'buffers[{at}].uri', 'an external buffer: a part is one .glb, its data in its BIN chunk')
@@ -318,6 +330,8 @@ class Document:
 
 
 POSITION_FORMAT = {(FLOAT, 'VEC3'): ('<3f', 12)}
+UV_FORMAT = {(FLOAT, 'VEC2'): ('<2f', 8)}
+TANGENT_FORMAT = {(FLOAT, 'VEC4'): ('<4f', 16)}
 INDEX_FORMAT = {(kind, 'SCALAR'): value for kind, value in INDEX_TYPES.items()}
 
 
@@ -379,17 +393,135 @@ def MaterialColor(_document, _at):
       return number, glow
   if 'baseColorFactor' not in pbr:
     if 'baseColorTexture' in pbr:
-      raise GltfFault(f'{where}.pbrMetallicRoughness', 'its colour is only a texture, which the game cannot draw: set Base Color')
+      raise GltfFault(f'{where}.pbrMetallicRoughness', 'its colour is only a texture, with no baseColorFactor: multiply the image by '
+                                                      'the colour with a Mix node, set to Multiply, so that the factor is written '
+                                                      '(README section 8)')
   factor = pbr.get('baseColorFactor', [1.0, 1.0, 1.0, 1.0])
   if not _Numbers(factor, 4):
     raise GltfFault(f'{where}.pbrMetallicRoughness.baseColorFactor', 'not four numbers')
   return number, tuple(F32(float(value)) for value in factor[:3])
 
 
+def _TextureInfo(_document, _info, _where):
+  """A textureInfo's texture: on TEXCOORD_0, and not moved by KHR_texture_transform."""
+  if not isinstance(_info, dict):
+    raise GltfFault(_where, 'not a textureInfo')
+  if _info.get('texCoord', 0) != 0:
+    raise GltfFault(f'{_where}.texCoord', f'texture coordinates {_info["texCoord"]!r}: the game reads TEXCOORD_0 alone')
+  if 'KHR_texture_transform' in _info.get('extensions', {}):
+    raise GltfFault(f'{_where}.extensions', 'KHR_texture_transform: the game moves no texture; bake the move into the coordinates')
+  return _Index(_info.get('index'), len(_document.textures), f'{_where}.index')
+
+
+def MaterialTextures(_document, _at):
+  """Which textures the material _at takes, by slot; its normal map's scale; and its emission's factor times strength."""
+  where = f'materials[{_at}]'
+  material = _document.materials[_at]
+  pbr = material.get('pbrMetallicRoughness', {})
+  infos = ((pbr.get('baseColorTexture'), f'{where}.pbrMetallicRoughness.baseColorTexture'),
+           (material.get('emissiveTexture'), f'{where}.emissiveTexture'), (material.get('normalTexture'), f'{where}.normalTexture'))
+  textures = {slot: _TextureInfo(_document, info, at) for slot, (info, at) in enumerate(infos) if info is not None}
+  scale = (material.get('normalTexture') or {}).get('scale', 1.0)
+  if not _Number(scale):
+    raise GltfFault(f'{where}.normalTexture.scale', 'not a number')
+  factor = material.get('emissiveFactor', [0.0, 0.0, 0.0])
+  if not _Numbers(factor, 3):
+    raise GltfFault(f'{where}.emissiveFactor', 'not three numbers')
+  strength = material.get('extensions', {}).get('KHR_materials_emissive_strength', {}).get('emissiveStrength', 1.0)
+  strength = strength if _Number(strength) else 1.0
+  return textures, F32(scale), tuple(F32(value * strength) for value in factor)
+
+
+def CheckPng(_bytes, _where):
+  """The PNG's size, (width, height), as NeuronClient/Png.cpp would read it, or the GltfFault it would give."""
+  if _bytes[:8] != b'\x89PNG\r\n\x1a\n':
+    raise GltfFault(_where, 'not a PNG: no PNG signature')
+  at = 8
+  header = None
+  data = b''
+  while True:
+    if len(_bytes) - at < 12:
+      raise GltfFault(_where, 'the PNG ends before its IEND chunk')
+    length, kind = struct.unpack_from('>I4s', _bytes, at)
+    if length > len(_bytes) - at - 12:
+      raise GltfFault(_where, 'a chunk runs past the end of the PNG')
+    body = _bytes[at + 8:at + 8 + length]
+    if zlib.crc32(kind + body) & 0xFFFFFFFF != struct.unpack_from('>I', _bytes, at + 8 + length)[0]:
+      raise GltfFault(_where, "a chunk's CRC does not check")
+    at += 12 + length
+    if header is None and kind != b'IHDR':
+      raise GltfFault(_where, 'the PNG does not begin with IHDR')
+    if kind == b'IHDR':
+      width, height, depth, color, _, _, interlace = struct.unpack('>IIBBBBB', body)
+      if width == 0 or height == 0:
+        raise GltfFault(_where, 'an image of no pixels')
+      if width > IMAGE_MOST_PIXELS or height > IMAGE_MOST_PIXELS:
+        raise GltfFault(_where, f'{width} x {height} pixels, over the {IMAGE_MOST_PIXELS} a side an image may be')
+      if interlace:
+        raise GltfFault(_where, 'an interlaced image: export it without interlacing')
+      channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
+      if channels is None or (depth not in (1, 2, 4, 8) if color == 3 else depth not in (8, 16)):
+        raise GltfFault(_where, f'{depth} bits of colour type {color}: the game reads 8 or 16 bits, or a palette of 1 to 8')
+      header = (width, height, channels * depth)
+    elif kind == b'IDAT':
+      data += body
+    elif kind == b'IEND':
+      break
+    elif not kind[0] & 0x20:
+      raise GltfFault(_where, f"a critical chunk '{kind.decode('latin-1')}' this reader does not know")
+  width, height, bits = header
+  try:
+    raw = zlib.decompress(data)
+  except zlib.error as error:
+    raise GltfFault(_where, f'the image data: {error}') from None
+  if len(raw) != (width * bits + 7) // 8 * height + height:
+    raise GltfFault(_where, f'the image data: the deflate stream holds {len(raw)} bytes and the image needs '
+                            f'{(width * bits + 7) // 8 * height + height}')
+  return width, height
+
+
+WRAPS = {10497: 0, 33071: 1, 33648: 2}  # repeat, clamp, mirror, as ModelWrap
+
+
+def ReadTextures(_document, _part, _slots, _materials):
+  """The part's textures, as NeuronClient's ReadTextures reads them: each slot's image once, its sampler's wraps."""
+  read = {}
+  for slot in sorted(_slots):
+    textureAt = _slots[slot]
+    where = f'textures[{textureAt}]'
+    texture = _document.textures[textureAt]
+    for name in texture.get('extensions', {}):
+      if name in ('KHR_texture_basisu', 'EXT_texture_webp'):
+        raise GltfFault(f'{where}.extensions', f'{name}: the game reads PNG alone, not KTX2 or WebP (Images: PNG)')
+    imageAt = _Index(texture.get('source'), len(_document.images), f'{where}.source')
+    if imageAt not in read:
+      image = _document.images[imageAt]
+      at = f'images[{imageAt}]'
+      if 'uri' in image:
+        raise GltfFault(f'{at}.uri', 'an image in a file of its own: a part\'s images are PNG inside its .glb (Images: PNG)')
+      if image.get('mimeType') != 'image/png':
+        raise GltfFault(f'{at}.mimeType', f'{image.get("mimeType", "none")}: the game reads PNG alone, not JPEG, WebP or KTX2 (Images: PNG)')
+      viewAt = _Index(image.get('bufferView'), len(_document.views), f'{at}.bufferView')
+      view = _document.views[viewAt]
+      offset, length = view.get('byteOffset', 0), view.get('byteLength', 0)
+      if offset + length > _document.buffers[0]['byteLength']:
+        raise GltfFault(f'bufferViews[{viewAt}]', "an image's bytes run past the buffer")
+      read[imageAt] = len(_part.images)
+      _part.images.append(CheckPng(_document.binary[offset:offset + length], at))
+    wraps = (0, 0)
+    if 'sampler' in texture:
+      sampler = _document.samplers[_Index(texture['sampler'], len(_document.samplers), f'{where}.sampler')]
+      wraps = (WRAPS.get(sampler.get('wrapS', 10497), 0), WRAPS.get(sampler.get('wrapT', 10497), 0))
+    _part.textures[slot] = (read[imageAt], wraps, _materials[slot])
+
+
 def ReadGltf(_bytes):
   """The part _bytes holds, read as the game reads it. Raises GltfFault on what the game refuses."""
   document = Document(_bytes)
   part = GltfPart()
+  part.slots = {}  # slot: the glTF texture its materials take
+  part.slotMaterials = {0: 0, 1: 0, 2: 0}
+  part.slotFactors = {}
   seen = {}
   firstGlow = None
   sceneAt = document.json.get('scene', 0)
@@ -440,6 +572,9 @@ def ReadGltf(_bytes):
   if not part.indices:
     raise GltfFault('', 'the part has no faces')
   part.glow = firstGlow
+  ReadTextures(document, part, part.slots, part.slotMaterials)
+  part.emission = part.slotFactors.get('emission', (1.0, 1.0, 1.0))
+  part.normalScale = part.slotFactors.get('scale', 1.0)
   low = list(part.vertices[0][0])
   high = list(part.vertices[0][0])
   for position, _, _ in part.vertices:
@@ -476,6 +611,23 @@ def _AddMesh(_document, _part, _seen, _firstGlow, _meshAt, _world, _nodeWhere):
         _part.colors[material] = color
       elif any(abs(a - b) > PALETTE_TOLERANCE for a, b in zip(known, color)):
         raise GltfFault(f'{where}.material', f'{MATERIAL_NAMES[material]} is given two colours in this part')
+    textures, scale, emission = MaterialTextures(_document, primitive['material'])
+    for slot, texture in textures.items():
+      if _part.slots.get(slot, texture) != texture:
+        raise GltfFault(f'{where}.material', f'a part carries one {SLOT_NAMES[slot]} image, and its materials name two')
+      _part.slots[slot] = texture
+      _part.slotMaterials[slot] |= 1 << material
+    if 1 in textures:
+      known = _part.slotFactors.get('emission')
+      if known is not None and any(abs(a - b) > PALETTE_TOLERANCE for a, b in zip(known, emission)):
+        raise GltfFault(f'{where}.material', 'two materials of the part give its emission image two factors')
+      _part.slotFactors['emission'] = emission
+    if 2 in textures:
+      known = _part.slotFactors.get('scale')
+      if known is not None and abs(known - scale) > PALETTE_TOLERANCE:
+        raise GltfFault(f'{where}.material', 'two materials of the part give its normal map two scales')
+      _part.slotFactors['scale'] = scale
+    normalMapped = 2 in textures
     attributes = primitive.get('attributes', {})
     if 'POSITION' not in attributes:
       raise GltfFault(f'{where}.attributes', 'has no POSITION')
@@ -490,6 +642,20 @@ def _AddMesh(_document, _part, _seen, _firstGlow, _meshAt, _world, _nodeWhere):
       normals = _document.Elements(_document.accessors[normalAt], f'accessors[{normalAt}]', POSITION_FORMAT)
       if len(normals) != len(positions):
         raise GltfFault(f'accessors[{normalAt}]', 'NORMAL and POSITION count differently')
+    uvs = None
+    if 'TEXCOORD_0' in attributes:
+      uvAt = _Index(attributes['TEXCOORD_0'], len(_document.accessors), f'{where}.attributes.TEXCOORD_0')
+      uvs = _document.Elements(_document.accessors[uvAt], f'accessors[{uvAt}]', UV_FORMAT)
+      if len(uvs) != len(positions):
+        raise GltfFault(f'accessors[{uvAt}]', 'TEXCOORD_0 and POSITION count differently')
+    elif textures:
+      raise GltfFault(f'{where}.attributes', 'its material takes an image and it has no TEXCOORD_0: export it with UVs')
+    tangents = None
+    if 'TANGENT' in attributes and normalMapped:
+      tangentAt = _Index(attributes['TANGENT'], len(_document.accessors), f'{where}.attributes.TANGENT')
+      tangents = _document.Elements(_document.accessors[tangentAt], f'accessors[{tangentAt}]', TANGENT_FORMAT)
+      if len(tangents) != len(positions):
+        raise GltfFault(f'accessors[{tangentAt}]', 'TANGENT and POSITION count differently')
     if 'indices' in primitive:
       indexAt = _Index(primitive['indices'], len(_document.accessors), f'{where}.indices')
       indices = [value[0] for value in _document.Elements(_document.accessors[indexAt], f'accessors[{indexAt}]', INDEX_FORMAT)]
@@ -525,7 +691,21 @@ def _AddMesh(_document, _part, _seen, _firstGlow, _meshAt, _world, _nodeWhere):
             if length == 0.0 or not math.isfinite(length):
               raise GltfFault(f'{where}.attributes.NORMAL', 'a normal of zero length')
             normal = (F32(tx / length), F32(ty / length), F32(tz / length))
-        placed[_index] = (position, normal)
+        # A tangent turns with the points and a mirror turns its sign; one a normal map lacks is made at load, its fourth
+        # 0 until then, as NeuronClient's MakeTangents does after this (Check.py needs only its key).
+        tangent = (0.0, 0.0, 0.0, 0.0 if normalMapped else 1.0)
+        if tangents is not None:
+          tx, ty, tz, tw = tangents[_index]
+          if not identity:
+            w = _world
+            tx, ty, tz = w[0] * tx + w[4] * ty + w[8] * tz, w[1] * tx + w[5] * ty + w[9] * tz, w[2] * tx + w[6] * ty + w[10] * tz
+          length = math.sqrt(tx * tx + ty * ty + tz * tz)
+          if length == 0.0 or not math.isfinite(length):
+            raise GltfFault(f'{where}.attributes.TANGENT', 'a tangent of zero length')
+          sign = -1.0 if tw < 0.0 else 1.0
+          tangent = (F32(tx / length), F32(ty / length), F32(tz / length), -sign if mirrored else sign)
+        uv = tuple(uvs[_index]) if uvs is not None else (0.0, 0.0)
+        placed[_index] = (position, normal, uv, tangent)
       return placed[_index]
 
     for at in range(0, len(indices), 3):
@@ -534,6 +714,7 @@ def _AddMesh(_document, _part, _seen, _firstGlow, _meshAt, _world, _nodeWhere):
         b, c = c, b
       corners = [Corner(a), Corner(b), Corner(c)]
       points = [corner[0] for corner in corners]
+      extras = [(corner[2], corner[3]) for corner in corners]
       if _Degenerate(*points):
         _part.dropped += 1
         continue
@@ -542,17 +723,18 @@ def _AddMesh(_document, _part, _seen, _firstGlow, _meshAt, _world, _nodeWhere):
         if flat is None:
           _part.dropped += 1
           continue
-        corners = [(point, flat) for point in points]
+        corners = [(point, flat, *extra) for point, extra in zip(points, extras)]
       glow = material == GLOW
       if _firstGlow is None:
         _firstGlow = glow
       elif glow != _firstGlow:
         raise GltfFault(where, 'some faces of the part are glow and some are not')
-      for position, normal in corners:
-        key = (position, normal, material)
+      for position, normal, uv, tangent in corners:
+        key = (position, normal, uv, tangent, material)
         if key not in _seen:
           _seen[key] = len(_part.vertices)
-          _part.vertices.append(key)
+          _part.vertices.append((position, normal, material))
+          _part.uvs.append(uv)
         _part.indices.append(_seen[key])
   return _firstGlow
 
@@ -617,7 +799,7 @@ def TableBytes(_parts):
     baseVertex += len(part.vertices)
   for _, part in _parts:
     for position, normal, material in part.vertices:
-      table += struct.pack('<3f3fI', *position, *normal, material)
+      table += struct.pack('<3f3fI', *position, *normal, material)  # BAKED_VERTEX_BYTES each
   for _, part in _parts:
     for index in part.indices:
       table += struct.pack('<I', index)
