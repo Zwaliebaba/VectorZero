@@ -30,12 +30,13 @@ cbuffer Instance : register(b1)
 
 // How a part's materials look (ADR-079), each its own: its emission's factor times its strength, the fourth its normal
 // map's scale; and which of the part's eighteen images it has, bit 3 x material + slot, base colour, emission and normal
-// map in turn. A part without images has no bit set.
+// map in turn. A part without images has no bit set. Each image's wraps, a code of 3 x u's + v's (Repeat 0, Clamp 1,
+// Mirror 2), four bits an image: image i in wraps[i / 8], from bit 4 x (i % 8).
 struct PartLook
 {
   float4 emission[6];
   uint images;
-  uint3 unused;
+  uint3 wraps;
 };
 StructuredBuffer<PartLook> g_partLooks : register(t0, space2);
 
@@ -67,17 +68,22 @@ StructuredBuffer<ShadowView> g_shadowViews : register(t3);
 Texture2DArray<float> g_shadows : register(t4);
 SamplerComparisonState g_shadowSampler : register(s0);
 // A part's images, three a material: base colour and emission are sRGB, read as light; the normal map is linear, glTF's
-// tangent space with +Y green. Each with its sampler's wraps; trilinear and anisotropic whatever the file says.
+// tangent space with +Y green. Each is read through the static sampler of its wraps, one for each of the nine pairs,
+// trilinear and anisotropic whatever the file says. With g_shadowSampler that is ten samplers: resource binding tier 1
+// allows 16 a stage, and NeuronClient/MeshPipeline.cpp asserts it.
 Texture2D<float4> g_images[18] : register(t0, space1);
-SamplerState g_imageSamplers[18] : register(s0, space1);
+SamplerState g_imageSamplers[9] : register(s0, space1);
 static const uint SLOT_BASE_COLOR = 0;
 static const uint SLOT_EMISSION = 1;
 static const uint SLOT_NORMAL = 2;
 
-// The part's image _image, at _uv: its index is the triangle's material's, which may differ from one triangle to the next.
-float3 PartImage(uint _image, float2 _uv)
+// The part's image _image, at _uv, wrapped as _look says. Its index is the triangle's material's, which may differ from
+// one triangle to the next within a quad, so it is read with the gradients main took before any branch.
+float3 PartImage(PartLook _look, uint _image, float2 _uv, float2 _uvDx, float2 _uvDy)
 {
-  return g_images[NonUniformResourceIndex(_image)].Sample(g_imageSamplers[NonUniformResourceIndex(_image)], _uv).rgb;
+  const uint wrap = (_look.wraps[_image / 8] >> ((_image % 8) * 4)) & 0xF;
+  const SamplerState wrapped = g_imageSamplers[NonUniformResourceIndex(wrap)];
+  return g_images[NonUniformResourceIndex(_image)].SampleGrad(wrapped, _uv, _uvDx, _uvDy).rgb;
 }
 
 struct MeshVertex
@@ -221,18 +227,21 @@ float4 main(MeshVertex _vertex) : SV_Target
 {
   const float3 face = normalize(_vertex.normal);
   const uint material = min(_vertex.material, MATERIAL_LAST);
+  // The UVs' gradients, taken while every pixel of the quad is here: the branches below are not uniform across it.
+  const float2 uvDx = ddx(_vertex.uv);
+  const float2 uvDy = ddy(_vertex.uv);
   // The face's material's own images, each read only where it has one: a part without images draws as it did before them.
   const PartLook look = g_partLooks[g_part];
   const uint first = material * 3;
   float3 base = g_materials[material].rgb;
   if ((look.images & (1u << (first + SLOT_BASE_COLOR))) != 0)
   {
-    base *= PartImage(first + SLOT_BASE_COLOR, _vertex.uv);
+    base *= PartImage(look, first + SLOT_BASE_COLOR, _vertex.uv, uvDx, uvDy);
   }
   float3 normal = face;
   if ((look.images & (1u << (first + SLOT_NORMAL))) != 0 && _vertex.tangent.w != 0.0)
   {
-    normal = MappedNormal(face, _vertex.tangent, PartImage(first + SLOT_NORMAL, _vertex.uv), look.emission[material].w);
+    normal = MappedNormal(face, _vertex.tangent, PartImage(look, first + SLOT_NORMAL, _vertex.uv, uvDx, uvDy), look.emission[material].w);
   }
   const float3 lamp = g_materials[MATERIAL_LAMP].rgb;
 
@@ -257,7 +266,7 @@ float4 main(MeshVertex _vertex) : SV_Target
   // Emission adds light to its own face by the lamps' share, and lights nothing else.
   if ((look.images & (1u << (first + SLOT_EMISSION))) != 0)
   {
-    color += PartImage(first + SLOT_EMISSION, _vertex.uv) * look.emission[material].rgb * g_lamp;
+    color += PartImage(look, first + SLOT_EMISSION, _vertex.uv, uvDx, uvDy) * look.emission[material].rgb * g_lamp;
   }
   return float4(saturate(color), 1.0);
 }

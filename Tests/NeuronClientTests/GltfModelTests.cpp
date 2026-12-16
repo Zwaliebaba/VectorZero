@@ -794,6 +794,25 @@ public:
     Assert::AreEqual(1u, table.parts[2].looks[0].textures[0].value_or(NeuronClient::ModelTexture{}).image);
   }
 
+  TEST_METHOD(ByteIdenticalImagesAreDecodedOnce)
+  {
+    // ADR-079: a PNG whose bytes the table already took, through the load's cache, is not decoded again; another is.
+    ModelTable table;
+    NeuronClient::GltfImageCache images;
+    std::size_t dropped = 0;
+    Assert::IsFalse(AddGltfPart(Make(Textured{}), 0, table, dropped, &images).has_value());
+    Assert::IsFalse(AddGltfPart(Make(Textured{}), 1, table, dropped, &images).has_value());
+    Assert::AreEqual(std::size_t{1}, images.decodes, L"the second part's PNG is the first's, byte for byte");
+    Assert::AreEqual(std::size_t{1}, table.images.size());
+    Assert::AreEqual(0u, table.parts[1].looks[0].textures[0].value_or(NeuronClient::ModelTexture{9}).image);
+    Textured other;
+    other.imageWidth = 3;
+    Assert::IsFalse(AddGltfPart(Make(other), 2, table, dropped, &images).has_value());
+    Assert::AreEqual(std::size_t{2}, images.decodes, L"other bytes are decoded");
+    Assert::AreEqual(std::size_t{2}, table.images.size());
+    Assert::AreEqual(1u, table.parts[2].looks[0].textures[0].value_or(NeuronClient::ModelTexture{}).image);
+  }
+
   TEST_METHOD(APaletteMismatchNamesBothFiles)
   {
     const std::filesystem::path folder = TestFolder("GltfModelTests.PaletteMismatch");

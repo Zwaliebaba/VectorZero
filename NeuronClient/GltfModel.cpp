@@ -721,6 +721,10 @@ struct ReadPart
   std::array<ModelMaterialLook, MODEL_SURFACE_COUNT> looks = {};
   bool glowTextured = false;
   std::vector<PngImage> images;
+  // For each of images, its PNG's bytes within the file, and the table's image it is when the cache knew those bytes, in
+  // which case it was not decoded and is empty.
+  std::vector<std::span<const std::byte>> pngs;
+  std::vector<std::optional<std::uint32_t>> known;
 };
 
 constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
@@ -1206,8 +1210,8 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   return std::nullopt;
 }
 
-/// The PNG of glTF image _at, read: from its bufferView, PNG alone, no larger than MODEL_IMAGE_MOST_PIXELS a side.
-[[nodiscard]] std::optional<GltfFault> ReadImage(const Document& _document, std::size_t _at, PngImage& _outImage)
+/// The PNG of glTF image _at, its bytes from its bufferView, PNG alone.
+[[nodiscard]] std::optional<GltfFault> ImageBytes(const Document& _document, std::size_t _at, std::span<const std::byte>& _outPng)
 {
   const std::string where = Path("images", _at);
   const JsonValue& image = _document.images->items[_at];
@@ -1235,10 +1239,7 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   {
     return Fault(Path("bufferViews", viewAt), "an image's bytes run past the buffer");
   }
-  if (auto fault = DecodePng(_document.binary.subspan(*offset, *length), MODEL_IMAGE_MOST_PIXELS, _outImage))
-  {
-    return Fault(where, *fault);
-  }
+  _outPng = _document.binary.subspan(*offset, *length);
   return std::nullopt;
 }
 
@@ -1253,8 +1254,15 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   return IsNumber(_mode) && _mode->number == MIRROR ? ModelWrap::Mirror : ModelWrap::Repeat;
 }
 
-/// The part's textures: each slot's image read once, and its sampler's wraps. A texture of KTX2 or WebP is refused.
-[[nodiscard]] std::optional<GltfFault> ReadTextures(const Document& _document, ReadPart& _part)
+/// Whether _a and _b hold the same bytes: compared with memcmp, which is fast in a Debug build too.
+[[nodiscard]] bool SameBytes(std::span<const std::byte> _a, std::span<const std::byte> _b) noexcept
+{
+  return _a.size() == _b.size() && (_a.empty() || std::memcmp(_a.data(), _b.data(), _a.size()) == 0);
+}
+
+/// The part's textures: each slot's image read once, and its sampler's wraps. A texture of KTX2 or WebP is refused. An
+/// image whose PNG _images already holds is not decoded; any other is, no larger than MODEL_IMAGE_MOST_PIXELS a side.
+[[nodiscard]] std::optional<GltfFault> ReadTextures(const Document& _document, ReadPart& _part, GltfImageCache* _images)
 {
   if (_part.glowTextured)
   {
@@ -1293,13 +1301,37 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
     }
     if (!read.contains(imageAt))
     {
-      PngImage image;
-      if (auto fault = ReadImage(_document, imageAt, image))
+      std::span<const std::byte> png;
+      if (auto fault = ImageBytes(_document, imageAt, png))
       {
         return fault;
       }
-      read.emplace(imageAt, static_cast<std::uint32_t>(_part.images.size()));
-      _part.images.push_back(std::move(image));
+      // Another of this part's images with the same bytes is that one.
+      const auto twin = std::ranges::find_if(_part.pngs, [&](std::span<const std::byte> _other) { return SameBytes(_other, png); });
+      if (twin != _part.pngs.end())
+      {
+        read.emplace(imageAt, static_cast<std::uint32_t>(twin - _part.pngs.begin()));
+      }
+      else
+      {
+        const std::optional<std::uint32_t> known = _images != nullptr ? _images->Find(png) : std::nullopt;
+        PngImage image;
+        if (!known.has_value())
+        {
+          if (auto fault = DecodePng(png, MODEL_IMAGE_MOST_PIXELS, image))
+          {
+            return Fault(Path("images", imageAt), *fault);
+          }
+          if (_images != nullptr)
+          {
+            ++_images->decodes;
+          }
+        }
+        read.emplace(imageAt, static_cast<std::uint32_t>(_part.images.size()));
+        _part.images.push_back(std::move(image));
+        _part.pngs.push_back(png);
+        _part.known.push_back(known);
+      }
     }
     ModelTexture made;
     made.image = read.at(imageAt);
@@ -1318,7 +1350,7 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   return std::nullopt;
 }
 
-[[nodiscard]] std::optional<GltfFault> ReadPartBytes(std::span<const std::byte> _bytes, ReadPart& _part)
+[[nodiscard]] std::optional<GltfFault> ReadPartBytes(std::span<const std::byte> _bytes, ReadPart& _part, GltfImageCache* _images)
 {
   Document document;
   if (auto fault = ReadDocument(_bytes, document))
@@ -1450,7 +1482,7 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
     return Fault("", "the part has no faces");
   }
   MakeTangents(_part.vertices, _part.indices);
-  return ReadTextures(document, _part);
+  return ReadTextures(document, _part, _images);
 }
 
 } // namespace
@@ -1549,11 +1581,23 @@ std::size_t ModelTableBytes(std::size_t _partCount, std::size_t _vertexCount, st
   return HEADER_BYTES + _partCount * PART_BYTES + _vertexCount * MODEL_VERTEX_BYTES + _indexCount * INDEX_BYTES;
 }
 
+std::optional<std::uint32_t> GltfImageCache::Find(std::span<const std::byte> _png) const noexcept
+{
+  for (const Entry& entry : entries)
+  {
+    if (SameBytes(entry.png, _png))
+    {
+      return entry.image;
+    }
+  }
+  return std::nullopt;
+}
+
 std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uint32_t _partId, ModelTable& _table,
-                                     std::size_t& _droppedTriangles)
+                                     std::size_t& _droppedTriangles, GltfImageCache* _images)
 {
   ReadPart part;
-  if (auto fault = ReadPartBytes(_bytes, part))
+  if (auto fault = ReadPartBytes(_bytes, part, _images))
   {
     return fault;
   }
@@ -1623,12 +1667,19 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
     attach.partId = _partId;
     _table.attaches.push_back(std::move(attach));
   }
-  // The part's images, after every image before them: one the table already holds, pixel for pixel, is that one, so that
-  // parts that share an image take its memory once. Its materials' slots name them there.
+  // The part's images, after every image before them: one whose PNG the table already took, byte for byte, or that it
+  // holds pixel for pixel, a copy encoded again, is that one, so that parts that share an image take its memory once.
+  // Its materials' slots name them there.
   std::vector<std::uint32_t> placed;
   placed.reserve(part.images.size());
-  for (PngImage& image : part.images)
+  for (std::size_t at = 0; at < part.images.size(); ++at)
   {
+    if (const std::optional<std::uint32_t> known = part.known[at]; known.has_value())
+    {
+      placed.push_back(known.value());
+      continue;
+    }
+    PngImage& image = part.images[at];
     const auto same =
       std::ranges::find_if(_table.images, [&](const PngImage& _known)
                            { return _known.width == image.width && _known.height == image.height && _known.rgba == image.rgba; });
@@ -1636,6 +1687,10 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
     if (same == _table.images.end())
     {
       _table.images.push_back(std::move(image));
+    }
+    if (_images != nullptr)
+    {
+      _images->entries.push_back({.png = std::vector<std::byte>(part.pngs[at].begin(), part.pngs[at].end()), .image = placed.back()});
     }
   }
   record.looks = part.looks;
@@ -1668,6 +1723,7 @@ std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, 
 {
   _outTable = {};
   ModelTable table;
+  GltfImageCache images;
   std::size_t dropped = 0;
   std::vector<char> bytes;
   for (const GltfFile& file : _files)
@@ -1684,7 +1740,7 @@ std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, 
       return std::format("{} could not be read", fileName);
     }
     const std::span<const std::byte> view(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size());
-    if (std::optional<GltfFault> fault = AddGltfPart(view, file.partId, table, dropped))
+    if (std::optional<GltfFault> fault = AddGltfPart(view, file.partId, table, dropped, &images))
     {
       std::string message = fault->message;
       if (fault->otherPart.has_value())

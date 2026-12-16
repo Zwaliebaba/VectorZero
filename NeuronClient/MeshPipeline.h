@@ -43,9 +43,10 @@ class GraphicsDevice;
 /// and read back when the same frame in flight comes round again, as the swap chain reads the frame's.
 ///
 /// A part's images (ADR-079) are made into textures once, with their mipmaps, at Create, and copied to the GPU with the
-/// vertices at the first pass. Each part has a table of three views, base colour, emission and normal map, and a table
-/// of three samplers with its images' wraps; a part with no image has the neutral ones, white, black and flat, and its
-/// root constants say no material takes them, so that it draws exactly as it did before images.
+/// vertices at the first pass. Each part has a table of eighteen views, base colour, emission and normal map for each of
+/// its six materials; a part with no image has the neutral ones, white, black and flat, and its look says no material
+/// takes them, so that it draws exactly as it did before images. The samplers are static, one for each pair of wraps,
+/// and the look says which each image is read through: ten a pixel stage with the shadows', within tier 1's sixteen.
 class MeshPipeline
 {
 public:
@@ -161,7 +162,7 @@ private:
   [[nodiscard]] bool CreatePipelines() noexcept;
   [[nodiscard]] bool CreateGeometry(const ModelTable& _table) noexcept;
   [[nodiscard]] bool CreateHeaps() noexcept;
-  /// The textures of _table's images with their mipmaps, the neutral three, and every part's views and samplers.
+  /// The textures of _table's images with their mipmaps, the neutral three, every part's views and looks.
   [[nodiscard]] bool CreateTextures(const ModelTable& _table);
   void CreateTimestamps(GraphicsDevice& _device) noexcept;
   /// The depth target, and with multisampling the colour target, at the frame's size.
@@ -195,14 +196,12 @@ private:
   bool m_geometryUploaded = false;
   std::uint32_t m_framesSinceUpload = 0;
 
-  /// Where a part's eighteen views and samplers start in their heaps, three a material, and for each which of m_textures it
-  /// names and how it wraps: the neutral white, black and flat until a material's slot has an image.
+  /// Where a part's eighteen views start in the heap, three a material, and for each which of m_textures it names: the
+  /// neutral white, black and flat until a material's slot has an image.
   struct PartTextures
   {
     UINT views = 0;
-    UINT samplers = 0;
     std::array<UINT, MODEL_SURFACE_COUNT * MODEL_SLOT_COUNT> texture = {0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2};
-    std::array<std::array<ModelWrap, 2>, MODEL_SURFACE_COUNT * MODEL_SLOT_COUNT> wrap = {};
   };
   /// One copy of a texture's mipmap from upload memory.
   struct TextureCopy
@@ -216,10 +215,7 @@ private:
   std::vector<TextureCopy> m_textureCopies;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_textureStaging;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_looks; // every part's materials' looks (PartLook), for the pixel shader
-  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_samplerHeap;
-  UINT m_samplerDescriptorBytes = 0;
   UINT m_shaderHeapSize = 0;
-  UINT m_samplerHeapSize = 0;
   std::uint64_t m_textureBytes = 0;
   double m_texturePrepareMilliseconds = 0.0;
   std::optional<double> m_uploadGpuMilliseconds;
