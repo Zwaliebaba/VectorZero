@@ -72,6 +72,9 @@
     <ClInclude Include="ModelTable.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="ObjModel.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="StationParts.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -149,6 +152,9 @@
     <ClCompile Include="ModelTable.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="ObjModel.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="Monitor.cpp">
       <Filter>Window</Filter>
     </ClCompile>
@@ -224,9 +230,6 @@
   <ItemGroup>
     <None Include="packages.config">
       <Filter>Build</Filter>
-    </None>
-    <None Include="Model\StationParts.bin">
-      <Filter>Rendering</Filter>
     </None>
   </ItemGroup>
 </Project>

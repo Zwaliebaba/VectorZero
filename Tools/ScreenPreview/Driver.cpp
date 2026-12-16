@@ -16,6 +16,7 @@
 #include "FirstWeek.h"
 #include "HostedRun.h"
 #include "ModelTable.h"
+#include "ObjModel.h"
 #include "Message.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
@@ -75,21 +76,24 @@ bool IsDockScene(std::string_view _scenario)
          _scenario == "base-dock-guard" || _scenario == "base-dock-freighter" || _scenario == "base-depart";
 }
 
-/// The baked table of the station's parts (ADR-072), read once from the repository, which Build.py names: the game
-/// carries it as a resource of its executable, and the preview has none. Nothing in the native driver, whose renderer
-/// makes no mesh pipeline, so that its base views draw no base (D308).
+/// The station's parts (ADR-076), read once from the repository's GameData/Models, which Build.py names, by the game's
+/// own loader: the game reads the copy beside its executable. Nothing in the native driver, whose renderer makes no mesh
+/// pipeline, so that its base views draw no base (D308).
 const NeuronClient::ModelTable* StationTable()
 {
-#if defined(VECTOR_ZERO_STATION_PARTS) && !defined(VECTOR_ZERO_NATIVE_PREVIEW)
+#if defined(VECTOR_ZERO_MODEL_FOLDER) && !defined(VECTOR_ZERO_NATIVE_PREVIEW)
   static const std::optional<NeuronClient::ModelTable> table = []() -> std::optional<NeuronClient::ModelTable>
   {
-    std::ifstream in(VECTOR_ZERO_STATION_PARTS, std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    NeuronClient::ModelTable read;
-    const std::span<const std::byte> bytes(reinterpret_cast<const std::byte*>(text.data()), text.size());
-    if (NeuronClient::ReadModelTable(bytes, read) != NeuronClient::ModelFault::None)
+    std::vector<NeuronClient::ObjFile> files;
+    for (std::uint32_t part = 0; part < NeuronClient::STATION_PART_COUNT; ++part)
     {
-      std::fprintf(stderr, "::error::Driver: the station's table at %s could not be read\n", VECTOR_ZERO_STATION_PARTS);
+      files.push_back({part, NeuronClient::STATION_PART_NAMES[part]});
+    }
+    NeuronClient::ModelTable read;
+    std::size_t dropped = 0;
+    if (const std::optional<std::string> fault = NeuronClient::LoadObjFolder(VECTOR_ZERO_MODEL_FOLDER, files, read, dropped))
+    {
+      std::fprintf(stderr, "::error::Driver: the station's models could not be read: %s\n", fault->c_str());
       return std::nullopt;
     }
     return read;

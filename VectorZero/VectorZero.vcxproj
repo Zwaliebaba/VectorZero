@@ -210,9 +210,6 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="VectorZero.rc" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\GameApp\GameApp.vcxproj">
       <Project>{AD4678A6-F333-5CB6-A165-C73802D1827C}</Project>
     </ProjectReference>
@@ -246,5 +243,12 @@
     <Error Condition="!Exists('..\packages\Microsoft.Windows.CppWinRT.3.1.261203.4\build\native\Microsoft.Windows.CppWinRT.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.CppWinRT.3.1.261203.4\build\native\Microsoft.Windows.CppWinRT.targets'))" />
     <Error Condition="!Exists('..\packages\WinPixEventRuntime.1.0.240308001\build\WinPixEventRuntime.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\WinPixEventRuntime.1.0.240308001\build\WinPixEventRuntime.targets'))" />
     <Error Condition="!Exists('..\packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\Microsoft.Native.Quic.MsQuic.schannel.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\Microsoft.Native.Quic.MsQuic.schannel.targets'))" />
+  </Target>
+  <!-- The parts' models are files the game reads at startup (ADR-076): beside the executable, where Client finds them. -->
+  <Target Name="CopyGameModels" AfterTargets="Build">
+    <ItemGroup>
+      <GameModel Include="$(SolutionDir)GameData\Models\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(GameModel)" DestinationFolder="$(OutDir)GameData\Models\" SkipUnchangedFiles="true" Retries="10" RetryDelayMilliseconds="500" />
   </Target>
 </Project>

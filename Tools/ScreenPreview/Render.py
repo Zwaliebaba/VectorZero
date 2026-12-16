@@ -7,7 +7,6 @@ import functools
 import json
 import math
 import os
-import struct
 import sys
 from pathlib import Path
 
@@ -22,7 +21,7 @@ BOLD = INTER / 'Inter-Bold.otf'
 FALLBACK = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')  # the glyphs Inter lacks: ⛨ ▸ ⌖
 LINE_EMS = 1.33  # as Driver.cpp measures
 BACKGROUND = (11, 17, 25, 255)  # Ui::DEFAULT_THEME.background
-STATION_PARTS = Path(__file__).resolve().parent.parent.parent / 'NeuronClient' / 'Model' / 'StationParts.bin'
+STATION_MODELS = Path(__file__).resolve().parent.parent / 'StationModels'  # ObjModel.py, the game's loader in Python
 NOTICE = 'Software preview of the draw list (Inter for Segoe UI); not a GPU capture. Tools/ScreenPreview'
 
 g_fonts = {}
@@ -553,22 +552,23 @@ def DrawShape(_draw, _item, _layer):
 
 @functools.lru_cache(maxsize=1)
 def StationTable():
-  # The baked table (ADR-072), read as NeuronClient/ModelTable.cpp reads it: the parts, then the vertices' positions,
+  # The parts' files in GameData/Models (ADR-076), read under the game's rules by ObjModel.py, the mirror of
+  # NeuronClient/ObjModel.cpp, into the table the driver's loader makes: the parts, then the vertices' positions,
   # normals and materials, then the indices.
-  data = STATION_PARTS.read_bytes()
-  magic, partCount, vertexCount, indexCount = struct.unpack_from('<4sIII', data, 0)
-  assert magic == b'VZM1', 'not a VZM1 table'
+  sys.path.insert(0, str(STATION_MODELS))
+  from ObjModel import ReadObj
+  from PartNames import PART_IDS
+  models = STATION_MODELS.parent.parent / 'GameData' / 'Models'
   parts = []
-  offset = 16
-  for _ in range(partCount):
-    partId, firstIndex, count, baseVertex = struct.unpack_from('<IIIi', data, offset)
-    parts.append((partId, firstIndex, count, baseVertex))
-    offset += 48
-  vertices = np.frombuffer(data, dtype=np.dtype([('position', '<f4', 3), ('normal', '<f4', 3), ('material', '<u4')]), count=vertexCount,
-                           offset=offset)
-  offset += vertexCount * 28
-  indices = np.frombuffer(data, dtype='<u4', count=indexCount, offset=offset).astype(np.int64)
-  return parts, vertices['position'].astype(float), vertices['normal'].astype(float), vertices['material'].astype(int), indices
+  positions, normals, materials, indices = [], [], [], []
+  for name, partId in sorted(PART_IDS.items(), key=lambda item: item[1]):
+    part = ReadObj((models / f'{name}.obj').read_text(encoding='utf-8'))
+    parts.append((partId, len(indices), len(part.indices), len(positions)))
+    positions += [vertex[0] for vertex in part.vertices]
+    normals += [vertex[1] for vertex in part.vertices]
+    materials += [vertex[2] for vertex in part.vertices]
+    indices += part.indices
+  return parts, np.array(positions, dtype=float), np.array(normals, dtype=float), np.array(materials, dtype=int), np.array(indices, dtype=np.int64)
 
 
 GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl

@@ -297,6 +297,7 @@ jobs:
           path: |
             ${{ matrix.platform }}/${{ env.CONFIGURATION }}/VectorZero.exe
             ${{ matrix.platform }}/${{ env.CONFIGURATION }}/msquic.dll
+            ${{ matrix.platform }}/${{ env.CONFIGURATION }}/GameData/Models/*
           if-no-files-found: error
 
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
@@ -718,11 +719,11 @@ jobs:
       - name: Test the design documents' checker
         run: python3 Build/TestCheckDesign.py
 
-      # The baked table of models and the enum that names its parts, as committed (ADR-072). The check needs no
-      # Blender and no package, and is a tenth of a second (Tools/StationModels/README.md, section 2).
-      - name: Check the baked table of models
+      # The parts' models in GameData/Models, read under the game's loader's rules, and the enum that names them
+      # (ADR-076). The check needs no Blender and no package, and is a fifth of a second (Tools/StationModels/README.md).
+      - name: Check the models
         run: python3 Tools/StationModels/Check.py
 
-      - name: Test the baked table's checker
+      - name: Test the models' checker
         run: python3 Tools/StationModels/TestCheck.py
 

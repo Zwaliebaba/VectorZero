@@ -1,5 +1,0 @@
-// The resources of the executable (ADR-072). The baked table of models is carried inside the executable, as the shaders
-// are: nothing is read from disk at run time. The resource compiler reads the committed table as it lies, so that the
-// table is in the tree once. GameApp/Client.cpp finds it by this name.
-
-STATIONPARTS RCDATA "..\\NeuronClient\\Model\\StationParts.bin"
