@@ -825,7 +825,7 @@ bool MeshPipeline::CreateHeaps() noexcept
 
   // The neutral textures' views, then each part's own, as CreateTextures placed them.
   const D3D12_CPU_DESCRIPTOR_HANDLE viewStart = m_shaderHeap->GetCPUDescriptorHandleForHeapStart();
-  const PartTextures neutral;
+  const PartTextures neutral = {.views = HEAP_NEUTRAL};
   const auto place = [&](const PartTextures& _textures) noexcept
   {
     for (UINT slot = 0; slot < IMAGE_COUNT; ++slot)
