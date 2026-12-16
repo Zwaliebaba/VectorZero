@@ -117,7 +117,7 @@ const NeuronClient::ModelTable* SlabTable(bool _bare)
     }
     if (_withoutImages)
     {
-      table.parts[0].textures = {};
+      table.parts[0].looks = {};
     }
     return table;
   };
@@ -962,11 +962,12 @@ void Usage()
 }
 
 /// Writes the table StationTable() read to _path, for Render.py to draw from (ADR-079): the game's own vertices, with
-/// their UVs and tangents, its parts with their images' slots, and every image's mipmaps as MeshPipeline makes them, an
-/// image once for each way its mipmaps are made. Little-endian, "VZPT" version 1:
+/// their UVs and tangents, its parts with each material's images, and every image's mipmaps as MeshPipeline makes them, an
+/// image once for each way its mipmaps are made. Little-endian, "VZPT" version 2:
 ///   magic, version, parts, vertices, indices, textures: six u32;
-///   each part: id, first index, index count, base vertex, emission (3 f32), normal scale (f32), and for each of the three
-///   slots its texture (i32, -1 for none), its wraps along u and v and its materials (u32);
+///   each part: id, first index, index count, base vertex, its box's low and high corners (6 f32), and for each of the six
+///   materials with a colour its emission (3 f32) and normal scale (f32), and for each of its three slots its texture
+///   (i32, -1 for none) and its wraps along u and v (u32);
 ///   the vertices as ModelVertex, 52 bytes each; the indices, u32;
 ///   each texture: its kind (0 a colour, 1 a normal map) and its levels (u32), then each level's width and height (u32)
 ///   and its RGBA bytes.
@@ -980,19 +981,23 @@ int WriteTable(const char* _path, std::string_view _source)
   std::ofstream out(_path, std::ios::binary | std::ios::trunc);
   const auto put = [&out](const auto& _value) { out.write(reinterpret_cast<const char*>(&_value), sizeof(_value)); };
   std::vector<std::pair<std::uint32_t, NeuronClient::MipKind>> textures;
-  std::vector<std::array<std::int32_t, NeuronClient::MODEL_SLOT_COUNT>> slots;
+  constexpr std::size_t IMAGES = NeuronClient::MODEL_SURFACE_COUNT * NeuronClient::MODEL_SLOT_COUNT;
+  std::vector<std::array<std::int32_t, IMAGES>> slots;
   for (const NeuronClient::ModelPart& part : table->parts)
   {
-    std::array<std::int32_t, NeuronClient::MODEL_SLOT_COUNT> named = {-1, -1, -1};
-    for (std::size_t slot = 0; slot < NeuronClient::MODEL_SLOT_COUNT; ++slot)
+    std::array<std::int32_t, IMAGES> named = {};
+    named.fill(-1);
+    for (std::size_t at = 0; at < IMAGES; ++at)
     {
-      if (const std::optional<NeuronClient::ModelTexture>& texture = part.textures[slot]; texture.has_value())
+      const std::size_t slot = at % NeuronClient::MODEL_SLOT_COUNT;
+      if (const std::optional<NeuronClient::ModelTexture>& texture = part.looks[at / NeuronClient::MODEL_SLOT_COUNT].textures[slot];
+          texture.has_value())
       {
         const NeuronClient::MipKind kind =
           slot == static_cast<std::size_t>(NeuronClient::ModelSlot::Normal) ? NeuronClient::MipKind::Normal : NeuronClient::MipKind::Color;
         const std::pair<std::uint32_t, NeuronClient::MipKind> key = {texture->image, kind};
         const auto found = std::ranges::find(textures, key);
-        named[slot] = static_cast<std::int32_t>(found - textures.begin());
+        named[at] = static_cast<std::int32_t>(found - textures.begin());
         if (found == textures.end())
         {
           textures.push_back(key);
@@ -1002,7 +1007,7 @@ int WriteTable(const char* _path, std::string_view _source)
     slots.push_back(named);
   }
   for (const std::uint32_t value :
-       {0x54505A56u, 1u, static_cast<std::uint32_t>(table->parts.size()), static_cast<std::uint32_t>(table->vertices.size()),
+       {0x54505A56u, 2u, static_cast<std::uint32_t>(table->parts.size()), static_cast<std::uint32_t>(table->vertices.size()),
         static_cast<std::uint32_t>(table->indices.size()), static_cast<std::uint32_t>(textures.size())})
   {
     put(value);
@@ -1014,15 +1019,20 @@ int WriteTable(const char* _path, std::string_view _source)
     put(part.firstIndex);
     put(part.indexCount);
     put(part.baseVertex);
-    put(part.emission);
-    put(part.normalScale);
-    for (std::size_t slot = 0; slot < NeuronClient::MODEL_SLOT_COUNT; ++slot)
+    put(part.boundsMin);
+    put(part.boundsMax);
+    for (std::size_t material = 0; material < NeuronClient::MODEL_SURFACE_COUNT; ++material)
     {
-      const std::optional<NeuronClient::ModelTexture>& texture = part.textures[slot];
-      put(slots[at][slot]);
-      put(texture.has_value() ? static_cast<std::uint32_t>(texture->wrap[0]) : 0u);
-      put(texture.has_value() ? static_cast<std::uint32_t>(texture->wrap[1]) : 0u);
-      put(texture.has_value() ? texture->materials : 0u);
+      const NeuronClient::ModelMaterialLook& look = part.looks[material];
+      put(look.emission);
+      put(look.normalScale);
+      for (std::size_t slot = 0; slot < NeuronClient::MODEL_SLOT_COUNT; ++slot)
+      {
+        const std::optional<NeuronClient::ModelTexture>& texture = look.textures[slot];
+        put(slots[at][material * NeuronClient::MODEL_SLOT_COUNT + slot]);
+        put(texture.has_value() ? static_cast<std::uint32_t>(texture->wrap[0]) : 0u);
+        put(texture.has_value() ? static_cast<std::uint32_t>(texture->wrap[1]) : 0u);
+      }
     }
   }
   static_assert(sizeof(NeuronClient::ModelVertex) == 52, "the table's vertex is 52 bytes");

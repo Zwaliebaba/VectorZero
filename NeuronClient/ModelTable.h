@@ -28,8 +28,8 @@ inline constexpr std::uint32_t MODEL_MATERIAL_GLOW = 6;
 /// The materials with a colour of their own, the six before the glow: their colours are the table's palette.
 inline constexpr std::size_t MODEL_SURFACE_COUNT = 6;
 
-/// A part's three images (ADR-079): a base colour that multiplies its material's colour, an emission that goes with its
-/// lamps, and a normal map. Each is optional.
+/// A material's three images within a part (ADR-079): a base colour that multiplies its colour, an emission that goes with
+/// its part's lamps, and a normal map. Each is optional, and each material of a part has its own.
 enum class ModelSlot : std::uint32_t
 {
   BaseColor = 0,
@@ -49,13 +49,20 @@ enum class ModelWrap : std::uint32_t
   Mirror = 2
 };
 
-/// One image of a part, in one of its slots: which of the table's images, how it wraps along u and v, and which of the
-/// part's materials take it, a bit a material (bit m for material m).
+/// One image of a part's material, in one of its slots: which of the table's images, and how it wraps along u and v.
 struct ModelTexture
 {
   std::uint32_t image = 0;
   std::array<ModelWrap, 2> wrap = {ModelWrap::Repeat, ModelWrap::Repeat};
-  std::uint32_t materials = 0;
+};
+
+/// How a material looks within a part (ADR-079): its images by ModelSlot; its emission's factor times its strength, linear;
+/// and its normal map's scale, glTF's normalTexture scale. A material with no image is its palette colour alone.
+struct ModelMaterialLook
+{
+  std::array<std::optional<ModelTexture>, MODEL_SLOT_COUNT> textures = {};
+  std::array<float, 3> emission = {1.0f, 1.0f, 1.0f};
+  float normalScale = 1.0f;
 };
 
 /// One part of the table: a run of the index table, and the box that holds it, in the part's own space.
@@ -70,9 +77,23 @@ struct ModelPart
   bool glow = false;            // every face is of the glow material: drawn as added light, by the pipeline's second pass
   std::uint32_t firstLight = 0; // its lights, a run of the table's lights (ADR-078)
   std::uint32_t lightCount = 0;
-  std::array<std::optional<ModelTexture>, MODEL_SLOT_COUNT> textures = {}; // by ModelSlot (ADR-079)
-  std::array<float, 3> emission = {1.0f, 1.0f, 1.0f}; // the emission's factor times its strength, linear, for its materials
-  float normalScale = 1.0f;                           // glTF's normalTexture scale
+  std::array<ModelMaterialLook, MODEL_SURFACE_COUNT> looks = {}; // by material, the six with a colour (ADR-079)
+
+  /// Whether any of its materials has an image.
+  [[nodiscard]] bool Textured() const noexcept
+  {
+    for (const ModelMaterialLook& look : looks)
+    {
+      for (const std::optional<ModelTexture>& texture : look.textures)
+      {
+        if (texture.has_value())
+        {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 };
 
 /// One vertex, as the table holds it and as the mesh pipeline's input layout reads it (Shader/MeshVS.hlsl).

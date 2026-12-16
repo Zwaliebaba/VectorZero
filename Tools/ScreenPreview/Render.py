@@ -565,18 +565,25 @@ def StationTable(_source=''):
     subprocess.run([str(Build.DRIVER), '--table', str(path), *([_source] if _source else [])], check=True)
     data = path.read_bytes()
   magic, version, partCount, vertexCount, indexCount, textureCount = struct.unpack_from('<6I', data, 0)
-  if magic != 0x54505A56 or version != 1:
+  if magic != 0x54505A56 or version != 2:
     raise RuntimeError('the driver wrote no table')
   at = 24
   parts, looks = [], []
   for _ in range(partCount):
     partId, first, count, base = struct.unpack_from('<3Ii', data, at)
-    emission = struct.unpack_from('<3f', data, at + 16)
-    scale = struct.unpack_from('<f', data, at + 28)[0]
-    slots = [struct.unpack_from('<i3I', data, at + 32 + 16 * slot) for slot in range(3)]
-    at += 32 + 48
+    low = struct.unpack_from('<3f', data, at + 16)
+    high = struct.unpack_from('<3f', data, at + 28)
+    at += 40
+    # Each of the six materials with a colour: its emission factor, its normal scale, and its three slots (ADR-079).
+    materials = []
+    for _ in range(6):
+      emission = struct.unpack_from('<3f', data, at)
+      scale = struct.unpack_from('<f', data, at + 12)[0]
+      slots = [struct.unpack_from('<i2I', data, at + 16 + 12 * slot) for slot in range(3)]
+      at += 16 + 36
+      materials.append({'emission': np.array(emission, dtype=float), 'scale': scale, 'slots': slots})
     parts.append((partId, first, count, base))
-    looks.append({'emission': np.array(emission, dtype=float), 'scale': scale, 'slots': slots})
+    looks.append({'low': low, 'high': high, 'materials': materials})
   vertices = np.frombuffer(data, dtype=np.dtype([('position', '<f4', 3), ('normal', '<f4', 3), ('material', '<u4'), ('uv', '<f4', 2),
                                                  ('tangent', '<f4', 4)]), count=vertexCount, offset=at)
   at += 52 * vertexCount
@@ -778,12 +785,11 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   # colour; its normal map, in glTF's tangent space and scaled, turns the normal the star and the fill meet, though a star
   # behind the face gives nothing; its emission adds the image times the factor times the lamp share, and lights nothing.
   pa, pb, pc, weights = _weights
-  bit = 1 << _material
   uv = (pa[..., None] * _uv[0] + pb[..., None] * _uv[1] + pc[..., None] * _uv[2]) / weights[..., None]
 
   def Texel(_slot):
-    texture, wrapU, wrapV, serves = _look['slots'][_slot]
-    if texture < 0 or not serves & bit:
+    texture, wrapU, wrapV = _look['materials'][_material]['slots'][_slot]
+    if texture < 0:
       return None
     levels = _textures[texture]
     lod, axis, taps = Footprint(uv, levels, _across)
@@ -808,7 +814,7 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   if normalTexel is not None:
     tangent = pa[..., None] * _along[0] + pb[..., None] * _along[1] + pc[..., None] * _along[2]
     tilt = normalTexel * 2.0 - 1.0
-    tilt[..., :2] *= _look['scale']
+    tilt[..., :2] *= _look['materials'][_material]['scale']
     across = tangent - _face * np.sum(_face * tangent, axis=-1, keepdims=True)
     across = across / np.maximum(np.linalg.norm(across, axis=-1), 1e-9)[..., None]
     up = np.cross(_face, across) * np.where(side < 0, -1.0, 1.0)[..., None]
@@ -830,7 +836,7 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
     color = color + (_lampColor * GLASS_GLOW_SHARE - color) * _lamp
   emissionTexel = Texel(1)
   if emissionTexel is not None:
-    color = color + emissionTexel * _look['emission'] * _lamp
+    color = color + emissionTexel * _look['materials'][_material]['emission'] * _lamp
   return color
 
 
@@ -877,9 +883,9 @@ def DrawMeshes(_image, _pass):
         continue
       lamp = part['l']
       rows = np.array(part['w'], dtype=float).reshape(3, 4)
-      # The part's images (ADR-079), each with the materials it serves; a part without any is drawn as before them.
+      # The part's images (ADR-079), each material its own; a part without any is drawn as before them.
       look = looks[part['p']]
-      textured = any(slot[0] >= 0 for slot in look['slots'])
+      textured = any(slot[0] >= 0 for material in look['materials'] for slot in material['slots'])
       world = positions[corner] @ rows[:, :3].T + rows[:, 3]
       seen = np.concatenate([world, np.ones((len(world), 1))], axis=1) @ clip.T
       carry = np.stack([np.cross(rows[1, :3], rows[2, :3]), np.cross(rows[2, :3], rows[0, :3]), np.cross(rows[0, :3], rows[1, :3])])

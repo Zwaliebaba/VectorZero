@@ -39,8 +39,9 @@ namespace NeuronClient
 //   Textures   a part's three images (ADR-079): a material's baseColorTexture, emissiveTexture and normalTexture with its
 //              scale, each a glTF texture whose image is PNG in a bufferView, no larger than 2048 a side, its sampler's wraps
 //              kept; TEXCOORD_0, float32 VEC2, which a primitive whose material takes an image must have; and TANGENT,
-//              float32 VEC4, or tangents made at load (MakeTangents) where a normal map has none. A part takes one image a
-//              slot, and its materials agree on the emission's factor and the normal map's scale.
+//              float32 VEC4, or tangents made at load (MakeTangents) where a normal map has none. Each material of a part
+//              takes its own images, one a slot, with its own emission factor and normal scale; an image two parts share,
+//              pixel for pixel, the table holds once.
 //   Ignored    skins, animations and cameras, a sampler's filters, and an image's alpha.
 //   Corners    that share a position, a normal and a material are one vertex, in the order first used; a triangle whose
 //              cross product is no longer than 1e-9 m² is dropped and counted.
@@ -52,7 +53,7 @@ inline constexpr std::array<std::string_view, MODEL_MATERIAL_COUNT> MODEL_MATERI
 inline constexpr std::uint32_t MODEL_MATERIAL_LAMP = 3;
 /// The budget over every part: the vertices, and the bytes the baked layout would take for them (ADR-072).
 inline constexpr std::size_t MODEL_BUDGET_VERTICES = 100'000;
-inline constexpr std::size_t MODEL_BUDGET_BYTES = 3'000'000;
+inline constexpr std::size_t MODEL_BUDGET_BYTES = 6'500'000; // 100,000 vertices at 52 bytes and 3 indices a vertex: ADR-079
 /// A normal further than this from unit length is made unit.
 inline constexpr double MODEL_UNIT_TOLERANCE = 1.0e-5;
 /// A triangle whose cross product's square is no more than this, in m⁴, has no area to draw and is dropped.
@@ -67,6 +68,23 @@ struct GltfFault
   std::string where;
   std::string message;
   std::optional<std::uint32_t> otherPart; // the part that gave a colour this file contradicts
+};
+
+/// The PNGs a table's images were decoded from, kept for one load so that a part's image whose file bytes are another's
+/// is not decoded again (ADR-079): each PNG's bytes and the image of the table it is, and how many PNGs were decoded,
+/// for the tests. It belongs to one table, the one AddGltfPart is given with it, and is filled only when a part is added.
+struct GltfImageCache
+{
+  struct Entry
+  {
+    std::vector<std::byte> png;
+    std::uint32_t image = 0;
+  };
+  std::vector<Entry> entries;
+  std::size_t decodes = 0;
+
+  /// The table's image whose PNG is _png, byte for byte, if any was read.
+  [[nodiscard]] std::optional<std::uint32_t> Find(std::span<const std::byte> _png) const noexcept;
 };
 
 /// One file to read: the part's number, the name of its file without ".glb", and the points the game needs it to name.
@@ -90,12 +108,14 @@ void MakeTangents(std::vector<ModelVertex>& _vertices, std::span<const std::uint
 /// Reads the glTF binary _bytes as the part _partId and adds it at the end of _table: its triangles after the parts
 /// before it, its colours to the palette, its points to the attaches, its lights to the lights. On a fault _table is as it was: a colour another
 /// part gave otherwise, the budget over all of _table's parts, or anything the reader refuses. A triangle with no area is
-/// dropped and counted in _droppedTriangles.
+/// dropped and counted in _droppedTriangles. With _images, a PNG byte for byte one _table already took is not decoded
+/// again; one that decodes to an image _table holds, pixel for pixel, is that image either way.
 [[nodiscard]] std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uint32_t _partId, ModelTable& _table,
-                                                   std::size_t& _droppedTriangles);
+                                                   std::size_t& _droppedTriangles, GltfImageCache* _images = nullptr);
 
-/// Reads <_folder>/<name>.glb for each of _files, in order, into _outTable. On a fault it returns what to tell the player,
-/// naming the file and where in it ("Keel.glb, meshes[0].primitives[1].mode: ..."), and _outTable is empty.
+/// Reads <_folder>/<name>.glb for each of _files, in order, into _outTable, each PNG of the same bytes decoded once. On a
+/// fault it returns what to tell the player, naming the file and where in it ("Keel.glb, meshes[0].primitives[1].mode:
+/// ..."), and _outTable is empty.
 [[nodiscard]] std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, std::span<const GltfFile> _files,
                                                         ModelTable& _outTable, std::size_t& _droppedTriangles);
 
