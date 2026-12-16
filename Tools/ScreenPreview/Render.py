@@ -599,6 +599,9 @@ def StationTable(_source=''):
           vertices['uv'].astype(float), vertices['tangent'].astype(float), looks, textures)
 
 
+ANISOTROPY = 8  # MeshPipeline.cpp's TEXTURE_ANISOTROPY
+
+
 def Wrapped(_index, _size, _wrap):
   # A texel's index along a side of _size, by the sampler's wrap: repeat, clamp or mirror (ModelWrap).
   if _wrap == 1:
@@ -635,13 +638,23 @@ def Sample(_levels, _uv, _lod, _wrap):
   return result
 
 
-def Lod(_uv, _levels, _across):
-  # The mipmap a pixel reads, from how far its UV moves across a pixel, as the GPU's derivatives give it.
+def Footprint(_uv, _levels, _across):
+  # How the pixel's footprint lies on the image, from its UVs' derivatives, as the GPU's derivatives give them: the
+  # mipmap it reads, and for the game's eight times anisotropy (ADR-079), its longer axis in UV and how many taps along it.
   height, width = _levels[0].shape[:2]
-  du = np.stack(np.gradient(_uv[..., 0] * width), axis=-1) * _across
-  dv = np.stack(np.gradient(_uv[..., 1] * height), axis=-1) * _across
-  footprint = np.maximum(np.hypot(du[..., 1], dv[..., 1]), np.hypot(du[..., 0], dv[..., 0]))
-  return np.log2(np.maximum(footprint, 1e-9))
+  du = np.stack(np.gradient(_uv[..., 0]), axis=-1) * _across  # (d/dy, d/dx) of u
+  dv = np.stack(np.gradient(_uv[..., 1]), axis=-1) * _across
+  alongX = np.stack([du[..., 1], dv[..., 1]], axis=-1)
+  alongY = np.stack([du[..., 0], dv[..., 0]], axis=-1)
+  scale = np.array([width, height], dtype=float)
+  lengthX = np.linalg.norm(alongX * scale, axis=-1)
+  lengthY = np.linalg.norm(alongY * scale, axis=-1)
+  major = np.maximum(lengthX, lengthY)
+  minor = np.maximum(np.minimum(lengthX, lengthY), 1e-9)
+  taps = np.clip(np.ceil(major / minor), 1, ANISOTROPY)
+  lod = np.log2(np.maximum(major / taps, 1e-9))
+  axis = np.where((lengthX >= lengthY)[..., None], alongX, alongY)
+  return lod, axis, taps
 
 
 GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
@@ -773,8 +786,16 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
     if texture < 0 or not serves & bit:
       return None
     levels = _textures[texture]
+    lod, axis, taps = Footprint(uv, levels, _across)
+    lod, axis, taps, at = lod[_inside], axis[_inside], taps[_inside], uv[_inside]
+    # Anisotropic: taps trilinear samples spread along the footprint's longer axis, at the mipmap of its shorter.
     texel = np.zeros(_face.shape)
-    texel[_inside] = Sample(levels, uv[_inside], Lod(uv, levels, _across)[_inside], (wrapU, wrapV))
+    total = np.zeros((len(at), 3))
+    for tap in range(ANISOTROPY):
+      used = tap < taps
+      offset = ((tap + 0.5) / np.maximum(taps, 1) - 0.5)[:, None] * axis
+      total[used] += Sample(levels, (at + offset)[used], lod[used], (wrapU, wrapV))
+    texel[_inside] = total / taps[:, None]
     return texel
 
   base = _base * np.ones(_face.shape)
