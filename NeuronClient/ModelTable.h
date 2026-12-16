@@ -11,10 +11,9 @@
 namespace NeuronClient
 {
 
-// The models, read and checked (ADR-072, ADR-077): every part's triangles in one index table and one vertex table, as the
-// mesh pipeline draws them, the colours of the six surfaces, and the named points ships stand by. GltfModel.h reads them
-// from the parts' files. The conventions are glTF's: right-handed, a front
-// face counter-clockwise. This file has no Windows in it: it builds wherever the portable code does.
+// The models, read and checked (ADR-072, ADR-077, ADR-078): every part's triangles in one index table and one vertex table,
+// as the mesh pipeline draws them, the colours of the six surfaces, the named points ships stand by, and the lamps' lights.
+// GltfModel.h reads them from the parts' files. The conventions are glTF's: right-handed, a front face counter-clockwise. This file has no Windows in it: it builds wherever the portable code does.
 
 /// The bytes of one vertex, in the vertex buffer as in the baked layout ADR-072 had.
 inline constexpr std::size_t MODEL_VERTEX_BYTES = 28;
@@ -34,7 +33,9 @@ struct ModelPart
   std::int32_t baseVertex = 0;
   std::array<float, 3> boundsMin = {};
   std::array<float, 3> boundsMax = {};
-  bool glow = false; // every face is of the glow material: drawn as added light, by the pipeline's second pass
+  bool glow = false;            // every face is of the glow material: drawn as added light, by the pipeline's second pass
+  std::uint32_t firstLight = 0; // its lights, a run of the table's lights (ADR-078)
+  std::uint32_t lightCount = 0;
 };
 
 /// One vertex, as the table holds it and as the mesh pipeline's input layout reads it (Shader/MeshVS.hlsl).
@@ -55,6 +56,29 @@ struct ModelAttach
   std::array<float, 3> forward = {0.0f, 0.0f, -1.0f}; // the point's -Z, unit length
 };
 
+/// What a lamp light is (KHR_lights_punctual): one that shines every way, or a cone. A part has no directional light: the
+/// star is the scene's (ADR-078).
+enum class ModelLightKind : std::uint32_t
+{
+  Point = 0,
+  Spot = 1
+};
+
+/// A light a part carries, in the part's own space (ADR-078): where it is, the way a spot points, and how strong it is, as
+/// glTF gives it. It goes up and down with the part's lamps.
+struct ModelLight
+{
+  std::uint32_t partId = 0;
+  ModelLightKind kind = ModelLightKind::Point;
+  std::array<float, 3> color = {1.0f, 1.0f, 1.0f}; // linear RGB, each 0 to 1
+  float intensityCandela = 1.0f;                   // candela, as glTF defines a point's or a spot's intensity
+  std::optional<float> rangeMeters;                // where the file says the light ends; nothing for no end
+  float innerConeRadians = 0.0f;                   // a spot's: full strength inside this angle from its axis
+  float outerConeRadians = 0.785398163f;           // a spot's: none outside this one; glTF's default, a quarter turn's half
+  std::array<float, 3> position = {};
+  std::array<float, 3> direction = {0.0f, 0.0f, -1.0f}; // a spot's axis: its node's -Z, unit length
+};
+
 /// The table, read and checked: what GltfModel.h accepted can be drawn without another check.
 struct ModelTable
 {
@@ -71,6 +95,8 @@ struct ModelTable
   /// Which part first gave each surface its colour, or nothing for one no part uses.
   std::array<std::optional<std::uint32_t>, MODEL_SURFACE_COUNT> paletteFrom = {};
   std::vector<ModelAttach> attaches;
+  /// Every part's lights, part by part in the order of parts: a part's are lights[firstLight, firstLight + lightCount).
+  std::vector<ModelLight> lights;
 
   /// Where the part with _partId is in parts, or nothing when the table has none.
   [[nodiscard]] std::optional<std::size_t> Find(std::uint32_t _partId) const noexcept;

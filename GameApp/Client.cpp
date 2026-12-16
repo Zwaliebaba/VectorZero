@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <limits>
 #include <optional>
 #include <string>
@@ -91,6 +92,23 @@ constexpr bool STATION_MULTISAMPLE = false;
     MultiByteToWideChar(CP_UTF8, 0, _text.data(), size, wide.data(), length);
   }
   return wide;
+}
+
+/// _text, wide, as UTF-8, for a file.
+[[nodiscard]] std::string Utf8FromWide(const std::wstring& _text)
+{
+  if (_text.empty())
+  {
+    return {};
+  }
+  const int size = static_cast<int>(_text.size());
+  const int length = WideCharToMultiByte(CP_UTF8, 0, _text.data(), size, nullptr, 0, nullptr, nullptr);
+  std::string narrow(static_cast<std::size_t>(std::max(length, 0)), '\0');
+  if (length > 0)
+  {
+    WideCharToMultiByte(CP_UTF8, 0, _text.data(), size, narrow.data(), length, nullptr, nullptr);
+  }
+  return narrow;
 }
 
 /// The command line and %LOCALAPPDATA%, read through Windows and handed to ParseLaunchOptions.
@@ -232,6 +250,10 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     m_arrival->SetStation(&m_stationTable);
   }
   RefreshMetrics();
+  if (m_options.measureLights)
+  {
+    StartLightBench();
+  }
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
   while (m_window.WaitAndDispatch())
@@ -296,6 +318,9 @@ bool Client::Redraw()
 
   // The frame's own cost, for the workbench; this is a measurement, not the game's time.
   const auto started = std::chrono::steady_clock::now();
+  const double sinceLastFrame =
+    m_lastFrameStarted.has_value() ? std::chrono::duration<double, std::milli>(started - *m_lastFrameStarted).count() : 0.0;
+  m_lastFrameStarted = started;
   const NeuronClient::Size viewport = {static_cast<float>(m_window.ClientWidthPixels()), static_cast<float>(m_window.ClientHeightPixels())};
 
   m_text.NextFrame();
@@ -304,7 +329,16 @@ bool Client::Redraw()
   showEvent.emplace("Client.Show");
   m_ui.Begin({viewport, m_metrics, input}, m_draw);
   WorkbenchResult result;
-  if (m_visits.Asking().has_value())
+  if (m_lightBench.has_value())
+  {
+    // The measure of the lamps' lights fills the screen while it runs (ADR-078).
+    ShowLightBench(result);
+  }
+  else if (!m_lightBenchDone.empty())
+  {
+    ShowLightBenchDone();
+  }
+  else if (m_visits.Asking().has_value())
   {
     // The end of a visit asks its two questions before anything else is shown (MvpPlan 3.8).
     m_mapUse.Frame(MomentNow().wallMilliseconds, false, false);
@@ -360,6 +394,7 @@ bool Client::Redraw()
       result = m_workbench.Show(m_ui, m_stats, m_clock.Now(), m_window.IsFullScreen());
     }
   }
+  ShowLightFaults();
   m_ui.End();
   showEvent.reset();
 
@@ -389,6 +424,18 @@ bool Client::Redraw()
   m_stats.gpuMilliseconds = m_swapChain.LastGpuMilliseconds();
   m_stats.meshGpuMilliseconds = m_renderer.LastMeshGpuMilliseconds();
   m_stats.glyphs = m_renderer.LastGlyphCount();
+  if (m_lightBench.has_value())
+  {
+    m_lightBenchReading.wallMilliseconds = sinceLastFrame;
+    m_lightBenchReading.gpuMilliseconds = m_stats.gpuMilliseconds;
+    m_lightBenchReading.shadowMilliseconds = m_renderer.LastShadowGpuMilliseconds();
+    m_lightBenchReading.litMilliseconds = m_renderer.LastLitGpuMilliseconds();
+    m_lightBenchReading.lights = m_renderer.LastLightCount();
+    m_lightBenchReading.shadowViewsMade = m_renderer.LastShadowViewsMade();
+    m_lightBenchReading.shadowFaults = m_renderer.LastShadowFaults();
+    m_lightBenchReading.shadowSlices = m_renderer.ShadowSlices();
+    m_lightBenchReading.shadowBytes = m_renderer.ShadowBytes();
+  }
   // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it, a device is
   // measured by it (ADR-072), and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time
   // frames. The station's pass is its own GPU time, "-" in a frame that drew no station or where the queue cannot time.
@@ -538,14 +585,97 @@ void Client::ShowDeveloperControls()
       m_devStatus = L"The truth could not be written to the run folder.";
     }
   }
+  if (action.measureLights)
+  {
+    // The measure fills the screen; the page closes so that nothing else is drawn while it runs.
+    StartLightBench();
+    m_devOpen = false;
+  }
   if (action.close)
   {
     m_devOpen = false;
   }
-  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.revealTruth || action.close)
+  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.revealTruth || action.close ||
+      action.measureLights)
   {
     m_window.RequestRedraw();
   }
+}
+
+void Client::StartLightBench()
+{
+  m_lightBench.emplace(m_stationTable);
+  m_lightBenchReading = {};
+  m_lightBenchDone.clear();
+  m_window.RequestRedraw();
+}
+
+void Client::ShowLightBench(WorkbenchResult& _result)
+{
+  if (!m_lightBench.has_value())
+  {
+    return;
+  }
+  LightBench& bench = *m_lightBench;
+  const LightBenchStep step = bench.Advance(m_lightBenchReading);
+  if (step.finished)
+  {
+    FinishLightBench();
+    m_window.RequestRedraw();
+    return;
+  }
+  if (step.invalidateShadows)
+  {
+    m_renderer.InvalidateShadows();
+  }
+  bench.Draw(m_ui, m_ui.Bounds());
+  _result.redrawAfterSeconds = 0.0; // frame after frame, as fast as the display takes them
+}
+
+void Client::FinishLightBench()
+{
+  if (!m_lightBench.has_value())
+  {
+    return;
+  }
+  const LightBenchDevice device = {Utf8FromWide(m_device.AdapterName()), m_window.ClientWidthPixels(), m_window.ClientHeightPixels(),
+                                   m_renderer.MeshesMultisampled()};
+  const std::string json = (*m_lightBench).Json(device);
+  m_lightBench.reset();
+  // Beside the run's other files, named by the moment it ended, in UTC.
+  const auto ended = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+  const std::filesystem::path path = m_options.runFolder / std::format(L"LightMeasure-{:%Y%m%d-%H%M%S}.json", ended);
+  std::ofstream file(path, std::ios::binary | std::ios::trunc);
+  file.write(json.data(), static_cast<std::streamsize>(json.size()));
+  file.close();
+  m_lightBenchDone = file.good() ? std::format(L"The measure of the lamps' lights was written to {}.", path.wstring())
+                                 : std::format(L"The measure of the lamps' lights could not be written to {}.", path.wstring());
+}
+
+void Client::ShowLightBenchDone()
+{
+  const NeuronClient::Rect inside = m_ui.Bounds().Inflated(-m_ui.SpacingPixels());
+  static_cast<void>(m_ui.Label({inside.left, inside.top, inside.right - m_ui.TargetPixels(), inside.bottom}, m_lightBenchDone, m_ui.Body(),
+                               m_ui.Colors().text));
+  if (m_ui.CloseButton(NeuronClient::MakeId("light-bench-close"), inside) || m_ui.EscapePressed())
+  {
+    m_lightBenchDone.clear();
+    m_window.RequestRedraw();
+  }
+}
+
+void Client::ShowLightFaults()
+{
+  const std::size_t faults = m_renderer.LastShadowFaults();
+  if (faults == 0 || (!m_dev.Enabled() && !m_lightBench.has_value()))
+  {
+    return;
+  }
+  const NeuronClient::Rect inside = m_ui.Bounds().Inflated(-m_ui.SpacingPixels());
+  const std::wstring fault =
+    std::format(L"{} of {} lamp lights have no shadow map and are not drawn (ADR-078).", faults, m_renderer.LastLightCount());
+  static_cast<void>(
+    m_ui.Label({inside.left, inside.bottom - m_ui.TargetPixels(), inside.right, inside.bottom}, fault, m_ui.Body(), m_ui.Colors().warning));
 }
 
 const CommonLogic::StarSystem& Client::SystemOf(const SeatFeed& _feed)

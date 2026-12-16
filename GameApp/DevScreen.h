@@ -19,7 +19,8 @@ struct DevAction
   std::optional<std::int64_t> speedFactor;
   std::optional<CommonLogic::SimDuration> jump;
   std::optional<NewRunRequest> newRun;
-  bool revealTruth = false; // ask the server to write the truth to the run folder
+  bool revealTruth = false;   // ask the server to write the truth to the run folder
+  bool measureLights = false; // run the measure of the lamps' lights, which writes into the run folder (ADR-078)
   bool close = false;
 };
 

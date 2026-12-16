@@ -5,7 +5,8 @@ usage: python3 Tools/StationModels/Render.py [NAME ...] [--out DIR] [--backfaces
 With no name it renders every picture. Each is lit by one hard distant light under a dark sky, which is
 how the station will be seen: the star gives 18 W/m2 out here (Design/3DPlan.md section 3). The camera's
 exposure is set for that light, as an eye's would be. A face in shadow is given a hundredth of its own colour,
-so that it keeps its edge against the sky; nothing else lights the scene.
+so that it keeps its edge against the sky. A lit part's lamps' lights (ADR-078) light it and what is round it, each
+as strong against the star as the game makes it: I candela give I / d^2 lux against the star's STAR_LUX.
 
 --backfaces paints every face seen from behind in magenta: a part wound wrongly shows at once.
 
@@ -132,6 +133,13 @@ def Glow(_material, _share):
   return _material
 
 
+# The star's illuminance at the station, in lux: the Sun's 128,000 lux at 1 AU over Hollin's 8.6 AU squared
+# (GameApp/BaseStation.h, StationStarLux). A lamp's light is scaled against it as the game scales it (ADR-078).
+STAR_LUX = 128_000.0 / (8.6 * 8.6)
+# A lamp light's radius in Blender, which softens its shadow's edge a little; the game's lights are points.
+LAMP_RADIUS_METERS = 0.1
+
+
 class Stage:
   """One picture: a scene emptied, filled, and rendered."""
 
@@ -168,6 +176,9 @@ class Stage:
     world.cycles.sampling_method = 'NONE'
     self.scene.world = world
     self.m_imported = {}
+    self.m_lights = {}
+    self.m_lamps = []  # (Blender light, candela): powered against the star when the picture is rendered
+    self.sunStrength = 4.0
     self.m_camera = None
     self.glowShare = 1.0  # how bright the Shield's glow is drawn, by its level
 
@@ -247,9 +258,35 @@ class Stage:
       self.m_imported[_part] = mesh
     return self.m_imported[_part]
 
+  def Lights(self, _part):
+    """The part's lamps' lights, as the game's loader reads them (GltfModel.py)."""
+    if _part not in self.m_lights:
+      from GltfModel import ReadGltf
+      self.m_lights[_part] = ReadGltf((MODELS / f'{_part}.glb').read_bytes()).lights
+    return self.m_lights[_part]
+
   def Part(self, _part, _matrix, _mode='lit'):
     thing = bpy.data.objects.new(_part, self.Mesh(_part, _mode))
     thing.matrix_world = _matrix
+    if _mode == 'lit':
+      # Its lamps' lights, where the part puts them; a spot points along its -Z.
+      for at, light in enumerate(self.Lights(_part)):
+        data = bpy.data.lights.new(f'{_part}-light{at}', 'SPOT' if light.kind == 'spot' else 'POINT')
+        data.color = light.color
+        data.shadow_soft_size = LAMP_RADIUS_METERS
+        if hasattr(data, 'use_soft_falloff'):
+          data.use_soft_falloff = False
+        if light.kind == 'spot':
+          data.spot_size = 2.0 * light.outer
+          data.spot_blend = 1.0 - light.inner / light.outer
+        lamp = bpy.data.objects.new(data.name, data)
+        place = Matrix.Translation(Vector(light.position))
+        if light.kind == 'spot':
+          # A Blender spot shines along its own -Z, as glTF's does: turned from -Z to the light's direction.
+          place = place @ Vector((0.0, 0.0, -1.0)).rotation_difference(Vector(light.direction)).to_matrix().to_4x4()
+        lamp.matrix_world = _matrix @ place
+        self.scene.collection.objects.link(lamp)
+        self.m_lamps.append((data, light.intensity))
     # Cycles moves a shadow ray's start on a smooth, coarse mesh, far enough here to pass through a thin
     # shell and let the star in behind it. The parts are coarse and their shells thin: leave the ray where it is.
     thing.shadow_terminator_geometry_offset = 0.0
@@ -283,6 +320,7 @@ class Stage:
     data = bpy.data.lights.new('star', 'SUN')
     data.angle = 0.0
     data.energy = _strength
+    self.sunStrength = _strength
     data.color = (1.0, 0.97, 0.92)
     sun = bpy.data.objects.new('star', data)
     sun.matrix_world = Aim((0.0, 0.0, 0.0), _azimuthDegrees, _elevationDegrees, 1000.0)
@@ -343,6 +381,10 @@ class Stage:
     return Vector(_origin) + basis @ Vector((_right, _up, 0.0))
 
   def Render(self, _out, _name):
+    # A lamp of I candela gives I / d^2 lux, as the star's STAR_LUX give the sun's strength; Blender's point light of P
+    # watts gives P / (4 pi d^2), so P = 4 pi x strength x I / STAR_LUX.
+    for data, candela in self.m_lamps:
+      data.energy = 4.0 * math.pi * self.sunStrength * candela / STAR_LUX
     path = _out / f'{_name}.png'
     self.scene.render.filepath = str(path)
     started = time.perf_counter()
@@ -529,7 +571,7 @@ def HullSheet(_out, _name, _sideOn, _title):
   stage.Render(_out, _name)
 
 
-def DockCloseUp(_out, _name):
+def DockCloseUp(_out, _name, _night=False):
   stage = Stage(1400, 900)
   # The Array's mast would stand behind the caption: this picture is of the Dock, so the station stops at the Lab.
   levels = {kind: level for kind, level in Assembly.HOME_FULL.items() if kind != 'Array'}
@@ -540,9 +582,12 @@ def DockCloseUp(_out, _name):
     ShipAtArm(stage, hull, dock, arm, levels['Dock'])
   SeatShipAtLock(stage, HeightOf(levels, 'Command'))
   stage.Camera((0.0, dock + 30.0, 0.0), 28.0, 16.0, 380.0)
-  stage.Sun(-35.0, 25.0)
+  # At night the star stands behind the station, and the side seen is lit by the lamps' lights alone (ADR-078).
+  stage.Sun(145.0, 25.0) if _night else stage.Sun(-35.0, 25.0)
   caption = ("ships at the Dock, at true scale:\n" "guard ship, freighter, survey ship, settler;\n"
              "the seat's ship at the lock")
+  if _night:
+    caption = "the Dock on its night side, lit by its lamps' lights:\nthe star behind the station"
   stage.Label(caption, stage.ScreenPoint(-115.0, -88.0, (0.0, dock + 30.0, 0.0)), 5.6)
   stage.Render(_out, _name)
 
@@ -564,6 +609,7 @@ PICTURES = {
   'Hulls': lambda out, name: HullSheet(out, name, False, 'the hulls at one scale'),
   'HullsSilhouette': lambda out, name: HullSheet(out, name, True, 'the hulls side on, as silhouettes'),
   'DockWithShips': DockCloseUp,
+  'DockAtNight': lambda out, name: DockCloseUp(out, name, True),
 }
 
 

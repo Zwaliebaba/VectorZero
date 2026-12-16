@@ -177,7 +177,7 @@ void ExpectFault(const std::vector<std::byte>& _bytes, std::string_view _where, 
   const GltfFault fault = read.fault.value_or(GltfFault{});
   Assert::AreEqual(std::string(_where), fault.where);
   Assert::IsTrue(fault.message.find(_words) != std::string::npos);
-  Assert::IsTrue(read.table.parts.empty() && read.table.vertices.empty() && read.table.attaches.empty());
+  Assert::IsTrue(read.table.parts.empty() && read.table.vertices.empty() && read.table.attaches.empty() && read.table.lights.empty());
 }
 
 [[nodiscard]] bool Near(const Point& _a, const Point& _b, float _tolerance = 1e-6f)
@@ -494,6 +494,7 @@ public:
     pointed.nodes = R"([{"mesh":0},{"name":"Berth","translation":[55,6,0],"rotation":[0,-0.7071067811865476,0,0.7071067811865476]},)"
                     R"({"name":"Light","extensions":{"KHR_lights_punctual":{"light":0}}},{"name":"Camera","camera":0}])";
     pointed.sceneNodes = "[0,1,2,3]";
+    pointed.extra = R"(,"extensions":{"KHR_lights_punctual":{"lights":[{"type":"point"}]}})";
     const Read read = ReadOne(Make(pointed));
     Assert::IsFalse(read.fault.has_value());
     Assert::AreEqual(std::size_t{1}, read.table.attaches.size(), L"a light and a camera are not points");
@@ -515,6 +516,62 @@ public:
     Assert::IsTrue(table.parts.empty());
     WriteFile(folder / "Arm.glb", Make(pointed));
     Assert::IsFalse(NeuronClient::LoadGltfFolder(folder, files, table, dropped).has_value());
+  }
+
+  TEST_METHOD(PointAndSpotLightsReadWithTheirRangeAndCone)
+  {
+    // ADR-078: KHR_lights_punctual's lights on nodes, in the part's space; a scale moves a light and never stretches it.
+    Doc lit;
+    lit.extra = R"(,"extensionsUsed":["KHR_lights_punctual"],"extensions":{"KHR_lights_punctual":{"lights":[)"
+                R"({"type":"point","color":[1,0.5,0.25],"intensity":200,"range":40},)"
+                R"({"type":"spot","intensity":1000,"spot":{"innerConeAngle":0.2,"outerConeAngle":0.6}}]}})";
+    lit.nodes = R"([{"mesh":0},{"scale":[3,3,3],"children":[2]},{"name":"Lamp","translation":[1,2,3],)"
+                R"("extensions":{"KHR_lights_punctual":{"light":0}}},)"
+                R"({"name":"Flood","translation":[0,10,0],"rotation":[-0.7071067811865476,0,0,0.7071067811865476],)"
+                R"("extensions":{"KHR_lights_punctual":{"light":1}}}])";
+    lit.sceneNodes = "[0,1,3]";
+    ModelTable table;
+    std::size_t dropped = 0;
+    Assert::IsFalse(AddGltfPart(Make(Doc{}), 0, table, dropped).has_value());
+    Assert::IsFalse(AddGltfPart(Make(lit), 5, table, dropped).has_value());
+    Assert::AreEqual(std::size_t{2}, table.lights.size());
+    Assert::AreEqual(std::uint32_t{0}, table.parts[0].lightCount);
+    Assert::AreEqual(std::uint32_t{0}, table.parts[1].firstLight);
+    Assert::AreEqual(std::uint32_t{2}, table.parts[1].lightCount);
+    Assert::IsTrue(table.attaches.empty(), L"a light's node is no point");
+    const NeuronClient::ModelLight& point = table.lights[0];
+    Assert::AreEqual(std::uint32_t{5}, point.partId);
+    Assert::IsTrue(point.kind == NeuronClient::ModelLightKind::Point);
+    Assert::IsTrue(point.color == Point{1.0f, 0.5f, 0.25f});
+    Assert::AreEqual(200.0f, point.intensityCandela);
+    Assert::IsTrue(point.rangeMeters == std::optional<float>{40.0f});
+    Assert::IsTrue(Near(point.position, {3.0f, 6.0f, 9.0f}), L"its parent's scale moves it");
+    const NeuronClient::ModelLight& spot = table.lights[1];
+    Assert::IsTrue(spot.kind == NeuronClient::ModelLightKind::Spot);
+    Assert::IsTrue(spot.color == Point{1.0f, 1.0f, 1.0f}, L"glTF's default colour");
+    Assert::IsFalse(spot.rangeMeters.has_value());
+    Assert::AreEqual(0.2f, spot.innerConeRadians);
+    Assert::AreEqual(0.6f, spot.outerConeRadians);
+    Assert::IsTrue(Near(spot.position, {0.0f, 10.0f, 0.0f}));
+    Assert::IsTrue(Near(spot.direction, {0.0f, -1.0f, 0.0f}), L"a spot points along its node's -Z");
+
+    // A directional light, a negative intensity, a cone out of order, and a node naming no light are refused.
+    const auto with = [](std::string_view _light, std::string_view _node = R"({"light":0})")
+    {
+      Doc doc;
+      doc.extra = std::format(R"(,"extensions":{{"KHR_lights_punctual":{{"lights":[{}]}}}})", _light);
+      doc.nodes = std::format(R"([{{"mesh":0}},{{"extensions":{{"KHR_lights_punctual":{}}}}}])", _node);
+      doc.sceneNodes = "[0,1]";
+      return Make(doc);
+    };
+    ExpectFault(with(R"({"type":"directional"})"), "extensions.KHR_lights_punctual.lights[0].type", "directional");
+    ExpectFault(with(R"({"type":"point","intensity":-5})"), "extensions.KHR_lights_punctual.lights[0].intensity", "no less than 0");
+    ExpectFault(with(R"({"type":"point","range":0})"), "extensions.KHR_lights_punctual.lights[0].range", "above 0");
+    ExpectFault(with(R"({"type":"point","color":[2,1,1]})"), "extensions.KHR_lights_punctual.lights[0].color", "0 to 1");
+    ExpectFault(with(R"({"type":"spot","spot":{"innerConeAngle":0.7,"outerConeAngle":0.6}})"),
+                "extensions.KHR_lights_punctual.lights[0].spot", "inner < outer");
+    ExpectFault(with(R"({"type":"point"})", R"({"light":1})"), "nodes[1].extensions.KHR_lights_punctual.light", "names none");
+    Assert::IsTrue(ReadOne(with(R"({"type":"point"})")).table.lights[0].intensityCandela == 1.0f, L"glTF's default intensity");
   }
 
   TEST_METHOD(APaletteMismatchNamesBothFiles)

@@ -3563,11 +3563,12 @@ public:
     BaseHarness harness(BASE_TABLET);
     static_cast<void>(harness.Frame());
     const GameApp::BaseLayout before = harness.Screen().Layout();
-    const auto parts = [&]() { return harness.Draw().Meshes(); };
-    const std::vector<NeuronClient::MeshInstance> rested = parts();
+    // The parts are given in the station's own space, and the pass's frame turns them (ADR-078).
+    const auto frame = [&]() { return harness.Draw().MeshPasses().front().frame; };
+    const NeuronClient::MeshTransform rested = frame();
     static_cast<void>(Drag(harness, 300.0f));
     Assert::IsTrue(std::abs(harness.Screen().StationTurnRadians()) > 0.1, L"The drag turns it");
-    Assert::IsFalse(parts()[0].world == rested[0].world, L"The station is drawn turned");
+    Assert::IsFalse(frame() == rested, L"The station is drawn turned");
     const GameApp::BaseLayout& turned = harness.Screen().Layout();
     for (std::size_t site = 0; site < before.siteMarks.size(); ++site)
     {
@@ -3790,15 +3791,29 @@ public:
     harness.EditScreen().SetClock(now);
     Assert::IsTrue(harness.Frame().redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS, L"The next strike, six seconds on");
 
-    // A drag turns the station and not the raiders.
-    const std::vector<NeuronClient::MeshInstance> before = harness.Draw().Meshes();
+    // A drag turns the station and not the raiders: where the pass's frame puts each of them in the world stays.
+    const auto standing = [&]()
+    {
+      std::vector<std::array<float, 3>> places;
+      const NeuronClient::MeshTransform frame = harness.Draw().MeshPasses().front().frame;
+      for (const NeuronClient::MeshInstance& instance : harness.Draw().Meshes())
+      {
+        if (StationTable().parts[instance.part].partId == static_cast<std::uint32_t>(NeuronClient::StationPart::Raider))
+        {
+          places.push_back(NeuronClient::MeshPointAt(frame, {instance.world[3], instance.world[7], instance.world[11]}));
+        }
+      }
+      return places;
+    };
+    const std::vector<std::array<float, 3>> before = standing();
     static_cast<void>(Drag(harness, 300.0f));
+    const std::vector<std::array<float, 3>> after = standing();
+    Assert::AreEqual(before.size(), after.size());
     for (std::size_t index = 0; index < before.size(); ++index)
     {
-      if (StationTable().parts[before[index].part].partId == static_cast<std::uint32_t>(NeuronClient::StationPart::Raider))
+      for (std::size_t axis = 0; axis < 3; ++axis)
       {
-        Assert::IsTrue(std::ranges::any_of(harness.Draw().Meshes(), [&](const NeuronClient::MeshInstance& _instance)
-                                           { return _instance.world == before[index].world; }));
+        Assert::AreEqual(before[index][axis], after[index][axis], 0.05f);
       }
     }
   }

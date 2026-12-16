@@ -53,6 +53,9 @@
     <ClCompile Include="BaseStationTests.cpp">
       <Filter>Base</Filter>
     </ClCompile>
+    <ClCompile Include="LightBenchTests.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="ArrivalTests.cpp">
       <Filter>Base</Filter>
     </ClCompile>

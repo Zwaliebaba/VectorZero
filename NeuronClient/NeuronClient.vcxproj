@@ -194,6 +194,7 @@
     <ClInclude Include="MapLabel.h" />
     <ClInclude Include="MeshPipeline.h" />
     <ClInclude Include="MeshView.h" />
+    <ClInclude Include="MeshLights.h" />
     <ClInclude Include="ModelTable.h" />
     <ClInclude Include="GltfModel.h" />
     <ClInclude Include="Json.h" />
@@ -223,6 +224,7 @@
     <ClCompile Include="MapLabel.cpp" />
     <ClCompile Include="MeshPipeline.cpp" />
     <ClCompile Include="MeshView.cpp" />
+    <ClCompile Include="MeshLights.cpp" />
     <ClCompile Include="ModelTable.cpp" />
     <ClCompile Include="GltfModel.cpp" />
     <ClCompile Include="Json.cpp" />
@@ -266,6 +268,30 @@
     </FxCompile>
     <FxCompile Include="Shader\MeshGlowVS.hlsl">
       <ShaderType>Vertex</ShaderType>
+      <ShaderModel>6.7</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput>
+      </ObjectFileOutput>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshShadowVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>6.7</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput>
+      </ObjectFileOutput>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshShadowPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
       <ShaderModel>6.7</ShaderModel>
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>

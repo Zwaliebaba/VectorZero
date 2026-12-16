@@ -129,4 +129,23 @@ bool GraphicsDevice::IsLost() const noexcept
   return m_device != nullptr && m_device->GetDeviceRemovedReason() != S_OK;
 }
 
+std::wstring GraphicsDevice::AdapterName() const
+{
+  if (m_device == nullptr || m_factory == nullptr)
+  {
+    return {};
+  }
+  Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+  if (FAILED(m_factory->EnumAdapterByLuid(m_device->GetAdapterLuid(), IID_PPV_ARGS(&adapter))))
+  {
+    return {};
+  }
+  DXGI_ADAPTER_DESC1 desc = {};
+  if (FAILED(adapter->GetDesc1(&desc)))
+  {
+    return {};
+  }
+  return std::wstring(desc.Description);
+}
+
 } // namespace NeuronClient

@@ -138,8 +138,12 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   }
   if (m_meshes.Ready())
   {
-    // A mesh pass's scene is a constant buffer (ADR-072).
-    bytes += UploadRing::Reserve(sizeof(MeshScene), CONSTANT_BUFFER_ALIGNMENT) * _draw.MeshPasses().size();
+    // A mesh pass's scene is a constant buffer (ADR-072), and its lights, their indices and views buffers (ADR-078).
+    for (const MeshPass& pass : _draw.MeshPasses())
+    {
+      bytes += UploadRing::Reserve(sizeof(MeshScene), CONSTANT_BUFFER_ALIGNMENT) +
+               MeshPipeline::ReserveBytes(pass.lightCount, pass.lightIndexCount);
+    }
     m_meshes.BeginFrame(_frame.frameIndex);
   }
   if (!m_ring.BeginFrame(_frame.frameIndex, bytes))
@@ -202,7 +206,9 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
         const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> scene = Upload(m_ring, &pass.scene, 1);
         if (scene.has_value())
         {
-          m_meshes.Record(_frame, *scene, std::span(_draw.Meshes()).subspan(pass.first, pass.count));
+          m_meshes.Record(_frame, *scene, std::span(_draw.Meshes()).subspan(pass.first, pass.count),
+                          std::span(_draw.MeshLights()).subspan(pass.firstLight, pass.lightCount),
+                          std::span(_draw.MeshLightIndices()).subspan(pass.firstLightIndex, pass.lightIndexCount), pass.frame, m_ring);
         }
       }
       // The pass left the command list on its own root signature, heap, pipeline and topology. What the batches
@@ -214,6 +220,8 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
       commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
       commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
       commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+      commandList->RSSetViewports(1, &viewport);
+      commandList->RSSetScissorRects(1, &scissor);
       bound = nullptr;
       boundLinear = false; // the pass leaves the back buffer's own view bound
       continue;

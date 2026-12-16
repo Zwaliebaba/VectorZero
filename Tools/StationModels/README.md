@@ -1,4 +1,4 @@
-# Station models (C-15, C-28, C-29, ADR-072, ADR-077)
+# Station models (C-15, C-28, C-29, C-30, ADR-072, ADR-077, ADR-078)
 
 The station and the ships are models the owner edits by hand in Blender: one glTF 2.0 binary file a part, `GameData/Models/<Part>.glb`, which the game reads at startup (ADR-077). A file gives the part's triangles, the colours of its materials, and its named points. This folder holds:
 
@@ -15,10 +15,11 @@ It is a development tool under `Tools/`: it never ships and never links, so R14 
 1. **Import** the part in Blender: File, Import, glTF 2.0 (.glb/.gltf), `GameData/Models/<Part>.glb`, with the importer's defaults. Blender shows it with +Z up, as Blender does; the export turns it back.
 2. **Edit** it. Keep the conventions of section 2. Give each face one of the seven materials, **named exactly** `hull`, `panel`, `glass`, `lamp`, `truss`, `accent` or `glow`: a copy Blender names `hull.001` is refused. A surface's colour is its Principled BSDF **Base Color**; the lamp's is its **Emission** colour times its strength, where that is not black. The glow's colour is never read. Use a modifier if you like: the export applies it.
 3. **Keep the points.** A point the game places by is an **empty**, named exactly, its position the point and its -Z the way it faces (section 4). Every stacking part needs its `Top`, on the spire's axis at the height the next part stands on; the Lab's core needs `Boom1` to `Boom3`, a Depot tier `Tank1` and `Tank2`, a Dock hub `Arm`, Command's core `Lock` and a Dock arm `Berth`. A file without one is refused. Move them to reshape the station: the game stacks by them. Turn an empty about the spire's axis to turn what stands on it, and a repeated part's Top to turn the next one; the game reads the turn to the whole degree where it is within a ten-thousandth of one.
-4. **Export** over the same file: File, Export, glTF 2.0 (.glb/.gltf), with **Format: glTF Binary (.glb)**; Include **Limit to Selected Objects** with the part and its empties selected, or nothing else in the scene; Transform **+Y Up** on; Data, Mesh: **Apply Modifiers** on, **Normals** on, **UVs** off; Material: **Materials: Export**; Lighting: **Punctual Lights** off; **Compression** off (Draco is refused). Images do not matter: the game draws no texture, and a material whose colour is only a texture is refused.
-5. **Check** it: `python3 Tools/StationModels/Check.py`. A fault names the file and where in it.
-6. **Run the game.** The build copies the files beside the executable, even when no code changed (F5 is enough), and the game reads them at launch; a file it refuses stops the launch with the same file and place. `GltfModelTests.EveryCommittedFileReadsClean` holds every committed file to the same rules on Windows; it pins no shape, so an edit needs no change to it.
-7. **Commit** the file, and the pictures if you rendered them.
+4. **Light it, if you like.** A lamp's light is a Blender **point** or **spot** light (ADR-078, section 7), a child of the part or beside it, placed where the light comes from, at least 0.25 m clear of any surface it lights past. Its colour and power are the light's own. A sun light is refused: the star is the scene's. Each light casts shadows in the game, whatever Blender's shadow setting says, and goes up and down with its part's lamps.
+5. **Export** over the same file: File, Export, glTF 2.0 (.glb/.gltf), with **Format: glTF Binary (.glb)**; Include **Limit to Selected Objects** with the part and its empties selected, or nothing else in the scene; Transform **+Y Up** on; Data, Mesh: **Apply Modifiers** on, **Normals** on, **UVs** off; Material: **Materials: Export**; Lighting: **Punctual Lights** on, **Lighting Mode: Standard**, so that Blender's watts become candela as glTF defines them; **Compression** off (Draco is refused). Images do not matter: the game draws no texture, and a material whose colour is only a texture is refused.
+6. **Check** it: `python3 Tools/StationModels/Check.py`. A fault names the file and where in it.
+7. **Run the game.** The build copies the files beside the executable, even when no code changed (F5 is enough), and the game reads them at launch; a file it refuses stops the launch with the same file and place. `GltfModelTests.EveryCommittedFileReadsClean` holds every committed file to the same rules on Windows; it pins no shape, so an edit needs no change to it.
+8. **Commit** the file, and the pictures if you rendered them.
 
 ```sh
 python3 Tools/StationModels/Check.py           # no Blender: every file reads clean, one palette, the points there, the budget holds
@@ -30,13 +31,13 @@ python3 Tools/StationModels/Render.py Hulls StationPhone      # some of them
 python3 Tools/StationModels/Render.py --backfaces --out /tmp/x  # faces seen from behind in magenta
 ```
 
-Measured on a four-core Linux container, 16 December 2026: `Check.py` takes 0.1 s, all eleven pictures 18 s.
+Measured on a four-core Linux container, 16 December 2026: `Check.py` takes 0.1 s, all eleven pictures 18 s before the lamps' lights lit them.
 
 **After changing a part:** check, render, run `Render.py --backfaces` and look for magenta, and commit the file and the pictures together.
 
 **What Blender does to a file on the way through,** measured by importing every seed file and exporting it with the settings above, on `bpy` 5.3.1: every triangle, material name, colour (to the bit), empty and bound survives. Blender writes one primitive a material where the seed has one a run, reorders the nodes, keeps an empty's rotation to a single's precision, and stores normals to about 0.0001, so corners that were one vertex can become two: 5 to 40 per cent more vertices a part, well inside the budget. It writes `KHR_materials_emissive_strength` only for a strength above 1.
 
-**What does nothing yet.** A light exports, if Punctual Lights is on, and the game passes it over: the renderer has no point lights. Textures, UVs, tangents, skins, animations and cameras are passed over too. A file may require no extension (`extensionsRequired`), and Draco compression and sparse accessors are refused.
+**What does nothing yet.** Textures, UVs, tangents, skins, animations and cameras are passed over. A light is read (section 7). A file may require no extension (`extensionsRequired`), and Draco compression and sparse accessors are refused.
 
 ## 2. The files and the rules
 
@@ -49,11 +50,12 @@ Measured on a four-core Linux container, 16 December 2026: `Check.py` takes 0.1 
 - the default scene's node tree, each node by its translation, rotation and scale or by a matrix; every mesh node's triangles are placed in the part's space, its normals by the inverse transpose and made unit, and a node that mirrors has its triangles' winding reversed;
 - primitives of mode 4, triangles; POSITION as float32 VEC3; NORMAL as float32 VEC3, or the triangle's flat normal when there is none; indices of 8, 16 or 32 bits, or none; any byteStride and byteOffset;
 - each named node with no mesh, camera or light, as a point: its position in the part's space and its -Z.
+- each node with a `KHR_lights_punctual` light, as one of the part's lights (ADR-078): its type, point or spot; its colour, linear, 0 to 1 a channel; its intensity in candela, no less than 0; its range, above 0, where it has one; a spot's cone, 0 <= inner < outer <= pi/2; its position, the node's origin in the part's space; and a spot's direction, the node's -Z. A scale moves a light and never stretches it.
 - Corners that share a position, a normal and a material are one vertex. A triangle whose cross product is no longer than 1e-9 m² has no area to draw: it is dropped and counted, not refused. `Check.py` prints how many.
 
-**What it refuses,** naming the file and a JSON path: a container that is not GLB 2; JSON that does not parse; any `extensionsRequired`; a buffer with a `uri`; a sparse accessor; Draco; a mode other than 4; an accessor of another type, or past its view; an index out of range; a primitive with no material; a material named outside the seven; a colour only a texture gives; a normal of zero length; a part with no faces; a part with some faces of glow and some not; two parts giving a material two colours; a part without a point the game needs; and the budget.
+**What it refuses,** naming the file and a JSON path: a container that is not GLB 2; JSON that does not parse; any `extensionsRequired`; a buffer with a `uri`; a sparse accessor; Draco; a mode other than 4; an accessor of another type, or past its view; an index out of range; a primitive with no material; a material named outside the seven; a colour only a texture gives; a normal of zero length; a part with no faces; a part with some faces of glow and some not; two parts giving a material two colours; a part without a point the game needs; a directional light, a light of another type, a negative intensity, a range of 0 or less, a colour outside 0 to 1, a cone out of order, or a node naming a light the file does not define; and the budget.
 
-**The budget** is 100,000 vertices and 3,000,000 bytes over every part, the bytes counted as the old baked layout would hold them (ADR-072). The seed holds 23,089 vertices and 22,340 triangles in 915,836 bytes. Its 26 files are 1,306,588 bytes.
+**The budget** is 100,000 vertices and 3,000,000 bytes over every part, the bytes counted as the old baked layout would hold them (ADR-072). The seed holds 23,089 vertices and 22,340 triangles in 915,836 bytes, and 85 lights. Its 26 files are 1,323,948 bytes.
 
 **`Check.py` also holds** that every part has its file and the folder holds nothing else, that every Top and socket stands on the spire's axis, and that `StationParts.h`'s enum, `STATION_PART_COUNT`, `STATION_PART_NAMES` and `STATION_REQUIRED_NODES` are `PartNames.py`'s, name for name and number for number. It runs on Python 3.11 or later with the standard library alone; CI's Linux job runs it and `TestCheck.py` on every change.
 
@@ -63,7 +65,7 @@ Measured on a four-core Linux container, 16 December 2026: `Check.py` takes 0.1 
 
 ## 3. The seed
 
-The files were written on 16 December 2026 by `Seed/WriteGlb.py` from C-28's OBJ files, which the scripts in `Seed/` had seeded (ADR-076), with the palette the game then drew the station in and the points its code then held. The game's loader, `GltfModel.py` and `Seed/Bake.py --check` each read the files back as C-28's table, byte for byte, and the palette and the points as they were (ADR-077).
+The files were written on 16 December 2026 by `Seed/WriteGlb.py` from C-28's OBJ files, which the scripts in `Seed/` had seeded (ADR-076), with the palette the game then drew the station in and the points its code then held. The game's loader, `GltfModel.py` and `Seed/Bake.py --check` each read the files back as C-28's table, byte for byte, and the palette and the points as they were (ADR-077). On 16 December 2026 `Seed/WriteGlb.py --relight` added the seed lights (C-30, section 7) from each part's own triangles; the table, the palette and the points are unchanged, and `Bake.py --check` still passes.
 
 ## 4. Which parts make which module
 
@@ -175,7 +177,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 
 ## 6. The pictures
 
-`Render.py` imports each part's file with Blender's own glTF importer, places the parts by `Seed/Assembly.py`'s rules with the files' Tops, sockets, lock and berth (the Depot's tanks and the Dock's arms keep the seed's turns there), and writes eleven PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
+`Render.py` imports each part's file with Blender's own glTF importer, places the parts by `Seed/Assembly.py`'s rules with the files' Tops, sockets, lock and berth (the Depot's tanks and the Dock's arms keep the seed's turns there), and writes twelve PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
 
 | File | What it shows |
 |---|---|
@@ -187,7 +189,54 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | `Shield.png` | the full station inside Shield 1 and Shield 5: one coil and five, and the glow as faint as the game draws it at rest, an even glow brightest at the rim, without the game's drifting filaments, which `Tools/ScreenPreview` shows |
 | `Hulls.png`, `HullsSilhouette.png` | the seven hulls at one scale: lit and three quarters on, then side on as black shapes |
 | `DockWithShips.png` | ships at the Dock's arms and the seat's ship at the lock, at true scale |
+| `DockAtNight.png` | the same from the side the star does not light, where the lamps' lights are all there is |
 
-**The light** is one hard distant light under a dark sky, with no bounce. A face in shadow shows a hundredth of its own colour, so that its edge can be seen. A lit lamp glows for the camera and lights nothing, as in the game, where a lamp's light is a value on the drawn part. The pictures are review material, not the game: the game's renderer draws the same files its own way.
+**The light** is one hard distant light under a dark sky, with no bounce, and on a lit part its lamps' lights, each as strong against the star as the game makes it (section 7): Blender's point light of 4 pi x the sun's strength x I / 1,731 W for a light of I candela. A face in shadow shows a hundredth of its own colour, so that its edge can be seen. A lit lamp's own face glows for the camera. The pictures before `DockAtNight.png` were rendered before the lights lit them; rendered again, fewer than 300 pixels of `DockWithShips.png` change by more than 8 of 255, since the star outshines a lamp on any face it reaches. The pictures are review material, not the game: the game's renderer draws the same files its own way.
 
 **Three things in the pictures are not in the files,** and are the leader's and the owner's to settle: which sites stand free at Command 1 (the pictures show three collars, which carry no module); which ship waits at which arm; and how the seat's ship sits at the lock.
+
+## 7. The lamps' lights
+
+A part's lights (ADR-078, D319) are glTF's `KHR_lights_punctual` point and spot lights on its nodes, which Blender exports with Punctual Lights on. They light the station and the ships near them by the inverse square, go up and down with their part's lamps (lit, dark, the recovery's quarter, a free collar dark), and every one casts shadows, so none reaches through a hull. A lamp's own faces are the cover its light shines through: they cast no shadow.
+
+**How strong.** A light of I candela gives I / d² lux at d metres, on the same scale as the star, whose illuminance at the station is the Sun's 128,000 lux at 1 AU over Hollin's 8.6 AU squared: 1,731 lux, 1.35 per cent of the Sun's (D193). A lamp is therefore as strong against the star as it would be out there. In Blender, export with **Lighting Mode: Standard**: the exporter then writes a point light's watts as candela the way glTF defines them, 683 / (4 pi) cd a watt.
+
+**How far.** A light reaches where it falls to a thousandth of the star's illuminance, 1.73 lux, or to its glTF range if that is shorter: a 1,000 cd lamp reaches 24 m. A part is lit only by the lights whose reach meets its box, the strongest eight at its nearest point (`MESH_LIGHTS_PER_PART`).
+
+**Where.** A light must stand at least 0.25 m clear of any surface it lights past: nearer than that its shadow map does not see the surface.
+
+**The seed lights** are made by one rule (`Seed/WriteGlb.py`): the lamp faces that touch are a cluster; its faces are split by the axis their normal is nearest; each side with a fifth of its cluster's area has one point light at its centroid, 0.5 m out, in the lamp's colour. A lit band is taken to shine as a lit sign does at night, about 320 cd/m², which sends 1,000 lm out of each square metre; its light goes into the half of space its side faces, so its intensity is its flux over 2 pi: a side of 16.4 m² of a Habitat ring gives 2,617 cd. They are a starting point for the owner to tune.
+
+| Part | Lights | Candela each |
+|---|---|---|
+| `Keel` | 6 | 1,668 (4), 883 (2) |
+| `DepotTank` | 8 | 954 |
+| `ShipyardBay` | 8 | 917 |
+| `HabitatRing` | 8 | 2,617 |
+| `DockArm` | 2 | 770 |
+| `CommandCore` | 4 | 4,775 |
+| `CommandDeck` | 4 | 3,151 |
+| `LabBoom` | 3 | 1,432, 180 (2) |
+| `ArrayMast` | 4 | 821 (2), 223 (2) |
+| `SeatShip` | 4 | 153 |
+| `SurveyShip` | 4 | 306 (2), 1,019 (2) |
+| `GuardShip` | 4 | 891 |
+| `Freighter` | 4 | 573 |
+| `Settler` | 8 | 3,994 |
+| `Trader` | 6 | 306 (4), 796 (2) |
+| `Raider` | 8 | 344 |
+
+That is 85 lights in the files; the full station at every module's highest level with the Dock full (five arms' ships, Command's two and the seat's ship) has 219, from 153 to 4,775 cd, reaching 9.4 to 52.5 m, 28.1 m on the mean. The home station at Command 1 has 10.
+
+### Measuring their cost, on the tablet and on the desktop
+
+The game measures the lamps' lights itself: the full station at every module's highest level, with the Shield at 5, every lamp lit and the Dock full, in a fixed pose, drawn 30 frames to settle and 600 frames at rest, and then every shadow map made again 10 times, as a change of the station makes them. It writes what it found, as JSON, into the run folder. CI's runner has no real GPU, so these figures are the owner's to take.
+
+1. **Build Release** for the machine: on the desktop `Release|x64`, on the tablet `Release|ARM64`, in Visual Studio from `VectorZero.slnx`, or take the artifact of a manual Release run of CI for that platform.
+2. **Plug the tablet in** and set Windows' power mode to Best performance on both machines; close other programs. Leave the display at its own resolution and refresh rate.
+3. **Start the measure.** Either run `VectorZero.exe --measure-lights` from a terminal in the build's folder (`x64\Release` or `ARM64\Release`), or launch with `--dev`, press 9 for the developer page and tap **Measure the lamps' lights**. The game opens full screen; touch nothing.
+4. **Wait** about 700 frames, some 12 seconds at 60 Hz. A line at the bottom in red would say how many lights had no shadow map and were not drawn; there should be none.
+5. **Read where it wrote.** The screen names the file: `LightMeasure-<date>-<time>.json`, in UTC, in the run folder, `%LOCALAPPDATA%\VectorZero\FirstWeek` unless `--run` names another. Close the message with the cross.
+6. **Run it three times** on each machine and send the six files.
+
+Each file holds the adapter, the frame's size, the scene (parts, lights, the limit of eight and the most lights meeting one part, the shadow array's slices, its GPU memory in bytes, and lights with no map), the frames at rest (the wall time between frames, the GPU's time for the frame, the shadow maps' and the lit pass's GPU times, each as median and 95th percentile), the first making of every map, and the ten changes of the station, each one's shadow maps' GPU time with their median and 95th percentile and the views each made.

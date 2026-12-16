@@ -15,6 +15,8 @@ void DrawList::Clear() noexcept
   m_batches.clear();
   m_meshPasses.clear();
   m_meshes.clear();
+  m_meshLights.clear();
+  m_meshLightIndices.clear();
   m_bases.clear(); // no allocation: an index the list does not hold is the identity (BasisAt)
   m_basis = 0;
 }
@@ -358,7 +360,9 @@ void DrawList::Append(const DrawList& _other)
       if (batch.kind == BatchKind::Meshes)
       {
         const MeshPass& pass = _other.m_meshPasses[index];
-        DrawMeshes(pass.scene, std::span(_other.m_meshes).subspan(pass.first, pass.count));
+        DrawMeshes(pass.scene, std::span(_other.m_meshes).subspan(pass.first, pass.count),
+                   std::span(_other.m_meshLights).subspan(pass.firstLight, pass.lightCount),
+                   std::span(_other.m_meshLightIndices).subspan(pass.firstLightIndex, pass.lightIndexCount), pass.frame);
       }
       else if (batch.kind != BatchKind::Text)
       {
@@ -376,14 +380,18 @@ void DrawList::Append(const DrawList& _other)
   m_basis = before;
 }
 
-void DrawList::DrawMeshes(const MeshScene& _scene, std::span<const MeshInstance> _instances)
+void DrawList::DrawMeshes(const MeshScene& _scene, std::span<const MeshInstance> _instances, std::span<const MeshLight> _lights,
+                          std::span<const std::uint32_t> _lightIndices, const MeshTransform& _frame)
 {
   if (_instances.empty())
   {
     return;
   }
-  m_meshPasses.push_back({_scene, m_meshes.size(), _instances.size()});
+  m_meshPasses.push_back({_scene, m_meshes.size(), _instances.size(), m_meshLights.size(), _lights.size(), m_meshLightIndices.size(),
+                          _lightIndices.size(), _frame});
   m_meshes.insert(m_meshes.end(), _instances.begin(), _instances.end());
+  m_meshLights.insert(m_meshLights.end(), _lights.begin(), _lights.end());
+  m_meshLightIndices.insert(m_meshLightIndices.end(), _lightIndices.begin(), _lightIndices.end());
   Extend(BatchKind::Meshes, m_meshPasses.size() - 1);
 }
 

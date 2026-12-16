@@ -20,6 +20,7 @@ constexpr std::wstring_view RUN_ARGUMENT = L"--run";
 constexpr std::wstring_view SOFTWARE_ARGUMENT = L"--software";
 constexpr std::wstring_view DEV_ARGUMENT = L"--dev";
 constexpr std::wstring_view FRAME_LOG_ARGUMENT = L"--frame-log";
+constexpr std::wstring_view MEASURE_LIGHTS_ARGUMENT = L"--measure-lights";
 constexpr std::wstring_view STATION_ARGUMENT = L"--station";
 constexpr std::wstring_view STATION_MULTISAMPLE_ARGUMENT = L"--station-msaa";
 constexpr std::wstring_view BASE_ARGUMENT = L"--base";
@@ -71,6 +72,10 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     {
       options.frameLog = true;
     }
+    else if (argument == MEASURE_LIGHTS_ARGUMENT)
+    {
+      options.measureLights = true;
+    }
     else if (argument == STATION_ARGUMENT || argument == STATION_MULTISAMPLE_ARGUMENT)
     {
       return Failure(std::format(L"{} opened the station's bench, which was removed (D308). The base screen is the station, and "
@@ -87,8 +92,9 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     }
     else
     {
-      return Failure(std::format(
-        L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --frame-log and --base.", argument));
+      return Failure(std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --frame-log, "
+                                 L"--measure-lights and --base.",
+                                 argument));
     }
   }
 
