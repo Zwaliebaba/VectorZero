@@ -26,6 +26,7 @@ same bounds, the same colours and the same attach points, to the bit. It imports
              cross product is no longer than 1e-9 m^2 is dropped and counted.
 """
 
+import hashlib
 import json
 import math
 import struct
@@ -85,6 +86,7 @@ class GltfPart:
     self.uvs = []  # each vertex's TEXCOORD_0, (0, 0) where it has none
     self.textures = {}  # (material number, slot number): (image index, (wrapS, wrapT)), as ModelMaterialLook's
     self.images = []  # (width, height) of each image read, in the order first read
+    self.imageDigests = []  # each image's PNG bytes' SHA-256, by which the table holds an image the parts share once
     self.emission = {}  # material number: its emission's factor times its strength, where it has an emission image
     self.normalScale = {}  # material number: its normal map's scale, where it has one
 
@@ -510,6 +512,7 @@ def ReadTextures(_document, _part, _materialSlots):
         raise GltfFault(f'bufferViews[{viewAt}]', "an image's bytes run past the buffer")
       read[imageAt] = len(_part.images)
       _part.images.append(CheckPng(_document.binary[offset:offset + length], at))
+      _part.imageDigests.append(hashlib.sha256(_document.binary[offset:offset + length]).hexdigest())
     wraps = (0, 0)
     if 'sampler' in texture:
       sampler = _document.samplers[_Index(texture['sampler'], len(_document.samplers), f'{where}.sampler')]

@@ -126,11 +126,12 @@ def Main():
   dropped = sum(part.dropped for _, part in parts)
   lights = sum(len(part.lights) for _, part in parts)
   images = sum(len(part.images) for _, part in parts)
+  distinct = len({digest for _, part in parts for digest in part.imageDigests})
   palette, _ = Palette(parts)
   size = sum(path.stat().st_size for path in MODELS.iterdir() if path.is_file())
   print(f'GameData/Models reads clean: {len(parts)} parts, {vertexCount} of {BUDGET_VERTICES} vertices, {indexCount // 3} '
         f'triangles, {TableSize(len(parts), vertexCount, indexCount)} of {BUDGET_BYTES} bytes as a table, {dropped} '
-        f'triangles dropped, {lights} lights, {images} images, {size} bytes of files; one colour each for {", ".join(MATERIAL_NAMES[:len(palette)])}; '
+        f'triangles dropped, {lights} lights, {images} images ({distinct} distinct, held once), {size} bytes of files; one colour each for {", ".join(MATERIAL_NAMES[:len(palette)])}; '
         f'StationParts.h names the parts and their points. {time.perf_counter() - started:.2f} s.')
   return 0
 

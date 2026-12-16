@@ -1623,7 +1623,21 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
     attach.partId = _partId;
     _table.attaches.push_back(std::move(attach));
   }
-  // The part's images, after every image before them; its materials' slots name them there.
+  // The part's images, after every image before them: one the table already holds, pixel for pixel, is that one, so that
+  // parts that share an image take its memory once. Its materials' slots name them there.
+  std::vector<std::uint32_t> placed;
+  placed.reserve(part.images.size());
+  for (PngImage& image : part.images)
+  {
+    const auto same =
+      std::ranges::find_if(_table.images, [&](const PngImage& _known)
+                           { return _known.width == image.width && _known.height == image.height && _known.rgba == image.rgba; });
+    placed.push_back(static_cast<std::uint32_t>(same - _table.images.begin()));
+    if (same == _table.images.end())
+    {
+      _table.images.push_back(std::move(image));
+    }
+  }
   record.looks = part.looks;
   for (ModelMaterialLook& look : record.looks)
   {
@@ -1631,13 +1645,9 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
     {
       if (texture.has_value())
       {
-        texture->image += static_cast<std::uint32_t>(_table.images.size());
+        texture->image = placed[texture->image];
       }
     }
-  }
-  for (PngImage& image : part.images)
-  {
-    _table.images.push_back(std::move(image));
   }
   record.firstLight = static_cast<std::uint32_t>(_table.lights.size());
   record.lightCount = static_cast<std::uint32_t>(part.lights.size());

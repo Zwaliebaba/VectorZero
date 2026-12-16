@@ -39,8 +39,9 @@ namespace NeuronClient
 //   Textures   a part's three images (ADR-079): a material's baseColorTexture, emissiveTexture and normalTexture with its
 //              scale, each a glTF texture whose image is PNG in a bufferView, no larger than 2048 a side, its sampler's wraps
 //              kept; TEXCOORD_0, float32 VEC2, which a primitive whose material takes an image must have; and TANGENT,
-//              float32 VEC4, or tangents made at load (MakeTangents) where a normal map has none. A part takes one image a
-//              slot, and its materials agree on the emission's factor and the normal map's scale.
+//              float32 VEC4, or tangents made at load (MakeTangents) where a normal map has none. Each material of a part
+//              takes its own images, one a slot, with its own emission factor and normal scale; an image two parts share,
+//              pixel for pixel, the table holds once.
 //   Ignored    skins, animations and cameras, a sampler's filters, and an image's alpha.
 //   Corners    that share a position, a normal and a material are one vertex, in the order first used; a triangle whose
 //              cross product is no longer than 1e-9 m² is dropped and counted.

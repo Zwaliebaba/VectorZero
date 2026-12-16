@@ -245,6 +245,7 @@ struct Textured
   std::uint32_t imageWidth = 2;
   std::uint32_t imageHeight = 2;
   std::string secondMaterial; // when given, a second primitive of the same square takes it, as material 1 of the file
+  bool secondImage = false;   // a second image, of other pixels, in bufferView 6
 };
 
 [[nodiscard]] std::vector<std::byte> Make(const Textured& _doc)
@@ -264,6 +265,9 @@ struct Textured
   image.rgba.assign(static_cast<std::size_t>(image.width) * image.height * 4, 200);
   const std::vector<std::byte> png = NeuronClient::EncodePng(image);
   const std::size_t pngAt = bin.Put(std::span<const std::byte>(png));
+  image.rgba.assign(image.rgba.size(), 90);
+  const std::vector<std::byte> otherPng = NeuronClient::EncodePng(image);
+  const std::size_t otherAt = _doc.secondImage ? bin.Put(std::span<const std::byte>(otherPng)) : 0;
   Doc doc;
   doc.materials = "[" + _doc.material + (_doc.secondMaterial.empty() ? "" : "," + _doc.secondMaterial) + "]";
   doc.nodes = _doc.nodes;
@@ -279,10 +283,12 @@ struct Textured
                   R"({"bufferView":2,"componentType":5123,"count":6,"type":"SCALAR"},)"
                   R"({"bufferView":3,"componentType":5126,"count":4,"type":"VEC2"},)"
                   R"({"bufferView":5,"componentType":5126,"count":4,"type":"VEC4"}])";
-  doc.views = std::format(R"([{{"buffer":0,"byteOffset":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":48}},)"
-                          R"({{"buffer":0,"byteOffset":96,"byteLength":12}},{{"buffer":0,"byteOffset":{},"byteLength":32}},)"
-                          R"({{"buffer":0,"byteOffset":{},"byteLength":{}}},{{"buffer":0,"byteOffset":{},"byteLength":64}}])",
-                          uvAt, pngAt, png.size(), _doc.tangent.has_value() ? tangentAt : 0);
+  doc.views =
+    std::format(R"([{{"buffer":0,"byteOffset":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":48}},)"
+                R"({{"buffer":0,"byteOffset":96,"byteLength":12}},{{"buffer":0,"byteOffset":{},"byteLength":32}},)"
+                R"({{"buffer":0,"byteOffset":{},"byteLength":{}}},{{"buffer":0,"byteOffset":{},"byteLength":64}},)"
+                R"({{"buffer":0,"byteOffset":{},"byteLength":{}}}])",
+                uvAt, pngAt, png.size(), _doc.tangent.has_value() ? tangentAt : 0, otherAt, _doc.secondImage ? otherPng.size() : 1);
   doc.extra = "," + _doc.textures;
   return Make(doc, bin);
 }
@@ -746,12 +752,15 @@ public:
     two.secondMaterial = R"({"name":"panel","pbrMetallicRoughness":{"baseColorFactor":[0.3,0.3,0.3,1],"baseColorTexture":{"index":1}},)"
                          R"("emissiveTexture":{"index":1},"emissiveFactor":[0.2,0.4,0.6]})";
     two.textures = R"("textures":[{"source":0,"sampler":0},{"source":1}],)"
-                   R"("images":[{"bufferView":4,"mimeType":"image/png"},{"bufferView":4,"mimeType":"image/png"}],)"
+                   R"("images":[{"bufferView":4,"mimeType":"image/png"},{"bufferView":6,"mimeType":"image/png"}],)"
                    R"("samplers":[{"wrapS":33071,"wrapT":33648}])";
+    two.secondImage = true;
     const Read read = ReadOne(Make(two));
     const std::string why = read.fault.has_value() ? read.fault->message : std::string();
     Assert::IsFalse(read.fault.has_value(), std::wstring(why.begin(), why.end()).c_str());
     Assert::AreEqual(std::size_t{2}, read.table.images.size(), L"two images, one for each material");
+    Assert::AreEqual(std::uint8_t{200}, read.table.images[0].rgba[0]);
+    Assert::AreEqual(std::uint8_t{90}, read.table.images[1].rgba[0]);
     const NeuronClient::ModelPart& part = read.table.parts[0];
     const NeuronClient::ModelMaterialLook& hull = part.looks[0];
     const NeuronClient::ModelMaterialLook& panel = part.looks[1];
@@ -767,6 +776,22 @@ public:
     Textured clash = two;
     clash.secondMaterial = R"({"name":"hull","pbrMetallicRoughness":{"baseColorFactor":[0.25,0.5,0.75,1],"baseColorTexture":{"index":1}}})";
     ExpectFault(Make(clash), "meshes[0].primitives[1].material", "hull takes two base colour images in this part");
+  }
+
+  TEST_METHOD(PartsThatShareAnImageTakeItOnce)
+  {
+    // ADR-079: two parts whose files carry the same image, pixel for pixel, hold one image in the table between them.
+    ModelTable table;
+    std::size_t dropped = 0;
+    Assert::IsFalse(AddGltfPart(Make(Textured{}), 0, table, dropped).has_value());
+    Assert::IsFalse(AddGltfPart(Make(Textured{}), 1, table, dropped).has_value());
+    Assert::AreEqual(std::size_t{1}, table.images.size());
+    Assert::AreEqual(0u, table.parts[1].looks[0].textures[0].value_or(NeuronClient::ModelTexture{9}).image);
+    Textured other;
+    other.imageWidth = 3;
+    Assert::IsFalse(AddGltfPart(Make(other), 2, table, dropped).has_value());
+    Assert::AreEqual(std::size_t{2}, table.images.size(), L"another image is its own");
+    Assert::AreEqual(1u, table.parts[2].looks[0].textures[0].value_or(NeuronClient::ModelTexture{}).image);
   }
 
   TEST_METHOD(APaletteMismatchNamesBothFiles)

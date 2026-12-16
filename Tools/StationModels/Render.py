@@ -662,6 +662,18 @@ def HullSheet(_out, _name, _sideOn, _title):
   stage.Render(_out, _name)
 
 
+def ShipCloseUp(_out, _name, _hull='Settler'):
+  """One hull close, three quarters on and lit, so that its images can be seen (ADR-079)."""
+  stage = Stage(1400, 800)
+  span = HULL_LENGTHS[_hull]
+  stage.Camera((0.0, 0.0, 0.0), 0.0, 24.0, span * 1.25)
+  stage.Sun(-50.0, 35.0)
+  stage.Part(_hull, Yaw(125.0))
+  stage.Label(f'the {HULL_NAMES[_hull]}, {span:g} m, with its images', stage.ScreenPoint(0.0, -0.5 * span * 1.25 * 800 / 1400 + span * 0.05),
+              span * 0.022)
+  stage.Render(_out, _name)
+
+
 def DockCloseUp(_out, _name, _night=False):
   stage = Stage(1400, 900)
   # The Array's mast would stand behind the caption: this picture is of the Dock, so the station stops at the Lab.
@@ -720,6 +732,7 @@ PICTURES = {
   'HullsSilhouette': lambda out, name: HullSheet(out, name, True, 'the hulls side on, as silhouettes'),
   'DockWithShips': DockCloseUp,
   'DockAtNight': lambda out, name: DockCloseUp(out, name, True),
+  'OwnerModels-Settler': ShipCloseUp,
   'Textured': TexturedPicture,
 }
 
