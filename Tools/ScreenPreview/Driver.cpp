@@ -513,7 +513,8 @@ public:
           for (std::size_t i = 0; i < pass.count; ++i)
           {
             const NeuronClient::MeshInstance& instance = m_draw.Meshes()[pass.first + i];
-            out << (i == 0 ? "{" : ",{") << "\"p\":" << instance.part << ",\"l\":" << instance.lamp << ",\"w\":[";
+            out << (i == 0 ? "{" : ",{") << "\"p\":" << instance.part << ",\"l\":" << instance.lamp << ",\"f\":" << instance.flags
+                << ",\"w\":[";
             // In the world: the pass gives its parts in the station's own space, which its frame puts there (ADR-078).
             numbers(NeuronClient::MeshThen(instance.world, pass.frame));
             out << "]}";
@@ -919,9 +920,10 @@ void Usage()
 
 /// Writes the table StationTable() read to _path, for Render.py to draw from (ADR-079): the game's own vertices, with
 /// their UVs and tangents, its parts with their images' slots, and every image's mipmaps as MeshPipeline makes them, an
-/// image once for each way its mipmaps are made. Little-endian, "VZPT" version 1:
+/// image once for each way its mipmaps are made. Little-endian, "VZPT" version 2:
 ///   magic, version, parts, vertices, indices, textures: six u32;
-///   each part: id, first index, index count, base vertex, emission (3 f32), normal scale (f32), and for each of the three
+///   each part: id, first index, index count, base vertex, its box's low and high corners (6 f32, for the star's map's fit,
+///   D321), emission (3 f32), normal scale (f32), and for each of the three
 ///   slots its texture (i32, -1 for none), its wraps along u and v and its materials (u32);
 ///   the vertices as ModelVertex, 52 bytes each; the indices, u32;
 ///   each texture: its kind (0 a colour, 1 a normal map) and its levels (u32), then each level's width and height (u32)
@@ -958,7 +960,7 @@ int WriteTable(const char* _path)
     slots.push_back(named);
   }
   for (const std::uint32_t value :
-       {0x54505A56u, 1u, static_cast<std::uint32_t>(table->parts.size()), static_cast<std::uint32_t>(table->vertices.size()),
+       {0x54505A56u, 2u, static_cast<std::uint32_t>(table->parts.size()), static_cast<std::uint32_t>(table->vertices.size()),
         static_cast<std::uint32_t>(table->indices.size()), static_cast<std::uint32_t>(textures.size())})
   {
     put(value);
@@ -970,6 +972,8 @@ int WriteTable(const char* _path)
     put(part.firstIndex);
     put(part.indexCount);
     put(part.baseVertex);
+    put(part.boundsMin);
+    put(part.boundsMax);
     put(part.emission);
     put(part.normalScale);
     for (std::size_t slot = 0; slot < NeuronClient::MODEL_SLOT_COUNT; ++slot)

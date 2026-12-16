@@ -759,7 +759,175 @@ def GlowLight(_pass, _world, _normal, _pixel):
   return np.floor(light + chance[..., None]) / LEVELS
 
 
-def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _along, _side, _across, _pass, _base, _lampColor, _lamp):
+# The star's shadow (D321), as NeuronClient/MeshStarShadow.h and Shader/MeshPS.hlsl make and read it: one orthographic map
+# from the star over every solid that stands still, its depth in 16 bits, and a PCSS penumbra by Valen's disc over the
+# lamps' 3 x 3 floor. The preview makes the map on the processor, in the world, from the same table and places.
+STAR_SHADOW_SIZE = 2048
+STAR_PENUMBRA_PER_METER = 1.08210e-3
+STAR_NORMAL_OFFSET_TEXELS = 1.5
+STAR_BIAS_METERS = 0.05
+STAR_KERNEL_MOST_STEPS = 3
+STAR_FIT_MARGIN_METERS = 1.0
+MESH_INSTANCE_MOVES = 1
+
+
+def _Unit(_vector):
+  length = np.linalg.norm(_vector)
+  return _vector / length if length > 0 else np.array([0.0, 1.0, 0.0])
+
+
+def StarView(_toward, _corners):
+  # MeshStarShadowView: the map's axes from the star's direction, fitted to _corners, the boxes' corners of the solids
+  # that stand still, with the margin; None when nothing casts.
+  if len(_corners) == 0:
+    return None
+  toward = _Unit(np.asarray(_toward, dtype=np.float32)).astype(np.float32)
+  helper = np.array([0.0, 1.0, 0.0] if abs(toward[1]) < 0.9 else [1.0, 0.0, 0.0], dtype=np.float32)
+  right = _Unit(np.cross(helper, toward)).astype(np.float32)
+  up = np.cross(toward, right).astype(np.float32)
+  seen = np.asarray(_corners, dtype=np.float32) @ np.stack([right, up, toward]).T
+  low = seen.min(axis=0) - STAR_FIT_MARGIN_METERS
+  high = seen.max(axis=0) + STAR_FIT_MARGIN_METERS
+  width, height, depth = high - low
+  clip = np.array([[*(2.0 * right / width), -(high[0] + low[0]) / width],
+                   [*(2.0 * up / height), -(high[1] + low[1]) / height],
+                   [*(-toward / depth), high[2] / depth],
+                   [0.0, 0.0, 0.0, 1.0]], dtype=np.float32)
+  return {'clip': clip, 'texel': np.array([width, height], dtype=np.float32) / STAR_SHADOW_SIZE, 'depth': np.float32(depth)}
+
+
+def StarMap(_view, _triangles):
+  # The map the star's pass draws: every solid's triangles, both sides, depth clamped to the map's ends (DepthClipEnable
+  # off), the nearest kept, stored as 16-bit depth.
+  size = STAR_SHADOW_SIZE
+  depth = np.ones((size, size), dtype=np.float32)
+  clip = _view['clip']
+  points = _triangles.reshape(-1, 3) @ clip[:3, :3].T + clip[:3, 3]
+  points = points.reshape(-1, 3, 3)
+  sx = (points[..., 0] + 1.0) * 0.5 * size
+  sy = (1.0 - points[..., 1]) * 0.5 * size
+  sz = np.clip(points[..., 2], 0.0, 1.0)
+  for t in range(len(points)):
+    x0, x1 = max(0, int(math.floor(sx[t].min()))), min(size, int(math.ceil(sx[t].max())) + 1)
+    y0, y1 = max(0, int(math.floor(sy[t].min()))), min(size, int(math.ceil(sy[t].max())) + 1)
+    if x1 <= x0 or y1 <= y0:
+      continue
+    ax, ay, bx, by, cx, cy = sx[t, 0], sy[t, 0], sx[t, 1], sy[t, 1], sx[t, 2], sy[t, 2]
+    total = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+    if abs(total) < 1e-12:
+      continue
+    py, px = np.mgrid[y0:y1, x0:x1].astype(np.float32) + 0.5
+    wa = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / total
+    wb = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / total
+    wc = 1.0 - wa - wb
+    inside = (wa >= 0) & (wb >= 0) & (wc >= 0)
+    if not inside.any():
+      continue
+    z = wa * sz[t, 0] + wb * sz[t, 1] + wc * sz[t, 2]
+    region = depth[y0:y1, x0:x1]
+    region[inside] = np.minimum(region[inside], z[inside])
+  return np.round(np.clip(depth, 0.0, 1.0) * 65535.0).astype(np.uint16)
+
+
+def _StarDepthAt(_map, _x, _y):
+  size = _map.shape[0]
+  inside = (_x >= 0) & (_y >= 0) & (_x < size) & (_y < size)
+  value = _map[np.clip(_y, 0, size - 1), np.clip(_x, 0, size - 1)].astype(np.float32) / np.float32(65535.0)
+  return np.where(inside, value, np.float32(1.0))
+
+
+def _StarCompare(_map, _u, _v, _reference):
+  # SampleCmpLevelZero with the comparison sampler: four texels compared, filtered between them, outside the map lit.
+  size = _map.shape[0]
+  x = _u * size - 0.5
+  y = _v * size - 0.5
+  x0 = np.floor(x).astype(np.int64)
+  y0 = np.floor(y).astype(np.int64)
+  fx = x - x0
+  fy = y - y0
+  lit = [[(_reference <= _StarDepthAt(_map, x0 + dx, y0 + dy)).astype(np.float32) for dx in (0, 1)] for dy in (0, 1)]
+  return (lit[0][0] * (1 - fx) + lit[0][1] * fx) * (1 - fy) + (lit[1][0] * (1 - fx) + lit[1][1] * fx) * fy
+
+
+def StarVisibility(_map, _view, _points, _faces):
+  # MeshStarVisibility and MeshPS.hlsl's StarShadow, over many points at once: the share of the star each sees.
+  points = np.asarray(_points, dtype=np.float32)
+  faces = np.asarray(_faces, dtype=np.float32)
+  if _view is None or len(points) == 0:
+    return np.ones(len(points), dtype=np.float32)
+  size = np.float32(_map.shape[0])
+  texelU, texelV = _view['texel']
+  depthMeters = _view['depth']
+  texel = max(texelU, texelV)
+  at = points + faces * (texel * STAR_NORMAL_OFFSET_TEXELS)
+  clip = at @ _view['clip'][:3, :3].T + _view['clip'][:3, 3]
+  outside = (np.abs(clip[:, 0]) > 1.0) | (np.abs(clip[:, 1]) > 1.0)
+  u = clip[:, 0] * 0.5 + 0.5
+  v = 0.5 - clip[:, 1] * 0.5
+  reference = clip[:, 2] - STAR_BIAS_METERS / depthMeters
+  reach = 0.5 * np.maximum(reference, 0.0) * depthMeters * STAR_PENUMBRA_PER_METER
+  stepU = np.maximum(1.0, reach / texelU)
+  stepV = np.maximum(1.0, reach / texelV)
+  nearer = np.zeros(len(points), dtype=np.float32)
+  casters = np.zeros(len(points), dtype=np.int64)
+  for dy in (-1, 0, 1):
+    for dx in (-1, 0, 1):
+      depth = _StarDepthAt(_map, np.floor(u * size + dx * stepU).astype(np.int64), np.floor(v * size + dy * stepV).astype(np.int64))
+      found = depth < reference
+      nearer += np.where(found, depth, 0.0).astype(np.float32)
+      casters += found
+  half = 0.5 * (reference - nearer / np.maximum(casters, 1)) * depthMeters * STAR_PENUMBRA_PER_METER
+  spreadU = np.maximum(1.0, half / texelU)
+  spreadV = np.maximum(1.0, half / texelV)
+  steps = np.clip(np.ceil(np.maximum(spreadU, spreadV)), 1, STAR_KERNEL_MOST_STEPS).astype(np.int64)
+  lit = np.zeros(len(points), dtype=np.float32)
+  for dy in range(-STAR_KERNEL_MOST_STEPS, STAR_KERNEL_MOST_STEPS + 1):
+    for dx in range(-STAR_KERNEL_MOST_STEPS, STAR_KERNEL_MOST_STEPS + 1):
+      used = (abs(dx) <= steps) & (abs(dy) <= steps)
+      if not used.any():
+        continue
+      offsetU = dx * spreadU / steps / size
+      offsetV = dy * spreadV / steps / size
+      lit += np.where(used, _StarCompare(_map, u + offsetU, v + offsetV, reference), 0.0).astype(np.float32)
+  side = 2 * steps + 1
+  visible = lit / (side * side)
+  return np.where(outside | (casters == 0), np.float32(1.0), visible)
+
+
+_STAR_MAPS = {}
+
+
+def StarShadowOf(_pass, _parts, _positions, _materials, _indices, _boundsOf):
+  # The pass's star map, made once for its star and its parts' places, as the game's key (MeshStarShadowKey) keeps it.
+  key = (tuple(_pass['star'][:3]), tuple((part['p'], part.get('f', 0), tuple(part['w'])) for part in _pass['parts']), _pass.get('table', ''))
+  if key in _STAR_MAPS:
+    return _STAR_MAPS[key]
+  corners, triangles = [], []
+  for part in _pass['parts']:
+    _, first, count, base = _parts[part['p']]
+    if count == 0:
+      continue
+    corner = _indices[first:first + count] + base
+    if _materials[corner[0]] == GLOW:
+      continue
+    rows = np.array(part['w'], dtype=np.float32).reshape(3, 4)
+    world = _positions[corner].astype(np.float32) @ rows[:, :3].T + rows[:, 3]
+    triangles.append(world.reshape(-1, 3, 3))
+    if not part.get('f', 0) & MESH_INSTANCE_MOVES:
+      low, high = _boundsOf(part['p'])
+      box = np.array([[high[0] if c & 1 else low[0], high[1] if c & 2 else low[1], high[2] if c & 4 else low[2]] for c in range(8)],
+                     dtype=np.float32)
+      corners.append(box @ rows[:, :3].T + rows[:, 3])
+  view = StarView(_pass['star'][:3], np.concatenate(corners) if corners else [])
+  shadow = (StarMap(view, np.concatenate(triangles)), view) if view is not None else (None, None)
+  if len(_STAR_MAPS) > 8:
+    _STAR_MAPS.clear()
+  _STAR_MAPS[key] = shadow
+  return shadow
+
+
+def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _along, _side, _across, _pass, _base, _lampColor, _lamp,
+                  _starSeen=1.0):
   # MeshPS.hlsl for a part with images (ADR-079), over a face's pixels: its base colour image multiplies the material's
   # colour; its normal map, in glTF's tangent space and scaled, turns the normal the star and the fill meet, though a star
   # behind the face gives nothing; its emission adds the image times the factor times the lamp share, and lights nothing.
@@ -798,7 +966,7 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   down = normal @ fill
   fillLinear, fillSquare = _pass['fill'][3], _pass['fillColor'][3]
   fillShare = np.clip(1 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down, 0, 1)
-  starShare = np.where(_face @ star > 0, np.clip(normal @ star, 0, 1), 0.0)
+  starShare = np.where(_face @ star > 0, np.clip(normal @ star, 0, 1), 0.0) * _starSeen
   light = (np.array(_pass['ambient'][:3]) + np.array(_pass['starColor'][:3]) * starShare[..., None] +
            np.array(_pass['fillColor'][:3]) * fillShare[..., None])
   color = base * light
@@ -843,6 +1011,7 @@ def DrawMeshes(_image, _pass):
   palette = np.array([m[:3] for m in _pass['materials']], dtype=float)
   lampColor = palette[3]
   glowing = 'glowColor' in _pass
+  starMap, starView = StarShadowOf(_pass, parts, positions, materials, indices, lambda _part: (looks[_part]['low'], looks[_part]['high']))
   for glowPass in (False, True):
     for part in _pass['parts']:
       _, first, count, base = parts[part['p']]
@@ -913,16 +1082,23 @@ def DrawMeshes(_image, _pass):
           continue
         n = n / np.maximum(np.linalg.norm(n, axis=-1), 1e-9)[..., None]
         m = int(min(material[t], 5))
+        # The star's shadow (D321) on the face's pixels that look toward the star: their point in the world, their face's
+        # own normal.
+        starSeen = np.ones(n.shape[:2])
+        facing = inside & (n @ star > 0)
+        if starView is not None and facing.any():
+          at = (pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]) / weights[..., None]
+          starSeen[facing] = StarVisibility(starMap, starView, at[facing], n[facing])
         if textured:
           color = TexturedColor(look, textures, m, n, inside, (pa, pb, pc, weights), uv[t], along[t], side[t], across, _pass, palette[m],
-                                lampColor, lamp)
+                                lampColor, lamp, starSeen)
           region[inside, :3] = np.clip(color[inside], 0, 1)
           region[inside, 3] = 1.0
           depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
           continue
         down = n @ fill
         fillShare = np.clip(1 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down, 0, 1)
-        light = ambient + starColor * np.clip(n @ star, 0, 1)[..., None] + fillColor * fillShare[..., None]
+        light = ambient + starColor * (np.clip(n @ star, 0, 1) * starSeen)[..., None] + fillColor * fillShare[..., None]
         color = palette[m] * light
         if m == 3:
           color = color + (lampColor - color) * lamp
