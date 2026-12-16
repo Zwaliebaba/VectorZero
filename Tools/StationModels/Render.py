@@ -182,6 +182,18 @@ class Stage:
     self.sunStrength = 4.0
     self.m_camera = None
     self.glowShare = 1.0  # how bright the Shield's glow is drawn, by its level
+    self.m_paths = {}  # a part read from a file other than GameData/Models/<Part>.glb, such as the Textured picture's
+    self.m_read = {}
+
+  def PathOf(self, _part):
+    return self.m_paths.get(_part, MODELS / f'{_part}.glb')
+
+  def Read(self, _part):
+    """The part as the game's loader reads it (GltfModel.py)."""
+    if _part not in self.m_read:
+      from GltfModel import ReadGltf
+      self.m_read[_part] = ReadGltf(self.PathOf(_part).read_bytes())
+    return self.m_read[_part]
 
   def Material(self, _name, _mode):
     key = (_name, _mode, self.glowShare)
@@ -232,9 +244,10 @@ class Stage:
     if key not in self.m_meshes:
       mesh = self.Imported(_part).copy()
       mesh.name = f'{_part}-{_mode}'
-      # The importer made a material for each name the file uses; each is drawn here in this picture's own way.
+      # The importer made a material for each name the file uses; each is drawn here in this picture's own way, with the
+      # images the file gives it (ADR-079).
       for slot, imported in enumerate(mesh.materials):
-        mesh.materials[slot] = self.Material(imported.name.split('.')[0], _mode)
+        mesh.materials[slot] = self.WithImages(self.Material(imported.name.split('.')[0], _mode), imported, _part, _mode)
       self.m_meshes[key] = mesh
     return self.m_meshes[key]
 
@@ -242,7 +255,7 @@ class Stage:
     """The part's file, as Blender's glTF importer reads it: its mesh, the objects removed (its empties are points)."""
     if _part not in self.m_imported:
       before = set(bpy.data.objects)
-      bpy.ops.import_scene.gltf(filepath=str(MODELS / f'{_part}.glb'))
+      bpy.ops.import_scene.gltf(filepath=str(self.PathOf(_part)))
       added = [thing for thing in bpy.data.objects if thing not in before]
       meshes = [thing for thing in added if thing.type == 'MESH']
       if len(meshes) != 1:
@@ -262,9 +275,58 @@ class Stage:
   def Lights(self, _part):
     """The part's lamps' lights, as the game's loader reads them (GltfModel.py)."""
     if _part not in self.m_lights:
-      from GltfModel import ReadGltf
-      self.m_lights[_part] = ReadGltf((MODELS / f'{_part}.glb').read_bytes()).lights
+      self.m_lights[_part] = self.Read(_part).lights
     return self.m_lights[_part]
+
+  def WithImages(self, _material, _imported, _part, _mode):
+    """_material, this picture's own, with the images the file gives its material, as the importer read them into
+    _imported (ADR-079): the base colour image multiplying its colour, the emission image times the part's factor added
+    when its lamps are lit, and the normal map at the part's scale. A material without images is _material itself."""
+    images = ImagesOf(_imported)
+    if not images or _mode == 'black' or _material.name.startswith('glow'):
+      return _material
+    material = _material.copy()
+    material.name = f'{_material.name}-{_part}'
+    tree = material.node_tree
+    shader = tree.nodes['Principled BSDF']
+    if 'base' in images:
+      texture = tree.nodes.new('ShaderNodeTexImage')
+      texture.image = images['base']
+      mix = tree.nodes.new('ShaderNodeMix')
+      mix.data_type = 'RGBA'
+      mix.blend_type = 'MULTIPLY'
+      mix.inputs['Factor'].default_value = 1.0
+      tree.links.new(texture.outputs['Color'], mix.inputs[6])
+      mix.inputs[7].default_value = shader.inputs['Base Color'].default_value
+      tree.links.new(mix.outputs[2], shader.inputs['Base Color'])
+      if not shader.inputs['Emission Color'].is_linked and _material.name.split('-')[0] != 'lamp':
+        tree.links.new(mix.outputs[2], shader.inputs['Emission Color'])  # the shadow's share of its own colour
+    if 'normal' in images:
+      texture = tree.nodes.new('ShaderNodeTexImage')
+      texture.image = images['normal']
+      mapped = tree.nodes.new('ShaderNodeNormalMap')
+      mapped.inputs['Strength'].default_value = self.Read(_part).normalScale
+      tree.links.new(texture.outputs['Color'], mapped.inputs['Color'])
+      tree.links.new(mapped.outputs['Normal'], shader.inputs['Normal'])
+    if 'emission' in images and _mode == 'lit':
+      # Light on its own face alone: Cycles here takes no bounce, so it lights nothing else, as in the game.
+      texture = tree.nodes.new('ShaderNodeTexImage')
+      texture.image = images['emission']
+      mix = tree.nodes.new('ShaderNodeMix')
+      mix.data_type = 'RGBA'
+      mix.blend_type = 'MULTIPLY'
+      mix.inputs['Factor'].default_value = 1.0
+      tree.links.new(texture.outputs['Color'], mix.inputs[6])
+      mix.inputs[7].default_value = (*self.Read(_part).emission, 1.0)
+      emission = tree.nodes.new('ShaderNodeEmission')
+      tree.links.new(mix.outputs[2], emission.inputs['Color'])
+      added = tree.nodes.new('ShaderNodeAddShader')
+      output = tree.nodes['Material Output']
+      surface = output.inputs['Surface'].links[0].from_socket
+      tree.links.new(surface, added.inputs[0])
+      tree.links.new(emission.outputs['Emission'], added.inputs[1])
+      tree.links.new(added.outputs['Shader'], output.inputs['Surface'])
+    return material
 
   def Part(self, _part, _matrix, _mode='lit'):
     thing = bpy.data.objects.new(_part, self.Mesh(_part, _mode))
@@ -395,6 +457,32 @@ class Stage:
           f'{time.perf_counter() - started:.1f} s')
     if size > MAX_PICTURE_BYTES:
       raise RuntimeError(f'{path.name} is {size} bytes, over the {MAX_PICTURE_BYTES} a picture may be')
+
+
+def ImagesOf(_imported):
+  """The images the importer gave a file's material, by what they feed: {'base', 'emission', 'normal'}."""
+  if _imported is None or _imported.node_tree is None:
+    return {}
+  found = {}
+  for node in _imported.node_tree.nodes:
+    if node.type != 'TEX_IMAGE' or node.image is None:
+      continue
+    # Follow the image's links to the shader's input they reach.
+    reached = set()
+    waiting = [link for output in node.outputs for link in output.links]
+    while waiting:
+      link = waiting.pop()
+      if link.to_node.type == 'BSDF_PRINCIPLED':
+        reached.add(link.to_socket.name)
+      else:
+        waiting += [after for output in link.to_node.outputs for after in output.links]
+    if 'Normal' in reached:
+      found['normal'] = node.image
+    elif 'Emission Color' in reached:
+      found['emission'] = node.image
+    elif 'Base Color' in reached:
+      found['base'] = node.image
+  return found
 
 
 def Aim(_target, _azimuthDegrees, _elevationDegrees, _distance):
@@ -594,21 +682,17 @@ def DockCloseUp(_out, _name, _night=False):
 
 
 def TexturedPicture(_out, _name):
-  """ADR-079: the textured slab TexturedPart.py makes as README section 8 says, exported and imported again: its panels and
-  seams in the base colour, its lit windows in the emission and its seams' grooves in the normal map, by the star."""
+  """ADR-079: the textured slab TexturedPart.py makes as README section 8 says, exported and imported again, drawn as every
+  part is: its panels and seams in the base colour, its lit windows in the emission and its seams' grooves in the normal
+  map, by the star."""
   sys.path.insert(0, str(Path(__file__).resolve().parent))
   import TexturedPart
   with tempfile.TemporaryDirectory() as directory:
     path = TexturedPart.Build(Path(directory))
     stage = Stage(1000, 640)
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=str(path))
-    for thing in [thing for thing in bpy.data.objects if thing not in before]:
-      if thing.type == 'MESH':
-        # In the game's axes, glTF's, as Stage.Imported turns a part; its material is the file's own, as imported.
-        thing.data.transform(Matrix.Rotation(-0.5 * math.pi, 4, 'X') @ thing.matrix_world)
-        thing.matrix_world = Matrix.Identity(4)
-        thing.data.materials[0].cycles.emission_sampling = 'NONE'
+    # Through the pictures' own materials, as every part is drawn, its images kept (Stage.WithImages).
+    stage.m_paths['Textured'] = path
+    stage.Part('Textured', Matrix.Identity(4))
     stage.Camera((0.0, -1.5, 0.0), 32.0, 24.0, 34.0)
     stage.Sun(70.0, 14.0)
     stage.Label('a part with its three images: panels and seams, lit windows, the seams\' grooves',
