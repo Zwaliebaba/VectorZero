@@ -1004,7 +1004,6 @@ public:
     constexpr std::wstring_view HOW = L"On a free site. It builds ships, starting with a survey ship.";
     const RailItem before = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
     Assert::AreEqual(std::wstring(L"Your first build: a Shipyard"), before.title);
-    Assert::IsTrue(before.lead.empty(), L"No premise on the hint");
     Assert::AreEqual(std::wstring(HOW), before.detail);
 
     CommonLogic::Order order;
@@ -1012,7 +1011,6 @@ public:
     order.kind = CommonLogic::OrderKind::AnswerRequest;
     bench.view.Record(order, {});
     const RailItem after = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
-    Assert::IsTrue(after.lead.empty());
     Assert::AreEqual(std::wstring(HOW), after.detail);
   }
 

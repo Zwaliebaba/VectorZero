@@ -68,7 +68,6 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 | `MOTION_PULSE_PERIOD_SECONDS` | 2.0 s | LIVE, and the head of the job being built (D201) |
 | `MOTION_NEW_ITEM_SECONDS` | 12 s | how long an operation not seen before stays marked "NEW" |
 | `MOTION_CHANGE_FLASH_SECONDS` | 1.5 s | a figure in the bar that changed is lit, then eases back |
-| `MOTION_ORBIT_PERIOD_SECONDS` | 90 s | a docked ship's turn round the base, on the run's clock |
 
 **Measures are in millimetres** so that they hold at every density (ADR-008). Targets stay 9 mm.
 
