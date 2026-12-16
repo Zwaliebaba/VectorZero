@@ -19,6 +19,7 @@ The pictures are owner-review material, not the game: the game's renderer draws 
 import argparse
 import math
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -592,6 +593,29 @@ def DockCloseUp(_out, _name, _night=False):
   stage.Render(_out, _name)
 
 
+def TexturedPicture(_out, _name):
+  """ADR-079: the textured slab TexturedPart.py makes as README section 8 says, exported and imported again: its panels and
+  seams in the base colour, its lit windows in the emission and its seams' grooves in the normal map, by the star."""
+  sys.path.insert(0, str(Path(__file__).resolve().parent))
+  import TexturedPart
+  with tempfile.TemporaryDirectory() as directory:
+    path = TexturedPart.Build(Path(directory))
+    stage = Stage(1000, 640)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    for thing in [thing for thing in bpy.data.objects if thing not in before]:
+      if thing.type == 'MESH':
+        # In the game's axes, glTF's, as Stage.Imported turns a part; its material is the file's own, as imported.
+        thing.data.transform(Matrix.Rotation(-0.5 * math.pi, 4, 'X') @ thing.matrix_world)
+        thing.matrix_world = Matrix.Identity(4)
+        thing.data.materials[0].cycles.emission_sampling = 'NONE'
+    stage.Camera((0.0, -1.5, 0.0), 32.0, 24.0, 34.0)
+    stage.Sun(70.0, 14.0)
+    stage.Label('a part with its three images: panels and seams, lit windows, the seams\' grooves',
+                stage.ScreenPoint(0.0, -9.6, (0.0, -1.5, 0.0)), 0.9)
+    stage.Render(_out, _name)
+
+
 PICTURES = {
   'StationCommand1Dark': lambda out, name: StationPicture(
     out, name, Assembly.HOME_AT_COMMAND_1, 'dark', 160.0, 12.0,
@@ -610,6 +634,7 @@ PICTURES = {
   'HullsSilhouette': lambda out, name: HullSheet(out, name, True, 'the hulls side on, as silhouettes'),
   'DockWithShips': DockCloseUp,
   'DockAtNight': lambda out, name: DockCloseUp(out, name, True),
+  'Textured': TexturedPicture,
 }
 
 

@@ -141,6 +141,24 @@ constexpr bool STATION_MULTISAMPLE = false;
   return ParseLaunchOptions(arguments, localAppData);
 }
 
+/// Reads the station's parts from _folder into _outTable: the fault, naming the file, or nothing.
+[[nodiscard]] std::optional<std::string> LoadStationParts(const std::filesystem::path& _folder, NeuronClient::ModelTable& _outTable)
+{
+  // Each part with the points the game places ships by, which its file must name.
+  std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
+  for (const NeuronClient::StationNode& node : NeuronClient::STATION_REQUIRED_NODES)
+  {
+    required[static_cast<std::size_t>(node.part)].push_back(node.name);
+  }
+  std::array<NeuronClient::GltfFile, NeuronClient::STATION_PART_COUNT> files = {};
+  for (std::uint32_t part = 0; part < NeuronClient::STATION_PART_COUNT; ++part)
+  {
+    files[part] = {part, NeuronClient::STATION_PART_NAMES[part], required[part]};
+  }
+  std::size_t droppedTriangles = 0;
+  return NeuronClient::LoadGltfFolder(_folder, files, _outTable, droppedTriangles);
+}
+
 } // namespace
 
 Client::Client()
@@ -253,6 +271,10 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   if (m_options.measureLights)
   {
     StartLightBench();
+  }
+  else if (!m_options.measureTextures.empty())
+  {
+    StartTextureBench(m_options.measureTextures);
   }
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
@@ -435,6 +457,10 @@ bool Client::Redraw()
     m_lightBenchReading.shadowFaults = m_renderer.LastShadowFaults();
     m_lightBenchReading.shadowSlices = m_renderer.ShadowSlices();
     m_lightBenchReading.shadowBytes = m_renderer.ShadowBytes();
+    m_lightBenchReading.textures = m_renderer.TextureCount();
+    m_lightBenchReading.textureBytes = m_renderer.TextureBytes();
+    m_lightBenchReading.texturePrepareMilliseconds = m_renderer.TexturePrepareMilliseconds();
+    m_lightBenchReading.uploadMilliseconds = m_renderer.UploadGpuMilliseconds();
   }
   // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it, a device is
   // measured by it (ADR-072), and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time
@@ -505,19 +531,7 @@ std::optional<std::wstring> Client::CreateStation()
   }
   folder /= L"GameData";
   folder /= L"Models";
-  // Each part with the points the game places ships by, which its file must name.
-  std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
-  for (const NeuronClient::StationNode& node : NeuronClient::STATION_REQUIRED_NODES)
-  {
-    required[static_cast<std::size_t>(node.part)].push_back(node.name);
-  }
-  std::array<NeuronClient::GltfFile, NeuronClient::STATION_PART_COUNT> files = {};
-  for (std::uint32_t part = 0; part < NeuronClient::STATION_PART_COUNT; ++part)
-  {
-    files[part] = {part, NeuronClient::STATION_PART_NAMES[part], required[part]};
-  }
-  std::size_t droppedTriangles = 0;
-  if (const std::optional<std::string> fault = NeuronClient::LoadGltfFolder(folder, files, m_stationTable, droppedTriangles))
+  if (const std::optional<std::string> fault = LoadStationParts(folder, m_stationTable))
   {
     return std::format(L"The station's models could not be read: GameData\\Models\\{}", WideFromUtf8(*fault));
   }
@@ -610,6 +624,45 @@ void Client::StartLightBench()
   m_window.RequestRedraw();
 }
 
+void Client::StartTextureBench(const std::filesystem::path& _folder)
+{
+  // The textured parts are read as the station's are, every PNG decoded and every tangent made, and timed; the mesh
+  // pipeline is made again from them for the measure, and from the station's own when it ends.
+  m_lightBenchDone.clear();
+  m_measureTable = {};
+  const auto started = std::chrono::steady_clock::now();
+  if (const std::optional<std::string> fault = LoadStationParts(_folder, m_measureTable))
+  {
+    m_measureTable = {};
+    m_lightBenchDone = std::format(L"The textured parts could not be read: {}\\{}", _folder.wstring(), WideFromUtf8(*fault));
+    m_window.RequestRedraw();
+    return;
+  }
+  LightBenchTextures textures;
+  textures.folder = Utf8FromWide(_folder.wstring());
+  textures.images = m_measureTable.images.size();
+  textures.readMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+  if (!m_renderer.CreateMeshes(m_device, m_measureTable, STATION_MULTISAMPLE))
+  {
+    m_measureTable = {};
+    m_lightBenchDone = L"The textured parts could not be drawn on this machine.";
+    RestoreStationMeshes();
+    m_window.RequestRedraw();
+    return;
+  }
+  m_lightBench.emplace(m_measureTable, std::move(textures));
+  m_lightBenchReading = {};
+  m_window.RequestRedraw();
+}
+
+void Client::RestoreStationMeshes()
+{
+  if (!m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE))
+  {
+    m_lightBenchDone += L" The station's own models could not be drawn again.";
+  }
+}
+
 void Client::ShowLightBench(WorkbenchResult& _result)
 {
   if (!m_lightBench.has_value())
@@ -641,15 +694,23 @@ void Client::FinishLightBench()
   const LightBenchDevice device = {Utf8FromWide(m_device.AdapterName()), m_window.ClientWidthPixels(), m_window.ClientHeightPixels(),
                                    m_renderer.MeshesMultisampled()};
   const std::string json = (*m_lightBench).Json(device);
+  const bool textured = m_lightBench->MeasuresTextures();
   m_lightBench.reset();
   // Beside the run's other files, named by the moment it ended, in UTC.
   const auto ended = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-  const std::filesystem::path path = m_options.runFolder / std::format(L"LightMeasure-{:%Y%m%d-%H%M%S}.json", ended);
+  const std::filesystem::path path =
+    m_options.runFolder / std::format(L"{}-{:%Y%m%d-%H%M%S}.json", textured ? L"TextureMeasure" : L"LightMeasure", ended);
   std::ofstream file(path, std::ios::binary | std::ios::trunc);
   file.write(json.data(), static_cast<std::streamsize>(json.size()));
   file.close();
-  m_lightBenchDone = file.good() ? std::format(L"The measure of the lamps' lights was written to {}.", path.wstring())
-                                 : std::format(L"The measure of the lamps' lights could not be written to {}.", path.wstring());
+  const wchar_t* const measure = textured ? L"the parts' textures" : L"the lamps' lights";
+  m_lightBenchDone = file.good() ? std::format(L"The measure of {} was written to {}.", measure, path.wstring())
+                                 : std::format(L"The measure of {} could not be written to {}.", measure, path.wstring());
+  if (textured)
+  {
+    m_measureTable = {};
+    RestoreStationMeshes();
+  }
 }
 
 void Client::ShowLightBenchDone()

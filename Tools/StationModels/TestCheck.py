@@ -307,6 +307,8 @@ def Main():
   ExpectFault('a moved texture', Textured(Png(5, 3), Set(['materials', 0, 'pbrMetallicRoughness', 'baseColorTexture', 'extensions'],
                                                          {'KHR_texture_transform': {}})), 'materials[0].pbrMetallicRoughness.baseColorTexture.extensions',
               'KHR_texture_transform')
+  ExpectFault('a glowing image', Textured(Png(5, 3), Set(['materials', 0], {'name': 'glow', 'emissiveFactor': [0.2, 0.5, 1],
+                                                                         'emissiveTexture': {'index': 0}})), '', 'a glow part takes no image')
   ExpectFault('a bad CRC', Textured(Png(5, 3)[:-5] + b'\0' + Png(5, 3)[-4:]), 'images[0]', 'CRC')
 
   wrong, parts = CheckAll(MODELS)

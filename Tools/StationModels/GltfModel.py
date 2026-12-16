@@ -572,6 +572,8 @@ def ReadGltf(_bytes):
   if not part.indices:
     raise GltfFault('', 'the part has no faces')
   part.glow = firstGlow
+  if part.glow and part.slots:
+    raise GltfFault('', 'a glow part takes no image: the glow is drawn as light added and reads none (ADR-079)')
   ReadTextures(document, part, part.slots, part.slotMaterials)
   part.emission = part.slotFactors.get('emission', (1.0, 1.0, 1.0))
   part.normalScale = part.slotFactors.get('scale', 1.0)

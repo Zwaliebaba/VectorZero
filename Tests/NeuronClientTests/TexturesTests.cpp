@@ -101,7 +101,7 @@ public:
     NeuronClient::PngImage odd;
     odd.width = 5;
     odd.height = 3;
-    odd.rgba.assign(5 * 3 * 4, 200);
+    odd.rgba.assign(std::size_t{5} * 3 * 4, 200);
     const std::vector<NeuronClient::PngImage> levels = NeuronClient::MakeMips(odd, NeuronClient::MipKind::Color);
     Assert::AreEqual(std::size_t{2}, levels.size());
     Assert::IsTrue(levels[0].width == 2 && levels[0].height == 1 && levels[1].width == 1 && levels[1].height == 1);

@@ -721,6 +721,9 @@ public:
     Textured only;
     only.material = R"({"name":"hull","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}})";
     ExpectFault(Make(only), "materials[0].pbrMetallicRoughness", "Mix node");
+    Textured glow;
+    glow.material = R"({"name":"glow","emissiveFactor":[0.2,0.5,1],"emissiveTexture":{"index":0}})";
+    ExpectFault(Make(glow), "", "a glow part takes no image");
   }
 
   TEST_METHOD(APaletteMismatchNamesBothFiles)

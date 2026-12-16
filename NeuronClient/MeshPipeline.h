@@ -41,6 +41,11 @@ class GraphicsDevice;
 ///
 /// The GPU's time for a frame's first pass is measured with timestamps of its own, its shadow maps and its lit pass apart,
 /// and read back when the same frame in flight comes round again, as the swap chain reads the frame's.
+///
+/// A part's images (ADR-079) are made into textures once, with their mipmaps, at Create, and copied to the GPU with the
+/// vertices at the first pass. Each part has a table of three views, base colour, emission and normal map, and a table
+/// of three samplers with its images' wraps; a part with no image has the neutral ones, white, black and flat, and its
+/// root constants say no material takes them, so that it draws exactly as it did before images.
 class MeshPipeline
 {
 public:
@@ -131,17 +136,40 @@ public:
     return m_shadowBytes;
   }
 
+  /// The parts' textures (ADR-079): how many, the GPU memory they take with their mipmaps, in bytes, the neutral ones among
+  /// them; the CPU's time at Create to make their mipmaps and lay them in upload memory; and the GPU's time to copy them and
+  /// the vertices, once read back from the first pass.
+  [[nodiscard]] std::size_t TextureCount() const noexcept
+  {
+    return m_textures.size();
+  }
+  [[nodiscard]] std::uint64_t TextureBytes() const noexcept
+  {
+    return m_textureBytes;
+  }
+  [[nodiscard]] double TexturePrepareMilliseconds() const noexcept
+  {
+    return m_texturePrepareMilliseconds;
+  }
+  [[nodiscard]] std::optional<double> UploadGpuMilliseconds() const noexcept
+  {
+    return m_uploadGpuMilliseconds;
+  }
+
 private:
   [[nodiscard]] bool CreateRootSignatures() noexcept;
   [[nodiscard]] bool CreatePipelines() noexcept;
   [[nodiscard]] bool CreateGeometry(const ModelTable& _table) noexcept;
   [[nodiscard]] bool CreateHeaps() noexcept;
+  /// The textures of _table's images with their mipmaps, the neutral three, and every part's views and samplers.
+  [[nodiscard]] bool CreateTextures(const ModelTable& _table);
   void CreateTimestamps(GraphicsDevice& _device) noexcept;
   /// The depth target, and with multisampling the colour target, at the frame's size.
   [[nodiscard]] bool EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept;
   /// The shadow array, with _slices slices: made again, empty, when it has another number. Waits for the GPU first.
   [[nodiscard]] bool EnsureShadowArray(std::uint32_t _slices);
-  void UploadGeometry(ID3D12GraphicsCommandList* _commandList) noexcept;
+  /// Copies the vertices, the indices and the textures to the GPU's own memory, once. True when it did, this frame.
+  bool UploadGeometry(ID3D12GraphicsCommandList* _commandList) noexcept;
   /// Places every light's map, making those whose key is new, and fills m_lights' slices and m_views.
   void RecordShadows(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances);
   void TransitionShadows(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept;
@@ -166,6 +194,42 @@ private:
   D3D12_INDEX_BUFFER_VIEW m_indexView = {};
   bool m_geometryUploaded = false;
   std::uint32_t m_framesSinceUpload = 0;
+
+  /// A part's images as the pixel shader reads them (Shader/MeshPS.hlsl, b2): the emission's factor, the normal map's scale,
+  /// and which materials each slot serves.
+  struct PartConstants
+  {
+    std::array<float, 4> emission = {1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<std::uint32_t, 4> materials = {};
+  };
+  /// Where a part's three views and three samplers start in their heaps, its constants, and by slot which of m_textures
+  /// each view names and how it wraps: the neutral three until a slot has an image.
+  struct PartTextures
+  {
+    UINT views = 0;
+    UINT samplers = 0;
+    PartConstants constants;
+    std::array<UINT, MODEL_SLOT_COUNT> texture = {0, 1, 2};
+    std::array<std::array<ModelWrap, 2>, MODEL_SLOT_COUNT> wrap = {};
+  };
+  /// One copy of a texture's mipmap from upload memory.
+  struct TextureCopy
+  {
+    ID3D12Resource* texture = nullptr;
+    UINT subresource = 0;
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
+  };
+  std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> m_textures; // the neutral three first
+  std::vector<PartTextures> m_partTextures;                       // by part
+  std::vector<TextureCopy> m_textureCopies;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_textureStaging;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_samplerHeap;
+  UINT m_samplerDescriptorBytes = 0;
+  UINT m_shaderHeapSize = 0;
+  UINT m_samplerHeapSize = 0;
+  std::uint64_t m_textureBytes = 0;
+  double m_texturePrepareMilliseconds = 0.0;
+  std::optional<double> m_uploadGpuMilliseconds;
 
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_depthHeap;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_colorTargetHeap; // only with multisampling
@@ -198,6 +262,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D12Resource> m_timestampReadback;
   std::uint64_t m_timestampFrequency = 0;
   std::array<bool, SwapChain::FRAME_COUNT> m_timestampsWritten = {};
+  std::array<bool, SwapChain::FRAME_COUNT> m_uploadTimed = {}; // that frame's pass copied the geometry and textures
   bool m_timedThisFrame = false;
   std::optional<double> m_lastGpuMilliseconds;
   std::optional<double> m_lastShadowGpuMilliseconds;

@@ -98,6 +98,23 @@ public:
     Assert::IsTrue(Held(ParseLaunchOptions(developer, LOCAL_APP_DATA).options).measureLights);
   }
 
+  TEST_METHOD(TheTexturesAreMeasuredFromTheFolderNamed)
+  {
+    // ADR-079: --measure-textures <folder> runs the measure on the textured parts in the folder, with --dev or without,
+    // and never with --measure-lights.
+    Assert::IsTrue(Held(ParseLaunchOptions({}, LOCAL_APP_DATA).options).measureTextures.empty());
+    const std::vector<std::wstring> asked = {L"--measure-textures", L"textured", L"--run", L"review"};
+    Assert::IsTrue(Held(ParseLaunchOptions(asked, {}).options).measureTextures == std::filesystem::path(L"textured"));
+    for (const std::vector<std::wstring>& wrong : {std::vector<std::wstring>{L"--measure-textures"},
+                                                   std::vector<std::wstring>{L"--measure-textures", L"a", L"--measure-textures", L"b"},
+                                                   std::vector<std::wstring>{L"--measure-lights", L"--measure-textures", L"a"}})
+    {
+      const GameApp::LaunchParse parse = ParseLaunchOptions(wrong, LOCAL_APP_DATA);
+      Assert::IsFalse(parse.options.has_value());
+      Assert::IsTrue(parse.error.find(L"--measure-textures") != std::wstring::npos);
+    }
+  }
+
   TEST_METHOD(TheStationsBenchIsRetired)
   {
     // D308: --station opened the station's bench and --station-msaa drew it at four samples a pixel. The bench is gone,

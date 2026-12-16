@@ -21,6 +21,10 @@ namespace GameApp
 // maps and the lit pass, the frame's time and the shadow maps' memory are taken, and then with every map made again, as a
 // change of station makes them. It is started from the developer page or by --measure-lights, and writes what it found
 // as JSON into the run folder. This half has no Windows in it: Client.cpp feeds it the renderer's readings.
+//
+// The measure of the parts' textures (ADR-079, D320) is the same measure of parts that each carry three images, read from
+// a folder that Tools/StationModels/MakeTextureMeasure.py writes, never GameData; started by --measure-textures <folder>.
+// It adds the textures' GPU memory, the time to read the folder, the mipmaps' time and the copy to the GPU.
 
 /// The frames the measure takes: to settle, then measured at rest, and then the changes of station, each watched long
 /// enough for its timestamps to come back.
@@ -47,6 +51,21 @@ struct LightBenchReading
   std::size_t shadowFaults = 0;
   std::uint32_t shadowSlices = 0;
   std::uint64_t shadowBytes = 0;
+  // The parts' textures (MeshPipeline.h): how many, their GPU memory, the CPU's time to make their mipmaps, and the GPU's
+  // to copy them with the vertices at the first pass.
+  std::size_t textures = 0;
+  std::uint64_t textureBytes = 0;
+  double texturePrepareMilliseconds = 0.0;
+  std::optional<double> uploadMilliseconds;
+};
+
+/// The textured parts the measure of textures draws: the folder they were read from, its images, and the CPU's time to read
+/// it, every PNG decoded and every tangent made.
+struct LightBenchTextures
+{
+  std::string folder;
+  std::size_t images = 0;
+  double readMilliseconds = 0.0;
 };
 
 /// What the device is, for the record.
@@ -82,7 +101,13 @@ struct LightBenchSpread
 class LightBench
 {
 public:
-  explicit LightBench(const NeuronClient::ModelTable& _table);
+  /// The measure of _table's lights, or with _textures the measure of its textures.
+  explicit LightBench(const NeuronClient::ModelTable& _table, std::optional<LightBenchTextures> _textures = std::nullopt);
+
+  [[nodiscard]] bool MeasuresTextures() const noexcept
+  {
+    return m_textures.has_value();
+  }
 
   /// The next frame of the measure, given what the renderer read for the frame before: what the frame needs.
   [[nodiscard]] LightBenchStep Advance(const LightBenchReading& _last);
@@ -118,6 +143,7 @@ private:
   void Take(const LightBenchReading& _last);
 
   const NeuronClient::ModelTable* m_table = nullptr;
+  std::optional<LightBenchTextures> m_textures;
   std::vector<NeuronClient::MeshInstance> m_instances;
   StationLights m_lit;
   std::size_t m_frame = 0;

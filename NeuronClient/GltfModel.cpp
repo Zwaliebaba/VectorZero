@@ -1250,14 +1250,19 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
 /// The part's textures: each slot's image read once, and its sampler's wraps. A texture of KTX2 or WebP is refused.
 [[nodiscard]] std::optional<GltfFault> ReadTextures(const Document& _document, ReadPart& _part)
 {
+  if (_part.glow.value_or(false) && std::ranges::any_of(_part.slotTextures, [](const auto& _texture) { return _texture.has_value(); }))
+  {
+    return Fault("", "a glow part takes no image: the glow is drawn as light added and reads none (ADR-079)");
+  }
   std::map<std::size_t, std::uint32_t> read; // a glTF image's index: where it is in _part.images
   for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
   {
-    if (!_part.slotTextures[slot].has_value())
+    const std::optional<std::size_t>& slotTexture = _part.slotTextures[slot];
+    if (!slotTexture.has_value())
     {
       continue;
     }
-    const std::size_t textureAt = *_part.slotTextures[slot];
+    const std::size_t textureAt = *slotTexture;
     const std::string where = Path("textures", textureAt);
     const JsonValue& texture = _document.textures->items[textureAt];
     if (const JsonValue* extensions = texture.Find("extensions"); extensions != nullptr && extensions->kind == JsonKind::Object)
@@ -1611,9 +1616,9 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
   // The part's images, after every image before them; its slots name them there.
   for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
   {
-    if (part.textures[slot].has_value())
+    if (const std::optional<ModelTexture>& partTexture = part.textures[slot]; partTexture.has_value())
     {
-      ModelTexture texture = *part.textures[slot];
+      ModelTexture texture = *partTexture;
       texture.image += static_cast<std::uint32_t>(_table.images.size());
       record.textures[slot] = texture;
     }

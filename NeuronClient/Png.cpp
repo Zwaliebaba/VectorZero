@@ -227,7 +227,7 @@ struct Huffman
     const int count = _code.counts[static_cast<std::size_t>(length)];
     if (code - count < first)
     {
-      const std::size_t at = static_cast<std::size_t>(index + (code - first));
+      const std::size_t at = static_cast<std::size_t>(index) + static_cast<std::size_t>(code - first);
       if (at >= _code.symbols.size())
       {
         return false;
