@@ -27,7 +27,7 @@ This document does not repeat them; it points. `GameDesign.md` says what the gam
 
 ## 2. Colour
 
-The `Theme` in `NeuronClient/Ui.h` holds every colour. A screen never writes a literal colour where a theme member says the same thing. The exceptions are the world's own light, such as the warm lamps of a site at night, and shader palettes.
+The `Theme` in `NeuronClient/Ui.h` holds every colour. A screen never writes a literal colour where a theme member says the same thing. The exceptions are the world's own light, such as the warm lamps of a site at night, shader palettes, and the station's and the ships' six materials, whose colours their model files give and not the theme (ADR-077).
 
 | Token | Value | Role | Paired with | On `background` | On `panel` |
 |---|---|---|---|---|---|

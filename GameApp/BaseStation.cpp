@@ -321,15 +321,6 @@ std::array<float, 4> LinearFromDisplay(const std::array<float, 4>& _display) noe
           NeuronClient::LinearFromDisplay(_display[2]), _display[3]};
 }
 
-std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept
-{
-  // The theme's colour shaded as the bench had it, as the screen shows it, then decoded to light.
-  const auto shade = [](const NeuronClient::Color& _color, float _share)
-  { return LinearFromDisplay(std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}); };
-  return {shade(_theme.standing, 0.62f), shade(_theme.mutedText, 0.42f), shade(_theme.background, 1.0f),
-          shade(_theme.needs, 1.0f),     shade(_theme.standing, 0.80f),  shade(_theme.accent, 0.85f)};
-}
-
 StationFill StationIceFill(const std::array<float, 4>& _starToward) noexcept
 {
   // The ice is a Lambertian ground of the colour it is drawn in, lit at the star's elevation over it: a face looking down

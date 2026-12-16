@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -562,21 +561,6 @@ public:
     Assert::AreEqual(40.0f + GameApp::SEAT_SHIP_OUT_METERS, seat[11], 1e-3f);
     // Without a table, or with one that names none, the seed's points stand.
     Assert::IsTrue(GameApp::StationPointsOf(nullptr).berth == GameApp::StationPoints{}.berth);
-  }
-
-  // Proves the seed palette, which the parts' files and the boxed table carry, is the colours the game drew the station in
-  // before the files gave them, to the bit (ADR-077). Removed with StationMaterials once it has passed on CI.
-  TEST_METHOD(TheSeedPaletteIsTheOldThemeColorsToTheBit)
-  {
-    const std::array<std::array<float, 4>, 6> old = GameApp::StationMaterials(NeuronClient::DEFAULT_THEME);
-    for (std::size_t material = 0; material < 6; ++material)
-    {
-      for (std::size_t channel = 0; channel < 4; ++channel)
-      {
-        Assert::AreEqual(std::bit_cast<std::uint32_t>(old[material][channel]),
-                         std::bit_cast<std::uint32_t>(StationTable().palette[material][channel]));
-      }
-    }
   }
 
   TEST_METHOD(ALeavingShipBacksOffThenItsDriveTakesItOutAtItsThrust)

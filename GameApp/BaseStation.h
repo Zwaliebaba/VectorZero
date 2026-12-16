@@ -276,9 +276,6 @@ struct StationFill
 /// how a colour authored as the screen shows it enters the mesh pass, which lights in light (C-25, ADR-072).
 [[nodiscard]] std::array<float, 4> LinearFromDisplay(const std::array<float, 4>& _display) noexcept;
 
-/// The colours the station's parts were drawn in before the parts' files gave them (ADR-077): the theme's, shaded as the
-/// bench had them and decoded to light. Kept only until the seed palette is proved equal to it, then deleted.
-[[nodiscard]] std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept;
 
 /// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle, and
 /// for _plan's body and orbit (C-20): 22.2 degrees for Veil and 31.0 for Marrow at 200 km.

@@ -8,7 +8,7 @@ Running it again overwrites every hand edit in GameData/Models/. Bake.py calls W
 Each file is written so that the game's loader, and GltfModel.py, read back exactly the table it came from: every
 number is a single as it is, the triangles are the table's in the table's order, one primitive a run of one material,
 each primitive's vertices the corners it uses in the order it first uses them. The colours are the ones the game drew
-the station in before the files gave them (GameApp/BaseStation.cpp's StationMaterials of the default theme, to the
+the station in before the files gave them (GameApp/BaseStation.cpp's StationMaterials, since removed, of the default theme, to the
 bit), and the attach points the ones GameApp's code held (BaseStation.cpp).
 """
 
