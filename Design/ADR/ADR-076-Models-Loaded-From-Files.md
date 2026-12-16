@@ -45,7 +45,8 @@ Measured, on the committed files:
 - **Files:** 26 OBJ files of 1,061,000 bytes, from 5,454 (`DockArm`) to 186,123 (`ShieldField`), and `Materials.mtl` of 1,015 bytes. The table they read into is 915,836 bytes in the old layout, as before.
 - **Counts:** 26 parts, 23,089 vertices and 22,340 triangles, a quarter of the vertex budget and a third of the byte budget; no triangle dropped.
 - **Load time on Linux:** `LoadObjFolder` over the 26 files, best of 20 runs on a four-core container, 12.6 ms compiled with g++ -O2 and 127 ms at -O0. `Check.py` takes 0.16 s.
-- **Load time on Windows:** measured by the timed test `ObjModelTests.TheCommittedFilesReadCleanAndAreTheSeedTable` on CI's Windows runner, in Debug, which is all CI builds: see "Done".
+- **Load time on Windows, the figure that matters:** **43.3 ms and 34.8 ms in Release**, on two runners, measured by the timed test `ObjModelTests.TheCommittedFilesReadCleanAndAreTheSeedTable`, which times one call of `LoadObjFolder` over the 26 files copied beside the test DLL, reading and parsing included, on CI's `windows-latest` x64 runner, in a manual Release run on the branch (run 49714513860, its first attempt and the re-run of its x64 leg). The same test in Debug, as every push and pull request builds it, took 587.5 ms (run 49713132780): the debug standard library's checked iterators and `std::map` dominate. Each is one cold call, not a best of several. The first attempt's leg failed afterwards in the application smoke test, inside the harness's `ReadProcessMemory` of a debug string (Windows error 299, after the game had drawn its frames and its station pass); the re-run passed, and main's last Release run passed the same step. It is paid once, at launch, before the first frame.
+- **Not measured:** the load on the ARM64 tablet, which is the owner's device run (AGENTS.md section 3).
 
 ## What it forecloses
 
