@@ -7,7 +7,7 @@ The station and the ships are models the owner edits by hand in Blender: one glT
 - **`Check.py`**, which reads every file as the game will, and **`TestCheck.py`**, which tests it; neither needs Blender;
 - **`Render.py`**, which draws the pictures in `Design/Mockups/Station/` for the owner's approval from the files, with Blender;
 - **`TexturedPart.py`**, which makes a textured part in Blender as section 8 says, exports it, and checks what comes through, with Blender;
-- **`MakeTextureMeasure.py`**, which writes the textured parts the measure of textures draws (section 8), and **`MakePngCorpus.py`**, which writes the PNG decoder's test corpus (`Tests/NeuronClientTests/PngCorpus.h`); neither needs Blender;
+- **`MakeTextureMeasure.py`**, which writes the textured parts the measure of textures draws (section 8); **`MakeTexturedSlab.py`**, which writes the slab `MeshParityTests` draws on WARP against the preview (`Tests/NeuronClientTests/Fixtures/TexturedSlab.glb`); and **`MakePngCorpus.py`**, which writes the PNG decoder's test corpus (`Tests/NeuronClientTests/PngCorpus.h`); neither needs Blender;
 - **`Seed/`**, the scripts that built the parts in code and wrote the first files. They are retired: `Seed/README.md` says what running them again would do.
 
 It is a development tool under `Tools/`: it never ships and never links, so R14 does not bind it. The game's loader and its JSON reader are our own code (R14).

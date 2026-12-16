@@ -205,6 +205,7 @@
   <ItemGroup>
     <ClInclude Include="pch.h" />
     <ClInclude Include="PngCorpus.h" />
+    <ClInclude Include="TexturedSlabScene.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CameraTests.cpp" />
@@ -218,6 +219,7 @@
     <ClCompile Include="GltfModelTests.cpp" />
     <ClCompile Include="MeshLightsTests.cpp" />
     <ClCompile Include="PngTests.cpp" />
+    <ClCompile Include="MeshParityTests.cpp" />
     <ClCompile Include="TexturesTests.cpp" />
     <ClCompile Include="PixMarkersTests.cpp" />
     <ClCompile Include="ScreenMetricsTests.cpp" />
@@ -244,6 +246,10 @@
          copied on F5 with no code changed. -->
     <CopyFileToFolders Include="..\..\GameData\Models\*.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <!-- The textured slab and the preview's pictures of it, for MeshParityTests (ADR-079). -->
+    <CopyFileToFolders Include="Fixtures\*.glb;Fixtures\*.png">
+      <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
     </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

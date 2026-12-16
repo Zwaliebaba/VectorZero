@@ -311,6 +311,10 @@ def Main():
                                                                          'emissiveTexture': {'index': 0}})), '', 'a glow part takes no image')
   ExpectFault('a bad CRC', Textured(Png(5, 3)[:-5] + b'\0' + Png(5, 3)[-4:]), 'images[0]', 'CRC')
 
+  slab = ReadGltf((Path(__file__).resolve().parents[2] / 'Tests' / 'NeuronClientTests' / 'Fixtures' / 'TexturedSlab.glb').read_bytes())
+  Expect('the textured slab fixture', slab.images == [(128, 128)] * 3 and set(slab.textures) == {0, 1, 2} and len(slab.uvs) == 24,
+         f'{slab.images} {slab.textures}')
+
   wrong, parts = CheckAll(MODELS)
   Expect('the committed files', not wrong and len(parts) == len(names), f'{wrong}')
 
