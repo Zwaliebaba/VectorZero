@@ -637,8 +637,8 @@ public:
       R"("emissiveTexture":{"index":0},"emissiveFactor":[1,0.5,0.25],)"
       R"("extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":2}},"normalTexture":{"index":0,"scale":0.5}})";
     const Read read = ReadOne(Make(textured));
-    Assert::IsFalse(read.fault.has_value(),
-                    std::wstring(read.fault.value_or(GltfFault{}).message.begin(), read.fault.value_or(GltfFault{}).message.end()).c_str());
+    const std::string why = read.fault.has_value() ? read.fault->message : std::string();
+    Assert::IsFalse(read.fault.has_value(), std::wstring(why.begin(), why.end()).c_str());
     Assert::AreEqual(std::size_t{1}, read.table.images.size(), L"one image, read once for its three slots");
     Assert::AreEqual(2u, read.table.images[0].width);
     Assert::AreEqual(std::uint8_t{200}, read.table.images[0].rgba[5]);
