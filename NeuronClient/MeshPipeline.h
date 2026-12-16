@@ -84,7 +84,7 @@ public:
   /// whoever draws next sets what it needs again.
   void Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants, std::span<const MeshInstance> _instances,
               std::span<const MeshLight> _lights, std::span<const std::uint32_t> _lightIndices, const MeshTransform& _stationFrame,
-              UploadRing& _ring) noexcept;
+              UploadRing& _ring);
 
   /// Every shadow map is made again at the next pass, as a change of station would: the measure of that cost (ADR-078).
   void InvalidateShadows() noexcept
@@ -140,10 +140,10 @@ private:
   /// The depth target, and with multisampling the colour target, at the frame's size.
   [[nodiscard]] bool EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept;
   /// The shadow array, with _slices slices: made again, empty, when it has another number. Waits for the GPU first.
-  [[nodiscard]] bool EnsureShadowArray(std::uint32_t _slices) noexcept;
+  [[nodiscard]] bool EnsureShadowArray(std::uint32_t _slices);
   void UploadGeometry(ID3D12GraphicsCommandList* _commandList) noexcept;
   /// Places every light's map, making those whose key is new, and fills m_lights' slices and m_views.
-  void RecordShadows(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances) noexcept;
+  void RecordShadows(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances);
   void TransitionShadows(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept;
 
   GraphicsDevice* m_graphics = nullptr;

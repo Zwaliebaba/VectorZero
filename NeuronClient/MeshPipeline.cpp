@@ -216,7 +216,7 @@ void MeshPipeline::BeginFrame(std::uint32_t _frameIndex) noexcept
 
 void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants, std::span<const MeshInstance> _instances,
                           std::span<const MeshLight> _lights, std::span<const std::uint32_t> _lightIndices,
-                          const MeshTransform& _stationFrame, UploadRing& _ring) noexcept
+                          const MeshTransform& _stationFrame, UploadRing& _ring)
 {
   if (!Ready() || _frame.frameIndex >= SwapChain::FRAME_COUNT || !EnsureTargets(_frame.widthPixels, _frame.heightPixels))
   {
@@ -792,7 +792,7 @@ void MeshPipeline::UploadGeometry(ID3D12GraphicsCommandList* _commandList) noexc
   m_framesSinceUpload = 0;
 }
 
-bool MeshPipeline::EnsureShadowArray(std::uint32_t _slices) noexcept
+bool MeshPipeline::EnsureShadowArray(std::uint32_t _slices)
 {
   if (m_shadows != nullptr && m_shadowCache.Slices() == _slices)
   {
@@ -866,7 +866,7 @@ void MeshPipeline::TransitionShadows(ID3D12GraphicsCommandList* _commandList, D3
   m_shadowState = _state;
 }
 
-void MeshPipeline::RecordShadows(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances) noexcept
+void MeshPipeline::RecordShadows(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances)
 {
   m_views.clear();
   m_lastLightCount = m_lights.size();
