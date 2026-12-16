@@ -58,11 +58,36 @@ inline constexpr std::array<Box, 26> PART_BOXES = {{
   table.palette = {color(0x3e1ecf2d, 0x3e3d120b, 0x3e551625), color(0x3d6fcf1e, 0x3d927d1b, 0x3dac81ba),
                    color(0x3b709c42, 0x3be37378, 0x3c55c259), color(0x3f2a3443, 0x3ee3ea1f, 0x3e2f9270),
                    color(0x3e8997e6, 0x3ea488ad, 0x3eb9f586), color(0x3e42d9f3, 0x3ea327de, 0x3ed70e9c)};
-  // The seed's points: Command's lock, a Dock arm's berth and the Shipyard's frame.
-  const auto part = [](NeuronClient::StationPart _part) { return static_cast<std::uint32_t>(_part); };
-  table.attaches = {{part(NeuronClient::StationPart::CommandCore), "Lock", {0.0f, 15.0f, 36.0f}, {0.0f, 0.0f, 1.0f}},
-                    {part(NeuronClient::StationPart::DockArm), "Berth", {55.0f, 6.0f, 0.0f}, {1.0f, 0.0f, 0.0f}},
-                    {part(NeuronClient::StationPart::ShipyardBay), "Frame", {0.0f, 21.0f, 0.0f}, {0.0f, 1.0f, 0.0f}}};
+  // The seed's points (ADR-077, D318): each stacking part's Top, the sockets, Command's lock, a Dock arm's berth and the
+  // Shipyard's frame, each with its -Z, the way it faces: (0, 0, -1) for no turn, (0, 0, 1) for half a turn.
+  using NeuronClient::StationPart;
+  const auto at = [](StationPart _part, const char* _name, float _height, std::array<float, 3> _forward)
+  { return NeuronClient::ModelAttach{static_cast<std::uint32_t>(_part), _name, {0.0f, _height, 0.0f}, _forward}; };
+  constexpr std::array<float, 3> NONE = {0.0f, 0.0f, -1.0f};
+  constexpr std::array<float, 3> HALF = {0.0f, 0.0f, 1.0f};
+  table.attaches = {at(StationPart::Keel, "Top", 44.0f, NONE),
+                    at(StationPart::Collar, "Top", 14.0f, NONE),
+                    at(StationPart::BuildFrame, "Top", 20.0f, NONE),
+                    at(StationPart::DepotTier, "Top", 20.0f, {-0.8660254f, 0.0f, -0.5f}), // 60 degrees on
+                    at(StationPart::DepotTier, "Tank1", 0.0f, NONE),
+                    at(StationPart::DepotTier, "Tank2", 0.0f, HALF),
+                    at(StationPart::ShipyardEnd, "Top", 3.0f, NONE),
+                    at(StationPart::ShipyardBay, "Top", 42.0f, NONE),
+                    at(StationPart::ShipyardBay, "Frame", 21.0f, {0.0f, 1.0f, 0.0f}),
+                    at(StationPart::HabitatRing, "Top", 13.0f, NONE),
+                    at(StationPart::DockHub, "Top", 12.0f, NONE),
+                    at(StationPart::DockHub, "Arm", 0.0f, NONE),
+                    at(StationPart::CommandCore, "Top", 36.0f, NONE),
+                    at(StationPart::CommandDeck, "Top", 12.0f, NONE),
+                    at(StationPart::CommandCap, "Top", 8.0f, NONE),
+                    at(StationPart::LabCore, "Top", 24.0f, NONE),
+                    at(StationPart::LabCore, "Boom1", 6.5f, NONE),
+                    at(StationPart::LabCore, "Boom2", 12.0f, HALF),
+                    at(StationPart::LabCore, "Boom3", 17.5f, NONE),
+                    at(StationPart::ArrayMast, "Top", 24.0f, {-1.0f, 0.0f, 0.0f}), // a quarter turn on
+                    at(StationPart::ArrayTip, "Top", 40.0f, NONE),
+                    {static_cast<std::uint32_t>(StationPart::CommandCore), "Lock", {0.0f, 15.0f, 36.0f}, {0.0f, 0.0f, 1.0f}},
+                    {static_cast<std::uint32_t>(StationPart::DockArm), "Berth", {55.0f, 6.0f, 0.0f}, {1.0f, 0.0f, 0.0f}}};
   return table;
 }
 

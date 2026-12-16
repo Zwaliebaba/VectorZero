@@ -5,7 +5,8 @@ usage: python3 Tools/StationModels/Check.py
 It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
   - every part of PartNames.py has its file, <Part>.glb, and the folder holds nothing else;
   - each file reads clean under the loader's rules (GltfModel.py, the mirror of NeuronClient/GltfModel.cpp);
-  - every part gives a material the same colour, and each part names the points the game needs (REQUIRED_NODES);
+  - every part gives a material the same colour, and each part names the points the game needs (REQUIRED_NODES), every
+    Top and socket on the spire's axis;
   - the parts together are within the budget, 100,000 vertices and 3 MB;
   - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's.
 It needs no Blender and no package: Python 3.11 or later.
@@ -19,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from GltfModel import BUDGET_BYTES, BUDGET_VERTICES, MATERIAL_NAMES, CheckAttaches, CheckBudget, GltfFault, Palette, ReadGltf, TableSize  # noqa: E402
-from PartNames import PART_IDS, REQUIRED_NODES  # noqa: E402
+from PartNames import ON_AXIS_NODES, PART_IDS, REQUIRED_NODES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / 'GameData' / 'Models'
@@ -75,6 +76,20 @@ def ReadParts(_folder):
   return parts, wrong
 
 
+# A point the game reads only the height and the turn of stands on the spire's axis, within this, in metres.
+AXIS_TOLERANCE = 1.0e-3
+
+
+def CheckOnAxis(_parts):
+  """What is wrong with the parts, (name, GltfPart): a Top or a socket off the spire's axis."""
+  wrong = []
+  for name, part in _parts:
+    for node, (position, _) in part.attaches.items():
+      if node in ON_AXIS_NODES and (abs(position[0]) > AXIS_TOLERANCE or abs(position[2]) > AXIS_TOLERANCE):
+        wrong.append(f'{name}.glb: {node} stands off the spire\'s axis at {position}; the game reads only its height and turn')
+  return wrong
+
+
 def CheckAll(_folder):
   """What is wrong with the parts in _folder, and the parts read."""
   parts, wrong = ReadParts(_folder)
@@ -82,6 +97,7 @@ def CheckAll(_folder):
     return wrong, parts
   wrong += CheckBudget(parts)
   wrong += CheckAttaches(parts, REQUIRED_NODES)
+  wrong += CheckOnAxis(parts)
   try:
     Palette(parts)
   except GltfFault as fault:

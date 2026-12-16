@@ -34,12 +34,6 @@ namespace GameAppTests
 namespace
 {
 
-/// The points ships stand by, as the screens read them from the table (ADR-077).
-[[nodiscard]] GameApp::StationPoints Points()
-{
-  return GameApp::StationPointsOf(&StationTable());
-}
-
 /// A base of _sites, each a module of its kind and level or free.
 [[nodiscard]] BaseSnapshot BaseOf(std::vector<GameApp::BaseSite> _sites)
 {
@@ -71,7 +65,8 @@ public:
                                                           {ModuleKind::Lab, 1},
                                                           {ModuleKind::Depot, 2},
                                                           {std::nullopt, 0},
-                                                          {std::nullopt, 0}}));
+                                                          {std::nullopt, 0}}),
+                                                  GameApp::StationGeometryOf(&StationTable()));
     Assert::AreEqual(std::size_t{6}, plan.sections.size());
     Assert::IsTrue(plan.sections[0].kind == StationSectionKind::Keel && !plan.sections[0].site.has_value());
     Assert::IsTrue(plan.sections[1].kind == StationSectionKind::Collar && plan.sections[1].site == 4u);
@@ -97,7 +92,8 @@ public:
                                                           {ModuleKind::IceWorks, 1},
                                                           {std::nullopt, 0},
                                                           {std::nullopt, 0},
-                                                          {std::nullopt, 0}}));
+                                                          {std::nullopt, 0}}),
+                                                  GameApp::StationGeometryOf(&StationTable()));
     Assert::AreEqual(130.0f, plan.heightMeters);
     Assert::AreEqual(std::size_t{2}, plan.works.size());
   }
@@ -108,9 +104,9 @@ public:
     // and every site the snapshot holds is drawn, so the spire has fewer collars.
     std::vector<GameApp::BaseSite> sites = {{ModuleKind::Command, 4}, {ModuleKind::Mine, 1}};
     sites.resize(5);
-    const StationPlan small = GameApp::PlanStation(BaseOf(sites));
+    const StationPlan small = GameApp::PlanStation(BaseOf(sites), GameApp::StationGeometryOf(&StationTable()));
     sites.resize(10);
-    const StationPlan large = GameApp::PlanStation(BaseOf(sites));
+    const StationPlan large = GameApp::PlanStation(BaseOf(sites), GameApp::StationGeometryOf(&StationTable()));
     const auto collars = [](const StationPlan& _plan)
     {
       return static_cast<std::size_t>(std::ranges::count_if(_plan.sections, [](const GameApp::StationSection& _section)
@@ -135,7 +131,7 @@ public:
     {
       BaseSnapshot base = BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}});
       base.bodyRadiusMeters = body.radiusKilometers * 1'000.0;
-      const StationPlan plan = GameApp::PlanStation(base);
+      const StationPlan plan = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
       Assert::AreEqual(body.radiusKilometers * 1'000.0, plan.bodyRadiusMeters);
       Assert::AreEqual(body.depressionDegrees, GameApp::HorizonDepressionRadians(plan) * 180.0 / std::numbers::pi, 0.05);
     }
@@ -148,7 +144,8 @@ public:
                                                            {ModuleKind::IceWorks, 1},
                                                            {std::nullopt, 0},
                                                            {std::nullopt, 0},
-                                                           {std::nullopt, 0}}));
+                                                           {std::nullopt, 0}}),
+                                                   GameApp::StationGeometryOf(&StationTable()));
     const float line = GameApp::StationCamera(start, box, frame).HorizonAt(axis);
     Assert::AreEqual(GameApp::StationPitchRadians(), GameApp::StationPitchOnLine(start, box, frame), L"Cradle's start is as it was");
 
@@ -165,7 +162,7 @@ public:
     {
       BaseSnapshot base = BaseOf(example.sites);
       base.bodyRadiusMeters = example.radiusKilometers * 1'000.0;
-      StationPlan plan = GameApp::PlanStation(base);
+      StationPlan plan = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
       Assert::IsTrue(std::abs(GameApp::StationCamera(plan, box, frame).HorizonAt(axis) - line) > 1.0f, L"Off the line at the plain pitch");
       plan.pitchRadians = GameApp::StationPitchOnLine(plan, box, frame);
       Assert::AreEqual(line, GameApp::StationCamera(plan, box, frame).HorizonAt(axis), 0.5f, L"On the line at its own pitch");
@@ -176,7 +173,7 @@ public:
   {
     BaseSnapshot base = BaseOf({{ModuleKind::Command, 1}, {ModuleKind::Habitat, 0}, {std::nullopt, 0}});
     base.queue.push_back({2, ModuleKind::Shipyard, 1});
-    const StationPlan plan = GameApp::PlanStation(base);
+    const StationPlan plan = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
     Assert::AreEqual(std::size_t{4}, plan.sections.size());
     Assert::IsTrue(plan.sections[1].kind == StationSectionKind::Collar && plan.sections[1].site == 1u);
     Assert::IsTrue(plan.sections[2].kind == StationSectionKind::Collar && plan.sections[2].site == 2u);
@@ -189,7 +186,8 @@ public:
                                                           {ModuleKind::Dock, 2},
                                                           {ModuleKind::Depot, 3},
                                                           {ModuleKind::Array, 7},
-                                                          {std::nullopt, 0}}));
+                                                          {std::nullopt, 0}}),
+                                                  GameApp::StationGeometryOf(&StationTable()));
     const std::vector<NeuronClient::MeshInstance> station = GameApp::StationInstances(StationTable(), plan, 0.0);
     // README section 4: Command 3 is a core, two decks and a roof; Habitat 2 two rings; Dock 2 two hubs and two arms;
     // Depot 3 two tiers and three tanks; and the Array, past the four its parts show, four masts and a head.
@@ -213,7 +211,8 @@ public:
 
   TEST_METHOD(TheCameraStandsTheStationInItsBoxWhicheverWayItTurns)
   {
-    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 3}, {std::nullopt, 0}}));
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 3}, {std::nullopt, 0}}),
+                                                  GameApp::StationGeometryOf(&StationTable()));
     const NeuronClient::Rect frame = {0.0f, 0.0f, 1'000.0f, 2'000.0f};
     const NeuronClient::Rect box = {200.0f, 300.0f, 800.0f, 1'500.0f};
     const GameApp::StationCamera camera(plan, box, frame);
@@ -265,7 +264,8 @@ public:
   {
     // D307: as the camera goes round the spire, for the glide to the Dock (C-18) or the arrival's free look (C-19), a star
     // stands where a point of the world very far along its direction is drawn from there, and it moves across the screen.
-    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 3}, {std::nullopt, 0}}));
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 3}, {std::nullopt, 0}}),
+                                                  GameApp::StationGeometryOf(&StationTable()));
     const NeuronClient::Rect frame = {0.0f, 0.0f, 1'000.0f, 2'000.0f};
     const GameApp::StationCamera camera(plan, {200.0f, 300.0f, 800.0f, 1'500.0f}, frame);
     const NeuronClient::Size viewport = {frame.Width(), frame.Height()};
@@ -296,7 +296,8 @@ public:
   {
     // D307: the stars are the camera's sky, not the screen's. A box moved by a scroll or a panel takes the station and its
     // sky with it, together; a box twice as large draws both twice as large about the station's foot.
-    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}));
+    const StationPlan plan =
+      GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}), GameApp::StationGeometryOf(&StationTable()));
     const NeuronClient::Rect frame = {0.0f, 0.0f, 2'000.0f, 1'400.0f};
     const NeuronClient::Size viewport = {frame.Width(), frame.Height()};
     const std::array<float, 3> star = {-0.20f, 0.50f, -0.84f};
@@ -367,7 +368,7 @@ public:
     GameApp::BaseQueueEntry habitat{2, ModuleKind::Habitat, 1};
     habitat.done = base.now + CommonLogic::SimDuration::Minutes(10);
     base.queue = {habitat, {3, ModuleKind::Lab, 1}};
-    const StationPlan plan = GameApp::PlanStation(base);
+    const StationPlan plan = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
     const auto at = [&](std::uint32_t _site)
     { return *std::ranges::find_if(plan.sections, [&](const GameApp::StationSection& _section) { return _section.site == _site; }); };
     Assert::IsTrue(at(3).kind == StationSectionKind::Collar && at(3).state == GameApp::StationState::Planned);
@@ -396,7 +397,7 @@ public:
     GameApp::BaseQueueEntry command{0, ModuleKind::Command, 2};
     command.done = base.now + CommonLogic::SimDuration::Hours(15);
     base.queue = {command};
-    const StationPlan plan = GameApp::PlanStation(base);
+    const StationPlan plan = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
     const auto found = std::ranges::find(plan.sections, std::optional<std::uint32_t>{0u}, &GameApp::StationSection::site);
     Assert::IsTrue(found->state == GameApp::StationState::Upgrading && found->level == 1, L"Drawn at the level it stands at");
     const std::vector<NeuronClient::MeshInstance> station = GameApp::StationInstances(StationTable(), plan, 0.0);
@@ -416,7 +417,7 @@ public:
     BaseSnapshot base = BaseOf({{ModuleKind::Command, 1}, {ModuleKind::Mine, 1}, {ModuleKind::IceWorks, 1}});
     base.pool.materials = {1'500, 1'500, 0, 60};
     base.pool.propellant = {100, 600, 0, 10};
-    const StationPlan plan = GameApp::PlanStation(base);
+    const StationPlan plan = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
     Assert::AreEqual(std::size_t{2}, plan.works.size());
     Assert::IsFalse(plan.works[0].lit, L"The Mine, its output lost");
     Assert::IsTrue(plan.works[1].lit);
@@ -427,14 +428,14 @@ public:
     // D284: after a sack the lights stand at a share until output returns, and then at full.
     BaseSnapshot base = BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 1}});
     base.recoveringUntil = base.now + CommonLogic::SimDuration::Days(2);
-    const StationPlan recovering = GameApp::PlanStation(base);
+    const StationPlan recovering = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
     Assert::AreEqual(GameApp::RECOVERY_LAMP_SHARE, recovering.lampShare);
     for (const NeuronClient::MeshInstance& instance : GameApp::StationInstances(StationTable(), recovering, 0.0))
     {
       Assert::AreEqual(GameApp::RECOVERY_LAMP_SHARE, instance.lamp);
     }
     base.now = *base.recoveringUntil;
-    Assert::AreEqual(1.0f, GameApp::PlanStation(base).lampShare, L"Output has returned");
+    Assert::AreEqual(1.0f, GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable())).lampShare, L"Output has returned");
   }
 
   TEST_METHOD(EachKindOfShipHasItsOwnHullAtTheTablesSize)
@@ -466,12 +467,13 @@ public:
     // C-18, README section 4: a ship's tail at its arm's berth, 55 m out and 6 m up the arm, its nose out along the arm;
     // the first arm the topmost, and the arms to one side and the other in turn; past the arms Command's two berths, and
     // then in line beyond, by its slot, so that it keeps its place whoever leaves.
-    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 2}}));
+    const StationPlan plan =
+      GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 2}}), GameApp::StationGeometryOf(&StationTable()));
     const std::array<GameApp::StationShip, 4> ships = {{{7, CommonLogic::ShipKind::Survey, 0},
                                                         {8, CommonLogic::ShipKind::Guard, 1},
                                                         {9, CommonLogic::ShipKind::Settler, 4},
                                                         {10, CommonLogic::ShipKind::Freighter, 2}}};
-    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships, Points());
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
     Assert::AreEqual(std::size_t{4}, berths.size());
     const auto tail = [&](const GameApp::ShipBerth& _berth)
     { return NeuronClient::MeshPointAt(_berth.world, {0.0f, 0.0f, 0.5f * GameApp::HullSizeOf(_berth.hull).lengthMeters}); };
@@ -503,11 +505,12 @@ public:
   {
     // C-18: Command's berths (D97), along the lock's face to either side of the seat's ship, nose out to its side, at
     // the lock's height; with neither Command nor a Dock no ship has a berth, and the seat's ship stands nowhere.
-    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}));
+    const StationPlan plan =
+      GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}), GameApp::StationGeometryOf(&StationTable()));
     const std::array<GameApp::StationShip, 2> ships = {{{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Settler, 1}}};
-    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships, Points());
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
     Assert::AreEqual(std::size_t{2}, berths.size());
-    const std::optional<NeuronClient::MeshTransform> seat = GameApp::SeatShipAt(plan, Points());
+    const std::optional<NeuronClient::MeshTransform> seat = GameApp::SeatShipAt(plan);
     Assert::IsTrue(seat.has_value());
     const NeuronClient::MeshTransform lock = seat.value_or(NeuronClient::MeshTransform{});
     // The lock is 15 m up Command's 36 m core, on its face 36 m toward +Z: Command stands on the keel and one collar.
@@ -527,8 +530,10 @@ public:
       Assert::IsTrue(berth.world[11] - GameApp::HullSizeOf(berth.hull).halfWidthMeters > 36.0f, L"Out from the face");
       Assert::IsTrue(berth.away == std::array<float, 3>{0.0f, 0.0f, 1.0f});
     }
-    Assert::IsTrue(GameApp::PlaceShips(GameApp::PlanStation(BaseOf({{std::nullopt, 0}})), ships, Points()).empty());
-    Assert::IsFalse(GameApp::SeatShipAt(GameApp::PlanStation(BaseOf({{std::nullopt, 0}})), Points()).has_value());
+    Assert::IsTrue(
+      GameApp::PlaceShips(GameApp::PlanStation(BaseOf({{std::nullopt, 0}}), GameApp::StationGeometryOf(&StationTable())), ships).empty());
+    Assert::IsFalse(
+      GameApp::SeatShipAt(GameApp::PlanStation(BaseOf({{std::nullopt, 0}}), GameApp::StationGeometryOf(&StationTable()))).has_value());
   }
 
   TEST_METHOD(ShipsStandByThePointsTheTableNames)
@@ -547,29 +552,75 @@ public:
         attach.position = {0.0f, 20.0f, 40.0f};
       }
     }
-    const GameApp::StationPoints points = GameApp::StationPointsOf(&moved);
-    Assert::IsTrue(points.berth == std::array<float, 3>{60.0f, 7.0f, 0.0f});
-    Assert::IsTrue(points.lock == std::array<float, 3>{0.0f, 20.0f, 40.0f});
-    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 1}}));
+    const GameApp::StationGeometry geometry = GameApp::StationGeometryOf(&moved);
+    Assert::IsTrue(geometry.berth == std::array<float, 3>{60.0f, 7.0f, 0.0f});
+    Assert::IsTrue(geometry.lock == std::array<float, 3>{0.0f, 20.0f, 40.0f});
+    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 1}}), geometry);
     const std::array<GameApp::StationShip, 1> ships = {{{7, CommonLogic::ShipKind::Settler, 0}}};
-    const GameApp::ShipBerth berth = GameApp::PlaceShips(plan, ships, points).front();
+    const GameApp::ShipBerth berth = GameApp::PlaceShips(plan, ships).front();
     const float half = 0.5f * GameApp::HullSizeOf(berth.hull).lengthMeters;
     Assert::AreEqual(60.0f, berth.world[3], 1e-3f);
     Assert::AreEqual(-half, berth.world[11], 1e-3f, L"Out along the berth's nose");
     Assert::AreEqual(-1.0f, berth.nose[2], 1e-6f);
-    const NeuronClient::MeshTransform seat = GameApp::SeatShipAt(plan, points).value_or(NeuronClient::MeshTransform{});
+    const NeuronClient::MeshTransform seat = GameApp::SeatShipAt(plan).value_or(NeuronClient::MeshTransform{});
     Assert::AreEqual(40.0f + GameApp::SEAT_SHIP_OUT_METERS, seat[11], 1e-3f);
-    // Without a table, or with one that names none, the seed's points stand.
-    Assert::IsTrue(GameApp::StationPointsOf(nullptr).berth == GameApp::StationPoints{}.berth);
+    // Without a table the seed's points stand.
+    Assert::IsTrue(GameApp::StationGeometryOf(nullptr).berth == GameApp::StationGeometry{}.berth);
+  }
+
+  TEST_METHOD(TheStackIsTheTopsTheTableNames)
+  {
+    // D318: a module's height and where each part stands come from the parts' Tops and sockets. Taller Command decks
+    // make Command taller, lift its cap and everything above it; a boom's socket moves its boom.
+    NeuronClient::ModelTable taller = StationTable();
+    for (NeuronClient::ModelAttach& attach : taller.attaches)
+    {
+      if (attach.partId == static_cast<std::uint32_t>(StationPart::CommandDeck) && attach.name == NeuronClient::STATION_TOP_NODE)
+      {
+        attach.position[1] = 15.0f;
+      }
+      if (attach.partId == static_cast<std::uint32_t>(StationPart::LabCore) && attach.name == NeuronClient::STATION_BOOM1_NODE)
+      {
+        attach.position[1] = 8.0f;
+        attach.forward = {0.0f, 0.0f, 1.0f}; // half a turn
+      }
+    }
+    const GameApp::StationGeometry geometry = GameApp::StationGeometryOf(&taller);
+    Assert::AreEqual(15.0f, geometry.commandDeckTop.heightMeters);
+    Assert::AreEqual(180.0, geometry.labBooms[0].turnDegrees);
+    Assert::AreEqual(36.0f + 2.0f * 15.0f + 8.0f, GameApp::ModuleHeightMeters(ModuleKind::Command, 3, geometry));
+    const BaseSnapshot base = BaseOf({{ModuleKind::Command, 3}, {ModuleKind::Lab, 1}});
+    const StationPlan plan = GameApp::PlanStation(base, geometry);
+    const StationPlan seed = GameApp::PlanStation(base, GameApp::StationGeometryOf(&StationTable()));
+    Assert::AreEqual(seed.heightMeters + 6.0f, plan.heightMeters, L"two decks 3 m taller");
+    std::optional<float> capAt;
+    std::optional<float> boomAt;
+    for (const NeuronClient::MeshInstance& instance : GameApp::StationInstances(taller, plan, 0.0))
+    {
+      const std::uint32_t part = taller.parts[instance.part].partId;
+      if (part == static_cast<std::uint32_t>(StationPart::CommandCap))
+      {
+        capAt = instance.world[7];
+      }
+      if (part == static_cast<std::uint32_t>(StationPart::LabBoom) && !boomAt.has_value())
+      {
+        boomAt = instance.world[7];
+        Assert::AreEqual(-1.0f, instance.world[0], 1e-6f, L"turned half round");
+      }
+    }
+    const float command = 44.0f; // on the keel: the base has no free site
+    Assert::AreEqual(command + 36.0f + 30.0f, capAt.value_or(0.0f));
+    Assert::AreEqual(command + 36.0f + 30.0f + 8.0f + 8.0f, boomAt.value_or(0.0f), L"the Lab above Command, its first boom 8 m up");
   }
 
   TEST_METHOD(ALeavingShipBacksOffThenItsDriveTakesItOutAtItsThrust)
   {
     // C-18, D193: at constant thrust, on a clock the screen runs SHIP_LEAVE_TIME_SCALE times fast: two seconds of
     // backing off at 0.02 g, 24 s of its own, is 56.5 m; then the drive along its nose at its kind's thrust.
-    const StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 1}}));
+    const StationPlan plan =
+      GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Dock, 1}}), GameApp::StationGeometryOf(&StationTable()));
     const std::array<GameApp::StationShip, 1> ships = {{{7, CommonLogic::ShipKind::Settler}}};
-    const GameApp::ShipBerth berth = GameApp::PlaceShips(plan, ships, Points()).front();
+    const GameApp::ShipBerth berth = GameApp::PlaceShips(plan, ships).front();
     Assert::IsTrue(GameApp::LeavingBerth(berth, 0.0) == berth.world, L"It starts at its berth");
     const double backOff = 0.5 * 0.02 * 9.80665 * 24.0 * 24.0;
     Assert::AreEqual(berth.world[3] + static_cast<float>(backOff), GameApp::LeavingBerth(berth, 2.0)[3], 0.01f);
@@ -601,9 +652,10 @@ public:
                                                           {ModuleKind::Habitat, 2},
                                                           {ModuleKind::Shipyard, 2},
                                                           {ModuleKind::Depot, 2},
-                                                          {ModuleKind::Lab, 1}}));
+                                                          {ModuleKind::Lab, 1}}),
+                                                  GameApp::StationGeometryOf(&StationTable()));
     const std::array<GameApp::StationShip, 2> ships = {{{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Settler, 1}}};
-    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships, Points());
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
     const NeuronClient::Rect box = {700.0f, 150.0f, 1300.0f, 1200.0f};
     const NeuronClient::Rect frame = {0.0f, 0.0f, 2000.0f, 1300.0f};
     const NeuronClient::Rect room = {500.0f, 100.0f, 1500.0f, 1250.0f};

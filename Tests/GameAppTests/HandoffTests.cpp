@@ -267,7 +267,7 @@ public:
       map.HandoffOnto(bench.cradle, bench.screen.Map().Camera().Shown(), bench.Feed(), bench.screen.Layout().map, PIXELS_PER_MILLIMETER);
     const GameApp::StationFrame frame = GameApp::StationFrameOn(handoff.right, handoff.up, handoff.toward, handoff.star);
     const GameApp::BaseFixture fixture(GameApp::BaseFixture::Moment::Start);
-    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot());
+    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot(), GameApp::StationGeometryOf(&StationTable()));
     const NeuronClient::Rect box = {900.0f, 300.0f, 1800.0f, 1500.0f};
     const NeuronClient::Rect whole = {0.0f, 0.0f, SYSTEM_TABLET.width, SYSTEM_TABLET.height};
     const GameApp::StationCamera rest(plan, box, whole);
@@ -378,7 +378,7 @@ public:
     bench.OnTheMap();
     Switch at = SwitchOf(bench);
     const GameApp::BaseFixture fixture(GameApp::BaseFixture::Moment::Start);
-    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot());
+    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot(), GameApp::StationGeometryOf(&StationTable()));
     const NeuronClient::Rect box = {900.0f, 300.0f, 1800.0f, 1500.0f};
     const NeuronClient::Rect whole = {0.0f, 0.0f, SYSTEM_TABLET.width, SYSTEM_TABLET.height};
     const std::array<float, 3> star = at.frame.Local(at.frame.star);
@@ -411,7 +411,7 @@ public:
     bench.OnTheMap();
     Switch at = SwitchOf(bench);
     const GameApp::BaseFixture fixture(GameApp::BaseFixture::Moment::Start);
-    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot());
+    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot(), GameApp::StationGeometryOf(&StationTable()));
     const NeuronClient::Rect box = {900.0f, 300.0f, 1800.0f, 1500.0f};
     const NeuronClient::Rect whole = {0.0f, 0.0f, SYSTEM_TABLET.width, SYSTEM_TABLET.height};
     const GameApp::StationCamera rest(plan, box, whole);

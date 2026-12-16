@@ -59,20 +59,33 @@ inline constexpr int SHIELD_TOP_LEVEL = 5;
 
 [[nodiscard]] float ShieldGlowAtRest(int _level) noexcept;
 
+/// The Shield's field as its part is made (D318): the capsule's lowest and highest points and its radius, read from the
+/// ShieldField part's bounds, for a station of the 600 m it is made for. The values here are the seed's.
+struct ShieldShape
+{
+  float lowMeters = -25.0f;
+  float highMeters = 625.0f;
+  float radiusMeters = 140.0f;
+};
+/// _table's ShieldField as a ShieldShape; the seed's without a table or a field.
+[[nodiscard]] ShieldShape ShieldShapeOf(const NeuronClient::ModelTable* _table) noexcept;
+
 /// The heights of a Shield's _level coils (D193: the currents that make its field), on a station _stationMeters
 /// tall: evenly along the capsule's straight length, each in the middle of an equal share of it, stepping over the
 /// Dock's band, _dockLow to _dockHigh, where its ships stand out past the coils. As Tools/StationModels/Assembly.py's
 /// CoilHeights.
-[[nodiscard]] std::vector<float> ShieldCoilHeights(float _stationMeters, int _level, std::optional<std::array<float, 2>> _dockBand);
+[[nodiscard]] std::vector<float> ShieldCoilHeights(const ShieldShape& _shape, float _stationMeters, int _level,
+                                                   std::optional<std::array<float, 2>> _dockBand);
 
 /// How wide a Shield is drawn, as a share of the 280 m it is made: its share of the 600 m station it is made for, from
 /// a half to the whole. A short station's field is smaller, and still clears its keel.
 [[nodiscard]] float ShieldAcrossShare(float _stationMeters) noexcept;
 /// The radius of a Shield's capsule round a station _stationMeters tall.
-[[nodiscard]] float ShieldRadiusMeters(float _stationMeters) noexcept;
+[[nodiscard]] float ShieldRadiusMeters(const ShieldShape& _shape, float _stationMeters) noexcept;
 /// The point on a Shield's capsule round a station _stationMeters tall, _aroundRadians round the axis from +X toward
 /// +Z, and _heightShare of the way up its straight length: where a strike lands.
-[[nodiscard]] std::array<float, 3> ShieldPointAt(float _stationMeters, double _aroundRadians, float _heightShare) noexcept;
+[[nodiscard]] std::array<float, 3> ShieldPointAt(const ShieldShape& _shape, float _stationMeters, double _aroundRadians,
+                                                 float _heightShare) noexcept;
 
 /// A Shield of _level round a station _stationMeters tall whose keel's foot is at the origin: the glow's capsule,
 /// stretched to the station, and its coils, which are not; both drawn ShieldAcrossShare as wide
@@ -98,7 +111,7 @@ struct ShieldStrike
 /// The scene's glow, for a Shield of _level round a station _stationMeters tall whose keel's foot is at the origin, seen
 /// from _eye, its plasma drifted _driftSeconds and, if it was, struck. A strike older than SHIELD_STRIKE_SECONDS is
 /// sent as none.
-void SetShieldGlow(NeuronClient::MeshScene& _scene, const std::array<double, 3>& _eye, float _stationMeters, int _level,
-                   double _driftSeconds, const std::optional<ShieldStrike>& _strike) noexcept;
+void SetShieldGlow(NeuronClient::MeshScene& _scene, const ShieldShape& _shape, const std::array<double, 3>& _eye, float _stationMeters,
+                   int _level, double _driftSeconds, const std::optional<ShieldStrike>& _strike) noexcept;
 
 } // namespace GameApp

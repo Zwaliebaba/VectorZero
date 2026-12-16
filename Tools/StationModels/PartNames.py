@@ -70,6 +70,23 @@ PART_NOTES = {
 # The named points the game places ships by (ADR-077): the empty nodes each part's file must hold. StationParts.h's
 # STATION_REQUIRED_NODES says the same, and Check.py holds the two equal.
 REQUIRED_NODES = {
-  'CommandCore': ['Lock'],
+  'Keel': ['Top'],
+  'DepotTier': ['Top', 'Tank1', 'Tank2'],
+  'ShipyardEnd': ['Top'],
+  'ShipyardBay': ['Top'],
+  'HabitatRing': ['Top'],
+  'DockHub': ['Top', 'Arm'],
   'DockArm': ['Berth'],
+  'CommandCore': ['Top', 'Lock'],
+  'CommandDeck': ['Top'],
+  'CommandCap': ['Top'],
+  'LabCore': ['Top', 'Boom1', 'Boom2', 'Boom3'],
+  'ArrayMast': ['Top'],
+  'ArrayTip': ['Top'],
+  'Collar': ['Top'],
+  'BuildFrame': ['Top'],
 }
+
+# The points that stand on the spire's axis, of which the game reads only the height and the turn (D318): every Top, and
+# the sockets a part carries another part on.
+ON_AXIS_NODES = ('Top', 'Arm', 'Tank1', 'Tank2', 'Boom1', 'Boom2', 'Boom3')
