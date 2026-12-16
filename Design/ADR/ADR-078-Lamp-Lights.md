@@ -1,6 +1,6 @@
 # ADR-078 — The lamps light what is round them, and cast shadows
 
-Status: **draft, 16 December 2026, for the leader's review.** It records C-30, built from D319 (`Design/3DPlan.md`): point and spot lights placed on the parts in Blender light the station and its ships by the inverse square, go up and down with their part's lamps, and cast shadows. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below was measured on one. It is not accepted until those figures are in. It amends ADR-072's light and ADR-077's files.
+Status: accepted for its design, 16 December 2026; its cost figures are open until the owner's measure. It records C-30, built from D319 (`Design/3DPlan.md`): point and spot lights placed on the parts in Blender light the station and its ships by the inverse square, go up and down with their part's lamps, and cast shadows. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below was measured on one. It is not accepted until those figures are in. It amends ADR-072's light and ADR-077's files.
 
 ## Context
 
