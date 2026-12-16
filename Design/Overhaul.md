@@ -655,6 +655,8 @@ The owner decided these on 7 December 2026, while SA.8 built D100's zoom. D163 i
 
 **Set aside:** sending only from the map.
 
+**Decided (D233). A survey ship surveys only what its empire does not know.** A survey of a body where the ship's empire has a settlement is refused as settled, and one of a body that empire has surveyed already as surveyed; the send sheet does not offer Survey there. "Go to" stays for every body but the one the ship is at, and the ships list says where each ship is docked.
+
 ### 2.14 The readings left by stage A
 
 The owner answered these on 7 December 2026, while development was paused short of G0. They are the points the building of stage A could not settle, each recorded where it arose and listed in `MvpPlan.md`'s section "Paused". The Whys of D164 to D166 in 2.13 were confirmed with them. The logs' run clock was found not to be a design question, and is a fix among the next steps there. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.

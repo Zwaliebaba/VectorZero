@@ -59,6 +59,11 @@ def PlantEarlierDate(tree):
   PlantRow(tree, f'| D{number + 1} | 2026-12-01 | Planted: a date that goes backwards. |')
 
 
+def PlantRowWithoutHome(tree):
+  _, number, date = LastRow(tree)
+  PlantRow(tree, f'| D{number + 1} | {date} | Planted: a row that names no page. |')
+
+
 def PlantRowInWrongFile(tree):
   """A row of the next number, put at the end of the middle file, whose range stops at D200."""
   _, number, date = LastRow(tree)
@@ -142,6 +147,7 @@ CASES = [
   ('a number logged twice', PlantTwice, 'D1 is logged twice'),
   ('a number skipped', PlantGap, 'the numbers are not unbroken'),
   ('a date that goes backwards', PlantEarlierDate, 'is dated 2026-12-01, before'),
+  ('a row that names no Home', PlantRowWithoutHome, 'names no Home'),
   ('a row in a file whose range does not cover it', PlantRowInWrongFile, 'is in D101-D200.md, whose range does not cover it'),
   ('a retired row with no reason', PlantRetiredWithoutReason, 'is retired without a reason'),
   ('a retired row deleted', PlantRetiredRowDropped, 'is in no file of the log'),

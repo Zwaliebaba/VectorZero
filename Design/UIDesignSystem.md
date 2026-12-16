@@ -248,6 +248,8 @@ Keyboard focus is drawn in `focus`, and Esc closes the top-most thing.
 
 **Disclosure is in three steps.** The world and the bar answer "is all well?" at a glance. A tap answers "why?". A sheet is where something is changed. A panel never holds an order the sheet does not.
 
+**Decided (D234). Every sheet closes by a small cross** at its top right, on a 9 mm target, as well as by Esc. A sheet's footer holds only its actions: a lone Close goes, and a sheet with nothing to send has no footer.
+
 ---
 
 ## 9. Responsive behaviour

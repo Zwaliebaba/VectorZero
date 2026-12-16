@@ -19,5 +19,6 @@ The files above hold only the rows that stand, and each gives its rule as it sta
 - **A row that takes another in** ends "Absorbs Dx", and Dx is retired as "Folded into Dn".
 - **A row left with nothing standing** is retired as "Overruled by Dn", or as "Obsolete" with the reason.
 - **A confirmation** of a reading is written into the row it confirms, with its date.
+- **A row's Home** is the page where its rule is written. Every standing row names it in a closing "See `Page.md`" or "See ADR-n", before any "As amended by" or "Absorbs" note, so that a reader of the row can find the rule. `Retired.md` needs none: its rows say where their rule stands now.
 
 `Build/CheckDesign.py` holds the numbers of the files and of `Retired.md` together to be unbroken.
