@@ -211,6 +211,87 @@ float Shadow(MeshLight _light, float3 _world, float3 _normal)
   return lit / 9.0;
 }
 
+// The star's shadow (D321, ADR-078's amendment): one orthographic map from the star over the station, the world to it, a
+// texel's size in metres along its u and v, and its depth's range; NeuronClient/MeshStarShadow.h, MeshStarVisibility, is
+// this rule on the CPU, to the letter.
+cbuffer Star : register(b3)
+{
+  float4 g_starRows[4]; // the world to the star's map: x and y across it, -1 to 1; depth, 0 nearest the star
+  float4 g_starMap;     // a texel's metres along u and v; the depth's range in metres; 1 when there is a map
+};
+Texture2D<float> g_starShadow : register(t8);
+
+static const float STAR_SHADOW_SIZE = 2048.0;           // MESH_STAR_SHADOW_SIZE
+static const float STAR_PENUMBRA_PER_METER = 1.08210e-3; // the tangent of Valen's 0.062 degrees
+static const float STAR_NORMAL_OFFSET_TEXELS = 1.5;
+static const float STAR_BIAS_METERS = 0.05;
+static const int STAR_KERNEL_MOST_STEPS = 3;
+
+// The star map's depth at a texel; outside it, the far end.
+float StarDepthAt(int2 _texel)
+{
+  if (any(_texel < 0) || any(_texel >= int(STAR_SHADOW_SIZE)))
+  {
+    return 1.0;
+  }
+  return g_starShadow.Load(int3(_texel, 0));
+}
+
+// How much of the star reaches _world on a face whose own normal is _face, 0 to 1. The point is moved out by the bias;
+// nine depths across the widest penumbra it could have find the casters nearer the star; their mean depth gives the
+// penumbra's width by the star's disc, 1.08 mm a metre behind the caster; and that width, never less than a texel either
+// side, spreads a (2n + 1)^2 grid of filtered comparisons, the lamps' 3 x 3 at its narrowest (PCSS).
+float StarShadow(float3 _world, float3 _face)
+{
+  if (g_starMap.w == 0.0)
+  {
+    return 1.0;
+  }
+  const float texel = max(g_starMap.x, g_starMap.y);
+  const float4 at = float4(_world + _face * (texel * STAR_NORMAL_OFFSET_TEXELS), 1.0);
+  const float3 clip = float3(dot(g_starRows[0], at), dot(g_starRows[1], at), dot(g_starRows[2], at));
+  if (abs(clip.x) > 1.0 || abs(clip.y) > 1.0)
+  {
+    return 1.0;
+  }
+  const float2 uv = float2(clip.x * 0.5 + 0.5, 0.5 - clip.y * 0.5);
+  const float reference = clip.z - STAR_BIAS_METERS / g_starMap.z;
+  const float reach = 0.5 * max(reference, 0.0) * g_starMap.z * STAR_PENUMBRA_PER_METER;
+  const float2 searchStep = max(float2(1.0, 1.0), reach / g_starMap.xy);
+  float nearer = 0.0;
+  int casters = 0;
+  [unroll] for (int sy = -1; sy <= 1; ++sy)
+  {
+    [unroll] for (int sx = -1; sx <= 1; ++sx)
+    {
+      const float depth = StarDepthAt(int2(floor(uv * STAR_SHADOW_SIZE + float2(sx, sy) * searchStep)));
+      if (depth < reference)
+      {
+        nearer += depth;
+        ++casters;
+      }
+    }
+  }
+  if (casters == 0)
+  {
+    return 1.0;
+  }
+  const float halfWidth = 0.5 * (reference - nearer / float(casters)) * g_starMap.z * STAR_PENUMBRA_PER_METER;
+  const float2 spread = max(float2(1.0, 1.0), halfWidth / g_starMap.xy);
+  const int steps = clamp(int(ceil(max(spread.x, spread.y))), 1, STAR_KERNEL_MOST_STEPS);
+  float lit = 0.0;
+  [loop] for (int dy = -steps; dy <= steps; ++dy)
+  {
+    [loop] for (int dx = -steps; dx <= steps; ++dx)
+    {
+      const float2 offset = float2(dx, dy) * spread / float(steps) / STAR_SHADOW_SIZE;
+      lit += g_starShadow.SampleCmpLevelZero(g_shadowSampler, uv + offset, reference);
+    }
+  }
+  const int side = 2 * steps + 1;
+  return lit / float(side * side);
+}
+
 // The lamps' lights on a face at _world with _normal, which a normal map may have turned from the face's own, _face:
 // each by the inverse square, faded to nothing at its reach, by its cone, by the angle it meets _normal at, and by its
 // map, which is looked up from the face's own. A light behind the face gives nothing, whatever the normal map says.
@@ -292,7 +373,12 @@ float4 main(MeshVertex _vertex) : SV_Target
   const float fillSquare = g_fillColor.w;
   const float fill = saturate(1.0 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down);
   // The star lights no face that looks away from it, whatever the normal map says; its shadows stay the geometry's.
-  const float starFacing = dot(face, g_starToward.xyz) > 0.0 ? saturate(dot(normal, g_starToward.xyz)) : 0.0;
+  float starFacing = dot(face, g_starToward.xyz) > 0.0 ? saturate(dot(normal, g_starToward.xyz)) : 0.0;
+  // And no face the station hides from the star (D321): a face already turned from it keeps the darkness it has.
+  if (starFacing > 0.0)
+  {
+    starFacing *= StarShadow(_vertex.world, face);
+  }
   const float3 light = g_ambient.rgb + g_starColor.rgb * starFacing + g_fillColor.rgb * fill;
   float3 color = base * (light + LampLight(_vertex.world, normal, face));
   if (material == MATERIAL_LAMP)

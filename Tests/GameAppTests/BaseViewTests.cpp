@@ -17,6 +17,7 @@
 #include "Layout.h"
 #include "Ledger.h"
 #include "LightDelay.h"
+#include "MeshStarShadow.h"
 #include "Message.h"
 #include "OpportunityOffer.h"
 #include "OpportunityRail.h"
@@ -4174,6 +4175,49 @@ public:
     still.EditScreen().OpenDock(false);
     static_cast<void>(still.Frame());
     Assert::AreEqual(0.0f, still.Screen().DockShare());
+  }
+
+  TEST_METHOD(TheStarsMapIsMadeAgainByADragAndNotByTheGlideToTheDockOrAFrameAtRest)
+  {
+    // D321: the star's map is kept by its key, the star's direction in the station's own space and what stands in it. A
+    // frame at rest and the glide to the Dock move nothing in that space, and the camera is in no key; a drag turns the
+    // station under the star, so its every frame makes the map again.
+    BaseHarness harness(BASE_TABLET, BaseFixture::Moment::WeekOne);
+    std::vector<GameApp::BaseShip> ships = {ShipOf(7, CommonLogic::ShipKind::Survey)};
+    DockWith(harness, ships);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    const auto key = [&]()
+    {
+      const NeuronClient::MeshPass& pass = harness.Draw().MeshPasses().front();
+      const std::span<const NeuronClient::MeshInstance> instances = std::span(harness.Draw().Meshes()).subspan(pass.first, pass.count);
+      return NeuronClient::MeshStarShadowKey(NeuronClient::MeshStarInStation(pass.scene.starToward, pass.frame), instances,
+                                             StationTable().parts);
+    };
+    const std::uint64_t rest = key();
+    static_cast<void>(harness.Frame());
+    Assert::AreEqual(rest, key(), L"A frame at rest makes nothing");
+    const NeuronClient::ClipTransform restClip = harness.Draw().MeshPasses().front().scene.clip;
+    static_cast<void>(harness.TapAt(harness.Screen().Layout().shipsHeading.value_or(NeuronClient::Rect{}).Center()));
+    now += 600;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().DockShare() > 0.0f && harness.Screen().DockShare() < 1.0f);
+    Assert::IsFalse(harness.Draw().MeshPasses().front().scene.clip == restClip, L"The camera has moved");
+    Assert::AreEqual(rest, key(), L"Halfway to the Dock: the glide moves the camera alone");
+    now += 700;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::AreEqual(1.0f, harness.Screen().DockShare());
+    Assert::AreEqual(rest, key(), L"At the Dock");
+    std::uint64_t last = key();
+    for (const float step : {120.0f, 240.0f})
+    {
+      static_cast<void>(Drag(harness, step));
+      Assert::AreNotEqual(last, key(), L"Each frame of a drag turns the star in the station's space");
+      last = key();
+    }
   }
 
   TEST_METHOD(AShipSentBacksOffItsArmAndLeavesAndOneArrivingComesIn)

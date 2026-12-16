@@ -195,6 +195,7 @@
     <ClInclude Include="MeshPipeline.h" />
     <ClInclude Include="MeshView.h" />
     <ClInclude Include="MeshLights.h" />
+    <ClInclude Include="MeshStarShadow.h" />
     <ClInclude Include="Png.h" />
     <ClInclude Include="TextureMips.h" />
     <ClInclude Include="ModelTable.h" />
@@ -227,6 +228,7 @@
     <ClCompile Include="MeshPipeline.cpp" />
     <ClCompile Include="MeshView.cpp" />
     <ClCompile Include="MeshLights.cpp" />
+    <ClCompile Include="MeshStarShadow.cpp" />
     <ClCompile Include="Png.cpp" />
     <ClCompile Include="TextureMips.cpp" />
     <ClCompile Include="ModelTable.cpp" />
@@ -283,6 +285,18 @@
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
     </FxCompile>
     <FxCompile Include="Shader\MeshShadowVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>6.7</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput>
+      </ObjectFileOutput>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshStarShadowVS.hlsl">
       <ShaderType>Vertex</ShaderType>
       <ShaderModel>6.7</ShaderModel>
       <EntryPointName>main</EntryPointName>

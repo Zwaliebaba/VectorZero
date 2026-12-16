@@ -17,6 +17,7 @@
 #include "HostedRun.h"
 #include "ModelTable.h"
 #include "GltfModel.h"
+#include "MeshStarShadow.h"
 #include "TextureMips.h"
 #include "../../Tests/NeuronClientTests/TexturedSlabScene.h"
 #include "Message.h"
@@ -37,6 +38,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -556,7 +558,8 @@ public:
           for (std::size_t i = 0; i < pass.count; ++i)
           {
             const NeuronClient::MeshInstance& instance = m_draw.Meshes()[pass.first + i];
-            out << (i == 0 ? "{" : ",{") << "\"p\":" << instance.part << ",\"l\":" << instance.lamp << ",\"w\":[";
+            out << (i == 0 ? "{" : ",{") << "\"p\":" << instance.part << ",\"l\":" << instance.lamp << ",\"f\":" << instance.flags
+                << ",\"w\":[";
             // In the world: the pass gives its parts in the station's own space, which its frame puts there (ADR-078).
             numbers(NeuronClient::MeshThen(instance.world, pass.frame));
             out << "]}";
@@ -956,6 +959,7 @@ void Usage()
     "textured-slab-bare> "
     "<phone|tablet|desktop> [action...]\n"
     "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
+    "   or: Driver --star-parity out.json   (a known case of the star's shadow, for StarParity.py; D321)\n"
     "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
     "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
     "dump:path.json\n");
@@ -965,9 +969,9 @@ void Usage()
 /// their UVs and tangents, its parts with each material's images, and every image's mipmaps as MeshPipeline makes them, an
 /// image once for each way its mipmaps are made. Little-endian, "VZPT" version 2:
 ///   magic, version, parts, vertices, indices, textures: six u32;
-///   each part: id, first index, index count, base vertex, its box's low and high corners (6 f32), and for each of the six
-///   materials with a colour its emission (3 f32) and normal scale (f32), and for each of its three slots its texture
-///   (i32, -1 for none) and its wraps along u and v (u32);
+///   each part: id, first index, index count, base vertex, its box's low and high corners (6 f32, for the star's map's fit,
+///   D321), and for each of the six materials with a colour its emission (3 f32) and normal scale (f32), and for each of
+///   its three slots its texture (i32, -1 for none) and its wraps along u and v (u32);
 ///   the vertices as ModelVertex, 52 bytes each; the indices, u32;
 ///   each texture: its kind (0 a colour, 1 a normal map) and its levels (u32), then each level's width and height (u32)
 ///   and its RGBA bytes.
@@ -1055,10 +1059,105 @@ int WriteTable(const char* _path, std::string_view _source)
   return out.good() ? 0 : 1;
 }
 
+/// Writes a known case of the star's shadow to _path, for StarParity.py (D321): a box, the star a little off overhead, the
+/// view MeshStarShadowView fits to it, a map of three depths in regions with straight and slanting edges, and points on three
+/// heights with what MeshStarVisibility, the shader's rule, gives each. The map's 16-bit depths go to _path + ".map", row by
+/// row. The preview's Render.py must give the same shares from the same map.
+int WriteStarParity(const char* _path)
+{
+  NeuronClient::ModelPart part;
+  part.boundsMin = {-20.0f, -50.0f, -20.0f};
+  part.boundsMax = {20.0f, 0.0f, 20.0f};
+  const std::vector<NeuronClient::ModelPart> parts = {part};
+  const std::vector<NeuronClient::MeshInstance> instances = {NeuronClient::MeshInstance{}};
+  const std::array<float, 3> toward = {0.18f, 0.97f, 0.16f};
+  const float length = std::hypot(toward[0], toward[1], toward[2]);
+  const std::array<float, 3> star = {toward[0] / length, toward[1] / length, toward[2] / length};
+  NeuronClient::MeshStarMap map;
+  map.view = NeuronClient::MeshStarShadowView(star, instances, parts);
+  map.size = NeuronClient::MESH_STAR_SHADOW_SIZE;
+  const auto stored = [&](float _y)
+  {
+    const float depth = NeuronClient::MeshClipAt(map.view.clip, {0.0f, _y, 0.0f})[2];
+    return static_cast<std::uint16_t>(std::lround(std::clamp(depth, 0.0f, 1.0f) * 65535.0f));
+  };
+  const std::uint16_t top = stored(0.0f);
+  const std::uint16_t middle = stored(-20.0f);
+  map.depth.assign(static_cast<std::size_t>(map.size) * map.size, 65535);
+  for (std::uint32_t row = 0; row < map.size; ++row)
+  {
+    for (std::uint32_t column = 0; column < map.size; ++column)
+    {
+      std::uint16_t& depth = map.depth[(static_cast<std::size_t>(row) * map.size) + column];
+      if (column < 1024 && row < 1024)
+      {
+        depth = top;
+      }
+      else if (column + (row / 2) < 2000)
+      {
+        depth = middle;
+      }
+    }
+  }
+  std::ofstream out(_path);
+  out << std::format("{{\"star\":[{},{},{}],\"corners\":[", star[0], star[1], star[2]);
+  for (int corner = 0; corner < 8; ++corner)
+  {
+    out << std::format("{}[{},{},{}]", corner == 0 ? "" : ",", (corner & 1) != 0 ? part.boundsMax[0] : part.boundsMin[0],
+                       (corner & 2) != 0 ? part.boundsMax[1] : part.boundsMin[1],
+                       (corner & 4) != 0 ? part.boundsMax[2] : part.boundsMin[2]);
+  }
+  out << "],\"clip\":[";
+  for (std::size_t at = 0; at < map.view.clip.size(); ++at)
+  {
+    out << std::format("{}{}", at == 0 ? "" : ",", map.view.clip[at]);
+  }
+  out << std::format("],\"texel\":[{},{}],\"depth\":{},\"points\":[", map.view.texelMeters[0], map.view.texelMeters[1],
+                     map.view.depthMeters);
+  // Points by a fixed sequence over the floor and two heights above it, each on a face up or leaning.
+  std::uint32_t seed = 12345;
+  const auto next = [&seed]()
+  {
+    seed = (seed * 1664525u) + 1013904223u;
+    return static_cast<float>(seed >> 8) / static_cast<float>(1u << 24);
+  };
+  // Every other point within 12 texels of one of the map's edges, where the penumbra is.
+  const auto nearAnEdge = [&](const std::array<float, 3>& _point)
+  {
+    const std::array<float, 4> clip = NeuronClient::MeshClipAt(map.view.clip, _point);
+    const float column = ((clip[0] * 0.5f) + 0.5f) * static_cast<float>(map.size);
+    const float row = (0.5f - (clip[1] * 0.5f)) * static_cast<float>(map.size);
+    constexpr float NEAR_TEXELS = 12.0f;
+    const bool squareEdge = (std::abs(column - 1024.0f) < NEAR_TEXELS && row < 1024.0f + NEAR_TEXELS) ||
+                            (std::abs(row - 1024.0f) < NEAR_TEXELS && column < 1024.0f + NEAR_TEXELS);
+    return squareEdge || std::abs(column + (row * 0.5f) - 2000.0f) < NEAR_TEXELS;
+  };
+  constexpr int POINTS = 600;
+  for (int at = 0; at < POINTS; ++at)
+  {
+    std::array<float, 3> point = {};
+    do
+    {
+      point = {(next() * 40.0f) - 20.0f, std::array<float, 3>{-50.0f, -30.0f, -20.5f}[at % 3], (next() * 40.0f) - 20.0f};
+    } while (at % 4 >= 2 && !nearAnEdge(point));
+    const std::array<float, 3> face = at % 2 == 0 ? std::array<float, 3>{0.0f, 1.0f, 0.0f} : std::array<float, 3>{0.6f, 0.8f, 0.0f};
+    const float seen = NeuronClient::MeshStarVisibility(map, point, face);
+    out << std::format("{}[{},{},{},{},{},{},{}]", at == 0 ? "" : ",", point[0], point[1], point[2], face[0], face[1], face[2], seen);
+  }
+  out << "]}\n";
+  std::ofstream depths(std::string(_path) + ".map", std::ios::binary);
+  depths.write(reinterpret_cast<const char*>(map.depth.data()), static_cast<std::streamsize>(map.depth.size() * sizeof(std::uint16_t)));
+  return out.good() && depths.good() ? 0 : 1;
+}
+
 } // namespace
 
 int Run(int _argc, char** _argv)
 {
+  if (_argc == 3 && std::string_view(_argv[1]) == "--star-parity")
+  {
+    return WriteStarParity(_argv[2]);
+  }
   if ((_argc == 3 || _argc == 4) && std::string_view(_argv[1]) == "--table")
   {
     return WriteTable(_argv[2], _argc == 4 ? std::string_view(_argv[3]) : std::string_view());

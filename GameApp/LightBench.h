@@ -32,6 +32,11 @@ inline constexpr std::size_t LIGHT_BENCH_SETTLE_FRAMES = 30;
 inline constexpr std::size_t LIGHT_BENCH_FRAMES = 600;
 inline constexpr std::size_t LIGHT_BENCH_CHANGES = 10;
 inline constexpr std::size_t LIGHT_BENCH_CHANGE_FRAMES = 8;
+/// Then a drag (D321): the station turned a little each frame, as a finger turns it, so that the star's map is made again
+/// every frame; its first frames are not taken, while the timestamps of the frames before it come back.
+inline constexpr std::size_t LIGHT_BENCH_DRAG_FRAMES = 120;
+inline constexpr std::size_t LIGHT_BENCH_DRAG_LAG_FRAMES = 3;
+inline constexpr double LIGHT_BENCH_DRAG_RADIANS_PER_FRAME = 0.01;
 
 /// The ships of a full Dock: one at each of the five arms' berths and Command's two (PlaceShips), every hull there is.
 inline constexpr std::array<CommonLogic::ShipKind, 7> LIGHT_BENCH_SHIPS = {
@@ -57,6 +62,11 @@ struct LightBenchReading
   std::uint64_t textureBytes = 0;
   double texturePrepareMilliseconds = 0.0;
   std::optional<double> uploadMilliseconds;
+  // The star's map (D321): its GPU time on the frame, its view's texels and depth, and its memory, which shadowBytes holds too.
+  std::optional<double> starMilliseconds;
+  std::array<float, 2> starTexelMeters = {};
+  float starDepthMeters = 0.0f;
+  std::uint64_t starShadowBytes = 0;
 };
 
 /// The textured parts the measure of textures draws: the folder they were read from, its images, and the CPU's time to read
@@ -125,6 +135,9 @@ public:
     return m_instances;
   }
 
+  /// The station's turn on the frame being drawn: none, but during the drag.
+  [[nodiscard]] NeuronClient::MeshTransform Frame() const noexcept;
+
   /// What the measure found, as JSON; empty until it is over.
   [[nodiscard]] std::string Json(const LightBenchDevice& _device) const;
 
@@ -135,6 +148,11 @@ public:
 
   /// The frames the whole measure takes.
   [[nodiscard]] static constexpr std::size_t TotalFrames() noexcept
+  {
+    return DragStart() + LIGHT_BENCH_DRAG_FRAMES;
+  }
+  /// The first frame of the drag.
+  [[nodiscard]] static constexpr std::size_t DragStart() noexcept
   {
     return LIGHT_BENCH_SETTLE_FRAMES + LIGHT_BENCH_FRAMES + LIGHT_BENCH_CHANGES * LIGHT_BENCH_CHANGE_FRAMES;
   }
@@ -156,6 +174,11 @@ private:
   // The changes of station: each one's shadow maps' time, the longest its frames read, and the views it made.
   std::vector<double> m_changes;
   std::size_t m_changeViews = 0;
+  // The star's map: its time at rest, and on each frame of the drag with the frame's GPU time and its lit pass's.
+  std::vector<double> m_starAtRest;
+  std::vector<double> m_dragStar;
+  std::vector<double> m_dragGpu;
+  std::vector<double> m_dragLit;
   LightBenchReading m_latest;
 };
 

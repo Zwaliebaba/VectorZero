@@ -219,6 +219,7 @@
     <ClCompile Include="GltfModelTests.cpp" />
     <ClCompile Include="MeshLightsTests.cpp" />
     <ClCompile Include="PngTests.cpp" />
+    <ClCompile Include="StarShadowTests.cpp" />
     <ClCompile Include="MeshParityTests.cpp" />
     <ClCompile Include="TexturesTests.cpp" />
     <ClCompile Include="PixMarkersTests.cpp" />

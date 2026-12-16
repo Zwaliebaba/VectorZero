@@ -65,3 +65,11 @@ Measured on Linux, from the committed files and the game's own code (`LightBench
 ## Amended, 16 December 2026: normal maps (C-31, ADR-079)
 
 Where a part has a normal map (D320, ADR-079), a lamp's light meets the turned normal, and a light behind the face itself gives nothing, whatever the map says. The shadow maps are unchanged and still looked up from the face's own normal: a normal map casts no shadow. An emission image adds light to its own face by the lamp share and lights nothing else; it is not a lamp light. The measure's JSON gains a `textures` section, and the mesh pass's first timestamp now comes before the first frame's copies, with a fourth after them, so its shadow and lit times are as before. `--measure-textures <folder>` runs this record's measure over textured parts.
+
+## Amended, 16 December 2026: the star's shadows (C-33, ADR-080)
+
+The star now casts shadows (D321), by a map of its own that ADR-080 records; this record's first foreclosure is lifted by it. Where the two differ:
+- **Moving parts.** A lamp's map still leaves out the parts that move, so that a moving ship does not make every still light's map again each frame. The star's map takes them in: a ship that moves at the station is drawn into it, and the map is made again on every frame a ship moves, one map, at the cost of one frame of a drag, which the measure gives. The seat's ship and the ships coming and going cast the star's shadows, and still no lamp's.
+- **The camera's turn.** A lamp's maps are kept in the station's space and a drag remakes none of them. The star stands still in the world while a drag turns the station under it, so the star's map is made again on each frame of a drag; a glide, which moves the camera alone, makes neither again.
+- **The edge.** The lamps' 3 x 3 PCF is the floor of the star's filter, which widens to the disc's penumbra where that is wider.
+- **The measure.** `--measure-lights` gains a drag of 120 frames after the changes of the station, a fifth timestamp for the star's pass, and a `starShadow` section; the shadows' bytes include the star's map, 8,388,608 bytes.

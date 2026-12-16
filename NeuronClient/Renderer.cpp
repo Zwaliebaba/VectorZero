@@ -206,7 +206,7 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
         const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> scene = Upload(m_ring, &pass.scene, 1);
         if (scene.has_value())
         {
-          m_meshes.Record(_frame, *scene, std::span(_draw.Meshes()).subspan(pass.first, pass.count),
+          m_meshes.Record(_frame, *scene, pass.scene.starToward, std::span(_draw.Meshes()).subspan(pass.first, pass.count),
                           std::span(_draw.MeshLights()).subspan(pass.firstLight, pass.lightCount),
                           std::span(_draw.MeshLightIndices()).subspan(pass.firstLightIndex, pass.lightIndexCount), pass.frame, m_ring);
         }

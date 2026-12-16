@@ -2,7 +2,7 @@
 
 usage: python3 Tools/StationModels/Render.py [NAME ...] [--out DIR] [--backfaces]
 
-With no name it renders every picture. Each is lit by one hard distant light under a dark sky, which is
+With no name it renders every picture. Each is lit by one distant light, Valen's disc, under a dark sky, which is
 how the station will be seen: the star gives 18 W/m2 out here (Design/3DPlan.md section 3). The camera's
 exposure is set for that light, as an eye's would be. A face in shadow is given a hundredth of its own colour,
 so that it keeps its edge against the sky. A lit part's lamps' lights (ADR-078) light it and what is round it, each
@@ -73,13 +73,14 @@ def StackFromFiles():
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'Design' / 'Mockups' / 'Station'
-MAX_PICTURE_BYTES = 400_000
+MAX_PICTURE_BYTES = 600_000  # the owner's textured parts at 16 samples a pixel (PR #218): DockWithShips 481 kB
 PHONE_DOTS_PER_INCH = 160.0
 PHONE_STATION_MILLIMETERS = 70.0
 MILLIMETERS_PER_INCH = 25.4
 
 SKY = (0.0035, 0.0045, 0.007)
 SHADOW_SHARE = 0.012
+STAR_DISC_DEGREES = 0.062  # Valen's disc across, as NeuronClient/MeshStarShadow.h has it (D321)
 LAMP_LIGHT = (1.0, 0.74, 0.42)
 SURFACES = {
   # base colour, roughness, metallic
@@ -381,9 +382,10 @@ class Stage:
     self.m_camera = camera
 
   def Sun(self, _azimuthDegrees, _elevationDegrees, _strength=4.0):
-    """The star: one hard distant light, standing at the azimuth and elevation given."""
+    """The star: one distant light, standing at the azimuth and elevation given, its disc Valen's 0.062 degrees across
+    (D321), so its shadows' edges soften as the game's do, 1.08 mm a metre between caster and receiver."""
     data = bpy.data.lights.new('star', 'SUN')
-    data.angle = 0.0
+    data.angle = math.radians(STAR_DISC_DEGREES)
     data.energy = _strength
     self.sunStrength = _strength
     data.color = (1.0, 0.97, 0.92)

@@ -9,6 +9,7 @@
 #include "CompiledShader/MeshResolveVS.h"
 #include "CompiledShader/MeshShadowPS.h"
 #include "CompiledShader/MeshShadowVS.h"
+#include "CompiledShader/MeshStarShadowVS.h"
 #include "CompiledShader/MeshVS.h"
 #include "GraphicsDevice.h"
 #include "PixMarkers.h"
@@ -38,23 +39,23 @@ constexpr UINT ROOT_SHADOW_VIEWS = 4;  // t3: the lights' views
 constexpr UINT ROOT_SHADOWS = 5;       // t4: the shadow array
 constexpr UINT ROOT_PART = 6;          // t0, space2: every part's materials' looks, read by the instance's part
 constexpr UINT ROOT_TEXTURES = 7;      // t0 to t17, space1: the part's images, three a material
-constexpr UINT ROOT_SAMPLES = 8;       // t0: the multisampled colour target, for the resolve
+constexpr UINT ROOT_STAR_MAP = 8;      // t8: the star's shadow map (D321)
+constexpr UINT ROOT_STAR = 9;          // b3: the world to it and its texels' size, as root constants
+constexpr UINT ROOT_SAMPLES = 10;      // t0: the multisampled colour target, for the resolve
 constexpr UINT INSTANCE_CONSTANT_COUNT = static_cast<UINT>(sizeof(MeshInstance) / sizeof(std::uint32_t));
 // The lit pass's root signature's size in DWORDs: a root view takes two, a table one, a constant one; static samplers
-// take none. At most 64.
+// take none. At most 64 (ROOT_SIGNATURE_DWORDS, below).
 constexpr UINT ROOT_VIEW_DWORDS = 2;
-constexpr UINT ROOT_SIGNATURE_DWORDS = (5 * ROOT_VIEW_DWORDS) + INSTANCE_CONSTANT_COUNT + 3;
-static_assert(ROOT_SIGNATURE_DWORDS == 29, "the lit pass's root signature is 29 DWORDs: change ADR-079 when it changes");
-static_assert(ROOT_SIGNATURE_DWORDS <= 64, "a root signature is at most 64 DWORDs");
 constexpr UINT RESOLVE_VERTICES = 3;
-// A frame's first pass: its start, the end of its copies to the GPU (the first pass's alone), the end of its shadow maps,
-// and its end.
-constexpr UINT QUERIES_PER_FRAME = 4;
-// The shader-visible heap: the multisampled target's view, the shadow array's, the neutral textures' eighteen, then
-// eighteen for each part with an image. There is no sampler heap: every sampler is static.
+// A frame's first pass: its start, the end of its copies to the GPU (the first pass's alone), the end of the lamps' shadow
+// maps, the end of the star's, and its end.
+constexpr UINT QUERIES_PER_FRAME = 5;
+// The shader-visible heap: the multisampled target's view, the shadow array's, the star's map's, the neutral textures'
+// eighteen, then eighteen for each part with an image. There is no sampler heap: every sampler is static.
 constexpr UINT HEAP_SAMPLES = 0;
 constexpr UINT HEAP_SHADOWS = 1;
-constexpr UINT HEAP_NEUTRAL = 2;
+constexpr UINT HEAP_STAR = 2;
+constexpr UINT HEAP_NEUTRAL = 3;
 // A part's images: three a material, for each of the six with a colour (ADR-079), t0 to t17 in space 1.
 constexpr UINT IMAGE_COUNT = static_cast<UINT>(MODEL_SURFACE_COUNT * MODEL_SLOT_COUNT);
 constexpr UINT HEAP_FIXED = HEAP_NEUTRAL + IMAGE_COUNT;
@@ -82,6 +83,21 @@ struct ShadowConstants
   std::array<float, 4> light = {};
 };
 constexpr UINT SHADOW_CONSTANT_COUNT = static_cast<UINT>(sizeof(ShadowConstants) / sizeof(std::uint32_t));
+
+/// What the lit pass reads of the star's map (Shader/MeshPS.hlsl, b3): the world to the map, a texel's metres along u and
+/// v, the depth's range in metres, and 1 when there is a map.
+struct StarConstants
+{
+  ClipTransform rows = {};
+  std::array<float, 4> map = {0.0f, 0.0f, 1.0f, 0.0f};
+};
+constexpr UINT STAR_CONSTANT_COUNT = static_cast<UINT>(sizeof(StarConstants) / sizeof(std::uint32_t));
+static_assert(STAR_CONSTANT_COUNT == 20, "the star's map's constants are 20 root constants");
+// The lit pass's root signature's size: 5 root views, the instance's and the star's constants, and 4 tables, the shadow
+// array's, the images', the star's map's and the resolve's.
+constexpr UINT ROOT_SIGNATURE_DWORDS = (5 * ROOT_VIEW_DWORDS) + INSTANCE_CONSTANT_COUNT + STAR_CONSTANT_COUNT + 4;
+static_assert(ROOT_SIGNATURE_DWORDS == 50, "the lit pass's root signature is 50 DWORDs: change ADR-079 and D321's ADR when it changes");
+static_assert(ROOT_SIGNATURE_DWORDS <= 64, "a root signature is at most 64 DWORDs");
 
 /// How a part's materials look, as Shader/MeshPS.hlsl reads it from g_partLooks by the instance's part: each material's
 /// emission factor times its strength, the fourth its normal map's scale; and which of its eighteen images it has, bit
@@ -257,6 +273,9 @@ bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, boo
   m_shadows.Reset();
   m_shadowBytes = 0;
   m_shadowCache.Resize(0);
+  m_starShadow.Reset();
+  m_starKey.reset();
+  m_starView = {};
   m_timestampsWritten = {};
   m_uploadTimed = {};
   m_uploadGpuMilliseconds.reset();
@@ -275,7 +294,8 @@ bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, boo
                     levels.NumQualityLevels > 0;
   }
   m_parts = _table.parts;
-  if (!CreateRootSignatures() || !CreateGeometry(_table) || !CreateTextures(_table) || !CreateHeaps() || !CreatePipelines())
+  if (!CreateRootSignatures() || !CreateGeometry(_table) || !CreateTextures(_table) || !CreateHeaps() || !CreateStarShadow() ||
+      !CreatePipelines())
   {
     m_pipeline.Reset();
     return false;
@@ -318,22 +338,23 @@ void MeshPipeline::BeginFrame(std::uint32_t _frameIndex) noexcept
 
   const auto milliseconds = [this](std::uint64_t _from, std::uint64_t _to)
   { return static_cast<double>(_to - _from) * 1000.0 / static_cast<double>(m_timestampFrequency); };
-  if (ticks[3] >= ticks[2] && ticks[2] >= ticks[1] && ticks[1] >= ticks[0])
+  if (std::is_sorted(ticks.begin(), ticks.end()))
   {
     if (m_uploadTimed[_frameIndex])
     {
       m_uploadGpuMilliseconds = milliseconds(ticks[0], ticks[1]);
     }
     m_lastShadowGpuMilliseconds = milliseconds(ticks[1], ticks[2]);
-    m_lastLitGpuMilliseconds = milliseconds(ticks[2], ticks[3]);
-    m_lastGpuMilliseconds = milliseconds(ticks[1], ticks[3]);
+    m_lastStarShadowGpuMilliseconds = milliseconds(ticks[2], ticks[3]);
+    m_lastLitGpuMilliseconds = milliseconds(ticks[3], ticks[4]);
+    m_lastGpuMilliseconds = milliseconds(ticks[1], ticks[4]);
   }
   m_uploadTimed[_frameIndex] = false;
 }
 
-void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants, std::span<const MeshInstance> _instances,
-                          std::span<const MeshLight> _lights, std::span<const std::uint32_t> _lightIndices,
-                          const MeshTransform& _stationFrame, UploadRing& _ring)
+void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _sceneConstants, const std::array<float, 4>& _starToward,
+                          std::span<const MeshInstance> _instances, std::span<const MeshLight> _lights,
+                          std::span<const std::uint32_t> _lightIndices, const MeshTransform& _stationFrame, UploadRing& _ring)
 {
   if (!Ready() || _frame.frameIndex >= SwapChain::FRAME_COUNT || !EnsureTargets(_frame.widthPixels, _frame.heightPixels))
   {
@@ -363,6 +384,15 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   if (timed)
   {
     commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 2);
+  }
+  // The star's map (D321), made when the star's direction in the station's space or what it falls on changes.
+  {
+    const GpuScope starEvent(commandList, "Mesh Star Shadow");
+    RecordStarShadow(commandList, _instances, MeshStarInStation(_starToward, _stationFrame));
+  }
+  if (timed)
+  {
+    commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 3);
   }
   // The lit pass reads the lights and their views from the world: the station's space carried by its frame.
   const MeshTransform fromWorld = MeshRigidInverse(_stationFrame);
@@ -404,6 +434,15 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   commandList->SetGraphicsRootDescriptorTable(ROOT_SHADOWS, viewsAt(HEAP_SHADOWS));
   commandList->SetGraphicsRootShaderResourceView(ROOT_PART, m_looks->GetGPUVirtualAddress());
   commandList->SetGraphicsRootDescriptorTable(ROOT_TEXTURES, viewsAt(HEAP_NEUTRAL));
+  // The star's map, seen from the world as the lamps' are.
+  StarConstants star;
+  if (m_starView.valid)
+  {
+    star.rows = MeshClipAfter(fromWorld, m_starView.clip);
+    star.map = {m_starView.texelMeters[0], m_starView.texelMeters[1], m_starView.depthMeters, 1.0f};
+  }
+  commandList->SetGraphicsRoot32BitConstants(ROOT_STAR, STAR_CONSTANT_COUNT, &star, 0);
+  commandList->SetGraphicsRootDescriptorTable(ROOT_STAR_MAP, viewsAt(HEAP_STAR));
   if (m_multisample)
   {
     target = m_colorTargetHeap->GetCPUDescriptorHandleForHeapStart();
@@ -469,7 +508,7 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
 
   if (timed)
   {
-    commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 3);
+    commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 4);
     commandList->ResolveQueryData(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery, QUERIES_PER_FRAME,
                                   m_timestampReadback.Get(), static_cast<UINT64>(firstQuery) * sizeof(std::uint64_t));
     m_timestampsWritten[_frame.frameIndex] = true;
@@ -503,8 +542,10 @@ bool MeshPipeline::CreateRootSignatures() noexcept
   texturesRange.NumDescriptors = IMAGE_COUNT;
   texturesRange.BaseShaderRegister = 0; // t0 to t17, space 1
   texturesRange.RegisterSpace = 1;
+  D3D12_DESCRIPTOR_RANGE starRange = samplesRange;
+  starRange.BaseShaderRegister = 8; // t8
 
-  std::array<D3D12_ROOT_PARAMETER, 9> parameters = {};
+  std::array<D3D12_ROOT_PARAMETER, 11> parameters = {};
   parameters[ROOT_SCENE].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
   parameters[ROOT_SCENE].Descriptor.ShaderRegister = 0; // b0
   parameters[ROOT_SCENE].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -530,6 +571,14 @@ bool MeshPipeline::CreateRootSignatures() noexcept
   parameters[ROOT_TEXTURES].DescriptorTable.NumDescriptorRanges = 1;
   parameters[ROOT_TEXTURES].DescriptorTable.pDescriptorRanges = &texturesRange;
   parameters[ROOT_TEXTURES].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[ROOT_STAR_MAP].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[ROOT_STAR_MAP].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[ROOT_STAR_MAP].DescriptorTable.pDescriptorRanges = &starRange;
+  parameters[ROOT_STAR_MAP].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[ROOT_STAR].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+  parameters[ROOT_STAR].Constants.ShaderRegister = 3; // b3
+  parameters[ROOT_STAR].Constants.Num32BitValues = STAR_CONSTANT_COUNT;
+  parameters[ROOT_STAR].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
   parameters[ROOT_SAMPLES].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
   parameters[ROOT_SAMPLES].DescriptorTable.NumDescriptorRanges = 1;
   parameters[ROOT_SAMPLES].DescriptorTable.pDescriptorRanges = &samplesRange;
@@ -739,6 +788,16 @@ bool MeshPipeline::CreatePipelines() noexcept
   shadow.DSVFormat = SHADOW_FORMAT;
   shadow.SampleDesc = {1, 0};
   if (FAILED(m_device->CreateGraphicsPipelineState(&shadow, IID_PPV_ARGS(&m_shadowPipeline))))
+  {
+    return false;
+  }
+  // The star's map (D321): the depth the orthographic view gives, with no pixel shader; a caster nearer the star than the
+  // fit's near end, a moving ship, is clamped to it rather than clipped, so it still casts.
+  D3D12_GRAPHICS_PIPELINE_STATE_DESC star = shadow;
+  star.VS = {g_MeshStarShadowVS, sizeof(g_MeshStarShadowVS)};
+  star.PS = {nullptr, 0};
+  star.RasterizerState.DepthClipEnable = FALSE;
+  if (FAILED(m_device->CreateGraphicsPipelineState(&star, IID_PPV_ARGS(&m_starShadowPipeline))))
   {
     return false;
   }
@@ -1193,6 +1252,102 @@ bool MeshPipeline::EnsureShadowArray(std::uint32_t _slices)
   m_device->CreateShaderResourceView(m_shadows.Get(), &view, shadows);
   m_shadowCache.Resize(_slices);
   return true;
+}
+
+bool MeshPipeline::CreateStarShadow() noexcept
+{
+  m_starTargetHeap = MakeHeap(m_device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE);
+  if (m_starTargetHeap == nullptr)
+  {
+    return false;
+  }
+  D3D12_RESOURCE_DESC desc = {};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  desc.Width = MESH_STAR_SHADOW_SIZE;
+  desc.Height = MESH_STAR_SHADOW_SIZE;
+  desc.DepthOrArraySize = 1;
+  desc.MipLevels = 1;
+  desc.Format = DXGI_FORMAT_R16_TYPELESS; // written as depth, read as a number
+  desc.SampleDesc.Count = 1;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+  desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+  D3D12_CLEAR_VALUE clear = {};
+  clear.Format = SHADOW_FORMAT;
+  clear.DepthStencil.Depth = CLEAR_DEPTH;
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
+  m_starState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+  if (FAILED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, m_starState, &clear, IID_PPV_ARGS(&m_starShadow))))
+  {
+    m_starShadow.Reset();
+    return false;
+  }
+  m_starShadowBytes = m_device->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes;
+  D3D12_DEPTH_STENCIL_VIEW_DESC target = {};
+  target.Format = SHADOW_FORMAT;
+  target.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+  m_device->CreateDepthStencilView(m_starShadow.Get(), &target, m_starTargetHeap->GetCPUDescriptorHandleForHeapStart());
+  D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
+  view.Format = DXGI_FORMAT_R16_UNORM;
+  view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+  view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  view.Texture2D.MipLevels = 1;
+  D3D12_CPU_DESCRIPTOR_HANDLE star = m_shaderHeap->GetCPUDescriptorHandleForHeapStart();
+  star.ptr += static_cast<SIZE_T>(HEAP_STAR) * m_shaderDescriptorBytes;
+  m_device->CreateShaderResourceView(m_starShadow.Get(), &view, star);
+  return true;
+}
+
+void MeshPipeline::RecordStarShadow(ID3D12GraphicsCommandList* _commandList, std::span<const MeshInstance> _instances,
+                                    const std::array<float, 3>& _towardStar)
+{
+  m_lastStarShadowMade = false;
+  const std::uint64_t key = MeshStarShadowKey(_towardStar, _instances, m_parts);
+  if (m_starKey == key || m_starShadow == nullptr)
+  {
+    return;
+  }
+  m_starKey = key;
+  m_starView = MeshStarShadowView(_towardStar, _instances, m_parts);
+  if (!m_starView.valid)
+  {
+    return;
+  }
+  const auto toState = [&](D3D12_RESOURCE_STATES _state)
+  {
+    const D3D12_RESOURCE_BARRIER barrier = Transition(m_starShadow.Get(), m_starState, _state);
+    _commandList->ResourceBarrier(1, &barrier);
+    m_starState = _state;
+  };
+  toState(D3D12_RESOURCE_STATE_DEPTH_WRITE);
+  const D3D12_VIEWPORT viewport = {0.0f, 0.0f, static_cast<float>(MESH_STAR_SHADOW_SIZE), static_cast<float>(MESH_STAR_SHADOW_SIZE),
+                                   0.0f, 1.0f};
+  const D3D12_RECT scissor = {0, 0, static_cast<LONG>(MESH_STAR_SHADOW_SIZE), static_cast<LONG>(MESH_STAR_SHADOW_SIZE)};
+  _commandList->RSSetViewports(1, &viewport);
+  _commandList->RSSetScissorRects(1, &scissor);
+  _commandList->SetGraphicsRootSignature(m_shadowRootSignature.Get());
+  _commandList->SetPipelineState(m_starShadowPipeline.Get());
+  _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+  _commandList->IASetVertexBuffers(0, 1, &m_vertexView);
+  _commandList->IASetIndexBuffer(&m_indexView);
+  const D3D12_CPU_DESCRIPTOR_HANDLE target = m_starTargetHeap->GetCPUDescriptorHandleForHeapStart();
+  _commandList->ClearDepthStencilView(target, D3D12_CLEAR_FLAG_DEPTH, CLEAR_DEPTH, 0, 0, nullptr);
+  _commandList->OMSetRenderTargets(0, nullptr, FALSE, &target);
+  // Every solid, the lamps' faces among them and the moving ships too; never a glow.
+  ShadowConstants constants;
+  constants.view = m_starView.clip;
+  for (const MeshInstance& instance : _instances)
+  {
+    if (instance.part >= m_parts.size() || m_parts[instance.part].glow)
+    {
+      continue;
+    }
+    const ModelPart& part = m_parts[instance.part];
+    constants.world = instance.world;
+    _commandList->SetGraphicsRoot32BitConstants(0, SHADOW_CONSTANT_COUNT, &constants, 0);
+    _commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, part.baseVertex, 0);
+  }
+  toState(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  m_lastStarShadowMade = true;
 }
 
 void MeshPipeline::TransitionShadows(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept
