@@ -53,9 +53,6 @@
     <ClCompile Include="BaseStationTests.cpp">
       <Filter>Base</Filter>
     </ClCompile>
-    <ClCompile Include="SeedStackTests.cpp">
-      <Filter>Base</Filter>
-    </ClCompile>
     <ClCompile Include="ArrivalTests.cpp">
       <Filter>Base</Filter>
     </ClCompile>
@@ -127,10 +124,5 @@
     <None Include="packages.config">
       <Filter>Build</Filter>
     </None>
-  </ItemGroup>
-  <ItemGroup>
-    <CopyFileToFolders Include="..\..\GameData\Models\*.glb">
-      <Filter>Base</Filter>
-    </CopyFileToFolders>
   </ItemGroup>
 </Project>
