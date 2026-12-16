@@ -214,7 +214,7 @@
     <ClCompile Include="LayoutTests.cpp" />
     <ClCompile Include="MapLabelTests.cpp" />
     <ClCompile Include="MeshViewTests.cpp" />
-    <ClCompile Include="ModelTableTests.cpp" />
+    <ClCompile Include="ObjModelTests.cpp" />
     <ClCompile Include="PixMarkersTests.cpp" />
     <ClCompile Include="ScreenMetricsTests.cpp" />
     <ClCompile Include="TextSystemTests.cpp" />
@@ -233,6 +233,14 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The parts' models, beside the test DLL as beside the executable, for ObjModelTests to read (ADR-076).
+         CopyFileToFolders takes part in Visual Studio's fast up-to-date check, so a model exported from Blender is
+         copied on F5 with no code changed. -->
+    <CopyFileToFolders Include="..\..\GameData\Models\*.obj;..\..\GameData\Models\Materials.mtl">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

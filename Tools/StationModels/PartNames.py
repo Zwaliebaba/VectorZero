@@ -1,8 +1,9 @@
-"""Every part of the baked table, with the number it has there for good, and what the header says of it.
+"""Every part of the station and the ships, with the number it has for good, and what StationParts.h says of it.
 
-A part's number is its value in enum class StationPart and its partId in StationParts.bin. A new part takes
-the next free number; a number is never given to another part, so the game's code and an old table cannot
-come to disagree about what a number means.
+A part's number is its value in enum class StationPart, edited by hand in NeuronClient/StationParts.h, and its file is
+GameData/Models/<name>.obj (ADR-076). Check.py holds the header equal to this table. A new part takes the next free
+number and a file of its name; a number is never given to another part, so the game's code and the files cannot come to
+disagree about what a number means.
 
 This module imports nothing, so that Check.py can read it without Blender.
 """
@@ -36,7 +37,7 @@ PART_IDS = {
   'Raider': 25,
 }
 
-# What the generated header says of each part, beside its name.
+# What the header says of each part, beside its name, and the first line of its file.
 PART_NOTES = {
   'Keel': "the lifter's berth, the reactor and its radiators: the foot of every station",
   'DepotTier': 'a length of spine with two cradles: one for every two levels of the Depot',

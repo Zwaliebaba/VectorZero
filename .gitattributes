@@ -103,5 +103,6 @@
 *.rc            -text
 *.rc2           -text
 
-# The baked table of models (ADR-072) is bytes a tool wrote, and the same bytes on every run: never a text file.
-*.bin           binary
+# The parts' models (ADR-076): text Blender writes with LF, and that a Windows checkout must not rewrite.
+*.obj           text eol=lf
+*.mtl           text eol=lf

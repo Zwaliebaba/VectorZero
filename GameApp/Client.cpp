@@ -5,16 +5,19 @@
 #include "Arden.h"
 #include "BodyCard.h"
 #include "Monitor.h"
+#include "ObjModel.h"
 #include "PixMarkers.h"
 #include "RunFile.h"
 #include "SeatReading.h"
 #include "SeatText.h"
+#include "StationParts.h"
 #include "TopBar.h"
 #include "Tuning.h"
 
 #include <shellapi.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -23,7 +26,6 @@
 #include <format>
 #include <limits>
 #include <optional>
-#include <span>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -49,12 +51,46 @@ constexpr std::uint8_t DEVELOPER_KEY_DIGIT = 9;
 /// However fast sim time runs, the system screen is drawn no more often than this.
 constexpr double SEAT_FRAME_FLOOR_SECONDS = 0.1;
 
-/// The baked table of models, as VectorZero.rc names it among the executable's resources (ADR-072).
-constexpr const wchar_t* STATION_PARTS_RESOURCE = L"STATIONPARTS";
-
 /// The station is drawn at one sample a pixel. The mesh pipeline can draw it at four; whether that ships is open until
 /// the tablet's figures are measured (ADR-072).
 constexpr bool STATION_MULTISAMPLE = false;
+
+/// The folder the executable is in, from its own path; empty when Windows cannot say.
+[[nodiscard]] std::filesystem::path ExecutableFolder()
+{
+  std::wstring path(MAX_PATH, L'\0');
+  for (;;)
+  {
+    const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+    if (length == 0)
+    {
+      return {};
+    }
+    if (length < path.size())
+    {
+      path.resize(length);
+      return std::filesystem::path(path).parent_path();
+    }
+    path.resize(path.size() * 2);
+  }
+}
+
+/// _text, UTF-8, as the wide text a message box shows.
+[[nodiscard]] std::wstring WideFromUtf8(const std::string& _text)
+{
+  if (_text.empty())
+  {
+    return {};
+  }
+  const int size = static_cast<int>(_text.size());
+  const int length = MultiByteToWideChar(CP_UTF8, 0, _text.data(), size, nullptr, 0);
+  std::wstring wide(static_cast<std::size_t>(std::max(length, 0)), L'\0');
+  if (length > 0)
+  {
+    MultiByteToWideChar(CP_UTF8, 0, _text.data(), size, wide.data(), length);
+  }
+  return wide;
+}
 
 /// The command line and %LOCALAPPDATA%, read through Windows and handed to ParseLaunchOptions.
 [[nodiscard]] LaunchParse ReadLaunchOptions()
@@ -182,11 +218,11 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(m_window.Handle(), L"DirectWrite could not be started.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
-  // The station's parts: every base is drawn as its station, and there is no other base screen (D296, D308). A table
+  // The station's parts: every base is drawn as its station, and there is no other base screen (D296, D308). A model
   // that cannot be read, or a mesh pipeline that cannot be made, stops the launch.
-  if (!CreateStation())
+  if (const std::optional<std::wstring> fault = CreateStation())
   {
-    MessageBoxW(m_window.Handle(), L"The station's models could not be read or drawn on this machine.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
+    MessageBoxW(m_window.Handle(), fault->c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
   m_systemScreen.SetStation(&m_stationTable);
@@ -409,25 +445,33 @@ void Client::ObserveAttention()
   m_window.RequestRedraw();
 }
 
-bool Client::CreateStation()
+std::optional<std::wstring> Client::CreateStation()
 {
-  // The table is a resource of the executable (VectorZero.rc): it is mapped with the image, and stays where it is
-  // for as long as the process runs. Nothing is read from disk (AGENTS.md section 2).
-  const HRSRC found = FindResourceW(nullptr, STATION_PARTS_RESOURCE, RT_RCDATA);
-  if (found == nullptr)
+  // The models are files the owner edits in Blender (ADR-076), copied by the build to GameData\Models beside the
+  // executable. The folder is found from the executable's own path, never the working directory, which a shortcut or a
+  // test harness may set anywhere.
+  std::filesystem::path folder = ExecutableFolder();
+  if (folder.empty())
   {
-    return false;
+    return std::wstring(L"The station's models could not be found: the executable's own path is not known.");
   }
-  const HGLOBAL loaded = LoadResource(nullptr, found);
-  const DWORD bytes = SizeofResource(nullptr, found);
-  const void* const data = loaded != nullptr ? LockResource(loaded) : nullptr;
-  if (data == nullptr || bytes == 0)
+  folder /= L"GameData";
+  folder /= L"Models";
+  std::array<NeuronClient::ObjFile, NeuronClient::STATION_PART_COUNT> files = {};
+  for (std::uint32_t part = 0; part < NeuronClient::STATION_PART_COUNT; ++part)
   {
-    return false;
+    files[part] = {part, NeuronClient::STATION_PART_NAMES[part]};
   }
-  const std::span<const std::byte> table(static_cast<const std::byte*>(data), bytes);
-  return NeuronClient::ReadModelTable(table, m_stationTable) == NeuronClient::ModelFault::None &&
-         m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE);
+  std::size_t droppedTriangles = 0;
+  if (const std::optional<std::string> fault = NeuronClient::LoadObjFolder(folder, files, m_stationTable, droppedTriangles))
+  {
+    return std::format(L"The station's models could not be read: GameData\\Models\\{}", WideFromUtf8(*fault));
+  }
+  if (!m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE))
+  {
+    return std::wstring(L"The station's models could not be drawn on this machine.");
+  }
+  return std::nullopt;
 }
 
 void Client::ShowDeveloperControls()

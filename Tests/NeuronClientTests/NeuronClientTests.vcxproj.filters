@@ -19,6 +19,9 @@
     <Filter Include="Window">
       <UniqueIdentifier>{DABD2C2A-21D9-5F88-8C1B-69189205649E}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Models">
+      <UniqueIdentifier>{8A4C2E91-3D5B-5F7A-B1C6-9E0D4F2A7B38}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -35,7 +38,7 @@
     <ClCompile Include="MeshViewTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
-    <ClCompile Include="ModelTableTests.cpp">
+    <ClCompile Include="ObjModelTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="ColorTests.cpp">
@@ -73,5 +76,10 @@
     <None Include="packages.config">
       <Filter>Build</Filter>
     </None>
+  </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="..\..\GameData\Models\*.obj;..\..\GameData\Models\Materials.mtl">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
   </ItemGroup>
 </Project>

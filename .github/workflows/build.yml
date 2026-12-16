@@ -289,6 +289,35 @@ jobs:
             exit $buildExitCode
           }
 
+      # The models are copied by CopyFileToFolders items, which Visual Studio's fast up-to-date check tracks through their
+      # .tlog files (ADR-076). This proves the copy on a built tree: the copies match the sources, the tracking logs name a
+      # model, and a model changed with no code changed is copied again by the next build. It then puts the model back.
+      - name: Check the models are copied, and copied again when one changes
+        if: matrix.leg == 'app'
+        shell: pwsh
+        run: |
+          $out = "$env:PLATFORM/$env:CONFIGURATION/GameData/Models"
+          $sources = @(Get-ChildItem GameData/Models -File | Where-Object { $_.Extension -eq '.obj' -or $_.Name -eq 'Materials.mtl' })
+          foreach ($source in $sources) {
+            $copy = Join-Path $out $source.Name
+            if (-not (Test-Path $copy) -or (Get-FileHash $copy).Hash -ne (Get-FileHash $source.FullName).Hash) { throw "$copy is not a copy of $($source.Name)." }
+          }
+          Write-Output "$($sources.Count) models copied beside the executable."
+          $logs = @(Get-ChildItem "$env:PLATFORM/$env:CONFIGURATION/Intermediate" -Recurse -File -Filter '*.tlog' | Where-Object { (Get-Content -Raw $_.FullName) -match 'KEEL\.OBJ' })
+          if ($logs.Count -eq 0) { throw 'No tracking log names Keel.obj: the fast up-to-date check would not see a changed model.' }
+          $logs | ForEach-Object { Write-Output "tracked in $($_.FullName.Substring((Get-Location).Path.Length + 1))" }
+          $model = 'GameData/Models/Keel.obj'
+          Add-Content -Path $model -Value '# changed by CI, to see it copied again'
+          $started = Get-Date
+          & msbuild "${{ steps.solution.outputs.path }}" "/t:$env:APP_TARGETS" /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /m /nologo /v:minimal /warnaserror
+          if ($LASTEXITCODE -ne 0) { throw 'The build after changing a model failed.' }
+          Write-Output ("The build after changing a model took {0:N1} s." -f ((Get-Date) - $started).TotalSeconds)
+          if ((Get-FileHash "$out/Keel.obj").Hash -ne (Get-FileHash $model).Hash) { throw 'A changed model was not copied by the next build.' }
+          Write-Output 'The changed model was copied by the next build.'
+          git checkout -- $model
+          & msbuild "${{ steps.solution.outputs.path }}" "/t:$env:APP_TARGETS" /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /m /nologo /v:minimal /warnaserror
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$out/Keel.obj").Hash -ne (Get-FileHash $model).Hash) { throw 'The model was not put back.' }
+
       - name: Upload the Windows application
         if: matrix.leg != 'logic'
         uses: actions/upload-artifact@v4
@@ -297,6 +326,7 @@ jobs:
           path: |
             ${{ matrix.platform }}/${{ env.CONFIGURATION }}/VectorZero.exe
             ${{ matrix.platform }}/${{ env.CONFIGURATION }}/msquic.dll
+            ${{ matrix.platform }}/${{ env.CONFIGURATION }}/GameData/Models/*
           if-no-files-found: error
 
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
@@ -718,11 +748,11 @@ jobs:
       - name: Test the design documents' checker
         run: python3 Build/TestCheckDesign.py
 
-      # The baked table of models and the enum that names its parts, as committed (ADR-072). The check needs no
-      # Blender and no package, and is a tenth of a second (Tools/StationModels/README.md, section 2).
-      - name: Check the baked table of models
+      # The parts' models in GameData/Models, read under the game's loader's rules, and the enum that names them
+      # (ADR-076). The check needs no Blender and no package, and is a fifth of a second (Tools/StationModels/README.md).
+      - name: Check the models
         run: python3 Tools/StationModels/Check.py
 
-      - name: Test the baked table's checker
+      - name: Test the models' checker
         run: python3 Tools/StationModels/TestCheck.py
 

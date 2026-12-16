@@ -210,9 +210,6 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="VectorZero.rc" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\GameApp\GameApp.vcxproj">
       <Project>{AD4678A6-F333-5CB6-A165-C73802D1827C}</Project>
     </ProjectReference>
@@ -231,6 +228,14 @@
     <ProjectReference Include="..\NeuronCore\NeuronCore.vcxproj">
       <Project>{9C6DAE26-A54C-5FAC-AD28-6F5A60377BF0}</Project>
     </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The parts' models are files the game reads at startup (ADR-076): beside the executable, where Client finds them.
+         CopyFileToFolders takes part in Visual Studio's fast up-to-date check, so a model exported from Blender is
+         copied on F5 with no code changed. -->
+    <CopyFileToFolders Include="..\GameData\Models\*.obj;..\GameData\Models\Materials.mtl">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

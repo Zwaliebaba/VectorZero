@@ -7,6 +7,9 @@
     <Filter Include="Entry">
       <UniqueIdentifier>{6DCAB602-5FAC-546D-B830-35744099EAFA}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Models">
+      <UniqueIdentifier>{3B8E7C52-6F0D-5A1E-9C4B-2D7A8E5F1B60}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -27,8 +30,8 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="VectorZero.rc">
-      <Filter>Entry</Filter>
-    </ResourceCompile>
+    <CopyFileToFolders Include="..\GameData\Models\*.obj;..\GameData\Models\Materials.mtl">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
   </ItemGroup>
 </Project>

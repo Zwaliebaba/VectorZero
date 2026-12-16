@@ -90,9 +90,10 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
-  /// Reads the baked table of models out of the executable and makes the pipeline that draws it (ADR-072). False
-  /// when the table is not there or is refused, or the pipeline could not be made.
-  [[nodiscard]] bool CreateStation();
+  /// Reads the parts' models from GameData\Models beside the executable (ADR-076) and makes the pipeline that draws
+  /// them (ADR-072). On failure, what to tell the player: the file and line that was refused, or that the pipeline
+  /// could not be made.
+  [[nodiscard]] std::optional<std::wstring> CreateStation();
   /// The first week's system screen and its planet screens (SA.8, ADR-037), the only screens since
   /// SA.9 retired the seat screens (D117). Returns how much sim time may pass before it must be drawn
   /// again; a glide of the zoom asks for its frame through m_glideDueMilliseconds.
@@ -136,7 +137,7 @@ private:
   LaunchOptions m_options;
   DevControls m_dev;
   DevScreen m_devScreen;
-  NeuronClient::ModelTable m_stationTable; // the baked table, read at every launch (ADR-072)
+  NeuronClient::ModelTable m_stationTable; // the parts' models, read from their files at every launch (ADR-076)
   bool m_devOpen = false;
   std::wstring m_devStatus;
   RunMarks m_marks;

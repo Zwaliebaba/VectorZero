@@ -1,83 +1,64 @@
-# Station models (C-15, D296, D297)
+# Station models (C-15, C-28, ADR-072, ADR-076)
 
-The station and the ships are models, built by the Blender scripts in this folder and baked into the build (D297). Nobody models by hand: a part is a function in a script, so a change to a shape is a diff that can be reviewed. This folder holds:
+The station and the ships are models the owner edits by hand in Blender: one Wavefront OBJ file a part in `GameData/Models/`, which the game reads at startup (ADR-076). This folder holds:
 
-- **a script for each family of part**, which builds its geometry in code on `Kit.py`;
-- **`Bake.py`**, which writes the table the game reads, `NeuronClient/Model/StationParts.bin`, and the enum that names its parts, `NeuronClient/StationParts.h`, and checks the table by reading it back;
-- **`Check.py`**, the same check alone, over the committed files, which needs no Blender;
-- **`Render.py`**, which draws the pictures in `Design/Mockups/Station/` for the owner's approval;
-- **`Assembly.py`**, which says which parts make which module at which level. The game assembles from the same table, in section 4 below.
+- **`PartNames.py`**, every part with its number for good, which `NeuronClient/StationParts.h` repeats by hand;
+- **`ObjModel.py`**, the game's loader (`NeuronClient/ObjModel.cpp`) in plain Python: the same rules in the same order;
+- **`Check.py`**, which reads every file as the game will, and **`TestCheck.py`**, which tests it; neither needs Blender;
+- **`Render.py`**, which draws the pictures in `Design/Mockups/Station/` for the owner's approval from the files, with Blender;
+- **`Seed/`**, the scripts that built the parts in code and wrote the files once, on 16 December 2026. They are retired: `Seed/README.md` says what running them again would do.
 
-It is a development tool under `Tools/`: it never ships and never links, so R14 does not bind it. The executable reads the baked table and no model format (R14, `Design/3DPlan.md` section 6). There is no `.blend` file, no downloaded asset and no image texture here: every vertex comes from these scripts.
+It is a development tool under `Tools/`: it never ships and never links, so R14 does not bind it. The game's loader is our own code (R14).
 
-## 1. Install, bake, render
+## 1. Edit a part
 
-It needs **Python 3.13** and Blender as a Python module, `bpy` 5.3.1, which `requirements.txt` pins. The wheel is 428 MB and is built for Python 3.13 alone, so another Python finds no `bpy` 5.3.1 to install.
+1. **Import** the part in Blender: File, Import, Wavefront (.obj), `GameData/Models/<Part>.obj`, with **Forward Axis -Z**, **Up Axis Y** and **Scale 1.0** (Blender's defaults). The materials come in by name from `Materials.mtl`, in the colours the game draws them.
+2. **Edit** it. Keep the conventions of section 2 and assign each face one of the seven materials. Use a modifier if you like: the export applies it.
+3. **Export** over the same file: File, Export, Wavefront (.obj), with **Limit to Selected Only** on and only the part selected, **Forward Axis -Z**, **Up Axis Y**, **Scale 1.0**, **Apply Modifiers** on, **Normals** on ("Write normals"), **Materials** on ("Write materials", which writes the `usemtl` lines the game reads), and **UV Coordinates** off, since the game passes them over. **Triangulated Mesh** is optional: the loader triangulates any polygon, concave ones included. The exporter also writes a `<Part>.mtl` beside the file; git ignores it, and the game reads only the names.
+4. **Check** it: `python3 Tools/StationModels/Check.py`. A fault names the file and the line.
+5. **Run the game.** The build copies the files beside the executable, even when no code changed (F5 is enough), and the game reads them at launch; a file it refuses stops the launch with the same file and line.
+6. **Commit** the file, and the pictures if you rendered them. `ObjModelTests.EveryCommittedFileReadsClean` holds every committed file to the same rules on Windows; it pins no shape, so an edit needs no change to it.
 
 ```sh
-python3.13 -m pip install -r Tools/StationModels/requirements.txt
+python3 Tools/StationModels/Check.py           # no Blender: every file reads clean, the budget holds, the header names the parts
+python3 Tools/StationModels/TestCheck.py       # no Blender: the loader's rules, case by case, and the committed files
 
-python3 Tools/StationModels/Bake.py            # build every part, write the two files, read the table back and check it
-python3 Tools/StationModels/Bake.py --check    # write nothing; fail unless the committed files are these bytes
-python3 Tools/StationModels/Check.py           # no Blender: is the committed table sound, and does the header name its parts
-python3 Tools/StationModels/TestCheck.py       # no Blender: does Check.py refuse a material past the last and a part half glow
-
+python3.13 -m pip install -r Tools/StationModels/requirements.txt   # bpy 5.3.1, for the pictures: Python 3.13 only, 428 MB
 python3 Tools/StationModels/Render.py          # every picture, to Design/Mockups/Station/
 python3 Tools/StationModels/Render.py Hulls StationPhone      # some of them
 python3 Tools/StationModels/Render.py --backfaces --out /tmp/x  # faces seen from behind in magenta
-python3 Tools/StationModels/Assembly.py        # print section 4's table of modules
 ```
 
-Measured on a four-core Linux container, 15 December 2026: a bake takes 0.85 s, of which building the 26 parts is 0.3 s and the rest is loading Blender; `Check.py` takes 0.1 s; all eleven pictures take 14 s.
+Measured on a four-core Linux container, 16 December 2026: `Check.py` takes 0.16 s, all eleven pictures 17 s.
 
-**After changing a part:** bake, render, run `Render.py --backfaces` and look for magenta, and commit the scripts, the two generated files and the pictures together.
+**After changing a part:** check, render, run `Render.py --backfaces` and look for magenta, and commit the file and the pictures together.
 
-## 2. The baked table
+## 2. The files and the rules
 
-The layout is the leader's and is fixed. One file, little-endian:
+**Conventions** are glTF's: right-handed, metres, +Y along the spire toward the mast, a front face counter-clockwise. A part that stacks has its origin on the axis at its lower face. A ship's origin is its centre, its nose toward -Z and its roof toward +Y. Blender's OBJ importer and exporter map these with Forward -Z and Up Y.
 
-```
-Header, 16 bytes
-  char     magic[4]      "VZM1"
-  uint32   partCount
-  uint32   vertexCount
-  uint32   indexCount
-Parts, partCount records of 48 bytes
-  uint32   partId        a value of enum class StationPart
-  uint32   firstIndex    into the index table
-  uint32   indexCount    a multiple of 3
-  int32    baseVertex    added to each index
-  float    boundsMin[3]  metres, in the part's own space
-  float    boundsMax[3]
-  uint32   reserved[2]   zero
-Vertices, vertexCount records of 28 bytes
-  float    position[3]   metres, in the part's own space
-  float    normal[3]     unit length
-  uint32   material      0 hull, 1 panel, 2 glass, 3 lamp, 4 truss, 5 accent, 6 glow
-Indices, indexCount values of uint32
-```
+**The materials** are the names in `Materials.mtl`, in the order of their numbers: 0 `hull`, 1 `panel`, 2 `glass`, 3 `lamp`, 4 `truss`, 5 `accent`, 6 `glow`. The game reads the name of each `usemtl` and nothing else of the MTL; the `Kd` there is the colour the game draws the material in, so that Blender shows it the same. A material named otherwise, `hull.001` for a copy Blender made, is a fault.
 
-**Conventions** are glTF's: right-handed, +Y along the spire toward the mast, a front face counter-clockwise. A part that stacks has its origin on the axis at its lower face. A ship's origin is its centre, its nose toward -Z and its roof toward +Y.
+**What the loader reads** (`NeuronClient/ObjModel.h`, and `ObjModel.py` beside this file):
+- `v`, `vn`, `f` in the forms `v`, `v/vt`, `v//vn` and `v/vt/vn`, negative indices, polygons of three corners or more, `usemtl`, and comments; `vt`, `o`, `g`, `s`, `mtllib`, `l` and any other keyword are passed over.
+- A polygon is triangulated by ear clipping in its best-fit plane: a convex one is a fan from its first corner, a concave one is cut correctly.
+- A face with no `vn` gets its flat normal; a `vn` off unit length by more than 1e-5 is made unit.
+- Corners that share a position, a normal and a material are one vertex. A round surface has smooth normals across its faces and a hard edge has two vertices.
+- A triangle whose cross product is no longer than 1e-9 m² has no area to draw: it is dropped and counted, not refused. `Check.py` prints how many.
 
-**How the baker fills it.** The parts are in the order of their numbers, so record k is part k. Each part's indices and vertices follow the part before it, and its indices count from 0 within the part, so `baseVertex` is where its vertices begin. Corners that share a position, a normal and a material are one vertex. A round surface has smooth normals across its faces and a hard edge has two vertices; a solid of fewer than eight sides is faceted, as Command's hexagon is.
+**What it refuses,** naming the line: a material outside the seven; a face before any `usemtl`; an index out of range, or 0; a number that is not one, or is not finite as a single; a `vn` of zero length; a face with normals at some corners and not at others; a part with no faces; a part with some faces of glow and some not; and the budget.
 
-**The budget** is 100,000 vertices and 3 MB for everything. The table holds 23,089 vertices and 22,340 triangles in 915,836 bytes: a quarter of the vertices and a third of the bytes.
+**The budget** is 100,000 vertices and 3,000,000 bytes over every part, the bytes counted as the old baked layout would hold them (ADR-072: 16 a table, 48 a part, 28 a vertex, 4 an index). The seed holds 23,089 vertices and 22,340 triangles in 915,836 bytes: a quarter of the vertices and a third of the bytes. Its 26 files are 1,061,000 bytes.
 
-**The check.** `Bake.py` reads the written file back, and `Check.py` reads the committed one, and each fails on: a wrong magic or a size the counts do not explain; a count over the budget; a part number that is unknown or used twice; reserved words that are not zero; an index count that is not a multiple of 3; parts that do not follow one another or do not use every index and vertex; an index out of range; a vertex no triangle uses; bounds that are not its vertices'; a normal that is not finite or not unit length within 0.00001; a material above 6; a triangle with no area; a triangle wound against its normals; a part with some faces of glow and some not; and a header whose enum is not `PartNames.py`'s, name for name and number for number.
+**`Check.py` also holds** that every part has its file and no `.obj` names no part, that `Materials.mtl` defines the seven, and that `StationParts.h`'s enum, `STATION_PART_COUNT` and `STATION_PART_NAMES` are `PartNames.py`'s, name for name and number for number. It runs on Python 3.11 or later with the standard library alone; CI's Linux job runs it and `TestCheck.py` on every change.
 
-**`Check.py` needs no Blender.** It imports only the standard library and `PartNames.py`, and runs on Python 3.11 and 3.12 as well as 3.13, so a build can run it where `bpy` cannot be installed. It says whether the committed table is sound. Whether the table is what the scripts bake is `Bake.py --check`'s question, and that one needs Blender.
+**What the check cannot see** is a whole face wound inside out, since its normal turns with it. `Render.py --backfaces` shows that: it paints every face seen from behind in magenta, and a sound set of parts shows none. A card seen from both sides is two faces back to back, each on its own vertices: Blender keeps only one of two faces on the same vertices.
 
-**What the check cannot see** is a whole face wound inside out, since its normal turns with it. `Render.py --backfaces` shows that: it paints every face seen from behind in magenta, and a sound set of parts shows none.
+**A new part** takes the next free number in `PartNames.py`, the same name and number in `StationParts.h`'s enum and `STATION_PART_NAMES`, and a file `GameData/Models/<Name>.obj`. A number is never given to another part.
 
-## 3. The same bytes on every run
+## 3. The seed
 
-The same scripts and the same Blender give the same table, byte for byte. Three bakes in a row gave one SHA-256, and so did bakes under two other values of `PYTHONHASHSEED`. Three things make it so:
-
-- every position is rounded to a millimetre as it is made, so a last bit of a sine cannot reach the file;
-- every normal is rounded to 0.0001 and made unit again, so a last bit of Blender's normal cannot either;
-- nothing is iterated in an order that a hash or a clock decides, and faces are split into triangles by a fixed rule.
-
-The promise is for one version of Blender, the one pinned. `Bake.py` prints the version it ran on. Another version may give other bytes, and then the new table is committed with the new pin.
+The files were written once, on 16 December 2026, by `Seed/WriteObj.py` from the table the scripts in `Seed/` last baked, after `Seed/Bake.py --check` on `bpy` 5.3.1 confirmed the committed table was theirs. The game's loader, `ObjModel.py` and `Seed/Bake.py --check` each read the files back as that table, byte for byte (ADR-076).
 
 ## 4. Which parts make which module
 
@@ -137,7 +118,7 @@ The home station with Command 1 and three free sites is 130 m tall. With every m
 | Depot, level n | `DepotTier` t at 20t, turned 60t, for t under (n + 1) / 2 rounded down; `DepotTank` k at tier k / 2 rounded down, turned 60 times the tier, and 180 more when k is odd |
 | A free site | `Collar` at 0 |
 | A module in build | `BuildFrame` at the module's foot, stretched by the module's height / 20 |
-| Shield, level n | `ShieldField` at the keel's foot, stretched by the station's height / 600; `ShieldCoil` k for k under n, not stretched, at the middle of the k-th of n equal shares of the capsule's straight length (115 m to 485 m times that stretch), the shares stepping over the Dock's sections and 15 m either side of them, where its ships stand out past the coils (`Assembly.CoilHeights`). The game also draws both narrower round a station shorter than 600 m, by its share of 600 m and never under a half (`ShieldAcrossShare`, `GameApp/ShieldGlow.h`); the pictures are of the full station, where the share is 1 |
+| Shield, level n | `ShieldField` at the keel's foot, stretched by the station's height / 600; `ShieldCoil` k for k under n, not stretched, at the middle of the k-th of n equal shares of the capsule's straight length (115 m to 485 m times that stretch), the shares stepping over the Dock's sections and 15 m either side of them, where its ships stand out past the coils (`Seed/Assembly.py`'s `CoilHeights`). The game also draws both narrower round a station shorter than 600 m, by its share of 600 m and never under a half (`ShieldAcrossShare`, `GameApp/ShieldGlow.h`); the pictures are of the full station, where the share is 1 |
 
 **Where a ship stands.** These are for the game to use or to change; `Render.py` uses them for its pictures.
 
@@ -151,7 +132,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 
 ## 5. The parts
 
-| Number | Part | Script | What it is |
+| Number | Part | Seeded by, in `Seed/` | What it is |
 |---|---|---|---|
 | 0 | `Keel` | `Keel.py` | the lifter's berth, the reactor and two radiators: 94 m across, 44 m tall |
 | 1 | `DepotTier` | `Depot.py` | a length of spine with two cradles and two holds |
@@ -188,11 +169,11 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 
 **Nothing is a wing (D193).** There is no air, so no hull has a wing, a fin or a swept surface. Every flat panel is a radiator: a rectangle on a short boom, edge on to the axis of the ship or of the spire. Heat is shed where it is made: the keel's reactor, Command's core and each of its decks, and each ring of the Habitat carry their own pair, so the area grows with the level. At 18 W/m² nothing here is a solar array.
 
-**Materials.** Hull is the pressure hull and the tanks. Panel is a radiator, a walkway or a dark container. Glass is a row of windows. Truss is a strut, a boom or an engine bell. Accent is a fitting in the seat's colour. Glow is light and never a solid: the faint emission of the plasma the Shield's field holds, which the game draws added over the station by a pass of its own (C-21, ADR-072). A part is all glow or has none, and `Check.py` refuses one that is half glow.
+**Materials.** Hull is the pressure hull and the tanks. Panel is a radiator, a walkway or a dark container. Glass is a row of windows. Truss is a strut, a boom or an engine bell. Accent is a fitting in the seat's colour. Glow is light and never a solid: the faint emission of the plasma the Shield's field holds, which the game draws added over the station by a pass of its own (C-21, ADR-072). A part is all glow or has none, and the loader and `Check.py` refuse one that is half glow.
 
 ## 6. The pictures
 
-`Render.py` writes eleven PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
+`Render.py` imports each part's file with Blender's own OBJ importer and the settings of section 1, places the parts by `Seed/Assembly.py`'s tables, and writes eleven PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
 
 | File | What it shows |
 |---|---|
@@ -205,6 +186,6 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | `Hulls.png`, `HullsSilhouette.png` | the seven hulls at one scale: lit and three quarters on, then side on as black shapes |
 | `DockWithShips.png` | ships at the Dock's arms and the seat's ship at the lock, at true scale |
 
-**The light** is one hard distant light under a dark sky, with no bounce. A face in shadow shows a hundredth of its own colour, so that its edge can be seen. A lit lamp glows for the camera and lights nothing, as in the game, where a lamp's light is a value on the drawn part. The pictures are review material, not the game: the game's renderer draws the baked table its own way.
+**The light** is one hard distant light under a dark sky, with no bounce. A face in shadow shows a hundredth of its own colour, so that its edge can be seen. A lit lamp glows for the camera and lights nothing, as in the game, where a lamp's light is a value on the drawn part. The pictures are review material, not the game: the game's renderer draws the same files its own way.
 
-**Three things in the pictures are not in the table,** and are the leader's and the owner's to settle: which sites stand free at Command 1 (the pictures show three collars, which carry no module); which ship waits at which arm; and how the seat's ship sits at the lock.
+**Three things in the pictures are not in the files,** and are the leader's and the owner's to settle: which sites stand free at Command 1 (the pictures show three collars, which carry no module); which ship waits at which arm; and how the seat's ship sits at the lock.

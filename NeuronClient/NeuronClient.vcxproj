@@ -195,6 +195,7 @@
     <ClInclude Include="MeshPipeline.h" />
     <ClInclude Include="MeshView.h" />
     <ClInclude Include="ModelTable.h" />
+    <ClInclude Include="ObjModel.h" />
     <ClInclude Include="Monitor.h" />
     <ClInclude Include="PixMarkers.h" />
     <ClInclude Include="Renderer.h" />
@@ -222,6 +223,7 @@
     <ClCompile Include="MeshPipeline.cpp" />
     <ClCompile Include="MeshView.cpp" />
     <ClCompile Include="ModelTable.cpp" />
+    <ClCompile Include="ObjModel.cpp" />
     <ClCompile Include="Monitor.cpp" />
     <ClCompile Include="PixMarkers.cpp" />
     <ClCompile Include="Renderer.cpp" />
@@ -400,7 +402,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
-    <None Include="Model\StationParts.bin" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

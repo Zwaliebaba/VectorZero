@@ -9,7 +9,10 @@ so that it keeps its edge against the sky; nothing else lights the scene.
 
 --backfaces paints every face seen from behind in magenta: a part wound wrongly shows at once.
 
-The pictures are owner-review material, not the game: the game's renderer draws the baked table its own way.
+Each part is GameData/Models/<Part>.obj, imported by Blender's own OBJ importer with the settings README.md gives, so
+the pictures show the files as the owner edits them (ADR-076). Where the parts stand is Seed/Assembly.py's tables.
+
+The pictures are owner-review material, not the game: the game's renderer draws the same files its own way.
 """
 
 import argparse
@@ -21,11 +24,14 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-import Assembly
-from Command import LOCK_HEIGHT, LOCK_REACH
-from Dock import ARM_BERTH, ARM_HEIGHT
-from Kit import MATERIAL_NAMES, Pitch, Scale, Translate, Yaw
-from Parts import Builders
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'Seed'))
+
+import Assembly  # noqa: E402
+from Command import LOCK_HEIGHT, LOCK_REACH  # noqa: E402
+from Dock import ARM_BERTH, ARM_HEIGHT  # noqa: E402
+from Kit import MATERIAL_NAMES, Pitch, Scale, Translate, Yaw  # noqa: E402
+
+MODELS = Path(__file__).resolve().parents[2] / 'GameData' / 'Models'
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'Design' / 'Mockups' / 'Station'
@@ -125,7 +131,7 @@ class Stage:
     background.inputs['Strength'].default_value = 1.0
     world.cycles.sampling_method = 'NONE'
     self.scene.world = world
-    self.m_builders = {name: build for name, _, build in Builders()}
+    self.m_imported = {}
     self.m_camera = None
     self.glowShare = 1.0  # how bright the Shield's glow is drawn, by its level
 
@@ -176,14 +182,29 @@ class Stage:
   def Mesh(self, _part, _mode):
     key = (_part, _mode, self.glowShare)
     if key not in self.m_meshes:
-      mesh = bpy.data.meshes.new(f'{_part}-{_mode}')
-      bm = self.m_builders[_part]().Finish()
-      bm.to_mesh(mesh)
-      bm.free()
-      for name in MATERIAL_NAMES:
-        mesh.materials.append(self.Material(name, _mode))
+      mesh = self.Imported(_part).copy()
+      mesh.name = f'{_part}-{_mode}'
+      # The importer made a material for each name the file uses; each is drawn here in this picture's own way.
+      for slot, imported in enumerate(mesh.materials):
+        mesh.materials[slot] = self.Material(imported.name.split('.')[0], _mode)
       self.m_meshes[key] = mesh
     return self.m_meshes[key]
+
+  def Imported(self, _part):
+    """The part's file, as Blender's OBJ importer reads it with README.md's settings: its mesh, the object removed."""
+    if _part not in self.m_imported:
+      before = set(bpy.data.objects)
+      bpy.ops.wm.obj_import(filepath=str(MODELS / f'{_part}.obj'), forward_axis='NEGATIVE_Z', up_axis='Y')
+      added = [thing for thing in bpy.data.objects if thing not in before]
+      if len(added) != 1 or added[0].type != 'MESH':
+        raise RuntimeError(f'{_part}.obj imported as {len(added)} objects, not one mesh')
+      mesh = added[0].data
+      bpy.data.objects.remove(added[0])
+      unknown = [material.name for material in mesh.materials if material.name.split('.')[0] not in MATERIAL_NAMES]
+      if unknown:
+        raise RuntimeError(f'{_part}.obj names materials the game does not have: {unknown}')
+      self.m_imported[_part] = mesh
+    return self.m_imported[_part]
 
   def Part(self, _part, _matrix, _mode='lit'):
     thing = bpy.data.objects.new(_part, self.Mesh(_part, _mode))
