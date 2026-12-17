@@ -317,6 +317,23 @@ public:
     }
   }
 
+  // ADR-081 on ADR-005: a resumed launch catches up on its own thread to the clock's now at launch, and its loop's first
+  // catch-up covers the seconds after. The two steps give the state one would, byte for byte in the save.
+  TEST_METHOD(AResumedFirstWeekCaughtUpInTwoStepsIsInTheStateOfOne)
+  {
+    HostedRun saved(HostedRun::Scenario::FirstWeek);
+    saved.CatchUp(SimTime::Start() + SimDuration::Hours(72));
+    const std::vector<std::byte> bytes = saved.SaveBytes();
+    HostedRun oneStep(HostedRun::Scenario::FirstWeek);
+    HostedRun twoSteps(HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(oneStep.Restore(bytes, saved.DelayScaleHundredths()) && twoSteps.Restore(bytes, saved.DelayScaleHundredths()));
+    const SimTime now = oneStep.Now() + SimDuration::Days(7);
+    oneStep.CatchUp(now);
+    twoSteps.CatchUp(now - SimDuration::Seconds(3));
+    twoSteps.CatchUp(now);
+    Assert::IsTrue(oneStep.SaveBytes() == twoSteps.SaveBytes());
+  }
+
   // The reveal of the truth (ADR-015): appended to Truth.log in the run folder, a block a reveal.
   TEST_METHOD(TheTruthIsWrittenBesideTheLogs)
   {
