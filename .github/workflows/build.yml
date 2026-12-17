@@ -422,6 +422,12 @@ jobs:
           New-Item -ItemType Directory -Force $firstWeek | Out-Null
           & (Join-Path $capture 'ApplicationSmoke.exe') $application $firstWeek (Join-Path $capture 'application-smoke.json')
           if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke of the first week failed.' }
+          # The same run resumed from the save that launch left, as if left a day more and then a week more (--away, ADR-081):
+          # a resumed launch's catch-up before its first frame, which a new run never makes.
+          foreach ($days in 1, 7) {
+            & (Join-Path $capture 'ApplicationSmoke.exe') $application $firstWeek (Join-Path $capture "application-smoke-away-$days.json") $days
+            if ($LASTEXITCODE -ne 0) { throw "Actual x64 application smoke of the first week resumed $days days away failed." }
+          }
 
       - name: Upload the application smoke results
         if: matrix.leg == 'app'

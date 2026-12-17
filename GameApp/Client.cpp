@@ -294,6 +294,11 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       m_clock.Anchor() = saved->anchor;
       m_marks = saved->marks;
       resumed = true;
+      // --away, a developer's: the run caught up as if it had been left that many days more (ADR-081).
+      if (m_options.awayDays > 0)
+      {
+        m_clock.Anchor().JumpAhead(WallClock::WallNow(), CommonLogic::SimDuration::Days(m_options.awayDays));
+      }
     }
     else
     {
