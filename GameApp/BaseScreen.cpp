@@ -59,9 +59,11 @@ constexpr double NOTE_WIDTH_MILLIMETERS = 70.0; // a note's popover, as wide as 
 // disc far larger than the area and its centre below it.
 constexpr float LIMB_SHARE = 0.17f;                      // of the area's height, kept under the station for the limb and its works
 constexpr float LIMB_LARGEST_RADIUS_PIXELS = 1.0e6f;     // a limb flatter than this is drawn as this
+constexpr double LIMB_LEAST_MILLIMETERS = 5.0;           // of the limb that always stands above the area's foot
 constexpr double STATION_MARK_MILLIMETERS = 5.0;         // a callout's mark, half its size: a full target and a little more
 constexpr double STATION_CALLOUT_GAP_MILLIMETERS = 1.2;  // between a mark, its label, the station and the next mark
 constexpr double STATION_LEAST_WIDTH_MILLIMETERS = 14.0; // the narrowest the station is drawn between its callouts
+constexpr double STATION_LABEL_AREA_MILLIMETERS = 180.0; // the narrowest area that keeps the columns of labels (D324)
 constexpr float STATION_MARK_DRAWN_SHARE = 1.25f;        // how far a mark's shape and halo reach, of its half-size
 constexpr double STATION_HAIRLINE_MILLIMETERS = 0.18;    // a callout's line to what it names
 constexpr std::size_t STATION_MOST_COLUMNS = 4;          // of marks on one side of the station
@@ -2067,8 +2069,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // A mark is a full target (MINIMUM_TARGET_MILLIMETERS). On the desktop its label stands beside it, on the side away
   // from the station. On a tablet and a phone there are no columns of labels, so the station is drawn larger: the mark's
   // shape, its level's badge and its arc say what it is, its label shows while it is selected, and its sheet names it
-  // (D304, MvpPlan 3.9).
-  const bool labelColumns = _ui.Class() == NeuronClient::SizeClass::ThreePanes;
+  // (D304, MvpPlan 3.9). A tablet with its keyboard on is laid out in three panes (ADR-048), but its area is a tablet's,
+  // and the columns would leave the station a third of its width: the labels stand only in a desktop's area (D324).
+  const bool labelColumns =
+    _ui.Class() == NeuronClient::SizeClass::ThreePanes && _area.Width() >= _ui.Pixels(STATION_LABEL_AREA_MILLIMETERS);
   const float mark = std::max(_ui.TargetPixels() * 0.5f, _ui.Pixels(STATION_MARK_MILLIMETERS));
   const TextStyle bold = BoldBody(_ui);
   TextStyle boldCenter = bold;
@@ -2209,8 +2213,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // the shot frames the Dock's places, empty or not, so the view there stays put as ships come and go.
   const std::optional<StationReach> ships = EaseShipsReach(ShipsReach(waiting), plan);
   // The camera looks down by what puts the horizon where Cradle's station at the start has it in this box, so every
-  // station, taller or shorter, over whichever body, keeps the same strip of the limb under it (C-20, ADR-047).
-  plan.pitchRadians = StationPitchOnLine(plan, spireBox, _ui.Bounds(), ships);
+  // station, taller or shorter, over whichever body, keeps the same strip of the limb under it (C-20, ADR-047). Where
+  // the box binds the station by its width, that line can fall below the area: the limb then stands on the area's foot.
+  plan.pitchRadians = StationPitchOnLine(plan, spireBox, _ui.Bounds(), ships, _area.bottom - _ui.Pixels(LIMB_LEAST_MILLIMETERS));
   const std::vector<ShipBerth> places = FramedBerths(plan, waiting);
   const StationCamera rest(plan, spireBox, _ui.Bounds(), ships);
   m_restDistance = rest.Distance();
