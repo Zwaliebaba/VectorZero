@@ -109,6 +109,9 @@ std::uint8_t Srgb8FromLinear(float _linear) noexcept
 
 std::vector<PngImage> MakeMips(const PngImage& _image, MipKind _kind)
 {
+  // The texels through pointers and the sums in locals, the arithmetic as it always was: a checked index or a call a
+  // channel was most of a Debug load's mipmaps (ADR-081).
+  const float* const linearOf = SrgbTable().data();
   std::vector<PngImage> mips;
   const PngImage* above = &_image;
   while (above->width > 1 || above->height > 1)
@@ -117,27 +120,30 @@ std::vector<PngImage> MakeMips(const PngImage& _image, MipKind _kind)
     level.width = std::max(1u, above->width / 2);
     level.height = std::max(1u, above->height / 2);
     level.rgba.resize(static_cast<std::size_t>(level.width) * level.height * 4);
+    const std::uint8_t* const source = above->rgba.data();
+    const std::uint32_t lastX = above->width - 1;
+    const std::uint32_t lastY = above->height - 1;
     for (std::uint32_t y = 0; y < level.height; ++y)
     {
-      for (std::uint32_t x = 0; x < level.width; ++x)
+      std::uint8_t* out = level.rgba.data() + static_cast<std::size_t>(y) * level.width * 4;
+      for (std::uint32_t x = 0; x < level.width; ++x, out += 4)
       {
-        std::array<double, 4> sum = {};
+        double sum[4] = {}; // indexed a channel at a time, unchecked in Debug
         for (std::uint32_t dy = 0; dy < 2; ++dy)
         {
           for (std::uint32_t dx = 0; dx < 2; ++dx)
           {
-            const std::uint32_t sx = std::min(x * 2 + dx, above->width - 1);
-            const std::uint32_t sy = std::min(y * 2 + dy, above->height - 1);
-            const std::uint8_t* texel = above->rgba.data() + (static_cast<std::size_t>(sy) * above->width + sx) * 4;
+            const std::uint32_t sx = x * 2 + dx < lastX ? x * 2 + dx : lastX;
+            const std::uint32_t sy = y * 2 + dy < lastY ? y * 2 + dy : lastY;
+            const std::uint8_t* texel = source + (static_cast<std::size_t>(sy) * above->width + sx) * 4;
             for (std::size_t channel = 0; channel < 3; ++channel)
             {
-              sum[channel] += _kind == MipKind::Color ? static_cast<double>(LinearFromSrgb8(texel[channel]))
+              sum[channel] += _kind == MipKind::Color ? static_cast<double>(linearOf[texel[channel]])
                                                       : static_cast<double>(texel[channel]) / 255.0 * 2.0 - 1.0;
             }
             sum[3] += static_cast<double>(texel[3]) / 255.0;
           }
         }
-        std::uint8_t* out = level.rgba.data() + (static_cast<std::size_t>(y) * level.width + x) * 4;
         if (_kind == MipKind::Color)
         {
           for (std::size_t channel = 0; channel < 3; ++channel)
