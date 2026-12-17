@@ -2328,11 +2328,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     const float nameHeight = _ui.Measure(_name, nameStyle, viewport.width).height;
     draw.FillRect({_rect.left, _rect.top, _rect.left + barWidth, _rect.bottom}, theme.accent.WithAlpha(TAG_BAR_ALPHA * _alpha));
-    haloText(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right + textInset, _rect.top + nameHeight},
+    haloText(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right, _rect.top + nameHeight},
              _nameColor.WithAlpha(_nameColor.alpha * _alpha));
     if (!_line.empty())
     {
-      haloText(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right + textInset, _rect.bottom},
+      haloText(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right, _rect.bottom},
                theme.mutedText.WithAlpha(theme.mutedText.alpha * _alpha));
     }
   };
