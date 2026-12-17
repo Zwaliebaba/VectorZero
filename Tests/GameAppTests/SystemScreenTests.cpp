@@ -859,7 +859,8 @@ public:
     static_cast<void>(touch.Frame());
     const GameApp::BaseScreen* touched = touch.screen.PlanetScreen(touch.cradle);
     Assert::IsTrue(touched != nullptr && touched->Layout().station.has_value());
-    Assert::AreEqual(touched->Layout().station->Width(), home->Layout().station->Width(), 0.5f, L"As large as with touch");
+    Assert::AreEqual(touched->Layout().station.value_or(NeuronClient::Rect{}).Width(),
+                     home->Layout().station.value_or(NeuronClient::Rect{}).Width(), 0.5f, L"As large as with touch");
     Assert::IsTrue(home->Layout().body.top < SYSTEM_TABLET.height * 0.95f, L"The limb in view");
 
     SystemBench desktop(SYSTEM_DESKTOP);
