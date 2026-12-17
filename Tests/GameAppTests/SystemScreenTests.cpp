@@ -1197,10 +1197,11 @@ TEST_CLASS(SystemMapZoomTests)
     return {at.value_or(NeuronClient::WorldPoint{}).x, at.value_or(NeuronClient::WorldPoint{}).y};
   }
 
-  // The wheel in and a pinch keep what is under the pointer; everything else keeps the middle (D220).
-  static bool AboutThePointer(ZoomInput _input, bool _in)
+  // The wheel, in and out, and a pinch keep what is under the pointer; everything else keeps the middle
+  // (D220, D323).
+  static bool AboutThePointer(ZoomInput _input)
   {
-    return _input == ZoomInput::Pinch || (_input == ZoomInput::Wheel && _in);
+    return _input == ZoomInput::Pinch || _input == ZoomInput::Wheel;
   }
 
 public:
@@ -1217,7 +1218,7 @@ public:
         const double before = Width(bench);
         Zoom(bench, input, in);
         Assert::IsTrue(in ? Width(bench) < before : Width(bench) > before, L"The view zoomed");
-        if (AboutThePointer(input, in))
+        if (AboutThePointer(input))
         {
           Assert::AreEqual(0.0, DriftFromPointer(bench, pointed), 1.0, L"What was under the pointer stays there");
         }
@@ -1241,11 +1242,8 @@ public:
       Zoom(bench, input, true);
       // A pinch's scale is a float, so out and in again are equal only to its precision.
       Assert::AreEqual(width, Width(bench), width * 1.0e-6);
-      // The wheel goes out about the middle and in about the cursor (D220): only the width returns.
-      if (input != ZoomInput::Wheel)
-      {
-        Assert::AreEqual(0.0, DriftPixels(bench, middle), 1.0);
-      }
+      // The wheel goes out and in about the cursor (D323), so the middle returns with the rest.
+      Assert::AreEqual(0.0, DriftPixels(bench, middle), 1.0);
     }
   }
 
@@ -1260,17 +1258,23 @@ public:
                             static_cast<double>(bench.screen.Map().Viewport().width) / PIXELS_PER_MILLIMETER;
       for (int step = 0; step < 30; ++step)
       {
-        // A pinch keeps what is under the fingers, so it moves the middle until the bound stops it.
+        // A pinch keeps what is under the fingers, so it moves the middle until the bound stops it; the
+        // wheel keeps what is under the cursor, and the notch that reaches the widest centres the system
+        // on the star (D323).
         const bool atBound = Width(bench) >= widest * (1.0 - 1.0e-9);
         const CommonLogic::Vec2 middle = Middle(bench);
         Zoom(bench, input, false);
         Assert::IsTrue(Width(bench) <= widest * (1.0 + 1.0e-9), L"The view stays inside the bound");
-        if (input != ZoomInput::Pinch || atBound)
+        if ((input != ZoomInput::Pinch && input != ZoomInput::Wheel) || atBound)
         {
           Assert::AreEqual(0.0, DriftPixels(bench, middle), 1.0, L"Past the bound, a zoom out does not move the view");
         }
       }
       Assert::AreEqual(widest, Width(bench), widest * 1.0e-9, L"The view reached the bound");
+      if (input == ZoomInput::Wheel)
+      {
+        Assert::AreEqual(0.0, DriftPixels(bench, CommonLogic::Vec2{}), 0.5, L"The wheel's widest is centred on the star");
+      }
     }
   }
 };

@@ -607,14 +607,7 @@ MapPose SystemView::OpeningPose(const SeatFeed& _feed, double _timeSeconds) cons
     const double widthMeters = 2.0 * reachMeters * FRAMING_MARGIN * std::max(1.0, PlaneAspect());
     const double perMillimeter = ClampSystemScale(widthMeters / MillimetersAcross(), m_camera.WidestMetersPerMillimeter());
     pose.logScale = std::max(pose.logScale, std::log(perMillimeter));
-    if (std::exp(pose.logScale) < SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER)
-    {
-      pose.anchor = {MapAnchorKind::Group, m_home->index};
-    }
-    else
-    {
-      pose.offsetMeters = center;
-    }
+    pose.anchor = {MapAnchorKind::Group, m_home->index}; // followed at any scale (D323)
     return pose;
   }
   if (m_outposts.empty() && _feed.location.body.index < system.BodyCount() && !_feed.location.flight.has_value())
@@ -623,18 +616,11 @@ MapPose SystemView::OpeningPose(const SeatFeed& _feed, double _timeSeconds) cons
     pose.anchor = {MapAnchorKind::Body, _feed.location.body.index};
     return pose;
   }
-  // Anchored as the camera follows (M12): on the group where it is narrow enough to follow one, and
-  // otherwise on the star, so that the composition is restored as it was placed.
+  // Anchored on the home group, which the camera follows at any scale (M12, D323), so that the
+  // composition moves with it.
   const CommonLogic::Vec2 focus = {home.framing.center.x, home.framing.center.y};
-  if (std::exp(pose.logScale) < SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER)
-  {
-    pose.anchor = {MapAnchorKind::Group, m_home->index};
-    pose.offsetMeters = focus - system.GroupCenterAt(*m_home, _timeSeconds);
-  }
-  else
-  {
-    pose.offsetMeters = focus;
-  }
+  pose.anchor = {MapAnchorKind::Group, m_home->index};
+  pose.offsetMeters = focus - system.GroupCenterAt(*m_home, _timeSeconds);
   return pose;
 }
 
@@ -1119,7 +1105,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     {
     case MapIntentKind::ZoomBy:
       m_zoomed = true;
-      m_camera.ZoomBy(intent.amount, intent.about ? std::optional<Point>{intent.at} : std::nullopt);
+      m_camera.WheelBy(intent.amount, intent.about ? std::optional<Point>{intent.at} : std::nullopt, system, seconds);
       break;
     case MapIntentKind::Drag:
       m_panned = true;

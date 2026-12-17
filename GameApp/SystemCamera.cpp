@@ -404,6 +404,48 @@ void SystemCamera::ZoomBy(double _logDelta, std::optional<NeuronClient::Point> _
   }
 }
 
+void SystemCamera::WheelBy(double _logDelta, std::optional<NeuronClient::Point> _pivot, const CommonLogic::StarSystem& _system,
+                           double _timeSeconds)
+{
+  if (!std::isfinite(_logDelta) || _logDelta == 0.0)
+  {
+    return;
+  }
+  const double widest = ClampLogScale(std::numeric_limits<double>::infinity());
+  if (_logDelta < 0.0 && ClampLogScale(m_target.logScale - _logDelta) == widest)
+  {
+    // A step out that reaches the widest lands on the full system, centred on the star (D323); at the
+    // widest and centred already, it is discarded (M7).
+    const MapAnchor star;
+    if (m_target.logScale == widest && m_target.anchor == star && m_target.offsetMeters == CommonLogic::Vec2{})
+    {
+      return;
+    }
+    StopArc();
+    if (m_shown.logScale < m_target.logScale)
+    {
+      Hold(); // a step against the zoom still under way starts from where the view is (M9)
+    }
+    DropPivot();
+    Rebase(star, _system, _timeSeconds);
+    m_target.logScale = widest;
+    m_target.offsetMeters = {};
+    return;
+  }
+  ZoomBy(_logDelta, _pivot);
+  if (_logDelta < 0.0 && m_pivot.has_value())
+  {
+    // Out about the cursor, the focus is held inside the known system as a pan's is (M11). Where the
+    // bound moves it, the cursor's point cannot stay put: the view eases to the bound instead.
+    const CommonLogic::Vec2 solved = m_target.offsetMeters;
+    Bound(m_target, _system, _timeSeconds);
+    if (!(m_target.offsetMeters == solved))
+    {
+      DropPivot();
+    }
+  }
+}
+
 void SystemCamera::TurnBy(double _radians) noexcept
 {
   if (!std::isfinite(_radians))
@@ -430,6 +472,10 @@ void SystemCamera::PanBy(NeuronClient::Point _deltaPixels, const CommonLogic::St
 {
   StopArc();
   DropPivot();
+  if (Wide() && m_target.anchor.kind == MapAnchorKind::Group)
+  {
+    Rebase({}, _system, _timeSeconds); // a step of the arrows is a pan: a wide view is put on the star (D323, M12)
+  }
   const NeuronClient::Point middle = {m_viewport.width * 0.5f, m_viewport.height * 0.5f};
   const CommonLogic::Vec2 was = UnderPixel(middle, m_target);
   const CommonLogic::Vec2 now = UnderPixel({middle.x + _deltaPixels.x, middle.y + _deltaPixels.y}, m_target);
@@ -468,12 +514,13 @@ void SystemCamera::Drag(NeuronClient::Point _from, NeuronClient::Point _deltaPix
   m_shown.offsetMeters = m_shown.offsetMeters + move;
   Bound(m_shown, _system, _timeSeconds);
   m_target = m_shown;
-  if (m_shown.anchor.kind == MapAnchorKind::Body)
+  if (m_shown.anchor.kind == MapAnchorKind::Body || (m_shown.anchor.kind == MapAnchorKind::Group && Wide()))
   {
     m_dragMillimeters += millimeters;
     if (m_dragMillimeters >= SYSTEM_VIEW_RELEASE_BODY_MILLIMETERS)
     {
-      // Dragged off the body: the view keeps where it is, and follows what is round it (M12).
+      // Dragged off the body, or a wide view off its group: the view keeps where it is, and follows what
+      // is round it, the star when wide (M12, D323).
       Rebase({}, _system, _timeSeconds);
       m_dragMillimeters = 0.0;
       Follow(_system, _timeSeconds);
@@ -621,23 +668,35 @@ void SystemCamera::Follow(const CommonLogic::StarSystem& _system, double _timeSe
     }
     return; // a body is followed until a drag frees the view (M12)
   }
-  MapAnchor follow;
-  if (std::exp(m_shown.logScale) < SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER)
+  if (Wide())
   {
-    const CommonLogic::Vec2 focus = FocusAt(_system, _timeSeconds);
-    double nearest = std::numeric_limits<double>::max();
-    for (std::size_t index = 0; index < _system.GroupCount(); ++index)
+    // Wide, the view keeps what it follows: a group's orbit carries it, and zooming back in finds the
+    // group where it is now (D323).
+    if (m_target.anchor != m_shown.anchor)
     {
-      const CommonLogic::GroupId group{static_cast<std::uint16_t>(index)};
-      const double apart = CommonLogic::Distance(focus, _system.GroupCenterAt(group, _timeSeconds));
-      if (apart < nearest)
-      {
-        nearest = apart;
-        follow = {MapAnchorKind::Group, group.index};
-      }
+      Rebase(m_shown.anchor, _system, _timeSeconds);
+    }
+    return;
+  }
+  MapAnchor follow;
+  const CommonLogic::Vec2 focus = FocusAt(_system, _timeSeconds);
+  double nearest = std::numeric_limits<double>::max();
+  for (std::size_t index = 0; index < _system.GroupCount(); ++index)
+  {
+    const CommonLogic::GroupId group{static_cast<std::uint16_t>(index)};
+    const double apart = CommonLogic::Distance(focus, _system.GroupCenterAt(group, _timeSeconds));
+    if (apart < nearest)
+    {
+      nearest = apart;
+      follow = {MapAnchorKind::Group, group.index};
     }
   }
   Rebase(follow, _system, _timeSeconds);
+}
+
+bool SystemCamera::Wide() const noexcept
+{
+  return std::exp(std::max(m_shown.logScale, m_target.logScale)) >= SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER;
 }
 
 void SystemCamera::Bound(MapPose& _pose, const CommonLogic::StarSystem& _system, double _timeSeconds) const
