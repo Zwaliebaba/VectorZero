@@ -106,7 +106,8 @@ void AssertRefused(const std::vector<std::byte>& _bytes, std::string_view _words
   NeuronClient::WavSound sound;
   const std::optional<std::string> fault = NeuronClient::DecodeWav(_bytes, _mostBytes, sound);
   Assert::IsTrue(fault.has_value(), (L"Refused: " + Wide(_words)).c_str());
-  Assert::IsTrue(fault->find(_words) != std::string::npos, Wide(*fault).c_str());
+  const std::string said = fault.value_or(std::string{});
+  Assert::IsTrue(said.find(_words) != std::string::npos, Wide(said).c_str());
 }
 
 } // namespace

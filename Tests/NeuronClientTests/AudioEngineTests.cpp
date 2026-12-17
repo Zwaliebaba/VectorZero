@@ -74,19 +74,19 @@ public:
 
   TEST_METHOD(BeyondItsFullDistanceASoundFallsAsOneOverTheDistanceAndIsDulled)
   {
-    const NeuronClient::AudioHeard near =
+    const NeuronClient::AudioHeard inside =
       NeuronClient::HearSource(Listener(), SourceAt(0.0f, 0.0f, -50.0f, 100.0f), 1, NeuronClient::AUDIO_SPEAKERS_STEREO);
     const NeuronClient::AudioHeard full =
       NeuronClient::HearSource(Listener(), SourceAt(0.0f, 0.0f, -100.0f, 100.0f), 1, NeuronClient::AUDIO_SPEAKERS_STEREO);
     const NeuronClient::AudioHeard twice =
       NeuronClient::HearSource(Listener(), SourceAt(0.0f, 0.0f, -200.0f, 100.0f), 1, NeuronClient::AUDIO_SPEAKERS_STEREO);
-    const NeuronClient::AudioHeard far =
+    const NeuronClient::AudioHeard distant =
       NeuronClient::HearSource(Listener(), SourceAt(0.0f, 0.0f, -800.0f, 100.0f), 1, NeuronClient::AUDIO_SPEAKERS_STEREO);
-    Assert::AreEqual(Loudness(near), Loudness(full), 1e-4, L"Whole within the full distance");
+    Assert::AreEqual(Loudness(inside), Loudness(full), 1e-4, L"Whole within the full distance");
     Assert::AreEqual(0.5, Loudness(twice) / Loudness(full), 0.01);
-    Assert::AreEqual(0.125, Loudness(far) / Loudness(full), 0.01);
-    Assert::AreEqual(800.0f, far.distanceMeters, 1e-3f);
-    Assert::IsTrue(far.lowPassCoefficient < near.lowPassCoefficient, L"Duller far off");
+    Assert::AreEqual(0.125, Loudness(distant) / Loudness(full), 0.01);
+    Assert::AreEqual(800.0f, distant.distanceMeters, 1e-3f);
+    Assert::IsTrue(distant.lowPassCoefficient < inside.lowPassCoefficient, L"Duller distant off");
   }
 
   TEST_METHOD(ASoundComingTowardTheListenerIsRaisedAndGoingAwayLowered)
