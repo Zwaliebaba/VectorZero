@@ -2,7 +2,7 @@
 
 Status: accepted, 7 December 2026. Records a package the owner added on 6 December 2026 (commit e92ac04, "Solution Cleanup"), under R14 and ADR-003.
 
-The number is 028, not 027: `Tutorial.md` and `MvpPlan.md` S4.20 already reserve ADR-027 for the tutorial's engineering choices.
+The number is 028, not 027: `Archive/Tutorial.md` and `MvpPlan.md` S4.20 already reserve ADR-027 for the tutorial's engineering choices.
 
 ## Context
 

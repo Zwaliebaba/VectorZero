@@ -392,7 +392,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
   }
 
-  // The premise (D277, D309, D326), at the top under Skip, above the ship and the station it closes on, as the stars
+  // The premise (D277, D309, D327), at the top under Skip, above the ship and the station it closes on, as the stars
   // come up. Once it has stood for its reading time it fades as the camera comes round, and a look round fades it aside
   // sooner, so that it hides nothing the player turns to find, Hollin among them.
   float premiseShare = std::min(skyShare, 1.0f - m_arrival.DrawBackShare(now));

@@ -1,24 +1,54 @@
 # Vector:Zero: The Design Documents
 
-How the documents under `Design/` are kept: what each holds, which says what the rule is, and how a decision is recorded. The rules of this page are D269, D270 and D273, taken by the owner on 14 December 2026. [`AGENTS.md`](../AGENTS.md) says how the code is written; nothing here relaxes it.
+How the documents under `Design/` are kept: what each holds and where it stands, which says what the rule is, and how a decision is recorded. The rules of this page are D269, D270 and D273, taken by the owner on 14 December 2026, and D326, of 17 December 2026, which made the archive. [`AGENTS.md`](../AGENTS.md) says how the code is written; nothing here relaxes it.
 
 ## 1. The map
 
-| Page | What it holds |
-|---|---|
-| [GameDesign.md](GameDesign.md) | What the game is: its statements, sections 1 to 11 |
-| [DecisionLog.md](DecisionLog.md) | The decision log, one file per hundred rows under [Log/](Log/): that a decision was taken, when, and by which numbers. The files hold what stands; `Log/Retired.md` holds the rest |
-| [Overhaul.md](Overhaul.md) | The overhaul's decisions, outpost first with a visual 4X interaction, as they stand. It takes no section after 2.19 (D273) |
-| [Game/](Game/) | Topic pages: [Story.md](Game/Story.md), [After-Stage-B.md](Game/After-Stage-B.md), and two moved whole from the documents above and kept under their numbers: [Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.md), `GameDesign.md` 5 to 7, and [System-Map.md](Game/System-Map.md), `Overhaul.md` 2.19. A page moved whole is held to one read, 25,000 tokens, not the 6,000 of a page written new (D292) |
-| [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) |
-| [MvpPlan.md](MvpPlan.md) | The record of the stages built and how they were built, and the gates whole in section 15 |
-| [UIDesignSystem.md](UIDesignSystem.md) | What the game looks like and how it is handled: tokens, type, motion, the Outpost |
-| [ADR/](ADR/) | How the build does it: one engineering decision a file, with measured figures (`AGENTS.md` section 6) |
-| [Playtests/](Playtests/) | The record of runs: the rules' checks, the hardware pass, and C-12's run sheet |
-| [Mockups/](Mockups/) | Current Arrival, Outpost and System Map previews, with historical artwork linked in Git |
-| [Reviews/](Reviews/) | Each review's record. An answered review keeps its summary, its backlog and its closure table (D273) |
-| [3DPlan.md](3DPlan.md) | The base as a station in 3D, built before the cut: in orbit, dark until the player brings it up, with ships at its dock (D296, D297, D298, D299) |
-| [Interface.md](Interface.md), [Tutorial.md](Tutorial.md), [UIImprovementReview.md](UIImprovementReview.md) | Records: the Ruler's Desk, retired by SA.9 (D117); the tutorial, on hold (D87); the UI review of 9 December, decided as D206, D207, D208, D209 and D210 |
+Every document has a status, given here as it stood on 17 December 2026. A status is the document's; a statement inside a document has a state of its own (section 3).
+
+- **Live:** kept current. A rule, the plan, or a record that is still being filled in is read here.
+- **Record:** what was done or found. It is not rewritten, and it stays in place because a live page, the plan, the log or the code still reads from it.
+- **Proposed:** written for the owner's ruling. Nothing in it is decided.
+- **Archived:** obsolete, and kept under `Archive/` because something still cites it (section 7). No rule is read from it.
+
+### The design
+
+| Page | What it holds | Status |
+|---|---|---|
+| [GameDesign.md](GameDesign.md) | What the game is: its statements, sections 1 to 11, and the glossary | Live. Its sections 5 to 7 are on a page under `Game/` (D292) and its log is in files of its own (D295); a pointer stands at each old heading |
+| [Overhaul.md](Overhaul.md) | The overhaul's decisions, outpost first with a visual 4X interaction, as they stand | Live, and closed to new sections: it takes none after 2.19 (D273). More rows of the log name it as their Home than any other page |
+| [Game/](Game/) | Topic pages: [Story.md](Game/Story.md), [After-Stage-B.md](Game/After-Stage-B.md), and two moved whole from the documents above and kept under their numbers: [Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.md), `GameDesign.md` 5 to 7, and [System-Map.md](Game/System-Map.md), `Overhaul.md` 2.19. A page moved whole is held to one read, 25,000 tokens, not the 6,000 of a page written new (D292) | Live. A new topic of the stages after B gets its page here (D273) |
+| [UIDesignSystem.md](UIDesignSystem.md) | What the game looks like and how it is handled: tokens, type, motion, the Outpost | Live |
+| [3DPlan.md](3DPlan.md) | The base as a station in 3D, built before the cut: in orbit, dark until the player brings it up, with ships at its dock (D296, D297, D298, D299) | Live. Its decisions stand. Its build is the plan's items C-14 to C-33, each done or built, with the owner's measures on the devices still to come |
+| [UIdesign.md](UIdesign.md) | A brief for interaction and motion: press and selection, panels and lists, confirmations, the camera's travel, reduced motion | Proposed, 17 December 2026. It records no decision, and its two changes to the camera wait for the owner's ruling |
+| [Interface.md](Interface.md) | The Ruler's Desk, whose screens SA.9 retired (D117) | Record, and not yet free to be archived. `UIDesignSystem.md` still points to its principles, its words and its size classes, D218 and D235 name it as their Home, and the code cites its sections. It is archived once those rules are on a live page (`Plan.md`, A-16) |
+
+### The decisions and the plan
+
+| Page | What it holds | Status |
+|---|---|---|
+| [DecisionLog.md](DecisionLog.md) | The decision log, one file per hundred rows under [Log/](Log/): that a decision was taken, when, and by which numbers | Live. A row is added with every decision. The files hold what stands; `Log/Retired.md` holds the rest (D300) |
+| [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) | Live. Band N is done. Band C is done or built, but for the owner's runs, C-12, and the cut, C-13. The gates are open, and so is nearly all of the two bands after them |
+| [MvpPlan.md](MvpPlan.md) | The record of the stages built and how they were built, and the gates whole in section 15 | Record, with section 15 live: G0 and G1B are judged by it. `Plan.md` is followed for what comes next (D276) |
+
+### The build, the runs, the pictures and the reviews
+
+| Page | What it holds | Status |
+|---|---|---|
+| [ADR/](ADR/) | How the build does it: one engineering decision a file, with measured figures (`AGENTS.md` section 6) | Live. ADR-001 to ADR-081, with ADR-027 reserved for the tutorial. By their own Status lines 48 are accepted, 23 accepted for review, 3 accepted for their design with cost figures open until the owner's measure (ADR-078, ADR-079, ADR-080), 4 proposed (ADR-020, ADR-033, ADR-039, ADR-053) and 2 draft (ADR-072, ADR-073) |
+| [Playtests/C12-RunSheet.md](Playtests/C12-RunSheet.md) | The owner's runs before the cut, step by step | Live. Open: it is the plan's C-12 |
+| [Playtests/SystemMapHardware.md](Playtests/SystemMapHardware.md) | The system map's hardware pass, H1 to H9 | Live. No result is recorded yet |
+| [Playtests/Rules1-Checks.md](Playtests/Rules1-Checks.md) | The rules' headless checks and how each was measured | Live. The Home of D56 and D285, and the tests cite its figures. The four files under `Playtests/Rules1-Checks/` are what the reruns of 5 and 6 December wrote: a record |
+| [Mockups/](Mockups/) | Previews of the Arrival, the Outpost and the System Map, as the game draws them | Live. Eleven pictures rendered on 17 December 2026. A picture is replaced when its screen changes; older artwork is in git (`Mockups/README.md`) |
+| [Reviews/2026-12-04/](Reviews/2026-12-04/) | The review board of 4 December | Record, answered (D33 to D56). It keeps its summary, its backlog and its closure table (D273, D292) |
+| [Reviews/2026-12-14/](Reviews/2026-12-14/) | The review of 14 December: its summary, its proposals, its backlog, the review of the documents, the seats, the challenge and the evidence | Record, not yet answered: Q-12 to Q-20 wait for the gates (D276), and the plan, the checker and a tool still cite its files. It is kept whole until it is answered, and then keeps three files (D273) |
+
+### The archive
+
+| Page | What it holds | Status |
+|---|---|---|
+| [Archive/Tutorial.md](Archive/Tutorial.md) | The tutorial designed for the Ruler's Desk | Archived. It was retired with those screens (D87). A new tutorial is parked until after G0 (D174), and ADR-027 is reserved for it |
+| [Archive/UIImprovementReview.md](Archive/UIImprovementReview.md) | The UI review of 9 December | Archived. It was decided as D206, D207, D208, D209 and D210. Its rules are in `UIDesignSystem.md`, and what it left is in `Plan.md`, which cites it by line |
 
 ## 2. Which says what the rule is
 
@@ -64,8 +94,18 @@ A reading is logged as one: its row says "the leader's reading" until the owner 
 
 `Build/CheckDesign.py` runs on every change, on the Linux job, and fails the build when one of these does not hold:
 
-1. The log's numbers are unique and unbroken, and its dates never go backwards.
+1. The log's numbers are unique and unbroken, and its dates never go backwards. A row that stands sits in the file whose range covers its number and names its Home; a retired row says why it was retired (D300).
 2. Every D number, ADR, path and section cited resolves. ADR-027 is reserved and allowed; a file a plan item is still to write is allowed while that item is open.
 3. No heading, and no line of a document's head, gives a range of D numbers. A head lists the numbers, or names what it covers.
 
-The rest of the review's rules wait for a State and a Home on every row of the log (`Plan.md`, A-11). The log has its own files since D295.
+It reads `AGENTS.md`, `CLAUDE.md` and every page under `Design/`, the archive among them, but for `Reviews/`, which is a record and is not kept current. The review's other rules are held by no checker: the mirror of an amendment, coverage, sizes, retired words, and what every open item waits for.
+
+## 7. The archive, and what is removed
+
+**Decided (D326).**
+
+- **An obsolete document that something still cites moves whole to `Archive/`.** The log, a page, an ADR or the code may be what cites it. From then on it is cited by its place there, as `Archive/Tutorial.md` is. It is not rewritten; one line at its head says that it is archived, and why.
+- **No rule is read from the archive.** A rule that an obsolete document still holds is carried to a live page first. `Interface.md` waits for that (`Plan.md`, A-16).
+- **An obsolete document that nothing needs is removed,** and stays in git. `SystemMapRedesignPrompt.md`, the prompt the System Map's redesign was built from on 17 December 2026, went that way.
+
+Two kinds of record do not go to the archive. A review's record stays under `Reviews/`, and is cut to three files once it is answered (D273). An ADR stays under `ADR/` whatever becomes of what it records, because the checker holds every ADR number cited to a file there.

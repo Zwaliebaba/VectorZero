@@ -233,7 +233,7 @@ The owner gave no reason, so none is written. 3.1's figures are provisional unti
 
 **Decided (D86). Arden in month 3 stays, as a test scenario.** The new game starts at an outpost. The Arden month-3 scenario remains, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. It changes where a new run begins, which D31 set at month 3 for the MVP.
 
-**Decided (D87). The work in flight on today's screens is on hold.** The tutorial build (MvpPlan S4.20, `Tutorial.md`) and G1's play half stay on hold. Nothing new is built on today's screens until the new interaction is decided, and the tutorial is then redesigned for it. G1's sweeps go on, on the Arden scenario (D86).
+**Decided (D87). The work in flight on today's screens is on hold.** The tutorial build (MvpPlan S4.20, `Archive/Tutorial.md`) and G1's play half stay on hold. Nothing new is built on today's screens until the new interaction is decided, and the tutorial is then redesigned for it. G1's sweeps go on, on the Arden scenario (D86).
 
 ### 2.8 The first playable
 

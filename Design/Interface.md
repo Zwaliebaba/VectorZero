@@ -611,7 +611,7 @@ The MVP starts in month 3 and states two aims on the desk from the first visit (
 
 ## 11. The drill
 
-**To be replaced by the tutorial** (`GameDesign.md` D66, `Tutorial.md`). This section stays in force until the tutorial lands.
+**To be replaced by the tutorial** (`GameDesign.md` D66, `Archive/Tutorial.md`). This section stays in force until the tutorial lands.
 
 ### 11.1 What it is
 

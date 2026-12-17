@@ -205,7 +205,7 @@ public:
 
   TEST_METHOD(TheShipIsBrakedByItsEngineAtAboutOneGThenByItsThrustersToRestAtTheLock)
   {
-    // D193 and D326: true scale; the main engine brakes it at 10 m/s² to the cut-off, then the thrusters at 0.5125 m/s²
+    // D193 and D327: true scale; the main engine brakes it at 10 m/s² to the cut-off, then the thrusters at 0.5125 m/s²
     // to rest at the lock.
     const Arrival arrival(START);
     const std::int64_t from = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
@@ -245,7 +245,7 @@ public:
     Assert::IsTrue(coming[11] > 200.0f);
   }
 
-  TEST_METHOD(TheCourseIsD326sInClosedForm)
+  TEST_METHOD(TheCourseIsD327sInClosedForm)
   {
     // The figures, each exact in binary, and the ship's place at the start, at the cut-off and at the lock, to the bit;
     // its place and its speed run on through the cut-off without a jump.
@@ -315,7 +315,7 @@ public:
 
   TEST_METHOD(TheEnginesBellNeverComesNearerCommandsFaceThanWhenDocked)
   {
-    // D326: the turn is far enough out that the tail swings clear. The bell's outer edge, SeatShip.glb's, at its exit
+    // D327: the turn is far enough out that the tail swings clear. The bell's outer edge, SeatShip.glb's, at its exit
     // (1.949 m round at 15 m aft) and at its throat end (1.364 m at 12.095 m), stands off the lock's face never less than
     // it does docked, through the whole approach.
     const Arrival arrival(START);
