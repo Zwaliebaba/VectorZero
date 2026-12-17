@@ -15,7 +15,7 @@ How the documents under `Design/` are kept: what each holds, which says what the
 | [UIDesignSystem.md](UIDesignSystem.md) | What the game looks like and how it is handled: tokens, type, motion, the Outpost |
 | [ADR/](ADR/) | How the build does it: one engineering decision a file, with measured figures (`AGENTS.md` section 6) |
 | [Playtests/](Playtests/) | The record of runs: the rules' checks, the hardware pass, and C-12's run sheet |
-| [Mockups/](Mockups/) | The approved pictures, and where the removed ones are held in git |
+| [Mockups/](Mockups/) | Current Arrival, Outpost and System Map previews, with historical artwork linked in Git |
 | [Reviews/](Reviews/) | Each review's record. An answered review keeps its summary, its backlog and its closure table (D273) |
 | [3DPlan.md](3DPlan.md) | The base as a station in 3D, built before the cut: in orbit, dark until the player brings it up, with ships at its dock (D296, D297, D298, D299) |
 | [Interface.md](Interface.md), [Tutorial.md](Tutorial.md), [UIImprovementReview.md](UIImprovementReview.md) | Records: the Ruler's Desk, retired by SA.9 (D117); the tutorial, on hold (D87); the UI review of 9 December, decided as D206, D207, D208, D209 and D210 |

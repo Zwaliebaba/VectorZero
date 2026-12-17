@@ -36,7 +36,7 @@ Asked for by `MvpPlan.md:12` and `:79`, and by SA.5's "done when" (`MvpPlan.md:3
 Asked for by `UIImprovementReview.md:85` and `:87`, ADR-047, and ADR-045's owner's review.
 
 - The night fill, the lights, the halo, and the translucent panel over the real shader, on the GPU of each device.
-- The tablet's stats column, against `Mockups/UIReview/outpost-tablet-stats-clear.png`.
+- The tablet's stats column, against [Mockups/UIReview/outpost-tablet-stats-clear.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/outpost-tablet-stats-clear.png).
 - **The red's contrast on a panel (D207):** `#DB7272`, or keep today's red. This is a decision; tell the leader which.
 - **The 3D view, reviewed** (ADR-045). Its GPU cost was estimated, not measured. Say whether it stutters on the tablet.
 

@@ -1,2 +1,0 @@
-far-colony-tablet 1600 1000
-far-colony-phone 430 932
