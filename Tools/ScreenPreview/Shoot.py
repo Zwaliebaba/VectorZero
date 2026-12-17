@@ -151,6 +151,8 @@ SHOTS = {
   'p-system-veil': ('system-run', 'phone', ['tap:System map', 'settle', 'body:Veil']),
   't-system-zoom': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:200']),
   't-system-trader': ('system-run-trader', 'tablet', ['tap:System map', 'settle']),
+  'd-map-survey': ('system-run-ships', 'desktop', ['tap:System map', 'settle']),
+  't-map-review': ('system-run-ships', 'tablet', ['tap:System map', 'settle', 'tap:Review flight', 'settle']),
   'd-system-ships': ('system-run-ships', 'desktop', []),
   't-system-send': ('system-run-ships', 'tablet', ['tap:System map', 'settle', 'body:Veil', 'tap:Send a ship here']),
   'p-system-send': ('system-run-ships', 'phone', ['tap:System map', 'settle', 'body:Veil', 'tap:Send a ship here']),

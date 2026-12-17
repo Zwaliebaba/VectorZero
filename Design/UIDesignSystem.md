@@ -43,6 +43,8 @@ The `Theme` in `NeuronClient/Ui.h` holds every colour. A screen never writes a l
 | `positive` | `#79B5A0` | all clear; a store filling with room to spare | the words "ALL CLEAR" or a "+" rate | 7.9:1 | 6.3:1 |
 | `motion` | `#99B8CF` | in flight | an arrow | 8.9:1 | 7.2:1 |
 | `standing` | `#B1C0CB` | done by standing orders | a shield | — | — |
+| `champagne` | `#E7D5B0` | decoration on the game mark and navigation rule | — | — | — |
+| `home` | `#79D6E4` | the home outpost on the map | a broken ring and house | — | — |
 | `accentText` | `#0C141E` | text on the accent | — | 8.4:1 on `accent` | — |
 
 **How the ratios were measured:** with the WCAG 2.x relative-luminance formula, from the hex values, by script.
@@ -171,6 +173,8 @@ A changed amount is lit with a fading highlight for 1.5 s.
 **What it is.** A translucent column to the right of the world, or a sheet from the foot on a phone.
 
 **The header:** "OPERATIONS", then "ALL CLEAR" in `positive` or "N NEED YOU" in `needs`, and a fold button. The phone's sheet bar reads the same: "OPERATIONS · ALL CLEAR". Under ALL CLEAR, a muted line counts the open offers, "2 offers are open."; the phone's bar adds " · 2 OFFERS" only when the whole line fits (D290).
+
+**Decided (D325).** On an all-clear panel, feature one ready survey hint above Offers as the suggested action. Show the destination, flight duration and arrival from the current plan. “Review flight” opens the ship sheet with the destination first. The player still gives the order there. With anything requiring attention, keep the survey in Hint. Keep steel for actions and amber for attention. Champagne gold is decorative.
 
 **The groups,** in this order, each with its heading once over its first card:
 1. Requires attention: decisions, nearest first; then store losses.
