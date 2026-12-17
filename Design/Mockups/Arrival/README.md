@@ -8,7 +8,7 @@ These are pictures of the screen preview's software render of the draw list (`To
 |---|---|---|
 | `<size>-1-black.png` | black; "Skip" at the top right | `wait:600` |
 | `<size>-2-approach.png` | the stars and the limb up, the premise standing near the top; Command dark in the foreground and the ship 250 m out, braking tail first on its engine, the core white through its throat | `wait:4400` more, 5.0 s in |
-| `<size>-3-look-round.png` | the player, the premise read and faded, having dragged the view some 150 degrees round as the camera comes round to the lock: the sky gone round with the camera | `wait:5500`, `pan:-0.85W,0`, 10.5 s in |
+| `<size>-3-look-round.png` | the player, the premise read and faded, having dragged the view some 150 degrees round as the camera comes round to the lock: the ice below and the sky gone round with the camera | `wait:5500`, `pan:-0.85W,0`, 10.5 s in |
 | `<size>-4-closing.png` | the ship 11.5 m out, turning over on its thrusters beside Command's lock; the look eased back | `wait:4000`, 14.5 s in |
 | `<size>-5-lock.png` | the ship coming in belly first to Command's lock, nose up the spire, a hand's breadth out | `wait:6000`, 20.5 s in |
 | `<size>-6-docked.png` | docked, the camera drawn back to the whole dark station, the one control | `wait:5000` |
