@@ -55,6 +55,12 @@ inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
 /// Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb. The engine's hot face (StationPart::Exhaust), the
 /// core seen through the throat, is placed from there.
 inline constexpr float SEAT_SHIP_NOZZLE_EXIT_METERS = 15.0f;
+/// The engine's core (C-36): nuclear thermal, burning hydrogen, at 2,700 K at full power (NASA NTRS 20190002787). At the
+/// cut-off its power is brought down and its exit temperature with it, no faster than the fuel's thermal stresses allow,
+/// about 83 K/s on NERVA's designs (its startup and shutdown transients), while the hydrogen flow carries the decay heat
+/// away.
+inline constexpr double ARRIVAL_CORE_KELVIN = 2'700.0;
+inline constexpr double ARRIVAL_CORE_FALL_KELVIN_PER_SECOND = 83.0;
 /// How long the camera takes to draw back from the ship to the whole station once it is docked.
 inline constexpr std::int64_t ARRIVAL_DRAW_BACK_MILLISECONDS = 2'500;
 /// How long the light takes to climb from Command to the keel and the head of the spire.
@@ -118,6 +124,9 @@ public:
   /// How hard the main engine burns, 0 or 1 (C-36, D325): 1 while it brakes the ship tail first, from the start to the
   /// cut-off; 0 from the cut-off, while the thrusters turn the ship over, at the lock, or skipped there.
   [[nodiscard]] float BurnShare(std::int64_t _nowMilliseconds) const noexcept;
+  /// The core's exit temperature against ARRIVAL_CORE_KELVIN (C-36): 1 until the cut-off, then falling at
+  /// ARRIVAL_CORE_FALL_KELVIN_PER_SECOND, through the turn and on at the lock, to nothing.
+  [[nodiscard]] double CoreHeat(std::int64_t _nowMilliseconds) const noexcept;
 
   /// How far a lamp _heightMeters up the spire is lit, 0 to 1, when the light started at _fromMeters, Command's lock,
   /// and climbs both ways at the pace that takes it over _spanMeters in ARRIVAL_CLIMB_MILLISECONDS. Dark before the

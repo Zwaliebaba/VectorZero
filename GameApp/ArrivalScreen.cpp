@@ -63,6 +63,9 @@ constexpr double LOOK_PITCH_MOST_RADIANS = 0.6;
 
 constexpr Color BLACK = {0.0f, 0.0f, 0.0f, 1.0f};
 
+/// Under this the core's face sends no light the eye sees, and MeshGlowPS.hlsl gives it none: it is not drawn.
+constexpr double CORE_DARK_KELVIN = 500.0;
+
 [[nodiscard]] float Clamp01(float _value) noexcept
 {
   return std::clamp(_value, 0.0f, 1.0f);
@@ -256,20 +259,16 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       m_layout.ship = camera.ScreenAt({hull.world[3], hull.world[7], hull.world[11]});
     }
     // Its engine (C-36, D193): a nuclear thermal engine burning hydrogen, whose plume is dark and whose bell the hydrogen
-    // cools. What gives light of its own is the core's exit face seen through the throat, at the core's temperature from
-    // the burn on, since after it a trickle of hydrogen carries the decay heat away at much the same temperature. The face
-    // lights what it looks at, the station as the ship closes, by the spot light its part carries; while the ship moves
-    // that light's map is made every frame (ADR-078).
+    // cools. What gives light of its own is the core's exit face seen through the throat, at the core's temperature until
+    // the cut-off, then cooling as the core's power is brought down. Its light on the station is not drawn (ADR-073).
     if (const std::optional<std::size_t> hot = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
-        hot.has_value())
+        hot.has_value() && m_arrival.CoreHeat(now) * ARRIVAL_CORE_KELVIN >= CORE_DARK_KELVIN)
     {
       NeuronClient::MeshInstance core;
       core.part = static_cast<std::uint32_t>(*hot);
       core.world = ArrivalExhaustPose(m_arrival, turn, lockHeight, plan.geometry, now);
-      core.lamp = 1.0f;
-      core.flags = static_cast<std::uint16_t>(
-        NeuronClient::MESH_INSTANCE_HOT |
-        (ArrivalExhaustPose(m_arrival, turn, lockHeight, plan.geometry, now + 1) == core.world ? 0u : NeuronClient::MESH_INSTANCE_MOVES));
+      core.lamp = static_cast<float>(m_arrival.CoreHeat(now));
+      core.flags = NeuronClient::MESH_INSTANCE_HOT;
       instances.push_back(core);
     }
     // The lamps' lights (ADR-078), each going up with its part's lamps as the light climbs.

@@ -129,8 +129,8 @@ float3 LinearFromDisplay(float3 _display)
 
 // MESH_INSTANCE_HOT (MeshView.h), in the high half of g_lightCount.
 static const uint HOT = 2u;
-// The core of a nuclear thermal engine at full power, and the hydrogen leaving it: 2,700 K (NASA NTRS 20190002787). After
-// the burn a trickle of hydrogen carries the decay heat away at a high, roughly constant exit temperature (OSTI 4174542).
+// The core of a nuclear thermal engine at full power, and the hydrogen leaving it: 2,700 K (NASA NTRS 20190002787). The
+// instance's lamp share is the face's temperature against it, which falls after the burn as the core's power comes down.
 static const float CORE_KELVIN = 2700.0;
 // The fuel's faces: carbide and graphite, near a black body.
 static const float EMISSIVITY = 0.85;

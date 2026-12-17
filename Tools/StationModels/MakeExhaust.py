@@ -10,12 +10,6 @@ material across the throat, 4 cm downstream of the ship's own throat face, so th
 solids, as light added and behind their depth (MeshGlowPS.hlsl, MESH_INSTANCE_HOT). The bell's walls hide it but from
 within some 40 degrees of the engine's axis.
 
-The face lights what it looks at, so the part carries it as a spot light (ADR-078) 0.3 m downstream of the throat,
-pointing down the axis: its cone full within the angle the whole face is seen through the exit, and none past the angle
-at which none of it is; its intensity the face's luminance times the throat's area, Planck's law at CORE_KELVIN and
-EMISSIVITY integrated against the CIE 1931 functions (Wyman, Sloan and Shirley's fits); and its colour that light's in
-linear sRGB, scaled so that the colour's luminance times the intensity is the face's. The light goes as its lamp share,
-and the face's temperature does not change in the arrival, so the share is 1.
 
 The file is in the exhaust's own frame: its origin the middle of the bell's exit, its +Z downstream, out of the tail,
 the ship's +Z. The game places it on the ship at the exit, SEAT_SHIP_NOZZLE_EXIT_METERS (GameApp/Arrival.h).
@@ -43,12 +37,6 @@ OUT = ROOT / 'GameData' / 'Models' / 'Exhaust.glb'
 # How far downstream of the ship's throat face the disc stands, and how many sides it has.
 OFFSET_METERS = 0.04
 SEGMENTS = 32
-# The core of a nuclear thermal engine and the hydrogen leaving it (NASA NTRS 20190002787), as MeshGlowPS.hlsl draws it,
-# and its faces' emissivity, carbide and graphite.
-CORE_KELVIN = 2700.0
-EMISSIVITY = 0.85
-# Where the light stands: clear of the throat's own face by more than ADR-078's 0.25 m.
-LIGHT_METERS = 0.3
 # The nozzle: the ship's faces near its axis aft of its hull.
 NEAR_AXIS_METERS = 2.2
 HULL = 0  # the hull material: the nozzle stands aft of its last face
@@ -74,32 +62,8 @@ def MeasureNozzle(_part):
   return Millimetres(throat[0]), Millimetres(throat[1]), Millimetres(exit[0]), Millimetres(exit[1])
 
 
-def CoreLight():
-  """The core's face's luminance, cd/m², and its colour in linear sRGB, the largest channel 1."""
-  planck, speed, boltzmann = 6.62607015e-34, 2.99792458e8, 1.380649e-23
-
-  def Lobe(_x, _middle, _low, _high):
-    spread = _low if _x < _middle else _high
-    return math.exp(-0.5 * ((_x - _middle) / spread) ** 2)
-
-  total = [0.0, 0.0, 0.0]
-  for nanometres in range(360, 831):
-    wavelength = nanometres * 1e-9
-    radiance = EMISSIVITY * 2.0 * planck * speed * speed / wavelength ** 5 / (math.exp(planck * speed / (wavelength * boltzmann * CORE_KELVIN)) - 1.0)
-    x = 1.056 * Lobe(nanometres, 599.8, 37.9, 31.0) + 0.362 * Lobe(nanometres, 442.0, 16.0, 26.7) - 0.065 * Lobe(nanometres, 501.1, 20.4, 26.2)
-    y = 0.821 * Lobe(nanometres, 568.8, 46.9, 40.5) + 0.286 * Lobe(nanometres, 530.9, 16.3, 31.1)
-    z = 1.217 * Lobe(nanometres, 437.0, 11.8, 36.0) + 0.681 * Lobe(nanometres, 459.0, 26.0, 13.8)
-    for channel, weight in enumerate((x, y, z)):
-      total[channel] += radiance * weight * 1e-9
-  red = 3.2406 * total[0] - 1.5372 * total[1] - 0.4986 * total[2]
-  green = -0.9689 * total[0] + 1.8758 * total[1] + 0.0415 * total[2]
-  blue = 0.0557 * total[0] - 0.2040 * total[1] + 1.0570 * total[2]
-  most = max(red, green, blue)
-  return 683.0 * total[1], (red / most, green / most, blue / most)
-
-
 def Glb(_nozzle):
-  throatZ, throatR, exitZ, exitR = _nozzle
+  throatZ, throatR, exitZ, _ = _nozzle
   # The disc's flats stand inside its corners by cos(pi / n), and the ship's 16-sided throat's by cos(pi / 16): it fits
   # inside the throat after both.
   z = throatZ - exitZ + OFFSET_METERS
@@ -118,22 +82,11 @@ def Glb(_nozzle):
     views.append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': len(chunk)})
     binary += chunk
   binary += b'\0' * (-len(binary) % 4)
-  luminance, color = CoreLight()
-  share = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]
-  depth = exitZ - throatZ
-  spot = {'type': 'spot', 'color': list(color), 'intensity': luminance * math.pi * throatR * throatR / share,
-          'spot': {'innerConeAngle': math.atan((exitR - throatR) / depth), 'outerConeAngle': math.atan((exitR + throatR) / depth)}}
   low = [min(struct.unpack('<f', struct.pack('<f', p[axis]))[0] for p in positions) for axis in range(3)]
   high = [max(struct.unpack('<f', struct.pack('<f', p[axis]))[0] for p in positions) for axis in range(3)]
   document = {
     'asset': {'version': '2.0', 'generator': 'Tools/StationModels/MakeExhaust.py'},
-    'extensionsUsed': ['KHR_lights_punctual'],
-    'extensions': {'KHR_lights_punctual': {'lights': [spot]}},
-    'scene': 0, 'scenes': [{'nodes': [0, 1]}],
-    # The light's -Z is the way it shines: half a turn about Y turns it down the axis, +Z.
-    'nodes': [{'mesh': 0, 'name': 'Exhaust'},
-              {'name': 'Core', 'translation': [0.0, 0.0, throatZ - exitZ + LIGHT_METERS], 'rotation': [0.0, 1.0, 0.0, 0.0],
-               'extensions': {'KHR_lights_punctual': {'light': 0}}}],
+    'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0, 'name': 'Exhaust'}],
     'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1}, 'indices': 2, 'material': 0}]}],
     'materials': [{'name': 'glow'}],
     'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': len(positions), 'type': 'VEC3', 'min': low, 'max': high},
@@ -168,10 +121,6 @@ def Main():
         f'area ratio {(exitR / throatR) ** 2:.2f}')
   print(f'Wrote {OUT.relative_to(ROOT).as_posix()}: {len(data)} bytes, {len(part.vertices)} vertices, '
         f'{len(part.indices) // 3} triangles, glow {part.glow}, bounds {part.low} {part.high}.')
-  for light in part.lights:
-    print(f'Its light: a {light.kind} of {light.intensity:.4g} cd, colour {tuple(round(c, 4) for c in light.color)}, cone '
-          f'{math.degrees(light.inner):.1f} to {math.degrees(light.outer):.1f} degrees, at {light.position} toward {light.direction}; '
-          f'the face {CoreLight()[0]:.4g} cd/m².')
   return 0
 
 

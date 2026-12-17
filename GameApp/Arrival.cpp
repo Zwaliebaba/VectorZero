@@ -234,6 +234,19 @@ float Arrival::BurnShare(std::int64_t _nowMilliseconds) const noexcept
   return ApproachMilliseconds(_nowMilliseconds) < ARRIVAL_BURN_MILLISECONDS ? 1.0f : 0.0f;
 }
 
+double Arrival::CoreHeat(std::int64_t _nowMilliseconds) const noexcept
+{
+  // Since the cut-off: through the thrusters' turn, and on at the lock once the ship is there.
+  std::int64_t since = std::max<std::int64_t>(0, ApproachMilliseconds(_nowMilliseconds) - ARRIVAL_BURN_MILLISECONDS);
+  const ArrivalPhase phase = Phase(_nowMilliseconds);
+  if (phase != ArrivalPhase::Dark && phase != ArrivalPhase::Approach)
+  {
+    since += std::max<std::int64_t>(0, _nowMilliseconds - DockedAt());
+  }
+  const double fallen = ARRIVAL_CORE_FALL_KELVIN_PER_SECOND * static_cast<double>(since) / 1000.0;
+  return std::max(0.0, 1.0 - fallen / ARRIVAL_CORE_KELVIN);
+}
+
 float Arrival::LampAt(float _heightMeters, float _fromMeters, float _spanMeters, std::int64_t _nowMilliseconds) const noexcept
 {
   const std::optional<std::int64_t> rising = RisingMilliseconds(_nowMilliseconds);

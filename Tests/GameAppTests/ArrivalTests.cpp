@@ -296,6 +296,23 @@ public:
     Assert::AreEqual(0.0f, skipped.BurnShare(START + 5'000), L"Skipped to the lock, out");
   }
 
+  TEST_METHOD(TheCoresExitTemperatureFallsAtTheShutdownsPaceFromTheCutOff)
+  {
+    // 2,700 K through the burn; from the cut-off, 83 K/s, through the turn and on at the lock.
+    Arrival arrival(START);
+    const std::int64_t cutOff = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_BURN_MILLISECONDS;
+    Assert::AreEqual(1.0, arrival.CoreHeat(START));
+    Assert::AreEqual(1.0, arrival.CoreHeat(cutOff));
+    Assert::AreEqual(1.0 - 83.0 / 2'700.0, arrival.CoreHeat(cutOff + 1'000), 1e-12);
+    Assert::AreEqual(1.0 - 830.0 / 2'700.0, arrival.CoreHeat(AT_LOCK), 1e-12, L"1,870 K at the lock");
+    Assert::AreEqual(1.0 - 1'245.0 / 2'700.0, arrival.CoreHeat(AT_LOCK + 5'000), 1e-12, L"And on, docked");
+    Assert::AreEqual(0.0, arrival.CoreHeat(AT_LOCK + 60'000));
+    Arrival skipped(START);
+    skipped.Skip(START + 5'000);
+    Assert::AreEqual(1.0 - 83.0 * 12.5 / 2'700.0, skipped.CoreHeat(START + 5'000), 1e-12,
+                     L"Skipped: the thrusters' 10 s and the draw-back's 2.5 s since the cut-off");
+  }
+
   TEST_METHOD(TheEnginesBellNeverComesNearerCommandsFaceThanWhenDocked)
   {
     // D325: the turn is far enough out that the tail swings clear. The bell's outer edge, SeatShip.glb's, at its exit
@@ -461,10 +478,10 @@ public:
                    L"The star's light, at the body's exposure, decoded to light (C-25)");
   }
 
-  TEST_METHOD(TheCoreGlowsThroughTheThroatFromTheEnginesExitThroughoutTheArrival)
+  TEST_METHOD(TheCoreGlowsThroughTheThroatAndCoolsAfterTheCutOff)
   {
-    // C-36: the core's face, seen through the throat, at the core's temperature through the burn and after it, on the
-    // ship's engine; its spot light's map made every frame while the ship moves.
+    // C-36: the core's face, seen through the throat, on the ship's engine: at the core's temperature through the burn,
+    // then cooling as the core's power comes down, and gone once it is too cool to give light the eye sees.
     ArrivalBench bench;
     const std::optional<std::size_t> hot = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
     const std::optional<std::size_t> ship = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SeatShip));
@@ -475,19 +492,21 @@ public:
       const auto found = std::ranges::find_if(meshes, [&](const NeuronClient::MeshInstance& _mesh) { return _mesh.part == *_part; });
       return found == meshes.end() ? std::nullopt : std::optional<NeuronClient::MeshInstance>(*found);
     };
+    const GameApp::Arrival course(START);
     for (const std::int64_t until : {START + 6'000, AT_LOCK - 3'000, AT_LOCK + 1'000})
     {
       static_cast<void>(bench.RunTo(until));
       const std::optional<NeuronClient::MeshInstance> core = find(hot);
       const std::optional<NeuronClient::MeshInstance> hull = find(ship);
       Assert::IsTrue(core.has_value() && hull.has_value());
-      Assert::AreEqual(1.0f, core->lamp, L"At the core's temperature");
+      Assert::AreEqual(static_cast<float>(course.CoreHeat(until)), core->lamp);
       Assert::IsTrue((core->flags & NeuronClient::MESH_INSTANCE_HOT) != 0);
-      Assert::AreEqual(static_cast<int>(hull->flags & NeuronClient::MESH_INSTANCE_MOVES),
-                       static_cast<int>(core->flags & NeuronClient::MESH_INSTANCE_MOVES), L"Moving as the ship moves");
       const std::array<float, 3> exit = NeuronClient::MeshPointAt(hull->world, {0.0f, 0.0f, GameApp::SEAT_SHIP_NOZZLE_EXIT_METERS});
       Assert::AreEqual(exit[2], core->world[11], 1e-3f, L"At the bell's exit");
     }
+    bench.now = AT_LOCK + 20'000;
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(find(hot).has_value(), L"Under 500 K 26.5 s after the cut-off: not drawn");
   }
 
   TEST_METHOD(TheOneControlBringsTheStationUpAndTheRunBeginsOnce)
