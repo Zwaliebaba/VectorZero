@@ -88,12 +88,12 @@ public:
     m_held -= extra;
   }
 
-  /// _count whole bytes, after ToByte, or nothing past the end.
-  [[nodiscard]] bool Bytes(std::size_t _count, std::vector<std::uint8_t>& _out)
+  /// _count whole bytes, after ToByte, written at _out + _written, which has room for them; or nothing past the end.
+  [[nodiscard]] bool Bytes(std::size_t _count, std::uint8_t* _out, std::size_t& _written) noexcept
   {
     while (_count > 0 && m_held >= 8)
     {
-      _out.push_back(static_cast<std::uint8_t>(m_buffer & 0xFFu));
+      _out[_written++] = static_cast<std::uint8_t>(m_buffer & 0xFFu);
       m_buffer >>= 8;
       m_held -= 8;
       --_count;
@@ -102,8 +102,11 @@ public:
     {
       return false;
     }
-    const auto* first = reinterpret_cast<const std::uint8_t*>(m_bytes.data() + m_at);
-    _out.insert(_out.end(), first, first + _count);
+    if (_count > 0)
+    {
+      std::memcpy(_out + _written, m_bytes.data() + m_at, _count);
+    }
+    _written += _count;
     m_at += _count;
     return true;
   }
@@ -247,9 +250,13 @@ struct Huffman
   return false;
 }
 
-[[nodiscard]] std::optional<std::string> Codes(BitReader& _reader, std::vector<std::uint8_t>& _out, std::size_t _limit,
+/// A block's codes inflated into _out, which holds _limit bytes, _written of them so far, and _written moved past them at
+/// the block's end. The bytes are written through a pointer, every bound checked first: an indexed vector's own checks, a
+/// byte at a time, were most of a Debug load (ADR-081). The count is a local, which a byte written cannot alias.
+[[nodiscard]] std::optional<std::string> Codes(BitReader& _reader, std::uint8_t* _out, std::size_t& _written, std::size_t _limit,
                                                const Huffman& _literals, const Huffman& _distances)
 {
+  std::size_t written = _written;
   for (;;)
   {
     int symbol = 0;
@@ -259,15 +266,16 @@ struct Huffman
     }
     if (symbol < END_OF_BLOCK)
     {
-      if (_out.size() >= _limit)
+      if (written >= _limit)
       {
         return std::string("the deflate stream holds more than the image");
       }
-      _out.push_back(static_cast<std::uint8_t>(symbol));
+      _out[written++] = static_cast<std::uint8_t>(symbol);
       continue;
     }
     if (symbol == END_OF_BLOCK)
     {
+      _written = written;
       return std::nullopt;
     }
     const std::size_t lengthAt = static_cast<std::size_t>(symbol - END_OF_BLOCK - 1);
@@ -292,19 +300,22 @@ struct Huffman
       return std::string("the deflate stream ends in a distance");
     }
     const std::size_t distance = DISTANCE_BASE[distanceAt] + extra;
-    if (distance > _out.size())
+    if (distance > written)
     {
       return std::string("a distance back past the start of the output");
     }
-    if (length > _limit - _out.size())
+    if (length > _limit - written)
     {
       return std::string("the deflate stream holds more than the image");
     }
-    const std::size_t from = _out.size() - distance;
+    // A byte at a time, as a match may overlap what it writes.
+    const std::uint8_t* from = _out + (written - distance);
+    std::uint8_t* to = _out + written;
     for (std::size_t at = 0; at < length; ++at)
     {
-      _out.push_back(_out[from + at]);
+      to[at] = from[at];
     }
+    written += length;
   }
 }
 
@@ -434,12 +445,13 @@ struct Huffman
   constexpr std::size_t ADLER_RUN = 5'552;
   std::uint32_t low = 1;
   std::uint32_t high = 0;
+  const std::uint8_t* const bytes = _bytes.data();
   for (std::size_t first = 0; first < _bytes.size(); first += ADLER_RUN)
   {
     const std::size_t end = std::min(_bytes.size(), first + ADLER_RUN);
     for (std::size_t at = first; at < end; ++at)
     {
-      low += _bytes[at];
+      low += bytes[at];
       high += low;
     }
     low %= ADLER_MOD;
@@ -586,59 +598,72 @@ std::optional<std::string> InflateZlib(std::span<const std::byte> _stream, std::
   {
     return std::string("a zlib stream with a preset dictionary");
   }
-  _outBytes.reserve(_expectedBytes);
+  // The output at its full size from the start, written through a pointer and cut to what was written at the end.
+  _outBytes.resize(_expectedBytes);
+  std::uint8_t* const out = _outBytes.data();
+  std::size_t written = 0;
   BitReader reader(_stream.subspan(2));
   static const Huffman FIXED_LITERALS = FixedLiterals();
   static const Huffman FIXED_DISTANCES = FixedDistances();
-  std::uint32_t last = 0;
-  while (last == 0)
+  const auto blocks = [&]() -> std::optional<std::string>
   {
-    std::uint32_t type = 0;
-    if (!reader.Take(1, last) || !reader.Take(2, type))
+    std::uint32_t last = 0;
+    while (last == 0)
     {
-      return std::string("the deflate stream ends before its last block");
-    }
-    std::optional<std::string> fault;
-    if (type == 0)
-    {
-      reader.ToByte();
-      std::uint32_t length = 0;
-      std::uint32_t complement = 0;
-      if (!reader.Take(16, length) || !reader.Take(16, complement) || (length ^ 0xFFFFu) != complement)
+      std::uint32_t type = 0;
+      if (!reader.Take(1, last) || !reader.Take(2, type))
       {
-        return std::string("a stored block whose length does not check");
+        return std::string("the deflate stream ends before its last block");
       }
-      if (length > _expectedBytes - _outBytes.size())
+      std::optional<std::string> fault;
+      if (type == 0)
       {
-        return std::string("the deflate stream holds more than the image");
+        reader.ToByte();
+        std::uint32_t length = 0;
+        std::uint32_t complement = 0;
+        if (!reader.Take(16, length) || !reader.Take(16, complement) || (length ^ 0xFFFFu) != complement)
+        {
+          return std::string("a stored block whose length does not check");
+        }
+        if (length > _expectedBytes - written)
+        {
+          return std::string("the deflate stream holds more than the image");
+        }
+        if (!reader.Bytes(length, out, written))
+        {
+          return std::string("a stored block runs past the stream");
+        }
       }
-      if (!reader.Bytes(length, _outBytes))
+      else if (type == 1)
       {
-        return std::string("a stored block runs past the stream");
+        fault = Codes(reader, out, written, _expectedBytes, FIXED_LITERALS, FIXED_DISTANCES);
       }
-    }
-    else if (type == 1)
-    {
-      fault = Codes(reader, _outBytes, _expectedBytes, FIXED_LITERALS, FIXED_DISTANCES);
-    }
-    else if (type == 2)
-    {
-      Huffman literals;
-      Huffman distances;
-      fault = Dynamic(reader, literals, distances);
-      if (!fault.has_value())
+      else if (type == 2)
       {
-        fault = Codes(reader, _outBytes, _expectedBytes, literals, distances);
+        Huffman literals;
+        Huffman distances;
+        fault = Dynamic(reader, literals, distances);
+        if (!fault.has_value())
+        {
+          fault = Codes(reader, out, written, _expectedBytes, literals, distances);
+        }
+      }
+      else
+      {
+        return std::string("a deflate block of type 3, which deflate does not define");
+      }
+      if (fault.has_value())
+      {
+        return fault;
       }
     }
-    else
-    {
-      return std::string("a deflate block of type 3, which deflate does not define");
-    }
-    if (fault.has_value())
-    {
-      return fault;
-    }
+    return std::nullopt;
+  };
+  std::optional<std::string> fault = blocks();
+  _outBytes.resize(written);
+  if (fault.has_value())
+  {
+    return fault;
   }
   if (_outBytes.size() != _expectedBytes)
   {
@@ -779,11 +804,15 @@ namespace
   {
     const std::uint8_t* line = raw.data() + static_cast<std::size_t>(y) * (rowBytes + 1);
     const std::uint8_t filter = line[0];
+    // The rows through pointers, every index within rowBytes: an indexed vector's own checks, a byte at a time, were most
+    // of a Debug load (ADR-081).
+    std::uint8_t* const current = row.data();
+    const std::uint8_t* const above = previous.data();
     for (std::size_t x = 0; x < rowBytes; ++x)
     {
-      const int left = x >= step ? row[x - step] : 0;
-      const int up = previous[x];
-      const int upLeft = x >= step ? previous[x - step] : 0;
+      const int left = x >= step ? current[x - step] : 0;
+      const int up = above[x];
+      const int upLeft = x >= step ? above[x - step] : 0;
       int value = line[1 + x];
       switch (filter)
       {
@@ -804,7 +833,7 @@ namespace
       default:
         return std::format("row {} has filter {}, which PNG does not define", y, filter);
       }
-      row[x] = static_cast<std::uint8_t>(value & 0xFF);
+      current[x] = static_cast<std::uint8_t>(value & 0xFF);
     }
     std::uint8_t* out = _outImage.rgba.data() + static_cast<std::size_t>(y) * header.width * 4;
     for (std::uint32_t x = 0; x < header.width; ++x)
@@ -813,7 +842,7 @@ namespace
       if (header.color == PALETTE)
       {
         const std::size_t bit = static_cast<std::size_t>(x) * header.depth;
-        const std::uint32_t index = (row[bit / 8] >> (8 - header.depth - bit % 8)) & ((1u << header.depth) - 1u);
+        const std::uint32_t index = (current[bit / 8] >> (8 - header.depth - bit % 8)) & ((1u << header.depth) - 1u);
         if (index >= paletteSize)
         {
           return std::format("a pixel names palette entry {} of {}", index, paletteSize);
@@ -827,10 +856,10 @@ namespace
         {
           if (header.depth == 8)
           {
-            return row[static_cast<std::size_t>(x) * header.channels + _channel];
+            return current[static_cast<std::size_t>(x) * header.channels + _channel];
           }
           const std::size_t byte = (static_cast<std::size_t>(x) * header.channels + _channel) * 2;
-          const std::uint32_t wide = (static_cast<std::uint32_t>(row[byte]) << 8) | row[byte + 1];
+          const std::uint32_t wide = (static_cast<std::uint32_t>(current[byte]) << 8) | current[byte + 1];
           return static_cast<std::uint8_t>((wide + 128) / 257);
         };
         switch (header.color)

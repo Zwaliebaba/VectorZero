@@ -20,6 +20,7 @@
 #include "ScreenMetrics.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "StartupTimeline.h"
 #include "SwapChain.h"
 #include "SystemScreen.h"
 #include "TextSystem.h"
@@ -42,6 +43,8 @@
 
 namespace GameApp
 {
+
+struct StationLoad;
 
 /// The client half of VectorZero.exe: the window, the device and the loop that ties them together.
 /// It draws a frame when there is input, when the window changed, or when something on screen moves
@@ -82,6 +85,12 @@ public:
     return m_options;
   }
 
+  /// The launch's timeline (ADR-081), reported to the debugger once the first frame is presented.
+  [[nodiscard]] NeuronClient::StartupTimeline& Startup() noexcept
+  {
+    return m_startup;
+  }
+
 private:
   /// Builds the interface from the input since the last frame and draws it. False when the device
   /// was lost.
@@ -105,10 +114,13 @@ private:
   void ShowLightBenchDone();
   /// For a developer, the lamps' lights the last frame could not make a shadow map for, which were not drawn (ADR-078).
   void ShowLightFaults();
-  /// Reads the parts' models from GameData\Models beside the executable (ADR-076) and makes the pipeline that draws
-  /// them (ADR-072). On failure, what to tell the player: the file and line that was refused, or that the pipeline
-  /// could not be made.
-  [[nodiscard]] std::optional<std::wstring> CreateStation();
+  /// Takes the parts' models _load read from GameData\Models beside the executable (ADR-076, ADR-081) and makes the
+  /// pipeline that draws them (ADR-072). On failure, what to tell the player: the file and line that was refused, or that
+  /// the pipeline could not be made.
+  [[nodiscard]] std::optional<std::wstring> CreateStation(StationLoad& _load);
+  /// The game's background, presented as soon as the swap chain is there, so that the window shows the game's own dark
+  /// from then on while the rest is made (ADR-081).
+  void PresentBackground();
   /// The first week's system screen and its planet screens (SA.8, ADR-037), the only screens since
   /// SA.9 retired the seat screens (D117). Returns how much sim time may pass before it must be drawn
   /// again; a glide of the zoom asks for its frame through m_glideDueMilliseconds.
@@ -150,6 +162,8 @@ private:
   FrameStats m_stats;
 
   LaunchOptions m_options;
+  NeuronClient::StartupTimeline m_startup;
+  bool m_startupReported = false; // the timeline goes to the debugger once, at the first frame presented
   DevControls m_dev;
   DevScreen m_devScreen;
   NeuronClient::ModelTable m_stationTable; // the parts' models, read from their files at every launch (ADR-076)

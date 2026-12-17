@@ -118,9 +118,9 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
          CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas();
 }
 
-bool Renderer::CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample)
+bool Renderer::CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips)
 {
-  return m_meshes.Create(_device, _table, _multisample);
+  return m_meshes.Create(_device, _table, _multisample, _mips);
 }
 
 bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSystem& _text)

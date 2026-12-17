@@ -41,7 +41,7 @@ public:
 
   /// Makes the pipeline that draws solids from _table (ADR-072), with four samples a pixel when _multisample and the
   /// device can. Until it is called the renderer has no depth buffer and draws a list's mesh passes as nothing.
-  [[nodiscard]] bool CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample);
+  [[nodiscard]] bool CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips = nullptr);
 
   /// Records _draw into the open frame. False when the frame's upload memory could not be had, in
   /// which case nothing was recorded.
@@ -110,6 +110,11 @@ public:
   [[nodiscard]] double TexturePrepareMilliseconds() const noexcept
   {
     return m_meshes.TexturePrepareMilliseconds();
+  }
+  /// What the last CreateMeshes cost on the CPU (ADR-081).
+  [[nodiscard]] const MeshCreateCost& MeshCost() const noexcept
+  {
+    return m_meshes.CreateCost();
   }
   [[nodiscard]] std::optional<double> UploadGpuMilliseconds() const noexcept
   {

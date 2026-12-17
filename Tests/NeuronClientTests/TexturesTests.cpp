@@ -4,7 +4,9 @@
 #include "ModelTable.h"
 #include "TextureMips.h"
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <span>
@@ -177,6 +179,80 @@ public:
       Assert::AreEqual(0.4f * lamp, shown[1], 1e-6f);
       Assert::AreEqual(0.0f, shown[2]);
     }
+  }
+
+  TEST_METHOD(Srgb8FromLinearIsTheFormulasByteAtEveryStep)
+  {
+    // ADR-081: the byte is found among thresholds halved out of the formula, not by a pow a texel. It is the formula's byte
+    // on every float from 0 to 1 (checked so once, exhaustively, on Linux): here at every step's edge, 64 floats each
+    // side of it, at a stride through the rest, and outside 0 to 1.
+    const auto formula = [](float _linear)
+    {
+      const double linear = std::clamp(static_cast<double>(_linear), 0.0, 1.0);
+      const double display = linear <= 0.0031308 ? linear * 12.92 : 1.055 * std::pow(linear, 1.0 / 2.4) - 0.055;
+      return static_cast<std::uint8_t>(std::lround(std::clamp(display, 0.0, 1.0) * 255.0));
+    };
+    const auto check = [&](std::uint32_t _bits)
+    {
+      const float linear = std::bit_cast<float>(_bits);
+      Assert::AreEqual(formula(linear), NeuronClient::Srgb8FromLinear(linear));
+    };
+    const std::uint32_t one = std::bit_cast<std::uint32_t>(1.0f);
+    for (std::uint32_t step = 1; step < 256; ++step)
+    {
+      const double display = (static_cast<double>(step) - 0.5) / 255.0;
+      const double edge = display <= 0.04045 ? display / 12.92 : std::pow((display + 0.055) / 1.055, 2.4);
+      const std::uint32_t bits = std::bit_cast<std::uint32_t>(static_cast<float>(edge));
+      for (std::uint32_t around = bits - 64; around <= bits + 64 && around <= one; ++around)
+      {
+        check(around);
+      }
+    }
+    for (std::uint32_t bits = 0; bits <= one; bits += 4099)
+    {
+      check(bits);
+    }
+    for (const float outside : {-0.0f, -1.0e-30f, -0.5f, 1.0000001f, 2.0f, 1.0e30f})
+    {
+      Assert::AreEqual(formula(outside), NeuronClient::Srgb8FromLinear(outside));
+    }
+  }
+
+  TEST_METHOD(TheTablesMipsAreTheChainsMakeMipsMakesForEachWayAnImageIsRead)
+  {
+    // ADR-081: the chains made before the textures, side by side, one for each image and way a slot reads it.
+    NeuronClient::ModelTable table;
+    for (std::uint32_t side : {8u, 4u})
+    {
+      NeuronClient::PngImage image;
+      image.width = side;
+      image.height = side / 2;
+      image.rgba.resize(std::size_t{image.width} * image.height * 4);
+      for (std::size_t at = 0; at < image.rgba.size(); ++at)
+      {
+        image.rgba[at] = static_cast<std::uint8_t>((at * 37 + side) % 256);
+      }
+      table.images.push_back(image);
+    }
+    NeuronClient::ModelPart part;
+    part.looks[0].textures[static_cast<std::size_t>(NeuronClient::ModelSlot::BaseColor)] = NeuronClient::ModelTexture{.image = 0};
+    part.looks[0].textures[static_cast<std::size_t>(NeuronClient::ModelSlot::Normal)] = NeuronClient::ModelTexture{.image = 0};
+    part.looks[1].textures[static_cast<std::size_t>(NeuronClient::ModelSlot::Emission)] = NeuronClient::ModelTexture{.image = 1};
+    table.parts.push_back(part);
+    const NeuronClient::TableMips mips = NeuronClient::MakeTableMips(table);
+    Assert::AreEqual(std::size_t{3}, mips.chains.size());
+    for (const NeuronClient::TableMips::Chain& chain : mips.chains)
+    {
+      const std::vector<NeuronClient::PngImage> alone = NeuronClient::MakeMips(table.images[chain.image], chain.kind);
+      Assert::AreEqual(alone.size(), chain.mips.size());
+      for (std::size_t level = 0; level < alone.size(); ++level)
+      {
+        Assert::IsTrue(alone[level].width == chain.mips[level].width && alone[level].height == chain.mips[level].height &&
+                       alone[level].rgba == chain.mips[level].rgba);
+      }
+    }
+    Assert::IsTrue(mips.Find(0, NeuronClient::MipKind::Color) != nullptr && mips.Find(0, NeuronClient::MipKind::Normal) != nullptr &&
+                   mips.Find(1, NeuronClient::MipKind::Color) != nullptr && mips.Find(1, NeuronClient::MipKind::Normal) == nullptr);
   }
 };
 

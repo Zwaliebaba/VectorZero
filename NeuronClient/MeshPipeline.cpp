@@ -258,7 +258,7 @@ std::uint64_t MeshPipeline::ReserveBytes(std::size_t _lightCount, std::size_t _l
          UploadRing::Reserve(sizeof(ClipTransform) * lights * 6, BUFFER_ALIGNMENT);
 }
 
-bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample)
+bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips)
 {
   // Made again, for another table (the measure of textures, ADR-079): once the GPU has finished with the old one, every
   // target, map and texture goes, and the new heaps' views are made afresh.
@@ -294,13 +294,31 @@ bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, boo
                     levels.NumQualityLevels > 0;
   }
   m_parts = _table.parts;
-  if (!CreateRootSignatures() || !CreateGeometry(_table) || !CreateTextures(_table) || !CreateHeaps() || !CreateStarShadow() ||
-      !CreatePipelines())
+  m_createCost = {};
+  // Each step timed for the startup timeline; CreateTextures times its mipmaps apart from the rest of it.
+  const auto timed = [](double& _milliseconds, auto&& _step)
+  {
+    const auto started = std::chrono::steady_clock::now();
+    const bool made = _step();
+    _milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    return made;
+  };
+  if (!timed(m_createCost.pipelineMilliseconds, [this] { return CreateRootSignatures(); }) ||
+      !timed(m_createCost.uploadMilliseconds, [this, &_table] { return CreateGeometry(_table); }) ||
+      !timed(m_createCost.uploadMilliseconds, [this, &_table, _mips] { return CreateTextures(_table, _mips); }) ||
+      !timed(m_createCost.otherMilliseconds, [this] { return CreateHeaps() && CreateStarShadow(); }) ||
+      !timed(m_createCost.pipelineMilliseconds, [this] { return CreatePipelines(); }))
   {
     m_pipeline.Reset();
     return false;
   }
-  CreateTimestamps(_device);
+  timed(m_createCost.otherMilliseconds,
+        [this, &_device]
+        {
+          CreateTimestamps(_device);
+          return true;
+        });
+  m_createCost.uploadMilliseconds -= m_createCost.mipMilliseconds;
   return true;
 }
 
@@ -1003,7 +1021,7 @@ bool MeshPipeline::EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heig
   return true;
 }
 
-bool MeshPipeline::CreateTextures(const ModelTable& _table)
+bool MeshPipeline::CreateTextures(const ModelTable& _table, const TableMips* _mips)
 {
   const auto started = std::chrono::steady_clock::now();
   m_textures.clear();
@@ -1021,6 +1039,7 @@ bool MeshPipeline::CreateTextures(const ModelTable& _table)
   {
     const PngImage* image = nullptr;
     MipKind kind = MipKind::Color;
+    std::optional<std::uint32_t> tableImage; // the table's image it is; none for the neutral three
   };
   std::vector<Source> sources = {{&neutral[0], MipKind::Color}, {&neutral[1], MipKind::Color}, {&neutral[2], MipKind::Normal}};
   std::map<std::pair<std::uint32_t, MipKind>, UINT> made;
@@ -1052,11 +1071,11 @@ bool MeshPipeline::CreateTextures(const ModelTable& _table)
         {
           return false;
         }
-        const MipKind kind = slot == static_cast<std::size_t>(ModelSlot::Normal) ? MipKind::Normal : MipKind::Color;
+        const MipKind kind = MipKindOf(slot);
         const auto [found, isNew] = made.try_emplace({texture->image, kind}, static_cast<UINT>(sources.size()));
         if (isNew)
         {
-          sources.push_back({&_table.images[texture->image], kind});
+          sources.push_back({&_table.images[texture->image], kind, texture->image});
         }
         const std::size_t image = material * MODEL_SLOT_COUNT + slot;
         textures.texture[image] = found->second;
@@ -1135,7 +1154,26 @@ bool MeshPipeline::CreateTextures(const ModelTable& _table)
   }
   for (std::size_t at = 0; at < sources.size(); ++at)
   {
-    const std::vector<PngImage> mips = MakeMips(*sources[at].image, sources[at].kind);
+    // The chain made before, where there is a whole one (ADR-081); otherwise made here, the same.
+    const std::vector<PngImage>* ready = nullptr;
+    const std::optional<std::uint32_t>& tableImage = sources[at].tableImage;
+    if (_mips != nullptr && tableImage.has_value())
+    {
+      const TableMips::Chain* chain = _mips->Find(*tableImage, sources[at].kind);
+      if (chain != nullptr && chain->mips.size() + 1 == MipCount(sources[at].image->width, sources[at].image->height))
+      {
+        ready = &chain->mips;
+      }
+    }
+    std::vector<PngImage> madeHere;
+    if (ready == nullptr)
+    {
+      const auto mipsStarted = std::chrono::steady_clock::now();
+      madeHere = MakeMips(*sources[at].image, sources[at].kind);
+      m_createCost.mipMilliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - mipsStarted).count();
+      ready = &madeHere;
+    }
+    const std::vector<PngImage>& mips = *ready;
     for (std::size_t level = 0; level <= mips.size(); ++level)
     {
       const PngImage& image = level == 0 ? *sources[at].image : mips[level - 1];

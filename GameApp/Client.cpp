@@ -12,6 +12,7 @@
 #include "SeatText.h"
 #include "StationParts.h"
 #include "TopBar.h"
+#include "TextureMips.h"
 #include "Tuning.h"
 
 #include <shellapi.h>
@@ -22,14 +23,18 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -142,7 +147,8 @@ constexpr bool STATION_MULTISAMPLE = false;
 }
 
 /// Reads the station's parts from _folder into _outTable: the fault, naming the file, or nothing.
-[[nodiscard]] std::optional<std::string> LoadStationParts(const std::filesystem::path& _folder, NeuronClient::ModelTable& _outTable)
+[[nodiscard]] std::optional<std::string> LoadStationParts(const std::filesystem::path& _folder, NeuronClient::ModelTable& _outTable,
+                                                          NeuronClient::GltfLoadCost* _cost = nullptr)
 {
   // Each part with the points the game places ships by, which its file must name.
   std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
@@ -156,7 +162,68 @@ constexpr bool STATION_MULTISAMPLE = false;
     files[part] = {part, NeuronClient::STATION_PART_NAMES[part], required[part]};
   }
   std::size_t droppedTriangles = 0;
-  return NeuronClient::LoadGltfFolder(_folder, files, _outTable, droppedTriangles);
+  return NeuronClient::LoadGltfFolder(_folder, files, _outTable, droppedTriangles, _cost);
+}
+
+/// A Windows event, closed when it goes.
+struct EventCloser
+{
+  void operator()(HANDLE _event) const noexcept
+  {
+    CloseHandle(_event);
+  }
+};
+using UniqueEvent = std::unique_ptr<std::remove_pointer_t<HANDLE>, EventCloser>;
+
+} // namespace
+
+/// The station's parts, read on a thread of their own while the run, the window, the device and the renderer are made,
+/// with their textures' mipmaps: work with no Direct3D in it (ADR-081). What the thread leaves: the table, or what to
+/// tell the player; the mipmaps; when it began and ended each, for the startup timeline; and an exception it met, for
+/// the thread that waits for it to throw again.
+struct StationLoad
+{
+  NeuronClient::ModelTable table;
+  NeuronClient::TableMips mips;
+  std::optional<std::wstring> fault;
+  NeuronClient::GltfLoadCost cost;
+  double beganMilliseconds = 0.0;
+  double readMilliseconds = 0.0;
+  double mippedMilliseconds = 0.0;
+  std::exception_ptr error;
+};
+
+namespace
+{
+
+/// Reads the station's parts into _load from GameData\Models beside the executable, which a shortcut or a test harness
+/// cannot move as it can the working directory, and makes their mipmaps. Nothing escapes it: an exception is kept in _load.
+void LoadStation(StationLoad& _load) noexcept
+{
+  try
+  {
+    _load.beganMilliseconds = NeuronClient::StartupTimeline::SinceProcessStart();
+    std::filesystem::path folder = ExecutableFolder();
+    if (folder.empty())
+    {
+      _load.fault = L"The station's models could not be found: the executable's own path is not known.";
+      return;
+    }
+    folder /= L"GameData";
+    folder /= L"Models";
+    if (const std::optional<std::string> fault = LoadStationParts(folder, _load.table, &_load.cost))
+    {
+      _load.fault = std::format(L"The station's models could not be read: GameData\\Models\\{}", WideFromUtf8(*fault));
+      return;
+    }
+    _load.readMilliseconds = NeuronClient::StartupTimeline::SinceProcessStart();
+    _load.mips = NeuronClient::MakeTableMips(_load.table);
+    _load.mippedMilliseconds = NeuronClient::StartupTimeline::SinceProcessStart();
+  }
+  catch (...)
+  {
+    _load.error = std::current_exception();
+  }
 }
 
 } // namespace
@@ -186,6 +253,23 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(nullptr, message.c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return EXIT_STARTUP_FAILED;
   }
+  m_startup.Mark(L"launch options");
+
+  // The station's parts are read on a thread of their own from here, while the run, the window, the device and the
+  // renderer are made (ADR-081). The thread is joined before anything it writes is read, and before Run returns: its
+  // jthread goes first, then the event it sets, then what it fills.
+  StationLoad station;
+  const UniqueEvent stationRead(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+  std::jthread stationReader;
+  if (stationRead != nullptr)
+  {
+    stationReader = std::jthread(
+      [&station, event = stationRead.get()]
+      {
+        LoadStation(station);
+        SetEvent(event);
+      });
+  }
 
   // The launch runs the first week, not the Ruler's Desk the server began with (D138, ADR-035).
   if (m_runHost.newRun)
@@ -196,6 +280,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       return EXIT_STARTUP_FAILED;
     }
   }
+  m_startup.Mark(L"first week built");
 
   // The run saved in the folder, if the server accepts it; otherwise the run the server began with
   // goes on, from the clock this client started. A run of the other scenario is kept as it is: this
@@ -233,19 +318,29 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   {
     BeginRun();
   }
+  m_startup.Mark(L"save read");
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
-  const NeuronClient::Window::Desc windowDesc = {WINDOW_TITLE, INITIAL_WIDTH_DIPS, INITIAL_HEIGHT_DIPS, true};
+  const NeuronClient::Window::Desc windowDesc = {WINDOW_TITLE, INITIAL_WIDTH_DIPS, INITIAL_HEIGHT_DIPS, true, m_ui.Colors().background};
   if (!m_window.Create(_instance, windowDesc, _showCommand))
   {
     MessageBoxW(nullptr, L"The window could not be created.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return EXIT_STARTUP_FAILED;
   }
+  m_startup.Mark(L"window shown");
 
-  if (!m_device.Create(m_options.software) ||
-      !m_swapChain.Create(m_device, m_window.Handle(), m_window.ClientWidthPixels(), m_window.ClientHeightPixels()) ||
-      !m_renderer.Create(m_device))
+  bool graphics = m_device.Create(m_options.software);
+  m_startup.Mark(L"device");
+  graphics = graphics && m_swapChain.Create(m_device, m_window.Handle(), m_window.ClientWidthPixels(), m_window.ClientHeightPixels());
+  if (graphics)
+  {
+    PresentBackground();
+  }
+  m_startup.Mark(L"swap chain, background presented");
+  graphics = graphics && m_renderer.Create(m_device);
+  m_startup.Mark(L"renderer");
+  if (!graphics)
   {
     MessageBoxW(m_window.Handle(), L"No Direct3D 12 device could be created on this machine.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
@@ -255,9 +350,37 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(m_window.Handle(), L"DirectWrite could not be started.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
-  // The station's parts: every base is drawn as its station, and there is no other base screen (D296, D308). A model
-  // that cannot be read, or a mesh pipeline that cannot be made, stops the launch.
-  if (const std::optional<std::wstring> fault = CreateStation())
+  m_startup.Mark(L"DirectWrite");
+  // The station's parts: every base is drawn as its station, and there is no other base screen (D296, D308). The window
+  // answers while they are read; closed meanwhile, the launch ends there.
+  if (stationReader.joinable())
+  {
+    const bool open = m_window.DispatchUntil(stationRead.get());
+    stationReader.join();
+    if (!open)
+    {
+      return Finish(EXIT_OK);
+    }
+  }
+  else
+  {
+    LoadStation(station);
+  }
+  if (station.error != nullptr)
+  {
+    std::rethrow_exception(station.error);
+  }
+  m_startup.Mark(L"station read, waited for");
+  m_startup.AddPart(L"thread began at", station.beganMilliseconds);
+  m_startup.AddPart(L"models read by", station.readMilliseconds);
+  m_startup.AddPart(L"mipmaps made by", station.mippedMilliseconds);
+  m_startup.AddPart(L"files read", station.cost.readMilliseconds);
+  m_startup.AddPart(L"parts parsed, side by side", station.cost.parseMilliseconds);
+  m_startup.AddPart(L"tangents (summed)", station.cost.tangentMilliseconds);
+  m_startup.AddPart(L"PNGs decoded, side by side", station.cost.decodeMilliseconds);
+  m_startup.AddPart(L"parts added in order", station.cost.assembleMilliseconds);
+  // A model that cannot be read, or a mesh pipeline that cannot be made, stops the launch.
+  if (const std::optional<std::wstring> fault = CreateStation(station))
   {
     MessageBoxW(m_window.Handle(), fault->c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
@@ -276,6 +399,10 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   {
     StartTextureBench(m_options.measureTextures);
   }
+  // The first frame, asked for through the queue: the wait for the station dispatched every message there was, and
+  // the loop below draws only once one comes (ADR-081).
+  m_window.RequestRedraw();
+  m_startup.Mark(L"loop entered");
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
   while (m_window.WaitAndDispatch())
@@ -419,6 +546,10 @@ bool Client::Redraw()
   ShowLightFaults();
   m_ui.End();
   showEvent.reset();
+  if (!m_startupReported)
+  {
+    m_startup.Mark(L"first frame laid out");
+  }
 
   NeuronClient::FrameTarget frame;
   const NeuronClient::FrameResult begun = m_swapChain.BeginFrame(m_ui.Colors().background, frame);
@@ -430,9 +561,24 @@ bool Client::Redraw()
   {
     // A frame whose upload memory could not be had is presented as the clear colour alone.
     static_cast<void>(m_renderer.Record(frame, m_draw, m_text));
+    if (!m_startupReported)
+    {
+      m_startup.Mark(L"first frame recorded");
+    }
     if (m_swapChain.EndFrame() == NeuronClient::FrameResult::DeviceLost)
     {
       return false;
+    }
+    m_window.FramePresented();
+    if (!m_startupReported)
+    {
+      // The launch's timeline, once (ADR-081): to the first Present, and to the GPU's end of that frame, waited for here
+      // only to be measured: once, a stall of the CPU for that frame's GPU time, milliseconds on a GPU.
+      m_startup.Mark(L"first present");
+      m_device.WaitForIdle();
+      m_startup.Mark(L"first frame done on the GPU");
+      m_startup.Report();
+      m_startupReported = true;
     }
     // Per frame, as PIX counters: what the screen asked to draw and the upload memory it took.
     NeuronClient::ReportCounter(L"DrawList.Shapes", static_cast<float>(m_draw.Shapes().size()));
@@ -523,27 +669,37 @@ void Client::ObserveAttention()
   m_window.RequestRedraw();
 }
 
-std::optional<std::wstring> Client::CreateStation()
+std::optional<std::wstring> Client::CreateStation(StationLoad& _load)
 {
-  // The models are files the owner edits in Blender (ADR-077), copied by the build to GameData\Models beside the
-  // executable. The folder is found from the executable's own path, never the working directory, which a shortcut or a
-  // test harness may set anywhere.
-  std::filesystem::path folder = ExecutableFolder();
-  if (folder.empty())
+  if (_load.fault.has_value())
   {
-    return std::wstring(L"The station's models could not be found: the executable's own path is not known.");
+    return _load.fault;
   }
-  folder /= L"GameData";
-  folder /= L"Models";
-  if (const std::optional<std::string> fault = LoadStationParts(folder, m_stationTable))
-  {
-    return std::format(L"The station's models could not be read: GameData\\Models\\{}", WideFromUtf8(*fault));
-  }
-  if (!m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE))
+  m_stationTable = std::move(_load.table);
+  if (!m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE, &_load.mips))
   {
     return std::wstring(L"The station's models could not be drawn on this machine.");
   }
+  // The mipmaps are in upload memory now; their copies on this side are done with.
+  _load.mips = {};
+  // The mesh pipeline's steps for the launch's timeline (ADR-081).
+  m_startup.Mark(L"station on the GPU");
+  const NeuronClient::MeshCreateCost& meshes = m_renderer.MeshCost();
+  m_startup.AddPart(L"mipmaps made here", meshes.mipMilliseconds);
+  m_startup.AddPart(L"GPU memory and upload", meshes.uploadMilliseconds);
+  m_startup.AddPart(L"root signatures, PSOs", meshes.pipelineMilliseconds);
+  m_startup.AddPart(L"heaps, star map, timers", meshes.otherMilliseconds);
   return std::nullopt;
+}
+
+void Client::PresentBackground()
+{
+  NeuronClient::FrameTarget frame;
+  if (m_swapChain.BeginFrame(m_ui.Colors().background, frame) == NeuronClient::FrameResult::Presented &&
+      m_swapChain.EndFrame() == NeuronClient::FrameResult::Presented)
+  {
+    m_window.FramePresented();
+  }
 }
 
 void Client::ShowDeveloperControls()

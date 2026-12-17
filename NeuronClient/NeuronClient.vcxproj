@@ -200,9 +200,11 @@
     <ClInclude Include="TextureMips.h" />
     <ClInclude Include="ModelTable.h" />
     <ClInclude Include="GltfModel.h" />
+    <ClInclude Include="ParallelFor.h" />
     <ClInclude Include="Json.h" />
     <ClInclude Include="Monitor.h" />
     <ClInclude Include="PixMarkers.h" />
+    <ClInclude Include="StartupTimeline.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="ScreenMetrics.h" />
     <ClInclude Include="StationParts.h" />
@@ -236,6 +238,7 @@
     <ClCompile Include="Json.cpp" />
     <ClCompile Include="Monitor.cpp" />
     <ClCompile Include="PixMarkers.cpp" />
+    <ClCompile Include="StartupTimeline.cpp" />
     <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="ScreenMetrics.cpp" />
     <ClCompile Include="SwapChain.cpp" />

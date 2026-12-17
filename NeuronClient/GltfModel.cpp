@@ -3,15 +3,18 @@
 #include "GltfModel.h"
 
 #include "Json.h"
+#include "ParallelFor.h"
 
 #include <algorithm>
+#include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <map>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -25,9 +28,39 @@ using Matrix = std::array<double, 16>; // column-major, as glTF writes it: row r
 using Point = std::array<float, 3>;
 using Color = std::array<float, 3>;
 
-/// A corner as it is deduplicated: its position, its normal and its material. std::tuple orders floats by <, so 0 and -0
-/// are one key, as they are in the Python mirror's dictionary.
+/// Milliseconds from _started to now, for the cost of a load (GltfLoadCost).
+[[nodiscard]] double MillisecondsSince(std::chrono::steady_clock::time_point _started) noexcept
+{
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - _started).count();
+}
+
+/// A corner as it is deduplicated: its position, its normal and its material. std::tuple compares floats by ==, so 0 and -0
+/// are one key, as they are in the Python mirror's dictionary; every value is finite, as the reader refuses any other.
 using CornerKey = std::tuple<float, float, float, float, float, float, float, float, float, float, float, float, std::uint32_t>;
+
+/// A float's bits for a hash, 0 and -0 alike, as == holds them equal.
+[[nodiscard]] std::uint32_t HashBits(float _value) noexcept
+{
+  return _value == 0.0f ? 0u : std::bit_cast<std::uint32_t>(_value);
+}
+[[nodiscard]] std::uint32_t HashBits(std::uint32_t _value) noexcept
+{
+  return _value;
+}
+
+/// A corner's hash, for the part's corners seen so far (ADR-081): a lookup by hash, where an ordered map of thirteen values
+/// a key was the load's dearest step in Debug. Which corners are one vertex, and the vertices' order, are as they were.
+struct CornerKeyHash
+{
+  [[nodiscard]] std::size_t operator()(const CornerKey& _key) const noexcept
+  {
+    std::uint64_t hash = 0xCBF29CE484222325ULL;
+    const auto mix = [&hash](std::uint32_t _bits) { hash = (hash ^ _bits) * 0x100000001B3ULL; };
+    std::apply([&mix](const auto&... _values) { (mix(HashBits(_values)), ...); }, _key);
+    return static_cast<std::size_t>(hash ^ (hash >> 32));
+  }
+};
+
 using Uv = std::array<float, 2>;
 using Tangent = std::array<float, 4>;
 
@@ -712,7 +745,7 @@ struct ReadPart
   std::array<std::optional<Color>, MODEL_SURFACE_COUNT> colors = {};
   std::vector<ModelAttach> attaches;
   std::vector<ModelLight> lights;
-  std::map<CornerKey, std::uint32_t> seen;
+  std::unordered_map<CornerKey, std::uint32_t, CornerKeyHash> seen;
   // Its images (ADR-079), material by material: in each slot the glTF texture the material takes, its emission factor and
   // its normal scale; their looks once read; and the images read, by their glTF index, in the order first read.
   std::array<std::array<std::optional<std::size_t>, MODEL_SLOT_COUNT>, MODEL_SURFACE_COUNT> materialTextures = {};
@@ -725,6 +758,7 @@ struct ReadPart
   // which case it was not decoded and is empty.
   std::vector<std::span<const std::byte>> pngs;
   std::vector<std::optional<std::uint32_t>> known;
+  double tangentMilliseconds = 0.0; // what MakeTangents took, for the startup timeline (ADR-081)
 };
 
 constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
@@ -1262,7 +1296,8 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
 
 /// The part's textures: each slot's image read once, and its sampler's wraps. A texture of KTX2 or WebP is refused. An
 /// image whose PNG _images already holds is not decoded; any other is, no larger than MODEL_IMAGE_MOST_PIXELS a side.
-[[nodiscard]] std::optional<GltfFault> ReadTextures(const Document& _document, ReadPart& _part, GltfImageCache* _images)
+/// Without _decode, none is: each is left empty for the caller to decode (LoadInParallel).
+[[nodiscard]] std::optional<GltfFault> ReadTextures(const Document& _document, ReadPart& _part, GltfImageCache* _images, bool _decode)
 {
   if (_part.glowTextured)
   {
@@ -1316,8 +1351,9 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
       {
         const std::optional<std::uint32_t> known = _images != nullptr ? _images->Find(png) : std::nullopt;
         PngImage image;
-        if (!known.has_value())
+        if (!known.has_value() && _decode)
         {
+          const auto decodeStarted = std::chrono::steady_clock::now();
           if (auto fault = DecodePng(png, MODEL_IMAGE_MOST_PIXELS, image))
           {
             return Fault(Path("images", imageAt), *fault);
@@ -1325,6 +1361,7 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
           if (_images != nullptr)
           {
             ++_images->decodes;
+            _images->cost.decodeMilliseconds += MillisecondsSince(decodeStarted);
           }
         }
         read.emplace(imageAt, static_cast<std::uint32_t>(_part.images.size()));
@@ -1350,7 +1387,8 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   return std::nullopt;
 }
 
-[[nodiscard]] std::optional<GltfFault> ReadPartBytes(std::span<const std::byte> _bytes, ReadPart& _part, GltfImageCache* _images)
+[[nodiscard]] std::optional<GltfFault> ReadPartBytes(std::span<const std::byte> _bytes, ReadPart& _part, GltfImageCache* _images,
+                                                     bool _decode = true)
 {
   Document document;
   if (auto fault = ReadDocument(_bytes, document))
@@ -1481,8 +1519,14 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   {
     return Fault("", "the part has no faces");
   }
+  const auto tangentsStarted = std::chrono::steady_clock::now();
   MakeTangents(_part.vertices, _part.indices);
-  return ReadTextures(document, _part, _images);
+  _part.tangentMilliseconds = MillisecondsSince(tangentsStarted);
+  if (_images != nullptr)
+  {
+    _images->cost.tangentMilliseconds += _part.tangentMilliseconds;
+  }
+  return ReadTextures(document, _part, _images, _decode);
 }
 
 } // namespace
@@ -1593,14 +1637,14 @@ std::optional<std::uint32_t> GltfImageCache::Find(std::span<const std::byte> _pn
   return std::nullopt;
 }
 
-std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uint32_t _partId, ModelTable& _table,
-                                     std::size_t& _droppedTriangles, GltfImageCache* _images)
+namespace
 {
-  ReadPart part;
-  if (auto fault = ReadPartBytes(_bytes, part, _images))
-  {
-    return fault;
-  }
+
+/// The read part _part added at the end of _table as AddGltfPart says.
+[[nodiscard]] std::optional<GltfFault> AddReadPart(ReadPart& _part, std::uint32_t _partId, ModelTable& _table,
+                                                   std::size_t& _droppedTriangles, GltfImageCache* _images)
+{
+  ReadPart& part = _part;
   const std::size_t vertexCount = _table.vertices.size() + part.vertices.size();
   const std::size_t indexCount = _table.indices.size() + part.indices.size();
   if (vertexCount > MODEL_BUDGET_VERTICES)
@@ -1718,29 +1762,57 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
   return std::nullopt;
 }
 
-std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, std::span<const GltfFile> _files, ModelTable& _outTable,
-                                          std::size_t& _droppedTriangles)
+/// The file _path's bytes into _outBytes, read whole, or why not, naming _fileName as the player is told it.
+[[nodiscard]] std::optional<std::string> ReadFileBytes(const std::filesystem::path& _path, const std::string& _fileName,
+                                                       std::vector<char>& _outBytes)
 {
-  _outTable = {};
+  std::ifstream in(_path, std::ios::binary | std::ios::ate);
+  if (!in)
+  {
+    return std::format("{} is missing", _fileName);
+  }
+  const std::streamoff size = in.tellg();
+  if (size < 0)
+  {
+    return std::format("{} could not be read", _fileName);
+  }
+  _outBytes.resize(static_cast<std::size_t>(size));
+  in.seekg(0);
+  in.read(_outBytes.data(), size);
+  if (in.bad() || in.gcount() != size)
+  {
+    return std::format("{} could not be read", _fileName);
+  }
+  return std::nullopt;
+}
+
+/// _bytes as the bytes a part is read from.
+[[nodiscard]] std::span<const std::byte> AsBytes(const std::vector<char>& _bytes) noexcept
+{
+  return {reinterpret_cast<const std::byte*>(_bytes.data()), _bytes.size()};
+}
+
+/// Reads _files in order, each part added to the table before the next file is read: the load as it has always been, and
+/// what names a fault.
+[[nodiscard]] std::optional<std::string> LoadInOrder(const std::filesystem::path& _folder, std::span<const GltfFile> _files,
+                                                     ModelTable& _outTable, std::size_t& _droppedTriangles, GltfLoadCost& _cost)
+{
+  const auto started = std::chrono::steady_clock::now();
   ModelTable table;
   GltfImageCache images;
   std::size_t dropped = 0;
   std::vector<char> bytes;
+  double readMilliseconds = 0.0;
   for (const GltfFile& file : _files)
   {
     const std::string fileName = std::format("{}.glb", file.name);
-    std::ifstream in(_folder / fileName, std::ios::binary);
-    if (!in)
+    const auto readStarted = std::chrono::steady_clock::now();
+    if (std::optional<std::string> fault = ReadFileBytes(_folder / fileName, fileName, bytes))
     {
-      return std::format("{} is missing", fileName);
+      return fault;
     }
-    bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    if (in.bad())
-    {
-      return std::format("{} could not be read", fileName);
-    }
-    const std::span<const std::byte> view(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size());
-    if (std::optional<GltfFault> fault = AddGltfPart(view, file.partId, table, dropped, &images))
+    readMilliseconds += MillisecondsSince(readStarted);
+    if (std::optional<GltfFault> fault = AddGltfPart(AsBytes(bytes), file.partId, table, dropped, &images))
     {
       std::string message = fault->message;
       if (fault->otherPart.has_value())
@@ -1760,6 +1832,148 @@ std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, 
   }
   _outTable = std::move(table);
   _droppedTriangles = dropped;
+  _cost = images.cost;
+  _cost.readMilliseconds = readMilliseconds;
+  _cost.parseMilliseconds = MillisecondsSince(started) - readMilliseconds - _cost.decodeMilliseconds;
+  return std::nullopt;
+}
+
+/// Reads _files as LoadInOrder does, to the same table, bit for bit (ADR-081): every part read from its bytes on threads side
+/// by side, then each distinct PNG decoded once, side by side, then the parts added to the table in order, each image the
+/// table already holds by its bytes taken as that one, as the cache would have known it. False, and _outTable untouched, at
+/// any fault or exception: LoadInOrder then reads the files again and names the fault as it always has.
+[[nodiscard]] bool LoadInParallel(const std::filesystem::path& _folder, std::span<const GltfFile> _files, ModelTable& _outTable,
+                                  std::size_t& _droppedTriangles, GltfLoadCost& _cost) noexcept
+{
+  try
+  {
+    GltfLoadCost cost;
+    auto started = std::chrono::steady_clock::now();
+    std::vector<std::vector<char>> bytes(_files.size());
+    for (std::size_t at = 0; at < _files.size(); ++at)
+    {
+      const std::string fileName = std::format("{}.glb", _files[at].name);
+      if (ReadFileBytes(_folder / fileName, fileName, bytes[at]).has_value())
+      {
+        return false;
+      }
+    }
+    cost.readMilliseconds = MillisecondsSince(started);
+
+    started = std::chrono::steady_clock::now();
+    std::vector<ReadPart> parts(_files.size());
+    if (!ForEachInParallel(_files.size(), [&](std::size_t _at) { return !ReadPartBytes(AsBytes(bytes[_at]), parts[_at], nullptr, false); }))
+    {
+      return false;
+    }
+    cost.parseMilliseconds = MillisecondsSince(started);
+    for (const ReadPart& part : parts)
+    {
+      cost.tangentMilliseconds += part.tangentMilliseconds;
+    }
+
+    // Each PNG of distinct bytes, in the order the parts first name it: what the cache would have had decoded.
+    struct Distinct
+    {
+      std::span<const std::byte> png;
+      PngImage image;
+      bool taken = false;
+    };
+    started = std::chrono::steady_clock::now();
+    std::vector<Distinct> distinct;
+    for (const ReadPart& part : parts)
+    {
+      for (const std::span<const std::byte> png : part.pngs)
+      {
+        if (std::ranges::none_of(distinct, [&](const Distinct& _known) { return SameBytes(_known.png, png); }))
+        {
+          distinct.push_back({png, {}, false});
+        }
+      }
+    }
+    if (!ForEachInParallel(distinct.size(), [&](std::size_t _at)
+                           { return !DecodePng(distinct[_at].png, MODEL_IMAGE_MOST_PIXELS, distinct[_at].image).has_value(); }))
+    {
+      return false;
+    }
+    cost.decodeMilliseconds = MillisecondsSince(started);
+
+    started = std::chrono::steady_clock::now();
+    ModelTable table;
+    GltfImageCache images;
+    std::size_t dropped = 0;
+    for (std::size_t at = 0; at < _files.size(); ++at)
+    {
+      ReadPart& part = parts[at];
+      for (std::size_t image = 0; image < part.pngs.size(); ++image)
+      {
+        part.known[image] = images.Find(part.pngs[image]);
+        if (part.known[image].has_value())
+        {
+          continue;
+        }
+        // The first part to name these bytes takes their image; any later one finds them in the cache, as above.
+        const auto source = std::ranges::find_if(distinct, [&](const Distinct& _known) { return SameBytes(_known.png, part.pngs[image]); });
+        if (source == distinct.end() || source->taken)
+        {
+          return false;
+        }
+        part.images[image] = std::move(source->image);
+        source->taken = true;
+      }
+      if (AddReadPart(part, _files[at].partId, table, dropped, &images).has_value())
+      {
+        return false;
+      }
+      for (const std::string_view node : _files[at].requiredNodes)
+      {
+        if (table.FindAttach(_files[at].partId, node) == nullptr)
+        {
+          return false;
+        }
+      }
+    }
+    cost.assembleMilliseconds = MillisecondsSince(started);
+    _outTable = std::move(table);
+    _droppedTriangles = dropped;
+    _cost = cost;
+    return true;
+  }
+  catch (...)
+  {
+    return false;
+  }
+}
+
+} // namespace
+
+std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uint32_t _partId, ModelTable& _table,
+                                     std::size_t& _droppedTriangles, GltfImageCache* _images)
+{
+  ReadPart part;
+  if (auto fault = ReadPartBytes(_bytes, part, _images))
+  {
+    return fault;
+  }
+  return AddReadPart(part, _partId, _table, _droppedTriangles, _images);
+}
+
+std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, std::span<const GltfFile> _files, ModelTable& _outTable,
+                                          std::size_t& _droppedTriangles, GltfLoadCost* _cost)
+{
+  _outTable = {};
+  GltfLoadCost cost;
+  if (!LoadInParallel(_folder, _files, _outTable, _droppedTriangles, cost))
+  {
+    if (std::optional<std::string> fault = LoadInOrder(_folder, _files, _outTable, _droppedTriangles, cost))
+    {
+      return fault;
+    }
+  }
+  if (_cost != nullptr)
+  {
+    *_cost = cost;
+  }
   return std::nullopt;
 }
 

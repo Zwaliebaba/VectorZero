@@ -122,6 +122,9 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
 {
   // The default launch, the first week (D138): the only screens since SA.9 retired the Ruler's Desk.
   std::wstring command = L"\"" + _application.wstring() + L"\" --dev --software --frame-log --run \"" + _runFolder.wstring() + L"\"";
+  // Without the debug heap, which Windows gives a process a debugger starts and which Visual Studio turns off for the
+  // processes it starts: the times below are then the game's own, not the heap's checks (ADR-081).
+  Check(SetEnvironmentVariableW(L"_NO_DEBUG_HEAP", L"1"), "Turn off the debug heap");
   STARTUPINFOW startup = {};
   startup.cb = sizeof(startup);
   PROCESS_INFORMATION process = {};
@@ -197,6 +200,11 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
       for (const wchar_t character : text.substr(0, 240))
       {
         lastDebug.push_back(character >= 32 && character <= 126 ? static_cast<char>(character) : ' ');
+      }
+      // The launch's timeline, which the application writes once at its first frame presented (ADR-081), into the log.
+      if (text.starts_with(L"Vector:Zero startup:"))
+      {
+        std::fwprintf(stdout, L"%ls", text.c_str());
       }
       if (text.starts_with(L"Vector:Zero frame:") && text.find(L" glyphs") != std::wstring::npos)
       {

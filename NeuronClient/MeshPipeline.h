@@ -10,6 +10,7 @@
 #include "MeshStarShadow.h"
 #include "ModelTable.h"
 #include "SwapChain.h"
+#include "TextureMips.h"
 #include "UploadRing.h"
 
 #include <array>
@@ -54,6 +55,17 @@ class GraphicsDevice;
 /// its six materials; a part with no image has the neutral ones, white, black and flat, and its look says no material
 /// takes them, so that it draws exactly as it did before images. The samplers are static, one for each pair of wraps,
 /// and the look says which each image is read through: ten a pixel stage with the shadows', within tier 1's sixteen.
+/// What Create cost on the CPU, for the startup timeline (ADR-081): the root signatures and pipeline states; the textures'
+/// mipmaps; the geometry and the textures made in GPU memory with the upload memory they are copied from, filled; and the
+/// heaps, the star's map and the timestamps.
+struct MeshCreateCost
+{
+  double pipelineMilliseconds = 0.0;
+  double mipMilliseconds = 0.0;
+  double uploadMilliseconds = 0.0;
+  double otherMilliseconds = 0.0;
+};
+
 class MeshPipeline
 {
 public:
@@ -70,8 +82,9 @@ public:
   MeshPipeline& operator=(MeshPipeline&&) = delete;
 
   /// Makes the pipeline for _table, which LoadGltfFolder accepted (GltfModel.h). With _multisample it draws at four samples a
-  /// pixel, where the device can; where it cannot, it draws at one and Multisampled says so.
-  [[nodiscard]] bool Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample);
+  /// pixel, where the device can; where it cannot, it draws at one and Multisampled says so. With _mips, the textures take
+  /// the chains made there (MakeTableMips), and make only those it lacks.
+  [[nodiscard]] bool Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips = nullptr);
 
   [[nodiscard]] bool Ready() const noexcept
   {
@@ -187,6 +200,11 @@ public:
   {
     return m_uploadGpuMilliseconds;
   }
+  /// What the last Create cost on the CPU.
+  [[nodiscard]] const MeshCreateCost& CreateCost() const noexcept
+  {
+    return m_createCost;
+  }
 
 private:
   [[nodiscard]] bool CreateRootSignatures() noexcept;
@@ -194,7 +212,7 @@ private:
   [[nodiscard]] bool CreateGeometry(const ModelTable& _table) noexcept;
   [[nodiscard]] bool CreateHeaps() noexcept;
   /// The textures of _table's images with their mipmaps, the neutral three, every part's views and looks.
-  [[nodiscard]] bool CreateTextures(const ModelTable& _table);
+  [[nodiscard]] bool CreateTextures(const ModelTable& _table, const TableMips* _mips);
   void CreateTimestamps(GraphicsDevice& _device) noexcept;
   /// The depth target, and with multisampling the colour target, at the frame's size.
   [[nodiscard]] bool EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept;
@@ -255,6 +273,7 @@ private:
   std::uint64_t m_textureBytes = 0;
   double m_texturePrepareMilliseconds = 0.0;
   std::optional<double> m_uploadGpuMilliseconds;
+  MeshCreateCost m_createCost;
 
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_depthHeap;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_colorTargetHeap; // only with multisampling
