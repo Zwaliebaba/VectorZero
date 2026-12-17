@@ -879,6 +879,31 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     ShowMap(_ui, content, frame, start, result);
   }
 
+  // The Settings page (D332), over what is on screen: in the rail's place on a tablet, as a sheet is (D311), a sheet's
+  // width at the right on a desktop, and over everything under the bar on a phone or in portrait.
+  m_layout.settings.reset();
+  if (m_settingsPage.IsOpen())
+  {
+    const float spacing = _ui.SpacingPixels();
+    Rect page = {content.left + spacing * 0.5f, content.top + spacing * 0.5f, content.right - spacing * 0.5f,
+                 content.bottom - spacing * 0.5f};
+    if (landscape)
+    {
+      const float width = _ui.Class() == NeuronClient::SizeClass::TwoPanes
+                            ? EventRail::ColumnWidth(_ui, _area.Width())
+                            : std::min(_ui.Pixels(SHEET_WIDTH_MILLIMETERS), content.Width() * SHEET_SHARE_OF_MAP);
+      page = {content.right - spacing * 0.5f - width, content.top + spacing * 0.5f, content.right - spacing * 0.5f,
+              content.bottom - spacing * 0.5f};
+    }
+    m_layout.settings = page;
+    const SettingsPageResult settings = m_settingsPage.Show(_ui, page, m_settings);
+    result.settingsChanged = settings.changed;
+    if (settings.close)
+    {
+      m_settingsPage.Close();
+    }
+  }
+
   // The bar last, so that its tabs read what this frame did. Its stores are the outpost's on screen,
   // or the home's.
   TopBarFacts facts;
@@ -899,7 +924,21 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   facts.wallSeconds = barAwake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt;
   facts.now = _feed.now;
   facts.startSinceMonday = start;
+  facts.gear = true;
+  facts.settingsOpen = m_settingsPage.IsOpen();
   TopBarResult chosen = m_bar.Show(_ui, bar, facts);
+  if (chosen.settings)
+  {
+    // The gear opens the page, and closes it again, as a tab shown does nothing more.
+    if (m_settingsPage.IsOpen())
+    {
+      m_settingsPage.Close();
+    }
+    else
+    {
+      m_settingsPage.Open();
+    }
+  }
   if (m_bar.Layout().flashing)
   {
     result.redrawAfterWallMilliseconds =

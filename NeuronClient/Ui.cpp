@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <numbers>
 #include <utility>
 
 namespace NeuronClient
@@ -33,6 +34,8 @@ constexpr double COACH_CARD_MILLIMETERS = 80.0;
 constexpr double BOTTOM_TAB_MILLIMETERS = 14.0;
 constexpr double SWITCH_WIDTH_MILLIMETERS = 9.0;
 constexpr double SWITCH_HEIGHT_MILLIMETERS = 5.0;
+constexpr double SLIDER_KNOB_MILLIMETERS = 5.0;
+constexpr double SLIDER_TRACK_MILLIMETERS = 0.8;
 constexpr float GLYPH_EMS = 0.85f;
 constexpr float VEIL_ALPHA = 0.7f;
 constexpr float SHADOW_ALPHA = 0.45f;
@@ -421,6 +424,8 @@ void Ui::End()
     }
   }
   m_previousLists.swap(m_lists);
+  m_previousSliders.swap(m_sliders);
+  m_sliders.clear();
   m_previousRemembered.swap(m_remembered);
   m_draw = nullptr;
   m_pageDraw = nullptr;
@@ -572,6 +577,12 @@ void Ui::Resolve(const InputEvent& _event)
     case Key::Right:
     case Key::Up:
     case Key::Left:
+      // A slider with the keyboard focus keeps Left and Right, and moves its knob with them.
+      if ((_event.key == Key::Left || _event.key == Key::Right) && KeyboardFocus().has_value() &&
+          std::ranges::find(m_previousSliders, *KeyboardFocus()) != m_previousSliders.end())
+      {
+        break;
+      }
       // With no control holding the focus, the arrows are the view's that claimed them (D202).
       if (!m_arrowsHeld || KeyboardFocus().has_value())
       {
@@ -1063,6 +1074,80 @@ bool Ui::Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view
   return changed;
 }
 
+bool Ui::Slider(WidgetId _id, const Rect& _visual, float& _share, float _step)
+{
+  AddTarget(_id, _visual);
+  m_sliders.push_back(_id);
+  const float before = std::clamp(_share, 0.0f, 1.0f);
+  float share = before;
+  const float knob = std::min(_visual.Height(), Pixels(SLIDER_KNOB_MILLIMETERS)) * 0.5f;
+  const float trackLeft = _visual.left + knob;
+  const float trackRight = std::max(trackLeft + 1.0f, _visual.right - knob);
+  const auto at = [&](float _x) { return std::clamp((_x - trackLeft) / (trackRight - trackLeft), 0.0f, 1.0f); };
+  for (const InputEvent& event : Input())
+  {
+    switch (event.kind)
+    {
+    case InputKind::Press:
+      // The press is the slider's when it lands on its target, as a tap would; the knob goes there at once.
+      if (TargetAt(event.position) == _id)
+      {
+        m_sliderDrag = _id;
+        share = at(event.position.x);
+      }
+      break;
+    case InputKind::Pan:
+      if (m_sliderDrag == _id)
+      {
+        share = at(event.position.x);
+      }
+      break;
+    case InputKind::Tap:
+      if (TargetAt(event.position) == _id)
+      {
+        share = at(event.position.x);
+      }
+      [[fallthrough]];
+    case InputKind::PanEnd:
+    case InputKind::Cancel:
+    case InputKind::LongPress:
+      if (m_sliderDrag == _id)
+      {
+        m_sliderDrag.reset();
+      }
+      break;
+    case InputKind::KeyDown:
+      if ((event.key == Key::Left || event.key == Key::Right) && KeyboardFocus() == _id)
+      {
+        // Stepped from the nearest step, so that the keys land on whole steps.
+        const float steps = std::round(share / _step) + (event.key == Key::Right ? 1.0f : -1.0f);
+        share = std::clamp(steps * _step, 0.0f, 1.0f);
+      }
+      break;
+    default:
+      break;
+    }
+  }
+  _share = share;
+
+  // A track, filled in the accent to the knob, and the knob: its place says the value, not only the fill.
+  const bool held = m_sliderDrag == _id || IsPressed(_id);
+  const float trackHeight = std::max(2.0f, Pixels(SLIDER_TRACK_MILLIMETERS));
+  const float middle = _visual.Center().y;
+  const Rect track = {trackLeft, middle - trackHeight * 0.5f, trackRight, middle + trackHeight * 0.5f};
+  m_draw->FillRect(track, m_theme.mutedText.WithAlpha(0.45f), trackHeight * 0.5f);
+  const float x = trackLeft + (trackRight - trackLeft) * share;
+  m_draw->FillRect({trackLeft, track.top, x, track.bottom}, m_theme.accent, trackHeight * 0.5f);
+  m_draw->FillCircle({x, middle}, knob, held ? m_theme.text : m_theme.accent);
+  m_draw->StrokeCircle({x, middle}, knob, held ? PRESSED_OUTLINE_PIXELS : OUTLINE_PIXELS, m_theme.background);
+  DrawFocus(_id, _visual, false);
+  if (share != before)
+  {
+    m_anotherFrame = true;
+  }
+  return share != before;
+}
+
 bool Ui::Area(WidgetId _id, const Rect& _visual)
 {
   AddTarget(_id, _visual);
@@ -1532,6 +1617,23 @@ void Ui::DrawGlyph(Glyph _glyph, const Rect& _box, Color _color)
       m_draw->Line({left + size * 0.1f, y}, {right - size * 0.1f, y}, stroke, _color);
     }
     break;
+  case Glyph::Gear:
+  {
+    // A ring, open in the middle, with eight square teeth round it.
+    m_draw->StrokeCircle(center, half * 0.6f, half * 0.4f, _color);
+    for (int tooth = 0; tooth < 8; ++tooth)
+    {
+      const float angle = static_cast<float>(tooth) * std::numbers::pi_v<float> * 0.25f;
+      const Point along = {std::cos(angle), std::sin(angle)};
+      const Point across = {-along.y * half * 0.19f, along.x * half * 0.19f};
+      const Point inner = {center.x + along.x * half * 0.62f, center.y + along.y * half * 0.62f};
+      const Point outer = {center.x + along.x * half, center.y + along.y * half};
+      const std::array<Point, 4> points = {Point{inner.x - across.x, inner.y - across.y}, Point{outer.x - across.x, outer.y - across.y},
+                                           Point{outer.x + across.x, outer.y + across.y}, Point{inner.x + across.x, inner.y + across.y}};
+      FillPolygon(points, _color);
+    }
+    break;
+  }
   }
 }
 

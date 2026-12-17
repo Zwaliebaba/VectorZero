@@ -127,7 +127,8 @@ enum class Glyph : std::uint8_t
   Envelope,
   Ship,
   Vector,
-  DiamondOutline // ◇
+  DiamondOutline, // ◇
+  Gear            // ⚙: settings
 };
 
 /// One row of an option group: a bold label, up to three lines of detail, and an optional badge.
@@ -322,6 +323,11 @@ public:
 
   /// True in the frame it is activated.
   bool Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emphasis _emphasis = Emphasis::Secondary);
+
+  /// A slider: a track across _visual with a knob at _share, from 0 at the left to 1 at the right. A touch or a click on it
+  /// puts the knob there and a drag moves it; with the keyboard focus on it, Left and Right move it by _step, while Up,
+  /// Down and Tab move the focus on. _share is clamped to 0 to 1. True in each frame it changes _share.
+  bool Slider(WidgetId _id, const Rect& _visual, float& _share, float _step);
 
   /// Flips _on when activated, and returns true then.
   bool Toggle(WidgetId _id, const Rect& _visual, std::wstring_view _label, bool& _on, ToggleLook _look = ToggleLook::Box);
@@ -576,6 +582,9 @@ private:
   bool m_arrowsHeld = false;    // claimed in the frame before: this frame's arrows are the view's
   bool m_escape = false;
   bool m_anotherFrame = false;
+  std::optional<WidgetId> m_sliderDrag; // the slider a pointer went down on, while it is held
+  std::vector<WidgetId> m_sliders;      // this frame's sliders, which keep Left and Right
+  std::vector<WidgetId> m_previousSliders;
 };
 
 } // namespace NeuronClient

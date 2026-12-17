@@ -196,6 +196,8 @@
     <ClInclude Include="DevControls.h" />
     <ClInclude Include="DevScreen.h" />
     <ClInclude Include="LightBench.h" />
+    <ClInclude Include="Settings.h" />
+    <ClInclude Include="SettingsPage.h" />
     <ClInclude Include="ShieldGlow.h" />
     <ClInclude Include="EventRail.h" />
     <ClInclude Include="FirstReport.h" />
@@ -268,6 +270,8 @@
     <ClCompile Include="DevControls.cpp" />
     <ClCompile Include="DevScreen.cpp" />
     <ClCompile Include="LightBench.cpp" />
+    <ClCompile Include="Settings.cpp" />
+    <ClCompile Include="SettingsPage.cpp" />
     <ClCompile Include="ShieldGlow.cpp" />
     <ClCompile Include="EventRail.cpp" />
     <ClCompile Include="FirstReport.cpp" />

@@ -9,6 +9,7 @@
 #include "Framing.h"
 #include "SystemView.h"
 #include "SeatFeed.h"
+#include "SettingsPage.h"
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "SystemZoom.h"
@@ -35,6 +36,7 @@ struct SystemScreenResult
   // A glide is under way, or the map eases: the next frame is due this many milliseconds on, whatever the sim time.
   std::optional<std::int64_t> redrawAfterWallMilliseconds;
   double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
+  bool settingsChanged = false; // a setting moved on the Settings page: CurrentSettings() holds it, to be heard and kept
 };
 
 /// Where the system screen put things on its last frame.
@@ -50,9 +52,10 @@ struct SystemLayout
   NeuronClient::Rect readout; // the scale bar over the cluster (Overhaul 2.19, M48)
   NeuronClient::Rect controls;
   NeuronClient::Rect legend;
-  std::optional<NeuronClient::Rect> card;  // the body card (D177)
-  bool cardSheet = false;                  // the card is a sheet up from the foot, and the title and Legend stand aside (D229)
-  std::optional<NeuronClient::Rect> sheet; // the send sheet, opened from the card (D166)
+  std::optional<NeuronClient::Rect> card;     // the body card (D177)
+  bool cardSheet = false;                     // the card is a sheet up from the foot, and the title and Legend stand aside (D229)
+  std::optional<NeuronClient::Rect> sheet;    // the send sheet, opened from the card (D166)
+  std::optional<NeuronClient::Rect> settings; // the Settings page, opened by the top bar's gear (D332)
 };
 
 /// The system screen (SA.8, D100, ADR-037, ADR-040): the system map, which is the 3D system view of
@@ -109,6 +112,20 @@ public:
   [[nodiscard]] const TopBar& Bar() const noexcept
   {
     return m_bar;
+  }
+
+  /// The settings the Settings page shows and edits: the client's, as read at the launch.
+  void SetSettings(const Settings& _settings) noexcept
+  {
+    m_settings = _settings;
+  }
+  [[nodiscard]] const Settings& CurrentSettings() const noexcept
+  {
+    return m_settings;
+  }
+  [[nodiscard]] bool SettingsOpen() const noexcept
+  {
+    return m_settingsPage.IsOpen();
   }
 
   /// The next frame does what a card of the rail asks, as a tap on the card does.
@@ -247,6 +264,8 @@ private:
   SystemView m_map;
   EventRail m_rail; // the map's; each planet screen has its own
   TopBar m_bar;
+  SettingsPage m_settingsPage;
+  Settings m_settings;
   SendSheet m_send; // over the map, opened by the card's "Send a ship here" (D166)
   SystemZoom m_zoom;
   SystemLayout m_layout;

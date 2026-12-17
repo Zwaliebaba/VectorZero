@@ -105,6 +105,12 @@
     <ClInclude Include="BriefingText.h">
       <Filter>Seat</Filter>
     </ClInclude>
+    <ClInclude Include="Settings.h">
+      <Filter>Client</Filter>
+    </ClInclude>
+    <ClInclude Include="SettingsPage.h">
+      <Filter>Client</Filter>
+    </ClInclude>
     <ClInclude Include="Soundscape.h">
       <Filter>Audio</Filter>
     </ClInclude>
@@ -316,6 +322,12 @@
     </ClCompile>
     <ClCompile Include="BriefingText.cpp">
       <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="Settings.cpp">
+      <Filter>Client</Filter>
+    </ClCompile>
+    <ClCompile Include="SettingsPage.cpp">
+      <Filter>Client</Filter>
     </ClCompile>
     <ClCompile Include="Soundscape.cpp">
       <Filter>Audio</Filter>
