@@ -63,8 +63,8 @@ inline constexpr double ARRIVAL_CORE_KELVIN = 2'700.0;
 inline constexpr double ARRIVAL_CORE_FALL_KELVIN_PER_SECOND = 83.0;
 /// When the camera, watching from behind the station while the ship is far, moves round to beside Command's lock (C-36):
 /// before the ship comes so near that the station would hide it, and the premise fades as it begins to.
-inline constexpr std::int64_t ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS = 6'500;
-inline constexpr std::int64_t ARRIVAL_CAMERA_MOVE_UNTIL_MILLISECONDS = 9'500;
+inline constexpr std::int64_t ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS = 8'300;
+inline constexpr std::int64_t ARRIVAL_CAMERA_MOVE_UNTIL_MILLISECONDS = 10'500;
 /// How long the camera takes to draw back from the ship to the whole station once it is docked.
 inline constexpr std::int64_t ARRIVAL_DRAW_BACK_MILLISECONDS = 2'500;
 /// How long the light takes to climb from Command to the keel and the head of the spire.

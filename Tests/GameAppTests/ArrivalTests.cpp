@@ -511,8 +511,8 @@ public:
 
   TEST_METHOD(ThePremiseNeverCoversTheStationOrTheShipWhileItStands)
   {
-    // C-36: on a frame taller than wide the premise stands near the top under "Skip", in the sky above the ship and the
-    // station below it; on a wider frame, low, below the two. At every half second it stands, it covers neither's box.
+    // C-36: the premise stands near the top under "Skip", in the sky above the ship and the station below it. At every
+    // half second it stands, on every size, it covers neither's box.
     for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
     {
       ArrivalBench bench(size);
@@ -527,8 +527,7 @@ public:
         }
         ++sampled;
         const NeuronClient::Rect& premise = *layout.premise;
-        Assert::IsTrue(size.height > size.width ? premise.bottom < size.height * 0.4f : premise.top > size.height * 0.6f,
-                       L"Near the top on a tall frame, low on a wide one");
+        Assert::IsTrue(premise.bottom < size.height * 0.4f, L"Near the top");
         for (const std::optional<NeuronClient::Rect>& box : {layout.shipBox, layout.stationBox})
         {
           Assert::IsTrue(box.has_value(), L"Both wholly in front of the camera while the premise stands");
@@ -537,14 +536,15 @@ public:
           Assert::IsFalse(covers, L"The premise clear of the station and the ship");
         }
       }
-      Assert::IsTrue(sampled >= 13, L"It stands from the start of the approach until the camera has begun to move");
+      Assert::IsTrue(sampled >= 16, L"It stands from the start of the approach to its reading time and its fade");
     }
   }
 
   TEST_METHOD(TheCoresFaceIsSeenFromTheCameraWhileTheShipBrakesAndHiddenOnceItTurns)
   {
     // C-36: the bell shows the core's face whole within 17.8 degrees of the engine's axis and none of it past 40.1; the
-    // camera watches from within the first while the ship brakes far out, and is past the second as it turns over.
+    // camera watches from within the first while the ship brakes far out, within the second to 9 s, and is past the second
+    // as it turns over.
     const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(),
                                                            GameApp::StationGeometryOf(&StationTable()));
     float lock = 0.0f;
@@ -571,9 +571,9 @@ public:
     for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
     {
       const double aspect = static_cast<double>(size.width) / static_cast<double>(size.height);
-      for (std::int64_t at = from; at <= from + 6'000; at += 500) // until the camera begins to come round
+      for (std::int64_t at = from; at <= from + 9'000; at += 500)
       {
-        Assert::IsTrue(offAxisDegrees(aspect, at) < 17.8, L"The core's face whole while the ship brakes far out");
+        Assert::IsTrue(offAxisDegrees(aspect, at) < (at <= from + 4'500 ? 17.8 : 40.1), L"The core's face whole far out, then some of it");
       }
       Assert::IsTrue(offAxisDegrees(aspect, from + GameApp::ARRIVAL_BURN_MILLISECONDS + GameApp::ARRIVAL_TURN_MILLISECONDS / 2) > 40.1,
                      L"None of it as the ship turns over");
@@ -616,16 +616,18 @@ public:
 
   TEST_METHOD(ALookRoundMovesThePremiseAsideOnceItHasBeenRead)
   {
-    // The premise is not moved by a look round before its reading time; and it fades over a second as the camera begins
-    // to come round to the lock (C-36), which is before its reading time is up.
+    // The premise is not moved before its reading time; after it, a look round fades it aside so that it hides nothing
+    // the player turns to find; and read, it fades over a second as the camera comes round to the lock (C-36).
     ArrivalBench bench(SYSTEM_PHONE);
-    const std::int64_t from = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
-    static_cast<void>(bench.RunTo(from + 5'000));
+    const std::int64_t read = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_PREMISE_READING_MILLISECONDS;
+    static_cast<void>(bench.RunTo(read - 3'000));
     bench.Drag(500.0f, 0.0f);
     Assert::IsTrue(bench.Shows(PREMISE), L"Not before it has been read");
-    static_cast<void>(bench.RunTo(from + GameApp::ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS + 500));
-    Assert::IsTrue(bench.Shows(PREMISE), L"Fading as the camera begins to move");
-    static_cast<void>(bench.RunTo(from + GameApp::ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS + 1'000));
+    static_cast<void>(bench.RunTo(read + 100));
+    Assert::IsTrue(bench.Shows(PREMISE), L"Eased home, read, and fading");
+    bench.Drag(500.0f, 0.0f);
+    Assert::IsFalse(bench.Shows(PREMISE), L"Aside for the look round");
+    static_cast<void>(bench.RunTo(read + 1'000));
     Assert::IsFalse(bench.Shows(PREMISE), L"Gone as the camera comes round to the lock");
   }
 

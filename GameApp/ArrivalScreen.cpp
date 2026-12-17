@@ -43,8 +43,7 @@ constexpr NeuronClient::WidgetId BRING_UP_ID = NeuronClient::MakeId("arrival-bri
 
 /// The premise is no wider than this, and as wide as the frame less its gutters on a phone.
 constexpr double PREMISE_WIDTH_MILLIMETERS = 120.0;
-constexpr float PREMISE_EM_SHARE = 1.15f;   // of the body's size
-constexpr float PREMISE_FOOT_SHARE = 0.16f; // of the frame's height, kept under the premise for the limb
+constexpr float PREMISE_EM_SHARE = 1.15f; // of the body's size
 /// The control is at least this wide.
 constexpr double CONTROL_WIDTH_MILLIMETERS = 52.0;
 
@@ -401,10 +400,10 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     const double looked = std::max(std::abs(m_yaw.Radians()), std::abs(LookPitchRadians())) / ARRIVAL_PREMISE_ASIDE_RADIANS;
     premiseShare *= 1.0f - Clamp01(static_cast<float>(looked));
+    // Read, it fades as the camera comes round to the lock, where the station fills the frame behind the ship (C-36).
+    const std::int64_t since = m_arrival.ApproachMilliseconds(now) - ARRIVAL_PREMISE_READING_MILLISECONDS;
+    premiseShare *= 1.0f - Clamp01(static_cast<float>(since) / static_cast<float>(PREMISE_FADE_MILLISECONDS));
   }
-  // It fades as the camera begins to come round to the lock, before the station it passes could stand behind it (C-36).
-  const std::int64_t comingRound = m_arrival.ApproachMilliseconds(now) - ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS;
-  premiseShare *= 1.0f - Clamp01(static_cast<float>(comingRound) / static_cast<float>(PREMISE_FADE_MILLISECONDS));
   if (premiseShare > 0.0f && phase != ArrivalPhase::Rising && phase != ArrivalPhase::Done)
   {
     TextStyle style = _ui.Body();
@@ -416,9 +415,8 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const float left = (_area.left + _area.right - width) * 0.5f;
     // Low in the frame above the limb; on a frame taller than wide, near its top under "Skip", in the sky above the ship,
     // since the station stands below the ship there (C-36).
-    const bool tall = _area.Height() > _area.Width();
     const float top = _area.top + spacing * 2.0f + target;
-    const float bottom = tall ? top + height : _area.bottom - _area.Height() * PREMISE_FOOT_SHARE;
+    const float bottom = top + height;
     const Rect premise = {left, bottom - height, left + width, bottom};
     m_layout.premise = premise;
     _ui.Label(premise, PREMISE, style, theme.text.WithAlpha(premiseShare));

@@ -42,8 +42,8 @@ struct WatchMount
   double shipAcross; // where the ship is held: the frame's half-width, -1 at the left edge
   double shipUp;     // and its half-height, 1 at the top
 };
-constexpr WatchMount TALL_FAR = {-160.0, 25.0, 70.0, 0.0, 0.0};
-constexpr WatchMount WIDE_FAR = {-700.0, 80.0, 200.0, -0.3, 0.78};
+constexpr WatchMount TALL_FAR = {-160.0, 25.0, 100.0, 0.0, 0.0};
+constexpr WatchMount WIDE_FAR = {-160.0, 25.0, 100.0, -0.3, 0.0};
 constexpr WatchMount TALL_NEAR = {15.0, 60.0, 25.0, 0.0, 0.3};
 constexpr WatchMount WIDE_NEAR = {15.0, 60.0, 25.0, -0.4, 0.2};
 constexpr double WATCH_FIELD_RADIANS = 36.0 * PI / 180.0;
