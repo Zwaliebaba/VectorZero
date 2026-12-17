@@ -67,9 +67,9 @@ The queue now says "New, round the base" for Defences, which stand on no site (D
 
 ## Not done here
 
-- The rail's real raid cards, the scout's sighting and its decide-by, come from the seat's view in the next slice. Until then the real run's rail holds the free-site decision and the outpost's news.
-- The map under `--base` waits for SA.8. With `--dev` the old screens are reachable and draw Valen's map, but their one-region brief was not checked.
-- The default launch was to move to the first week with SA.9 (D117); D138 moved it now (see the amendment below).
+- The rail's real raid cards, the scout's sighting and its decide-by, come from the seat's view in the next slice. Until then the real run's rail holds the free-site decision and the outpost's news. *Done since: ADR-036.*
+- The map under `--base` waits for SA.8. With `--dev` the old screens are reachable and draw Valen's map, but their one-region brief was not checked. *Done since: SA.8 (ADR-037); the old screens went with SA.9 (D117).*
+- The default launch was to move to the first week with SA.9 (D117); D138 moved it now (see the amendment below). *Done: D138.*
 
 ## Amended by D138: the first week is the default launch
 

@@ -57,7 +57,7 @@ Each goes to a region's governor and is carried out as it lands:
 
 A plain order that cannot be carried out lapses, and the seat hears that as its result. A build is answered when it is finished, with the forces at the site and the region's stores. The others are answered as they land.
 
-**Not built: answering an offer.** No offer exists in the engine yet; the raiders' offers come with their plans (section 14, S4.9).
+**Not built: answering an offer.** No offer exists in the engine yet; the raiders' offers come with their plans (section 14, S4.9). *Done since: ADR-033, `Universe::AnswerOpportunity` and the offer sheet.*
 
 ### The owner's answers of 5 December 2026
 

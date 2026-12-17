@@ -167,7 +167,12 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   if (_ui.ReducedMotion())
   {
     m_arrival.Settle(_nowMilliseconds);
-    phase = m_arrival.Phase(_nowMilliseconds);
+    // The frame accepting Enter still presents the docked view, just as a tap does. The next
+    // frame belongs to the lit station. Never submit an empty intermediate arrival frame.
+    if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)
+    {
+      phase = m_arrival.Phase(_nowMilliseconds);
+    }
     if (!m_looking)
     {
       m_yaw = {};

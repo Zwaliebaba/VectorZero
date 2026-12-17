@@ -63,6 +63,6 @@ The client adds these items to the base model's. The rail orders them as before:
 
 ## Not done here
 
-- Opportunities, and the trader, on the rail: they come after claude/stage-a-hooks.
-- The chamberlain's first-threat hint (D118) is SA.7's.
-- The map's view of the contact is SA.8's.
+- Opportunities, and the trader, on the rail: they come after claude/stage-a-hooks. *Done since: ADR-033's "Extended: the seat's view of the stream".*
+- The chamberlain's first-threat hint (D118) is SA.7's. *Done since: SA.7 (ADR-042).*
+- The map's view of the contact is SA.8's. *Done since: SA.8 (ADR-037).*

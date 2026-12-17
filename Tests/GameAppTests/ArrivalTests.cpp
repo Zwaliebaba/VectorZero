@@ -719,7 +719,10 @@ public:
     NeuronClient::InputEvent enter;
     enter.kind = NeuronClient::InputKind::KeyDown;
     enter.key = NeuronClient::Key::Enter;
-    Assert::IsTrue(bench.Frame({enter}).begun);
+    const auto started = bench.Frame({enter});
+    Assert::IsTrue(started.begun);
+    Assert::IsTrue(bench.Shows(L"Bring the station up"), L"The last arrival frame still carries its control");
+    Assert::IsTrue(started.redrawAfterMilliseconds == 0);
     Assert::IsFalse(bench.screen.Covers(bench.now));
     Assert::IsFalse(bench.Frame({enter}).begun);
   }

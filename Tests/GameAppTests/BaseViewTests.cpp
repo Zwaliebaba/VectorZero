@@ -2495,6 +2495,45 @@ public:
 
   // ADR-047: what appears while the player is looking is marked new for a while, and what was there
   // when they arrived is not.
+  TEST_METHOD(AnExpiringOfferCannotPassItsPressToAnIncomingDecision)
+  {
+    BaseSnapshot base;
+    base.now = At(60);
+    RailItem offer = Item(RailSection::Offer, L"Supplies");
+    offer.jump = {GameApp::RailJump::Kind::Opportunity, 3};
+    base.rail = {offer};
+    NeuronClient::Ui ui(HalfEmMeasure);
+    NeuronClient::DrawList draw;
+    GameApp::EventRail rail;
+    const auto frame = [&](std::int64_t _time, const std::vector<NeuronClient::InputEvent>& _input)
+    {
+      draw.Clear();
+      ui.Begin({BASE_TABLET, {PIXELS_PER_MILLIMETER, true}, _input, _time}, draw);
+      rail.SetClock(static_cast<double>(_time) / 1000.0);
+      const auto jump = rail.Show(ui, {1'800.0f, 0.0f, 2'750.0f, 1'830.0f}, base, GameApp::RailForm::Column);
+      ui.End();
+      return jump;
+    };
+    Assert::IsFalse(frame(0, {}).has_value());
+    const auto text = std::ranges::find(draw.Texts(), std::wstring(L"Supplies"), &NeuronClient::TextItem::text);
+    Assert::IsTrue(text != draw.Texts().end());
+    NeuronClient::InputEvent event;
+    event.kind = NeuronClient::InputKind::Press;
+    event.position = text->bounds.Center();
+    Assert::IsFalse(frame(10, {event}).has_value());
+    RailItem decision = Item(RailSection::Decision, L"Reinforcements");
+    decision.jump = {GameApp::RailJump::Kind::Answer, 7};
+    base.rail = {decision, offer};
+    Assert::IsFalse(frame(20, {}).has_value());
+    base.rail = {decision};
+    Assert::IsFalse(frame(30, {}).has_value());
+    Assert::IsFalse(frame(40, {}).has_value());
+    Assert::IsFalse(std::ranges::any_of(draw.Texts(), [](const auto& _item) { return _item.text == L"Reinforcements"; }));
+    event.kind = NeuronClient::InputKind::Tap;
+    Assert::IsFalse(frame(50, {event}).has_value());
+    Assert::IsTrue(std::ranges::any_of(draw.Texts(), [](const auto& _item) { return _item.text == L"Reinforcements"; }));
+  }
+
   TEST_METHOD(AnOfferKeepsItsIdentityWhenItsWordsChange)
   {
     GameApp::RailCard card;

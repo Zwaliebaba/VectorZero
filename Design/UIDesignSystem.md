@@ -322,4 +322,3 @@ Current screen previews are indexed in [Mockups](Mockups/README.md). The earlier
 - **The red's contrast on a panel** (2, D207).
 - **A second theme,** such as high contrast or colour-blind safe. The `Theme` is a value, so it is possible, but nothing passes one yet (ADR-047).
 - **Whether the night fill should know the body's neighbour,** such as Hollin's light on Cradle. That needs a per-body parameter (ADR-047).
-- **What a hint's own words are** comes with SA.7 (D182).
