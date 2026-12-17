@@ -542,8 +542,8 @@ public:
 
   TEST_METHOD(OnAPhoneTheShipDocksWithCommandsLockInTheFrame)
   {
-    // C-36: on a frame taller than wide, from the cut-off to the lock, the camera stands far enough out that the whole ship
-    // is in the frame with room round it, no wider than half of it, and Command's lock is in the frame beside it.
+    // C-36: on a frame taller than wide, Command's lock stays in the frame from the moment the camera begins to come
+    // round to the lock; and from the cut-off the whole ship is in the frame with room round it, no wider than half of it.
     ArrivalBench bench(SYSTEM_PHONE);
     const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(),
                                                            GameApp::StationGeometryOf(&StationTable()));
@@ -558,15 +558,20 @@ public:
     const Arrival course(START);
     const NeuronClient::Rect frame = {0.0f, 0.0f, SYSTEM_PHONE.width, SYSTEM_PHONE.height};
     const float margin = SYSTEM_PHONE.width * 0.05f;
-    for (std::int64_t at = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_BURN_MILLISECONDS; at <= AT_LOCK; at += 500)
+    const std::int64_t cutOff = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_BURN_MILLISECONDS;
+    for (std::int64_t at = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS; at <= AT_LOCK;
+         at += 250)
     {
       static_cast<void>(bench.RunTo(at));
-      const std::optional<NeuronClient::Rect>& ship = bench.screen.Layout().shipBox;
-      Assert::IsTrue(ship.has_value(), L"The ship wholly in front of the camera");
-      Assert::IsTrue(ship->left >= margin && ship->top >= margin && ship->right <= frame.right - margin &&
-                       ship->bottom <= frame.bottom - margin,
-                     L"The whole ship in the frame, with room round it");
-      Assert::IsTrue(ship->Width() <= frame.Width() * 0.5f, L"No wider than half the frame");
+      if (at >= cutOff)
+      {
+        const std::optional<NeuronClient::Rect>& ship = bench.screen.Layout().shipBox;
+        Assert::IsTrue(ship.has_value(), L"The ship wholly in front of the camera");
+        Assert::IsTrue(ship->left >= margin && ship->top >= margin && ship->right <= frame.right - margin &&
+                         ship->bottom <= frame.bottom - margin,
+                       L"The whole ship in the frame, with room round it");
+        Assert::IsTrue(ship->Width() <= frame.Width() * 0.5f, L"No wider than half the frame");
+      }
       const double aspect = static_cast<double>(SYSTEM_PHONE.width) / static_cast<double>(SYSTEM_PHONE.height);
       const GameApp::ArrivalCamera camera(GameApp::ArrivalViewAt(course, plan, GameApp::STATION_REST_RADIANS, aspect, 0.0, 0.0, at), frame);
       const double out = static_cast<double>(plan.geometry.lock[2]);
