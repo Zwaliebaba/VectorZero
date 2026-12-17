@@ -185,6 +185,9 @@ public:
     Size viewport;
     ScreenMetrics metrics;
     std::span<const InputEvent> input;
+    std::optional<std::int64_t> milliseconds = std::nullopt;
+    bool reducedMotion = false;
+    bool active = true;
   };
 
   struct ListState
@@ -198,6 +201,37 @@ public:
 
   void Begin(const FrameDesc& _frame, DrawList& _draw);
   void End();
+
+  [[nodiscard]] bool ReducedMotion() const noexcept
+  {
+    return m_frame.reducedMotion;
+  }
+  [[nodiscard]] bool Animating() const noexcept
+  {
+    return m_frame.milliseconds.has_value() && !ReducedMotion() && m_frame.active && !m_resized;
+  }
+  [[nodiscard]] std::int64_t Now() const noexcept
+  {
+    return m_frame.milliseconds.value_or(0);
+  }
+  [[nodiscard]] std::optional<std::int64_t> Deadline() const noexcept
+  {
+    return m_deadline;
+  }
+  void WakeAfter(std::int64_t _milliseconds) noexcept;
+  [[nodiscard]] float Progress(std::int64_t _start, std::int64_t _duration) noexcept;
+  [[nodiscard]] float Reveal(WidgetId _id, std::int64_t _duration);
+  [[nodiscard]] float Slide(WidgetId _id, float _destination, std::int64_t _duration);
+  [[nodiscard]] float Openness(WidgetId _id, bool _open);
+  [[nodiscard]] bool Held(WidgetId _id) const noexcept
+  {
+    return m_pressed == _id;
+  }
+  void Underline(WidgetId _id, Rect _line);
+  void Selection(WidgetId _id, const Rect& _area);
+  void Sheet(WidgetId _id, const Rect& _area, Color _color, float _corner = 0.0f);
+  void ResetMotion() noexcept;
+  [[nodiscard]] bool Shielded(Point _point) const noexcept;
 
   /// How many Primary buttons the last frame drew. More than one is a defect of the screen, and a
   /// debug build says so in the debugger's output.
@@ -461,14 +495,46 @@ private:
   }
   [[nodiscard]] bool IsPressed(WidgetId _id) const noexcept
   {
-    return m_pressed == _id;
+    return !Animating() && m_pressed == _id;
   }
   void DrawFocus(WidgetId _id, const Rect& _visual);
   void DrawCentered(const Rect& _visual, std::wstring_view _text, const TextStyle& _style, Color _color);
 
+  struct Motion
+  {
+    WidgetId id;
+    std::int64_t start;
+    float from;
+    float target;
+    bool seen = true;
+  };
+  struct Surface
+  {
+    WidgetId id;
+    Rect area;
+    Color color;
+    float corner;
+    std::int64_t closeDuration;
+    std::optional<std::int64_t> closing;
+    bool visible;
+  };
+  std::vector<Motion> m_motion;
+  std::vector<Surface> m_surfaces;
+  std::optional<std::int64_t> m_deadline;
+  bool m_resized = false;
+  bool m_tracking = false;
+  std::optional<WidgetId> m_release;
+  std::int64_t m_pressedAt = 0;
+  std::int64_t m_releasedAt = 0;
+  std::int64_t m_releaseDuration = 0;
+  float m_releaseStrength = 0.0f;
+  void Release(std::optional<WidgetId> _id, bool _valid) noexcept;
+  void PressFeedback(WidgetId _id, const Rect& _visual);
+  void Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, std::int64_t _close);
+
   TextMeasure m_measure;
   Theme m_theme;
-  FrameDesc m_frame;
+  FrameDesc m_frame{};
   DrawList* m_draw = nullptr;
   DrawList* m_pageDraw = nullptr;
   DrawList m_overlayDraw;

@@ -123,6 +123,53 @@ const NeuronClient::WidgetId LIST = NeuronClient::MakeId("list");
 TEST_CLASS(UiTests)
 {
 public:
+  TEST_METHOD(PressCannotTransferAndReleaseSleepsAtItsEndpoint)
+  {
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    const Point at{100, 100};
+    const auto frame = [&](std::int64_t _now, NeuronClient::WidgetId _id, const std::vector<InputEvent>& _events)
+    {
+      draw.Clear();
+      ui.Begin({{1600, 1000}, {10.0, true}, _events, _now}, draw);
+      const bool fired = ui.Button(_id, {50, 50, 200, 150}, L"Review");
+      ui.End();
+      return fired;
+    };
+    const auto other = NeuronClient::MakeId("replacement");
+    Assert::IsFalse(frame(0, BUTTON, {}));
+    Assert::IsFalse(frame(50, BUTTON, {Event(InputKind::Press, at)}));
+    Assert::IsTrue(ui.Deadline().has_value());
+    Assert::IsFalse(frame(60, other, {}));
+    Assert::IsFalse(frame(70, other, {Event(InputKind::Tap, at)}));
+    Assert::IsTrue(frame(80, other, {Event(InputKind::Tap, at)}));
+    Assert::IsTrue(ui.Deadline().has_value());
+    Assert::IsFalse(frame(170, other, {}));
+    Assert::IsFalse(ui.Deadline().has_value());
+  }
+
+  TEST_METHOD(ReversingTheFoldRetracesOnlyTheElapsedTime)
+  {
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    const auto sample = [&](std::int64_t _time, bool _open, bool _reduced)
+    {
+      ui.Begin({{1600, 1000}, {10.0, true}, {}, _time, _reduced}, draw);
+      const float value = ui.Openness(BUTTON, _open);
+      ui.End();
+      return value;
+    };
+    Assert::AreEqual(0.0f, sample(0, false, false));
+    Assert::AreEqual(0.0f, sample(10, true, false));
+    Assert::AreEqual(0.352f, sample(90, false, false), 1e-5f);
+    Assert::AreEqual(0.0f, sample(170, false, false), 1e-5f);
+    Assert::IsFalse(ui.Deadline().has_value());
+    Assert::AreEqual(0.0f, sample(180, true, false));
+    Assert::AreEqual(1.0f, sample(200, true, true));
+    Assert::IsFalse(ui.Deadline().has_value());
+    Assert::AreEqual(1.0f, sample(220, true, false));
+  }
+
   TEST_METHOD(ATapActivatesWhatWasShownWhereItLanded)
   {
     Harness harness;

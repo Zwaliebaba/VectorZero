@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace NeuronClient
 {
 
@@ -13,6 +15,31 @@ namespace NeuronClient
 inline constexpr double MOTION_PULSE_PERIOD_SECONDS = 2.0; // LIVE and the job being built (D201)
 inline constexpr double MOTION_NEW_ITEM_SECONDS = 12.0;    // an operation the player has not seen stays marked
 inline constexpr double MOTION_CHANGE_FLASH_SECONDS = 1.5; // a figure that changed is lit, then eases back
+
+inline constexpr std::int64_t FRAME_MILLISECONDS = 16;
+inline constexpr std::int64_t PRESS_MILLISECONDS = 55;
+inline constexpr std::int64_t RELEASE_MILLISECONDS = 90;
+inline constexpr std::int64_t CANCEL_MILLISECONDS = 65;
+inline constexpr std::int64_t TAB_MILLISECONDS = 160;
+inline constexpr std::int64_t SWITCH_MILLISECONDS = 120;
+inline constexpr std::int64_t SELECTION_MILLISECONDS = 180;
+inline constexpr std::int64_t FOLD_MILLISECONDS = 200;
+inline constexpr std::int64_t SHEET_MILLISECONDS = 170;
+inline constexpr std::int64_t NOTICE_MILLISECONDS = 2400;
+inline constexpr std::int64_t CONFIRM_MILLISECONDS = 360;
+inline constexpr double PRESS_INSET_MILLIMETERS = 0.3;
+inline constexpr double SELECTION_OFFSET_MILLIMETERS = 0.8;
+
+[[nodiscard]] constexpr float Respond(float _u) noexcept
+{
+  const float left = 1.0f - _u;
+  return 1.0f - left * left * left;
+}
+
+[[nodiscard]] constexpr float Settle(float _u) noexcept
+{
+  return _u * _u * (3.0f - 2.0f * _u);
+}
 
 // Surfaces laid over the world. A panel is translucent, so that the world shows under it; only a
 // sheet that asks for a decision is close to opaque.

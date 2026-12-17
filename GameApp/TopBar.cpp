@@ -318,7 +318,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     if (shown)
     {
       draw.FillRect(area, theme.raised.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA));
-      draw.FillRect({area.left, area.bottom - _ui.Pixels(0.45), area.right, area.bottom}, theme.accent);
+      _ui.Underline(NeuronClient::MakeId("top-underline"), {area.left, area.bottom - _ui.Pixels(0.45), area.right, area.bottom});
     }
     const Color color = shown ? theme.text : theme.mutedText;
     const Rect iconBox = {area.left + spacing, area.Center().y - icon * 0.5f, area.left + spacing + icon, area.Center().y + icon * 0.5f};

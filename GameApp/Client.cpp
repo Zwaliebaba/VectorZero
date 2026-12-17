@@ -522,7 +522,7 @@ bool Client::Redraw()
   m_draw.Clear();
   std::optional<NeuronClient::CpuScope> showEvent;
   showEvent.emplace("Client.Show");
-  m_ui.Begin({viewport, m_metrics, input}, m_draw);
+  m_ui.Begin({viewport, m_metrics, input, WallClock::MonotonicNow(), m_window.ReducedMotion(), m_attending}, m_draw);
   WorkbenchResult result;
   if (m_lightBench.has_value())
   {
@@ -552,7 +552,7 @@ bool Client::Redraw()
       m_devOpen = true;
       m_window.RequestRedraw();
     }
-    if (m_runHost.seat && m_arrival.has_value() && m_arrival->Covers(WallClock::MonotonicNow()))
+    if (m_runHost.seat && m_arrival.has_value() && m_arrival->Covers(m_ui.Now()))
     {
       // A new run's arrival (C-19), at the display's pace while it moves (ADR-072, D306).
       if (const std::optional<std::int64_t> due = ShowArrival(); due.has_value())
@@ -567,12 +567,15 @@ bool Client::Redraw()
       // A glide of the system screen's zoom runs on the wall clock, at the display's pace (D100).
       if (const std::optional<std::int64_t> glide = std::exchange(m_glideDueMilliseconds, std::nullopt); glide.has_value())
       {
-        result.redrawAfterSeconds = static_cast<double>(*glide) / 1000.0;
+        if (m_attending)
+        {
+          result.redrawAfterSeconds = std::min(*result.redrawAfterSeconds, static_cast<double>(*glide) / 1000.0);
+        }
       }
       // The arrival's dip through black lifting off the base screen's first frames.
       if (m_arrival.has_value())
       {
-        const ArrivalResult over = m_arrival->ShowOver(m_ui, m_ui.Bounds(), WallClock::MonotonicNow());
+        const ArrivalResult over = m_arrival->ShowOver(m_ui, m_ui.Bounds(), m_ui.Now());
         if (over.redrawAfterMilliseconds.has_value())
         {
           result.redrawAfterSeconds = static_cast<double>(*over.redrawAfterMilliseconds) / 1000.0;
@@ -592,6 +595,11 @@ bool Client::Redraw()
   }
   ShowLightFaults();
   m_ui.End();
+  if (const auto due = m_ui.Deadline(); due.has_value())
+  {
+    const double seconds = static_cast<double>(*due) / 1000.0;
+    result.redrawAfterSeconds = std::min(result.redrawAfterSeconds.value_or(seconds), seconds);
+  }
   showEvent.reset();
   if (!m_startupReported)
   {
@@ -828,6 +836,7 @@ void Client::ShowDeveloperControls()
       // second a second from the start. The developer page closes so that the arrival is seen.
       m_runBegun = false;
       m_savePolicy.reset();
+      m_ui.ResetMotion();
       m_arrival.emplace(WallClock::MonotonicNow());
       m_arrival->SetStation(&m_stationTable);
       m_devOpen = false;
@@ -1018,7 +1027,7 @@ double Client::ShowBase()
   seat.system = &SystemOf(seat);
   seat.now = m_clock.Now();
   const std::optional<BodyCard> before = m_systemScreen.ShownCard();
-  const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, WallClock::MonotonicNow());
+  const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, m_ui.Now());
   // The map's use, for MapUse.csv (D225): its tab on screen, and each card opened on it.
   const std::optional<BodyCard>& after = m_systemScreen.ShownCard();
   const bool opened = after.has_value() && (!before.has_value() || !after->SameSubject(*before));
@@ -1040,7 +1049,7 @@ std::optional<std::int64_t> Client::ShowArrival()
   ArrivalScreen& arrival = *m_arrival;
   SeatFeed seat = m_runHost.seat();
   seat.system = &SystemOf(seat);
-  const ArrivalResult result = arrival.Show(m_ui, m_ui.Bounds(), ArrivalBase(seat), WallClock::MonotonicNow());
+  const ArrivalResult result = arrival.Show(m_ui, m_ui.Bounds(), ArrivalBase(seat), m_ui.Now());
   m_sound.HearArrival(arrival.Hearing());
   if (result.begun)
   {
