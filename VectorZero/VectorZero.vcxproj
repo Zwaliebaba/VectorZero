@@ -315,6 +315,15 @@
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
   </ItemGroup>
+  <ItemGroup>
+    <!-- The game's sounds, read from beside the executable on the audio engine's thread (ADR-082). -->
+    <CopyFileToFolders Include="..\GameData\Audio\Background.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipEngine.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\packages\Microsoft.Windows.CppWinRT.3.1.261203.4\build\native\Microsoft.Windows.CppWinRT.targets" Condition="Exists('..\packages\Microsoft.Windows.CppWinRT.3.1.261203.4\build\native\Microsoft.Windows.CppWinRT.targets')" />

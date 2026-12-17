@@ -7,7 +7,7 @@ The client half (NeuronClient, GameApp) never reaches the server half (NeuronSer
 the world lives. This copies the tree, plants each way the client half could reach GameLogic, one at a time, and runs
 the checker on each copy. It fails unless the untouched copy is clean and every planted copy is refused, for the
 reason planted. It also plants merge conflict markers in the plan, which the checker must refuse anywhere in the tree, and a model
-left out of the executable's copies or copied by a wildcard.
+left out of the executable's copies or copied by a wildcard, and a sound left out of them.
 """
 
 import pathlib
@@ -66,6 +66,14 @@ def PlantMissingModel(tree):
   path.write_bytes((text[:start] + text[end:]).encode('utf-8'))
 
 
+def PlantMissingSound(tree):
+  path = tree / 'VectorZero' / 'VectorZero.vcxproj'
+  text = path.read_bytes().decode('utf-8')
+  start = text.index('    <CopyFileToFolders Include="..\\GameData\\Audio\\ShipEngine.wav">')
+  end = text.index('</CopyFileToFolders>', start) + len('</CopyFileToFolders>\r\n')
+  path.write_bytes((text[:start] + text[end:]).encode('utf-8'))
+
+
 def PlantModelWildcard(tree):
   Edit(tree / 'Tests' / 'NeuronClientTests' / 'NeuronClientTests.vcxproj', 'GameData\\Models\\ArrayTip.glb', 'GameData\\Models\\*.glb')
 
@@ -80,6 +88,7 @@ CASES = [
   ('merge conflict markers left in the plan', PlantConflictMarkers, 'holds a merge conflict marker'),
   ('a model the executable does not copy', PlantMissingModel, 'does not copy GameData/Models/ArrayTip.glb'),
   ('the models copied by a wildcard', PlantModelWildcard, 'by a wildcard; name each model'),
+  ('a sound the executable does not copy', PlantMissingSound, 'does not copy GameData/Audio/ShipEngine.wav'),
 ]
 
 

@@ -53,7 +53,7 @@ When a frame reports `begun`, `Client::BeginRun` anchors sim time's start at tha
 
 - **Its cost on the tablet,** measured as ADR-072's other frames are, on the base screen's `--frame-log` line, which the arrival also writes.
 - **A new base elsewhere coming up without a switch** (section 5's last line): C-20's.
-- **Sound.**
+- **Sound,** since built by ADR-082 (D328): the engine is heard from where it burns.
 
 **Hollin, decided.** The leader kept true geometry under D193, over the plan's "crescent", and corrects section 5 of `3DPlan.md`.
 

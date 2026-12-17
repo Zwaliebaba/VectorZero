@@ -179,6 +179,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const double turn = STATION_REST_RADIANS;
   const double aspect = static_cast<double>(std::max(1.0f, _area.Width())) / static_cast<double>(std::max(1.0f, _area.Height()));
   const ArrivalCamera camera(ArrivalViewAt(m_arrival, plan, turn, aspect, m_yaw.Radians(), LookPitchRadians(), now), _ui.Bounds());
+  m_hearing = ArrivalHearingAt(m_arrival, plan, turn, lockHeight, aspect, m_yaw.Radians(), LookPitchRadians(), now);
   const std::array<float, 3> sun = ArrivalSunToward(turn);
   const std::array<float, 3> seenSun = camera.Seen(sun);
   const float skyShare = m_arrival.SkyShare(now);

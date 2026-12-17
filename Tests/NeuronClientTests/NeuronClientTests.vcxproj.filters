@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="Audio">
+      <UniqueIdentifier>{DC135515-4AB8-5134-ADC0-6A610B353DD5}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
@@ -49,6 +52,12 @@
     </ClCompile>
     <ClCompile Include="MeshLightsTests.cpp">
       <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="AudioEngineTests.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="WavFileTests.cpp">
+      <Filter>Audio</Filter>
     </ClCompile>
     <ClCompile Include="PngTests.cpp">
       <Filter>Rendering</Filter>
@@ -101,6 +110,9 @@
   <ItemGroup>
     <CopyFileToFolders Include="..\..\GameData\Models\*.glb">
       <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\*.wav">
+      <Filter>Audio</Filter>
     </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\*.glb;Fixtures\*.png">
       <Filter>Models</Filter>

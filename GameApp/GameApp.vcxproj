@@ -234,6 +234,7 @@
     <ClInclude Include="SeatText.h" />
     <ClInclude Include="SendSheet.h" />
     <ClInclude Include="SiteSheet.h" />
+    <ClInclude Include="Soundscape.h" />
     <ClInclude Include="SupplySheet.h" />
     <ClInclude Include="SystemCamera.h" />
     <ClInclude Include="SystemScene.h" />
@@ -301,6 +302,7 @@
     <ClCompile Include="SeatText.cpp" />
     <ClCompile Include="SendSheet.cpp" />
     <ClCompile Include="SiteSheet.cpp" />
+    <ClCompile Include="Soundscape.cpp" />
     <ClCompile Include="SupplySheet.cpp" />
     <ClCompile Include="SystemCamera.cpp" />
     <ClCompile Include="SystemScene.cpp" />
