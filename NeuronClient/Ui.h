@@ -222,16 +222,20 @@ public:
   [[nodiscard]] float Progress(std::int64_t _start, std::int64_t _duration) noexcept;
   [[nodiscard]] float Reveal(WidgetId _id, std::int64_t _duration);
   [[nodiscard]] float Slide(WidgetId _id, float _destination, std::int64_t _duration);
-  [[nodiscard]] float Openness(WidgetId _id, bool _open);
+  [[nodiscard]] float Openness(WidgetId _id, bool _open, bool _hold = false);
   [[nodiscard]] bool Held(WidgetId _id) const noexcept
   {
-    return m_pressed == _id;
+    return m_tracking && m_capture == _id;
   }
   void Underline(WidgetId _id, Rect _line);
   void Selection(WidgetId _id, const Rect& _area);
   void Sheet(WidgetId _id, const Rect& _area, Color _color, float _corner = 0.0f);
   void ResetMotion() noexcept;
-  [[nodiscard]] bool Shielded(Point _point) const noexcept;
+  /// Input for the scene behind controls. Dismissal and fading surfaces still own their area.
+  [[nodiscard]] std::span<const InputEvent> WorldInput() const noexcept
+  {
+    return m_worldInput;
+  }
 
   /// How many Primary buttons the last frame drew. More than one is a defect of the screen, and a
   /// debug build says so in the debugger's output.
@@ -497,7 +501,7 @@ private:
   {
     return !Animating() && m_pressed == _id;
   }
-  void DrawFocus(WidgetId _id, const Rect& _visual);
+  void DrawFocus(WidgetId _id, const Rect& _visual, bool _feedback = true);
   void DrawCentered(const Rect& _visual, std::wstring_view _text, const TextStyle& _style, Color _color);
 
   struct Motion
@@ -522,6 +526,9 @@ private:
   std::vector<Surface> m_surfaces;
   std::optional<std::int64_t> m_deadline;
   bool m_resized = false;
+  std::vector<InputEvent> m_worldInput;
+  std::optional<WidgetId> m_capture;
+  std::int64_t m_previousTime = 0;
   bool m_tracking = false;
   std::optional<WidgetId> m_release;
   std::int64_t m_pressedAt = 0;
@@ -529,7 +536,7 @@ private:
   std::int64_t m_releaseDuration = 0;
   float m_releaseStrength = 0.0f;
   void Release(std::optional<WidgetId> _id, bool _valid) noexcept;
-  void PressFeedback(WidgetId _id, const Rect& _visual);
+  void PressFeedback(WidgetId _id, const Rect& _visual, float _opacity = 0.0f);
   void Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, std::int64_t _close);
 
   TextMeasure m_measure;

@@ -167,6 +167,15 @@ void Arrival::Skip(std::int64_t _nowMilliseconds) noexcept
   }
 }
 
+void Arrival::Settle(std::int64_t _nowMilliseconds) noexcept
+{
+  Skip(_nowMilliseconds);
+  if (Phase(_nowMilliseconds) == ArrivalPhase::Docked && DrawBackShare(_nowMilliseconds) < 1.0f)
+  {
+    m_skippedAt = _nowMilliseconds;
+  }
+}
+
 bool Arrival::BringUp(std::int64_t _nowMilliseconds) noexcept
 {
   if (Phase(_nowMilliseconds) != ArrivalPhase::Docked)

@@ -158,6 +158,15 @@ void SystemScreen::ForgetRun() noexcept
   m_asked.reset();
   m_pendingJump.reset();
   m_lastOutpost.reset();
+  m_noticeAt.reset();
+  m_refusals.clear();
+  m_readOrders = false;
+  m_stripCollapsed = false;
+  m_railOpen = false;
+  m_railCollapsed = false;
+  m_storeBody.reset();
+  m_rail = {};
+  m_bar = {};
   m_homeGroup.reset();
   m_opened = false;
 }
@@ -585,6 +594,23 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     m_hintBody.reset();
   }
   ReadPanes(_feed, _orders, start);
+  for (const CommonLogic::OrderRecord& record : _feed.view->Orders())
+  {
+    if (!record.resultKnown || !(record.lapsed || record.refusal || record.shipRefusal || record.sendRefusal || record.researchRefusal) ||
+        std::ranges::find(m_refusals, record.order.id) != m_refusals.end())
+    {
+      continue;
+    }
+    m_refusals.push_back(record.order.id);
+    if (m_readOrders)
+    {
+      m_noticeAt = _ui.Now();
+      m_reported = true;
+      m_refused = true;
+      m_stroke = _ui.Animating();
+    }
+  }
+  m_readOrders = true;
   m_raids = RaidRailItems(_feed, start);
   // The opportunities the seat has heard of (D120, ADR-033), with the raids' items: the seat's, not a base's.
   std::vector<RailItem> offers = OpportunityRailItems(_feed);
@@ -658,7 +684,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   }
 
   const ZoomStage before = m_zoom.Stage();
-  m_zoom.Tick(_wallMilliseconds);
+  m_zoom.Tick(_wallMilliseconds + (_ui.ReducedMotion() ? HANDOFF_MILLISECONDS : 0));
   if (before == ZoomStage::Leaving && m_zoom.Stage() == ZoomStage::Map)
   {
     // The glide out ends exactly where the player left the map (M27, M29), or on the first visit's
@@ -764,14 +790,18 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     // The footer along the foot of the outpost too (D179), under its rail.
     const Rect footer = {content.left, content.bottom - _ui.TargetPixels() * 0.8f, content.right, content.bottom};
     // LIVE and the job being built pulse while the screen is awake, as the star moves, and rest after (D201).
-    const bool awake = _wallMilliseconds < m_starAwakeUntil.value_or(_wallMilliseconds);
+    const bool awake = !_ui.ReducedMotion() && _wallMilliseconds < m_starAwakeUntil.value_or(_wallMilliseconds);
     shown->screen.SetPulseClock(awake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt);
-    shown->screen.SetRailCollapsed(landscape && m_railCollapsed);
+    shown->screen.SetRailCollapsed(landscape ? m_railCollapsed : m_stripCollapsed);
     shown->screen.SetClock(_wallMilliseconds);
     const BaseScreenResult planet = shown->screen.Show(_ui, {content.left, content.top, content.right, footer.top}, rail, shown->orders);
     if (landscape)
     {
       m_railCollapsed = shown->screen.RailCollapsed();
+    }
+    else
+    {
+      m_stripCollapsed = shown->screen.RailCollapsed();
     }
     if (planet.pulsing && awake)
     {
@@ -784,8 +814,15 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
       result.redrawAfterWallMilliseconds =
         std::min(result.redrawAfterWallMilliseconds.value_or(*planet.redrawAfterMilliseconds), *planet.redrawAfterMilliseconds);
     }
-    m_footerTab = ShowFooter(_ui, footer, true);
     result.queued = planet.queued;
+    if ((result.queued || planet.refused) && !(m_reported && m_noticeAt == _ui.Now()))
+    {
+      m_noticeAt = _ui.Now();
+      m_refused = planet.refused;
+      m_reported = false;
+      m_stroke = _ui.Animating();
+    }
+    m_footerTab = ShowFooter(_ui, footer, true);
     if (planet.jump.has_value())
     {
       Route(frame, *planet.jump, shown->body);
@@ -822,11 +859,16 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   const Pane* stores = shown != nullptr ? shown : m_panes.empty() ? nullptr : &m_panes.front();
   if (stores != nullptr)
   {
+    if (m_storeBody != stores->body)
+    {
+      m_bar = {};
+      m_storeBody = stores->body;
+    }
     facts.pool = stores->snapshot.pool;
     facts.staff = StaffReading{stores->snapshot.staffNeeded, stores->snapshot.staffHoused};
   }
   // A changed figure is lit while the screen is awake, as LIVE pulses, and not after (ADR-047).
-  const bool barAwake = _wallMilliseconds < m_starAwakeUntil.value_or(_wallMilliseconds);
+  const bool barAwake = !_ui.ReducedMotion() && _wallMilliseconds < m_starAwakeUntil.value_or(_wallMilliseconds);
   facts.wallSeconds = barAwake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt;
   facts.now = _feed.now;
   facts.startSinceMonday = start;
@@ -856,7 +898,9 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   }
   if (m_zoom.Gliding())
   {
-    result.redrawAfterWallMilliseconds = std::min(GLIDE_FRAME_MILLISECONDS, m_zoom.RemainingMilliseconds(_wallMilliseconds).value_or(0));
+    const auto due =
+      _ui.ReducedMotion() ? 0 : std::min(GLIDE_FRAME_MILLISECONDS, m_zoom.RemainingMilliseconds(_wallMilliseconds).value_or(0));
+    result.redrawAfterWallMilliseconds = std::min(result.redrawAfterWallMilliseconds.value_or(due), due);
   }
   return result;
 }
@@ -902,9 +946,9 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   if (landscape)
   {
     footer = {_area.left, _area.bottom - footerHeight, _area.right, _area.bottom};
-    railArea = {_area.right - m_rail.Width(_ui, _area.Width()), _area.top, _area.right, footer.top};
+    railArea = {_area.right - m_rail.Width(_ui, _area.Width(), m_map.Manipulating()), _area.top, _area.right, footer.top};
     mapArea = {_area.left, _area.top, railArea.left, footer.top};
-    if (m_rail.Collapsed())
+    if (m_rail.Collapsed() && !m_rail.InMotion())
     {
       railArea.bottom = std::min(railArea.bottom, railArea.top + target * 6.0f);
     }
@@ -1097,7 +1141,12 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     covered.push_back(*m_layout.sheet);
   }
-  const bool railSheet = !landscape && m_railOpen;
+  const float portrait = landscape ? 0.0f : _ui.Openness(NeuronClient::MakeId("map-portrait-rail"), m_railOpen);
+  const bool railSheet = !landscape && (m_railOpen || portrait > 0.0f);
+  if (railSheet)
+  {
+    railArea.top = std::lerp(railArea.bottom, railArea.top, portrait);
+  }
   if (railSheet)
   {
     covered.push_back(railArea);
@@ -1111,7 +1160,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     SeatFeed feed = _frame.feed;
     feed.startSinceMonday = _startSinceMonday;
     const std::int64_t awakeUntil = m_starAwakeUntil.value_or(_frame.wallMilliseconds);
-    m_map.SetStarClock(static_cast<double>(std::min(_frame.wallMilliseconds, awakeUntil)) / 1000.0);
+    m_map.SetStarClock(_ui.ReducedMotion() ? 0.0 : static_cast<double>(std::min(_frame.wallMilliseconds, awakeUntil)) / 1000.0);
     m_map.SetClock(_frame.wallMilliseconds);
     const MapResult map = m_map.Show(_ui, mapArea, feed);
     _result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
@@ -1121,7 +1170,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       _result.redrawAfterWallMilliseconds =
         std::min(_result.redrawAfterWallMilliseconds.value_or(GLIDE_FRAME_MILLISECONDS), GLIDE_FRAME_MILLISECONDS);
     }
-    if (map.starShown && _frame.wallMilliseconds < awakeUntil)
+    if (!_ui.ReducedMotion() && map.starShown && _frame.wallMilliseconds < awakeUntil)
     {
       _result.redrawAfterWallMilliseconds =
         std::min(_result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
@@ -1188,7 +1237,11 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     ShowSend(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
   }
 
-  if (landscape || railSheet)
+  if (railSheet && portrait < 1.0f)
+  {
+    _ui.Draw().FillRect(railArea, theme.background.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA));
+  }
+  else if (landscape || railSheet)
   {
     if (const std::optional<RailJump> jump = m_rail.Show(_ui, railArea, rail, landscape ? RailForm::Column : RailForm::Strip);
         jump.has_value())
@@ -1199,6 +1252,11 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     if (landscape)
     {
       m_railCollapsed = m_rail.Collapsed();
+    }
+    else if (m_rail.Collapsed())
+    {
+      m_railOpen = false;
+      static_cast<void>(_ui.Openness(NeuronClient::MakeId("map-portrait-rail"), false));
     }
     if (m_rail.Marking())
     {
@@ -1235,6 +1293,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
                    attention > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
     {
       m_railOpen = !m_railOpen;
+      static_cast<void>(_ui.Openness(NeuronClient::MakeId("map-portrait-rail"), m_railOpen));
     }
   }
   m_footerTab = ShowFooter(_ui, footer, false);
@@ -1368,7 +1427,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS);
   const float target = _ui.TargetPixels();
   NeuronClient::DrawList& draw = _ui.Draw();
-  draw.FillRect(_area, theme.panel.WithAlpha(0.94f));
+  _ui.Sheet(NeuronClient::MakeId("map-card"), _area, theme.panel.WithAlpha(NeuronClient::SURFACE_SHEET_ALPHA));
   draw.StrokeRect(_area, theme.mutedText.WithAlpha(0.3f), 1.0f);
   const Rect inner = _area.Inflated(-padding);
   TextStyle small = _ui.Body();
@@ -1667,6 +1726,10 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   const SendSheetResult sheet = m_send.Show(_ui, _area, shown, options);
   if (const std::optional<SendOption> chosen = sheet.send; chosen.has_value())
   {
+    m_noticeAt = _ui.Now();
+    m_reported = false;
+    m_stroke = _ui.Animating();
+    m_refused = true;
     const SendOption& send = *chosen;
     for (const Pane& pane : m_panes)
     {
@@ -1674,6 +1737,7 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       if (holds && pane.orders.SendShip(send.ship, send.to, send.errand, send.temperament.value_or(CommonLogic::Temperament::Steady)))
       {
         _result.queued = true;
+        m_refused = false;
         m_send.Close();
         break;
       }
@@ -1700,8 +1764,39 @@ std::optional<SystemTab> SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const R
   // What a touch does, at the left; on a keyboard, the tabs' keys in the middle.
   const float icon = height * 0.8f;
   const NeuronClient::Point at = {_area.left + spacing + icon * 0.5f, middle};
-  draw.StrokeCircle(at, icon * 0.45f, 1.2f, theme.mutedText);
-  draw.FillCircle(at, icon * 0.15f, theme.mutedText);
+  const auto age = _ui.Now() - m_noticeAt.value_or(_ui.Now());
+  if (age >= NeuronClient::NOTICE_MILLISECONDS)
+  {
+    m_noticeAt.reset();
+  }
+  if (m_noticeAt)
+  {
+    _ui.WakeAfter(NeuronClient::NOTICE_MILLISECONDS - age);
+    const auto ink = m_refused ? theme.warning : theme.accent;
+    const float radius = icon * 0.45f;
+    _ui.DrawGlyph(m_refused ? NeuronClient::Glyph::Triangle : NeuronClient::Glyph::Arrow,
+                  {at.x - radius, at.y - radius, at.x + radius, at.y + radius}, ink);
+    m_stroke = m_stroke && _ui.Animating();
+    if (m_stroke && !m_refused)
+    {
+      const float u = _ui.Progress(*m_noticeAt, NeuronClient::CONFIRM_MILLISECONDS);
+      if (u < 1.0f)
+      {
+        draw.StrokeCircle(at, radius + _ui.Pixels(1.2) * NeuronClient::Respond(u), _ui.Pixels(0.25),
+                          ink.WithAlpha(0.65f * (1.0f - u) * (1.0f - u)));
+      }
+    }
+    else if (m_stroke && age < 800)
+    {
+      const float opacity = 1.0f - _ui.Progress(*m_noticeAt + 200, 600);
+      draw.StrokeRect(_area.Inflated(-1.0f), ink.WithAlpha(opacity), 1.0f);
+    }
+  }
+  else
+  {
+    draw.StrokeCircle(at, icon * 0.45f, 1.2f, theme.mutedText);
+    draw.FillCircle(at, icon * 0.15f, theme.mutedText);
+  }
   const bool phone = _ui.Class() == NeuronClient::SizeClass::OneColumn;
   // On the map it teaches by the way the machine is used, and by what the player has done (M51).
   const bool mouse = _ui.Metrics().interaction == NeuronClient::InteractionMode::Mouse;
@@ -1711,7 +1806,11 @@ std::optional<SystemTab> SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const R
                                                : L"Pinch to zoom · drag to pan";
   _ui.LabelLine({_area.left + spacing * 1.5f + icon, middle - height * 0.5f, phone ? _area.right - spacing : _area.Center().x - spacing,
                  middle + height * 0.5f},
-                hint, small, theme.mutedText);
+                m_noticeAt ? (m_reported  ? L"Order failed · see Operations"
+                              : m_refused ? L"Order could not be queued"
+                                          : L"Order queued")
+                           : hint,
+                small, m_noticeAt ? (m_refused ? theme.warning : theme.text) : theme.mutedText);
   if (phone)
   {
     return std::nullopt;

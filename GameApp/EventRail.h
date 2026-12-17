@@ -60,6 +60,7 @@ struct RailCard
   bool loss = false; // something is being lost now, such as output over a full store: drawn as a warning
   RailJump jump;
   bool surveyReady = false;
+  std::optional<std::uint64_t> orderId;
 
   /// The same card from one frame to the next, for its mark as new (ADR-047): its kind, words and time.
   [[nodiscard]] std::uint64_t Key() const noexcept;
@@ -114,8 +115,12 @@ public:
   [[nodiscard]] static float ColumnWidth(const NeuronClient::Ui& _ui, float _screenWidthPixels) noexcept;
 
   /// The column's width or the strip's height as the panel stands: collapsed, only its heading.
-  [[nodiscard]] float Width(const NeuronClient::Ui& _ui, float _screenWidthPixels) const noexcept;
-  [[nodiscard]] float Height(const NeuronClient::Ui& _ui) const;
+  [[nodiscard]] float Width(NeuronClient::Ui& _ui, float _screenWidthPixels, bool _hold = false);
+  [[nodiscard]] bool InMotion() const noexcept
+  {
+    return m_inMotion;
+  }
+  [[nodiscard]] float Height(NeuronClient::Ui& _ui);
 
   /// Whether the panel is folded to its heading (ADR-047). It opens by itself when something new
   /// requires the player's attention, so folding it never hides a decision that comes after.
@@ -151,11 +156,23 @@ public:
 private:
   [[nodiscard]] float CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, float _widthPixels) const;
   /// Draws one card; _tagged puts its section's word on a line of its own, as a decision always has.
-  bool DrawCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const RailCard& _card, std::size_t _index, bool _tagged);
+  bool DrawCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const RailCard& _card, bool _tagged);
 
   /// The folded panel: in a column, a narrow strip of each group's count; in a strip, the heading alone.
   bool ShowCollapsed(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const std::vector<RailCard>& _cards, RailForm _form);
 
+  struct Slot
+  {
+    std::uint64_t key;
+    NeuronClient::Rect area;
+  };
+  std::vector<Slot> m_slots;
+  std::optional<std::uint64_t> m_pageStart;
+  std::optional<std::uint64_t> m_emphasis;
+  std::int64_t m_emphasisAt = 0;
+  bool m_initialized = false;
+  bool m_inMotion = false;
+  bool m_attentionRose = false;
   std::size_t m_first = 0; // the first card shown, when they do not all fit
   bool m_collapsed = false;
   std::optional<std::size_t> m_attention; // how much required attention when last read

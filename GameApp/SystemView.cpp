@@ -1090,7 +1090,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   context.overlay = _ui.PopoverOpen(LEGEND_POPOVER);
   context.keyboardFocused = _ui.KeyboardFocus().has_value();
   context.clockMilliseconds = m_clockMilliseconds;
-  MapIntents read = ReadMapIntents(_ui.Input(), context, m_latch);
+  MapIntents read = ReadMapIntents(_ui.WorldInput(), context, m_latch);
   m_latch = read.latch;
   bool tapped = false;
   std::optional<MapMark> tappedMark;

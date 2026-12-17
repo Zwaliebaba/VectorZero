@@ -40,6 +40,7 @@ struct OutToSystem
 /// What the base view asks of the client after a frame.
 struct BaseScreenResult
 {
+  bool refused = false;
   bool queued = false;               // a build was queued, an answer or a ship sent, or an offer answered; the snapshot is out of date
   bool sheetOpen = false;            // the site, answer, offer or send sheet is on screen
   std::optional<OutToSystem> system; // a pinch or the wheel out past the base's widest: out to the system map (D165)
@@ -404,9 +405,10 @@ private:
   bool m_shieldOnScreen = false;          // a built Shield's glow was in the view in the last frame (D306)
   bool m_shieldStruck = false;            // and a strike on it was still to be seen
   std::size_t m_siegeStrikes = 0;         // how many times a siege's fire has landed, which picks the next raider and height
-  bool m_dockOpen = false;                // the Ships panel is open, and the camera at the Dock (C-18)
-  double m_glide = 0.0;                   // how far the glide to the Dock has gone, not eased: 0 at rest, 1 there
-  std::optional<std::int64_t> m_glideAt;  // the clock when the glide was last moved on
+  bool m_reducedMotion = false;
+  bool m_dockOpen = false;               // the Ships panel is open, and the camera at the Dock (C-18)
+  double m_glide = 0.0;                  // how far the glide to the Dock has gone, not eased: 0 at rest, 1 there
+  std::optional<std::int64_t> m_glideAt; // the clock when the glide was last moved on
   // A ship leaving its berth, or arriving at it, on the clock (C-18).
   struct ShipMove
   {

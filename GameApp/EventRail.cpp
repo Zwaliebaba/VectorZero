@@ -6,6 +6,7 @@
 #include "SeatText.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cwctype>
@@ -109,6 +110,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   card.title = _item.title;
   card.detail = _item.detail;
   card.jump = _item.jump;
+  card.orderId = _item.orderId;
+  card.loss = _item.orderId.has_value();
   if (_item.lightLeft.has_value())
   {
     card.age = AgeText(*_item.lightLeft, _now);
@@ -240,6 +243,22 @@ std::uint64_t RailCard::Key() const noexcept
     hash = (hash ^ 0xFFu) * PRIME;
   };
   hash = (hash ^ static_cast<std::uint64_t>(heading)) * PRIME;
+  if (orderId)
+  {
+    return NeuronClient::ChildId(hash, *orderId);
+  }
+  if (jump.kind != RailJump::Kind::None)
+  {
+    hash = NeuronClient::ChildId(hash, static_cast<std::uint64_t>(jump.kind));
+    hash = NeuronClient::ChildId(hash, jump.index);
+    hash = NeuronClient::ChildId(hash, jump.body ? 1ULL + jump.body->index : 0ULL);
+    hash = NeuronClient::ChildId(hash, jump.to ? 1ULL + jump.to->index : 0ULL);
+    if (jump.kind == RailJump::Kind::Opportunity || jump.kind == RailJump::Kind::Answer || jump.kind == RailJump::Kind::Request ||
+        surveyReady)
+    {
+      return hash;
+    }
+  }
   mix(title);
   // An updated arrival time is still the same recommendation.
   if (!surveyReady)
@@ -486,12 +505,12 @@ float EventRail::CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, 
   return height;
 }
 
-bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCard& _card, std::size_t _index, bool _tagged)
+bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCard& _card, bool _tagged)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const Color color = _card.loss ? theme.warning : ColorOf(theme, _card.heading);
   const bool decision = _card.heading == RailHeading::NeedsYou;
-  const NeuronClient::WidgetId id = NeuronClient::MakeId("rail-card", _index);
+  const NeuronClient::WidgetId id = NeuronClient::MakeId("rail-card", _card.Key());
   const bool isNew = MarkedNew(_card.Key());
 
   // A card is a translucent surface over the world; a decision is tinted and outlined in amber, with a
@@ -507,7 +526,18 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const float bar = decision || _card.loss || isNew ? _ui.Pixels(CARD_BAR_MILLIMETERS) * 0.6f : 0.0f;
   if (bar > 0.0f)
   {
-    _ui.Draw().FillRect({_area.left, _area.top, _area.left + bar, _area.bottom}, isNew && !decision && !_card.loss ? theme.accent : color);
+    const bool highlight = m_emphasis == _card.Key();
+    const float share = highlight && isNew && m_clock ? NeuronClient::Respond(_ui.Progress(m_emphasisAt, 160)) : 1.0f;
+    _ui.Draw().FillRect({_area.left, _area.top, _area.left + bar, std::lerp(_area.top, _area.bottom, share)},
+                        isNew && !decision && !_card.loss ? theme.accent : color);
+    if (highlight && (decision || _card.loss))
+    {
+      const float left = 1.0f - _ui.Progress(m_emphasisAt, 800);
+      if (left > 0.0f)
+      {
+        _ui.Draw().StrokeRect(_area, color.WithAlpha(left), 2.0f, corner);
+      }
+    }
   }
 
   const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS) * 0.8f;
@@ -623,14 +653,18 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   return activated && _card.jump.kind != RailJump::Kind::None;
 }
 
-float EventRail::Width(const NeuronClient::Ui& _ui, float _screenWidthPixels) const noexcept
+float EventRail::Width(NeuronClient::Ui& _ui, float _screenWidthPixels, bool _hold)
 {
-  return m_collapsed ? _ui.TargetPixels() + _ui.SpacingPixels() : ColumnWidth(_ui, _screenWidthPixels);
+  const float open = _ui.Openness(NeuronClient::MakeId("operations-column"), !m_collapsed, _hold);
+  m_inMotion = open != (m_collapsed ? 0.0f : 1.0f);
+  return std::lerp(_ui.TargetPixels() + _ui.SpacingPixels(), ColumnWidth(_ui, _screenWidthPixels), open);
 }
 
-float EventRail::Height(const NeuronClient::Ui& _ui) const
+float EventRail::Height(NeuronClient::Ui& _ui)
 {
-  return m_collapsed ? _ui.TargetPixels() + _ui.SpacingPixels() * 0.5f : StripHeight(_ui);
+  const float open = _ui.Openness(NeuronClient::MakeId("operations-strip"), !m_collapsed);
+  m_inMotion = open != (m_collapsed ? 0.0f : 1.0f);
+  return std::lerp(_ui.TargetPixels() + _ui.SpacingPixels() * 0.5f, StripHeight(_ui), open);
 }
 
 std::size_t AttentionCount(std::span<const RailCard> _cards) noexcept
@@ -661,6 +695,8 @@ void EventRail::Prepare(const BaseSnapshot& _base)
   if (m_attention.has_value() && attention > *m_attention)
   {
     m_collapsed = false;
+    m_attentionRose = true;
+    m_pageStart.reset();
     m_first = 0;
   }
   m_attention = attention;
@@ -755,7 +791,7 @@ bool EventRail::ShowCollapsed(NeuronClient::Ui& _ui, const Rect& _area, const st
     trailing.align = NeuronClient::TextAlign::Trailing;
     _ui.LabelLine({x, _area.top, _area.right - spacing, _area.bottom}, L"▴", trailing, theme.accent);
   }
-  return _ui.Area(NeuronClient::MakeId("rail-open"), _area);
+  return _ui.Area(NeuronClient::MakeId("rail-fold"), _area);
 }
 
 std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, RailForm _form)
@@ -763,6 +799,14 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   const NeuronClient::Theme& theme = _ui.Colors();
   Prepare(_base);
   const std::vector<RailCard> cards = RailCards(_base);
+  if (m_pageStart)
+  {
+    const auto first = std::ranges::find(cards, *m_pageStart, &RailCard::Key);
+    if (first != cards.end())
+    {
+      m_first = static_cast<std::size_t>(first - cards.begin());
+    }
+  }
   m_first = std::min(m_first, cards.empty() ? std::size_t{0} : cards.size() - 1);
 
   // What is seen for the first time is remembered with the clock; the first frame's cards are not new,
@@ -770,27 +814,77 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   m_marking = false;
   if (m_clock.has_value())
   {
-    const bool first = m_seenAt.empty();
+    const bool first = !m_initialized;
+    m_initialized = true;
+    std::optional<std::uint64_t> highlight;
     std::vector<std::pair<std::uint64_t, double>> seen;
     seen.reserve(cards.size());
     for (const RailCard& card : cards)
     {
       const std::uint64_t key = card.Key();
       const auto known = std::ranges::find(m_seenAt, key, &std::pair<std::uint64_t, double>::first);
+      if (!first && !highlight && known == m_seenAt.end())
+      {
+        highlight = key;
+      }
       seen.emplace_back(key, known != m_seenAt.end() ? known->second : first ? *m_clock - NeuronClient::MOTION_NEW_ITEM_SECONDS : *m_clock);
     }
     m_seenAt = std::move(seen);
+    if (m_attentionRose && !cards.empty())
+    {
+      highlight = cards.front().Key();
+    }
+    if (highlight)
+    {
+      m_emphasis = highlight;
+      m_emphasisAt = _ui.Now();
+    }
+    if (!_ui.Animating() || _ui.Now() - m_emphasisAt >= 800)
+    {
+      m_emphasis.reset();
+    }
+    m_attentionRose = false;
   }
   for (const RailCard& card : cards)
   {
     m_marking = m_marking || MarkedNew(card.Key());
+    if (MarkedNew(card.Key()))
+    {
+      const auto seen = std::ranges::find(m_seenAt, card.Key(), &std::pair<std::uint64_t, double>::first);
+      _ui.WakeAfter(static_cast<std::int64_t>(std::ceil((NeuronClient::MOTION_NEW_ITEM_SECONDS - (*m_clock - seen->second)) * 1000.0)));
+    }
   }
 
+  const auto fold = [&]()
+  {
+    m_collapsed = !m_collapsed;
+    static_cast<void>(
+      _ui.Openness(NeuronClient::MakeId(_form == RailForm::Column ? "operations-column" : "operations-strip"), !m_collapsed));
+  };
+  if (m_inMotion)
+  {
+    _ui.Draw().FillRect(_area, theme.panel.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA));
+    const float target = _ui.TargetPixels();
+    const Rect handle = {_area.left, _area.top, _area.left + target, _area.top + target};
+    if (_ui.Button(NeuronClient::MakeId("rail-fold"), handle, m_collapsed ? L"‹" : L"›", NeuronClient::Emphasis::Quiet))
+    {
+      fold();
+    }
+    if (_area.Width() > target * 4.0f)
+    {
+      const auto count = AttentionCount(cards);
+      _ui.LabelLine({handle.right, handle.top, _area.right, handle.bottom}, AttentionText(count),
+                    Small(_ui, NeuronClient::FontWeight::Bold), count > 0 ? theme.needs : theme.positive);
+    }
+    m_slots.clear();
+    return std::nullopt;
+  }
   if (m_collapsed)
   {
+    m_slots.clear();
     if (ShowCollapsed(_ui, _area, cards, _form))
     {
-      m_collapsed = false;
+      fold();
     }
     return std::nullopt;
   }
@@ -859,9 +953,26 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   }
   if (_ui.Button(NeuronClient::MakeId("rail-fold"), foldButton, _form == RailForm::Strip ? L"▾" : L"›", NeuronClient::Emphasis::Quiet))
   {
-    m_collapsed = true;
+    fold();
   }
 
+  // A live snapshot can change while the finger is down. Retain only the old rectangles and
+  // identities. Re-read every word and action from the new snapshot, leaving expired slots empty.
+  const bool holding =
+    std::ranges::any_of(m_slots, [&_ui](const Slot& _slot) { return _ui.Held(NeuronClient::MakeId("rail-card", _slot.key)); });
+  if (holding)
+  {
+    for (const Slot& slot : m_slots)
+    {
+      const auto card = std::ranges::find(cards, slot.key, &RailCard::Key);
+      if (card != cards.end())
+      {
+        static_cast<void>(DrawCard(_ui, slot.area, *card, _form == RailForm::Strip));
+      }
+    }
+    return std::nullopt;
+  }
+  m_slots.clear();
   std::optional<RailJump> jump;
   std::size_t shownEnd = m_first;
   const float groupHeight = _ui.Measure(L"0", smallBold, _area.Width()).height * 1.5f;
@@ -896,7 +1007,8 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
       }
       group = suggested ? std::nullopt : std::optional{cardGroup};
       const Rect cardArea = {_area.left + side, y, _area.right - side, std::min(y + height, _area.bottom - side)};
-      if (DrawCard(_ui, cardArea, card, i, false))
+      m_slots.push_back({card.Key(), cardArea});
+      if (DrawCard(_ui, cardArea, card, false))
       {
         jump = card.jump;
       }
@@ -919,7 +1031,8 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
         break;
       }
       const RailCard& card = cards[i];
-      if (DrawCard(_ui, {x, top, x + cardWidth, bottom}, card, i, true))
+      m_slots.push_back({card.Key(), {x, top, x + cardWidth, bottom}});
+      if (DrawCard(_ui, m_slots.back().area, card, true))
       {
         jump = card.jump;
       }
@@ -965,6 +1078,7 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
     const std::size_t page = std::max<std::size_t>(1, shownEnd - m_first);
     m_first = m_first > page ? m_first - page : 0;
   }
+  m_pageStart = m_first > 0 && m_first < cards.size() ? std::optional<std::uint64_t>{cards[m_first].Key()} : std::nullopt;
   return jump;
 }
 

@@ -555,7 +555,7 @@ bool Client::Redraw()
     if (m_runHost.seat && m_arrival.has_value() && m_arrival->Covers(m_ui.Now()))
     {
       // A new run's arrival (C-19), at the display's pace while it moves (ADR-072, D306).
-      if (const std::optional<std::int64_t> due = ShowArrival(); due.has_value())
+      if (const std::optional<std::int64_t> due = ShowArrival(); m_attending && due.has_value())
       {
         result.redrawAfterSeconds = static_cast<double>(*due) / 1000.0;
       }
@@ -576,9 +576,9 @@ bool Client::Redraw()
       if (m_arrival.has_value())
       {
         const ArrivalResult over = m_arrival->ShowOver(m_ui, m_ui.Bounds(), m_ui.Now());
-        if (over.redrawAfterMilliseconds.has_value())
+        if (m_attending && over.redrawAfterMilliseconds.has_value())
         {
-          result.redrawAfterSeconds = static_cast<double>(*over.redrawAfterMilliseconds) / 1000.0;
+          result.redrawAfterSeconds = std::min(*result.redrawAfterSeconds, static_cast<double>(*over.redrawAfterMilliseconds) / 1000.0);
         }
         if (over.over)
         {

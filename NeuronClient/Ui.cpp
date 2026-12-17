@@ -138,7 +138,7 @@ float Ui::Slide(WidgetId _id, float _destination, std::int64_t _duration)
   return value;
 }
 
-float Ui::Openness(WidgetId _id, bool _open)
+float Ui::Openness(WidgetId _id, bool _open, bool _hold)
 {
   const float goal = _open ? 1.0f : 0.0f;
   const auto found = std::ranges::find(m_motion, _id, &Motion::id);
@@ -149,6 +149,10 @@ float Ui::Openness(WidgetId _id, bool _open)
   }
   Motion& motion = *found;
   motion.seen = true;
+  if (_hold && Animating())
+  {
+    motion.start += Now() - m_previousTime;
+  }
   const auto sample = [this, &motion]()
   {
     const auto delta = static_cast<float>(Now() - motion.start) / static_cast<float>(FOLD_MILLISECONDS);
@@ -160,7 +164,10 @@ float Ui::Openness(WidgetId _id, bool _open)
     motion = {_id, Now(), value, goal};
   }
   const auto remaining = static_cast<std::int64_t>(std::lround(std::abs(goal - value) * static_cast<float>(FOLD_MILLISECONDS)));
-  WakeAfter(std::min(FRAME_MILLISECONDS, remaining));
+  if (!_hold)
+  {
+    WakeAfter(std::min(FRAME_MILLISECONDS, remaining));
+  }
   return Settle(value);
 }
 
@@ -179,11 +186,6 @@ void Ui::Selection(WidgetId _id, const Rect& _area)
     m_draw->StrokeRect(_area.Inflated(Pixels(SELECTION_OFFSET_MILLIMETERS) * left), m_theme.accent.WithAlpha(left), 1.0f,
                        Pixels(CORNER_MILLIMETERS));
   }
-}
-
-bool Ui::Shielded(Point _point) const noexcept
-{
-  return std::ranges::any_of(m_surfaces, [_point](const Surface& _surface) { return _surface.closing && _surface.area.Contains(_point); });
 }
 
 void Ui::Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, std::int64_t _close)
@@ -225,7 +227,7 @@ void Ui::Release(std::optional<WidgetId> _id, bool _valid) noexcept
   m_releaseStrength = _valid && (!m_pressed || m_pressedAt == Now()) ? 1.0f : Respond(Progress(m_pressedAt, PRESS_MILLISECONDS));
 }
 
-void Ui::PressFeedback(WidgetId _id, const Rect& _visual)
+void Ui::PressFeedback(WidgetId _id, const Rect& _visual, float _opacity)
 {
   if (!Animating() || (m_pressed != _id && m_release != _id))
   {
@@ -240,7 +242,10 @@ void Ui::PressFeedback(WidgetId _id, const Rect& _visual)
   }
   const float fill = held ? Respond(Progress(m_pressedAt, PRESS_MILLISECONDS)) : outline * m_releaseStrength;
   const Rect inset = _visual.Inflated(-Pixels(PRESS_INSET_MILLIMETERS));
-  m_draw->FillRect(inset, m_theme.pressed.WithAlpha(0.28f * fill), Pixels(CORNER_MILLIMETERS));
+  if (_opacity > 0.0f)
+  {
+    m_draw->FillRect(inset, m_theme.pressed.WithAlpha(_opacity * fill), Pixels(CORNER_MILLIMETERS));
+  }
   m_draw->StrokeRect(inset, m_theme.text.WithAlpha(outline), PRESSED_OUTLINE_PIXELS, Pixels(CORNER_MILLIMETERS));
 }
 
@@ -252,6 +257,7 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
                              m_frame.metrics.pixelsPerMillimeter != _frame.metrics.pixelsPerMillimeter ||
                              m_frame.metrics.interaction != _frame.metrics.interaction);
   m_frame = _frame;
+  m_previousTime = previous.value_or(Now());
   if (previous && m_frame.milliseconds)
   {
     m_frame.milliseconds = std::max(*previous, Now());
@@ -265,6 +271,7 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
   {
     m_pressed.reset();
     m_release.reset();
+    m_tracking = false;
     m_previousTargets.clear();
   }
   for (Motion& motion : m_motion)
@@ -293,8 +300,21 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
   m_anotherFrame = false;
   m_arrowsHeld = std::exchange(m_arrowsClaimed, false);
 
+  m_worldInput.clear();
+  if (m_resized)
+  {
+    m_frame.input = {};
+  }
   for (const InputEvent& event : m_frame.input)
   {
+    const bool start = event.kind == InputKind::Tap || event.kind == InputKind::LongPress || event.kind == InputKind::PanStart ||
+                       event.kind == InputKind::Wheel || event.kind == InputKind::Press;
+    if (!start || (!Covered(event.position) &&
+                   !std::ranges::any_of(m_surfaces, [&](const Surface& _surface) { return _surface.area.Contains(event.position); }) &&
+                   !(event.kind == InputKind::Tap && m_tracking && m_capture)))
+    {
+      m_worldInput.push_back(event);
+    }
     Resolve(event);
   }
   if (!m_activated.empty() || !m_pageTurns.empty())
@@ -350,6 +370,37 @@ void Ui::End()
 #endif
   m_previousPrimaries = m_primaries;
   m_previousTargets.swap(m_targets);
+  // The old traversal order still describes the neighbours of a vanished row.
+  if (m_keyboardFocus && m_focused)
+  {
+    const auto reachable = [this](const HitTarget& _old)
+    {
+      const auto current = std::ranges::find(m_previousTargets, _old.id, &HitTarget::id);
+      return current != m_previousTargets.end() && Focusable(*current);
+    };
+    const auto old = std::ranges::find(m_targets, *m_focused, &HitTarget::id);
+    if (old != m_targets.end() && !reachable(*old))
+    {
+      m_focused.reset();
+      const auto next = std::find_if(old, m_targets.end(), reachable);
+      if (next != m_targets.end())
+      {
+        m_focused = next->id;
+      }
+      else
+      {
+        for (auto prior = old; prior != m_targets.begin() && !m_focused;)
+        {
+          --prior;
+          if (reachable(*prior))
+          {
+            m_focused = prior->id;
+          }
+        }
+      }
+      m_anotherFrame = true;
+    }
+  }
   m_previousLists.swap(m_lists);
   m_previousRemembered.swap(m_remembered);
   m_draw = nullptr;
@@ -397,6 +448,7 @@ void Ui::Resolve(const InputEvent& _event)
     m_pressedAt = Now();
     m_release.reset();
     m_pressed = TargetAt(_event.position);
+    m_capture = m_pressed;
     break;
   case InputKind::Tap:
   {
@@ -428,11 +480,13 @@ void Ui::Resolve(const InputEvent& _event)
     break;
   }
   case InputKind::LongPress:
+    m_tracking = false;
     Release(m_pressed, false);
     m_pressed.reset();
     m_longPressed = TargetAt(_event.position);
     break;
   case InputKind::PanStart:
+    m_tracking = false;
     Release(m_pressed, false);
     m_pressed.reset();
     m_panList = ListAt(_event.position);
@@ -442,6 +496,7 @@ void Ui::Resolve(const InputEvent& _event)
   case InputKind::Twist:
   case InputKind::Tilt:
   case InputKind::TwoFingersUp:
+    m_tracking = false;
     Release(m_pressed, false);
     m_pressed.reset();
     break;
@@ -449,6 +504,7 @@ void Ui::Resolve(const InputEvent& _event)
     break;
   case InputKind::PanEnd:
   {
+    m_tracking = false;
     // A swipe up, or to the left, brings the next page, as turning a page of a book does.
     const float threshold = Pixels(PAGE_SWIPE_MILLIMETERS);
     const float dx = _event.total.x;
@@ -465,6 +521,7 @@ void Ui::Resolve(const InputEvent& _event)
     break;
   }
   case InputKind::Cancel:
+    m_tracking = false;
     Release(m_pressed, false);
     m_pressed.reset();
     m_panList.reset();
@@ -823,6 +880,7 @@ bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emp
       m_draw->FillRect(_visual, m_theme.pressed, corner);
     }
     m_draw->StrokeRect(_visual, m_theme.warning, pressed ? PRESSED_OUTLINE_PIXELS : OUTLINE_PIXELS, corner);
+    PressFeedback(_id, _visual, 1.0f);
     // The warning shape before the label: the colour is not alone.
     const float glyph = GlyphPixels();
     const float gap = SpacingPixels() * 0.5f;
@@ -833,12 +891,13 @@ bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emp
     TextStyle leading = style;
     leading.align = TextAlign::Leading;
     DrawCentered({left + glyph + gap, _visual.top, left + glyph + gap + text.width + 1.0f, _visual.bottom}, _label, leading, textColor);
-    DrawFocus(_id, _visual);
+    DrawFocus(_id, _visual, false);
     return IsActivated(_id);
   }
   }
+  PressFeedback(_id, _visual, _emphasis == Emphasis::Primary ? 0.28f : 1.0f);
   DrawCentered(_visual, _label, style, textColor);
-  DrawFocus(_id, _visual);
+  DrawFocus(_id, _visual, false);
   return IsActivated(_id);
 }
 
@@ -1774,9 +1833,12 @@ void Ui::AddTarget(WidgetId _id, const Rect& _visual)
   m_targets.push_back({_id, _visual, TargetFor(_visual, TargetPixels()), m_layer});
 }
 
-void Ui::DrawFocus(WidgetId _id, const Rect& _visual)
+void Ui::DrawFocus(WidgetId _id, const Rect& _visual, bool _feedback)
 {
-  PressFeedback(_id, _visual);
+  if (_feedback)
+  {
+    PressFeedback(_id, _visual);
+  }
   if (m_keyboardFocus && m_focused == _id)
   {
     m_draw->StrokeRect(_visual.Inflated(FOCUS_RING_PIXELS * 1.5f), m_theme.focus, FOCUS_RING_PIXELS, Pixels(CORNER_MILLIMETERS));

@@ -49,7 +49,7 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   static_cast<void>(_base);
   RequestSheetResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
-  _ui.Panel(_area, false);
+  _ui.Sheet(NeuronClient::MakeId("order-sheet"), _area, _ui.Colors().panel, _ui.Pixels(0.5));
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   // The footer holds the answers, and only while one can be given; the cross closes (D234).

@@ -161,8 +161,19 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   ArrivalResult result;
   // The frame shows the phase it began in: a frame whose Escape skips the climb still draws the "Skip" it answered, and
   // the base screen takes over on the next.
-  const ArrivalPhase phase = m_arrival.Phase(_nowMilliseconds);
+  ArrivalPhase phase = m_arrival.Phase(_nowMilliseconds);
   ReadInput(_ui, _area, _nowMilliseconds, result);
+  // Read the old controls first. Landing at the lock never counts as choosing to start.
+  if (_ui.ReducedMotion())
+  {
+    m_arrival.Settle(_nowMilliseconds);
+    phase = m_arrival.Phase(_nowMilliseconds);
+    if (!m_looking)
+    {
+      m_yaw = {};
+      m_pitch = {};
+    }
+  }
   const NeuronClient::Theme& theme = _ui.Colors();
   const std::int64_t now = _nowMilliseconds;
   m_layout = {};
@@ -405,6 +416,10 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const std::int64_t since = m_arrival.ApproachMilliseconds(now) - ARRIVAL_PREMISE_READING_MILLISECONDS;
     premiseShare *= 1.0f - Clamp01(static_cast<float>(since) / static_cast<float>(PREMISE_FADE_MILLISECONDS));
   }
+  if (_ui.ReducedMotion() && phase == ArrivalPhase::Docked)
+  {
+    premiseShare = 1.0f;
+  }
   if (premiseShare > 0.0f && phase != ArrivalPhase::Rising && phase != ArrivalPhase::Done)
   {
     TextStyle style = _ui.Body();
@@ -440,6 +455,16 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
   }
 
+  if (_ui.ReducedMotion())
+  {
+    m_arrival.Settle(now);
+    if (!Covers(now))
+    {
+      result.redrawAfterMilliseconds = 0;
+    }
+    return result;
+  }
+
   // Into the black for the base screen.
   if (const float shade = m_arrival.HandoffShade(now); shade > 0.0f)
   {
@@ -468,6 +493,11 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 ArrivalResult ArrivalScreen::ShowOver(NeuronClient::Ui& _ui, const Rect& _area, std::int64_t _nowMilliseconds)
 {
   ArrivalResult result;
+  if (_ui.ReducedMotion())
+  {
+    result.over = true;
+    return result;
+  }
   if (const float shade = m_arrival.HandoffShade(_nowMilliseconds); shade > 0.0f)
   {
     _ui.Draw().FillRect(_area, BLACK.WithAlpha(shade));

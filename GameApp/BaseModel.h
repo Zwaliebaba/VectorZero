@@ -292,6 +292,7 @@ struct RailItem
   std::optional<CommonLogic::SimTime> lightLeft; // a fact from a distance: its age runs from here
   RailJump jump;
   bool surveyReady = false; // A survey hint with a planned flight to review.
+  std::optional<std::uint64_t> orderId;
 };
 
 /// A governed colony's plan as the seat knows it (D101, SB.5, SB.9): from the seat's own records of its

@@ -110,7 +110,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   }
   m_choice = _offers.empty() ? 0 : std::min(m_choice, _offers.size() - 1);
 
-  _ui.Panel(_area, false);
+  _ui.Sheet(NeuronClient::MakeId("order-sheet"), _area, _ui.Colors().panel, _ui.Pixels(0.5));
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const Rect inner = _area.Inflated(-padding);
@@ -245,7 +245,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
       name.align = NeuronClient::TextAlign::Center;
       _ui.LabelLine({cell.left + 2.0f, cell.top + cell.Height() * 0.62f, cell.right - 2.0f, cell.bottom - 2.0f}, ModuleLabel(offer.kind),
                     name, ink);
-      if (_ui.Area(NeuronClient::MakeId("site-sheet-module", i), cell))
+      if (_ui.Area(NeuronClient::MakeId("site-sheet-module", static_cast<std::uint64_t>(offer.kind)), cell))
       {
         m_choice = i;
       }
@@ -311,7 +311,8 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (queued != nullptr)
   {
     // The sheet of a queued build: cancelling it is the action, and it destroys what was begun.
-    if (!governed && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-build"), primary, L"Cancel build", NeuronClient::Emphasis::Danger))
+    if (!governed && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-build", m_site.value_or(0)), primary, L"Cancel build",
+                                NeuronClient::Emphasis::Danger))
     {
       result.cancel = queued->kind;
     }
@@ -323,7 +324,9 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     const std::wstring label = held.kind.has_value()
                                  ? std::format(L"Upgrade to {}", ModuleLevelName(_offers[m_choice].kind, _offers[m_choice].level))
                                  : std::wstring(L"Add to build queue");
-    if (_ui.Button(NeuronClient::MakeId("site-sheet-queue"), primary, label, NeuronClient::Emphasis::Primary))
+    if (_ui.Button(NeuronClient::ChildId(NeuronClient::MakeId("site-sheet-queue", m_site.value_or(0)),
+                                         static_cast<std::uint64_t>(_offers[m_choice].kind)),
+                   primary, label, NeuronClient::Emphasis::Primary))
     {
       result.enqueue = _offers[m_choice].kind;
     }

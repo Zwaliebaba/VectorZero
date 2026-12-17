@@ -611,8 +611,9 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   Rect main = {_area.left, topBar.bottom, _area.right, _area.bottom};
   // The Operations panel (ADR-047): read first, since it opens by itself when something new requires
   // attention, and folded it gives the world its room.
+  m_reducedMotion = _ui.ReducedMotion();
   m_rail.Prepare(_base);
-  m_rail.SetClock(m_pulseSeconds);
+  m_rail.SetClock(_ui.ReducedMotion() ? std::optional<double>{static_cast<double>(_ui.Now()) / 1000.0} : m_pulseSeconds);
   // A site's sheet and a decision's answer sheet share one place, and a site tapped closes the others.
   if (m_sheet.Site().has_value())
   {
@@ -638,7 +639,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     railArea = {_area.right - m_rail.Width(_ui, _area.Width()), topBar.bottom, _area.right, _area.bottom};
     main.right = railArea.left;
-    if (m_rail.Collapsed())
+    if (m_rail.Collapsed() && !m_rail.InMotion())
     {
       railArea.bottom = std::min(railArea.bottom, railArea.top + _ui.TargetPixels() * 6.0f);
     }
@@ -807,7 +808,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     // frame while a strike on it is seen; neither without a clock to drift or age by.
     if (m_clockMilliseconds.has_value())
     {
-      const std::optional<double> shield = SecondsToNextFrame(PaceOf(m_shieldStruck, true, m_shieldOnScreen));
+      const std::optional<double> shield = SecondsToNextFrame(PaceOf(m_shieldStruck, true, m_shieldOnScreen && !m_reducedMotion));
       if (shield.has_value())
       {
         const std::int64_t due = std::max(STATION_FRAME_MILLISECONDS, static_cast<std::int64_t>(std::llround(*shield * 1000.0)));
@@ -919,6 +920,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     if (sheet.enqueue.has_value())
     {
       result.queued = _orders.Enqueue(site, *sheet.enqueue);
+      result.refused = !result.queued;
       if (result.queued)
       {
         m_sheet.Close();
@@ -1089,10 +1091,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     const std::vector<SendOption> options = _orders.SendOptions(*sending);
     const SendSheetResult sheet = m_send.Show(_ui, *sheetArea, _base, options);
+    result.refused = sheet.send.has_value();
     if (sheet.send.has_value() && _orders.SendShip(sheet.send->ship, sheet.send->to, sheet.send->errand,
                                                    sheet.send->temperament.value_or(CommonLogic::Temperament::Steady)))
     {
       result.queued = true;
+      result.refused = false;
       m_send.Close();
       if (m_sendAnswers.has_value())
       {
@@ -1128,7 +1132,7 @@ std::optional<OutToSystem> BaseScreen::WentOut(const NeuronClient::Ui& _ui) noex
   // started, or the wheel turned towards the player, is a pinch out past its widest. It goes out once
   // a gesture, and never scales the base on the way.
   std::optional<OutToSystem> out;
-  for (const NeuronClient::InputEvent& event : _ui.Input())
+  for (const NeuronClient::InputEvent& event : _ui.WorldInput())
   {
     switch (event.kind)
     {
@@ -1650,7 +1654,7 @@ void BaseScreen::ReadStationDrag(const NeuronClient::Ui& _ui, const Rect& _regio
            (m_layout.ships.has_value() && inside(*m_layout.ships)) || inside(m_layout.rail) || inside(m_layout.topBar) ||
            (m_layout.title.has_value() && inside(*m_layout.title));
   };
-  for (const NeuronClient::InputEvent& event : _ui.Input())
+  for (const NeuronClient::InputEvent& event : _ui.WorldInput())
   {
     switch (event.kind)
     {
@@ -1669,7 +1673,7 @@ void BaseScreen::ReadStationDrag(const NeuronClient::Ui& _ui, const Rect& _regio
     case NeuronClient::InputKind::Pinch:
       if (m_stationDrag || m_turn.Dragging())
       {
-        m_turn.Release(m_clockMilliseconds);
+        m_turn.Release(m_reducedMotion ? std::nullopt : m_clockMilliseconds);
       }
       m_stationDrag = false;
       break;
@@ -1773,7 +1777,7 @@ void BaseScreen::ShowShield(const BaseSnapshot& _base, const StationPlan& _plan,
       ShieldStrike{ShieldPointAt(ShieldShapeOf(m_station), _plan.heightMeters, m_strike->aroundRadians, m_strike->heightShare), since};
     m_shieldStruck = since >= 0.0 && since < SHIELD_STRIKE_SECONDS;
   }
-  SetShieldGlow(_scene, ShieldShapeOf(m_station), _camera.Eye(), _plan.heightMeters, level, seconds, strike);
+  SetShieldGlow(_scene, ShieldShapeOf(m_station), _camera.Eye(), _plan.heightMeters, level, m_reducedMotion ? 0.0 : seconds, strike);
 }
 
 std::optional<StationReach> BaseScreen::EaseShipsReach(std::optional<StationReach> _target, const StationPlan& _plan) noexcept
@@ -1783,7 +1787,7 @@ std::optional<StationReach> BaseScreen::EaseShipsReach(std::optional<StationReac
     return _a.has_value() == _b.has_value() && (!_a.has_value() || (_a->reachMeters == _b->reachMeters &&
                                                                     _a->footMeters == _b->footMeters && _a->headMeters == _b->headMeters));
   };
-  if (!m_reachKnown || !m_clockMilliseconds.has_value())
+  if (!m_reachKnown || !m_clockMilliseconds.has_value() || m_reducedMotion)
   {
     // The first frame, or no clock to ease by: as it is.
     m_reachKnown = true;
@@ -1837,7 +1841,7 @@ float BaseScreen::DockShare() const noexcept
 void BaseScreen::AdvanceGlide() noexcept
 {
   const double target = AtDock() ? 1.0 : 0.0;
-  if (!m_clockMilliseconds.has_value())
+  if (!m_clockMilliseconds.has_value() || m_reducedMotion)
   {
     m_glide = target;
     m_glideAt.reset();
@@ -2190,6 +2194,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     }
   }
   ReadStationDrag(_ui, region);
+  if (m_reducedMotion && !m_turn.Dragging())
+  {
+    m_turn = {};
+  }
   m_turn.Advance(m_clockMilliseconds);
 
   const float leftColumns = columnWidth(true, columns[0], labels);
@@ -2589,6 +2597,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
     // Without columns of labels, a selected mark's label stands beside it, toward the station (D304).
     Rect label = callout.label;
     const bool selected = m_selected == callout.site;
+    if (selected)
+    {
+      _ui.Selection(NeuronClient::MakeId("station-selection", callout.site), markRect);
+    }
     if (!labels && selected)
     {
       const float width =
@@ -2740,7 +2752,7 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
                   theme.mutedText);
     _ui.LabelLine({right - whenWidth, textTop, right, textTop + lineHeight}, when, boldRight, theme.text);
     _ui.LabelLine({right - whenWidth, textTop + lineHeight, right, textTop + 2.0f * lineHeight}, whenLine, regularRight, theme.mutedText);
-    if (_ui.Area(NeuronClient::MakeId("base-queue-row", i), row))
+    if (_ui.Area(NeuronClient::MakeId("base-queue-row", entry.site), row))
     {
       Jump({RailJump::Kind::Site, entry.site});
     }
@@ -2797,7 +2809,12 @@ void BaseScreen::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
     const float left = row.left + spacing * 0.5f;
     _ui.LabelLine({left, textTop, row.right, textTop + lineHeight}, ShipLabel(ship.kind), bold, sendable ? theme.text : theme.mutedText);
     _ui.LabelLine({left, textTop + lineHeight, row.right, textTop + 2.0f * lineHeight}, where, regular, theme.mutedText);
-    if (sendable && _ui.Area(NeuronClient::MakeId("base-ship-row", i), row))
+    if (m_send.Request().has_value() && m_send.Request()->ship == ship.ship)
+    {
+      _ui.Draw().StrokeRect(row, theme.accent, 1.0f);
+      _ui.Selection(NeuronClient::MakeId("selected-ship", ship.ship), row);
+    }
+    if (sendable && _ui.Area(NeuronClient::MakeId("base-ship-row", ship.ship), row))
     {
       OpenSend({ship.ship, std::nullopt});
     }
@@ -3038,7 +3055,9 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
         draw.FillRect({textLeft, barTop, row.right - spacing, barTop + 2.0f}, theme.mutedText.WithAlpha(0.3f));
         draw.FillRect({textLeft, barTop, textLeft + (row.right - spacing - textLeft) * entry.progress, barTop + 2.0f}, theme.accent);
       }
-      if (_ui.Area(NeuronClient::MakeId(entry.research ? "base-queue-research-row" : "base-queue-row", index), row) &&
+      if (_ui.Area(NeuronClient::MakeId(entry.research ? "base-queue-research-row" : "base-queue-row",
+                                        static_cast<std::uint64_t>((entry.finishes - CommonLogic::SimTime::Start()).InMilliseconds())),
+                   row) &&
           entry.site.has_value())
       {
         Jump({RailJump::Kind::Site, *entry.site});
@@ -3254,7 +3273,12 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     {
       _ui.LabelLine(named.status, where, named.below ? small : smallRight, theme.mutedText);
     }
-    if (sendable && _ui.Area(NeuronClient::MakeId("base-ship-row", index), row))
+    if (m_send.Request().has_value() && m_send.Request()->ship == ship.ship)
+    {
+      _ui.Draw().StrokeRect(row, theme.accent, 1.0f);
+      _ui.Selection(NeuronClient::MakeId("selected-ship", ship.ship), row);
+    }
+    if (sendable && _ui.Area(NeuronClient::MakeId("base-ship-row", ship.ship), row))
     {
       OpenSend({ship.ship, std::nullopt});
     }
