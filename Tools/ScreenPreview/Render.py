@@ -502,7 +502,7 @@ def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels,
   p = look * 5.4
   warp = np.stack([StarFractal(p + [3.1, 0, 0]), StarFractal(p + [7.7, 0, 0]), np.zeros_like(x)], axis=-1)
   cloud = StarFractal(p * 1.3 + warp * 1.8)
-  drift = StarFractal(p * 0.8 + warp + [21.0, 0, 0])
+  drift = StarFractal(p * 0.8 + warp + [21.0, -0.07, -0.28])
   dust = Noise(p * 8.0 + warp * 5.0 + [11.0, 0, 0])
   violet = Smooth(0.48, 0.68, cloud)
   teal = Smooth(0.50, 0.66, drift)

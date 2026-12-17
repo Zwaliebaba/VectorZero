@@ -96,7 +96,7 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float3 p = look * NEBULA_SCALE;
   const float3 warp = float3(Fractal(p + float3(3.1, 0.0, 0.0)), Fractal(p + float3(7.7, 0.0, 0.0)), 0.0);
   const float cloud = Fractal(p * 1.3 + warp * 1.8);
-  const float drift = Fractal(p * 0.8 + warp + float3(21.0, 0.0, 0.0));
+  const float drift = Fractal(p * 0.8 + warp + float3(21.0, -0.07, -0.28));
   // Filaments twist with the clouds and leave stretches of the sky quiet between them.
   const float dust = Noise(p * 8.0 + warp * 5.0 + float3(11.0, 0.0, 0.0));
   float3 sky = (SKY + VIOLET * smoothstep(0.48, 0.68, cloud) + TEAL * smoothstep(0.50, 0.66, drift)) * (0.64 + 0.66 * smoothstep(0.12, 0.88, dust));
