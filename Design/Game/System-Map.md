@@ -4,12 +4,13 @@
 
 ## 2.19 One continuous system map
 
-This section holds D219 to D236.
+This section holds D219 to D236, and D323.
 
 **Status.**
 - The eight items under "Decided" are the owner's (D219).
 - **The rest is decided too.** It was proposed on 9 December 2026, and the owner approved it on 10 December, answering every question at the end with its recommendation (D220 to D225).
 - D220 amends decided item 3: the wheel zooms in about the cursor.
+- D323 amends decided item 3, M10 and M12: the wheel zooms out about the cursor too, and a view zoomed out keeps the group it follows.
 - **After PR 4,** the owner answered the questions the build left open, on the same day (D226 to D232, "Questions after PR 4" below).
 - **After a playtest of main,** the owner ended the fold: every moon is drawn at every zoom (D236, "After the playtest of main" below). Where an item below speaks of folding, pips or the count, D236 replaces it.
 - The jump extension (M25) is approved with the design.
@@ -51,7 +52,7 @@ The preview cannot show any of the following, and all of it is the owner's on ha
    - With no outpost, it frames the seat's known location.
    - Later visits restore the last pose.
    - The pose is remembered for the session only: in memory, not in settings, not in the save.
-3. **Zoom anchors.** A pinch zooms about the fingers. The buttons, the keys and the wheel keep the middle of the map fixed. This amends D187 for the pinch only. **Amended by D220:** the wheel zooms in about the cursor, and out about the middle.
+3. **Zoom anchors.** A pinch zooms about the fingers. The buttons, the keys and the wheel keep the middle of the map fixed. This amends D187 for the pinch only. **Amended by D220:** the wheel zooms in about the cursor, and out about the middle. **Amended by D323:** the wheel zooms out about the cursor too, so that a notch out and a notch in with the cursor still bring the map back to where it was. A notch out that reaches the widest zoom centres the full system on the star.
 4. **Selection.**
    - A tap or click selects any body, Hollin included, and opens its card at the current scale (D177).
    - A tap on Hollin no longer frames its group.
@@ -213,12 +214,19 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
   - Applying input at frame boundaries makes the settled pose depend on the frame rate.
   - Measured by arithmetic on AR's rule: + then − 50 ms later settles at ×0.633 at 60 fps and ×0.686 at 144 fps.
 - **Reversal.** A discrete input opposite in sign to the pending motion first rebases (target := shown, at the event's time).
+  - **The wheel's notches are the exception** (D323), because a wheel is flicked, three out and three back faster than the ease's 240 ms. A notch against the ease under way moves the target by the notch, but never past the shown scale the old way: a notch in after notches out asks min(target − Δ, shown), and out after in the mirror.
+  - What the notches ask beyond that limit is kept while the target waits at it and the wheel turns on the same way within 300 ms (the wheel's quiet time, `WHEEL_GESTURE_QUIET_MILLISECONDS`). Each further notch takes its share from it, and the target moves on once the notches have paid it back. So a full flick back lands exactly on the start, and a partial one leaves the view where it turned. Taken alone, min(target − Δ, shown) would spend the whole of a flick's unrealised notches on its first notch back, and k = 3 to 5 measured up to 0.94 in ln s off the start.
+  - The pivot is each notch's own cursor; with the cursor still, the point under it is the same through the whole flick.
+  - Two cases cannot come back exactly: notches out that reached the widest, which centred the system on the star, and a notch out whose target the bound moved, which dropped its pivot.
+  - Keys and buttons keep the rebase above.
 
 **M10. What each input keeps fixed.**
 - **Keys and buttons** change `logScale` only. The focus is untouched, so the middle stays fixed in double by construction (decided item 3).
 - **The wheel** (D220):
   - Zooming in keeps the plane point under the cursor fixed, by the pinch's solve below, with the same horizon clamp.
-  - Zooming out changes `logScale` only, so the middle stays fixed.
+  - Zooming out keeps the plane point under the cursor fixed too, by the same solve (D323), with the focus held inside M11's bound. Where the bound moves the target's focus, the point under the cursor cannot stay: the pivot is dropped and the view eases straight to the bound.
+  - The eased frames need no bound of their own: the solve is linear in the scale, so the shown focus moves along the segment between where it was and the target's focus, both inside the bound.
+  - A notch out that reaches the widest scale lands on the full system, centred on the star with no offset (D323).
   - A wheel event with no cursor over the map zooms about the middle both ways.
 - **A pinch** keeps the plane point under the fingers fixed:
   1. W = `ToPlane`(previous centroid), under the shown pose.
@@ -242,7 +250,8 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **Recenter** anchors on its target, with zero offset.
 - **A pinch** keeps the anchor and solves the offset.
 - **A pan** re-anchors once its centroid has travelled 2 mm in total. The new anchor is the group containing the focus, or the star.
-- **Crossing 10^8 m/mm** re-anchors Group ↔ Star.
+- **Crossing 10^8 m/mm inward** anchors on the group nearest the focus. A view is narrow only when both its shown and its target scale are narrower than 10^8 m/mm, so a zoom out that will end wide keeps its group from the first frame, and a zoom in from a wide view takes the nearest group once the shown scale crosses.
+- **Outward, the group stays the anchor at every scale** (D323): its orbit carries a wide view with it, and zooming back in finds the group where it is now. A pan's re-anchor or the widest notch's centring puts a wide view on the star. An arrow key's step, a tenth of the view and so always past 2 mm, puts a wide view on the star at once.
 - **Every re-anchor keeps the world focus within 1e-2 m.** A tighter bound is not meaningful: at 43 AU, one ulp of a double is about 1e-3 m.
 - **Re-anchoring is invisible,** so it needs no hysteresis.
 - **Why the body, not its group:** with only the group followed, as today, Cradle drifts 8.3 px in 10 sim minutes at 1 cm ≈ 0.1 M km (measured).
@@ -632,8 +641,12 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
 | Test | Rule | What must hold |
 |---|---|---|
-| `EveryDiscreteZoomKeepsTheMiddle` | M5, M10 | Buttons, keys, wheel −2 and 8 × −0.25 notches, off the star: the middle drifts ≤ 1 px, and 8 × 0.25 equals 1 × 2 within 1e-12 in ln s |
-| `TheWheelZoomsInAboutTheCursor` | M10 (D220) | Wheel +2 with the cursor on Tessaly at the widest: Tessaly's pixel moves ≤ 1 px; at 75° tilt the horizon clamp holds |
+| `TheButtonsAndKeysKeepTheMiddle` | M5, M10 | A step in, a step out and three out, off the star: the middle drifts ≤ 1 px on every eased frame; 8 × 0.25 wheel notches equal 1 × 2 within 1e-12 in ln s |
+| `TheWheelZoomsAboutTheCursorBothWays` | M10 (D220, D323) | Wheel +2 with the cursor on Tessaly at the widest, then −1: Tessaly's pixel moves ≤ 1 px on every frame of the way out; at 75° tilt the horizon clamp holds both ways; with no cursor the middle stays within 1e-2 m both ways |
+| `AWheelOutAndBackInReturnsToTheStart` | M9, M10 (D323) | −k then +k notches, k = 1, 3, 5, the cursor at (1400, 300) off the middle, tilts 20°, 45° and 70°, at 60 and 144 fps, each notch settled or the next two frames after it, the way back begun once the way out has settled or one or two frames after its last notch: ln s within 1e-12, the focus within 1e-2 m, and the view never further out after the reversal (measured: 0, 1.4e-6 m and 0 over 108 runs) |
+| `AWheelOutAndBackInWithTimeRunningKeepsTheGroupInPlace` | M12 (D323) | From 3 × 10^7 m/mm on Hollin, four notches out past 10^8 and four back, two sim hours a second, at 60 and 144 fps, settled or not: Hollin's pixel returns within 1 px and Hollin is still followed (measured: 0 px; 67.8 px with the old rebase to the star) |
+| `TheWidestNotchCentersTheSystem` | M7, M10 (D323) | Notches out about an off-centre cursor until the widest: anchor on the star, offset zero, eased onto it, the focus within 1e-2 m of the star; a notch more changes nothing; panned at the widest, a key out changes nothing and a notch out centres; half a notch from the widest, a notch out centres |
+| `AWideViewKeepsItsGroupUntilAPan` | M12 (D323) | Zoomed out past 10^8 m/mm from Hollin, the view follows Hollin; a drag under 2 mm keeps it, past 2 mm puts it on the star with the plane still under the finger; an arrow's step puts it on the star and moves the focus within 1e-2 m |
 | `APinchKeepsThePointUnderTheFingers` | M10 | A centroid at (0.3w, 0.7h), scale 1.5, delta (40, −25): the plane point follows the fingers within 1 px. One event equals N split events within 1e-9. At 75° the horizon clamp holds |
 | `TheFirstBundledPinchIsAppliedOnce` | M6 | The recognizer's output gives Δ ln s = ln 1.25 ± 1e-6 |
 | `AReversalRebases` | M9 | Wheel +3, then −3 at 50 ms: ln s returns within 1e-12, and the path never goes further in after the reversal |
@@ -644,7 +657,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | `MotionEndsAndStopsAskingForFrames` | M34 | 16 ms while easing; then the star's schedule; then nothing. A dt of −5 s changes nothing; a dt of +600 s snaps; no NaN |
 | `APausedSimStillEases` | M33 | The ease completes with bodies bitwise still. At the closest zoom on Cradle, at 1 sim min per frame for 60 frames, Cradle stays within 0.5 px |
 | `RecenterFollowsTheBody` | M12, M21 | Scale, turn and tilt are bitwise unchanged. The target stays centred within 1 px over 10 sim minutes |
-| `ReanchoringIsInvisible` | M12 | Group ↔ Star at 10^8 m/mm, and Body → Group on a pan: the focus moves within 1e-2 m |
+| `ReanchoringIsInvisible` | M12 (D323) | Star → Group zooming in through 10^8 m/mm, the group kept zooming back out, and Body → Group on a pan: the focus moves within 1e-2 m |
 | `ATapOnHollinSelectsItAndMovesNothing` | M15, M20 | Hollin's card shows, and the pose is bitwise equal |
 | `ASecondTapEntersOnlyIfNothingMoved` | M15 | Cradle tapped twice enters. A pan between the taps does not. Veil tapped twice stays on the map |
 | `ATapPicksWhatWasDrawn` | M16 | During an ease, a tap at X's last drawn pixel selects X |

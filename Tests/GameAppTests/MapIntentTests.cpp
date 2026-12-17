@@ -95,7 +95,7 @@ public:
     Assert::IsTrue(GameApp::ReadMapIntents(events, covered, {}).intents.empty(), L"Under a popover, nothing is the map's");
 
     const std::vector<InputEvent> out = {Wheel(ON_MAP, -1.0f)};
-    Assert::IsFalse(GameApp::ReadMapIntents(out, Context(), {}).intents[0].about, L"Out about the middle (D220)");
+    Assert::IsTrue(GameApp::ReadMapIntents(out, Context(), {}).intents[0].about, L"Out about the cursor too (D323)");
   }
 
   TEST_METHOD(AGestureStaysWithWhatItStartedOn)

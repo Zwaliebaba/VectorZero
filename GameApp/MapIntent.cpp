@@ -69,13 +69,14 @@ MapIntents ReadMapIntents(std::span<const NeuronClient::InputEvent> _events, con
       _latch.twoFingersOnMap.reset();
       break;
     case InputKind::Wheel:
-      // Away from the player zooms in about the cursor; toward, out about the middle (D220, M10).
+      // Either way about the cursor, so that a notch out and a notch back in leave the map where it was
+      // (D220, D323, M10).
       if (onMap(event.position) && event.wheelNotches != 0.0f)
       {
         const double notches = static_cast<double>(event.wheelNotches);
         MapIntent& intent = add(MapIntentKind::ZoomBy, event);
         intent.amount = notches * std::log(SYSTEM_VIEW_WHEEL_NOTCH_FACTOR);
-        intent.about = notches > 0.0;
+        intent.about = true;
         intent.at = local(event.position);
       }
       break;
