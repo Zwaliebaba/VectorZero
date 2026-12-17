@@ -1,6 +1,6 @@
 # Vector:Zero — UI improvement review, 9 December 2026
 
-**The owner's brief** was a multidisciplinary review of the Outpost screen against one line: "Less dashboard. More command centre. The universe is the interface."
+**Archived (D326, 17 December 2026):** the review is closed. Its rules are in `UIDesignSystem.md`, and what it left is in `Plan.md`. No rule is read here. **The owner's brief** was a multidisciplinary review of the Outpost screen against one line: "Less dashboard. More command centre. The universe is the interface."
 
 **This is the review's record:**
 - what was found;

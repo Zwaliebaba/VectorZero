@@ -99,11 +99,11 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **Why.** The owner played the drill and was still lost, both on what he was looking at and on what he was supposed to do. The drill never touches the aims, and never has the player set anything in motion.
 
-**Status.** The detailed design is in `Tutorial.md`, with the owner's answers to its questions (D69 to D74, below). The drill it was to replace was retired with the Ruler's Desk by SA.9 (D117).
+**Status.** The detailed design is in `Archive/Tutorial.md`, with the owner's answers to its questions (D69 to D74, below). The drill it was to replace was retired with the Ruler's Desk by SA.9 (D117).
 
 **Decided (D67). The adviser is the ruler's chamberlain, aboard the court ship.** A named aide who shares the ruler's delay, and so never knows more than the ruler does. The chamberlain speaks in the tutorial and stays on as the voice of later hints. The name and the voice come with the tutorial's design.
 
-The owner answered the tutorial design's questions on 6 December 2026, each as `Tutorial.md` recommended:
+The owner answered the tutorial design's questions on 6 December 2026, each as `Archive/Tutorial.md` recommended:
 
 **Decided (D69). The tutorial is an exercise aboard the court ship, on a holding of its own, with its names and its distance.** The chamberlain, Ines Calder, runs it with the ruler aboard the court ship, docked at the holding's home world. The holding is Larch (home), Skerry (the outpost, 2.0 light-minutes away, 35,975,095 km) and Gall (the raiders' base, 1.5 light-minutes beyond Skerry); Skerry's governor is Ana Sato. **Why.** It keeps the guide plainly apart from the game, as D58 had the drill, and invents no institution: it leans only on the court ship and its household. At 2 light-minutes an order's round trip is 4 minutes, short enough to watch and long enough to feel, and it is Vesper's distance in the run. The home world is not called Home, which is a region of Arden.
 
@@ -111,7 +111,7 @@ The owner answered the tutorial design's questions on 6 December 2026, each as `
 
 **Decided (D71). The staged failure is met only by choice.** It is "Meet them outside" against ships of which one runs dark and is not counted; the guard loses a point, or two on a die of 1. Only a player who chooses it meets it. Everyone else is offered a "What if" card that says what it would have cost. The chamberlain never steers the player into it. **Why.** A failure the adviser causes teaches distrust of the adviser, not the lesson.
 
-**Decided (D72). The real run's first step is pointing the Home array at Vesper.** It is the first step towards the first aim, finding the raiders' base, and the safe one: no operation the screens can send at Mon 07:00 advances either aim without risk. It needs plain orders in the order composer (`Tutorial.md` P-1, in scope for MvpPlan S4.20). Until they land, the first step is setting Vesper's standing order for unknown ships to "Scout them". The operation itself is taught on the tutorial's own world, where the player sends a scout to Gall.
+**Decided (D72). The real run's first step is pointing the Home array at Vesper.** It is the first step towards the first aim, finding the raiders' base, and the safe one: no operation the screens can send at Mon 07:00 advances either aim without risk. It needs plain orders in the order composer (`Archive/Tutorial.md` P-1, in scope for MvpPlan S4.20). Until they land, the first step is setting Vesper's standing order for unknown ships to "Scout them". The operation itself is taught on the tutorial's own world, where the player sends a scout to Gall.
 
 **Decided (D73). The tutorial's first chapter is required at the first launch.** A launch with no saved run begins chapter 1, and the rest can be skipped from its end (D66). "Leave the exercise" is always on the band, so nobody is trapped. **Why.** The first chapter sets the scene, which is the gap the drill left open.
 
