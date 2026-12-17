@@ -1,10 +1,13 @@
 #pragma once
 
+#include "ModelTable.h"
 #include "Png.h"
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace NeuronClient
@@ -23,6 +26,22 @@ enum class MipKind : std::uint8_t
 /// Every mipmap of _image after its own, each half the one before a side and at least 1, to 1 x 1: each texel the mean of
 /// the 2 x 2 it covers, the last row or column taken again where a side is odd.
 [[nodiscard]] std::vector<PngImage> MakeMips(const PngImage& _image, MipKind _kind);
+
+/// How a table's image is read where a part's slot names it: a normal map's slot as one, any other as a colour.
+[[nodiscard]] constexpr MipKind MipKindOf(std::size_t _slot) noexcept
+{
+  return _slot == static_cast<std::size_t>(ModelSlot::Normal) ? MipKind::Normal : MipKind::Color;
+}
+
+/// The mipmaps of a table's images, made before the GPU's textures are (ADR-081): MakeMips's chain for each of the table's
+/// images and each way a part's slot reads it, by the image's index and that way.
+struct TableMips
+{
+  std::map<std::pair<std::uint32_t, MipKind>, std::vector<PngImage>> chains;
+};
+
+/// Every chain _table's parts need, each made on a thread of its own, side by side, as MakeMips makes it alone.
+[[nodiscard]] TableMips MakeTableMips(const ModelTable& _table);
 
 /// The light _display, an 8-bit sRGB value, gives: sRGB's own curve.
 [[nodiscard]] float LinearFromSrgb8(std::uint8_t _display) noexcept;

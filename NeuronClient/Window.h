@@ -2,6 +2,7 @@
 
 #include "WindowsHeaders.h"
 
+#include "Color.h"
 #include "GestureRecognizer.h"
 #include "Input.h"
 #include "ScreenMetrics.h"
@@ -21,6 +22,9 @@ namespace NeuronClient
 ///
 /// Touch, pen and mouse all arrive as WM_POINTER messages (EnableMouseInPointer) and go through one
 /// GestureRecognizer; the keys the interface uses arrive as KeyDown events (MvpPlan 3.10).
+///
+/// Until the owner says a frame has been presented, the window paints its own background, the game's,
+/// so that from the moment it is shown it is never white (ADR-081).
 class Window
 {
 public:
@@ -29,7 +33,8 @@ public:
     const wchar_t* title;
     std::uint32_t widthDips; // client area when windowed, in device-independent pixels
     std::uint32_t heightDips;
-    bool fullScreen; // open borderless full screen on the monitor the window opens on
+    bool fullScreen;  // open borderless full screen on the monitor the window opens on
+    Color background; // what the window shows before the first frame is presented
   };
 
   Window() noexcept;
@@ -48,6 +53,19 @@ public:
   /// once the window has been closed and the message loop should end. A closed window is still
   /// there until the Window is destroyed, so that a swap chain on it can be released first.
   [[nodiscard]] bool WaitAndDispatch() noexcept;
+
+  /// Dispatches messages as they come until _event is signalled, so that the window stays painted and
+  /// answers while the owner waits for work on another thread. Returns false if the window was closed
+  /// meanwhile, and _event is not waited for any longer; true once _event is signalled, or if the wait
+  /// itself cannot be made, when the owner is left to wait for the work without the messages.
+  [[nodiscard]] bool DispatchUntil(HANDLE _event) noexcept;
+
+  /// The owner presented a frame: from now on the swap chain covers the client area, and the window
+  /// paints nothing of its own.
+  void FramePresented() noexcept
+  {
+    m_framePresented = true;
+  }
 
   /// True, once, after something asked for the window to be drawn again.
   [[nodiscard]] bool TakeRedrawRequest() noexcept;
@@ -143,6 +161,7 @@ private:
   std::optional<Point> m_rightDragAt; // the right button is dragging the 3D view's turn and tilt (D200)
   std::vector<InputEvent> m_keysDown; // the keys pressed and not yet let go, to let go if the window loses the keyboard
   bool m_closed = false;
+  bool m_framePresented = false;
 };
 
 } // namespace NeuronClient

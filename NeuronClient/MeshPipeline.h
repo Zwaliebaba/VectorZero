@@ -10,6 +10,7 @@
 #include "MeshStarShadow.h"
 #include "ModelTable.h"
 #include "SwapChain.h"
+#include "TextureMips.h"
 #include "UploadRing.h"
 
 #include <array>
@@ -81,8 +82,9 @@ public:
   MeshPipeline& operator=(MeshPipeline&&) = delete;
 
   /// Makes the pipeline for _table, which LoadGltfFolder accepted (GltfModel.h). With _multisample it draws at four samples a
-  /// pixel, where the device can; where it cannot, it draws at one and Multisampled says so.
-  [[nodiscard]] bool Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample);
+  /// pixel, where the device can; where it cannot, it draws at one and Multisampled says so. With _mips, the textures take
+  /// the chains made there (MakeTableMips), and make only those it lacks.
+  [[nodiscard]] bool Create(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips = nullptr);
 
   [[nodiscard]] bool Ready() const noexcept
   {
@@ -210,7 +212,7 @@ private:
   [[nodiscard]] bool CreateGeometry(const ModelTable& _table) noexcept;
   [[nodiscard]] bool CreateHeaps() noexcept;
   /// The textures of _table's images with their mipmaps, the neutral three, every part's views and looks.
-  [[nodiscard]] bool CreateTextures(const ModelTable& _table);
+  [[nodiscard]] bool CreateTextures(const ModelTable& _table, const TableMips* _mips);
   void CreateTimestamps(GraphicsDevice& _device) noexcept;
   /// The depth target, and with multisampling the colour target, at the frame's size.
   [[nodiscard]] bool EnsureTargets(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept;

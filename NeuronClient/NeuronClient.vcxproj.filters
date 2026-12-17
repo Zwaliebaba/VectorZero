@@ -87,6 +87,9 @@
     <ClInclude Include="GltfModel.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="ParallelFor.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="Json.h">
       <Filter>Rendering</Filter>
     </ClInclude>

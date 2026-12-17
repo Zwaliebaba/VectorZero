@@ -70,12 +70,17 @@ struct GltfFault
   std::optional<std::uint32_t> otherPart; // the part that gave a colour this file contradicts
 };
 
-/// What a load cost, for the startup timeline (ADR-081): the wall time to read its files, to decode their PNGs and to make
-/// their tangents. The rest of the load, the time less these, is the parse and the assembly of the table.
+/// What a load cost, for the startup timeline (ADR-081), in wall time: its files read; its parts read from their bytes,
+/// their PNGs aside; each distinct PNG decoded; and the parts added to the table, in order. The parts are read side by
+/// side, and the PNGs decoded side by side, on as many threads as the machine runs; a load that met a fault is read again
+/// in order, where the parse is the time less the read and the decodes, and takes in the adding. The tangents' time is
+/// part of the parse, summed over the threads.
 struct GltfLoadCost
 {
   double readMilliseconds = 0.0;
+  double parseMilliseconds = 0.0;
   double decodeMilliseconds = 0.0;
+  double assembleMilliseconds = 0.0;
   double tangentMilliseconds = 0.0;
 };
 
@@ -124,7 +129,8 @@ void MakeTangents(std::vector<ModelVertex>& _vertices, std::span<const std::uint
 [[nodiscard]] std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uint32_t _partId, ModelTable& _table,
                                                    std::size_t& _droppedTriangles, GltfImageCache* _images = nullptr);
 
-/// Reads <_folder>/<name>.glb for each of _files, in order, into _outTable, each PNG of the same bytes decoded once. On a
+/// Reads <_folder>/<name>.glb for each of _files into _outTable, each PNG of the same bytes decoded once: the parts and
+/// the PNGs on threads side by side, and the table as reading them in order makes it, bit for bit (ADR-081). On a
 /// fault it returns what to tell the player, naming the file and where in it ("Keel.glb, meshes[0].primitives[1].mode:
 /// ..."), and _outTable is empty. With _cost, what the load cost (GltfLoadCost).
 [[nodiscard]] std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, std::span<const GltfFile> _files,

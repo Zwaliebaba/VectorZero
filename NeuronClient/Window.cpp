@@ -12,6 +12,7 @@
 #include "ScreenMetrics.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <string_view>
 #include <utility>
@@ -67,7 +68,16 @@ constexpr std::uint64_t LONGEST_TIMER_MILLISECONDS = 60'000;
   return {static_cast<float>(point.x), static_cast<float>(point.y)};
 }
 
-bool RegisterWindowClass(HINSTANCE _instance) noexcept
+/// _color as GDI's 8 bits a channel, as the swap chain's clear writes it into its 8-bit target.
+[[nodiscard]] COLORREF GdiColor(const Color& _color) noexcept
+{
+  const auto channel = [](float _value) { return static_cast<BYTE>(std::lround(std::clamp(_value, 0.0f, 1.0f) * 255.0f)); };
+  return RGB(channel(_color.red), channel(_color.green), channel(_color.blue));
+}
+
+/// The class, registered once a process, its background brush _background's: what DefWindowProc
+/// erases with until the first frame is presented. The system deletes a class's brush with the class.
+bool RegisterWindowClass(HINSTANCE _instance, const Color& _background) noexcept
 {
   WNDCLASSEXW windowClass = {};
   if (GetClassInfoExW(_instance, WINDOW_CLASS_NAME, &windowClass) != FALSE)
@@ -80,8 +90,17 @@ bool RegisterWindowClass(HINSTANCE _instance) noexcept
   windowClass.lpfnWndProc = DefWindowProcW;
   windowClass.hInstance = _instance;
   windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  windowClass.hbrBackground = CreateSolidBrush(GdiColor(_background));
   windowClass.lpszClassName = WINDOW_CLASS_NAME;
-  return RegisterClassExW(&windowClass) != 0;
+  if (RegisterClassExW(&windowClass) != 0)
+  {
+    return true;
+  }
+  if (windowClass.hbrBackground != nullptr)
+  {
+    DeleteObject(windowClass.hbrBackground);
+  }
+  return false;
 }
 
 } // namespace
@@ -109,7 +128,7 @@ bool Window::Create(HINSTANCE _instance, const Desc& _desc, int _showCommand) no
   // The mouse comes through WM_POINTER as touch and pen do, so that all three share one path.
   EnableMouseInPointer(TRUE);
 
-  if (!RegisterWindowClass(_instance))
+  if (!RegisterWindowClass(_instance, _desc.background))
   {
     return false;
   }
@@ -139,6 +158,9 @@ bool Window::Create(HINSTANCE _instance, const Desc& _desc, int _showCommand) no
   }
 
   ShowWindow(m_handle, _showCommand);
+  // Painted now, with the background, rather than when the owner's loop first runs, which is after the
+  // device and the models are made (ADR-081).
+  UpdateWindow(m_handle);
   m_monitor = MonitorFromWindow(m_handle, MONITOR_DEFAULTTONEAREST);
   m_interaction = ReadInteractionMode(m_handle);
   OnClientResized();
@@ -165,6 +187,33 @@ bool Window::WaitAndDispatch() noexcept
   } while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE) != FALSE);
 
   return !m_closed;
+}
+
+bool Window::DispatchUntil(HANDLE _event) noexcept
+{
+  for (;;)
+  {
+    MSG message = {};
+    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE) != FALSE)
+    {
+      if (message.message == WM_QUIT)
+      {
+        return false;
+      }
+      TranslateMessage(&message);
+      DispatchMessageW(&message);
+    }
+    if (m_closed)
+    {
+      return false;
+    }
+    const DWORD woken = MsgWaitForMultipleObjectsEx(1, &_event, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    // Signalled; or a wait that cannot be made, after which the owner waits for the work without the messages.
+    if (woken != WAIT_OBJECT_0 + 1)
+    {
+      return true;
+    }
+  }
 }
 
 bool Window::TakeRedrawRequest() noexcept
@@ -365,12 +414,29 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
     break;
 
   case WM_PAINT:
-    ValidateRect(m_handle, nullptr);
+    if (!m_framePresented)
+    {
+      // No frame yet: BeginPaint erases with the class's brush, the game's background (ADR-081).
+      PAINTSTRUCT paint = {};
+      if (BeginPaint(m_handle, &paint) != nullptr)
+      {
+        EndPaint(m_handle, &paint);
+      }
+    }
+    else
+    {
+      ValidateRect(m_handle, nullptr);
+    }
     m_redrawRequested = true;
     return 0;
 
   case WM_ERASEBKGND:
-    // The swap chain covers the whole client area; erasing it first would only flicker.
+    // Before the first frame, the class's brush, by DefWindowProc. After it, the swap chain covers the
+    // whole client area, and erasing it first would only flicker.
+    if (!m_framePresented)
+    {
+      break;
+    }
     return 1;
 
   case WM_SETFOCUS:

@@ -2,7 +2,10 @@
 
 #include "TextureMips.h"
 
+#include "ParallelFor.h"
+
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -38,6 +41,45 @@ constexpr float GLASS_GLOW_SHARE = 0.55f; // as MeshPS.hlsl
   return static_cast<std::uint8_t>(std::lround(std::clamp(_share, 0.0, 1.0) * 255.0));
 }
 
+/// sRGB's curve, inverted and rounded to a byte, by its formula.
+[[nodiscard]] std::uint8_t Srgb8ByFormula(float _linear) noexcept
+{
+  const double linear = std::clamp(static_cast<double>(_linear), 0.0, 1.0);
+  return Byte(linear <= 0.0031308 ? linear * 12.92 : 1.055 * std::pow(linear, 1.0 / 2.4) - 0.055);
+}
+
+/// For each byte from 1 to 255, at its index, the least float from 0 to 1 that Srgb8ByFormula takes to that byte or above,
+/// found by halving the floats between them, which are ordered as their bits are. The formula climbs with its input, so a
+/// float's byte is the number of these at or below it: the same byte, without a pow for each texel (ADR-081).
+[[nodiscard]] const std::array<float, 256>& SrgbThresholds() noexcept
+{
+  static const std::array<float, 256> TABLE = []
+  {
+    std::array<float, 256> table = {};
+    const std::uint32_t one = std::bit_cast<std::uint32_t>(1.0f);
+    for (std::size_t at = 1; at < table.size(); ++at)
+    {
+      std::uint32_t low = 0; // Srgb8ByFormula(0) is 0, below every byte here
+      std::uint32_t high = one;
+      while (high - low > 1)
+      {
+        const std::uint32_t middle = low + (high - low) / 2;
+        if (static_cast<std::size_t>(Srgb8ByFormula(std::bit_cast<float>(middle))) >= at)
+        {
+          high = middle;
+        }
+        else
+        {
+          low = middle;
+        }
+      }
+      table[at] = std::bit_cast<float>(high);
+    }
+    return table;
+  }();
+  return TABLE;
+}
+
 } // namespace
 
 float LinearFromSrgb8(std::uint8_t _display) noexcept
@@ -47,8 +89,22 @@ float LinearFromSrgb8(std::uint8_t _display) noexcept
 
 std::uint8_t Srgb8FromLinear(float _linear) noexcept
 {
-  const double linear = std::clamp(static_cast<double>(_linear), 0.0, 1.0);
-  return Byte(linear <= 0.0031308 ? linear * 12.92 : 1.055 * std::pow(linear, 1.0 / 2.4) - 0.055);
+  if (!(_linear >= 0.0f && _linear <= 1.0f))
+  {
+    return Srgb8ByFormula(_linear);
+  }
+  // The last threshold at or below _linear, by halves over the table's bytes; written out, as it is a texel's inner loop
+  // in Debug as well.
+  const float* const thresholds = SrgbThresholds().data();
+  std::size_t byte = 0;
+  for (std::size_t step = 128; step != 0; step /= 2)
+  {
+    if (thresholds[byte + step] <= _linear)
+    {
+      byte += step;
+    }
+  }
+  return static_cast<std::uint8_t>(byte);
 }
 
 std::vector<PngImage> MakeMips(const PngImage& _image, MipKind _kind)
@@ -106,6 +162,39 @@ std::vector<PngImage> MakeMips(const PngImage& _image, MipKind _kind)
     mips.push_back(std::move(level));
     above = &mips.back();
   }
+  return mips;
+}
+
+TableMips MakeTableMips(const ModelTable& _table)
+{
+  TableMips mips;
+  for (const ModelPart& part : _table.parts)
+  {
+    for (const ModelMaterialLook& look : part.looks)
+    {
+      for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
+      {
+        const std::optional<ModelTexture>& texture = look.textures[slot];
+        if (texture.has_value() && texture->image < _table.images.size())
+        {
+          mips.chains.try_emplace({texture->image, MipKindOf(slot)});
+        }
+      }
+    }
+  }
+  std::vector<std::pair<const std::pair<std::uint32_t, MipKind>, std::vector<PngImage>>*> chains;
+  chains.reserve(mips.chains.size());
+  for (auto& chain : mips.chains)
+  {
+    chains.push_back(&chain);
+  }
+  // Each chain is its own; one that could not be made is left empty, and the pipeline makes it again where it is wanted.
+  static_cast<void>(ForEachInParallel(chains.size(),
+                                      [&](std::size_t _at)
+                                      {
+                                        chains[_at]->second = MakeMips(_table.images[chains[_at]->first.first], chains[_at]->first.second);
+                                        return true;
+                                      }));
   return mips;
 }
 

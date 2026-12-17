@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -15,6 +16,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -214,6 +216,102 @@ void ExpectFault(const std::vector<std::byte>& _bytes, std::string_view _where, 
     path.resize(path.size() * 2);
   }
   return std::filesystem::path(path).parent_path() / L"GameData" / L"Models";
+}
+
+/// The committed files as the station names them, with the points each must have.
+[[nodiscard]] std::vector<NeuronClient::GltfFile>
+StationFiles(std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT>& _required)
+{
+  for (const NeuronClient::StationNode& node : NeuronClient::STATION_REQUIRED_NODES)
+  {
+    _required[static_cast<std::size_t>(node.part)].push_back(node.name);
+  }
+  std::vector<NeuronClient::GltfFile> files;
+  files.reserve(NeuronClient::STATION_PART_COUNT);
+  for (std::uint32_t part = 0; part < NeuronClient::STATION_PART_COUNT; ++part)
+  {
+    files.push_back({part, NeuronClient::STATION_PART_NAMES[part], _required[part]});
+  }
+  return files;
+}
+
+/// Whether _a and _b hold the same, bit for bit where they hold floats.
+[[nodiscard]] bool SameTable(const ModelTable& _a, const ModelTable& _b)
+{
+  const auto sameBytes = [](const auto& _x, const auto& _y)
+  { return _x.size() == _y.size() && (_x.empty() || std::memcmp(_x.data(), _y.data(), _x.size() * sizeof(_x[0])) == 0); };
+  if (_a.parts.size() != _b.parts.size() || !sameBytes(_a.vertices, _b.vertices) || !sameBytes(_a.indices, _b.indices) ||
+      std::memcmp(_a.palette.data(), _b.palette.data(), sizeof(_a.palette)) != 0 || _a.paletteFrom != _b.paletteFrom ||
+      _a.attaches.size() != _b.attaches.size() || _a.lights.size() != _b.lights.size() || _a.images.size() != _b.images.size())
+  {
+    return false;
+  }
+  for (std::size_t at = 0; at < _a.parts.size(); ++at)
+  {
+    const NeuronClient::ModelPart& a = _a.parts[at];
+    const NeuronClient::ModelPart& b = _b.parts[at];
+    if (a.partId != b.partId || a.firstIndex != b.firstIndex || a.indexCount != b.indexCount || a.baseVertex != b.baseVertex ||
+        std::memcmp(a.boundsMin.data(), b.boundsMin.data(), sizeof(a.boundsMin)) != 0 ||
+        std::memcmp(a.boundsMax.data(), b.boundsMax.data(), sizeof(a.boundsMax)) != 0 || a.glow != b.glow || a.firstLight != b.firstLight ||
+        a.lightCount != b.lightCount)
+    {
+      return false;
+    }
+    for (std::size_t material = 0; material < a.looks.size(); ++material)
+    {
+      const NeuronClient::ModelMaterialLook& lookA = a.looks[material];
+      const NeuronClient::ModelMaterialLook& lookB = b.looks[material];
+      if (std::memcmp(lookA.emission.data(), lookB.emission.data(), sizeof(lookA.emission)) != 0 ||
+          std::bit_cast<std::uint32_t>(lookA.normalScale) != std::bit_cast<std::uint32_t>(lookB.normalScale))
+      {
+        return false;
+      }
+      for (std::size_t slot = 0; slot < lookA.textures.size(); ++slot)
+      {
+        const std::optional<NeuronClient::ModelTexture>& textureA = lookA.textures[slot];
+        const std::optional<NeuronClient::ModelTexture>& textureB = lookB.textures[slot];
+        if (textureA.has_value() != textureB.has_value() ||
+            (textureA.has_value() && textureB.has_value() && (textureA->image != textureB->image || textureA->wrap != textureB->wrap)))
+        {
+          return false;
+        }
+      }
+    }
+  }
+  for (std::size_t at = 0; at < _a.attaches.size(); ++at)
+  {
+    const NeuronClient::ModelAttach& a = _a.attaches[at];
+    const NeuronClient::ModelAttach& b = _b.attaches[at];
+    if (a.partId != b.partId || a.name != b.name || std::memcmp(a.position.data(), b.position.data(), sizeof(a.position)) != 0 ||
+        std::memcmp(a.forward.data(), b.forward.data(), sizeof(a.forward)) != 0)
+    {
+      return false;
+    }
+  }
+  for (std::size_t at = 0; at < _a.lights.size(); ++at)
+  {
+    const NeuronClient::ModelLight& a = _a.lights[at];
+    const NeuronClient::ModelLight& b = _b.lights[at];
+    const auto bits = [](float _value) { return std::bit_cast<std::uint32_t>(_value); };
+    if (a.partId != b.partId || a.kind != b.kind || std::memcmp(a.color.data(), b.color.data(), sizeof(a.color)) != 0 ||
+        bits(a.intensityCandela) != bits(b.intensityCandela) || a.rangeMeters.has_value() != b.rangeMeters.has_value() ||
+        bits(a.rangeMeters.value_or(0.0f)) != bits(b.rangeMeters.value_or(0.0f)) || bits(a.innerConeRadians) != bits(b.innerConeRadians) ||
+        bits(a.outerConeRadians) != bits(b.outerConeRadians) ||
+        std::memcmp(a.position.data(), b.position.data(), sizeof(a.position)) != 0 ||
+        std::memcmp(a.direction.data(), b.direction.data(), sizeof(a.direction)) != 0)
+    {
+      return false;
+    }
+  }
+  for (std::size_t at = 0; at < _a.images.size(); ++at)
+  {
+    if (_a.images[at].width != _b.images[at].width || _a.images[at].height != _b.images[at].height ||
+        _a.images[at].rgba != _b.images[at].rgba)
+    {
+      return false;
+    }
+  }
+  return true;
 }
 
 /// A folder of the test's own, emptied, for files a test writes (AGENTS.md section 3: tests run side by side).
@@ -893,6 +991,54 @@ public:
     {
       Assert::IsTrue(from.has_value(), L"every surface has a colour from some part");
     }
+  }
+
+  TEST_METHOD(TheLoadSideBySideMakesTheTableReadingInOrderMakes)
+  {
+    // ADR-081: LoadGltfFolder reads the parts and decodes the PNGs on threads side by side; the table is the one adding the
+    // parts one by one in order makes, as the load did before, with the same cache of PNGs.
+    std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
+    const std::vector<NeuronClient::GltfFile> files = StationFiles(required);
+    ModelTable inOrder;
+    NeuronClient::GltfImageCache images;
+    std::size_t droppedInOrder = 0;
+    for (const NeuronClient::GltfFile& file : files)
+    {
+      std::ifstream in(ModelsFolder() / std::format("{}.glb", file.name), std::ios::binary);
+      Assert::IsTrue(static_cast<bool>(in));
+      const std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      const std::span<const std::byte> view(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size());
+      Assert::IsFalse(AddGltfPart(view, file.partId, inOrder, droppedInOrder, &images).has_value());
+    }
+    ModelTable sideBySide;
+    std::size_t dropped = 0;
+    NeuronClient::GltfLoadCost cost;
+    Assert::IsFalse(NeuronClient::LoadGltfFolder(ModelsFolder(), files, sideBySide, dropped, &cost).has_value());
+    Assert::AreEqual(droppedInOrder, dropped);
+    Assert::IsTrue(SameTable(inOrder, sideBySide), L"the same table, bit for bit");
+    Assert::IsTrue(cost.parseMilliseconds > 0.0 && cost.decodeMilliseconds > 0.0, L"the side-by-side load ran, and was timed");
+  }
+
+  TEST_METHOD(AFaultInTheLoadSideBySideIsNamedAsReadingInOrderNamesIt)
+  {
+    // A file that goes missing after another is read: the load names it as the load in order always has.
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / L"VectorZeroGltfLoadFaultTest";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
+    const std::vector<NeuronClient::GltfFile> files = StationFiles(required);
+    for (std::size_t at = 0; at + 1 < files.size(); ++at)
+    {
+      const std::string name = std::format("{}.glb", files[at].name);
+      std::filesystem::copy_file(ModelsFolder() / name, folder / name);
+    }
+    ModelTable table;
+    std::size_t dropped = 0;
+    const std::optional<std::string> fault = NeuronClient::LoadGltfFolder(folder, files, table, dropped);
+    std::filesystem::remove_all(folder);
+    Assert::IsTrue(fault.has_value());
+    Assert::AreEqual(std::format("{}.glb is missing", files.back().name), *fault);
+    Assert::IsTrue(table.parts.empty(), L"the table is empty on a fault");
   }
 };
 

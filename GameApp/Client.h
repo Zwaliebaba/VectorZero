@@ -44,6 +44,8 @@
 namespace GameApp
 {
 
+struct StationLoad;
+
 /// The client half of VectorZero.exe: the window, the device and the loop that ties them together.
 /// It draws a frame when there is input, when the window changed, or when something on screen moves
 /// on its own, and at no other time (MvpPlan 3.9). It never reaches into GameLogic (ADR-001): what
@@ -112,10 +114,13 @@ private:
   void ShowLightBenchDone();
   /// For a developer, the lamps' lights the last frame could not make a shadow map for, which were not drawn (ADR-078).
   void ShowLightFaults();
-  /// Reads the parts' models from GameData\Models beside the executable (ADR-076) and makes the pipeline that draws
-  /// them (ADR-072). On failure, what to tell the player: the file and line that was refused, or that the pipeline
-  /// could not be made.
-  [[nodiscard]] std::optional<std::wstring> CreateStation();
+  /// Takes the parts' models _load read from GameData\Models beside the executable (ADR-076, ADR-081) and makes the
+  /// pipeline that draws them (ADR-072). On failure, what to tell the player: the file and line that was refused, or that
+  /// the pipeline could not be made.
+  [[nodiscard]] std::optional<std::wstring> CreateStation(StationLoad& _load);
+  /// The game's background, presented as soon as the swap chain is there, so that the window shows the game's own dark
+  /// from then on while the rest is made (ADR-081).
+  void PresentBackground();
   /// The first week's system screen and its planet screens (SA.8, ADR-037), the only screens since
   /// SA.9 retired the seat screens (D117). Returns how much sim time may pass before it must be drawn
   /// again; a glide of the zoom asks for its frame through m_glideDueMilliseconds.
