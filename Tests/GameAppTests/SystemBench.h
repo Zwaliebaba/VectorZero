@@ -118,7 +118,12 @@ public:
   GameApp::SystemScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
   {
     m_draw.Clear();
-    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true, interaction}, _input}, m_draw);
+    m_ui.Begin({m_viewport,
+                {PIXELS_PER_MILLIMETER, true, interaction},
+                _input,
+                motion ? std::optional<std::int64_t>{wallMilliseconds} : std::nullopt,
+                reduced},
+               m_draw);
     const GameApp::SystemScreenResult result = screen.Show(m_ui, m_ui.Bounds(), Feed(), orders, wallMilliseconds);
     m_ui.End();
     return result;
@@ -378,6 +383,8 @@ public:
   CommonLogic::SimTime now;
   std::int32_t delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS; // the run's (Overhaul 2.19, "the three figures")
   GameApp::SystemScreen screen;
+  bool motion = false;
+  bool reduced = false;
   std::int64_t wallMilliseconds = 1'000'000;
   NeuronClient::InteractionMode interaction = NeuronClient::InteractionMode::Touch; // how the screen is used (ADR-048)
   GameApp::SeatOrders orders;

@@ -81,6 +81,30 @@ int Settle(SystemCamera& _camera, const CommonLogic::StarSystem& _system, double
 TEST_CLASS(SystemCameraTests)
 {
 public:
+  TEST_METHOD(TravelUsesElapsedTimeAndDirectInputTakesOver)
+  {
+    const auto system = CommonLogic::MakeValen();
+    SystemCamera camera = MakeCamera(system, 0.0);
+    camera.SetAngles(0.0, 0.4);
+    auto goal = camera.Shown();
+    goal.turnRadians = 1.0;
+    camera.TravelTo(goal, 0, 360, system, 0.0);
+    Assert::IsTrue(camera.Advance(90, system, 0.0));
+    Assert::AreEqual(0.103515625, camera.Shown().turnRadians, 1e-8);
+    Assert::IsTrue(camera.Advance(180, system, 0.0));
+    Assert::AreEqual(0.5, camera.Shown().turnRadians, 1e-8);
+    Assert::IsTrue(camera.Advance(270, system, 0.0));
+    Assert::AreEqual(0.896484375, camera.Shown().turnRadians, 1e-8);
+    Assert::IsFalse(camera.Advance(360, system, 0.0));
+    Assert::AreEqual(1.0, camera.Shown().turnRadians, 1e-8);
+    goal.turnRadians = 0.0;
+    camera.TravelTo(goal, 360, 360, system, 0.0);
+    Assert::IsTrue(camera.Advance(540, system, 0.0));
+    camera.Drag({100.0f, 100.0f}, {10.0f, 0.0f}, system, 0.0);
+    Assert::IsFalse(camera.Advance(720, system, 0.0));
+    Assert::AreEqual(0.5, camera.Shown().turnRadians, 1e-8);
+  }
+
   TEST_METHOD(TheZoomRangeIsFromAMoonToTheWholeSystem)
   {
     const CommonLogic::StarSystem valen = CommonLogic::MakeValen();

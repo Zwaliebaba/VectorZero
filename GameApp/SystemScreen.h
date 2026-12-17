@@ -253,13 +253,23 @@ private:
   std::optional<BodyCard> m_card;
   std::optional<CommonLogic::BodyId> m_lastOutpost; // the planet screen the "Outpost" tab goes back to
   std::optional<SystemTab> m_footerTab;             // a tab chosen in the footer on this frame
-  bool m_railOpen = false;                          // in portrait, the rail's sheet is open over the map
-  bool m_railCollapsed = false;                     // in landscape, the Operations panel is folded, on every tab (ADR-047)
-  bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
-  std::optional<RailJump> m_cardJump;               // the card's "Answer" was pressed on this frame
-  std::optional<CommonLogic::BodyId> m_hintPlanet;  // the planet screen a hint's Place jump glided to (C-01)
-  std::optional<CommonLogic::BodyId> m_hintBody;    // the body a hint's Place jump selected on the map (C-01)
-  std::optional<MapMark> m_chosenMember;            // a chip of the card was pressed on this frame
+  std::optional<std::int64_t> m_noticeAt;
+  std::vector<std::uint64_t> m_refusals;
+  bool m_readOrders = false;
+  bool m_reported = false;
+  bool m_stroke = false;
+  std::optional<std::uint64_t> m_queuedOrder;
+  std::optional<std::uint64_t> m_submitted;
+  bool m_refused = false;
+  std::optional<CommonLogic::BodyId> m_storeBody;
+  bool m_stripCollapsed = false;
+  bool m_railOpen = false;                         // in portrait, the rail's sheet is open over the map
+  bool m_railCollapsed = false;                    // in landscape, the Operations panel is folded, on every tab (ADR-047)
+  bool m_viewBase = false;                         // the card's "View base" was pressed on this frame
+  std::optional<RailJump> m_cardJump;              // the card's "Answer" was pressed on this frame
+  std::optional<CommonLogic::BodyId> m_hintPlanet; // the planet screen a hint's Place jump glided to (C-01)
+  std::optional<CommonLogic::BodyId> m_hintBody;   // the body a hint's Place jump selected on the map (C-01)
+  std::optional<MapMark> m_chosenMember;           // a chip of the card was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
   std::optional<MapPose> m_mapPose; // where the player left the map, exactly (Overhaul 2.19, M27, M29)
   std::optional<PendingJump> m_pendingJump;

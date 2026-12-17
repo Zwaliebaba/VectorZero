@@ -65,7 +65,7 @@ public:
   GameApp::ArrivalResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
   {
     m_draw.Clear();
-    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true, NeuronClient::InteractionMode::Touch}, _input}, m_draw);
+    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true, NeuronClient::InteractionMode::Touch}, _input, now, reducedMotion}, m_draw);
     const GameApp::ArrivalResult result = screen.Show(m_ui, m_ui.Bounds(), m_base, now);
     m_ui.End();
     return result;
@@ -117,6 +117,7 @@ public:
     return m_draw;
   }
 
+  bool reducedMotion = false;
   GameApp::ArrivalScreen screen;
   std::int64_t now = START;
 
@@ -701,6 +702,29 @@ public:
       Assert::IsTrue(offAxisDegrees(aspect, from + GameApp::ARRIVAL_BURN_MILLISECONDS + GameApp::ARRIVAL_TURN_MILLISECONDS / 2) > 40.1,
                      L"None of it as the ship turns over");
     }
+  }
+
+  TEST_METHOD(ReducedMotionWaitsAtTheLockForAnExplicitStart)
+  {
+    ArrivalBench bench(SYSTEM_PHONE);
+    bench.reducedMotion = true;
+    const auto first = bench.Frame();
+    Assert::IsFalse(first.begun);
+    Assert::IsFalse(first.redrawAfterMilliseconds.has_value());
+    Assert::IsTrue(bench.Shows(PREMISE));
+    Assert::IsTrue(bench.Shows(L"Bring the station up"));
+    Assert::IsFalse(bench.Shows(L"Skip"));
+    bench.now += 60'000;
+    Assert::IsFalse(bench.Frame().begun);
+    NeuronClient::InputEvent enter;
+    enter.kind = NeuronClient::InputKind::KeyDown;
+    enter.key = NeuronClient::Key::Enter;
+    const auto started = bench.Frame({enter});
+    Assert::IsTrue(started.begun);
+    Assert::IsTrue(bench.Shows(L"Bring the station up"), L"The last arrival frame still carries its control");
+    Assert::IsTrue(started.redrawAfterMilliseconds == 0);
+    Assert::IsFalse(bench.screen.Covers(bench.now));
+    Assert::IsFalse(bench.Frame({enter}).begun);
   }
 
   TEST_METHOD(TheOneControlBringsTheStationUpAndTheRunBeginsOnce)

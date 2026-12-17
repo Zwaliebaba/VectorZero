@@ -105,9 +105,19 @@ bool RegisterWindowClass(HINSTANCE _instance, const Color& _background) noexcept
 
 } // namespace
 
+namespace
+{
+[[nodiscard]] bool ReducedMotionRequested() noexcept
+{
+  BOOL enabled = TRUE;
+  return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0) != FALSE && enabled == FALSE;
+}
+} // namespace
+
 Window::Window() noexcept
   : m_gestures({static_cast<float>(PAN_SLOP_MILLIMETERS * NominalPixelsPerMillimeter(1.0f)), LONG_PRESS_MILLISECONDS})
 {
+  m_reducedMotion = ReducedMotionRequested();
 }
 
 Window::~Window() noexcept
@@ -394,6 +404,8 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
 
   case WM_SETTINGCHANGE:
   {
+    m_reducedMotion = ReducedMotionRequested();
+    m_redrawRequested = true;
     // Windows names the setting that changed in a string the integer points at. A 2-in-1 whose keyboard
     // is folded back or attached sends one of these two.
     const auto* setting = reinterpret_cast<const wchar_t*>(_lParam); // NOLINT(performance-no-int-to-ptr)

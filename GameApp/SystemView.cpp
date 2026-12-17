@@ -555,6 +555,15 @@ std::optional<MapMark> SystemView::PickDrawn(Point _window, float _targetPixels)
       return MapMark{MapMarkKind::Star, 0, {}};
     }
   }
+  // A visible tag can lie entirely outside its disc's touch radius. It has the same subject as
+  // the keyboard target on the retained frame. An actual mark under the finger always wins.
+  for (const KeyTarget& tag : KeyTargets())
+  {
+    if (tag.rect.Contains(_window))
+    {
+      return tag.mark;
+    }
+  }
   return std::nullopt;
 }
 
@@ -1090,7 +1099,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   context.overlay = _ui.PopoverOpen(LEGEND_POPOVER);
   context.keyboardFocused = _ui.KeyboardFocus().has_value();
   context.clockMilliseconds = m_clockMilliseconds;
-  MapIntents read = ReadMapIntents(_ui.Input(), context, m_latch);
+  MapIntents read = ReadMapIntents(_ui.WorldInput(), context, m_latch);
   m_latch = read.latch;
   bool tapped = false;
   std::optional<MapMark> tappedMark;
@@ -1223,7 +1232,12 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       pose->tiltRadians = now.tiltRadians;
       if (inView(*pose))
       {
-        m_camera.EaseTo(*pose, system, seconds);
+        const CommonLogic::Vec2 world = MapAnchorAt(pose->anchor, system, seconds) + pose->offsetMeters;
+        const Point at = CameraAt(system, seconds).Project({world.x, world.y, 0.0}).pixel;
+        const double half = std::max(1.0, 0.5 * std::hypot(static_cast<double>(viewport.width), static_cast<double>(viewport.height)));
+        const double distance = NeuronClient::Distance(at, {viewport.width * 0.5f, viewport.height * 0.5f});
+        const auto duration = std::llround(240.0 + 240.0 * std::clamp(distance / half, 0.0, 1.0));
+        m_camera.TravelTo(*pose, m_clockMilliseconds, duration, system, seconds);
       }
       else
       {
@@ -1237,7 +1251,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     MapPose pose = m_camera.Target();
     pose.turnRadians = DefaultTurn(system, seconds);
     pose.tiltRadians = NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES * std::numbers::pi / 180.0;
-    m_camera.EaseTo(pose, system, seconds);
+    m_camera.TravelTo(pose, m_clockMilliseconds, 360, system, seconds);
   }
   float diagramAlpha = 1.0f;
   if (m_pendingGlide.has_value())
@@ -1267,6 +1281,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     // The map as the player left it, exactly (M27, M29).
     m_camera.Place(*m_pendingPose);
     m_pendingPose.reset();
+  }
+  if (_ui.ReducedMotion() && m_camera.Moving())
+  {
+    m_camera.Place(m_camera.Target());
   }
   result.moving = m_camera.Advance(m_clockMilliseconds, system, seconds) || m_heldZoom.has_value() || m_pendingReveal;
   {
@@ -1672,7 +1690,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     input.seatMeters = seatMeters;
     input.delayScaleHundredths = _feed.delayScaleHundredths;
     input.memory = &m_sceneMemory;
-    input.clockSeconds = static_cast<double>(m_clockMilliseconds) / 1000.0;
+    if (!_ui.ReducedMotion())
+    {
+      input.clockSeconds = static_cast<double>(m_clockMilliseconds) / 1000.0;
+    }
     if (!_feed.location.flight.has_value() && _feed.location.body.index < system.BodyCount())
     {
       input.docked = _feed.location.body;
@@ -2423,6 +2444,12 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     if (frame.has_value() && map.Contains(frame->first))
     {
       const float half = frame->second + _ui.Pixels(2.0);
+      if (diagramAlpha == 1.0f)
+      {
+        const auto id =
+          NeuronClient::ChildId(NeuronClient::MakeId("map-selection", static_cast<std::uint64_t>(m_selected->kind)), m_selected->index);
+        _ui.Selection(id, {frame->first.x - half, frame->first.y - half, frame->first.x + half, frame->first.y + half});
+      }
       const float arm = half * 0.35f;
       for (const float sx : {-1.0f, 1.0f})
       {
