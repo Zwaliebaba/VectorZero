@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** One decision stands on this page, D328, taken by the owner on 17 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** Two decisions stand on this page, D328 and D329, both taken by the owner on 17 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -17,6 +17,27 @@
 - The engine heard as a rumble through the hull, as if the player were aboard: true to D193, but the camera is not aboard, and the owner chose the ship heard from where it is.
 - Both at once, the rumble and the placed engine: the hardest of the three to justify under D193, for little the placed engine does not give.
 
+**Decided (D329). Three families of events have sounds,** by the owner's choice of 17 December 2026:
+
+- **the interface:** a button pressed, an order confirmed, a panel opened or closed. These play plain, on the effects bus, not placed in the world;
+- **reports and alerts:** a cue when a report arrives, such as an order done or an outpost under assault, and a stronger one for a threat. These play plain too;
+- **world events:** what the 3D views show happening, such as a ship departing or arriving, or weapons. These are placed, heard from the camera as the arrival's engine is.
+
+Which cue each event gets is named as each is built.
+
+**Decided (D329). The arrival's thrusters, the cooldown's vents and the docking are placed, as its engine is:** each is heard from its own nozzle, vent or clamp, from the camera, under D328's exception to D193. Placeholders stand in until the owner's files.
+
+**Decided (D329). The player has a music volume, an effects volume and a mute,** one for each bus. They are kept between launches, apart from the run's save, which they never reach.
+
+**Decided (D329). The game falls quiet when it loses the player's attention:** minimised, behind another window, or suspended on the tablet. All of its sound fades out over about half a second, and fades back in on its return, with the background where it was.
+
+**Set aside (D329):**
+
+- No event sounds until the base screen settles.
+- The arrival's other sounds heard plain, or left silent.
+- One master volume, a mute alone, or no setting at all.
+- Quiet only when minimised, lower rather than silent, or playing on.
+
 ## 2. Readings
 
 **A reading. The camera is a point of view, not a body:** its moves shift no pitch. Its crane move closes on the ship at up to 128 m/s in the burn's last second, and would raise the pitch the braking had lowered (ADR-082).
@@ -27,6 +48,5 @@
 
 ## 3. Open
 
-- Which events have a sound, and which of those are placed in the world.
-- The thrusters, the cooldown's vents and the docking.
-- A volume setting and a mute, and whether the game falls quiet when it loses the player's attention.
+- The cue for each event, named as each is built.
+- Where the volume settings are kept between launches: the game has no store of player settings yet.
