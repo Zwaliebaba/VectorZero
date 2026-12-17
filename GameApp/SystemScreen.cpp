@@ -1245,11 +1245,11 @@ void SystemScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const Fra
   const NeuronClient::Theme& theme = _ui.Colors();
   const bool large = m_layout.landscape;
   TextStyle small = _ui.Body();
-  small.emPixels *= 0.72f;
+  small.emPixels *= large ? 1.0f : 0.72f;
   small.weight = NeuronClient::FontWeight::Bold;
   small.singleLine = true;
   TextStyle title = _ui.Body();
-  title.emPixels *= large ? 3.4f : 1.9f;
+  title.emPixels *= large ? 2.5f : 1.9f;
   title.weight = NeuronClient::FontWeight::Bold;
   title.singleLine = true;
   TextStyle line = _ui.Body();
@@ -1266,7 +1266,7 @@ void SystemScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const Fra
   float y = _area.top;
   const float smallHeight = _ui.Measure(L"0", small, _area.Width()).height;
   const float bar = smallHeight * 1.2f;
-  _ui.Draw().FillRect({_area.left, y + smallHeight * 0.45f, _area.left + bar, y + smallHeight * 0.6f}, theme.needs);
+  _ui.Draw().FillRect({_area.left, y + smallHeight * 0.45f, _area.left + bar, y + smallHeight * 0.6f}, theme.champagne);
   _ui.LabelLine({_area.left + bar + smallHeight * 0.5f, y, _area.right, y + smallHeight}, crumb, small, theme.mutedText);
   y += smallHeight * 1.2f;
   const float titleHeight = _ui.Measure(name, title, _area.Width()).height;
@@ -1274,7 +1274,7 @@ void SystemScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const Fra
   y += titleHeight;
   if (large)
   {
-    _ui.LabelLine({_area.left, y, _area.right, _area.bottom}, L"System map", line, theme.text);
+    _ui.LabelLine({_area.left, y, _area.right, _area.bottom}, L"System map", line, theme.mutedText);
   }
 }
 

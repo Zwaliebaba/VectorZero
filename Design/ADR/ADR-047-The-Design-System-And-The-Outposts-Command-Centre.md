@@ -154,7 +154,7 @@ The review's own pictures showed the tablet's body running under the stats colum
 - **Where it changes nothing.** On a desktop the body is held to 85 mm and stands clear already, so it does not move. On a phone, and in portrait, the stats are one line under the bar, and this rule is not used.
 - **What it costs on the tablet.** In the preview at 2560 × 1706 the body's radius falls by about a sixth, and its centre moves right by about 4% of the screen's width (measured on the before and after pictures).
 - **Test:** `TheBodyLeavesTheStatsClear`, on the tablet and the desktop. On Linux, under the same stand-in, it fails with the old layout and passes with the new.
-- **The picture:** `Mockups/UIReview/outpost-tablet-stats-clear.png`.
+- **The picture:** [Mockups/UIReview/outpost-tablet-stats-clear.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/outpost-tablet-stats-clear.png).
 
 
 ## What it forecloses
@@ -311,7 +311,7 @@ The pitch is the camera's choice. The horizon's depression is still the orbit's 
 | Veil, Command 1, one collar | 102 m | 22.19° | 12.19° | 13.93° | 1,624.2 → 1,486.4 px |
 | Marrow, Command 1, one collar | 102 m | 31.00° | 21.00° | 22.34° | 1,588.5 → 1,486.4 px |
 
-How far a station moves depends on how its box binds it. In that sample box a grown Cradle moves by 9 px. On the preview's tablet (2,560 × 1,706, the Outpost tab) the same Command 4 Cradle's camera goes from 16.53° to 15.18°, and its horizon at the axis from y 1,447 to y 1,549, 102 px lower: its taller spire had raised the limb above where Cradle's start keeps it. That was measured from the near ground the preview draws (`t-base-command4`). `Design/Mockups/OtherBases/` has its tablet frame before and after.
+How far a station moves depends on how its box binds it. In that sample box a grown Cradle moves by 9 px. On the preview's tablet (2,560 × 1,706, the Outpost tab) the same Command 4 Cradle's camera goes from 16.53° to 15.18°, and its horizon at the axis from y 1,447 to y 1,549, 102 px lower: its taller spire had raised the limb above where Cradle's start keeps it. That was measured from the near ground the preview draws (`t-base-command4`). [Design/Mockups/OtherBases/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/OtherBases/) has its tablet frame before and after.
 
 **Each base over its own body.** `BaseSnapshot::bodyRadiusMeters` comes from the system's radius on the system screen. `StationPlan` carries it, with its orbit's height, and the camera's horizon, `NearBody` and pitch read them. Every station is drawn 200 km above its body: that is an assumption, not a rule (ADR-050's amendment of this date). The body's palette is `SurfaceFor(place)`: Veil is rust with its air's rim, and Marrow is ash without air. The arrival keeps Cradle's fixed figures.
 
@@ -321,3 +321,19 @@ How far a station moves depends on how its box binds it. In that sample box a gr
 - a grown Cradle, Veil and Marrow each off the line at the old pitch and on it, within half a pixel, at their own.
 
 `AnOutpostsCommandStopsAtFourSoItHasFewerCollars` already holds the shortened spire. The Command cap and the site count are the rules', an outpost's because it is an outpost (D314), and the screen draws what the snapshot gives.
+
+## Amended, 17 December 2026: a tablet with its keyboard, and the limb kept in view (D324)
+
+**What the owner saw.** On a Surface with its keyboard on, the Outpost tab drew Cradle a third as wide as on the same Surface used by touch, low in its area, with the limb under the screen's foot and the Ice works' and the Mine's hairlines running off it. Windows reports such a machine in its mouse mode, so ADR-048 lays it out in three panes, and the station took the desktop's columns of labels (D304). On a 274 mm screen those columns leave the station's box 41 mm wide: the preview's Surface (2,880 × 1,920 at 267 dpi) put the box at 435 px, against 1,036 px by touch. The camera frames the station by the box's width there, and stands back for it; with the start's pitch the horizon then lies far below the station's foot. The line it is held to (C-20, above) is Cradle's start in the same box, which binds the same way, so the line itself was at y 2,030, under the area's foot at 1,844.
+
+**The columns of labels need a desktop's area** (`STATION_LABEL_AREA_MILLIMETERS`, 180 mm). Three panes are still the size class's to choose; the base screen draws its marks without labels, as a tablet does, where its area is narrower than that. The preview's desktop (3,200 × 2,000 at 192 dpi) has an area of 293 mm and keeps its labels; the Surface's is 135 mm, a 13.5-inch laptop's at 150% 144 mm, and the preview's tablet in mouse mode 135 mm. The rule reads the area, not the words, so a status that grows never turns the labels on or off.
+
+**The limb never leaves the view** (`StationPitchOnLine`'s lowest line, `LIMB_LEAST_MILLIMETERS`). The line is taken no lower than 5 mm above the area's foot, so wherever a box binds the station by its width, the camera looks down by more until that much of the limb stands in view. No pinned framing moves: the nearest, the developer's tablet, keeps 8.1 mm of the limb.
+
+**Tests.** `ATabletWithItsKeyboardKeepsTheStationLargeAndTheLimbInView` drives the tablet bench in mouse mode: no labels, the station as wide as by touch (983 px; 366 px before), the horizon in the window (y 1,520 of 1,830; 1,970 before), and the desktop bench keeps its labels with the mouse. `StationPitchOnLine`'s test adds a narrow box on the Surface's frame: Cradle's start at the plain pitch puts its horizon at y 2,030, off the screen, and on a lowest line of 1,800 its own pitch puts it there within half a pixel; a line above the lowest is kept. `AtRestAStationWithNoShipIsFramedAsBeforeItHadShips` passes unchanged. The figures were read from the Linux preview against the game's code and from the test's own fixture; the device run is the owner's.
+
+## System Map review (D325)
+
+The chamberlain builds the survey review from the seat's hint and the existing flight planner. The rail carries readiness explicitly so it never infers an action from words or promotes a settler. One ready survey moves above offers only when there are no decisions or store losses. Its changing arrival time cannot restart the new-item marker. The whole card remains one focus target. Its ship jump opens the existing send sheet with the suggested destination first. The sheet owns submission.
+
+The map reads the original home from the outpost reports because the camera puts the last visited outpost first. Home has its own cyan shape. Champagne strokes decorate the game mark and navigation heading. Steel identifies actions and amber remains available for attention. The shared header equalizes the store columns only after all rates fit at the same width.

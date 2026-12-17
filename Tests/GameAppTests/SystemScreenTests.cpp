@@ -843,6 +843,32 @@ public:
     Assert::IsTrue(desktop.Shows(L"Build site 04"));
   }
 
+  TEST_METHOD(ATabletWithItsKeyboardKeepsTheStationLargeAndTheLimbInView)
+  {
+    // D324: a tablet with its keyboard on is laid out in three panes (ADR-048), and the desktop's columns of labels
+    // left its station a third as wide and its limb under the screen's foot. Its marks stand without labels as a
+    // tablet's do, and the desktop keeps its labels with the mouse.
+    SystemBench tablet(SYSTEM_TABLET);
+    tablet.interaction = NeuronClient::InteractionMode::Mouse;
+    static_cast<void>(tablet.Frame());
+    const GameApp::BaseScreen* home = tablet.screen.PlanetScreen(tablet.cradle);
+    Assert::IsTrue(home != nullptr && home->Layout().station.has_value());
+    Assert::IsFalse(tablet.Shows(L"Command  LV 1") || tablet.Shows(L"Build site 04"), L"No columns of labels");
+
+    SystemBench touch(SYSTEM_TABLET);
+    static_cast<void>(touch.Frame());
+    const GameApp::BaseScreen* touched = touch.screen.PlanetScreen(touch.cradle);
+    Assert::IsTrue(touched != nullptr && touched->Layout().station.has_value());
+    Assert::AreEqual(touched->Layout().station.value_or(NeuronClient::Rect{}).Width(),
+                     home->Layout().station.value_or(NeuronClient::Rect{}).Width(), 0.5f, L"As large as with touch");
+    Assert::IsTrue(home->Layout().body.top < SYSTEM_TABLET.height * 0.95f, L"The limb in view");
+
+    SystemBench desktop(SYSTEM_DESKTOP);
+    desktop.interaction = NeuronClient::InteractionMode::Mouse;
+    static_cast<void>(desktop.Frame());
+    Assert::IsTrue(desktop.Shows(L"Command  LV 1") && desktop.Shows(L"Build site 04"), L"The desktop keeps its labels");
+  }
+
   TEST_METHOD(NoTwoMarksStandOnOneAnotherOnTheOutpost)
   {
     // C-16: the station's callouts never crowd, on the phone, the tablet and the desktop, the Shield's mark among them.
@@ -996,6 +1022,39 @@ public:
 TEST_CLASS(ChamberlainRailTests)
 {
 public:
+  TEST_METHOD(ReviewingASurveyFromTheMapOpensTheShipWithoutSendingIt)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    std::vector<CommonLogic::OrderRequest> sent;
+    bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.Shows(L"Review flight"));
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.asOf = bench.now;
+    const auto yard = static_cast<std::size_t>(CommonLogic::ModuleKind::Shipyard);
+    report.state.levels[yard] = 1;
+    report.state.queuedLevels[yard] = 1;
+    report.state.sites[yard] = 3;
+    report.fleet = {{5, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle, std::nullopt,
+                     CommonLogic::ShipErrand::Move}};
+    bench.Hear(report, bench.now);
+    bench.OnTheMap();
+    Assert::IsTrue(bench.Shows(L"SUGGESTED ACTION") && bench.Shows(L"Survey Veil"));
+    Assert::IsTrue(bench.ShowsStarting(L"Flight ") && bench.Shows(L"Review flight"));
+    static_cast<void>(bench.Tap(L"Review flight"));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"SEND THE SURVEY SHIP"));
+    Assert::IsTrue(sent.empty());
+  }
+
   TEST_METHOD(TheFirstBuildHintOpensAFreeSiteForTheShipyard)
   {
     SystemBench bench(SYSTEM_TABLET);

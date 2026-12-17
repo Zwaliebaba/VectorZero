@@ -1393,7 +1393,7 @@ std::array<double, 3> StationCamera::BodyCenter() const noexcept
   return {0.0, -(m_bodyRadius + m_orbitHeight), 0.0};
 }
 
-double StationPitchOnLine(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::optional<StationReach> _ships)
+double StationPitchOnLine(const StationPlan& _plan, const Rect& _box, const Rect& _frame, std::optional<StationReach> _ships, float _lowest)
 {
   // Cradle's station at the start, framed in the same box: where it puts the horizon is the line.
   StationPlan start;
@@ -1413,7 +1413,7 @@ double StationPitchOnLine(const StationPlan& _plan, const Rect& _box, const Rect
   start.geometry = _plan.geometry;
   start.heightMeters = foot;
   const float axis = (_box.left + _box.right) * 0.5f;
-  const float line = StationCamera(start, _box, _frame).HorizonAt(axis);
+  const float line = std::min(StationCamera(start, _box, _frame).HorizonAt(axis), _lowest);
 
   // Where _plan's horizon falls at a pitch; it climbs the screen as the camera looks further down.
   StationPlan plan = _plan;

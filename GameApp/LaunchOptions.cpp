@@ -3,8 +3,10 @@
 #include "LaunchOptions.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -26,12 +28,37 @@ constexpr std::wstring_view STATION_ARGUMENT = L"--station";
 constexpr std::wstring_view STATION_MULTISAMPLE_ARGUMENT = L"--station-msaa";
 constexpr std::wstring_view BASE_ARGUMENT = L"--base";
 constexpr std::wstring_view DESK_ARGUMENT = L"--desk";
+constexpr std::wstring_view AWAY_ARGUMENT = L"--away";
+constexpr std::int32_t MOST_AWAY_DAYS = 365;
 
 [[nodiscard]] LaunchParse Failure(std::wstring _error)
 {
   LaunchParse parse;
   parse.error = std::move(_error);
   return parse;
+}
+
+/// _text as a whole number of days from 1 to MOST_AWAY_DAYS, or nothing.
+[[nodiscard]] std::optional<std::int32_t> AwayDays(const std::wstring& _text) noexcept
+{
+  if (_text.empty() || _text.size() > 3)
+  {
+    return std::nullopt;
+  }
+  std::int32_t days = 0;
+  for (const wchar_t digit : _text)
+  {
+    if (digit < L'0' || digit > L'9')
+    {
+      return std::nullopt;
+    }
+    days = days * 10 + (digit - L'0');
+  }
+  if (days < 1 || days > MOST_AWAY_DAYS)
+  {
+    return std::nullopt;
+  }
+  return days;
 }
 
 } // namespace
@@ -95,6 +122,20 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
                                  L"--frame-log measures it.",
                                  argument));
     }
+    else if (argument == AWAY_ARGUMENT)
+    {
+      if (options.awayDays != 0)
+      {
+        return Failure(L"--away is given more than once.");
+      }
+      const std::optional<std::int32_t> days = index + 1 < _arguments.size() ? AwayDays(_arguments[index + 1]) : std::nullopt;
+      if (!days.has_value())
+      {
+        return Failure(L"--away needs the days after it, a whole number from 1 to 365.");
+      }
+      options.awayDays = *days;
+      ++index;
+    }
     else if (argument == BASE_ARGUMENT)
     {
       // The default since D138; kept so that old shortcuts still launch.
@@ -106,7 +147,7 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     else
     {
       return Failure(std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --frame-log, "
-                                 L"--measure-lights, --measure-textures <folder> and --base.",
+                                 L"--measure-lights, --measure-textures <folder>, --away <days> (with --dev) and --base.",
                                  argument));
     }
   }
@@ -114,6 +155,10 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
   if (options.software && !options.dev)
   {
     return Failure(L"--software requires --dev.");
+  }
+  if (options.awayDays != 0 && !options.dev)
+  {
+    return Failure(L"--away requires --dev.");
   }
   if (options.measureLights && !options.measureTextures.empty())
   {

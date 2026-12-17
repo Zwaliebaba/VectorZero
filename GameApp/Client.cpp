@@ -165,16 +165,6 @@ constexpr bool STATION_MULTISAMPLE = false;
   return NeuronClient::LoadGltfFolder(_folder, files, _outTable, droppedTriangles, _cost);
 }
 
-/// A Windows event, closed when it goes.
-struct EventCloser
-{
-  void operator()(HANDLE _event) const noexcept
-  {
-    CloseHandle(_event);
-  }
-};
-using UniqueEvent = std::unique_ptr<std::remove_pointer_t<HANDLE>, EventCloser>;
-
 } // namespace
 
 /// The station's parts, read on a thread of their own while the run, the window, the device and the renderer are made,
@@ -294,6 +284,11 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       m_clock.Anchor() = saved->anchor;
       m_marks = saved->marks;
       resumed = true;
+      // --away, a developer's: the run caught up as if it had been left that many days more (ADR-081).
+      if (m_options.awayDays > 0)
+      {
+        m_clock.Anchor().JumpAhead(WallClock::WallNow(), CommonLogic::SimDuration::Days(m_options.awayDays));
+      }
     }
     else
     {
@@ -319,6 +314,22 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     BeginRun();
   }
   m_startup.Mark(L"save read");
+  // A resumed run catches up across the time it was away on a thread of its own, to the clock's now, while the rest of
+  // the launch is made; the loop's first catch-up covers the seconds after (ADR-081). Every way out of Run takes the run
+  // back first, joining the thread.
+  if (m_runBegun && m_runHost.catchUp)
+  {
+    LendRunForCatchUp(m_clock.Now());
+  }
+  struct RunReturn
+  {
+    Client& client;
+    ~RunReturn()
+    {
+      client.m_runLoan.reset();
+    }
+  };
+  const RunReturn runReturn{*this};
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
@@ -399,6 +410,23 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   {
     StartTextureBench(m_options.measureTextures);
   }
+  // The run back from its catch-up, before anything reads it; the window answers meanwhile, and closed, the launch ends.
+  if (m_runLoan.has_value())
+  {
+    if (!ReturnRun(true))
+    {
+      return Finish(EXIT_OK);
+    }
+    m_startup.Mark(L"catch-up taken back");
+    m_startup.AddPart(L"thread began at", m_catchUpBeganMilliseconds);
+    m_startup.AddPart(L"caught up by", m_catchUpEndedMilliseconds);
+    if (m_runHost.lastCatchUp)
+    {
+      const CatchUpFigures figures = m_runHost.lastCatchUp();
+      m_startup.AddFigure(L"sim time caught up", figures.simHours, L"h");
+      m_startup.AddFigure(L"events fired", static_cast<double>(figures.events), L"events");
+    }
+  }
   // The first frame, asked for through the queue: the wait for the station dispatched every message there was, and
   // the loop below draws only once one comes (ADR-081).
   m_window.RequestRedraw();
@@ -412,6 +440,18 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       // The server's step, in this process for the MVP (ADR-001).
       const NeuronClient::CpuScope event("Client.ServerCatchUp");
       m_runHost.catchUp(m_clock.Now());
+      // A resumed launch's first catch-up in the loop, after the one on its own thread, in the launch's timeline.
+      if (!m_loopCaughtUp && !m_startupReported)
+      {
+        m_loopCaughtUp = true;
+        m_startup.Mark(L"loop's first catch-up");
+        if (m_runHost.lastCatchUp)
+        {
+          const CatchUpFigures figures = m_runHost.lastCatchUp();
+          m_startup.AddFigure(L"sim time caught up", figures.simHours, L"h");
+          m_startup.AddFigure(L"events fired", static_cast<double>(figures.events), L"events");
+        }
+      }
     }
     ObserveAttention();
     if (m_window.TakeMonitorChange())
@@ -690,6 +730,58 @@ std::optional<std::wstring> Client::CreateStation(StationLoad& _load)
   m_startup.AddPart(L"root signatures, PSOs", meshes.pipelineMilliseconds);
   m_startup.AddPart(L"heaps, star map, timers", meshes.otherMilliseconds);
   return std::nullopt;
+}
+
+void Client::LendRunForCatchUp(CommonLogic::SimTime _target)
+{
+  UniqueEvent done(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+  if (done == nullptr)
+  {
+    return;
+  }
+  RunLoan& loan = m_runLoan.emplace();
+  loan.host = std::exchange(m_runHost, RunHost{});
+  loan.visitLog = std::exchange(m_visitLog, VisitLog{});
+  loan.mapUseLog = std::exchange(m_mapUseLog, MapUseLog{});
+  loan.target = _target;
+  loan.done = std::move(done);
+  loan.thread = std::jthread(
+    [&loan]
+    {
+      try
+      {
+        loan.beganMilliseconds = NeuronClient::StartupTimeline::SinceProcessStart();
+        loan.host.catchUp(loan.target);
+        loan.endedMilliseconds = NeuronClient::StartupTimeline::SinceProcessStart();
+      }
+      catch (...)
+      {
+        loan.error = std::current_exception();
+      }
+      SetEvent(loan.done.get());
+    });
+}
+
+bool Client::ReturnRun(bool _dispatch)
+{
+  if (!m_runLoan.has_value())
+  {
+    return true;
+  }
+  const bool open = !_dispatch || m_window.DispatchUntil(m_runLoan->done.get());
+  m_runLoan->thread.join();
+  m_runHost = std::move(m_runLoan->host);
+  m_visitLog = std::move(m_runLoan->visitLog);
+  m_mapUseLog = std::move(m_runLoan->mapUseLog);
+  m_catchUpBeganMilliseconds = m_runLoan->beganMilliseconds;
+  m_catchUpEndedMilliseconds = m_runLoan->endedMilliseconds;
+  const std::exception_ptr error = m_runLoan->error;
+  m_runLoan.reset();
+  if (error != nullptr)
+  {
+    std::rethrow_exception(error);
+  }
+  return open;
 }
 
 void Client::PresentBackground()
@@ -1021,6 +1113,8 @@ void Client::ScheduleWake()
 
 int Client::Finish(int _exitCode)
 {
+  // The run back from its catch-up, if it is still lent, before it is saved.
+  static_cast<void>(ReturnRun(false));
   m_visits.Close(MomentNow());
   PassOnVisits();
   if (m_savePolicy.has_value())

@@ -93,6 +93,12 @@ public:
   {
     return Held().DelayScaleHundredths();
   }
+  /// How many events the run's universe has fired since it was made or restored: what a catch-up stepped, for the
+  /// launch's timeline (ADR-081).
+  [[nodiscard]] std::uint64_t EventsFired() const noexcept
+  {
+    return Held().EventsFired();
+  }
 
   // ── What the seat may read ──────────────────────────────────────────────────────────────────────
 

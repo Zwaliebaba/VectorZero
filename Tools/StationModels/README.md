@@ -5,7 +5,7 @@ The station and the ships are models the owner edits by hand in Blender: one glT
 - **`PartNames.py`**, every part with its number for good, and the points the game needs, which `NeuronClient/StationParts.h` repeats by hand;
 - **`GltfModel.py`**, the game's loader (`NeuronClient/GltfModel.cpp`) in plain Python: the same rules in the same order;
 - **`Check.py`**, which reads every file as the game will, and **`TestCheck.py`**, which tests it; neither needs Blender;
-- **`Render.py`**, which draws the pictures in `Design/Mockups/Station/` for the owner's approval from the files, with Blender;
+- **`Render.py`**, which draws the pictures in the output directory chosen with `--out` for the owner's approval from the files, with Blender;
 - **`TexturedPart.py`**, which makes a textured part in Blender as section 8 says, exports it, and checks what comes through, with Blender;
 - **`MakeTextureMeasure.py`**, which writes the textured parts the measure of textures draws (section 8); **`MakeTexturedSlab.py`**, which writes the slab `MeshParityTests` draws on WARP against the preview (`Tests/NeuronClientTests/Fixtures/TexturedSlab.glb`); and **`MakePngCorpus.py`**, which writes the PNG decoder's test corpus (`Tests/NeuronClientTests/PngCorpus.h`); neither needs Blender;
 - **`MakeExhaust.py`**, which measures the bell of the seat's ship from `SeatShip.glb` and writes `Exhaust.glb`, the hot face of its engine (C-36): run it again after reshaping the ship's engine; `Check.py` fails until the two agree. It needs no Blender;
@@ -29,8 +29,8 @@ python3 Tools/StationModels/Check.py           # no Blender: every file reads cl
 python3 Tools/StationModels/TestCheck.py       # no Blender: the loader's rules, case by case, and the committed files
 
 python3.13 -m pip install -r Tools/StationModels/requirements.txt   # bpy 5.3.1, for the pictures: Python 3.13 only, 428 MB
-python3 Tools/StationModels/Render.py          # every picture, to Design/Mockups/Station/
-python3 Tools/StationModels/Render.py Hulls StationPhone      # some of them
+python3 Tools/StationModels/Render.py --out /tmp/VectorZeroStationModels
+python3 Tools/StationModels/Render.py Hulls StationPhone --out /tmp/VectorZeroStationModels
 python3 Tools/StationModels/Render.py --backfaces --out /tmp/x  # faces seen from behind in magenta
 ```
 
@@ -182,7 +182,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 
 ## 6. The pictures
 
-`Render.py` imports each part's file with Blender's own glTF importer, places the parts by `Seed/Assembly.py`'s rules with the files' Tops, sockets, lock and berth (the Depot's tanks and the Dock's arms keep the seed's turns there), and writes thirteen PNG files to `Design/Mockups/Station/`, each under 400 KB, and fails if one is over.
+`Render.py` imports each part's file with Blender's own glTF importer, places the parts by `Seed/Assembly.py`'s rules with the files' Tops, sockets, lock and berth (the Depot's tanks and the Dock's arms keep the seed's turns there), and writes thirteen PNG files to the output directory chosen with `--out`, each under 400 KB, and fails if one is over.
 
 | File | What it shows |
 |---|---|
@@ -197,7 +197,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | `DockAtNight.png` | the same from the side the star does not light, where the lamps' lights are all there is |
 | `Textured.png` | a part with its three images (section 8): the slab `TexturedPart.py` makes, exported as section 8 says and imported again, drawn in the pictures' own materials as every part is, its images kept: its panels and seams in the base colour, its lit windows in the emission, its seams' grooves in the normal map, the star low from its right |
 
-A part's images are drawn in every picture: the pictures give each material their own colour and finish, and keep the images the file gives it (`Stage.WithImages`), the base colour multiplying the colour, the emission added when the lamps are lit, the normal map at the file's scale. `Design/Mockups/Station/TexturedPreview.png`, beside them, is `Tools/ScreenPreview`'s picture of the station with `MakeTextureMeasure.py`'s textured parts (its README says how).
+A part's images are drawn in every picture: the pictures give each material their own colour and finish, and keep the images the file gives it (`Stage.WithImages`), the base colour multiplying the colour, the emission added when the lamps are lit, the normal map at the file's scale. [The recorded TexturedPreview.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/Station/TexturedPreview.png), beside them, is `Tools/ScreenPreview`'s picture of the station with `MakeTextureMeasure.py`'s textured parts (its README says how).
 
 **The light** is one distant light under a dark sky, the star, its disc 0.062 degrees across as Valen's is, so its shadows' edges widen by 1.08 mm a metre behind their caster as the game's do (D321, ADR-080), with no bounce, and on a lit part its lamps' lights, each as strong against the star as the game makes it (section 7): Blender's point light of 4 pi x the sun's strength x I / 1,731 W for a light of I candela. A face in shadow shows a hundredth of its own colour, so that its edge can be seen. A lit lamp's own face glows for the camera. The pictures before `DockAtNight.png` were rendered before the lights lit them; rendered again, fewer than 300 pixels of `DockWithShips.png` change by more than 8 of 255, since the star outshines a lamp on any face it reaches. The pictures are review material, not the game: the game's renderer draws the same files its own way.
 
@@ -275,7 +275,7 @@ Measured with `TexturedPart.py` on `bpy` 5.3.1, which builds exactly this and ch
 
 ```sh
 python3 Tools/StationModels/TexturedPart.py                 # with bpy: the textured slab made, exported, read back, round-tripped
-python3 Tools/StationModels/Render.py Textured              # with bpy: Design/Mockups/Station/Textured.png
+python3 Tools/StationModels/Render.py Textured --out /tmp/VectorZeroStationModels
 ```
 
 **How the game draws them.** Base colour and emission are `R8G8B8A8_UNORM_SRGB`, read as light; a normal map is `R8G8B8A8_UNORM`. Each has its full chain of mipmaps, made at load: a colour's averaged in linear light, a normal map's averaged and made unit again. A vertex is 52 bytes: position, normal, material, UV and tangent. A part without images draws exactly as before them.

@@ -39,7 +39,17 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   // A new run is a new first week (D138); the Ruler's Desk was retired with its screens (SA.9).
   host.newRun = [&run](const GameApp::NewRunRequest& _request) { return run.BeginFirstWeek(_request.delayScaleHundredths); };
   host.revealTruth = [&run](const std::filesystem::path& _runFolder) { return run.RevealTruth(_runFolder); };
-  host.catchUp = [&run](CommonLogic::SimTime _now) { run.CatchUp(_now); };
+  // Each catch-up's figures, for the launch's timeline (ADR-081). A resumed launch's first catch-up runs on a thread the
+  // client lends the run host to, so they are kept here, beside the run, and read when the host is back.
+  GameApp::CatchUpFigures lastCatchUp;
+  host.catchUp = [&run, &lastCatchUp](CommonLogic::SimTime _now)
+  {
+    const CommonLogic::SimTime from = run.Now();
+    const std::uint64_t firedBefore = run.EventsFired();
+    run.CatchUp(_now);
+    lastCatchUp = {(run.Now() - from).InHours(), run.EventsFired() - firedBefore};
+  };
+  host.lastCatchUp = [&lastCatchUp] { return lastCatchUp; };
   host.seat = [&run]()
   {
     GameApp::SeatFeed feed;
@@ -75,9 +85,10 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
                        _runFolder.wstring(), firstWeek ? L"the Ruler's Desk" : L"the first week",
                        firstWeek ? L"the first week" : L"the Ruler's Desk");
   };
-  host.load = [&run](const std::filesystem::path& _runFolder) -> std::optional<GameApp::RunResume>
+  host.load = [&run, &client](const std::filesystem::path& _runFolder) -> std::optional<GameApp::RunResume>
   {
     std::optional<GameApp::RunFile> file = GameApp::RunFile::ReadFrom(GameApp::RunFile::PathIn(_runFolder));
+    client.Startup().Mark(L"Run.sav read");
     if (!file.has_value())
     {
       return std::nullopt;
@@ -87,6 +98,7 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
     {
       return std::nullopt;
     }
+    client.Startup().Mark(L"run restored");
     // A stage-A save lifted into B's build resumes where it was saved, not weeks on, and the pause
     // between the builds is logged (D155, SB.2).
     if (run.RestoredFromStageA())

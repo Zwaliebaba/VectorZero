@@ -22,7 +22,7 @@ The owner then answered four questions ahead of this design (6 December 2026), r
 
 D66 adds one rule this design keeps throughout: **the tutorial runs on the game's own rules, and only the raider's plan is scripted.**
 
-**How it was made.** The drill was played through its nine steps on main at 32e0de2, by `Tools/ScreenPreview` and a scratch driver that runs the real `DrillFlow` over a real drill run, at the phone and desktop size classes. Previews of what a newcomer sees were in Mockups/Tutorial/drill/ (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`). They are software previews of the draw list, in Inter, not GPU captures. Figures of the tutorial's world are worked out in section 4, with how.
+**How it was made.** The drill was played through its nine steps on main at 32e0de2, by `Tools/ScreenPreview` and a scratch driver that runs the real `DrillFlow` over a real drill run, at the phone and desktop size classes. Previews of what a newcomer sees were in Mockups/Tutorial/drill/ (removed on 10 December 2026; in git at `78e941f`, see [Design/Mockups/README.md](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/README.md)). They are software previews of the draw list, in Inter, not GPU captures. Figures of the tutorial's world are worked out in section 4, with how.
 
 ---
 
@@ -747,7 +747,7 @@ The figures of section 4 were computed with the speed of light and the travel-ti
 
 ## 16. The mockups
 
-In Mockups/Tutorial/ (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`), made as `Interface.md` 16 made the redesign's:
+In Mockups/Tutorial/ (removed on 10 December 2026; in git at `78e941f`, see [Design/Mockups/README.md](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/README.md)), made as `Interface.md` 16 made the redesign's:
 
 - HTML and CSS, rendered by Chromium at a device scale factor of 2;
 - the sources and the script are in `src/`: `make.py` writes the pages, `render.js` renders them;

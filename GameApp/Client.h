@@ -33,11 +33,15 @@
 #include "Workbench.h"
 
 #include <chrono>
+#include <exception>
 #include <filesystem>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
+#include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -45,6 +49,16 @@ namespace GameApp
 {
 
 struct StationLoad;
+
+/// A Windows event, closed when it goes.
+struct EventCloser
+{
+  void operator()(HANDLE _event) const noexcept
+  {
+    CloseHandle(_event);
+  }
+};
+using UniqueEvent = std::unique_ptr<std::remove_pointer_t<HANDLE>, EventCloser>;
 
 /// The client half of VectorZero.exe: the window, the device and the loop that ties them together.
 /// It draws a frame when there is input, when the window changed, or when something on screen moves
@@ -121,6 +135,13 @@ private:
   /// The game's background, presented as soon as the swap chain is there, so that the window shows the game's own dark
   /// from then on while the rest is made (ADR-081).
   void PresentBackground();
+  /// Lends the run, by its host and the logs that reach it, to a thread of its own that catches it up to _target, while the
+  /// rest of the launch is made (ADR-081). Until ReturnRun the client holds none of them, so nothing here can reach the
+  /// run; with no event to wait on, nothing is lent and the loop's first catch-up makes it all, as before.
+  void LendRunForCatchUp(CommonLogic::SimTime _target);
+  /// Takes the run back once its catch-up is done, first dispatching the window's messages as it waits when _dispatch;
+  /// throws again what the thread threw. False if the window was closed during the wait. Nothing when nothing is lent.
+  [[nodiscard]] bool ReturnRun(bool _dispatch);
   /// The first week's system screen and its planet screens (SA.8, ADR-037), the only screens since
   /// SA.9 retired the seat screens (D117). Returns how much sim time may pass before it must be drawn
   /// again; a glide of the zoom asks for its frame through m_glideDueMilliseconds.
@@ -192,6 +213,25 @@ private:
   RunHost m_runHost;
   VisitLog m_visitLog;
   MapUseLog m_mapUseLog;
+  /// The run while it is lent for a resumed launch's catch-up (ADR-081): what the client gave up, the catch-up's target,
+  /// when it began and ended, an exception it met, the event it sets at its end and the thread, last, so that the thread
+  /// is joined before anything it uses goes.
+  struct RunLoan
+  {
+    RunHost host;
+    VisitLog visitLog;
+    MapUseLog mapUseLog;
+    CommonLogic::SimTime target;
+    double beganMilliseconds = 0.0;
+    double endedMilliseconds = 0.0;
+    std::exception_ptr error;
+    UniqueEvent done;
+    std::jthread thread;
+  };
+  std::optional<RunLoan> m_runLoan;
+  double m_catchUpBeganMilliseconds = 0.0; // the last loan's, read once it is back
+  double m_catchUpEndedMilliseconds = 0.0;
+  bool m_loopCaughtUp = false; // the loop's first catch-up is in the launch's timeline
 };
 
 } // namespace GameApp

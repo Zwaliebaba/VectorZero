@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -17,6 +18,7 @@ struct LaunchOptions
   bool frameLog = false;                 // a line a frame to the debugger, for the application smoke test and a device's measure
   bool measureLights = false;            // the measure of the lamps' lights, at launch, written into the run folder (ADR-078)
   std::filesystem::path measureTextures; // the folder of textured parts to measure, at launch; empty for none (ADR-079)
+  std::int32_t awayDays = 0;             // only with --dev: a resumed run caught up as if left this many days more (ADR-081)
 };
 
 /// LaunchOptions, or why there are none.
@@ -42,6 +44,8 @@ struct LaunchParse
 ///   --measure-textures <folder>  runs the same measure on the parts in <folder>, which
 ///                   Tools/StationModels/MakeTextureMeasure.py writes with three images on each, and writes what it
 ///                   found as TextureMeasure-<date>-<time>.json (ADR-079); not with --measure-lights;
+///   --away <days>   only with --dev: a run restored from its save is caught up as if it had been left <days> more days,
+///                   1 to 365, its clock moved on so; for the smoke's measure of a resumed launch (ADR-081);
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is
 ///                   what a launch runs (D138). It was the first week's option before, and
 ///                   shortcuts that still pass it keep working.

@@ -94,7 +94,7 @@ constexpr float FAR_FADE = 0.42f;
 constexpr float FAR_ALPHA = 0.75f;
 constexpr float FAR_TAG_ALPHA = 0.65f;
 /// A pointer at the edge tries this many places along it, either side of its own.
-constexpr int EDGE_TRIES = 9;
+constexpr int EDGE_TRIES = 21;
 /// A compact pointer whose edge is all drawn over tries this many rows in from it (D204).
 constexpr int EDGE_COMPACT_ROWS = 6;
 /// A halo where there is air to make one (D194, D196), past a disc this large.
@@ -393,7 +393,7 @@ std::vector<SystemView::KeyTarget> SystemView::KeyTargets() const
   }
   for (const EdgeTag& edge : m_drawnEdges)
   {
-    targets.push_back({edge.mark, edge.rect});
+    targets.push_back({edge.mark, edge.target});
   }
   return targets;
 }
@@ -509,7 +509,7 @@ std::optional<SystemView::MarkFacts> SystemView::SelectedFacts() const
 
 std::optional<MapMark> SystemView::PickDrawn(Point _window, float _targetPixels) const
 {
-  if (const auto edge = std::ranges::find_if(m_drawnEdges, [&](const EdgeTag& _edge) { return _edge.rect.Contains(_window); });
+  if (const auto edge = std::ranges::find_if(m_drawnEdges, [&](const EdgeTag& _edge) { return _edge.target.Contains(_window); });
       edge != m_drawnEdges.end())
   {
     return edge->mark;
@@ -1239,6 +1239,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     pose.tiltRadians = NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES * std::numbers::pi / 180.0;
     m_camera.EaseTo(pose, system, seconds);
   }
+  float diagramAlpha = 1.0f;
   if (m_pendingGlide.has_value())
   {
     // A frame of the system screen's glide (M29): never written to the map's pose, which it is given.
@@ -1251,6 +1252,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     const MapPose mapPose = glide.map.value_or(m_opening.value_or(m_camera.Shown()));
     const MapPose from = glide.from.has_value() ? BodyPose(*glide.from, mapPose, system, seconds) : mapPose;
     m_camera.Place(PoseBetween(from, BodyPose(glide.to, mapPose, system, seconds), glide.closeness, system, seconds));
+    // The map's annotations recede with the camera, so reversing the glide retraces the fade.
+    // Between two outposts the map is only a passing view of the world.
+    const float left = static_cast<float>(std::clamp(1.0 - glide.closeness, 0.0, 1.0));
+    diagramAlpha = glide.from.has_value() ? 0.0f : left * left * (3.0f - 2.0f * left);
     m_pendingGlide.reset();
   }
   if (std::exchange(m_pendingOpening, false) && m_opening.has_value())
@@ -1761,7 +1766,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       const bool inside = _rect.left >= map.left && _rect.right <= map.right && _rect.top >= map.top && _rect.bottom <= map.bottom;
       return inside && std::ranges::none_of(m_covered, [&](const Rect& _covered) { return Overlaps(_covered, _rect); }) &&
              std::ranges::none_of(sceneTags, [&](const Rect& _tag) { return Overlaps(_tag, _rect); }) &&
-             std::ranges::none_of(edges, [&](const EdgeTag& _other) { return Overlaps(_other.rect, _rect); });
+             std::ranges::none_of(edges, [&](const EdgeTag& _other) { return Overlaps(_other.target, _rect); });
     };
     // The chevron is kept clear as the tag is.
     const float tipSize = markRadius * 1.6f;
@@ -1773,7 +1778,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       {
         return false;
       }
-      edges.push_back({_mark, _rect});
+      edges.push_back({_mark, both, _rect});
       edgeWords.emplace_back(_name, std::move(_shownLine));
       edgeTips.emplace_back(_chevron, direction);
       return true;
@@ -2116,6 +2121,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
 
   // ── 2, the diagram (AC-19): flat theme tokens over the world, never lit ──────────────────────────
   // Each ring once, as hairline polylines cut where they leave the view (M41) and where a body stands.
+  const DrawList::Mark diagram = draw.Here();
   const float leastChord = RING_LEAST_CHORD_PIXELS;
   std::vector<Point> piece;
   std::vector<std::pair<float, float>> open;
@@ -2163,6 +2169,55 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     draw.FillCircle(at, findable, theme.text.WithAlpha(POINT_ALPHA * pointAlpha));
     draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, theme.text.WithAlpha(POINT_RING_ALPHA * pointAlpha));
+  }
+
+  // Home belongs to the first outpost in the report. Recenter can follow a different active outpost.
+  if (!view.Outposts().empty())
+  {
+    for (const SceneDisc& disc : m_scene.discs)
+    {
+      if (disc.body != view.Outposts().front().report.body || disc.depth <= 0.0 || disc.sphere <= 0.0f)
+      {
+        continue;
+      }
+      const Point at = {map.left + disc.pixel.x, map.top + disc.pixel.y};
+      const float size = _ui.Pixels(1.2);
+      const float radius = disc.radiusPixels + size;
+      const float stroke = std::max(1.0f, _ui.Pixels(0.23));
+      // Ease out before the moon shares its primary's tap target (D236). Keep the YOU tag.
+      float visibility = disc.sphere;
+      if (disc.primary.has_value())
+      {
+        const SceneDisc& primary = m_scene.discs[*disc.primary];
+        if (primary.depth > 0.0)
+        {
+          const float apart = std::max(std::abs(disc.pixel.x - primary.pixel.x), std::abs(disc.pixel.y - primary.pixel.y));
+          const float free = std::clamp(apart / _ui.TargetPixels() - 0.5f, 0.0f, 1.0f);
+          visibility *= free * free * (3.0f - 2.0f * free);
+        }
+      }
+      if (visibility <= 0.0f)
+      {
+        continue;
+      }
+      const Color cyan = theme.home.WithAlpha(visibility);
+      // Leave space for the house at the top. The four selection corners remain outside the arcs.
+      constexpr float PI = std::numbers::pi_v<float>;
+      for (int quadrant = 0; quadrant < 4; ++quadrant)
+      {
+        std::array<Point, 17> arc;
+        for (std::size_t step = 0; step < arc.size(); ++step)
+        {
+          const float angle = (static_cast<float>(quadrant) + 0.14f + 0.72f * static_cast<float>(step) / 16.0f) * PI * 0.5f;
+          arc[step] = {at.x + radius * std::cos(angle), at.y + radius * std::sin(angle)};
+        }
+        draw.Polyline(arc, stroke, cyan);
+      }
+      const float top = at.y - radius;
+      draw.Line({at.x - size, top}, {at.x, top - size}, stroke, cyan);
+      draw.Line({at.x, top - size}, {at.x + size, top}, stroke, cyan);
+      draw.StrokeRect({at.x - size * 0.64f, top, at.x + size * 0.64f, top + size * 0.8f}, cyan, stroke);
+    }
   }
 
   // The seat's orders in flight, at light speed, and its ships' courses, on the plane.
@@ -2273,11 +2328,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     const float nameHeight = _ui.Measure(_name, nameStyle, viewport.width).height;
     draw.FillRect({_rect.left, _rect.top, _rect.left + barWidth, _rect.bottom}, theme.accent.WithAlpha(TAG_BAR_ALPHA * _alpha));
-    haloText(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right + textInset, _rect.top + nameHeight},
+    haloText(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right, _rect.top + nameHeight},
              _nameColor.WithAlpha(_nameColor.alpha * _alpha));
     if (!_line.empty())
     {
-      haloText(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right + textInset, _rect.bottom},
+      haloText(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right, _rect.bottom},
                theme.mutedText.WithAlpha(theme.mutedText.alpha * _alpha));
     }
   };
@@ -2291,7 +2346,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       continue;
     }
     const Rect rect = {tag.rect.left + map.left, tag.rect.top + map.top, tag.rect.right + map.left, tag.rect.bottom + map.top};
-    if (tag.leader)
+    if (tag.leader || (disc != nullptr && disc->sphere > 0.0f))
     {
       // From the tag to the edge of what it names.
       const Point at = disc != nullptr ? Point{disc->pixel.x + map.left, disc->pixel.y + map.top} : mark->pixel.value_or(Point{});
@@ -2301,7 +2356,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       if (apart > r)
       {
         draw.Line(from, {at.x + (from.x - at.x) / apart * r, at.y + (from.y - at.y) / apart * r}, 1.0f,
-                  theme.accent.WithAlpha(0.6f * tag.alpha));
+                  theme.accent.WithAlpha(0.6f * tag.alpha * (tag.leader ? 1.0f : disc->sphere)));
       }
     }
     const float away = disc != nullptr ? farness(*disc) : 0.0f;
@@ -2379,6 +2434,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
         }
       }
     }
+  }
+
+  if (diagramAlpha < 1.0f)
+  {
+    draw.FadeSince(diagram, diagramAlpha);
   }
 
   // ── The legend, and when to draw again ─────────────────────────────────────────────────────────

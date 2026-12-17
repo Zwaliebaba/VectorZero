@@ -140,6 +140,7 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   case RailSection::Hint:
     card.heading = RailHeading::Hint;
     card.tag = L"Hint";
+    card.surveyReady = _item.surveyReady;
     break;
   case RailSection::Offer:
     // Optional (D24): its expiry is drawn as a fact, without a threat's colour (D265).
@@ -240,7 +241,11 @@ std::uint64_t RailCard::Key() const noexcept
   };
   hash = (hash ^ static_cast<std::uint64_t>(heading)) * PRIME;
   mix(title);
-  mix(detail);
+  // An updated arrival time is still the same recommendation.
+  if (!surveyReady)
+  {
+    mix(detail);
+  }
   mix(when);
   return hash;
 }
@@ -321,6 +326,18 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   storeFull(_base.pool.materials, L"materials");
   storeFull(_base.pool.propellant, L"propellant");
 
+  // Only a survey supplied by the chamberlain can lead an all-clear panel.
+  auto hints = ofSection(RailSection::Hint);
+  if (cards.empty())
+  {
+    const auto survey = std::ranges::find(hints, true, &RailItem::surveyReady);
+    if (survey != hints.end())
+    {
+      cards.push_back(CardOf(**survey, now, _base.startSinceMonday));
+      hints.erase(survey);
+    }
+  }
+
   // Offers (D265): in a group of their own under what needs the player, the soonest to expire first.
   std::vector<const RailItem*> offers = ofSection(RailSection::Offer);
   std::ranges::stable_sort(offers, {}, [](const RailItem* _item) { return _item->decideBy.value_or(NEVER); });
@@ -330,7 +347,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   }
 
   // Hints (D182): after what needs the player, in a style of their own, and never in its count.
-  for (const RailItem* item : ofSection(RailSection::Hint))
+  for (const RailItem* item : hints)
   {
     cards.push_back(CardOf(*item, now, _base.startSinceMonday));
   }
@@ -453,13 +470,18 @@ float EventRail::CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, 
   const float textWidth = TextWidthOf(_ui, _card, _widthPixels);
   const TextStyle small = Small(_ui, NeuronClient::FontWeight::Bold);
   const TextStyle regular = Small(_ui, NeuronClient::FontWeight::Regular);
+  const float lineHeight = _ui.Measure(L"0", small, textWidth).height;
+  const float chip = MarkedNew(_card.Key()) ? _ui.Measure(L"NEW", small, textWidth).width + lineHeight * 0.9f : 0.0f;
   float height = 2.0f * padding;
-  height += _ui.Measure(_card.title, {_ui.Body().emPixels, NeuronClient::FontWeight::Bold}, textWidth).height;
+  height += _ui.Measure(_card.title, {_ui.Body().emPixels, NeuronClient::FontWeight::Bold}, std::max(1.0f, textWidth - chip)).height;
+  if (_card.surveyReady)
+  {
+    height += lineHeight + padding;
+  }
   if (!_card.detail.empty())
   {
     height += _ui.Measure(_card.detail, _ui.Body(), textWidth).height;
   }
-  const float lineHeight = _ui.Measure(L"0", small, textWidth).height;
   height += static_cast<float>(TimeLinesOf(_ui, _card, textWidth, small, regular)) * lineHeight;
   return height;
 }
@@ -507,7 +529,17 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   // when it does not fit whole.
   const float lineHeight = _ui.Measure(L"0", smallBold, textWidth).height;
   const int timeLines = TimeLinesOf(_ui, _card, textWidth, smallBold, smallRegular);
-  const float timeTop = _area.bottom - padding - static_cast<float>(timeLines) * lineHeight;
+  const float actionHeight = _card.surveyReady ? lineHeight + padding : 0.0f;
+  const float timeTop = _area.bottom - padding - static_cast<float>(timeLines) * lineHeight - actionHeight;
+  if (_card.surveyReady)
+  {
+    // The entire card remains one keyboard and touch target. Its jump only opens the send sheet.
+    const Rect action = {textLeft, timeTop + padding * 0.5f, textRight, _area.bottom - padding * 0.5f};
+    _ui.Draw().FillRect(action, theme.raised, corner);
+    TextStyle centered = smallBold;
+    centered.align = NeuronClient::TextAlign::Center;
+    _ui.LabelLine(action, L"Review flight", centered, theme.accent);
+  }
   const TextStyle title = {_ui.Body().emPixels, NeuronClient::FontWeight::Bold};
   float titleRight = textRight;
   if (isNew)
@@ -521,16 +553,17 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
     _ui.LabelLine(chip, L"NEW", centered, theme.accent);
     titleRight = chip.left - lineHeight * 0.3f;
   }
+  const Color ink = _card.heading == RailHeading::News ? theme.mutedText : theme.text;
   const float titleHeight = _ui.Measure(_card.title, title, titleRight - textLeft).height;
   if (y + titleHeight <= timeTop + 0.5f)
   {
-    y += _ui.Label({textLeft, y, titleRight, timeTop}, _card.title, title, theme.text);
+    y += _ui.Label({textLeft, y, titleRight, timeTop}, _card.title, title, ink);
   }
   else if (y + lineHeight <= timeTop + 0.5f)
   {
     TextStyle oneLine = title;
     oneLine.singleLine = true;
-    _ui.LabelLine({textLeft, y, titleRight, y + lineHeight}, _card.title, oneLine, theme.text);
+    _ui.LabelLine({textLeft, y, titleRight, y + lineHeight}, _card.title, oneLine, ink);
     y += lineHeight;
   }
   if (!_card.detail.empty())
@@ -628,6 +661,7 @@ void EventRail::Prepare(const BaseSnapshot& _base)
   if (m_attention.has_value() && attention > *m_attention)
   {
     m_collapsed = false;
+    m_first = 0;
   }
   m_attention = attention;
 }
@@ -841,7 +875,8 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
       const RailCard& card = cards[i];
       const OperationsGroup cardGroup = GroupOf(card.heading);
       // Each group's heading over its first card: its shape, its word, in its colour.
-      const bool heads = cardGroup != group;
+      const bool suggested = i == 0 && card.surveyReady;
+      const bool heads = suggested || cardGroup != group;
       const float headingHeight = heads ? groupHeight : 0.0f;
       const float height = CardHeight(_ui, card, width);
       if (y + headingHeight + height > _area.bottom - side && i > m_first)
@@ -855,10 +890,11 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
         const float middle = y + headingHeight * 0.55f;
         _ui.DrawGlyph(GlyphOf(card.heading), {_area.left + side, middle - glyph * 0.5f, _area.left + side + glyph, middle + glyph * 0.5f},
                       color);
-        _ui.LabelLine({_area.left + side + glyph * 1.6f, y, _area.right - side, y + headingHeight}, GroupName(cardGroup), smallBold, color);
+        _ui.LabelLine({_area.left + side + glyph * 1.6f, y, _area.right - side, y + headingHeight},
+                      suggested ? L"SUGGESTED ACTION" : GroupName(cardGroup), smallBold, color);
         y += headingHeight;
       }
-      group = cardGroup;
+      group = suggested ? std::nullopt : std::optional{cardGroup};
       const Rect cardArea = {_area.left + side, y, _area.right - side, std::min(y + height, _area.bottom - side)};
       if (DrawCard(_ui, cardArea, card, i, false))
       {

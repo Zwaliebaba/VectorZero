@@ -168,6 +168,19 @@ public:
       plan.pitchRadians = GameApp::StationPitchOnLine(plan, box, frame);
       Assert::AreEqual(line, GameApp::StationCamera(plan, box, frame).HorizonAt(axis), 0.5f, L"On the line at its own pitch");
     }
+
+    // D324: a box that binds the station by its width puts Cradle's own line below the screen; a lowest line holds it.
+    const NeuronClient::Rect narrow = {1'148.0f, 189.0f, 1'583.0f, 1'531.0f};
+    const NeuronClient::Rect surface = {0.0f, 0.0f, 2'880.0f, 1'920.0f};
+    const float narrowAxis = (narrow.left + narrow.right) * 0.5f;
+    constexpr float LOWEST = 1'800.0f;
+    Assert::IsTrue(GameApp::StationCamera(start, narrow, surface).HorizonAt(narrowAxis) > surface.bottom,
+                   L"Off the screen at the plain pitch");
+    StationPlan held = start;
+    held.pitchRadians = GameApp::StationPitchOnLine(start, narrow, surface, std::nullopt, LOWEST);
+    Assert::AreEqual(LOWEST, GameApp::StationCamera(held, narrow, surface).HorizonAt(narrowAxis), 0.5f, L"On the lowest line");
+    Assert::AreEqual(GameApp::StationPitchRadians(), GameApp::StationPitchOnLine(start, box, frame, std::nullopt, LOWEST),
+                     L"A line above the lowest is kept");
   }
 
   TEST_METHOD(AModuleNotBuiltOrOnlyQueuedIsACollar)

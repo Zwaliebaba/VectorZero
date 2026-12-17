@@ -6,6 +6,7 @@
 #include "SimTime.h"
 #include "WallClock.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -18,6 +19,14 @@ struct RunResume
 {
   ClockAnchor anchor;
   RunMarks marks;
+};
+
+/// What the host's last catch-up covered, for the launch's timeline (ADR-081): the sim time it stepped across, in hours,
+/// and the events it fired. Figures about the step, not the world: the client learns nothing of the run from them.
+struct CatchUpFigures
+{
+  double simHours = 0.0;
+  std::uint64_t events = 0;
 };
 
 /// What the client asks of the server it runs beside (ADR-015, ADR-016). In VectorZero.exe the
@@ -34,6 +43,9 @@ struct RunHost
 
   /// Fires every event due up to the client's clock.
   std::function<void(CommonLogic::SimTime)> catchUp;
+
+  /// What the last catchUp covered (ADR-081).
+  std::function<CatchUpFigures()> lastCatchUp;
 
   /// What the seat may read now: its view, its brief, where it is and the run's delay scale. The
   /// client adds its own map and clock.
