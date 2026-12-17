@@ -22,7 +22,7 @@ MvpPlan 3.7 and 3.8 give the client four things to do: find the run folder, tell
 - A wall time earlier than the anchor reads as the anchor's own sim time. So a system clock that is set back cannot take sim time back past the anchor. It can still take sim time back to the anchor; that limit is not enforced.
 - `ClockAnchor::Serialize` saves the speed beside the wall time and the sim time. That adds a field to ADR-006's "clock anchor".
 - `RunMarks` holds whether the run counts and its delay scale, and is saved too. Without it, a restart would forget that the run stopped counting.
-- `Run.sav` does not yet write the anchor or the marks; whoever wires it calls both `Serialize` methods.
+- `Run.sav` does not yet write the anchor or the marks; whoever wires it calls both `Serialize` methods. *Done since: ADR-016, `RunHost::save`.*
 
 **Visits** (`VisitTracker`, which reads no clock, is fed `Attend`, `Leave`, `Activity`, `Tick` and `Close`, and is tested in `GameAppTests`).
 

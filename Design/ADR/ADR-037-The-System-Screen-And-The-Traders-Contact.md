@@ -150,7 +150,7 @@ ScreenPreview gains:
 
 ## Not done here
 
-- **"Send a ship here"** waits for the ship orders' send sheet on main (D166).
-- **The map beyond the home group** is stage B's.
+- **"Send a ship here"** waits for the ship orders' send sheet on main (D166). *Done since: D166's send sheet, and far places by D224 (ADR-050).*
+- **The map beyond the home group** is stage B's. *Done since: stage B's map, SB.8 (ADR-065 to ADR-067).*
 - **The owner's device run.** The zoom's glide and the pinch are judged on the ARM64 device. The previews are software pictures of the draw list, and say so.
 - **The Governor's relief with a trader inbound** is checked only through the twin run: no situation is raised, so relief is never weighed with a trader inbound. `MayBeHostile` in the relief's count has no test of its own.

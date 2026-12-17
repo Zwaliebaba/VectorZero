@@ -45,5 +45,5 @@ On the Linux g++ shim on 11 December 2026, by `RequestTests`, in SB.10's game wi
 
 ## Not done here
 
-- **The rail's goods card and its load split (SB.6c).** Until then the cargo is sent as the drafted order, unaltered.
-- **Permission to found and D160's second body (SB.6b).**
+- **The rail's goods card and its load split (SB.6c).** Until then the cargo is sent as the drafted order, unaltered. *Landed with ADR-062.*
+- **Permission to found and D160's second body (SB.6b).** *Landed as ADR-063.*

@@ -103,11 +103,11 @@ Mutations that disabled the swallowing, the second-tap check, the reveal, the cl
 
 These are PR 3 and PR 4 of Overhaul 2.19:
 
-- The scene's latches (M35, M40), and the crumb and Hollin's count moving onto them.
-- Pips (M37, M38, M17), the sphere ↔ point fade (M39), rings in millimetres (M41) and the star's hand-off (M42).
-- The priority order for tags and marks, and PageUp and PageDown (M44, M50).
-- "Send a ship here" on far places with flight time at 1 g (D224), and the map-use log (D225).
-- The art checklist AC-1 to AC-20, the metric scripts, and the driver's `scale:M`.
+- The scene's latches (M35, M40), and the crumb and Hollin's count moving onto them. *Done since: ADR-051.*
+- Pips (M37, M38, M17), the sphere ↔ point fade (M39), rings in millimetres (M41) and the star's hand-off (M42). *Done since: ADR-051.*
+- The priority order for tags and marks, and PageUp and PageDown (M44, M50). *Done since: ADR-051.*
+- "Send a ship here" on far places with flight time at 1 g (D224), and the map-use log (D225). *Done since: `SendSheet` and `MapUse` (D224, D225).*
+- The art checklist AC-1 to AC-20, the metric scripts, and the driver's `scale:M`. *The checklist and the metric script landed with ADR-052. The driver's `scale:M` was not built: the scenarios zoom by `wheel:`.*
 - The hardware runs H1 to H9 (`Design/Playtests/SystemMapHardware.md`). They are the owner's.
 
 ## Amended, 15 December 2026: the handoff goes on to the station (C-20)

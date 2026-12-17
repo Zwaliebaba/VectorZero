@@ -136,7 +136,7 @@ The previews are `d-`, `t-` and `p-system-outpost`, `-map` and `-marrow`, with `
 ## Not done here
 
 - **Not built: the mockup's details that A's content cannot show:**
-  - "View colony", which comes with B's colony;
+  - "View colony", which comes with B's colony; *Retired: a far colony's card offers "View base" (SB.8, ADR-067).*
   - the track annotation's "Earliest at …" line, which needs the track's own arrival;
   - the mockup's typeface, whose engine has one family;
   - "CONCEPT PREVIEW".
