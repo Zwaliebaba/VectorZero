@@ -649,8 +649,12 @@ def Footprint(_uv, _levels, _across):
   # How the pixel's footprint lies on the image, from its UVs' derivatives, as the GPU's derivatives give them: the
   # mipmap it reads, and for the game's eight times anisotropy (ADR-079), its longer axis in UV and how many taps along it.
   height, width = _levels[0].shape[:2]
-  du = np.stack(np.gradient(_uv[..., 0]), axis=-1) * _across  # (d/dy, d/dx) of u
-  dv = np.stack(np.gradient(_uv[..., 1]), axis=-1) * _across
+  # A face a single pixel wide or tall has no neighbour to difference against: its edge is repeated, as a 2 x 2 quad's
+  # helper lanes give a derivative of nothing along that axis.
+  rows, columns = _uv.shape[:2]
+  uv = np.pad(_uv, ((0, 1 if rows < 2 else 0), (0, 1 if columns < 2 else 0), (0, 0)), mode='edge')
+  du = (np.stack(np.gradient(uv[..., 0]), axis=-1) * _across)[:rows, :columns]  # (d/dy, d/dx) of u
+  dv = (np.stack(np.gradient(uv[..., 1]), axis=-1) * _across)[:rows, :columns]
   alongX = np.stack([du[..., 1], dv[..., 1]], axis=-1)
   alongY = np.stack([du[..., 0], dv[..., 0]], axis=-1)
   scale = np.array([width, height], dtype=float)
