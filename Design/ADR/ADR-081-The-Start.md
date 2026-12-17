@@ -75,6 +75,18 @@ What they say:
 - **The debug heap was the D3D12 debug layer's cost and the Release parse's**, as above: CI's first figures overstated both, for a cause the owner's runs do not have.
 - **The owner's machine is not measured.** The read side by side takes as many threads as it runs, so a desktop of eight or more processors should read the station faster than CI's four; the timeline, in Visual Studio's output window, says by how much.
 
+## A resumed run's catch-up
+
+A run restored from its save catches up, on the loop's first pass and before its first frame, across the time it was away: the smoke, which starts a new run, never does. The timeline marks `Run.sav read`, `run restored` and `first catch-up`, with the sim hours it covered and the events it fired (`HostedRun::EventsFired`). `GameLogicTests.HostedRunTests.AResumedFirstWeeksCatchUpIsTimedOverAnHourADayAndAWeek` times it from a first week saved at its start and three days in, in CI's logic legs, without the debug heap (runs 50011756487 and 50011790317):
+
+| Caught up | Events | Debug, saved at 0 h | Debug, saved at 72 h | Release, saved at 0 h | Release, saved at 72 h |
+|---|---:|---:|---:|---:|---:|
+| 1 hour | 722 | 15 ms | 17 ms | 0.2 ms | 0.3 ms |
+| 1 day | 17,343 | 347 ms | 401 ms | 7 ms | 9 ms |
+| 7 days | 121,280 | 2,720 ms | 2,935 ms | 56 ms | 76 ms |
+
+The events are those from the save three days in, counted on Linux. Restoring takes 3 ms in Debug and 0.1 ms in Release. The cost is the events, about 24 microseconds each in Debug and half a microsecond in Release, so it grows with the time away: in Debug a day away adds 0.4 s of dark before the first frame, and a week 2.9 s; in Release, under 0.1 s for a week. How to take it off the first frame is open, and not chosen here.
+
 ## Measured, and not done
 
 - **Optimising `Png.cpp` and `TextureMips.cpp` alone in Debug.** Not done. MSVC refuses `/O2` with `/RTC1` (its command-line error 8016), which Debug has from `UseDebugLibraries`, so each file would need `BasicRuntimeChecks` turned off as well as its `Optimization` set: a setting that is not about optimisation, differing between the configurations, on two items, where `Build/CheckProjectFiles.py` reads the configurations' own groups and not an item's. That is the drift `AGENTS.md` section 3 forbids. Measured on Linux as a stand-in, GCC with its checked library, the two files at `-O2` and the rest at `-O0`: the decode's wall time falls from 240 to 102 ms and a 2,048 chain from 128 to 47 ms, after the pointers above. It was not measured on MSVC, which would take a build of its own.
