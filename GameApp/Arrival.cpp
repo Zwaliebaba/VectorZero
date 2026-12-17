@@ -24,17 +24,12 @@ using NeuronClient::Rect;
 
 constexpr double PI = std::numbers::pi;
 
-/// The camera at the station as the ship comes in (C-36). The core's face, white through the ship's throat, is seen
-/// only from within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches
-/// from the station's side of the ship. While the ship is far it stands behind the station and above it: the station
-/// dark in the foreground, the ship beyond it with the white point of its throat. Between ARRIVAL_CAMERA_MOVE_FROM and
-/// _UNTIL into the approach it moves round the station's side, out along the lock's face and down, for the turn-over
-/// and the lock: on a wide frame to beside Command's lock and above it; on a tall one, 17 degrees across, 400 m out to
-/// the side, by the middle of the turn-over, so that the 30 m ship and Command stand in the frame together. It keeps
-/// the ship where the frame has room for it. On a frame taller than wide, at its middle across, the station below it
-/// and the premise above it in the sky; as the camera comes round it aims between the ship and Command's middle. On a
-/// wider frame, at a third and then a fifth of the way across, the station to the other side. Its places are from the
-/// lock's face, out along it, to the camera's side of it, and up.
+/// Shot 5's camera, C-36's behind Command (D330). The core's face, white through the ship's throat, is seen only from
+/// within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches from
+/// behind the station and above it: the station dark in the foreground, the ship beyond it with the white point of its
+/// throat. It keeps the ship high in the frame and about a third of the way across, so that while the ship is kilometres
+/// out Command's top still stands at the frame's foot, on its other side. Its place is from the lock's face, out along
+/// it, to the camera's side of it, and up.
 struct WatchMount
 {
   double outMeters;
@@ -43,24 +38,44 @@ struct WatchMount
   double shipAcross; // where the ship is held: the frame's half-width, -1 at the left edge
   double shipUp;     // and its half-height, 1 at the top
 };
-constexpr WatchMount TALL_FAR = {-160.0, 25.0, 100.0, 0.0, 0.0};
-constexpr WatchMount WIDE_FAR = {-160.0, 25.0, 100.0, -0.3, 0.0};
-constexpr WatchMount TALL_NEAR = {40.0, 400.0, 60.0, 0.0, 0.0};
-constexpr WatchMount WIDE_NEAR = {15.0, 60.0, 25.0, -0.4, 0.2};
-constexpr double WATCH_FIELD_RADIANS = 36.0 * PI / 180.0;
-/// On a tall frame the camera comes round more slowly, to the middle of the turn-over, and aims between the ship and
-/// Command, this far above the lock, the middle of Command's core and cap: so that it never loses the station.
-constexpr std::int64_t TALL_MOVE_UNTIL_MILLISECONDS = 13'000;
-constexpr double COMMAND_MIDDLE_ABOVE_LOCK_METERS = 7.0;
+constexpr WatchMount TALL_FAR = {-160.0, 25.0, 100.0, -0.35, 0.65};
+constexpr WatchMount WIDE_FAR = {-160.0, 25.0, 100.0, -0.3, 0.65};
+
+/// The seat's ship's nose, forward of its centre along its -Z (Tools/StationModels/Hulls.py).
+constexpr double SEAT_SHIP_NOSE_METERS = 15.0;
+/// Shot 2: the camera stands this far back from the ship's nose, on the line that puts the nose this far below Hollin's
+/// middle, and tilts from between the two down to the limb, this far over the horizon, between these moments of the shot.
+constexpr double OVER_NOSE_METERS = 300.0;
+constexpr double NOSE_BELOW_HOLLIN_RADIANS = 3.5 * PI / 180.0;
+constexpr double LIMB_END_RADIANS = 2.2 * PI / 180.0;
+constexpr std::int64_t TILT_FROM_MILLISECONDS = 4'000;
+constexpr std::int64_t TILT_BEFORE_END_MILLISECONDS = 3'000;
+/// Shot 3: Hollin this far over the frame's middle.
+constexpr double CROSSING_HOLLIN_HIGH_RADIANS = 1.5 * PI / 180.0;
+/// Shot 4: the camera's place on the ship, to its side, up and back toward the nose, and the share of the station's height
+/// it aims at.
+constexpr std::array<double, 3> AHEAD_MOUNT = {8.0, 6.0, 20.0};
+constexpr double AHEAD_AIM_SHARE = 0.55;
+/// Shot 6: the point the camera looks at, back from the dock point along the lock's face and up, midway between
+/// Command's far side and the ship's nose when the shot begins; and how far to the side of it the camera stands, on the
+/// side the star lights.
+constexpr double SIDE_AIM_OUT_METERS = -3.4;
+constexpr double SIDE_AIM_UP_METERS = 5.0;
+constexpr double SIDE_METERS = 230.0;
+/// Shot 7: the camera stands this far from the bell's exit, this far off the engine's axis outward from Command, within
+/// the 17.8 degrees from which the whole throat shows; and the throat stands this far up the bell from its exit
+/// (Tools/StationModels/MakeExhaust.py).
+constexpr double BELL_METERS = 30.0;
+constexpr double BELL_OFF_AXIS_RADIANS = 12.0 * PI / 180.0;
+constexpr double THROAT_IN_BELL_METERS = 2.905;
+/// The depth the shots draw between: far enough for the wreck, near enough for what each shot holds close.
+constexpr double FILM_FAR_METERS = 20'000.0;
 
 /// Drawn back to the whole station: 24 degrees, the station's height a share of the view, the limb a share of its foot.
 constexpr double WIDE_FIELD_RADIANS = 24.0 * PI / 180.0;
 constexpr double WIDE_LIMB_SHARE = 0.15;
 constexpr double WIDE_HEIGHT_MARGIN = 1.6; // the view's height against the station's
 constexpr double WIDE_WIDTH_MARGIN = 3.0;  // the view's width against the reach of its widest part
-
-constexpr double NEAR_METERS = 2.0;
-constexpr double FAR_METERS = 6'000.0;
 
 /// How far behind the light's front a lamp is lit whole, as a share of the span it climbs.
 constexpr float LAMP_RAMP_SHARE = 0.15f;
@@ -78,10 +93,15 @@ constexpr std::int64_t COME_ON_MILLISECONDS = 500;
   return t * t * (3.0f - 2.0f * t);
 }
 
+/// When the burn begins and cuts off, and the ship docks, into the approach.
+constexpr std::int64_t BURN_FROM_MILLISECONDS = ARRIVAL_COAST_MILLISECONDS;
+constexpr std::int64_t CUTOFF_MILLISECONDS = ARRIVAL_COAST_MILLISECONDS + ARRIVAL_BURN_MILLISECONDS;
+constexpr std::int64_t DOCKS_MILLISECONDS = CUTOFF_MILLISECONDS + ARRIVAL_THRUSTERS_MILLISECONDS;
+
 /// How far the ship has turned over, 0 to 1, eased, _approachMilliseconds into the approach.
 [[nodiscard]] float TurnShareAt(std::int64_t _approachMilliseconds) noexcept
 {
-  const std::int64_t turning = _approachMilliseconds - ARRIVAL_BURN_MILLISECONDS;
+  const std::int64_t turning = _approachMilliseconds - CUTOFF_MILLISECONDS;
   return SmoothStep(Clamp01(static_cast<double>(turning) / static_cast<double>(ARRIVAL_TURN_MILLISECONDS)));
 }
 
@@ -220,19 +240,44 @@ std::optional<std::int64_t> Arrival::RisingMilliseconds(std::int64_t _nowMillise
   return m_climbSkipped.has_value() && _nowMilliseconds >= *m_climbSkipped ? std::max(since, ARRIVAL_RISE_MILLISECONDS) : since;
 }
 
+std::int64_t Arrival::FilmMilliseconds(std::int64_t _nowMilliseconds) const noexcept
+{
+  if (m_skippedAt.has_value() && _nowMilliseconds >= *m_skippedAt)
+  {
+    return ARRIVAL_DARK_MILLISECONDS + ARRIVAL_APPROACH_MILLISECONDS;
+  }
+  return std::clamp<std::int64_t>(_nowMilliseconds - m_start, 0, ARRIVAL_DARK_MILLISECONDS + ARRIVAL_APPROACH_MILLISECONDS);
+}
+
+std::size_t Arrival::ShotIndex(std::int64_t _nowMilliseconds) const noexcept
+{
+  const std::int64_t film = FilmMilliseconds(_nowMilliseconds);
+  std::size_t shot = 0;
+  while (shot + 1 < ARRIVAL_SHOTS.size() && ARRIVAL_SHOTS[shot + 1].fromMilliseconds <= film)
+  {
+    ++shot;
+  }
+  return shot;
+}
+
 double Arrival::ShipOutMeters(std::int64_t _nowMilliseconds) const noexcept
 {
   // The thrusters: braked at v / R to rest at the lock, s before it. The burn: braked at (v0 - v) / c to v at the cut-off,
-  // r before it, where it is the thrusters' distance out, v R / 2. Both are reckoned from whole milliseconds.
-  constexpr double THRUSTERS_SECONDS = static_cast<double>(ARRIVAL_APPROACH_MILLISECONDS - ARRIVAL_BURN_MILLISECONDS) / 1000.0;
+  // r before it, where it is the thrusters' distance out, v R / 2. The coast: at v0 to where the burn begins, k before
+  // it. All are reckoned from whole milliseconds.
+  constexpr double THRUSTERS_SECONDS = static_cast<double>(ARRIVAL_THRUSTERS_MILLISECONDS) / 1000.0;
   constexpr double CUTOFF_OUT_METERS = ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND * THRUSTERS_SECONDS * 0.5;
   const std::int64_t approach = ApproachMilliseconds(_nowMilliseconds);
-  if (approach >= ARRIVAL_BURN_MILLISECONDS)
+  if (approach >= CUTOFF_MILLISECONDS)
   {
-    const double left = static_cast<double>(ARRIVAL_APPROACH_MILLISECONDS - approach) / 1000.0;
+    const double left = static_cast<double>(std::max<std::int64_t>(0, DOCKS_MILLISECONDS - approach)) / 1000.0;
     return ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND * left * left / (2.0 * THRUSTERS_SECONDS);
   }
-  const std::int64_t before = ARRIVAL_BURN_MILLISECONDS - approach;
+  if (approach < BURN_FROM_MILLISECONDS)
+  {
+    return ARRIVAL_START_METERS + ARRIVAL_START_SPEED_METERS_PER_SECOND * static_cast<double>(BURN_FROM_MILLISECONDS - approach) / 1000.0;
+  }
+  const std::int64_t before = CUTOFF_MILLISECONDS - approach;
   const double slowed = (ARRIVAL_START_SPEED_METERS_PER_SECOND - ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND) * static_cast<double>(before) /
                         (2.0 * static_cast<double>(ARRIVAL_BURN_MILLISECONDS));
   return CUTOFF_OUT_METERS + static_cast<double>(before) / 1000.0 * (ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND + slowed);
@@ -250,19 +295,31 @@ float Arrival::BurnShare(std::int64_t _nowMilliseconds) const noexcept
   {
     return 0.0f;
   }
-  return ApproachMilliseconds(_nowMilliseconds) < ARRIVAL_BURN_MILLISECONDS ? 1.0f : 0.0f;
+  const std::int64_t approach = ApproachMilliseconds(_nowMilliseconds);
+  return approach >= BURN_FROM_MILLISECONDS && approach < CUTOFF_MILLISECONDS ? 1.0f : 0.0f;
 }
 
 double Arrival::CoreHeat(std::int64_t _nowMilliseconds) const noexcept
 {
-  // Since the cut-off: through the thrusters' turn, and on at the lock once the ship is there.
-  std::int64_t since = std::max<std::int64_t>(0, ApproachMilliseconds(_nowMilliseconds) - ARRIVAL_BURN_MILLISECONDS);
-  const ArrivalPhase phase = Phase(_nowMilliseconds);
-  if (phase != ArrivalPhase::Dark && phase != ArrivalPhase::Approach)
+  // A skipped arrival is at the lock with its core long cold.
+  if (m_skippedAt.has_value() && _nowMilliseconds >= *m_skippedAt)
   {
-    since += std::max<std::int64_t>(0, _nowMilliseconds - DockedAt());
+    return 0.0;
   }
-  const double fallen = ARRIVAL_CORE_FALL_KELVIN_PER_SECOND * static_cast<double>(since) / 1000.0;
+  // Before the burn, as long as it has yet to reach full temperature; after it, since the cut-off: through the thrusters'
+  // turn, the rest at the lock, and on once the camera has drawn back.
+  const std::int64_t approach = ApproachMilliseconds(_nowMilliseconds);
+  std::int64_t off = std::max<std::int64_t>(0, BURN_FROM_MILLISECONDS - approach);
+  if (approach >= CUTOFF_MILLISECONDS)
+  {
+    off = approach - CUTOFF_MILLISECONDS;
+    const ArrivalPhase phase = Phase(_nowMilliseconds);
+    if (phase != ArrivalPhase::Dark && phase != ArrivalPhase::Approach)
+    {
+      off += std::max<std::int64_t>(0, _nowMilliseconds - DockedAt());
+    }
+  }
+  const double fallen = ARRIVAL_CORE_FALL_KELVIN_PER_SECOND * static_cast<double>(off) / 1000.0;
   return std::max(0.0, 1.0 - fallen / ARRIVAL_CORE_KELVIN);
 }
 
@@ -339,7 +396,8 @@ ArrivalCamera::ArrivalCamera(const ArrivalView& _view, const Rect& _frame) noexc
   const double height = std::max(1.0, static_cast<double>(_frame.Height()));
   m_focalPixels = static_cast<float>(height * 0.5 / std::tan(_view.fieldOfViewRadians * 0.5));
   const std::array<double, 3> target = {m_eye[0] + m_forward[0], m_eye[1] + m_forward[1], m_eye[2] + m_forward[2]};
-  m_clip = NeuronClient::MeshLookAt(m_eye, target, {0.0, 1.0, 0.0}, _view.fieldOfViewRadians, width / height, NEAR_METERS, FAR_METERS);
+  m_clip =
+    NeuronClient::MeshLookAt(m_eye, target, {0.0, 1.0, 0.0}, _view.fieldOfViewRadians, width / height, _view.nearMeters, _view.farMeters);
 }
 
 std::optional<Point> ArrivalCamera::ScreenAt(const std::array<double, 3>& _point) const noexcept
@@ -483,6 +541,89 @@ MeshTransform ArrivalExhaustPose(const Arrival& _arrival, double _turnRadians, f
                                 ArrivalShipPose(_arrival, _turnRadians, _lockHeightMeters, _geometry, _nowMilliseconds));
 }
 
+namespace
+{
+
+[[nodiscard]] std::array<double, 3> Unit(const std::array<double, 3>& _v) noexcept
+{
+  const double length = std::max(1e-12, std::sqrt(Dot(_v, _v)));
+  return {_v[0] / length, _v[1] / length, _v[2] / length};
+}
+
+/// The yaw and pitch that look along _direction.
+void LookAlong(ArrivalView& _view, const std::array<double, 3>& _direction) noexcept
+{
+  const std::array<double, 3> along = Unit(_direction);
+  _view.yawRadians = std::atan2(-along[0], -along[2]);
+  _view.pitchRadians = std::asin(std::clamp(-along[1], -1.0, 1.0));
+}
+
+/// Hollin's direction from the station, opposite the star (D193).
+[[nodiscard]] std::array<double, 3> HollinToward(double _turnRadians) noexcept
+{
+  const std::array<float, 3> sun = ArrivalSunToward(_turnRadians);
+  return Unit({-static_cast<double>(sun[0]), -static_cast<double>(sun[1]), -static_cast<double>(sun[2])});
+}
+
+/// A direction at the yaw of _horizontal's and _elevationRadians above the level.
+[[nodiscard]] std::array<double, 3> AtElevation(const std::array<double, 3>& _horizontal, double _elevationRadians) noexcept
+{
+  const std::array<double, 3> level = Unit({_horizontal[0], 0.0, _horizontal[2]});
+  return {level[0] * std::cos(_elevationRadians), std::sin(_elevationRadians), level[2] * std::cos(_elevationRadians)};
+}
+
+/// How far a camera on the course must stand from the wreck for it to cross Hollin's disc, through the middle, in
+/// ARRIVAL_WRECK_CROSSING_MILLISECONDS: the ship's speed across the line to Hollin over the rate that crossing asks.
+[[nodiscard]] double WreckDistanceMeters(double _turnRadians) noexcept
+{
+  const std::array<double, 3> hollin = HollinToward(_turnRadians);
+  const double along = Dot(hollin, LockFace(_turnRadians));
+  const double across = ARRIVAL_START_SPEED_METERS_PER_SECOND * std::sqrt(std::max(0.0, 1.0 - along * along));
+  const double rate = 2.0 * HollinAngularRadiusRadians() / (static_cast<double>(ARRIVAL_WRECK_CROSSING_MILLISECONDS) / 1000.0);
+  return across / rate;
+}
+
+/// The vertical field of a shot's lens over a frame of _aspect.
+[[nodiscard]] double FieldUpTheHeight(const ArrivalShot& _shot, double _aspect) noexcept
+{
+  const double field = _shot.fieldDegrees * PI / 180.0;
+  if (_shot.fieldUpTheHeight || _aspect >= 1.0)
+  {
+    return field;
+  }
+  return 2.0 * std::atan(std::tan(field * 0.5) / std::max(0.1, _aspect));
+}
+
+} // namespace
+
+std::array<double, 3> ArrivalWreckPlace(double _turnRadians, float _lockHeightMeters, const StationGeometry& _geometry) noexcept
+{
+  // Shot 3's camera rides above the course by what puts the wreck, seen on the line to Hollin, at the lock's height. It
+  // is on that line at ARRIVAL_WRECK_CROSSES: there, the wreck is Hollin's direction's level part times the distance on
+  // from the ship.
+  Arrival arrival(0);
+  const double out = arrival.ShipOutMeters(ARRIVAL_WRECK_CROSSES_MILLISECONDS);
+  const std::array<double, 3> dock = ArrivalDockPoint(_turnRadians, _lockHeightMeters, _geometry);
+  const std::array<double, 3> face = LockFace(_turnRadians);
+  const std::array<double, 3> hollin = HollinToward(_turnRadians);
+  const double distance = WreckDistanceMeters(_turnRadians);
+  return {dock[0] + face[0] * out + hollin[0] * distance, dock[1], dock[2] + face[2] * out + hollin[2] * distance};
+}
+
+MeshTransform ArrivalWreckPose(double _turnRadians, float _lockHeightMeters, const StationGeometry& _geometry,
+                               std::int64_t _milliseconds) noexcept
+{
+  // A turn in two and a half minutes about an axis tipped from the hull's own.
+  constexpr double TUMBLE_MILLISECONDS = 150'000.0;
+  constexpr float TIP_RADIANS = 0.6f;
+  const double tumble = 2.0 * PI * std::fmod(static_cast<double>(_milliseconds), TUMBLE_MILLISECONDS) / TUMBLE_MILLISECONDS;
+  const std::array<double, 3> place = ArrivalWreckPlace(_turnRadians, _lockHeightMeters, _geometry);
+  const MeshTransform turned = NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::X, static_cast<float>(tumble)),
+                                                      NeuronClient::MeshTurned(MeshAxis::Z, TIP_RADIANS));
+  return NeuronClient::MeshThen(
+    turned, NeuronClient::MeshMoved(static_cast<float>(place[0]), static_cast<float>(place[1]), static_cast<float>(place[2])));
+}
+
 ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians, double _aspect, double _lookYawRadians,
                           double _lookPitchRadians, std::int64_t _nowMilliseconds) noexcept
 {
@@ -498,52 +639,109 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   }
   const std::array<double, 3> face = LockFace(_turnRadians);
   const std::array<double, 3> right = {face[2], 0.0, -face[0]}; // the view's right, looking in along the face
-  const double out = _arrival.ShipOutMeters(_nowMilliseconds);
   const std::array<double, 3> dock = ArrivalDockPoint(_turnRadians, lockHeight, _plan.geometry);
-
-  // At the station, watching the ship come in: behind and above it while the ship is far, then beside Command's lock.
-  ArrivalView chase;
-  const bool tall = _aspect < 1.0;
-  const WatchMount& distant = tall ? TALL_FAR : WIDE_FAR;
-  const WatchMount& close = tall ? TALL_NEAR : WIDE_NEAR;
-  const std::int64_t moveUntil = tall ? TALL_MOVE_UNTIL_MILLISECONDS : ARRIVAL_CAMERA_MOVE_UNTIL_MILLISECONDS;
-  const double move = static_cast<double>(
-    SmoothStep(Clamp01(static_cast<double>(_arrival.ApproachMilliseconds(_nowMilliseconds) - ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS) /
-                       static_cast<double>(moveUntil - ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS))));
-  const auto mix = [move](double _distant, double _close) { return _distant + (_close - _distant) * move; };
-  // Out along the face and to the side as it goes, down only late, so that it passes round the station and not through it.
-  const double along = mix(distant.outMeters, close.outMeters);
-  const double side = mix(distant.sideMeters, close.sideMeters);
-  const double up = distant.upMeters + (close.upMeters - distant.upMeters) * move * move;
-  const double lockOut = -static_cast<double>(SEAT_SHIP_OUT_METERS); // the lock's face, from the dock point
-  chase.eye = {dock[0] + face[0] * (lockOut + along) + right[0] * side, dock[1] + up,
-               dock[2] + face[2] * (lockOut + along) + right[2] * side};
-  const std::array<double, 3> toShip = {dock[0] + face[0] * out - chase.eye[0], dock[1] - chase.eye[1],
-                                        dock[2] + face[2] * out - chase.eye[2]};
-  const double halfHeight = WATCH_FIELD_RADIANS * 0.5;
-  const double halfWidth = std::atan(std::max(0.1, _aspect) * std::tan(halfHeight));
-  // Forward is (-sin yaw, -sin pitch, -cos yaw cos pitch). Turned right by a, the ship stands a to the left; looking down
-  // by b more, it stands b higher.
-  chase.yawRadians = std::atan2(-toShip[0], -toShip[2]) + mix(distant.shipAcross, close.shipAcross) * halfWidth;
-  chase.pitchRadians =
-    std::atan2(-toShip[1], std::sqrt(toShip[0] * toShip[0] + toShip[2] * toShip[2])) + mix(distant.shipUp, close.shipUp) * halfHeight;
-  if (tall)
+  const std::array<double, 3> hollin = HollinToward(_turnRadians);
+  const auto at = [&](const std::array<double, 3>& _from, double _out, double _side, double _up)
   {
-    // Between the ship and the middle of Command, the two at once, as the camera comes round.
-    const auto unit = [](const std::array<double, 3>& _v)
-    {
-      const double length = std::max(1e-9, std::sqrt(Dot(_v, _v)));
-      return std::array<double, 3>{_v[0] / length, _v[1] / length, _v[2] / length};
-    };
-    const std::array<double, 3> ship = unit(toShip);
-    const std::array<double, 3> middle = unit({-chase.eye[0], dock[1] + COMMAND_MIDDLE_ABOVE_LOCK_METERS - chase.eye[1], -chase.eye[2]});
-    const std::array<double, 3> between = unit({ship[0] + middle[0], ship[1] + middle[1], ship[2] + middle[2]});
-    const double betweenYaw = std::atan2(-between[0], -between[2]);
-    const double betweenPitch = std::asin(std::clamp(-between[1], -1.0, 1.0));
-    chase.yawRadians += std::remainder(betweenYaw - chase.yawRadians, 2.0 * PI) * move;
-    chase.pitchRadians += (betweenPitch - chase.pitchRadians) * move;
+    return std::array<double, 3>{_from[0] + face[0] * _out + right[0] * _side, _from[1] + _up,
+                                 _from[2] + face[2] * _out + right[2] * _side};
+  };
+  const auto shipAt = [&](std::int64_t _at) { return at(dock, _arrival.ShipOutMeters(_at), 0.0, 0.0); };
+
+  // The shot that runs (D330): a camera of its own, cut to from the last with nothing between. From the draw-back on, the
+  // last shot's camera as it was then.
+  const std::size_t index = _arrival.ShotIndex(_nowMilliseconds);
+  const ArrivalShot& shot = ARRIVAL_SHOTS[index];
+  const std::int64_t film = _arrival.FilmMilliseconds(_nowMilliseconds);
+  const std::int64_t shotEnds = index + 1 < ARRIVAL_SHOTS.size() ? ARRIVAL_SHOTS[index + 1].fromMilliseconds
+                                                                 : ARRIVAL_DARK_MILLISECONDS + ARRIVAL_APPROACH_MILLISECONDS;
+  const std::array<double, 3> ship = shipAt(_nowMilliseconds);
+  ArrivalView chase;
+  chase.fieldOfViewRadians = FieldUpTheHeight(shot, _aspect);
+  chase.nearMeters = 10.0;
+  chase.farMeters = FILM_FAR_METERS;
+  switch (shot.kind)
+  {
+  case ArrivalShotKind::Stars:
+    // Beside the ship, up and away from the star, Hollin and the ice: the stars alone.
+    chase.eye = ship;
+    LookAlong(chase, {-0.2 * right[0] + 0.4 * face[0], 0.9, -0.2 * right[2] + 0.4 * face[2]});
+    break;
+  case ArrivalShotKind::HollinOverNose:
+  {
+    // Back from the nose on the line that puts it under Hollin, riding with the ship; the star behind the camera.
+    const std::array<double, 3> nose = at(ship, SEAT_SHIP_NOSE_METERS, 0.0, 0.0);
+    const double hollinElevation = std::asin(hollin[1]);
+    const std::array<double, 3> toNose = AtElevation(hollin, hollinElevation - NOSE_BELOW_HOLLIN_RADIANS);
+    chase.eye = {nose[0] - toNose[0] * OVER_NOSE_METERS, nose[1] - toNose[1] * OVER_NOSE_METERS, nose[2] - toNose[2] * OVER_NOSE_METERS};
+    const double tilt = static_cast<double>(
+      SmoothStep(Clamp01(static_cast<double>(film - shot.fromMilliseconds - TILT_FROM_MILLISECONDS) /
+                         static_cast<double>(shotEnds - shot.fromMilliseconds - TILT_FROM_MILLISECONDS - TILT_BEFORE_END_MILLISECONDS))));
+    const double from = hollinElevation - NOSE_BELOW_HOLLIN_RADIANS * 0.5;
+    const double to = -HorizonDepressionRadians() + LIMB_END_RADIANS;
+    LookAlong(chase, AtElevation(hollin, from + (to - from) * tilt));
+    chase.nearMeters = 20.0;
+    break;
   }
-  chase.fieldOfViewRadians = WATCH_FIELD_RADIANS;
+  case ArrivalShotKind::HollinCrossing:
+  {
+    // Above the course by what puts the wreck at the lock's height, moving with the ship: its motion carries the wreck
+    // across Hollin's face.
+    const double distance = WreckDistanceMeters(_turnRadians);
+    chase.eye = at(ship, 0.0, 0.0, -hollin[1] * distance);
+    LookAlong(chase, AtElevation(hollin, std::asin(hollin[1]) - CROSSING_HOLLIN_HIGH_RADIANS));
+    chase.nearMeters = 20.0;
+    break;
+  }
+  case ArrivalShotKind::StationAhead:
+  {
+    // On the ship, beside its hull toward the nose, looking past its tail at the station ahead.
+    chase.eye = at(ship, AHEAD_MOUNT[2], AHEAD_MOUNT[0], AHEAD_MOUNT[1]);
+    LookAlong(chase, {-chase.eye[0], static_cast<double>(_plan.heightMeters) * AHEAD_AIM_SHARE - chase.eye[1], -chase.eye[2]});
+    chase.nearMeters = 20.0;
+    break;
+  }
+  case ArrivalShotKind::BehindCommand:
+  {
+    const bool tall = _aspect < 1.0;
+    const WatchMount& mount = tall ? TALL_FAR : WIDE_FAR;
+    const double lockOut = -static_cast<double>(SEAT_SHIP_OUT_METERS); // the lock's face, from the dock point
+    chase.eye = at(dock, lockOut + mount.outMeters, mount.sideMeters, mount.upMeters);
+    const std::array<double, 3> toShip = {ship[0] - chase.eye[0], ship[1] - chase.eye[1], ship[2] - chase.eye[2]};
+    const double halfHeight = chase.fieldOfViewRadians * 0.5;
+    const double halfWidth = std::atan(std::max(0.1, _aspect) * std::tan(halfHeight));
+    // Forward is (-sin yaw, -sin pitch, -cos yaw cos pitch). Turned right by a, the ship stands a to the left; looking down
+    // by b more, it stands b higher.
+    chase.yawRadians = std::atan2(-toShip[0], -toShip[2]) + mount.shipAcross * halfWidth;
+    chase.pitchRadians = std::atan2(-toShip[1], std::sqrt(toShip[0] * toShip[0] + toShip[2] * toShip[2])) + mount.shipUp * halfHeight;
+    break;
+  }
+  case ArrivalShotKind::Side:
+  {
+    // Still, to the side the star lights, level with a point between Command and the ship.
+    const std::array<double, 3> aim = at(dock, SIDE_AIM_OUT_METERS, 0.0, SIDE_AIM_UP_METERS);
+    chase.eye = at(aim, 0.0, -SIDE_METERS, 0.0);
+    LookAlong(chase, {aim[0] - chase.eye[0], aim[1] - chase.eye[1], aim[2] - chase.eye[2]});
+    chase.nearMeters = 20.0;
+    break;
+  }
+  case ArrivalShotKind::UpTheBell:
+  {
+    // Below the docked ship, off the engine's axis away from Command, looking up the bell at the throat.
+    const MeshTransform exhaust = ArrivalExhaustPose(_arrival, _turnRadians, lockHeight, _plan.geometry, _nowMilliseconds);
+    const std::array<double, 3> exit = {exhaust[3], exhaust[7], exhaust[11]};
+    const std::array<double, 3> axis = Unit({-exhaust[2], -exhaust[6], -exhaust[10]}); // up the bell: the part's -Z
+    const std::array<double, 3> throat = {exit[0] + axis[0] * THROAT_IN_BELL_METERS, exit[1] + axis[1] * THROAT_IN_BELL_METERS,
+                                          exit[2] + axis[2] * THROAT_IN_BELL_METERS};
+    const double c = std::cos(BELL_OFF_AXIS_RADIANS);
+    const double s = std::sin(BELL_OFF_AXIS_RADIANS);
+    chase.eye = {exit[0] + (-axis[0] * c + face[0] * s) * BELL_METERS, exit[1] + (-axis[1] * c) * BELL_METERS,
+                 exit[2] + (-axis[2] * c + face[2] * s) * BELL_METERS};
+    LookAlong(chase, {throat[0] - chase.eye[0], throat[1] - chase.eye[1], throat[2] - chase.eye[2]});
+    chase.nearMeters = 2.0;
+    break;
+  }
+  }
   // The draw-back turns the short way round to the station's rest.
   chase.yawRadians = _turnRadians + std::remainder(chase.yawRadians - _turnRadians, 2.0 * PI);
 
@@ -568,6 +766,8 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   view.yawRadians = lerp(chase.yawRadians, wide.yawRadians, share) + _lookYawRadians;
   view.pitchRadians = lerp(chase.pitchRadians, wide.pitchRadians, share) + _lookPitchRadians;
   view.fieldOfViewRadians = lerp(chase.fieldOfViewRadians, wide.fieldOfViewRadians, share);
+  view.nearMeters = lerp(chase.nearMeters, wide.nearMeters, share);
+  view.farMeters = lerp(chase.farMeters, wide.farMeters, share);
   return view;
 }
 

@@ -32,6 +32,7 @@ struct ArrivalLayout
   std::optional<NeuronClient::Point> ship;      // where the ship's centre is drawn
   std::optional<NeuronClient::Rect> shipBox;    // the box the ship's hull is drawn in, while all of it is in front of the camera
   std::optional<NeuronClient::Rect> stationBox; // the box the station is drawn in, likewise
+  std::optional<NeuronClient::Point> wreck;     // where the wreck's centre is drawn, while it is in front of the camera
 };
 
 /// The arrival (D298, Design/3DPlan.md section 5; ADR-073): before a new run begins, the player's small ship comes in
