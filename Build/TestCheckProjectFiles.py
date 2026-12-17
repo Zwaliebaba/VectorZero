@@ -6,7 +6,8 @@
 The client half (NeuronClient, GameApp) never reaches the server half (NeuronServer, GameLogic), where the truth of
 the world lives. This copies the tree, plants each way the client half could reach GameLogic, one at a time, and runs
 the checker on each copy. It fails unless the untouched copy is clean and every planted copy is refused, for the
-reason planted. It also plants merge conflict markers in the plan, which the checker must refuse anywhere in the tree.
+reason planted. It also plants merge conflict markers in the plan, which the checker must refuse anywhere in the tree, and a model
+left out of the executable's copies or copied by a wildcard.
 """
 
 import pathlib
@@ -57,6 +58,18 @@ def PlantConflictMarkers(tree):
   Edit(tree / 'Design' / 'MvpPlan.md', '## 16. ', f'{ours} HEAD\nours\n{middle}\ntheirs\n{theirs} origin/main\n\n## 16. ')
 
 
+def PlantMissingModel(tree):
+  path = tree / 'VectorZero' / 'VectorZero.vcxproj'
+  text = path.read_bytes().decode('utf-8')
+  start = text.index('    <CopyFileToFolders Include="..\\GameData\\Models\\ArrayTip.glb">')
+  end = text.index('</CopyFileToFolders>', start) + len('</CopyFileToFolders>\r\n')
+  path.write_bytes((text[:start] + text[end:]).encode('utf-8'))
+
+
+def PlantModelWildcard(tree):
+  Edit(tree / 'Tests' / 'NeuronClientTests' / 'NeuronClientTests.vcxproj', 'GameData\\Models\\ArrayTip.glb', 'GameData\\Models\\*.glb')
+
+
 # Each plant, and what the checker must say about it.
 CASES = [
   ('a project reference from GameApp to GameLogic', PlantProjectReference, 'references GameLogic'),
@@ -65,6 +78,8 @@ CASES = [
   ('a GameApp source including a GameLogic header by a relative path', PlantRelativeInclude, '"../GameLogic/World.h" by a path'),
   ('a NeuronClient source including <GameLogic/Universe.h>', PlantAngleInclude, '<GameLogic/Universe.h>, a project\'s header by a path'),
   ('merge conflict markers left in the plan', PlantConflictMarkers, 'holds a merge conflict marker'),
+  ('a model the executable does not copy', PlantMissingModel, 'does not copy GameData/Models/ArrayTip.glb'),
+  ('the models copied by a wildcard', PlantModelWildcard, 'by a wildcard; name each model'),
 ]
 
 

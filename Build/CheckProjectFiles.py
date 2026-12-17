@@ -19,7 +19,9 @@ It reads the solution and the project files, never the build, so it runs in seco
     section 2;
   - a definition of the Windows macro family outside WindowsHeaders.h, or <windows.h> included anywhere else (section 4);
   - a project folder missing from .clang-tidy's HeaderFilterRegex, whose headers would then be checked by nothing.
-  - a merge conflict's markers left in a text file of the tree: a line that begins with seven '<', '=' or '>'.
+  - a merge conflict's markers left in a text file of the tree: a line that begins with seven '<', '=' or '>';
+  - a project that copies the station's models but leaves out a .glb of GameData/Models, names one that is not there,
+    or copies one anywhere but its folder beside the build's output (ADR-077): the projects list the files, not a wildcard.
 """
 
 import pathlib
@@ -466,6 +468,35 @@ def CheckConflictMarkers():
         Problem(f'{relative.as_posix()}:{line_number}', 'holds a merge conflict marker; resolve the conflict')
 
 
+MODELS_DIRECTORY = 'GameData/Models'
+MODELS_DESTINATION = '$(OutDir)GameData\\Models'
+
+
+def CheckModelCopies(project, root):
+  """A project that copies any of the station's models copies every one of them, named one by one."""
+  where = Relative(project)
+  copied = {}
+  for element in root.iter(f'{MSBUILD}CopyFileToFolders'):
+    include = element.get('Include', '')
+    path = (project.parent / pathlib.PureWindowsPath(include).as_posix()).resolve()
+    if path.parent != (ROOT / MODELS_DIRECTORY).resolve():
+      continue
+    if '*' in include or '?' in include:
+      Problem(where, f'copies {include} by a wildcard; name each model, as Visual Studio keeps them (ADR-077)')
+      continue
+    copied[path.name] = element
+    destination = element.find(f'{MSBUILD}DestinationFolders')
+    if destination is None or destination.text != MODELS_DESTINATION:
+      Problem(where, f'copies {path.name} somewhere other than {MODELS_DESTINATION}')
+  if not copied:
+    return
+  on_disk = {path.name for path in (ROOT / MODELS_DIRECTORY).glob('*.glb')}
+  for name in sorted(on_disk - copied.keys()):
+    Problem(where, f'does not copy {MODELS_DIRECTORY}/{name}; add it beside the other models, or the build leaves it behind')
+  for name in sorted(copied.keys() - on_disk):
+    Problem(where, f'copies {MODELS_DIRECTORY}/{name}, which is not there')
+
+
 def CheckHeaderFilter(project_names):
   configuration = (ROOT / '.clang-tidy').read_text(encoding='utf-8')
   match = re.search(r"^HeaderFilterRegex:\s*'\(([^)]*)\)", configuration, re.M)
@@ -493,6 +524,7 @@ def Main():
     settings = CheckSettings(project, root)
     CheckEdges(project, root, settings)
     CheckFiles(project, root)
+    CheckModelCopies(project, root)
     for path in sorted(project.parent.rglob('*')):
       if path.is_file() and 'CompiledShader' not in path.relative_to(project.parent).parts:
         CheckSource(path)

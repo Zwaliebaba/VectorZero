@@ -103,7 +103,7 @@ Measured, on the committed files:
   - the committed files.
 - `GameAppTests`: the boxed table carries the seed palette, Tops, sockets and points; a test moves the points in a table and finds the ships move with them, and another lengthens Command's decks and moves a boom's socket and finds the stack follows; `SeedStackTests`, for one CI run (49736866191), proved the stack bit-equal to the old constants.
 - `Tools/StationModels`: `GltfModel.py`, `Check.py` and `TestCheck.py` in the standard library, and `Render.py` by Blender's glTF importer. `Seed/` gains `WriteGlb.py` and keeps C-28's `ObjModel.py` for its record. The README is rewritten for the Blender flow. `Tools/ScreenPreview`: the driver reads the files with the game's reader, and `Render.py` with the Python one.
-- The build copies `GameData/Models/*.glb` by `CopyFileToFolders`, and CI's step that proves an edited model is copied again reads `Keel.glb`; `.gitattributes` marks `*.glb` binary, and `.gitignore` keeps the folder to the parts' files.
+- The build copies `GameData/Models/*.glb` by `CopyFileToFolders`, one item a file in both `VectorZero.vcxproj` and `NeuronClientTests.vcxproj`, as Visual Studio keeps them (the owner's list of 17 December 2026, in place of a wildcard): `Build/CheckProjectFiles.py` refuses a project that copies any model and leaves one of the folder's out, names one that is not there, or copies by a wildcard. A new part's file is added to both projects by hand, and CI's step that proves an edited model is copied again reads `Keel.glb`; `.gitattributes` marks `*.glb` binary, and `.gitignore` keeps the folder to the parts' files.
 
 ## Amended, 16 December 2026: the files carry the lamps' lights (C-30, ADR-078)
 
