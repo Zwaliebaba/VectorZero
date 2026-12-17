@@ -406,6 +406,9 @@ private:
   bool m_shieldStruck = false;            // and a strike on it was still to be seen
   std::size_t m_siegeStrikes = 0;         // how many times a siege's fire has landed, which picks the next raider and height
   bool m_reducedMotion = false;
+  std::vector<BaseSite> m_previousSites;
+  std::optional<std::size_t> m_completedSite;
+  std::int64_t m_completedAt = 0;
   bool m_dockOpen = false;               // the Ships panel is open, and the camera at the Dock (C-18)
   double m_glide = 0.0;                  // how far the glide to the Dock has gone, not eased: 0 at rest, 1 there
   std::optional<std::int64_t> m_glideAt; // the clock when the glide was last moved on

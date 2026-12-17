@@ -160,6 +160,8 @@ void SystemScreen::ForgetRun() noexcept
   m_lastOutpost.reset();
   m_noticeAt.reset();
   m_refusals.clear();
+  m_queuedOrder.reset();
+  m_submitted.reset();
   m_readOrders = false;
   m_stripCollapsed = false;
   m_railOpen = false;
@@ -593,9 +595,33 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   {
     m_hintBody.reset();
   }
-  ReadPanes(_feed, _orders, start);
+  // Observe the existing submit result, including orders prompted by hints. A later report can
+  // replace only its own acknowledgement. The presentation never submits an order of its own.
+  SeatOrders orders = _orders;
+  m_submitted.reset();
+  if (orders.submit)
+  {
+    orders.submit = [this, submit = std::move(orders.submit)](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin _origin)
+    {
+      const auto id = submit(_request, _origin);
+      if (id && !m_submitted)
+      {
+        m_submitted = id;
+      }
+      return id;
+    };
+  }
+  ReadPanes(_feed, orders, start);
   for (const CommonLogic::OrderRecord& record : _feed.view->Orders())
   {
+    if (record.resultKnown && m_queuedOrder == record.order.id)
+    {
+      m_queuedOrder.reset();
+      if (!m_refused)
+      {
+        m_noticeAt.reset();
+      }
+    }
     if (!record.resultKnown || !(record.lapsed || record.refusal || record.shipRefusal || record.sendRefusal || record.researchRefusal) ||
         std::ranges::find(m_refusals, record.order.id) != m_refusals.end())
     {
@@ -818,6 +844,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     if ((result.queued || planet.refused) && !(m_reported && m_noticeAt == _ui.Now()))
     {
       m_noticeAt = _ui.Now();
+      m_queuedOrder = m_submitted;
       m_refused = planet.refused;
       m_reported = false;
       m_stroke = _ui.Animating();
@@ -941,8 +968,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   const BaseSnapshot rail = RailOver(home, _frame.feed, _startSinceMonday);
   m_rail.SetCollapsed(landscape && m_railCollapsed);
   m_rail.Prepare(rail);
-  const bool railAwake = _frame.wallMilliseconds < m_starAwakeUntil.value_or(_frame.wallMilliseconds);
-  m_rail.SetClock(railAwake ? std::optional<double>{static_cast<double>(_frame.wallMilliseconds) / 1000.0} : std::nullopt);
+  m_rail.SetClock(static_cast<double>(_frame.wallMilliseconds) / 1000.0);
   if (landscape)
   {
     footer = {_area.left, _area.bottom - footerHeight, _area.right, _area.bottom};
@@ -962,7 +988,6 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     mapArea = {_area.left, _area.top, _area.right, footer.top};
     railArea = {_area.left, std::max(mapArea.top, footer.top - EventRail::StripHeight(_ui)), _area.right, footer.top};
   }
-  m_layout.rail = railArea;
   m_layout.footer = footer;
   m_layout.map = mapArea;
 
@@ -1147,6 +1172,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     railArea.top = std::lerp(railArea.bottom, railArea.top, portrait);
   }
+  m_layout.rail = railArea;
   if (railSheet)
   {
     covered.push_back(railArea);
@@ -1257,11 +1283,6 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     {
       m_railOpen = false;
       static_cast<void>(_ui.Openness(NeuronClient::MakeId("map-portrait-rail"), false));
-    }
-    if (m_rail.Marking())
-    {
-      _result.redrawAfterWallMilliseconds =
-        std::min(_result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
     }
   }
   if (!landscape)
@@ -1737,6 +1758,7 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       if (holds && pane.orders.SendShip(send.ship, send.to, send.errand, send.temperament.value_or(CommonLogic::Temperament::Steady)))
       {
         _result.queued = true;
+        m_queuedOrder = m_submitted;
         m_refused = false;
         m_send.Close();
         break;
@@ -1782,13 +1804,13 @@ std::optional<SystemTab> SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const R
       const float u = _ui.Progress(*m_noticeAt, NeuronClient::CONFIRM_MILLISECONDS);
       if (u < 1.0f)
       {
-        draw.StrokeCircle(at, radius + _ui.Pixels(1.2) * NeuronClient::Respond(u), _ui.Pixels(0.25),
-                          ink.WithAlpha(0.65f * (1.0f - u) * (1.0f - u)));
+        draw.StrokeCircle(at, radius + _ui.Pixels(NeuronClient::CONFIRM_OFFSET_MILLIMETERS) * NeuronClient::Respond(u),
+                          _ui.Pixels(NeuronClient::STROKE_MILLIMETERS), ink.WithAlpha(0.65f * (1.0f - u) * (1.0f - u)));
       }
     }
-    else if (m_stroke && age < 800)
+    else if (m_stroke && age < NeuronClient::EMPHASIS_MILLISECONDS)
     {
-      const float opacity = 1.0f - _ui.Progress(*m_noticeAt + 200, 600);
+      const float opacity = 1.0f - _ui.Progress(*m_noticeAt + NeuronClient::ERROR_HOLD_MILLISECONDS, NeuronClient::ERROR_FADE_MILLISECONDS);
       draw.StrokeRect(_area.Inflated(-1.0f), ink.WithAlpha(opacity), 1.0f);
     }
   }

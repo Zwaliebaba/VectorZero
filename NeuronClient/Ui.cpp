@@ -206,12 +206,12 @@ void Ui::Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, s
 
 void Ui::Sheet(WidgetId _id, const Rect& _area, Color _color, float _corner)
 {
-  Backing(_id, _area, _color, _corner, 120);
+  Backing(_id, _area, _color, _corner, SHEET_CLOSE_MILLISECONDS);
   const float left = 1.0f - Respond(Reveal(ChildId(_id, 94), SHEET_MILLISECONDS));
   if (left > 0.0f)
   {
-    const float x = _area.left + Pixels(1.5) * left;
-    m_draw->FillRect({x, _area.top, x + Pixels(0.25), _area.bottom}, m_theme.accent.WithAlpha(left));
+    const float x = _area.left + Pixels(SHEET_EDGE_MILLIMETERS) * left;
+    m_draw->FillRect({x, _area.top, x + Pixels(STROKE_MILLIMETERS), _area.bottom}, m_theme.accent.WithAlpha(left));
   }
 }
 
@@ -227,6 +227,26 @@ void Ui::Release(std::optional<WidgetId> _id, bool _valid) noexcept
   m_releaseStrength = _valid && (!m_pressed || m_pressedAt == Now()) ? 1.0f : Respond(Progress(m_pressedAt, PRESS_MILLISECONDS));
 }
 
+void Ui::PressFill(WidgetId _id, const Rect& _area, float _opacity)
+{
+  if (IsPressed(_id))
+  {
+    m_draw->FillRect(_area, m_theme.pressed.WithAlpha(_opacity), Pixels(CORNER_MILLIMETERS));
+    return;
+  }
+  if (!Animating() || (m_pressed != _id && m_release != _id))
+  {
+    return;
+  }
+  const float fill = m_pressed == _id ? Respond(Progress(m_pressedAt, PRESS_MILLISECONDS))
+                                      : (1.0f - Respond(Progress(m_releasedAt, m_releaseDuration))) * m_releaseStrength;
+  if (fill > 0.0f)
+  {
+    m_draw->FillRect(_area.Inflated(-Pixels(PRESS_INSET_MILLIMETERS)), m_theme.pressed.WithAlpha(_opacity * fill),
+                     Pixels(CORNER_MILLIMETERS));
+  }
+}
+
 void Ui::PressFeedback(WidgetId _id, const Rect& _visual, float _opacity)
 {
   if (!Animating() || (m_pressed != _id && m_release != _id))
@@ -240,11 +260,10 @@ void Ui::PressFeedback(WidgetId _id, const Rect& _visual, float _opacity)
     m_release.reset();
     return;
   }
-  const float fill = held ? Respond(Progress(m_pressedAt, PRESS_MILLISECONDS)) : outline * m_releaseStrength;
   const Rect inset = _visual.Inflated(-Pixels(PRESS_INSET_MILLIMETERS));
   if (_opacity > 0.0f)
   {
-    m_draw->FillRect(inset, m_theme.pressed.WithAlpha(_opacity * fill), Pixels(CORNER_MILLIMETERS));
+    PressFill(_id, _visual, _opacity);
   }
   m_draw->StrokeRect(inset, m_theme.text.WithAlpha(outline), PRESSED_OUTLINE_PIXELS, Pixels(CORNER_MILLIMETERS));
 }
@@ -311,7 +330,7 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
                        event.kind == InputKind::Wheel || event.kind == InputKind::Press;
     if (!start || (!Covered(event.position) &&
                    !std::ranges::any_of(m_surfaces, [&](const Surface& _surface) { return _surface.area.Contains(event.position); }) &&
-                   !(event.kind == InputKind::Tap && m_tracking && m_capture)))
+                   !(event.kind == InputKind::Tap && m_tracking && m_capture && (!m_pressed || m_pressed != TargetAt(event.position)))))
     {
       m_worldInput.push_back(event);
     }
@@ -971,6 +990,7 @@ bool Ui::Choice(WidgetId _id, const Rect& _area, std::span<const std::wstring_vi
     const bool chosen = index == _selected;
     const Color fill = chosen ? m_theme.accent : (IsPressed(option) ? m_theme.pressed : m_theme.raised);
     m_draw->FillRect(cells[index], fill, Pixels(CORNER_MILLIMETERS));
+    PressFill(option, cells[index], chosen ? 0.28f : 1.0f);
     TextStyle style = Body();
     style.align = TextAlign::Center;
     style.weight = chosen ? FontWeight::Bold : FontWeight::Regular;
@@ -1017,10 +1037,7 @@ bool Ui::Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view
   {
     const WidgetId tab = ChildId(_id, index);
     const bool chosen = index == _selected;
-    if (IsPressed(tab))
-    {
-      m_draw->FillRect(cells[index], m_theme.pressed);
-    }
+    PressFill(tab, cells[index]);
     TextStyle style = Body();
     style.align = TextAlign::Center;
     style.weight = chosen ? FontWeight::Bold : FontWeight::Regular;
@@ -1149,6 +1166,7 @@ std::optional<std::size_t> Ui::PagedList(WidgetId _id, const Rect& _area, std::s
     }
     const bool selected = _state.selected == row;
     Panel(visual, selected || IsPressed(rowId));
+    PressFill(rowId, visual);
     if (selected)
     {
       // Selection is a bar at the leading edge as well as a lighter fill.
@@ -1221,6 +1239,7 @@ bool Ui::Option(WidgetId _id, const Rect& _visual, const OptionDesc& _option, bo
 
   const Color fill = _selected ? m_theme.raised : (IsPressed(_id) ? m_theme.pressed : m_theme.panel);
   m_draw->FillGradient(_visual, fill, _selected ? 0.78f : 0.63f, corner);
+  PressFill(_id, _visual);
   m_draw->StrokeRect(_visual, _selected ? m_theme.accent : m_theme.mutedText.WithAlpha(0.35f),
                      IsPressed(_id) ? PRESSED_OUTLINE_PIXELS : 1.0f, corner);
   if (_selected)
@@ -1228,7 +1247,7 @@ bool Ui::Option(WidgetId _id, const Rect& _visual, const OptionDesc& _option, bo
     // Chosen is a bar at the leading edge and a filled ring, as well as a lighter fill.
     const float bar = Pixels(OPTION_BAR_MILLIMETERS);
     m_draw->FillRect({_visual.left, _visual.top, _visual.left + bar, _visual.bottom},
-                     m_theme.accent.WithAlpha(Respond(Reveal(ChildId(_id, 81), 100))), bar * 0.5f);
+                     m_theme.accent.WithAlpha(Respond(Reveal(ChildId(_id, 81), OPTION_BAR_MILLISECONDS))), bar * 0.5f);
   }
 
   const float firstLine = Measure(L"Ag", Body(), metrics.textWidth).height;
@@ -1711,9 +1730,9 @@ bool Ui::Popover(WidgetId _id, const Rect& _anchor, Size _contentSize, const Pop
   AddCover(ChildId(_id, PANEL_PART), panel);
   m_draw->FillRect({panel.left + 2.0f, panel.top + 4.0f, panel.right + 2.0f, panel.bottom + 6.0f},
                    m_theme.background.WithAlpha(SHADOW_ALPHA), corner);
-  const float open = Respond(Reveal(ChildId(_id, 82), 110));
-  Backing(ChildId(_id, PANEL_PART), panel, m_theme.raised.WithAlpha(0.85f + 0.15f * open), corner, 80);
-  const float accent = Pixels(0.6) * (1.0f - open);
+  const float open = Respond(Reveal(ChildId(_id, 82), POPOVER_OPEN_MILLISECONDS));
+  Backing(ChildId(_id, PANEL_PART), panel, m_theme.raised.WithAlpha(0.85f + 0.15f * open), corner, POPOVER_CLOSE_MILLISECONDS);
+  const float accent = Pixels(POPOVER_EDGE_MILLIMETERS) * (1.0f - open);
   m_draw->FillRect({panel.left + accent, panel.top, panel.left + accent + 1.0f, panel.bottom}, m_theme.accent);
   m_draw->StrokeRect(panel, m_theme.mutedText.WithAlpha(0.6f), 1.0f, corner);
   DrawPointer(panel, _anchor, m_theme.raised);
@@ -1774,7 +1793,7 @@ bool Ui::CoachMark(WidgetId _id, const Rect& _target, std::wstring_view _title, 
   m_draw->FillRect(card, m_theme.raised, corner);
   m_draw->StrokeRect(card, m_theme.motion, OUTLINE_PIXELS, corner);
   DrawPointer(card, hole, m_theme.raised);
-  m_draw->FadeSince(decoration, Respond(Reveal(ChildId(_id, 83), 140)));
+  m_draw->FadeSince(decoration, Respond(Reveal(ChildId(_id, 83), COACH_MILLISECONDS)));
 
   const float left = card.left + padding;
   float top = card.top + padding;

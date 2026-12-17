@@ -502,6 +502,10 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
         m_layout.flashing = true;
       }
     }
+    if (_ui.ReducedMotion())
+    {
+      m_changedAt[slot] = -1.0e9;
+    }
     m_lastAmounts[slot] = store.figure;
 
     _ui.LabelLine({left, valueTop, left + width.amount, valueTop + valueHeight}, store.amount, value, theme.text);

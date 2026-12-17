@@ -132,7 +132,7 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     Rect button = {footer.footer.left, footer.footer.top, footer.footer.left + width, footer.footer.bottom};
     const auto next = [&] { button = {button.right + spacing, button.top, button.right + spacing + width, button.bottom}; };
     if (_card.drafted.has_value() &&
-        _ui.Button(NeuronClient::MakeId("request-sheet-send"), button, L"Send", NeuronClient::Emphasis::Primary))
+        _ui.Button(NeuronClient::MakeId("request-sheet-send", m_request.value_or(0)), button, L"Send", NeuronClient::Emphasis::Primary))
     {
       const CommonLogic::OrderRequest order = cargo && m_splitting ? Split(_card, m_materialsTenths, m_propellantTenths) : *_card.drafted;
       if (!cargo || order.cargoMaterialsTenths + order.cargoPropellantTenths > 0)
@@ -146,7 +146,7 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     }
     if (found)
     {
-      if (_ui.Button(NeuronClient::MakeId("request-sheet-grant"), button, L"Grant", NeuronClient::Emphasis::Primary))
+      if (_ui.Button(NeuronClient::MakeId("request-sheet-grant", m_request.value_or(0)), button, L"Grant", NeuronClient::Emphasis::Primary))
       {
         result.grant = true;
       }
@@ -154,7 +154,8 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     }
     if (alterable)
     {
-      if (_ui.Button(NeuronClient::MakeId("request-sheet-alter"), button, L"Alter", NeuronClient::Emphasis::Secondary))
+      if (_ui.Button(NeuronClient::MakeId("request-sheet-alter", m_request.value_or(0)), button, L"Alter",
+                     NeuronClient::Emphasis::Secondary))
       {
         if (cargo)
         {
@@ -173,7 +174,8 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
       }
       next();
     }
-    if (_ui.Button(NeuronClient::MakeId("request-sheet-refuse"), button, L"Refuse", NeuronClient::Emphasis::Secondary))
+    if (_ui.Button(NeuronClient::MakeId("request-sheet-refuse", m_request.value_or(0)), button, L"Refuse",
+                   NeuronClient::Emphasis::Secondary))
     {
       result.refuse = true;
     }

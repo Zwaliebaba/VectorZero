@@ -38,6 +38,7 @@ public:
   void Close() noexcept
   {
     m_site.reset();
+    m_inspectedAt.reset();
   }
   [[nodiscard]] std::optional<std::uint32_t> Site() const noexcept
   {
@@ -62,6 +63,7 @@ private:
   void ShowFactRows(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer);
 
   std::optional<std::uint32_t> m_site;
+  std::optional<std::int64_t> m_inspectedAt;
   std::size_t m_choice = 0;            // the offer shown, by index
   std::optional<ModuleKind> m_opensOn; // the module to choose once the offers are known (C-04)
   std::size_t m_tab = 0;               // on a built Shipyard or Lab: 0 its ships or research, 1 its next level

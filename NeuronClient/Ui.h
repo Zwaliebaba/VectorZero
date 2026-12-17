@@ -227,6 +227,8 @@ public:
   {
     return m_tracking && m_capture == _id;
   }
+  /// For caller-painted controls, draw the press fill between their backing and their label.
+  void PressFill(WidgetId _id, const Rect& _area, float _opacity = 1.0f);
   void Underline(WidgetId _id, Rect _line);
   void Selection(WidgetId _id, const Rect& _area);
   void Sheet(WidgetId _id, const Rect& _area, Color _color, float _corner = 0.0f);

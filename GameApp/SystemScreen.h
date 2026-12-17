@@ -258,6 +258,8 @@ private:
   bool m_readOrders = false;
   bool m_reported = false;
   bool m_stroke = false;
+  std::optional<std::uint64_t> m_queuedOrder;
+  std::optional<std::uint64_t> m_submitted;
   bool m_refused = false;
   std::optional<CommonLogic::BodyId> m_storeBody;
   bool m_stripCollapsed = false;
