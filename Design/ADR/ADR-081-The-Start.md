@@ -88,6 +88,7 @@ What they say:
 - **The client has threads.** The station's read, and the threads `ForEachInParallel` starts within it, are the client's first threads beside the main one. They share nothing with it until they are joined, and nothing of the game's state, the run's or the server's is read or written on them.
 - **The launch's order.** The station's read begins before the window is shown and is waited for after DirectWrite; a step that needs the table must come after the wait.
 - **The first frame's GPU time on CI** is WARP's, a second for the arrival's first frame with its shadow maps; a GPU takes milliseconds. It is in the timeline, not in what the owner waits for.
+- **A known issue it leaves: the arrival's clock.** A new run's arrival is anchored when the launch decides to open on it (`m_arrival.emplace(WallClock::MonotonicNow())` in `Client::Run`), before the window, the device and the station, so the time to the first frame is taken off the arrival's opening: 9.3 s in Debug before this record, 2.4 s after, on CI. It was so before; it is not changed here.
 - **The figures are four processors'.** The side-by-side read takes as many threads as the machine runs; on fewer, the parse and the decode take longer, and on one, as long as the read in order took, less the pointers' and the hash's gain.
 
 ## Done

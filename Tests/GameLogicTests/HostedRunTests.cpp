@@ -304,12 +304,14 @@ public:
         Assert::IsTrue(resumed.Restore(bytes, saved.DelayScaleHundredths()));
         const auto restored = std::chrono::steady_clock::now();
         const SimTime target = resumed.Now() + SimDuration::Hours(spanHours);
+        const std::uint64_t firedBefore = resumed.EventsFired();
         resumed.CatchUp(target);
         const auto caughtUp = std::chrono::steady_clock::now();
         Assert::AreEqual(target.InMilliseconds(), resumed.Now().InMilliseconds());
-        Logger::WriteMessage(std::format("CatchUp: saved at {} h, {} h caught up: restore {:.1f} ms, catch-up {:.1f} ms\n", savedAtHours,
-                                         spanHours, std::chrono::duration<double, std::milli>(restored - started).count(),
-                                         std::chrono::duration<double, std::milli>(caughtUp - restored).count())
+        Logger::WriteMessage(std::format("CatchUp: saved at {} h, {} h caught up: restore {:.1f} ms, catch-up {:.1f} ms, {} events\n",
+                                         savedAtHours, spanHours, std::chrono::duration<double, std::milli>(restored - started).count(),
+                                         std::chrono::duration<double, std::milli>(caughtUp - restored).count(),
+                                         resumed.EventsFired() - firedBefore)
                                .c_str());
       }
     }

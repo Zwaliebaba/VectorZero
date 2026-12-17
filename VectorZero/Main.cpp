@@ -50,9 +50,11 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
     // with the sim time it covered (ADR-081).
     first = false;
     const CommonLogic::SimTime from = run.Now();
+    const std::uint64_t firedBefore = run.EventsFired();
     run.CatchUp(_now);
     client.Startup().Mark(L"first catch-up");
     client.Startup().AddFigure(L"sim time caught up", (run.Now() - from).InHours(), L"h");
+    client.Startup().AddFigure(L"events fired", static_cast<double>(run.EventsFired() - firedBefore), L"events");
   };
   host.seat = [&run]()
   {
