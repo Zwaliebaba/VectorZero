@@ -181,24 +181,19 @@ TableMips MakeTableMips(const ModelTable& _table)
       for (std::size_t slot = 0; slot < MODEL_SLOT_COUNT; ++slot)
       {
         const std::optional<ModelTexture>& texture = look.textures[slot];
-        if (texture.has_value() && texture->image < _table.images.size())
+        if (texture.has_value() && texture->image < _table.images.size() && mips.Find(texture->image, MipKindOf(slot)) == nullptr)
         {
-          mips.chains.try_emplace({texture->image, MipKindOf(slot)});
+          mips.chains.push_back({texture->image, MipKindOf(slot), {}});
         }
       }
     }
   }
-  std::vector<std::pair<const std::pair<std::uint32_t, MipKind>, std::vector<PngImage>>*> chains;
-  chains.reserve(mips.chains.size());
-  for (auto& chain : mips.chains)
-  {
-    chains.push_back(&chain);
-  }
   // Each chain is its own; one that could not be made is left empty, and the pipeline makes it again where it is wanted.
-  static_cast<void>(ForEachInParallel(chains.size(),
+  static_cast<void>(ForEachInParallel(mips.chains.size(),
                                       [&](std::size_t _at)
                                       {
-                                        chains[_at]->second = MakeMips(_table.images[chains[_at]->first.first], chains[_at]->first.second);
+                                        TableMips::Chain& chain = mips.chains[_at];
+                                        chain.mips = MakeMips(_table.images[chain.image], chain.kind);
                                         return true;
                                       }));
   return mips;

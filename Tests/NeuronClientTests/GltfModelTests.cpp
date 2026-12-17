@@ -235,24 +235,56 @@ StationFiles(std::array<std::vector<std::string_view>, NeuronClient::STATION_PAR
   return files;
 }
 
+/// Whether two floats are the same bits.
+[[nodiscard]] bool SameBits(float _a, float _b) noexcept
+{
+  return std::bit_cast<std::uint32_t>(_a) == std::bit_cast<std::uint32_t>(_b);
+}
+
+template <std::size_t N> [[nodiscard]] bool SameBits(const std::array<float, N>& _a, const std::array<float, N>& _b) noexcept
+{
+  for (std::size_t at = 0; at < N; ++at)
+  {
+    if (!SameBits(_a[at], _b[at]))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// Whether _a and _b hold the same, bit for bit where they hold floats.
 [[nodiscard]] bool SameTable(const ModelTable& _a, const ModelTable& _b)
 {
-  const auto sameBytes = [](const auto& _x, const auto& _y)
-  { return _x.size() == _y.size() && (_x.empty() || std::memcmp(_x.data(), _y.data(), _x.size() * sizeof(_x[0])) == 0); };
-  if (_a.parts.size() != _b.parts.size() || !sameBytes(_a.vertices, _b.vertices) || !sameBytes(_a.indices, _b.indices) ||
-      std::memcmp(_a.palette.data(), _b.palette.data(), sizeof(_a.palette)) != 0 || _a.paletteFrom != _b.paletteFrom ||
-      _a.attaches.size() != _b.attaches.size() || _a.lights.size() != _b.lights.size() || _a.images.size() != _b.images.size())
+  if (_a.parts.size() != _b.parts.size() || _a.vertices.size() != _b.vertices.size() || _a.indices != _b.indices ||
+      _a.paletteFrom != _b.paletteFrom || _a.attaches.size() != _b.attaches.size() || _a.lights.size() != _b.lights.size() ||
+      _a.images.size() != _b.images.size())
   {
     return false;
+  }
+  for (std::size_t at = 0; at < _a.palette.size(); ++at)
+  {
+    if (!SameBits(_a.palette[at], _b.palette[at]))
+    {
+      return false;
+    }
+  }
+  for (std::size_t at = 0; at < _a.vertices.size(); ++at)
+  {
+    const NeuronClient::ModelVertex& a = _a.vertices[at];
+    const NeuronClient::ModelVertex& b = _b.vertices[at];
+    if (!SameBits(a.position, b.position) || !SameBits(a.normal, b.normal) || a.material != b.material || !SameBits(a.uv, b.uv) ||
+        !SameBits(a.tangent, b.tangent))
+    {
+      return false;
+    }
   }
   for (std::size_t at = 0; at < _a.parts.size(); ++at)
   {
     const NeuronClient::ModelPart& a = _a.parts[at];
     const NeuronClient::ModelPart& b = _b.parts[at];
     if (a.partId != b.partId || a.firstIndex != b.firstIndex || a.indexCount != b.indexCount || a.baseVertex != b.baseVertex ||
-        std::memcmp(a.boundsMin.data(), b.boundsMin.data(), sizeof(a.boundsMin)) != 0 ||
-        std::memcmp(a.boundsMax.data(), b.boundsMax.data(), sizeof(a.boundsMax)) != 0 || a.glow != b.glow || a.firstLight != b.firstLight ||
+        !SameBits(a.boundsMin, b.boundsMin) || !SameBits(a.boundsMax, b.boundsMax) || a.glow != b.glow || a.firstLight != b.firstLight ||
         a.lightCount != b.lightCount)
     {
       return false;
@@ -261,8 +293,7 @@ StationFiles(std::array<std::vector<std::string_view>, NeuronClient::STATION_PAR
     {
       const NeuronClient::ModelMaterialLook& lookA = a.looks[material];
       const NeuronClient::ModelMaterialLook& lookB = b.looks[material];
-      if (std::memcmp(lookA.emission.data(), lookB.emission.data(), sizeof(lookA.emission)) != 0 ||
-          std::bit_cast<std::uint32_t>(lookA.normalScale) != std::bit_cast<std::uint32_t>(lookB.normalScale))
+      if (!SameBits(lookA.emission, lookB.emission) || !SameBits(lookA.normalScale, lookB.normalScale))
       {
         return false;
       }
@@ -282,8 +313,7 @@ StationFiles(std::array<std::vector<std::string_view>, NeuronClient::STATION_PAR
   {
     const NeuronClient::ModelAttach& a = _a.attaches[at];
     const NeuronClient::ModelAttach& b = _b.attaches[at];
-    if (a.partId != b.partId || a.name != b.name || std::memcmp(a.position.data(), b.position.data(), sizeof(a.position)) != 0 ||
-        std::memcmp(a.forward.data(), b.forward.data(), sizeof(a.forward)) != 0)
+    if (a.partId != b.partId || a.name != b.name || !SameBits(a.position, b.position) || !SameBits(a.forward, b.forward))
     {
       return false;
     }
@@ -292,13 +322,10 @@ StationFiles(std::array<std::vector<std::string_view>, NeuronClient::STATION_PAR
   {
     const NeuronClient::ModelLight& a = _a.lights[at];
     const NeuronClient::ModelLight& b = _b.lights[at];
-    const auto bits = [](float _value) { return std::bit_cast<std::uint32_t>(_value); };
-    if (a.partId != b.partId || a.kind != b.kind || std::memcmp(a.color.data(), b.color.data(), sizeof(a.color)) != 0 ||
-        bits(a.intensityCandela) != bits(b.intensityCandela) || a.rangeMeters.has_value() != b.rangeMeters.has_value() ||
-        bits(a.rangeMeters.value_or(0.0f)) != bits(b.rangeMeters.value_or(0.0f)) || bits(a.innerConeRadians) != bits(b.innerConeRadians) ||
-        bits(a.outerConeRadians) != bits(b.outerConeRadians) ||
-        std::memcmp(a.position.data(), b.position.data(), sizeof(a.position)) != 0 ||
-        std::memcmp(a.direction.data(), b.direction.data(), sizeof(a.direction)) != 0)
+    if (a.partId != b.partId || a.kind != b.kind || !SameBits(a.color, b.color) || !SameBits(a.intensityCandela, b.intensityCandela) ||
+        a.rangeMeters.has_value() != b.rangeMeters.has_value() || !SameBits(a.rangeMeters.value_or(0.0f), b.rangeMeters.value_or(0.0f)) ||
+        !SameBits(a.innerConeRadians, b.innerConeRadians) || !SameBits(a.outerConeRadians, b.outerConeRadians) ||
+        !SameBits(a.position, b.position) || !SameBits(a.direction, b.direction))
     {
       return false;
     }

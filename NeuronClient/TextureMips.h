@@ -5,9 +5,7 @@
 
 #include <array>
 #include <cstdint>
-#include <map>
 #include <optional>
-#include <utility>
 #include <vector>
 
 namespace NeuronClient
@@ -34,10 +32,29 @@ enum class MipKind : std::uint8_t
 }
 
 /// The mipmaps of a table's images, made before the GPU's textures are (ADR-081): MakeMips's chain for each of the table's
-/// images and each way a part's slot reads it, by the image's index and that way.
+/// images and each way a part's slot reads it, in the order the parts first name them.
 struct TableMips
 {
-  std::map<std::pair<std::uint32_t, MipKind>, std::vector<PngImage>> chains;
+  struct Chain
+  {
+    std::uint32_t image = 0;
+    MipKind kind = MipKind::Color;
+    std::vector<PngImage> mips;
+  };
+  std::vector<Chain> chains;
+
+  /// The chain of the table's image _image read as _kind, if one was made.
+  [[nodiscard]] const Chain* Find(std::uint32_t _image, MipKind _kind) const noexcept
+  {
+    for (const Chain& chain : chains)
+    {
+      if (chain.image == _image && chain.kind == _kind)
+      {
+        return &chain;
+      }
+    }
+    return nullptr;
+  }
 };
 
 /// Every chain _table's parts need, each made on a thread of its own, side by side, as MakeMips makes it alone.

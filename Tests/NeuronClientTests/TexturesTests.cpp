@@ -241,18 +241,18 @@ public:
     table.parts.push_back(part);
     const NeuronClient::TableMips mips = NeuronClient::MakeTableMips(table);
     Assert::AreEqual(std::size_t{3}, mips.chains.size());
-    for (const auto& [key, chain] : mips.chains)
+    for (const NeuronClient::TableMips::Chain& chain : mips.chains)
     {
-      const std::vector<NeuronClient::PngImage> alone = NeuronClient::MakeMips(table.images[key.first], key.second);
-      Assert::AreEqual(alone.size(), chain.size());
+      const std::vector<NeuronClient::PngImage> alone = NeuronClient::MakeMips(table.images[chain.image], chain.kind);
+      Assert::AreEqual(alone.size(), chain.mips.size());
       for (std::size_t level = 0; level < alone.size(); ++level)
       {
-        Assert::IsTrue(alone[level].width == chain[level].width && alone[level].height == chain[level].height &&
-                       alone[level].rgba == chain[level].rgba);
+        Assert::IsTrue(alone[level].width == chain.mips[level].width && alone[level].height == chain.mips[level].height &&
+                       alone[level].rgba == chain.mips[level].rgba);
       }
     }
-    Assert::IsTrue(mips.chains.contains({0, NeuronClient::MipKind::Color}) && mips.chains.contains({0, NeuronClient::MipKind::Normal}) &&
-                   mips.chains.contains({1, NeuronClient::MipKind::Color}));
+    Assert::IsTrue(mips.Find(0, NeuronClient::MipKind::Color) != nullptr && mips.Find(0, NeuronClient::MipKind::Normal) != nullptr &&
+                   mips.Find(1, NeuronClient::MipKind::Color) != nullptr && mips.Find(1, NeuronClient::MipKind::Normal) == nullptr);
   }
 };
 

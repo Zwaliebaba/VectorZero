@@ -399,6 +399,9 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   {
     StartTextureBench(m_options.measureTextures);
   }
+  // The first frame, asked for through the queue: the wait for the station dispatched every message there was, and
+  // the loop below draws only once one comes (ADR-081).
+  m_window.RequestRedraw();
   m_startup.Mark(L"loop entered");
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.

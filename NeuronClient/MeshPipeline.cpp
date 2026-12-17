@@ -1159,10 +1159,10 @@ bool MeshPipeline::CreateTextures(const ModelTable& _table, const TableMips* _mi
     const std::optional<std::uint32_t>& tableImage = sources[at].tableImage;
     if (_mips != nullptr && tableImage.has_value())
     {
-      const auto chain = _mips->chains.find({*tableImage, sources[at].kind});
-      if (chain != _mips->chains.end() && chain->second.size() + 1 == MipCount(sources[at].image->width, sources[at].image->height))
+      const TableMips::Chain* chain = _mips->Find(*tableImage, sources[at].kind);
+      if (chain != nullptr && chain->mips.size() + 1 == MipCount(sources[at].image->width, sources[at].image->height))
       {
-        ready = &chain->second;
+        ready = &chain->mips;
       }
     }
     std::vector<PngImage> madeHere;
