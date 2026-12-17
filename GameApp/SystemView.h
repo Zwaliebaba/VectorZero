@@ -359,6 +359,7 @@ private:
   struct EdgeTag
   {
     MapMark mark;
+    NeuronClient::Rect target; // Includes the chevron.
     NeuronClient::Rect rect;
   };
 
