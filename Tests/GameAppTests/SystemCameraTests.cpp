@@ -5,7 +5,9 @@
 #include "Valen.h"
 
 #include <cmath>
+#include <algorithm>
 #include <cstdint>
+#include <format>
 #include <numbers>
 #include <optional>
 #include <vector>
@@ -186,15 +188,15 @@ public:
     Assert::AreEqual(Degrees(345.0), camera.TurnRadians(), 1e-12);
   }
 
-  // M5, M10: a button, a key or the wheel out keeps the middle; fractional notches sum exactly.
-  TEST_METHOD(EveryDiscreteZoomKeepsTheMiddle)
+  // M5, M10: a button or a key keeps the middle; fractional notches of the wheel sum exactly.
+  TEST_METHOD(TheButtonsAndKeysKeepTheMiddle)
   {
     const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
     const std::optional<CommonLogic::GroupId> hollin = valen.FindGroup("Hollin");
     Assert::IsTrue(hollin.has_value());
     const CommonLogic::Vec2 center = valen.GroupCenterAt(hollin.value_or(CommonLogic::GroupId{}), DAY_TWO_SECONDS);
     const NeuronClient::Point middle = {VIEWPORT.width * 0.5f, VIEWPORT.height * 0.5f};
-    const std::vector<std::vector<double>> inputs = {{STEP}, {-STEP}, {-2.0 * Notch()}, std::vector<double>(8, -0.25 * Notch())};
+    const std::vector<std::vector<double>> inputs = {{STEP}, {-STEP}, {-STEP, -STEP, -STEP}};
     int checked = 0;
     for (const std::vector<double>& steps : inputs)
     {
@@ -225,14 +227,15 @@ public:
     whole.Frame({}, 2.0e9, valen, 0.0);
     for (int index = 0; index < 8; ++index)
     {
-      quarters.ZoomBy(0.25 * Notch(), std::nullopt);
+      quarters.WheelBy(0.25 * Notch(), std::nullopt, valen, 0.0);
     }
-    whole.ZoomBy(2.0 * Notch(), std::nullopt);
+    whole.WheelBy(2.0 * Notch(), std::nullopt, valen, 0.0);
     Assert::AreEqual(whole.Target().logScale, quarters.Target().logScale, 1e-12);
   }
 
-  // M10 (D220): the wheel in keeps the plane under the cursor, and near the horizon the clamp holds.
-  TEST_METHOD(TheWheelZoomsInAboutTheCursor)
+  // M10 (D220, D323): the wheel keeps the plane under the cursor in and out, and near the horizon the
+  // clamp holds; with no cursor over the map it keeps the middle both ways.
+  TEST_METHOD(TheWheelZoomsAboutTheCursorBothWays)
   {
     const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
     const std::optional<CommonLogic::GroupId> tessaly = valen.FindGroup("Tessaly");
@@ -242,25 +245,263 @@ public:
     camera.Frame({}, 1.0e20, valen, DAY_TWO_SECONDS);
     const NeuronClient::Point cursor = Drawn(camera, valen, DAY_TWO_SECONDS, at).pixel;
     Assert::IsTrue(cursor.x > 0.0f && cursor.x < VIEWPORT.width && cursor.y > 0.0f && cursor.y < VIEWPORT.height, L"Tessaly in view");
-    camera.ZoomBy(2.0 * Notch(), cursor);
+    camera.WheelBy(2.0 * Notch(), cursor, valen, DAY_TWO_SECONDS);
     std::int64_t clock = 0;
     Settle(camera, valen, DAY_TWO_SECONDS, clock);
-    const NeuronClient::Projected drawn = Drawn(camera, valen, DAY_TWO_SECONDS, at);
+    NeuronClient::Projected drawn = Drawn(camera, valen, DAY_TWO_SECONDS, at);
     Assert::AreEqual(static_cast<double>(cursor.x), static_cast<double>(drawn.pixel.x), 1.0);
     Assert::AreEqual(static_cast<double>(cursor.y), static_cast<double>(drawn.pixel.y), 1.0);
     Assert::AreEqual(std::log(camera.WidestMetersPerMillimeter()) - 2.0 * Notch(), camera.Shown().logScale, 1e-12);
+    // Out again about the same cursor, every frame of the ease holds Tessaly under it.
+    camera.WheelBy(-Notch(), cursor, valen, DAY_TWO_SECONDS);
+    while (camera.Advance(clock += FRAME_MILLISECONDS, valen, DAY_TWO_SECONDS))
+    {
+      drawn = Drawn(camera, valen, DAY_TWO_SECONDS, at);
+      Assert::AreEqual(static_cast<double>(cursor.x), static_cast<double>(drawn.pixel.x), 1.0);
+      Assert::AreEqual(static_cast<double>(cursor.y), static_cast<double>(drawn.pixel.y), 1.0);
+    }
+    Assert::AreEqual(std::log(camera.WidestMetersPerMillimeter()) - Notch(), camera.Shown().logScale, 1e-12);
 
     // At 75°, the top of the view looks past the horizon: the focus moves at most four camera distances.
     SystemCamera tilted = MakeCamera(valen, DAY_TWO_SECONDS);
     tilted.SetAngles(0.0, Degrees(75.0));
     tilted.Frame({}, 1.0e9, valen, DAY_TWO_SECONDS);
     const double distance = tilted.CameraAt(valen, DAY_TWO_SECONDS, VIEWPORT, PIXELS_PER_MILLIMETER).Distance();
-    const CommonLogic::Vec2 before = tilted.FocusAt(valen, DAY_TWO_SECONDS);
-    tilted.ZoomBy(Notch(), NeuronClient::Point{VIEWPORT.width * 0.5f, 1.0f});
-    Settle(tilted, valen, DAY_TWO_SECONDS, clock);
-    const CommonLogic::Vec2 after = tilted.FocusAt(valen, DAY_TWO_SECONDS);
-    Assert::IsTrue(std::isfinite(after.x) && std::isfinite(after.y), L"No NaN");
-    Assert::IsTrue(CommonLogic::Distance(before, after) <= 4.0 * distance, L"The horizon clamp holds");
+    for (const double notch : {Notch(), -Notch()})
+    {
+      const CommonLogic::Vec2 before = tilted.FocusAt(valen, DAY_TWO_SECONDS);
+      tilted.WheelBy(notch, NeuronClient::Point{VIEWPORT.width * 0.5f, 1.0f}, valen, DAY_TWO_SECONDS);
+      Settle(tilted, valen, DAY_TWO_SECONDS, clock);
+      const CommonLogic::Vec2 after = tilted.FocusAt(valen, DAY_TWO_SECONDS);
+      Assert::IsTrue(std::isfinite(after.x) && std::isfinite(after.y), L"No NaN");
+      Assert::IsTrue(CommonLogic::Distance(before, after) <= 4.0 * distance * std::max(1.0, std::exp(-notch)), L"The horizon clamp holds");
+    }
+
+    // No cursor over the map: the middle stays, in and out.
+    for (const double notch : {Notch(), -Notch()})
+    {
+      SystemCamera middle = MakeCamera(valen, DAY_TWO_SECONDS);
+      middle.Frame({2.0e11, -1.0e11}, 1.0e9, valen, DAY_TWO_SECONDS);
+      const CommonLogic::Vec2 was = middle.FocusAt(valen, DAY_TWO_SECONDS);
+      middle.WheelBy(notch, std::nullopt, valen, DAY_TWO_SECONDS);
+      Settle(middle, valen, DAY_TWO_SECONDS, clock);
+      Assert::AreEqual(0.0, CommonLogic::Distance(was, middle.FocusAt(valen, DAY_TWO_SECONDS)), 1e-2);
+    }
+  }
+
+  // D323: k notches out and k back in, the cursor still, put the view back where it was: off the middle,
+  // at three tilts, at 60 and at 144 frames a second, each notch let to settle or the next sent two frames
+  // after it, and the way back started once the way out has settled or one or two frames after its last
+  // notch. A notch against the wheel's ease under way moves its target, never past the shown scale the old
+  // way (M9), so the view never goes further out after the reversal. Notches out that reach the widest are
+  // centred, and one the bound moved has lost its pivot: neither can come back exactly, and no run here
+  // reaches either.
+  TEST_METHOD(AWheelOutAndBackInReturnsToTheStart)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const std::optional<CommonLogic::GroupId> hollin = valen.FindGroup("Hollin");
+    Assert::IsTrue(hollin.has_value());
+    const CommonLogic::Vec2 center = valen.GroupCenterAt(hollin.value_or(CommonLogic::GroupId{}), DAY_TWO_SECONDS);
+    const NeuronClient::Point cursor = {1'400.0f, 300.0f};
+    double worstFocus = 0.0;
+    double worstLog = 0.0;
+    double furthest = 0.0; // how far out past where the way back began the view went, in ln s
+    int runs = 0;
+    for (const double tilt : {Degrees(20.0), Degrees(45.0), Degrees(70.0)})
+    {
+      for (const std::int64_t frame : {std::int64_t{17}, std::int64_t{7}})
+      {
+        for (const int notches : {1, 3, 5})
+        {
+          for (const bool settleEach : {true, false})
+          {
+            for (const int reverseAfter : {1'000, 1, 2})
+            {
+              SystemCamera camera = MakeCamera(valen, DAY_TWO_SECONDS);
+              camera.SetAngles(Degrees(30.0), tilt);
+              camera.Frame(center + CommonLogic::Vec2{3.0e8, -2.0e8}, 2.0e7, valen, DAY_TWO_SECONDS);
+              const MapPose start = camera.Target();
+              const CommonLogic::Vec2 was = camera.FocusAt(valen, DAY_TWO_SECONDS);
+              std::int64_t clock = 0;
+              std::optional<double> reversed; // the shown scale when the way back began
+              const auto run = [&](int _frames)
+              {
+                for (int index = 0; index < _frames; ++index)
+                {
+                  static_cast<void>(camera.Advance(clock += frame, valen, DAY_TWO_SECONDS));
+                  furthest = std::max(furthest, camera.Shown().logScale - reversed.value_or(camera.Shown().logScale));
+                }
+              };
+              for (int notch = 0; notch < notches; ++notch)
+              {
+                camera.WheelBy(-Notch(), cursor, valen, DAY_TWO_SECONDS);
+                run(notch + 1 < notches ? (settleEach ? 1'000 : 2) : reverseAfter);
+              }
+              reversed = camera.Shown().logScale;
+              for (int notch = 0; notch < notches; ++notch)
+              {
+                camera.WheelBy(Notch(), cursor, valen, DAY_TWO_SECONDS);
+                run(settleEach ? 1'000 : 2);
+              }
+              run(1'000);
+              Assert::IsFalse(camera.Moving(), L"Settled");
+              worstLog = std::max(worstLog, std::abs(camera.Target().logScale - start.logScale));
+              worstFocus = std::max(worstFocus, CommonLogic::Distance(was, camera.FocusAt(valen, DAY_TWO_SECONDS)));
+              ++runs;
+            }
+          }
+        }
+      }
+    }
+    Logger::WriteMessage(
+      std::format("WheelReturn: {} runs, log scale within {:.3g}, focus within {:.3g} m, {:.3g} further out after the reversal\n", runs,
+                  worstLog, worstFocus, furthest)
+        .c_str());
+    Assert::AreEqual(108, runs);
+    Assert::AreEqual(0.0, worstLog, 1e-12, L"The scale returns");
+    Assert::AreEqual(0.0, worstFocus, 1e-2, L"The focus returns");
+    Assert::IsTrue(furthest <= 1e-12, L"Never further out after the reversal (M9)");
+  }
+
+  // D323: with time running, a view zoomed out past 10^8 m/mm keeps following its group, so zooming back
+  // in finds the group where it was on the screen.
+  TEST_METHOD(AWheelOutAndBackInWithTimeRunningKeepsTheGroupInPlace)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const std::optional<CommonLogic::GroupId> hollin = valen.FindGroup("Hollin");
+    Assert::IsTrue(hollin.has_value());
+    const CommonLogic::GroupId group = hollin.value_or(CommonLogic::GroupId{});
+    const NeuronClient::Point cursor = {1'300.0f, 700.0f};
+    constexpr double SIM_SECONDS_PER_MILLISECOND = 7.2; // two hours of sim time a second
+    double worst = 0.0;
+    double crossed = 0.0;
+    for (const std::int64_t frame : {std::int64_t{17}, std::int64_t{7}})
+    {
+      for (const bool settleEach : {true, false})
+      {
+        double seconds = DAY_TWO_SECONDS;
+        SystemCamera camera = MakeCamera(valen, seconds);
+        camera.Frame(valen.GroupCenterAt(group, seconds) + CommonLogic::Vec2{2.0e8, 1.0e8}, 3.0e7, valen, seconds);
+        Assert::IsTrue(camera.Followed() == group, L"It follows Hollin");
+        const NeuronClient::Point before = Drawn(camera, valen, seconds, valen.GroupCenterAt(group, seconds)).pixel;
+        std::int64_t clock = 0;
+        const auto run = [&](int _frames)
+        {
+          for (int index = 0; index < _frames; ++index)
+          {
+            seconds += SIM_SECONDS_PER_MILLISECOND * static_cast<double>(frame);
+            static_cast<void>(camera.Advance(clock += frame, valen, seconds));
+            crossed = std::max(crossed, camera.MetersPerMillimeter());
+          }
+        };
+        for (const double way : {-1.0, 1.0})
+        {
+          for (int notch = 0; notch < 4; ++notch)
+          {
+            camera.WheelBy(way * Notch(), cursor, valen, seconds);
+            run(settleEach ? 200 : 2);
+          }
+          run(200);
+        }
+        const NeuronClient::Point after = Drawn(camera, valen, seconds, valen.GroupCenterAt(group, seconds)).pixel;
+        worst = std::max(worst, std::hypot(static_cast<double>(after.x - before.x), static_cast<double>(after.y - before.y)));
+        Assert::IsTrue(camera.Followed() == group, L"It still follows Hollin");
+      }
+    }
+    Logger::WriteMessage(std::format("WheelReturnRunning: widest {:.3g} m/mm, Hollin within {:.3g} px\n", crossed, worst).c_str());
+    Assert::IsTrue(crossed > GameApp::SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER, L"The way out crossed 10^8 m/mm");
+    Assert::AreEqual(0.0, worst, 1.0, L"Hollin is back where it was on the screen");
+  }
+
+  // D323, M7: the notch out that reaches the widest lands on the full system, centred on the star, and
+  // a notch more does nothing; the buttons and keys at the widest still change nothing.
+  TEST_METHOD(TheWidestNotchCentersTheSystem)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const std::optional<CommonLogic::GroupId> hollin = valen.FindGroup("Hollin");
+    Assert::IsTrue(hollin.has_value());
+    const CommonLogic::Vec2 center = valen.GroupCenterAt(hollin.value_or(CommonLogic::GroupId{}), DAY_TWO_SECONDS);
+    const NeuronClient::Point cursor = {1'500.0f, 250.0f};
+    const MapAnchor star;
+    const auto centered = [&](const SystemCamera& _camera)
+    {
+      const MapPose& target = _camera.Target();
+      return target.logScale == std::log(_camera.WidestMetersPerMillimeter()) && target.anchor == star &&
+             target.offsetMeters == CommonLogic::Vec2{};
+    };
+    SystemCamera camera = MakeCamera(valen, DAY_TWO_SECONDS);
+    camera.Frame(center + CommonLogic::Vec2{3.0e8, -2.0e8}, 2.0e7, valen, DAY_TWO_SECONDS);
+    std::int64_t clock = 0;
+    int notches = 0;
+    while (!centered(camera) && notches < 60)
+    {
+      camera.WheelBy(-Notch(), cursor, valen, DAY_TWO_SECONDS);
+      Settle(camera, valen, DAY_TWO_SECONDS, clock);
+      ++notches;
+    }
+    Assert::IsTrue(centered(camera), L"The widest notch centres the system");
+    Assert::IsTrue(camera.Shown() == camera.Target(), L"Eased onto it");
+    Assert::AreEqual(0.0, camera.FocusAt(valen, DAY_TWO_SECONDS).Length(), 1e-2, L"On the star");
+    const MapPose widest = camera.Target();
+    camera.WheelBy(-Notch(), cursor, valen, DAY_TWO_SECONDS);
+    Assert::IsTrue(camera.Target() == widest && !camera.Moving(), L"A notch more does nothing (M7)");
+
+    // At the widest but panned off the star, a notch out centres; a key out does not.
+    camera.PanBy({200.0f, 0.0f}, valen, DAY_TWO_SECONDS);
+    Settle(camera, valen, DAY_TWO_SECONDS, clock);
+    const MapPose panned = camera.Target();
+    Assert::IsFalse(centered(camera));
+    camera.ZoomBy(-STEP, std::nullopt);
+    Assert::IsTrue(camera.Target() == panned, L"A key at the widest changes nothing (M7)");
+    camera.WheelBy(-Notch(), cursor, valen, DAY_TWO_SECONDS);
+    Assert::IsTrue(centered(camera), L"A notch out centres it");
+
+    // A notch that only partly reaches the widest centres too.
+    SystemCamera partly = MakeCamera(valen, DAY_TWO_SECONDS);
+    partly.Frame(center, partly.WidestMetersPerMillimeter() / std::sqrt(GameApp::SYSTEM_VIEW_WHEEL_NOTCH_FACTOR), valen, DAY_TWO_SECONDS);
+    partly.WheelBy(-Notch(), cursor, valen, DAY_TWO_SECONDS);
+    Assert::IsTrue(centered(partly), L"Half a notch from the widest, a notch out centres");
+  }
+
+  // D323, M12: a view zoomed out keeps its group until a pan moves it 2 mm, or an arrow steps it; then it
+  // is on the star, and the re-anchor moves nothing.
+  TEST_METHOD(AWideViewKeepsItsGroupUntilAPan)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const std::optional<CommonLogic::GroupId> hollin = valen.FindGroup("Hollin");
+    Assert::IsTrue(hollin.has_value());
+    const CommonLogic::GroupId group = hollin.value_or(CommonLogic::GroupId{});
+    const auto wide = [&]()
+    {
+      SystemCamera camera = MakeCamera(valen, DAY_TWO_SECONDS);
+      camera.Frame(valen.GroupCenterAt(group, DAY_TWO_SECONDS) + CommonLogic::Vec2{1.0e8, 0.0}, 3.0e7, valen, DAY_TWO_SECONDS);
+      for (int notch = 0; notch < 5; ++notch)
+      {
+        camera.WheelBy(-Notch(), std::nullopt, valen, DAY_TWO_SECONDS);
+      }
+      std::int64_t clock = 0;
+      Settle(camera, valen, DAY_TWO_SECONDS, clock);
+      Assert::IsTrue(camera.MetersPerMillimeter() > GameApp::SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER);
+      Assert::IsTrue(camera.Followed() == group, L"Wide, it follows Hollin still");
+      return camera;
+    };
+    SystemCamera dragged = wide();
+    const NeuronClient::Point from = {900.0f, 500.0f};
+    dragged.Drag(from, {3.0f, 0.0f}, valen, DAY_TWO_SECONDS); // under a millimetre
+    Assert::IsTrue(dragged.Followed() == group, L"Under 2 mm, still Hollin");
+    const NeuronClient::Point finger = {from.x + 3.0f, from.y};
+    const CommonLogic::Vec2 under = Under(dragged, valen, DAY_TWO_SECONDS, finger);
+    dragged.Drag(finger, {5.0f, 0.0f}, valen, DAY_TWO_SECONDS);
+    Assert::IsTrue(dragged.Shown().anchor == MapAnchor{}, L"Past 2 mm, on the star");
+    const double pixel = dragged.MetersPerMillimeter() / PIXELS_PER_MILLIMETER;
+    Assert::AreEqual(0.0, CommonLogic::Distance(under, Under(dragged, valen, DAY_TWO_SECONDS, {finger.x + 5.0f, finger.y})), 0.01 * pixel,
+                     L"The plane still follows the finger");
+
+    SystemCamera stepped = wide();
+    const CommonLogic::Vec2 before = stepped.FocusAt(valen, DAY_TWO_SECONDS);
+    stepped.PanBy({100.0f, 0.0f}, valen, DAY_TWO_SECONDS);
+    Assert::IsTrue(stepped.Target().anchor == MapAnchor{}, L"An arrow's step puts it on the star");
+    Assert::AreEqual(0.0, CommonLogic::Distance(before, stepped.FocusAt(valen, DAY_TWO_SECONDS)), 1e-2, L"The re-anchor moves nothing");
   }
 
   // M6, M10: a pinch keeps the plane under the fingers, and split events compose to one.
@@ -602,7 +843,8 @@ public:
       changes += camera.Shown().anchor == last ? 0 : 1;
       last = camera.Shown().anchor;
     }
-    Assert::AreEqual(2, changes, L"Group on the way in, the star on the way out");
+    Assert::AreEqual(1, changes, L"The group on the way in, and kept on the way out (D323)");
+    Assert::IsTrue(camera.Shown().anchor.kind == MapAnchorKind::Group, L"Wide again, the view still follows the group");
     Assert::AreEqual(0.0, CommonLogic::Distance(focus, camera.FocusAt(valen, DAY_TWO_SECONDS)), 1e-2);
 
     // Body to group: a drag of more than 2 mm frees the view, and the plane still follows the finger.

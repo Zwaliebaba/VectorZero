@@ -29,14 +29,16 @@ ADR-045 gave the 3D system view a camera, `GameApp::SystemCamera`, holding a foc
 
 **What each input keeps fixed** (D220, M10):
 
-- Buttons, keys and the wheel out change `logScale` only, so the middle stays fixed in double.
+- Buttons, keys and the wheel out change `logScale` only, so the middle stays fixed in double (the wheel out amended by D323, below).
 - The wheel in keeps the plane point under the cursor fixed, as a pivot: the point under the cursor, held relative to the anchor, and the offset solved from it on every eased frame, not only the last.
 - A pinch keeps the plane point under the fingers. The previous centroid is position − delta, so the recognizer's bundled first step is applied once, and split events compose to one.
 - The solve is closed form, because `ToPlane(p) − focus` grows with the scale and does not depend on the focus. Near the horizon the point is held to 4 camera distances from the focus, along the pixel's direction, and a ray that misses the plane uses that point.
 
 **Clamps** (M7, M11). The target's scale is held to [ln 10^6, ln widest], and overflow is discarded, so a reversal at a clamp moves on the next press. A step against the zoom under way starts from where the view is (M9). A drag of d mm moves the focus by at most 3 × d × the scale. A drag, a pinch or an arrow keeps the focus within the farthest known orbit × 1.15.
 
-**Anchors** (M12). Narrower than 10^8 m/mm the view follows the group nearest its focus, and wider, the star. Recenter anchors on the selected body, or the home group. A drag of 2 mm in all frees the view from a body. Every re-anchor moves both poses and the pivot by the same exact difference of anchor positions, so the focus moves less than 1e-2 m.
+**Anchors** (M12). Narrower than 10^8 m/mm the view follows the group nearest its focus, and wider, the star (amended by D323, below: wider, the group it followed). Recenter anchors on the selected body, or the home group. A drag of 2 mm in all frees the view from a body. Every re-anchor moves both poses and the pivot by the same exact difference of anchor positions, so the focus moves less than 1e-2 m.
+
+**Amended by D323 (C-34).** The wheel zooms out about the cursor too, by the same pivot and horizon clamp, so a notch out and a notch back in with the cursor still return the view: `SystemCamera::WheelBy` takes the wheel's notches, `ZoomBy` the buttons' and keys'. A step out's target focus is held inside M11's bound; where the bound moves it, the pivot is dropped and the view eases straight there. A notch out that reaches the widest scale, even in part, lands on the full system, centred on the star with no offset; at the widest and centred, a notch is discarded. A view wider than 10^8 m/mm keeps the group it follows rather than taking the star; a view is narrow only when both its shown and target scales are, and then follows the group nearest its focus. A drag of 2 mm, an arrow's step, or the widest notch puts a wide view on the star. The opening pose is anchored on the home group at every scale. M9's rebase on a reversal no longer applies to the wheel: a notch against the ease under way moves the target by the notch, never past the shown scale the old way, and what the notches ask beyond that is kept while the wheel turns on the same way within its 300 ms quiet time, so a flick out and back lands exactly on the start; keys and buttons keep the rebase.
 
 **A viewport** is set on the camera each frame (`SetViewport`). A change of size keeps the scale, the anchor and the offset, refits the widest, and ends a pivot where its target already is (M13).
 
