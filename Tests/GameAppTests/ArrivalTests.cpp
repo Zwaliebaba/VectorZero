@@ -511,6 +511,85 @@ public:
     Assert::IsFalse(find(hot).has_value(), L"Under 500 K 26.5 s after the cut-off: not drawn");
   }
 
+  TEST_METHOD(TheEngineIsHeardFromTheBellsExitWhileItBurnsAndFromAheadOfTheEar)
+  {
+    // ADR-082, D328: the ear is the camera, and the engine is heard from where the core's face is drawn, its bell's exit,
+    // while it burns: from the start, through the black, to the cut-off, and never after. It is ahead of the ear all the
+    // way in, so that it is heard from where it is seen.
+    for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      ArrivalBench bench(size);
+      const std::optional<std::size_t> hot = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
+      Assert::IsTrue(hot.has_value());
+      const std::int64_t cutOff = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_BURN_MILLISECONDS;
+      std::size_t sampled = 0;
+      for (std::int64_t until = START + 100; until < cutOff; until += 500)
+      {
+        static_cast<void>(bench.RunTo(until));
+        const GameApp::ArrivalHearing& hearing = bench.screen.Hearing();
+        Assert::AreEqual(1.0f, hearing.burn, L"It burns from the start to the cut-off");
+        const auto& meshes = bench.Draw().Meshes();
+        const auto core = std::ranges::find_if(meshes, [&](const NeuronClient::MeshInstance& _mesh) { return _mesh.part == *hot; });
+        Assert::IsTrue(core != meshes.end());
+        Assert::AreEqual(static_cast<double>(core->world[3]), hearing.engine[0], 1e-3, L"Heard from the bell's exit");
+        Assert::AreEqual(static_cast<double>(core->world[7]), hearing.engine[1], 1e-3);
+        Assert::AreEqual(static_cast<double>(core->world[11]), hearing.engine[2], 1e-3);
+        const std::array<double, 3> toward = {hearing.engine[0] - hearing.ear[0], hearing.engine[1] - hearing.ear[1],
+                                              hearing.engine[2] - hearing.ear[2]};
+        const double distance = std::hypot(toward[0], toward[1], toward[2]);
+        const double ahead =
+          (toward[0] * hearing.earForward[0] + toward[1] * hearing.earForward[1] + toward[2] * hearing.earForward[2]) / distance;
+        Assert::IsTrue(ahead > 0.9, L"Ahead of the ear");
+        Assert::AreEqual(1.0, std::hypot(hearing.earForward[0], hearing.earForward[1], hearing.earForward[2]), 1e-9);
+        Assert::AreEqual(0.0,
+                         hearing.earForward[0] * hearing.earUp[0] + hearing.earForward[1] * hearing.earUp[1] +
+                           hearing.earForward[2] * hearing.earUp[2],
+                         1e-9, L"Up is square to forward");
+        ++sampled;
+      }
+      Assert::AreEqual<std::size_t>(23, sampled);
+      static_cast<void>(bench.RunTo(cutOff + 1));
+      Assert::AreEqual(0.0f, bench.screen.Hearing().burn, L"Cut off");
+      static_cast<void>(bench.RunTo(AT_LOCK + 1'000));
+      Assert::AreEqual(0.0f, bench.screen.Hearing().burn, L"Docked");
+    }
+  }
+
+  TEST_METHOD(TheEnginesVelocityIsTheCoursesAndTheBlackHearsItsFirstMoment)
+  {
+    // ADR-082: the engine's pitch follows the ship's own speed, from the course's closed form (D327): 105.125 m/s less
+    // 10 m/s² for each second of the burn. In the black the ship is held at its start, and is heard at the approach's
+    // first moment, so that the pitch does not jump as the stars come up.
+    ArrivalBench bench;
+    const auto speed = [&](std::int64_t _at)
+    {
+      bench.now = _at;
+      static_cast<void>(bench.Frame());
+      const std::array<double, 3>& velocity = bench.screen.Hearing().engineVelocity;
+      return std::hypot(velocity[0], velocity[1], velocity[2]);
+    };
+    // A central difference over 40 ms either side of a moment in the approach: exact for the burn's quadratic.
+    Assert::AreEqual(105.125 - 10.0 * 0.020, speed(START + 100), 0.01, L"In the black: the approach's first moment");
+    Assert::AreEqual(105.125 - 10.0 * 0.020, speed(START + GameApp::ARRIVAL_DARK_MILLISECONDS - 1), 0.01);
+    Assert::AreEqual(105.125 - 10.0 * 2.0, speed(START + GameApp::ARRIVAL_DARK_MILLISECONDS + 2'000), 0.01);
+    Assert::AreEqual(105.125 - 10.0 * 7.5, speed(START + GameApp::ARRIVAL_DARK_MILLISECONDS + 7'500), 0.01);
+    Assert::AreEqual(0.0, speed(AT_LOCK + 1'000), 1e-6, L"At rest at the lock");
+  }
+
+  TEST_METHOD(ASkippedArrivalHearsNoEngine)
+  {
+    // ADR-082: skipped from the black or the approach, the ship is at the lock and its engine has cut off.
+    ArrivalBench bench;
+    static_cast<void>(bench.RunTo(START + 3'000));
+    Assert::AreEqual(1.0f, bench.screen.Hearing().burn);
+    NeuronClient::InputEvent escape;
+    escape.kind = NeuronClient::InputKind::KeyDown;
+    escape.key = NeuronClient::Key::Escape;
+    static_cast<void>(bench.Frame({escape}));
+    static_cast<void>(bench.RunTo(START + 3'100));
+    Assert::AreEqual(0.0f, bench.screen.Hearing().burn);
+  }
+
   TEST_METHOD(ThePremiseNeverCoversTheStationOrTheShipWhileItStands)
   {
     // C-36: the premise stands near the top under "Skip", in the sky above the ship and the station below it. At every

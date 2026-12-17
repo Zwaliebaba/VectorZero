@@ -208,6 +208,7 @@
     <ClInclude Include="TexturedSlabScene.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AudioEngineTests.cpp" />
     <ClCompile Include="CameraTests.cpp" />
     <ClCompile Include="PerspectiveCameraTests.cpp" />
     <ClCompile Include="DrawListTests.cpp" />
@@ -219,6 +220,7 @@
     <ClCompile Include="GltfModelTests.cpp" />
     <ClCompile Include="MeshLightsTests.cpp" />
     <ClCompile Include="PngTests.cpp" />
+    <ClCompile Include="WavFileTests.cpp" />
     <ClCompile Include="StarShadowTests.cpp" />
     <ClCompile Include="MeshParityTests.cpp" />
     <ClCompile Include="TexturesTests.cpp" />
@@ -240,6 +242,15 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The game's sounds, beside the test DLL as beside the executable, for WavFileTests to read (ADR-082). -->
+    <CopyFileToFolders Include="..\..\GameData\Audio\Background.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\ShipEngine.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <!-- The parts' models, beside the test DLL as beside the executable, for GltfModelTests to read (ADR-077).

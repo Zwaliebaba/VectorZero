@@ -112,6 +112,11 @@ public:
 
   /// How far into the approach the arrival is, from 0 at its start to ARRIVAL_APPROACH_MILLISECONDS at the lock.
   [[nodiscard]] std::int64_t ApproachMilliseconds(std::int64_t _nowMilliseconds) const noexcept;
+  /// When the approach begins, on the clock: after the black, or earlier by however much was skipped.
+  [[nodiscard]] std::int64_t ApproachStartMilliseconds() const noexcept
+  {
+    return ApproachStart();
+  }
   /// How far the stars, the limb and the premise have come up out of the black, 0 to 1.
   [[nodiscard]] float SkyShare(std::int64_t _nowMilliseconds) const noexcept;
   /// How far the camera has drawn back from the ship to the whole station, 0 to 1, eased.
@@ -200,6 +205,15 @@ public:
   {
     return m_eye;
   }
+  /// Which way the camera looks, and its up, square to it: unit length, in the world.
+  [[nodiscard]] const std::array<double, 3>& ForwardAxis() const noexcept
+  {
+    return m_forward;
+  }
+  [[nodiscard]] const std::array<double, 3>& UpAxis() const noexcept
+  {
+    return m_up;
+  }
   /// Where the horizon of a body of _radiusMeters, its centre _belowMeters straight down from the camera, crosses the
   /// screen's column _x, in the frame's pixels: the upper edge of its disc. Nothing where the column misses the body.
   [[nodiscard]] std::optional<float> HorizonAt(float _x, double _radiusMeters, double _belowMeters) const noexcept;
@@ -228,6 +242,28 @@ private:
 /// The point the ship's centre docks at: Command's lock, out from its face by the ship's belly (README section 4).
 [[nodiscard]] std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters,
                                                      const StationGeometry& _geometry) noexcept;
+
+/// What the arrival lets the player hear at a moment (ADR-082): the ear is the camera, where it stands and which way it
+/// looks; the ship's main engine is heard from its bell's exit, as hard as it burns, and its velocity, metres a second,
+/// shifts its pitch. The camera is a point of view and not a body, so its moves shift nothing: on a wide frame its crane
+/// move closes on the ship at up to 128 m/s in the burn's last second, which would raise the pitch the braking has lowered.
+/// Sound is the one exception to D193 (D328): in vacuum nothing would carry the engine to the camera.
+struct ArrivalHearing
+{
+  std::array<double, 3> ear = {0.0, 0.0, 0.0};
+  std::array<double, 3> earForward = {0.0, 0.0, -1.0};
+  std::array<double, 3> earUp = {0.0, 1.0, 0.0};
+  std::array<double, 3> engine = {0.0, 0.0, 0.0};
+  std::array<double, 3> engineVelocity = {0.0, 0.0, 0.0};
+  float burn = 0.0f; // Arrival::BurnShare: 1 while the main engine burns
+};
+
+/// What the arrival lets the player hear at _nowMilliseconds, with the camera of ArrivalViewAt for the same arguments.
+/// While the screen is still black the ship is held at the approach's start; its velocity is then that of the approach's
+/// first moment, so that the engine's pitch does not jump as the ship begins to move.
+[[nodiscard]] ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians,
+                                              float _lockHeightMeters, double _aspect, double _lookYawRadians, double _lookPitchRadians,
+                                              std::int64_t _nowMilliseconds) noexcept;
 
 /// The camera of the arrival at _nowMilliseconds over a frame of _aspect: behind the ship and above it as it comes in,
 /// looking past it to the station; drawn back once it is docked to the whole of _plan, the limb at its foot. _lookYaw and

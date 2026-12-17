@@ -244,6 +244,12 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     return EXIT_STARTUP_FAILED;
   }
   m_startup.Mark(L"launch options");
+  // The sounds, from GameData\Audio beside the executable, and the background from now (D328, ADR-082). The device is made
+  // and the files read on the engine's own thread, so nothing here waits for them.
+  if (const std::filesystem::path folder = ExecutableFolder(); !folder.empty())
+  {
+    m_sound.Start(folder / L"GameData" / L"Audio");
+  }
 
   // The station's parts are read on a thread of their own from here, while the run, the window, the device and the
   // renderer are made (ADR-081). The thread is joined before anything it writes is read, and before Run returns: its
@@ -574,6 +580,7 @@ bool Client::Redraw()
         if (over.over)
         {
           m_arrival.reset();
+          m_sound.EndArrival();
         }
       }
     }
@@ -1034,6 +1041,7 @@ std::optional<std::int64_t> Client::ShowArrival()
   SeatFeed seat = m_runHost.seat();
   seat.system = &SystemOf(seat);
   const ArrivalResult result = arrival.Show(m_ui, m_ui.Bounds(), ArrivalBase(seat), WallClock::MonotonicNow());
+  m_sound.HearArrival(arrival.Hearing());
   if (result.begun)
   {
     BeginRun();

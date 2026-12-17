@@ -74,6 +74,11 @@ public:
   {
     return m_layout;
   }
+  /// What the player hears on the last frame: the ear at its camera and the ship's engine (ADR-082).
+  [[nodiscard]] const ArrivalHearing& Hearing() const noexcept
+  {
+    return m_hearing;
+  }
   /// How far the player has turned the view from the ship's own, about the vertical and down.
   [[nodiscard]] double LookYawRadians() const noexcept
   {
@@ -91,6 +96,7 @@ private:
   StationTurn m_pitch; // and down from the level
   bool m_looking = false;
   ArrivalLayout m_layout;
+  ArrivalHearing m_hearing;
 };
 
 /// The base the arrival comes to: D94's start, built from the rules both halves share (CommonLogic's starting levels and

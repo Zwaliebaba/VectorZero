@@ -1,0 +1,123 @@
+"""Writes GameData/Audio's placeholder sounds (ADR-082): stand-ins, made here by arithmetic, until the owner supplies the
+game's own WAV files under the same names. None of it is third-party.
+
+usage: python3 Tools/Sounds/MakePlaceholderSounds.py
+
+  Background.wav   24 s, stereo, 22,050 Hz, 16-bit: a slow pad on A, detuned between the ears, under a soft hiss.
+  ShipEngine.wav   4 s, mono, 44,100 Hz, 16-bit: a rumble and a roar with the hum and the whine of the turbopumps,
+                   with enough above 200 Hz to be heard on a tablet's speakers.
+
+Both loop without a seam: every tone makes a whole number of cycles in the file, and the noise is folded so that its last
+samples run into its first. The noise is seeded, so the files are the same bytes at every run. It needs numpy.
+"""
+
+import struct
+import sys
+from pathlib import Path
+
+import numpy
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / 'GameData' / 'Audio'
+SEED = 20261217
+
+
+def Tone(_frames, _rate, _cyclesPerLoop, _phase=0.0):
+  """A sine of a whole number of cycles over the loop, so that it joins itself."""
+  time = numpy.arange(_frames) / _frames
+  return numpy.sin(2.0 * numpy.pi * (_cyclesPerLoop * time) + _phase)
+
+
+def LoopedNoise(_frames, _foldFrames, _random):
+  """White noise whose last _foldFrames are crossfaded into its first, so that it loops without a click."""
+  noise = _random.standard_normal(_frames + _foldFrames)
+  ramp = numpy.linspace(0.0, 1.0, _foldFrames)
+  looped = noise[:_frames].copy()
+  looped[:_foldFrames] = noise[:_foldFrames] * ramp + noise[_frames:] * (1.0 - ramp)
+  return looped
+
+
+def LowPass(_signal, _coefficient, _passes):
+  """A one-pole low-pass, run round the loop twice each pass so that it starts where it ends."""
+  out = _signal
+  for _ in range(_passes):
+    state = 0.0
+    filtered = numpy.empty_like(out)
+    for lap in range(2):
+      for index in range(len(out)):
+        state += _coefficient * (out[index] - state)
+        if lap == 1:
+          filtered[index] = state
+    out = filtered
+  return out
+
+
+def Normalized(_channels, _peakDecibels):
+  peak = max(numpy.max(numpy.abs(channel)) for channel in _channels)
+  gain = 10.0 ** (_peakDecibels / 20.0) / peak
+  return [channel * gain for channel in _channels]
+
+
+def WriteWav(_path, _rate, _channels):
+  frames = numpy.stack(_channels, axis=1)
+  samples = numpy.clip(numpy.round(frames * 32767.0), -32768, 32767).astype('<i2').tobytes()
+  channels = len(_channels)
+  block = channels * 2
+  header = b'RIFF' + struct.pack('<I', 36 + len(samples)) + b'WAVE'
+  header += b'fmt ' + struct.pack('<IHHIIHH', 16, 1, channels, _rate, _rate * block, block, 16)
+  header += b'data' + struct.pack('<I', len(samples))
+  _path.write_bytes(header + samples)
+  print(f'Wrote {_path.relative_to(ROOT)}: {len(samples) // block / _rate:.1f} s, {channels} channel(s), {_rate} Hz')
+
+
+def Background(_random):
+  rate = 22050
+  seconds = 24
+  frames = rate * seconds
+  # A, E, A, C and E over a drone, as cycles per loop: 24 cycles a loop is 1 Hz.
+  voices = [(55.0, 0.7), (82.5, 0.45), (110.0, 0.45), (130.875, 0.3), (164.875, 0.3), (220.0, 0.25), (329.625, 0.15), (440.0, 0.1)]
+  left = numpy.zeros(frames)
+  right = numpy.zeros(frames)
+  for index, (hertz, level) in enumerate(voices):
+    cycles = round(hertz * seconds)
+    # Each swells and fades on its own slow cycle of one to three a loop.
+    swell = 0.6 + 0.4 * Tone(frames, rate, 1 + index % 3, index * 1.3)
+    left += level * swell * Tone(frames, rate, cycles - 1, index * 0.7)
+    right += level * swell * Tone(frames, rate, cycles + 1, index * 1.9)
+  hiss = LowPass(LoopedNoise(frames, rate, _random), 0.3, 2)
+  hiss /= numpy.max(numpy.abs(hiss))
+  left += 0.35 * hiss
+  right += 0.35 * numpy.roll(hiss, frames // 2)
+  return rate, Normalized([left, right], -6.0)
+
+
+def ShipEngine(_random):
+  rate = 44100
+  seconds = 4
+  frames = rate * seconds
+  rumble = LowPass(LoopedNoise(frames, rate // 4, _random), 0.004, 3)
+  rumble /= numpy.max(numpy.abs(rumble))
+  roar = LowPass(LoopedNoise(frames, rate // 4, _random), 0.15, 2)
+  roar /= numpy.max(numpy.abs(roar))
+  # The hum at 45 Hz and its harmonics, beating slowly, up into the band a tablet's speakers give, and the turbopumps'
+  # whine at 1.2 kHz.
+  hum = 0.0
+  for harmonic, level in ((1, 0.5), (2, 0.35), (3, 0.3), (4, 0.25), (6, 0.2), (8, 0.15)):
+    hum = hum + level * Tone(frames, rate, 45 * seconds * harmonic) * (0.8 + 0.2 * Tone(frames, rate, harmonic + 1))
+  whine = 0.06 * Tone(frames, rate, 1200 * seconds) * (0.7 + 0.3 * Tone(frames, rate, 3))
+  engine = 0.6 * rumble + 0.9 * roar + 0.5 * hum + whine
+  return rate, Normalized([engine], -3.0)
+
+
+def main():
+  OUT.mkdir(parents=True, exist_ok=True)
+  random = numpy.random.default_rng(SEED)
+  rate, channels = Background(random)
+  WriteWav(OUT / 'Background.wav', rate, channels)
+  rate, channels = ShipEngine(random)
+  WriteWav(OUT / 'ShipEngine.wav', rate, channels)
+  return 0
+
+
+if __name__ == '__main__':
+  sys.exit(main())

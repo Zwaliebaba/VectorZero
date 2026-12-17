@@ -21,7 +21,8 @@ It reads the solution and the project files, never the build, so it runs in seco
   - a project folder missing from .clang-tidy's HeaderFilterRegex, whose headers would then be checked by nothing.
   - a merge conflict's markers left in a text file of the tree: a line that begins with seven '<', '=' or '>';
   - a project that copies the station's models but leaves out a .glb of GameData/Models, names one that is not there,
-    or copies one anywhere but its folder beside the build's output (ADR-077): the projects list the files, not a wildcard.
+    or copies one anywhere but its folder beside the build's output (ADR-077): the projects list the files, not a wildcard;
+    and the same of the sounds, the .wav files of GameData/Audio (ADR-082).
 """
 
 import pathlib
@@ -468,33 +469,38 @@ def CheckConflictMarkers():
         Problem(f'{relative.as_posix()}:{line_number}', 'holds a merge conflict marker; resolve the conflict')
 
 
-MODELS_DIRECTORY = 'GameData/Models'
-MODELS_DESTINATION = '$(OutDir)GameData\\Models'
+# The files the game reads from beside its executable: each folder of GameData, the files of it, where a build copies
+# them, what they are called in a message, and the record that says so.
+GAME_DATA = [
+  ('GameData/Models', '*.glb', '$(OutDir)GameData\\Models', 'model', 'ADR-077'),
+  ('GameData/Audio', '*.wav', '$(OutDir)GameData\\Audio', 'sound', 'ADR-082'),
+]
 
 
-def CheckModelCopies(project, root):
-  """A project that copies any of the station's models copies every one of them, named one by one."""
+def CheckGameDataCopies(project, root):
+  """A project that copies any file of a folder of GameData copies every one of them, named one by one."""
   where = Relative(project)
-  copied = {}
-  for element in root.iter(f'{MSBUILD}CopyFileToFolders'):
-    include = element.get('Include', '')
-    path = (project.parent / pathlib.PureWindowsPath(include).as_posix()).resolve()
-    if path.parent != (ROOT / MODELS_DIRECTORY).resolve():
+  for directory, pattern, destination_folder, noun, record in GAME_DATA:
+    copied = {}
+    for element in root.iter(f'{MSBUILD}CopyFileToFolders'):
+      include = element.get('Include', '')
+      path = (project.parent / pathlib.PureWindowsPath(include).as_posix()).resolve()
+      if path.parent != (ROOT / directory).resolve():
+        continue
+      if '*' in include or '?' in include:
+        Problem(where, f'copies {include} by a wildcard; name each {noun}, as Visual Studio keeps them ({record})')
+        continue
+      copied[path.name] = element
+      destination = element.find(f'{MSBUILD}DestinationFolders')
+      if destination is None or destination.text != destination_folder:
+        Problem(where, f'copies {path.name} somewhere other than {destination_folder}')
+    if not copied:
       continue
-    if '*' in include or '?' in include:
-      Problem(where, f'copies {include} by a wildcard; name each model, as Visual Studio keeps them (ADR-077)')
-      continue
-    copied[path.name] = element
-    destination = element.find(f'{MSBUILD}DestinationFolders')
-    if destination is None or destination.text != MODELS_DESTINATION:
-      Problem(where, f'copies {path.name} somewhere other than {MODELS_DESTINATION}')
-  if not copied:
-    return
-  on_disk = {path.name for path in (ROOT / MODELS_DIRECTORY).glob('*.glb')}
-  for name in sorted(on_disk - copied.keys()):
-    Problem(where, f'does not copy {MODELS_DIRECTORY}/{name}; add it beside the other models, or the build leaves it behind')
-  for name in sorted(copied.keys() - on_disk):
-    Problem(where, f'copies {MODELS_DIRECTORY}/{name}, which is not there')
+    on_disk = {path.name for path in (ROOT / directory).glob(pattern)}
+    for name in sorted(on_disk - copied.keys()):
+      Problem(where, f'does not copy {directory}/{name}; add it beside the other {noun}s, or the build leaves it behind')
+    for name in sorted(copied.keys() - on_disk):
+      Problem(where, f'copies {directory}/{name}, which is not there')
 
 
 def CheckHeaderFilter(project_names):
@@ -524,7 +530,7 @@ def Main():
     settings = CheckSettings(project, root)
     CheckEdges(project, root, settings)
     CheckFiles(project, root)
-    CheckModelCopies(project, root)
+    CheckGameDataCopies(project, root)
     for path in sorted(project.parent.rglob('*')):
       if path.is_file() and 'CompiledShader' not in path.relative_to(project.parent).parts:
         CheckSource(path)

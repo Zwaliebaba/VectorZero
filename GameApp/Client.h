@@ -19,6 +19,7 @@
 #include "SavePolicy.h"
 #include "ScreenMetrics.h"
 #include "SimTime.h"
+#include "Soundscape.h"
 #include "StarSystem.h"
 #include "StartupTimeline.h"
 #include "SwapChain.h"
@@ -205,6 +206,7 @@ private:
   std::optional<std::int64_t> m_glideDueMilliseconds; // the zoom's next frame, in wall milliseconds
   std::optional<SavePolicy> m_savePolicy;             // from the moment the run begins, when it is saved
   std::optional<ArrivalScreen> m_arrival;             // a new run's arrival, until the base screen has taken over (C-19)
+  Soundscape m_sound;                                 // the background from launch, and the arrival's engine (ADR-082)
   bool m_runBegun = true;                             // false while a new run waits on its arrival: nothing is stepped, timed or saved
   bool m_runSaved = false;                            // the run is saved and logged: not beside a kept run (ADR-035)
   bool m_askingSeen = false;                          // the questions now open were seen opening

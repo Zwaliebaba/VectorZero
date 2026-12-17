@@ -571,4 +571,46 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   return view;
 }
 
+namespace
+{
+
+/// The half span over which the arrival's velocities are measured, either side of the moment.
+constexpr std::int64_t HEARING_HALF_SPAN_MILLISECONDS = 20;
+
+[[nodiscard]] std::array<double, 3> PlaceOf(const MeshTransform& _pose) noexcept
+{
+  return {_pose[3], _pose[7], _pose[11]};
+}
+
+[[nodiscard]] std::array<double, 3> VelocityOf(const std::array<double, 3>& _before, const std::array<double, 3>& _after) noexcept
+{
+  constexpr double SPAN_SECONDS = 2.0 * static_cast<double>(HEARING_HALF_SPAN_MILLISECONDS) / 1000.0;
+  return {(_after[0] - _before[0]) / SPAN_SECONDS, (_after[1] - _before[1]) / SPAN_SECONDS, (_after[2] - _before[2]) / SPAN_SECONDS};
+}
+
+} // namespace
+
+ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians, float _lockHeightMeters,
+                                double _aspect, double _lookYawRadians, double _lookPitchRadians, std::int64_t _nowMilliseconds) noexcept
+{
+  const auto engineAt = [&](std::int64_t _at)
+  { return PlaceOf(ArrivalExhaustPose(_arrival, _turnRadians, _lockHeightMeters, _plan.geometry, _at)); };
+
+  const ArrivalCamera camera(ArrivalViewAt(_arrival, _plan, _turnRadians, _aspect, _lookYawRadians, _lookPitchRadians, _nowMilliseconds),
+                             Rect{0.0f, 0.0f, 1.0f, 1.0f});
+  ArrivalHearing hearing;
+  hearing.ear = camera.Eye();
+  hearing.earForward = camera.ForwardAxis();
+  hearing.earUp = camera.UpAxis();
+  hearing.engine = engineAt(_nowMilliseconds);
+  hearing.burn = _arrival.BurnShare(_nowMilliseconds);
+  // The velocity is measured over a span that lies wholly within the approach, so that the black, where the ship is held
+  // at its start, hears the approach's first moment.
+  const std::int64_t middle = std::max(_nowMilliseconds, _arrival.ApproachStartMilliseconds() + HEARING_HALF_SPAN_MILLISECONDS);
+  const std::int64_t before = middle - HEARING_HALF_SPAN_MILLISECONDS;
+  const std::int64_t after = middle + HEARING_HALF_SPAN_MILLISECONDS;
+  hearing.engineVelocity = VelocityOf(engineAt(before), engineAt(after));
+  return hearing;
+}
+
 } // namespace GameApp
