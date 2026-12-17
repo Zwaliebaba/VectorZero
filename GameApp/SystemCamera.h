@@ -133,7 +133,8 @@ public:
   void ZoomBy(double _logDelta, std::optional<NeuronClient::Point> _pivot) noexcept;
   /// A turn of the wheel by _logDelta (D220, D323, M10): about _pivot both ways, the focus of a step
   /// out held inside M11's bound, or about the middle without one. A step out that reaches the widest
-  /// scale lands on the full system, centred on the star; at the widest and centred, it is discarded.
+  /// scale lands on the full system, centred on the star; at the widest and centred, it is discarded. A
+  /// notch against the ease under way moves its target, never past the shown scale the old way (M9).
   void WheelBy(double _logDelta, std::optional<NeuronClient::Point> _pivot, const CommonLogic::StarSystem& _system, double _timeSeconds);
   /// Turns the view about the middle by _radians.
   void TurnBy(double _radians) noexcept;
@@ -243,6 +244,9 @@ private:
   void Land() noexcept;
   /// Re-expresses both poses on _anchor, keeping where each looks (M12).
   void Rebase(MapAnchor _anchor, const CommonLogic::StarSystem& _system, double _timeSeconds);
+  /// Asks for _logScale, about _pivot, a pixel of the view, whose plane point stays under it; without one,
+  /// the middle stays where it is.
+  void ZoomTo(double _logScale, std::optional<NeuronClient::Point> _pivot) noexcept;
   /// Whether the view is too wide to follow the group nearest it, as shown or as asked for (D323).
   [[nodiscard]] bool Wide() const noexcept;
   /// The anchor the shown pose should have: its body; the group nearest when the view is narrow, shown
@@ -255,6 +259,17 @@ private:
   MapPose m_shown;
   MapPose m_target;
   std::optional<Pivot> m_pivot;
+  /// A wheel's flick turned back while its ease was under way (M9, D323): the scale its notches ask for,
+  /// beyond the limit, the shown scale when it turned, at which the target waits; which way it now turns;
+  /// and when it last turned. Kept while the target waits there and the wheel turns on the same way.
+  struct Flick
+  {
+    double asked = 0.0;
+    double limit = 0.0;
+    bool in = false;
+    std::int64_t atMilliseconds = 0;
+  };
+  std::optional<Flick> m_flick;
   std::optional<Arc> m_arc;
   std::optional<std::int64_t> m_clockMilliseconds;
   double m_dragMillimeters = 0.0; // dragged since the view was anchored on a body, or on a group when wide

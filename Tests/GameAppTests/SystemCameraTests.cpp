@@ -291,8 +291,11 @@ public:
 
   // D323: k notches out and k back in, the cursor still, put the view back where it was: off the middle,
   // at three tilts, at 60 and at 144 frames a second, each notch let to settle or the next sent two frames
-  // after it. The way back starts once the way out has settled: a step against a zoom still under way
-  // starts from where the view is (M9).
+  // after it, and the way back started once the way out has settled or one or two frames after its last
+  // notch. A notch against the wheel's ease under way moves its target, never past the shown scale the old
+  // way (M9), so the view never goes further out after the reversal. Notches out that reach the widest are
+  // centred, and one the bound moved has lost its pivot: neither can come back exactly, and no run here
+  // reaches either.
   TEST_METHOD(AWheelOutAndBackInReturnsToTheStart)
   {
     const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
@@ -302,6 +305,7 @@ public:
     const NeuronClient::Point cursor = {1'400.0f, 300.0f};
     double worstFocus = 0.0;
     double worstLog = 0.0;
+    double furthest = 0.0; // how far out past where the way back began the view went, in ln s
     int runs = 0;
     for (const double tilt : {Degrees(20.0), Degrees(45.0), Degrees(70.0)})
     {
@@ -311,40 +315,52 @@ public:
         {
           for (const bool settleEach : {true, false})
           {
-            SystemCamera camera = MakeCamera(valen, DAY_TWO_SECONDS);
-            camera.SetAngles(Degrees(30.0), tilt);
-            camera.Frame(center + CommonLogic::Vec2{3.0e8, -2.0e8}, 2.0e7, valen, DAY_TWO_SECONDS);
-            const MapPose start = camera.Target();
-            const CommonLogic::Vec2 was = camera.FocusAt(valen, DAY_TWO_SECONDS);
-            std::int64_t clock = 0;
-            const auto run = [&](int _frames)
+            for (const int reverseAfter : {1'000, 1, 2})
             {
-              for (int index = 0; index < _frames; ++index)
+              SystemCamera camera = MakeCamera(valen, DAY_TWO_SECONDS);
+              camera.SetAngles(Degrees(30.0), tilt);
+              camera.Frame(center + CommonLogic::Vec2{3.0e8, -2.0e8}, 2.0e7, valen, DAY_TWO_SECONDS);
+              const MapPose start = camera.Target();
+              const CommonLogic::Vec2 was = camera.FocusAt(valen, DAY_TWO_SECONDS);
+              std::int64_t clock = 0;
+              std::optional<double> reversed; // the shown scale when the way back began
+              const auto run = [&](int _frames)
               {
-                static_cast<void>(camera.Advance(clock += frame, valen, DAY_TWO_SECONDS));
-              }
-            };
-            for (const double way : {-1.0, 1.0})
-            {
+                for (int index = 0; index < _frames; ++index)
+                {
+                  static_cast<void>(camera.Advance(clock += frame, valen, DAY_TWO_SECONDS));
+                  furthest = std::max(furthest, camera.Shown().logScale - reversed.value_or(camera.Shown().logScale));
+                }
+              };
               for (int notch = 0; notch < notches; ++notch)
               {
-                camera.WheelBy(way * Notch(), cursor, valen, DAY_TWO_SECONDS);
+                camera.WheelBy(-Notch(), cursor, valen, DAY_TWO_SECONDS);
+                run(notch + 1 < notches ? (settleEach ? 1'000 : 2) : reverseAfter);
+              }
+              reversed = camera.Shown().logScale;
+              for (int notch = 0; notch < notches; ++notch)
+              {
+                camera.WheelBy(Notch(), cursor, valen, DAY_TWO_SECONDS);
                 run(settleEach ? 1'000 : 2);
               }
               run(1'000);
               Assert::IsFalse(camera.Moving(), L"Settled");
+              worstLog = std::max(worstLog, std::abs(camera.Target().logScale - start.logScale));
+              worstFocus = std::max(worstFocus, CommonLogic::Distance(was, camera.FocusAt(valen, DAY_TWO_SECONDS)));
+              ++runs;
             }
-            worstLog = std::max(worstLog, std::abs(camera.Target().logScale - start.logScale));
-            worstFocus = std::max(worstFocus, CommonLogic::Distance(was, camera.FocusAt(valen, DAY_TWO_SECONDS)));
-            ++runs;
           }
         }
       }
     }
     Logger::WriteMessage(
-      std::format("WheelReturn: {} runs, log scale within {:.3g}, focus within {:.3g} m\n", runs, worstLog, worstFocus).c_str());
+      std::format("WheelReturn: {} runs, log scale within {:.3g}, focus within {:.3g} m, {:.3g} further out after the reversal\n", runs,
+                  worstLog, worstFocus, furthest)
+        .c_str());
+    Assert::AreEqual(108, runs);
     Assert::AreEqual(0.0, worstLog, 1e-12, L"The scale returns");
     Assert::AreEqual(0.0, worstFocus, 1e-2, L"The focus returns");
+    Assert::IsTrue(furthest <= 1e-12, L"Never further out after the reversal (M9)");
   }
 
   // D323: with time running, a view zoomed out past 10^8 m/mm keeps following its group, so zooming back

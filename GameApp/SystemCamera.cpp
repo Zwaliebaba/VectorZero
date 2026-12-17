@@ -2,6 +2,8 @@
 
 #include "SystemCamera.h"
 
+#include "Input.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -391,16 +393,21 @@ void SystemCamera::ZoomBy(double _logDelta, std::optional<NeuronClient::Point> _
   {
     return; // at the clamp, the overflow is discarded (M7)
   }
+  ZoomTo(logScale, _pivot);
+}
+
+void SystemCamera::ZoomTo(double _logScale, std::optional<NeuronClient::Point> _pivot) noexcept
+{
   if (_pivot.has_value())
   {
     m_pivot = Pivot{*_pivot, m_shown.offsetMeters + UnderPixel(*_pivot, m_shown) * std::exp(m_shown.logScale)};
-    m_target.logScale = logScale;
+    m_target.logScale = _logScale;
     ResolvePivot();
   }
   else
   {
     DropPivot();
-    m_target.logScale = logScale;
+    m_target.logScale = _logScale;
   }
 }
 
@@ -422,17 +429,45 @@ void SystemCamera::WheelBy(double _logDelta, std::optional<NeuronClient::Point> 
       return;
     }
     StopArc();
-    if (m_shown.logScale < m_target.logScale)
-    {
-      Hold(); // a step against the zoom still under way starts from where the view is (M9)
-    }
     DropPivot();
+    m_flick.reset();
     Rebase(star, _system, _timeSeconds);
     m_target.logScale = widest;
     m_target.offsetMeters = {};
     return;
   }
-  ZoomBy(_logDelta, _pivot);
+  StopArc();
+  // A notch against the ease under way moves its target by the notch, but never past where the view is
+  // the old way (M9, D323). What the notches ask beyond that is kept while the wheel turns on, so that a
+  // flick out and back lands where it started, and the view never goes on the old way.
+  const bool in = _logDelta > 0.0;
+  const std::int64_t now = m_clockMilliseconds.value_or(0);
+  const auto ask = [&](double _asked, double _limit)
+  {
+    if (in ? _asked <= _limit : _asked >= _limit)
+    {
+      m_flick.reset();
+      ZoomTo(_asked, _pivot);
+      return;
+    }
+    m_flick = Flick{_asked, _limit, in, now};
+    ZoomTo(_limit, _pivot);
+  };
+  const double pending = m_shown.logScale - m_target.logScale; // positive while zooming in
+  if (m_flick.has_value() && m_flick->in == in && m_target.logScale == m_flick->limit &&
+      now - m_flick->atMilliseconds <= NeuronClient::WHEEL_GESTURE_QUIET_MILLISECONDS)
+  {
+    ask(ClampLogScale(m_flick->asked - _logDelta), m_flick->limit);
+  }
+  else if (pending != 0.0 && (pending > 0.0) != in)
+  {
+    ask(ClampLogScale(m_target.logScale - _logDelta), m_shown.logScale);
+  }
+  else
+  {
+    m_flick.reset();
+    ZoomBy(_logDelta, _pivot);
+  }
   if (_logDelta < 0.0 && m_pivot.has_value())
   {
     // Out about the cursor, the focus is held inside the known system as a pan's is (M11). Where the
