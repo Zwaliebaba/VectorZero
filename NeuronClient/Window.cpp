@@ -80,6 +80,7 @@ bool RegisterWindowClass(HINSTANCE _instance) noexcept
   windowClass.lpfnWndProc = DefWindowProcW;
   windowClass.hInstance = _instance;
   windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  windowClass.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
   windowClass.lpszClassName = WINDOW_CLASS_NAME;
   return RegisterClassExW(&windowClass) != 0;
 }
@@ -139,6 +140,15 @@ bool Window::Create(HINSTANCE _instance, const Desc& _desc, int _showCommand) no
   }
 
   ShowWindow(m_handle, _showCommand);
+  // Black at once, painted here rather than on WM_PAINT: the launch loads the device and the models before the message
+  // loop first runs, and a window nothing has painted shows white until the first frame is presented.
+  if (HDC context = GetDC(m_handle); context != nullptr)
+  {
+    RECT client = {};
+    GetClientRect(m_handle, &client);
+    FillRect(context, &client, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+    ReleaseDC(m_handle, context);
+  }
   m_monitor = MonitorFromWindow(m_handle, MONITOR_DEFAULTTONEAREST);
   m_interaction = ReadInteractionMode(m_handle);
   OnClientResized();
