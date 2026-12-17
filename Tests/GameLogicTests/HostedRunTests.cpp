@@ -13,9 +13,11 @@
 #include "Tuning.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <ios>
 #include <iterator>
@@ -284,6 +286,52 @@ public:
     cut.resize(cut.size() / 2);
     Assert::IsFalse(restored.Restore(std::move(cut), stopped.DelayScaleHundredths()));
     Assert::AreEqual(SimDuration::Days(3).InMilliseconds(), restored.Now().InMilliseconds());
+  }
+
+  // The catch-up a resumed launch makes before its first frame (ADR-081): a first week saved at its start and three days in,
+  // restored and caught up over an hour, a day and a week, each timed for the log.
+  TEST_METHOD(AResumedFirstWeeksCatchUpIsTimedOverAnHourADayAndAWeek)
+  {
+    for (const std::int64_t savedAtHours : {std::int64_t{0}, std::int64_t{72}})
+    {
+      HostedRun saved(HostedRun::Scenario::FirstWeek);
+      saved.CatchUp(SimTime::Start() + SimDuration::Hours(savedAtHours));
+      const std::vector<std::byte> bytes = saved.SaveBytes();
+      for (const std::int64_t spanHours : {std::int64_t{1}, std::int64_t{24}, std::int64_t{168}})
+      {
+        HostedRun resumed(HostedRun::Scenario::FirstWeek);
+        const auto started = std::chrono::steady_clock::now();
+        Assert::IsTrue(resumed.Restore(bytes, saved.DelayScaleHundredths()));
+        const auto restored = std::chrono::steady_clock::now();
+        const SimTime target = resumed.Now() + SimDuration::Hours(spanHours);
+        const std::uint64_t firedBefore = resumed.EventsFired();
+        resumed.CatchUp(target);
+        const auto caughtUp = std::chrono::steady_clock::now();
+        Assert::AreEqual(target.InMilliseconds(), resumed.Now().InMilliseconds());
+        Logger::WriteMessage(std::format("CatchUp: saved at {} h, {} h caught up: restore {:.1f} ms, catch-up {:.1f} ms, {} events\n",
+                                         savedAtHours, spanHours, std::chrono::duration<double, std::milli>(restored - started).count(),
+                                         std::chrono::duration<double, std::milli>(caughtUp - restored).count(),
+                                         resumed.EventsFired() - firedBefore)
+                               .c_str());
+      }
+    }
+  }
+
+  // ADR-081 on ADR-005: a resumed launch catches up on its own thread to the clock's now at launch, and its loop's first
+  // catch-up covers the seconds after. The two steps give the state one would, byte for byte in the save.
+  TEST_METHOD(AResumedFirstWeekCaughtUpInTwoStepsIsInTheStateOfOne)
+  {
+    HostedRun saved(HostedRun::Scenario::FirstWeek);
+    saved.CatchUp(SimTime::Start() + SimDuration::Hours(72));
+    const std::vector<std::byte> bytes = saved.SaveBytes();
+    HostedRun oneStep(HostedRun::Scenario::FirstWeek);
+    HostedRun twoSteps(HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(oneStep.Restore(bytes, saved.DelayScaleHundredths()) && twoSteps.Restore(bytes, saved.DelayScaleHundredths()));
+    const SimTime now = oneStep.Now() + SimDuration::Days(7);
+    oneStep.CatchUp(now);
+    twoSteps.CatchUp(now - SimDuration::Seconds(3));
+    twoSteps.CatchUp(now);
+    Assert::IsTrue(oneStep.SaveBytes() == twoSteps.SaveBytes());
   }
 
   // The reveal of the truth (ADR-015): appended to Truth.log in the run folder, a block a reveal.

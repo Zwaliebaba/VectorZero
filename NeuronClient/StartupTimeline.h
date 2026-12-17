@@ -23,6 +23,8 @@ public:
   void MarkAt(std::wstring_view _name, double _atMilliseconds);
   /// A part of the step marked last, _name, took _milliseconds.
   void AddPart(std::wstring_view _name, double _milliseconds);
+  /// A figure of the step marked last, _name, that is _value of _unit: what the step covered, rather than its time.
+  void AddFigure(std::wstring_view _name, double _value, std::wstring_view _unit);
 
   /// The timeline as lines for the debugger, each beginning "Vector:Zero startup:" and ending in a newline: a step as the
   /// time it ended and the time since the step before it, a part indented beneath its step with the time it took.
@@ -34,8 +36,9 @@ private:
   struct Entry
   {
     std::wstring name;
-    double milliseconds = 0.0;
+    double milliseconds = 0.0; // or the figure's value
     bool part = false;
+    std::wstring unit = L"ms"; // a part's
   };
   std::vector<Entry> m_entries;
 };

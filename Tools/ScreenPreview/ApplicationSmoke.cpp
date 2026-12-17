@@ -118,10 +118,22 @@ std::wstring DebugText(HANDLE _process, const OUTPUT_DEBUG_STRING_INFO& _info)
   return {narrow.begin(), narrow.end()};
 }
 
-int Run(const std::filesystem::path& _application, const std::filesystem::path& _runFolder, const std::filesystem::path& _report)
+int Run(const std::filesystem::path& _application, const std::filesystem::path& _runFolder, const std::filesystem::path& _report,
+        int _awayDays)
 {
-  // The default launch, the first week (D138): the only screens since SA.9 retired the Ruler's Desk.
+  // The default launch, the first week (D138): the only screens since SA.9 retired the Ruler's Desk. With days away, the run
+  // the folder's save holds, resumed as if left that many days more (--away, ADR-081): its catch-up, which a new run never
+  // makes, is in the startup timeline.
+  const bool resuming = _awayDays > 0;
+  if (resuming && !std::filesystem::exists(_runFolder / L"Run.sav"))
+  {
+    throw std::runtime_error("A resumed launch needs the run folder's Run.sav, which the first launch saves");
+  }
   std::wstring command = L"\"" + _application.wstring() + L"\" --dev --software --frame-log --run \"" + _runFolder.wstring() + L"\"";
+  if (resuming)
+  {
+    command += L" --away " + std::to_wstring(_awayDays);
+  }
   // Without the debug heap, which Windows gives a process a debugger starts and which Visual Studio turns off for the
   // processes it starts: the times below are then the game's own, not the heap's checks (ADR-081).
   Check(SetEnvironmentVariableW(L"_NO_DEBUG_HEAP", L"1"), "Turn off the debug heap");
@@ -138,7 +150,12 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
   Check(reader != nullptr, "Open application for frame observation");
   // An empty run folder is a new run, which opens on its arrival (C-19, ADR-073): Escape skips the approach, Enter brings
   // the station up and Escape skips the climb, so the keys after them reach the base screen.
-  constexpr std::array<WPARAM, 10> KEYS = {VK_ESCAPE, VK_RETURN, VK_ESCAPE, '2', '3', '4', VK_ADD, VK_SUBTRACT, '9', VK_ESCAPE};
+  // A resumed run opens on its lit station, with no arrival, so it begins at the base screen's keys.
+  constexpr std::array<WPARAM, 10> NEW_RUN_KEYS = {VK_ESCAPE, VK_RETURN, VK_ESCAPE, '2', '3', '4', VK_ADD, VK_SUBTRACT, '9', VK_ESCAPE};
+  constexpr std::array<WPARAM, 7> RESUMED_KEYS = {'2', '3', '4', VK_ADD, VK_SUBTRACT, '9', VK_ESCAPE};
+  const std::vector<WPARAM> keys = resuming ? std::vector<WPARAM>(RESUMED_KEYS.begin(), RESUMED_KEYS.end())
+                                            : std::vector<WPARAM>(NEW_RUN_KEYS.begin(), NEW_RUN_KEYS.end());
+  bool caughtUp = false;
   std::size_t sent = 0;
   std::size_t frames = 0;
   std::set<std::size_t> glyphCounts;
@@ -166,10 +183,10 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
     {
       return;
     }
-    if (sent < KEYS.size())
+    if (sent < keys.size())
     {
-      Check(PostMessageW(search.window, WM_KEYDOWN, KEYS[sent], 1), "Send navigation key");
-      Check(PostMessageW(search.window, WM_KEYUP, KEYS[sent], static_cast<LPARAM>(0xC0000001u)), "Release navigation key");
+      Check(PostMessageW(search.window, WM_KEYDOWN, keys[sent], 1), "Send navigation key");
+      Check(PostMessageW(search.window, WM_KEYUP, keys[sent], static_cast<LPARAM>(0xC0000001u)), "Release navigation key");
       ++sent;
     }
     else
@@ -205,6 +222,7 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
       if (text.starts_with(L"Vector:Zero startup:"))
       {
         std::fwprintf(stdout, L"%ls", text.c_str());
+        caughtUp = caughtUp || text.find(L"catch-up") != std::wstring::npos;
       }
       if (text.starts_with(L"Vector:Zero frame:") && text.find(L" glyphs") != std::wstring::npos)
       {
@@ -267,16 +285,21 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
                              ", glyph states=" + std::to_string(glyphCounts.size()) + ", window=" + std::to_string(windowSeen) +
                              ", close requested=" + std::to_string(closed) + ", last debug=" + lastDebug);
   }
-  if (exitCode != 0 || !closed || sent != KEYS.size() || frames <= KEYS.size() || glyphCounts.size() < 2)
+  if (exitCode != 0 || !closed || sent != keys.size() || frames <= keys.size() || glyphCounts.size() < 2)
   {
     throw std::runtime_error("Actual application did not complete its rendering/navigation/clean-exit smoke");
+  }
+  if (resuming && !caughtUp)
+  {
+    throw std::runtime_error("The resumed launch's startup timeline shows no catch-up");
   }
   std::ofstream report(_report);
   report << "{\"application\":\"VectorZero.exe\",\"architecture\":\"x64\",\"adapter\":\"D3D12 WARP\",\"renderedFrames\":" << frames
          << ",\"distinctGlyphCounts\":" << glyphCounts.size() << ",\"navigationKeys\":" << sent << ",\"exitCode\":" << exitCode << "}\n";
   std::fwprintf(stdout, L"Actual x64 application: %zu rendered frames, %zu navigation/zoom/developer keys, exit 0\n", frames, sent);
-  std::fwprintf(stdout, L"Actual x64 application timing: first frame %llu ms, close sent %llu ms, exited %llu ms after launch\n",
-                firstFrameMilliseconds, closedMilliseconds, exitedMilliseconds);
+  std::fwprintf(stdout, L"Actual x64 application timing%ls: first frame %llu ms, close sent %llu ms, exited %llu ms after launch\n",
+                resuming ? (L", resumed " + std::to_wstring(_awayDays) + L" days away").c_str() : L"", firstFrameMilliseconds,
+                closedMilliseconds, exitedMilliseconds);
   return 0;
 }
 } // namespace
@@ -285,11 +308,16 @@ int wmain(int _argc, wchar_t** _argv)
 {
   try
   {
-    if (_argc != 4)
+    if (_argc != 4 && _argc != 5)
     {
-      throw std::runtime_error("ApplicationSmoke <VectorZero.exe> <run folder> <report.json>");
+      throw std::runtime_error("ApplicationSmoke <VectorZero.exe> <run folder> <report.json> [days away, resuming the folder's run]");
     }
-    return Run(std::filesystem::absolute(_argv[1]), std::filesystem::absolute(_argv[2]), std::filesystem::absolute(_argv[3]));
+    const int awayDays = _argc == 5 ? std::stoi(_argv[4]) : 0;
+    if (_argc == 5 && (awayDays < 1 || awayDays > 365))
+    {
+      throw std::runtime_error("The days away are 1 to 365");
+    }
+    return Run(std::filesystem::absolute(_argv[1]), std::filesystem::absolute(_argv[2]), std::filesystem::absolute(_argv[3]), awayDays);
   }
   catch (const std::exception& _error)
   {

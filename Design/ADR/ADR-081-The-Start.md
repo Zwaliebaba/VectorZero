@@ -75,6 +75,36 @@ What they say:
 - **The debug heap was the D3D12 debug layer's cost and the Release parse's**, as above: CI's first figures overstated both, for a cause the owner's runs do not have.
 - **The owner's machine is not measured.** The read side by side takes as many threads as it runs, so a desktop of eight or more processors should read the station faster than CI's four; the timeline, in Visual Studio's output window, says by how much.
 
+## A resumed run's catch-up
+
+A run restored from its save catches up, on the loop's first pass and before its first frame, across the time it was away: the smoke, which starts a new run, never does. The timeline marks `Run.sav read`, `run restored` and `first catch-up`, with the sim hours it covered and the events it fired (`HostedRun::EventsFired`). `GameLogicTests.HostedRunTests.AResumedFirstWeeksCatchUpIsTimedOverAnHourADayAndAWeek` times it from a first week saved at its start and three days in, in CI's logic legs, without the debug heap; Debug in two runs (50011756487 and 50014936540), whose runners differed by half, Release in one (50011790317):
+
+| Caught up | Events | Debug, saved at 0 h | Debug, saved at 72 h | Release, saved at 0 h | Release, saved at 72 h |
+|---|---:|---:|---:|---:|---:|
+| 1 hour | 722 | 9 to 15 ms | 11 to 17 ms | 0.2 ms | 0.3 ms |
+| 1 day | 17,343 | 220 to 347 ms | 267 to 401 ms | 7 ms | 9 ms |
+| 7 days | 121,280 | 1,766 to 2,720 ms | 1,901 to 2,935 ms | 56 ms | 76 ms |
+
+The events are those from the save three days in, the same on Windows and Linux. Restoring takes 2 to 3 ms in Debug and 0.1 ms in Release. The cost is the events, 15 to 24 microseconds each in Debug and half a microsecond in Release, so it grows with the time away: in Debug a day away adds 0.2 to 0.4 s of dark before the first frame, and a week 1.8 to 2.9 s; in Release, under 0.1 s for a week.
+
+**The catch-up on a thread of its own, during the launch.** As the owner suggested, a resumed run now catches up beside the rest of the launch rather than before its first frame. Once the save is read and the run begun, `Client::LendRunForCatchUp` moves the run host, and the visit and map-use logs whose callbacks reach the run, out of the client into a `RunLoan` with a thread of its own, which calls the host's `catchUp` to the clock's now at that moment. Until `Client::ReturnRun` gives them back the client holds nothing that reaches the run, so nothing reads the run, the seat's feed or its view meanwhile: it is the type, not a rule. `ReturnRun` waits in `Window::DispatchUntil` for the thread's event, joins it, takes the host and logs back, and throws again on the main thread whatever the thread threw. It is called before the loop; by `Finish`, first, on every way out that saves; and a guard in `Run` resets the loan, joining the thread, on any other way out, before the host's captures in `wWinMain` go. The loop's first catch-up then covers the seconds since the launch. That the state is the one a single catch-up makes rests on ADR-005's guard, that catching up in steps gives the state of one leap (`UniverseTests.SmallStepsGiveTheSameStateAsOneLeap`, `FirstWeekTests.CatchUpAcrossSavesGivesTheSameState`), held for exactly this split by `HostedRunTests.AResumedFirstWeekCaughtUpInTwoStepsIsInTheStateOfOne`: a first week saved three days in, caught up a week in one step and in two, three seconds short and then the rest, gives the same save, byte for byte. The host keeps each catch-up's figures (`RunHost::lastCatchUp`), which the timeline reads once the run is back: `catch-up taken back`, with the thread's start and end, the sim hours and the events, and `loop's first catch-up`.
+
+**The resumed launch in CI.** A developer's `--away <days>` (with `--dev`, 1 to 365; `GameApp/LaunchOptions.h`) moves a restored run's clock on as if it had been left that many days more. The smoke launches the run its first launch saved twice more, with `--away 1` and `--away 7`; a resumed run has no arrival, so its keys begin at the base view, and the smoke fails if the folder has no save or the timeline shows no catch-up (`Tools/ScreenPreview/README.md`).
+
+The first Present, in milliseconds, before (serial, 9d1156f: runs 50022848013 and 50022974899) and after (the thread, 3884a4b: 50024807807 and 50025876031), each launch in one job, one after another:
+
+| Launch | Debug, serial | Debug, thread | Release, serial | Release, thread |
+|---|---:|---:|---:|---:|
+| a new run | 2,404 | 2,004 | 431 | 299 |
+| resumed, a day away | 2,552 | 2,141 | 435 | 304 |
+| resumed, a week away | 3,742 | 2,494 | 509 | 305 |
+| the week's catch-up | 1,372, before the frame | 35 to 2,163, beside the read | 66, before the frame | 116, beside the read |
+
+- **A day away** costs nothing noticeable either way: its catch-up, 0.17 s serial in Debug, ends well inside the station's read on the thread.
+- **A week away in Debug** added 1.34 s to the first Present serially and adds 0.49 s on the thread, against the new run in the same job. The ideal was the larger of the launch without it and the catch-up alone, about 2.0 s; the 0.49 s above it is the four processors shared: the catch-up took 2.13 s beside the station's threads where it took 1.37 s alone, and the station's read 0.3 s longer. The catch-up, not the station, ended last, 0.19 s after it.
+- **In Release** the week is hidden: 305 ms against 299.
+- The new run's own figure differs between the two Debug jobs by 0.4 s with no change to its path, the runners' spread; compare within a column.
+
 ## Measured, and not done
 
 - **Optimising `Png.cpp` and `TextureMips.cpp` alone in Debug.** Not done. MSVC refuses `/O2` with `/RTC1` (its command-line error 8016), which Debug has from `UseDebugLibraries`, so each file would need `BasicRuntimeChecks` turned off as well as its `Optimization` set: a setting that is not about optimisation, differing between the configurations, on two items, where `Build/CheckProjectFiles.py` reads the configurations' own groups and not an item's. That is the drift `AGENTS.md` section 3 forbids. Measured on Linux as a stand-in, GCC with its checked library, the two files at `-O2` and the rest at `-O0`: the decode's wall time falls from 240 to 102 ms and a 2,048 chain from 128 to 47 ms, after the pointers above. It was not measured on MSVC, which would take a build of its own.
@@ -85,9 +115,10 @@ What they say:
 
 ## What it forecloses
 
-- **The client has threads.** The station's read, and the threads `ForEachInParallel` starts within it, are the client's first threads beside the main one. They share nothing with it until they are joined, and nothing of the game's state, the run's or the server's is read or written on them.
+- **The client has threads.** The station's read, and the threads `ForEachInParallel` starts within it, are the client's first threads beside the main one. They share nothing with it until they are joined, and nothing of the game's state, the run's or the server's is read or written on them. The one exception is the catch-up's thread, which has the run to itself, lent and taken back as above.
 - **The launch's order.** The station's read begins before the window is shown and is waited for after DirectWrite; a step that needs the table must come after the wait.
 - **The first frame's GPU time on CI** is WARP's, a second for the arrival's first frame with its shadow maps; a GPU takes milliseconds. It is in the timeline, not in what the owner waits for.
+- **A known issue it leaves: the arrival's clock.** A new run's arrival is anchored when the launch decides to open on it (`m_arrival.emplace(WallClock::MonotonicNow())` in `Client::Run`), before the window, the device and the station, so the time to the first frame is taken off the arrival's opening: 9.3 s in Debug before this record, 2.4 s after, on CI. It was so before; it is not changed here.
 - **The figures are four processors'.** The side-by-side read takes as many threads as the machine runs; on fewer, the parse and the decode take longer, and on one, as long as the read in order took, less the pointers' and the hash's gain.
 
 ## Done
@@ -98,5 +129,7 @@ What they say:
 - `NeuronClient/TextureMips.h`, `.cpp`: `TableMips`, `MakeTableMips`, sRGB's thresholds, `MakeMips` through pointers. `NeuronClient/Png.cpp`: the inflate and the rows through pointers.
 - `NeuronClient/MeshPipeline.h`, `.cpp`, `NeuronClient/Renderer.h`, `.cpp`: the chains taken at `Create`, `MeshCreateCost`.
 - `GameApp/Client.h`, `.cpp`, `VectorZero/Main.cpp`: the timeline, the station's thread and its wait, the background presented, the first frame asked for.
-- `Tools/ScreenPreview/ApplicationSmoke.cpp`: the timeline into the log; `_NO_DEBUG_HEAP=1`.
+- `Tools/ScreenPreview/ApplicationSmoke.cpp`: the timeline into the log; `_NO_DEBUG_HEAP=1`; the resumed launch with its days away. `.github/workflows/build.yml`: the two resumed launches.
+- `GameApp/LaunchOptions.h`, `.cpp`: `--away`. `GameApp/RunHost.h`: `CatchUpFigures`, `lastCatchUp`. `GameLogic/HostedRun.h`: `EventsFired`. `GameApp/Client.h`, `.cpp`: `RunLoan`, `LendRunForCatchUp`, `ReturnRun`.
 - `Tests/NeuronClientTests/GltfModelTests.cpp`, `TexturesTests.cpp`: the table and the fault side by side against in order; sRGB's byte; the table's chains.
+- `Tests/GameLogicTests/HostedRunTests.cpp`: the catch-up timed, and caught up in two steps against one. `Tests/GameAppTests/LaunchOptionsTests.cpp`: `--away`.

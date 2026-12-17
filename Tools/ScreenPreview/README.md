@@ -149,7 +149,7 @@ nor evidence that a Qualcomm GPU, touch or pen works. Follow `Design/Playtests/S
 on the ARM64 device for that check. Native preview code never links into the shipped executable.
 
 
-The native CI step launches the **actual x64 VectorZero.exe** once, using the diagnostic
+The native CI step launches the **actual x64 VectorZero.exe** three times, using the diagnostic
 `--dev --software --frame-log` switches. `--frame-log` makes the application write one line a frame to
 the debugger ("Vector:Zero frame: CPU … ms, GPU … ms, N glyphs"), which an ordinary run does not.
 `ApplicationSmoke.exe` reads those frame messages under the Windows debug API, requires nonzero
@@ -160,6 +160,11 @@ HWND, and requires exit 0.
   ADR-073), skipped with Escape, the station brought up with Enter and its climb skipped with Escape,
   then the base view, then the developer page and back. `application-smoke.json` records it. It is the only launch since SA.9
   retired the Ruler's Desk and its `--desk` run (D117).
+- The same run twice more, resumed from the `Run.sav` the first launch saved, with `--away 1` and then `--away 7`
+  (ADR-081): as if left a day and a week more, so that its catch-up before the first frame is in the startup timeline,
+  which the tool prints with the frames. A resumed run has no arrival, so its keys begin at the base view.
+  `ApplicationSmoke.exe <VectorZero.exe> <run folder> <report.json> <days>` is that launch; it fails if the folder has
+  no save, or the timeline no catch-up. `application-smoke-away-1.json` and `-7.json` record them.
  Normal launches continue to select a hardware adapter.
 This covers x64 startup, swap-chain presentation, the message loop and keyboard integration; WARP still
 does not substitute for a physical GPU or touch/pen check.

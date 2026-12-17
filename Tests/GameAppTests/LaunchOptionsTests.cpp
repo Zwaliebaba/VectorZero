@@ -88,6 +88,26 @@ public:
     Assert::IsTrue(Held(ParseLaunchOptions(alone, {}).options).frameLog);
   }
 
+  TEST_METHOD(AwayMovesAResumedRunsClockOnOnlyForADeveloper)
+  {
+    // ADR-081: --away <days>, with --dev alone, from 1 to 365 days, for the smoke's measure of a resumed launch.
+    Assert::AreEqual(0, Held(ParseLaunchOptions({}, LOCAL_APP_DATA).options).awayDays);
+    const std::vector<std::wstring> week = {L"--dev", L"--away", L"7", L"--run", L"review"};
+    Assert::AreEqual(7, Held(ParseLaunchOptions(week, {}).options).awayDays);
+    const std::vector<std::wstring> year = {L"--away", L"365", L"--dev"};
+    Assert::AreEqual(365, Held(ParseLaunchOptions(year, LOCAL_APP_DATA).options).awayDays);
+    for (const std::vector<std::wstring>& wrong :
+         {std::vector<std::wstring>{L"--away", L"7"}, std::vector<std::wstring>{L"--dev", L"--away"},
+          std::vector<std::wstring>{L"--dev", L"--away", L"0"}, std::vector<std::wstring>{L"--dev", L"--away", L"366"},
+          std::vector<std::wstring>{L"--dev", L"--away", L"-1"}, std::vector<std::wstring>{L"--dev", L"--away", L"1.5"},
+          std::vector<std::wstring>{L"--dev", L"--away", L"1", L"--away", L"2"}})
+    {
+      const LaunchParse parse = ParseLaunchOptions(wrong, LOCAL_APP_DATA);
+      Assert::IsFalse(parse.options.has_value());
+      Assert::IsTrue(parse.error.find(L"--away") != std::wstring::npos);
+    }
+  }
+
   TEST_METHOD(TheLampsLightsAreMeasuredWhenAskedAndOnlyThen)
   {
     // ADR-078: --measure-lights runs the measure of the lamps' lights at launch, with --dev or without.
