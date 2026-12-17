@@ -24,17 +24,18 @@ using NeuronClient::Rect;
 
 constexpr double PI = std::numbers::pi;
 
-/// The camera at the station as the ship comes in (C-36). The core's face, white through the ship's throat, is seen only
-/// from within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches from
-/// the station's side of the ship. While the ship is far it stands behind the station and above it: the station dark in
-/// the foreground, the ship beyond it with the white point of its throat. Between ARRIVAL_CAMERA_MOVE_FROM and _UNTIL
-/// into the approach it moves round the station's side, out along the lock's face and down, for the turn-over and the
-/// lock: on a wide frame to beside Command's lock and above it; on a tall one, 17 degrees across, out past the ship's
-/// course, so that the 30 m ship stays within half the frame with Command's lock beside it. It keeps the ship where the frame has room for it: on a frame taller than
-/// wide, at its middle across and 35 per cent down, the station below it and the premise above it in the sky; on a wider
-/// frame, at a quarter across and 30 per cent down, the station to the other side and the premise below the two. Its
-/// places are from the lock's face, out along it, to the camera's side of it, and up; the far place is farther back and
-/// farther to the side on a wide frame, so that the station stands clear of the premise there.
+/// The camera at the station as the ship comes in (C-36). The core's face, white through the ship's throat, is seen
+/// only from within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches
+/// from the station's side of the ship. While the ship is far it stands behind the station and above it: the station
+/// dark in the foreground, the ship beyond it with the white point of its throat. Between ARRIVAL_CAMERA_MOVE_FROM and
+/// _UNTIL into the approach it moves round the station's side, out along the lock's face and down, for the turn-over
+/// and the lock: on a wide frame to beside Command's lock and above it; on a tall one, 17 degrees across, out past the
+/// ship's course, so that the 30 m ship stays within half the frame with Command's lock beside it. It keeps the ship
+/// where the frame has room for it: on a frame taller than wide, at its middle across and 35 per cent down, the station
+/// below it and the premise above it in the sky; on a wider frame, at a quarter across and 30 per cent down, the
+/// station to the other side and the premise below the two. Its places are from the lock's face, out along it, to the
+/// camera's side of it, and up; the far place is farther back and farther to the side on a wide frame, so that the
+/// station stands clear of the premise there.
 struct WatchMount
 {
   double outMeters;
