@@ -72,8 +72,8 @@ constexpr double CORE_DARK_KELVIN = 500.0;
   return std::clamp(_value, 0.0f, 1.0f);
 }
 
-/// How long the premise takes to fade once it has stood its reading time (C-36): as the camera comes round to the lock,
-/// where the station fills the frame behind the ship.
+/// How long the premise takes to fade as the camera begins to come round to the lock (C-36), where the station fills the
+/// frame behind the ship.
 constexpr std::int64_t PREMISE_FADE_MILLISECONDS = 1'000;
 
 /// The box the corners _corners are drawn in, if every one is in front of the camera.
@@ -401,10 +401,10 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     const double looked = std::max(std::abs(m_yaw.Radians()), std::abs(LookPitchRadians())) / ARRIVAL_PREMISE_ASIDE_RADIANS;
     premiseShare *= 1.0f - Clamp01(static_cast<float>(looked));
-    // Read, it fades as the camera comes round to the lock (C-36).
-    const std::int64_t since = m_arrival.ApproachMilliseconds(now) - ARRIVAL_PREMISE_READING_MILLISECONDS;
-    premiseShare *= 1.0f - Clamp01(static_cast<float>(since) / static_cast<float>(PREMISE_FADE_MILLISECONDS));
   }
+  // It fades as the camera begins to come round to the lock, before the station it passes could stand behind it (C-36).
+  const std::int64_t comingRound = m_arrival.ApproachMilliseconds(now) - ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS;
+  premiseShare *= 1.0f - Clamp01(static_cast<float>(comingRound) / static_cast<float>(PREMISE_FADE_MILLISECONDS));
   if (premiseShare > 0.0f && phase != ArrivalPhase::Rising && phase != ArrivalPhase::Done)
   {
     TextStyle style = _ui.Body();

@@ -27,7 +27,7 @@ constexpr double PI = std::numbers::pi;
 /// The camera at the station as the ship comes in (C-36). The core's face, white through the ship's throat, is seen only
 /// from within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches from
 /// the station's side of the ship. While the ship is far it stands behind the station and above it: the station dark in
-/// the foreground, the ship beyond it with the white point of its throat. Between WATCH_MOVE_FROM and WATCH_MOVE_UNTIL
+/// the foreground, the ship beyond it with the white point of its throat. Between ARRIVAL_CAMERA_MOVE_FROM and _UNTIL
 /// into the approach it moves round the station's side, out along the lock's face and down, to beside Command's lock and
 /// above it, for the turn-over and the lock. It keeps the ship where the frame has room for it: on a frame taller than
 /// wide, at its middle across and 35 per cent down, the station below it and the premise above it in the sky; on a wider
@@ -46,8 +46,6 @@ constexpr WatchMount TALL_FAR = {-160.0, 25.0, 70.0, 0.0, 0.0};
 constexpr WatchMount WIDE_FAR = {-700.0, 80.0, 200.0, -0.3, 0.78};
 constexpr WatchMount TALL_NEAR = {15.0, 60.0, 25.0, 0.0, 0.3};
 constexpr WatchMount WIDE_NEAR = {15.0, 60.0, 25.0, -0.4, 0.2};
-constexpr std::int64_t WATCH_MOVE_FROM_MILLISECONDS = 9'000;
-constexpr std::int64_t WATCH_MOVE_UNTIL_MILLISECONDS = 12'000;
 constexpr double WATCH_FIELD_RADIANS = 36.0 * PI / 180.0;
 
 /// Drawn back to the whole station: 24 degrees, the station's height a share of the view, the limb a share of its foot.
@@ -504,8 +502,8 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   const WatchMount& distant = tall ? TALL_FAR : WIDE_FAR;
   const WatchMount& close = tall ? TALL_NEAR : WIDE_NEAR;
   const double move = static_cast<double>(
-    SmoothStep(Clamp01(static_cast<double>(_arrival.ApproachMilliseconds(_nowMilliseconds) - WATCH_MOVE_FROM_MILLISECONDS) /
-                       static_cast<double>(WATCH_MOVE_UNTIL_MILLISECONDS - WATCH_MOVE_FROM_MILLISECONDS))));
+    SmoothStep(Clamp01(static_cast<double>(_arrival.ApproachMilliseconds(_nowMilliseconds) - ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS) /
+                       static_cast<double>(ARRIVAL_CAMERA_MOVE_UNTIL_MILLISECONDS - ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS))));
   const auto mix = [move](double _distant, double _close) { return _distant + (_close - _distant) * move; };
   // Out along the face and to the side as it goes, down only late, so that it passes round the station and not through it.
   const double along = mix(distant.outMeters, close.outMeters);

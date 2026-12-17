@@ -443,7 +443,7 @@ public:
       ArrivalBench bench(size);
       static_cast<void>(bench.RunTo(START + 500));
       Assert::IsFalse(bench.Shows(PREMISE), L"Black first");
-      static_cast<void>(bench.RunTo(START + 10'000));
+      static_cast<void>(bench.RunTo(START + 6'000));
       Assert::IsTrue(bench.Shows(PREMISE));
       Assert::IsTrue(bench.Shows(L"Skip"));
       Assert::IsFalse(bench.Shows(L"Bring the station up"), L"No control while the ship flies itself");
@@ -537,7 +537,7 @@ public:
           Assert::IsFalse(covers, L"The premise clear of the station and the ship");
         }
       }
-      Assert::IsTrue(sampled >= 15, L"It stands from the start of the approach to its reading time and its fade");
+      Assert::IsTrue(sampled >= 13, L"It stands from the start of the approach until the camera has begun to move");
     }
   }
 
@@ -571,7 +571,7 @@ public:
     for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
     {
       const double aspect = static_cast<double>(size.width) / static_cast<double>(size.height);
-      for (std::int64_t at = from; at <= from + 6'000; at += 500)
+      for (std::int64_t at = from; at <= from + 6'000; at += 500) // until the camera begins to come round
       {
         Assert::IsTrue(offAxisDegrees(aspect, at) < 17.8, L"The core's face whole while the ship brakes far out");
       }
@@ -616,18 +616,17 @@ public:
 
   TEST_METHOD(ALookRoundMovesThePremiseAsideOnceItHasBeenRead)
   {
-    // The premise is not moved before its reading time; after it, a look round fades it aside so that it hides nothing
-    // the player turns to find; and read, it fades over a second as the camera comes round to the lock (C-36).
+    // The premise is not moved by a look round before its reading time; and it fades over a second as the camera begins
+    // to come round to the lock (C-36), which is before its reading time is up.
     ArrivalBench bench(SYSTEM_PHONE);
-    const std::int64_t read = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_PREMISE_READING_MILLISECONDS;
-    static_cast<void>(bench.RunTo(read - 3'000));
+    const std::int64_t from = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
+    static_cast<void>(bench.RunTo(from + 5'000));
     bench.Drag(500.0f, 0.0f);
     Assert::IsTrue(bench.Shows(PREMISE), L"Not before it has been read");
-    static_cast<void>(bench.RunTo(read + 100));
-    bench.Drag(500.0f, 0.0f);
-    Assert::IsFalse(bench.Shows(PREMISE), L"Aside for the look round");
-    static_cast<void>(bench.RunTo(read + 1'100 + GameApp::STATION_HOLD_MILLISECONDS + GameApp::STATION_EASE_MILLISECONDS));
-    Assert::IsFalse(bench.Shows(PREMISE), L"Gone as the camera came round to the lock");
+    static_cast<void>(bench.RunTo(from + GameApp::ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS + 500));
+    Assert::IsTrue(bench.Shows(PREMISE), L"Fading as the camera begins to move");
+    static_cast<void>(bench.RunTo(from + GameApp::ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS + 1'000));
+    Assert::IsFalse(bench.Shows(PREMISE), L"Gone as the camera comes round to the lock");
   }
 
   TEST_METHOD(EveryFrameOfTheArrivalDrawsText)
