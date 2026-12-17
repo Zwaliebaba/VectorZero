@@ -6,7 +6,7 @@
 
 - the review of 14 December: its proposals P-01 to P-22 ([Reviews/2026-12-14/ProposedDesignChanges.md](Reviews/2026-12-14/ProposedDesignChanges.md)), the documents' migration ([Reviews/2026-12-14/DocumentationReview.md](Reviews/2026-12-14/DocumentationReview.md)) and the defects it met;
 - what `MvpPlan.md` still owes before the gates G0 and G1B (`MvpPlan.md:12` to `:19`, `:79`);
-- what `UIImprovementReview.md` leaves, in its sections 4 and 5;
+- what `Archive/UIImprovementReview.md` leaves, in its sections 4 and 5;
 - the story (D274, D275; [Game/Story.md](Game/Story.md)).
 
 **How to read it.** The work is in five bands, in order. An item's letter is its band: **N** now, in documents and tools; **C** before G0's build is cut; **G** at the gates; **A** after G1B; **S** the stage after B. *Reaches* says what an item touches: documents, tools, screens, or the core and the save. *State* is open, in work, or done with its pull request. The pull request that does an item changes its State here. A new item takes the next number in its band; numbers are not reused.
@@ -62,6 +62,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | done, `claude/plan-n09` |
 | N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
 | N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, D281; `claude/plan-n11-relief-night` |
+| N-12 | `Design/Archive/` for what is obsolete and still cited: the old tutorial's design and the UI review of 9 December moved to it, the System Map's spent redesign prompt removed, and a status for every document in `Design/README.md`'s map | D326 | documents | | done, `claude/amazing-lovelace-t5fukv` |
 
 ## 4. Band C: before G0's build is cut
 
@@ -80,7 +81,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12; D289 | screens | | done, on `claude/plan-c09` |
 | C-10 | The Lab lists only the items whose rule exists | P-02; D266; D287 | screens | | done, `claude/plan-c10` |
 | C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D288 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
-| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-27: the runs are made once, on the build with the station | open |
+| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `Archive/UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-27: the runs are made once, on the build with the station | open |
 | C-14 | The station's spike: a depth buffer, one lit pipeline for triangles, the baked table's layout, and a dark and a lit spire of plain sections. The owner runs it on x64 and on the tablet, and the ADR is written from the measured frame times | D299; `3DPlan.md` section 8 | the renderer | | built, on `claude/c14-station-lead` (ADR-072); the Shield's figures on x64 measured (RTX 4070), the rest of x64 and the tablet open |
 | C-15 | The Blender scripts and the baker: a section for each module and level, the collar, the trusses, four hulls. Renders for the owner's approval | D297 | tools, the baked table | C-14's layout | done, with C-14 (D302; `Tools/StationModels/`) |
 | C-16 | The station in the base screen behind the same layout, with callouts for the sites | D296 | screens | C-14, C-15 | done, `claude/c16-station-screen` (D303, D304, D309; ADR-041, ADR-047 amended) |
@@ -125,20 +126,21 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
 | A-01 | A governor takes a request for Defences left unanswered for twelve hours, and reports it "answered by your governor: keep or change" | P-10; D267 | the core, the save | G-03's logs | open |
-| A-02 | A record the client keeps beside the save, with its ADR | Q-15; `UIImprovementReview.md:90` | a new file format | Q-15 | open |
+| A-02 | A record the client keeps beside the save, with its ADR | Q-15; `Archive/UIImprovementReview.md:90` | a new file format | Q-15 | open |
 | A-03 | What changed since the last visit: an hour on each line, "Since Wed 19:20", one line on arrival, a mark lit once | P-05 | screens | A-02 | open |
 | A-04 | The chronicle, as one page | P-15; D48 | screens | A-02 | open |
 | A-05 | The story's discoveries: the rule of a discovery, the first set written, leads drawn on the map | D274 | screens; the core if a lead is an order | A-04, N-03 | open |
 | A-06 | The offers that do nothing leave the stream, or become the leads of A-05 | P-02; D266 | the core | G-04 | open |
-| A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `UIImprovementReview.md:99` | screens | Q-16; after C-12 | open |
+| A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `Archive/UIImprovementReview.md:99` | screens | Q-16; after C-12 | open |
 | A-08 | What fought in a raid, told; a contact drawn on the Outpost | P-06, P-08 | the save | Q-17 | open |
-| A-09 | The phone's Operations as a sheet behind its bar; the ships panel folded when it says only "NONE" | F2-21; `UIImprovementReview.md:88` | screens | Q-18; C-03 | open |
+| A-09 | The phone's Operations as a sheet behind its bar; the ships panel folded when it says only "NONE" | F2-21; `Archive/UIImprovementReview.md:88` | screens | Q-18; C-03 | open |
 | A-10 | The pass on art direction, with mockups for the owner | D173; D301 | screens | | closed by the owner (D301): the art direction is the design system of 9 December and the station |
 | A-11 | The log moves to `Design/DecisionLog.md` with a State and a Home for every row | P-18, step 4; D295 | documents | N-06 | done: the move (D295); the State as D300 has it, what stands in the files and the rest in `Log/Retired.md`; a Home for every standing row, which `Build/CheckDesign.py` holds |
 | A-12 | The pages for governors and colonies, and for economy and supply | P-20 | documents | A-11 | open |
-| A-13 | A warning before a store fills; staffing shown where it binds; the hint folded into the first decision | `UIImprovementReview.md:97`, `:98`, `:100` | the core for the first; screens | Q-12 for the third | open |
+| A-13 | A warning before a store fills; staffing shown where it binds; the hint folded into the first decision | `Archive/UIImprovementReview.md:97`, `:98`, `:100` | the core for the first; screens | Q-12 for the third | open |
 | A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
 | A-15 | A situation report says why each situation ended: arrived, turned away, identified, lost. A raid whose raider arrived then stays open until its siege or its settlement's report is heard | D293 | the save and the wire, with an ADR | G-04 | open |
+| A-16 | The rules `Interface.md` still holds carried to a live page, and the document then archived. `UIDesignSystem.md` points to its principles, its words and term table, and its size classes and frame; D218 and D235 name it as their Home; the code cites its Briefing, its kit and its model besides. Which of those bind is settled with the owner as the page is written | D326 | documents | | open |
 
 ## 7. Band S: the stage after B
 
@@ -173,4 +175,4 @@ The questions are set out, with their options, in [Reviews/2026-12-14/OwnerDecis
 
 Set aside after the review's challenge, each with its reason in the review's table of what is not recommended: an offer as a place a ship is sent to for goods, because it pays presence; a time-lapse of the absence; raids that recur on a schedule; a standing hint for idle hands; the seven research items shown as "not yet"; a survey as a licence to found; question 18 closed without a measure.
 
-Left where they are, with no date: the developer's base view (`UIImprovementReview.md:89`), a second theme (`UIImprovementReview.md:91`), the archive and the glossary.
+Left where they are, with no date: the developer's base view (`Archive/UIImprovementReview.md:89`), a second theme (`Archive/UIImprovementReview.md:91`), and the glossary. The archive is made (N-12, D326).

@@ -1,6 +1,6 @@
 # ADR-047 — The design system, and the outpost as a command centre
 
-Status: accepted for review, 9 December 2026. This ADR records the engineering half of the owner's UI/UX review brief of 9 December 2026: "Less dashboard. More command centre. The universe is the interface." The design half is in the decision log as D206, D207, D208, D209 and D210. The system they describe is `Design/UIDesignSystem.md`, and the review that led to it is `Design/UIImprovementReview.md`. This ADR follows ADR-041, which gave the outpost its look, and amends it where noted.
+Status: accepted for review, 9 December 2026. This ADR records the engineering half of the owner's UI/UX review brief of 9 December 2026: "Less dashboard. More command centre. The universe is the interface." The design half is in the decision log as D206, D207, D208, D209 and D210. The system they describe is `Design/UIDesignSystem.md`, and the review that led to it is `Design/Archive/UIImprovementReview.md`. This ADR follows ADR-041, which gave the outpost its look, and amends it where noted.
 
 ## Context
 
@@ -147,7 +147,7 @@ Every light and every ship stands for something in the snapshot. None stands for
 
 ### The body clears the stats (`GameApp/BaseScreen.cpp`), added 9 December 2026
 
-The review's own pictures showed the tablet's body running under the stats column at two panes (`UIImprovementReview.md` 4, item 2). The body's area starts at 60% of the left column's width, so that it can reach under the panels at the lower left, which are drawn over it. The stats are not on a panel, so the body hid their values: on the tablet's 274 mm, "3 / 6" and "2 / 6" were drawn on the lit ice.
+The review's own pictures showed the tablet's body running under the stats column at two panes (`Archive/UIImprovementReview.md` 4, item 2). The body's area starts at 60% of the left column's width, so that it can reach under the panels at the lower left, which are drawn over it. The stats are not on a panel, so the body hid their values: on the tablet's 274 mm, "3 / 6" and "2 / 6" were drawn on the lit ice.
 
 - **The rule.** The body's area keeps its left edge where it was, unless what is drawn round the body would come within a spacing of the name and its stats. Then the edge moves right as little as it must, so the body moves right and, once its area is narrower than it is tall, shrinks. What is drawn round the body is measured to the docked ships' orbit, at 1.16 of its radius, the outermost ring.
 - **How.** `LeftClearOf` halves the distance 24 times. The clearance only grows as the edge moves right, since the body is centred in its area and never grows as the area narrows.

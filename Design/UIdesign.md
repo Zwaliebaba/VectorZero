@@ -16,7 +16,7 @@ Consider a survey of Marrow. The Operations row darkens under the finger. On rel
 | What did I choose? | Solid marker and label on the current item, one settling accent | Until changed or dismissed |
 | What actually happened? | Result icon and words beside the affected item, one outward confirmation stroke when warranted | The stroke ends. The reported state remains readable |
 
-Use the [UI design system](UIDesignSystem.md) for colours, type, minimum 9 mm targets and touch-first navigation. Keep [System Map behaviour](Game/System-Map.md), [station and arrival behaviour](3DPlan.md) and [the design decision process](README.md) authoritative. This brief is independent of the [System Map visual redesign](SystemMapRedesignPrompt.md). It works with today's layout and does not reorder Operations.
+Use the [UI design system](UIDesignSystem.md) for colours, type, minimum 9 mm targets and touch-first navigation. Keep [System Map behaviour](Game/System-Map.md), [station and arrival behaviour](3DPlan.md) and [the design decision process](README.md) authoritative. This brief is independent of the System Map's visual redesign, which is on main since 17 December 2026 (D325). It works with today's layout and does not reorder Operations.
 
 ## 2. Timing vocabulary
 

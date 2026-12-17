@@ -24,7 +24,7 @@
 | Fixed | Where |
 |---|---|
 | The star Valen; Hollin, a gas giant; Cradle, where the run starts; Veil, the near moon; Marrow, where B's colony is founded, and Splint beside it; Tessaly Reach, far out. They are working names and can change | D107, D144, D248; `Overhaul.md:220`, `:222` |
-| The player is the ruler. The chamberlain shares the ruler's delay, never knows more than the ruler does, and never decides anything | D67; `GameDesign.md:102`; `Tutorial.md:289` |
+| The player is the ruler. The chamberlain shares the ruler's delay, never knows more than the ruler does, and never decides anything | D67; `GameDesign.md:102`; `Archive/Tutorial.md:289` |
 | Raiders sack and leave. Only an empire captures | `GameDesign.md:594` |
 | They take half of what the store holds above its reserve | `MvpPlan.md:717` |
 | They can be paid: 20 materials the first time in a region, double each time after, and they leave at once | `GameApp/PlainWords.cpp:45` |
