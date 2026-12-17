@@ -56,7 +56,7 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
 {
   SendSheetResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
-  _ui.Panel(_area, false);
+  _ui.Sheet(NeuronClient::MakeId("order-sheet"), _area, _ui.Colors().panel, _ui.Pixels(0.5));
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
@@ -104,7 +104,8 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     if (option.Allowed())
     {
       const float top = y - smallHeight;
-      if (_ui.Button(NeuronClient::MakeId("send-sheet-send", index),
+      if (_ui.Button(NeuronClient::ChildId(NeuronClient::ChildId(NeuronClient::MakeId("send-sheet-send", option.ship), option.to.index),
+                                           static_cast<std::uint64_t>(option.errand)),
                      {page.right - buttonWidth, top, page.right, std::max(top + target, y + lineHeight)}, L"Send",
                      NeuronClient::Emphasis::Secondary))
       {

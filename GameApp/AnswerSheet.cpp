@@ -57,7 +57,7 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
 {
   AnswerSheetResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
-  _ui.Panel(_area, false);
+  _ui.Sheet(NeuronClient::MakeId("order-sheet"), _area, _ui.Colors().panel, _ui.Pixels(0.5));
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const Rect inner = _area.Inflated(-padding);
@@ -221,7 +221,7 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
     if (m_chosen.has_value() && *m_chosen < _offer.choices.size())
     {
       const AnswerChoice& choice = _offer.choices[*m_chosen];
-      if (_ui.Button(NeuronClient::MakeId("answer-sheet-send"), primary, std::format(L"Send: {}", choice.name),
+      if (_ui.Button(NeuronClient::MakeId("answer-sheet-send", m_situation.value_or(0)), primary, std::format(L"Send: {}", choice.name),
                      NeuronClient::Emphasis::Primary))
       {
         result.answer = choice.response;

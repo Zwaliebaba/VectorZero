@@ -271,6 +271,10 @@ public:
   {
     m_pendingOpening = true;
   }
+  [[nodiscard]] bool Manipulating() const noexcept
+  {
+    return m_latch.panning || m_latch.twoFingersOnMap.value_or(false);
+  }
   /// The pinch that went out to the map is not the map's: two-finger input is ignored until the
   /// fingers lift (M31).
   void SwallowTwoFingers() noexcept

@@ -3,6 +3,7 @@
 #include "SiteSheet.h"
 
 #include "BaseArt.h"
+#include "DesignTokens.h"
 #include "OutpostCues.h"
 #include "ResearchTree.h"
 #include "SeatText.h"
@@ -77,6 +78,7 @@ constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
 void SiteSheet::Open(std::uint32_t _site, std::optional<ModuleKind> _module) noexcept
 {
   m_site = _site;
+  m_inspectedAt.reset();
   m_choice = 0;
   m_firstBranch = 0;
   m_tab = _module.has_value() ? 1 : 0;
@@ -110,7 +112,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   }
   m_choice = _offers.empty() ? 0 : std::min(m_choice, _offers.size() - 1);
 
-  _ui.Panel(_area, false);
+  _ui.Sheet(NeuronClient::MakeId("order-sheet"), _area, _ui.Colors().panel, _ui.Pixels(0.5));
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const Rect inner = _area.Inflated(-padding);
@@ -245,9 +247,10 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
       name.align = NeuronClient::TextAlign::Center;
       _ui.LabelLine({cell.left + 2.0f, cell.top + cell.Height() * 0.62f, cell.right - 2.0f, cell.bottom - 2.0f}, ModuleLabel(offer.kind),
                     name, ink);
-      if (_ui.Area(NeuronClient::MakeId("site-sheet-module", i), cell))
+      if (_ui.Area(NeuronClient::MakeId("site-sheet-module", static_cast<std::uint64_t>(offer.kind)), cell))
       {
         m_choice = i;
+        m_inspectedAt = !offer.Allowed() && _ui.Animating() ? std::optional<std::int64_t>{_ui.Now()} : std::nullopt;
       }
     }
     y = grid.bottom + spacing;
@@ -292,12 +295,27 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     const SiteOffer& offer = _offers[m_choice];
     if (!offer.Allowed())
     {
+      const float reasonTop = y;
       // Why it cannot be built: a caution shape and the words.
       const float glyph = smallBold.emPixels;
       _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
                     {page.left, y + (smallHeight - glyph) * 0.5f, page.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
       y += _ui.Label({page.left + glyph * 1.6f, y, page.right, page.bottom}, RefusalText(offer, _base), _ui.Body(), theme.text) +
            spacing * 0.5f;
+      if (m_inspectedAt)
+      {
+        const float left =
+          1.0f - _ui.Progress(*m_inspectedAt + NeuronClient::ERROR_HOLD_MILLISECONDS, NeuronClient::ERROR_FADE_MILLISECONDS);
+        if (left > 0.0f)
+        {
+          _ui.Draw().StrokeRect({page.left, reasonTop, page.right, y}, theme.needs.WithAlpha(left),
+                                _ui.Pixels(NeuronClient::STROKE_MILLIMETERS));
+        }
+        else
+        {
+          m_inspectedAt.reset();
+        }
+      }
     }
     const std::wstring offerTitle =
       queued != nullptr && !held.kind.has_value() ? ModuleLevelName(offer.kind, queued->level) : ModuleLevelName(offer.kind, offer.level);
@@ -311,7 +329,9 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (queued != nullptr)
   {
     // The sheet of a queued build: cancelling it is the action, and it destroys what was begun.
-    if (!governed && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-build"), primary, L"Cancel build", NeuronClient::Emphasis::Danger))
+    if (!governed && _ui.Button(NeuronClient::ChildId(NeuronClient::MakeId("site-sheet-cancel-build", site),
+                                                      static_cast<std::uint64_t>(queued->finishes.InMilliseconds())),
+                                primary, L"Cancel build", NeuronClient::Emphasis::Danger))
     {
       result.cancel = queued->kind;
     }
@@ -323,7 +343,9 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     const std::wstring label = held.kind.has_value()
                                  ? std::format(L"Upgrade to {}", ModuleLevelName(_offers[m_choice].kind, _offers[m_choice].level))
                                  : std::wstring(L"Add to build queue");
-    if (_ui.Button(NeuronClient::MakeId("site-sheet-queue"), primary, label, NeuronClient::Emphasis::Primary))
+    if (_ui.Button(NeuronClient::ChildId(NeuronClient::MakeId("site-sheet-queue", m_site.value_or(0)),
+                                         static_cast<std::uint64_t>(_offers[m_choice].kind)),
+                   primary, label, NeuronClient::Emphasis::Primary))
     {
       result.enqueue = _offers[m_choice].kind;
     }
@@ -363,8 +385,9 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
                   theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, row.right - buttonWidth - spacing, row.bottom}, when,
                   Small(_ui, NeuronClient::FontWeight::Regular), theme.mutedText);
-    if (_ui.Button(NeuronClient::MakeId("site-sheet-cancel-ship", place), {row.right - buttonWidth, row.top, row.right, row.bottom},
-                   L"Cancel", NeuronClient::Emphasis::Danger))
+    if (_ui.Button(NeuronClient::ChildId(NeuronClient::MakeId("site-sheet-cancel-ship", static_cast<std::uint64_t>(entry.kind)),
+                                         static_cast<std::uint64_t>(entry.finishes.InMilliseconds())),
+                   {row.right - buttonWidth, row.top, row.right, row.bottom}, L"Cancel", NeuronClient::Emphasis::Danger))
     {
       _result.cancelShip = static_cast<std::uint32_t>(place);
     }
@@ -390,7 +413,7 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     if (offer.Allowed())
     {
       const float top = y - smallHeight;
-      if (_ui.Button(NeuronClient::MakeId("site-sheet-order-ship", index),
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-order-ship", static_cast<std::uint64_t>(offer.kind)),
                      {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)}, L"Order",
                      NeuronClient::Emphasis::Secondary))
       {
@@ -450,7 +473,7 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
                                 : std::format(L"queued · ends {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
     _ui.LabelLine({row.left, row.top, textRight, row.top + row.Height() * 0.5f}, ResearchLabel(entry.item), smallBold, theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, textRight, row.bottom}, when, smallRegular, theme.mutedText);
-    if (cancellable && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-research", place),
+    if (cancellable && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-research", static_cast<std::uint64_t>(entry.item)),
                                   {row.right - buttonWidth, row.top, row.right, row.bottom}, L"Cancel", NeuronClient::Emphasis::Danger))
     {
       _result.cancelResearch = entry.item;

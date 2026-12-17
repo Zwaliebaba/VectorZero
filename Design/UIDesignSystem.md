@@ -74,7 +74,8 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 **Measures are in millimetres** so that they hold at every density (ADR-008). Targets stay 9 mm.
 
 **Motion is bounded:**
-- Nothing pulses faster than the pulse.
+- A repeating pulse takes two seconds. One queued order may draw one outward 360 ms stroke beside its arrow (D331). The stroke signals local queuing only. A refusal keeps its report and reason.
+- The interaction timings and easing in [the motion brief](UIdesign.md) apply to presentation. Windows reduced motion settles controls and travel directly and preserves the player's explicit start action. The current arrival direction and cursor zoom rules take precedence where the brief describes an earlier build.
 - Nothing flashes for good.
 - Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, the 60 s after any input, or while a flash or a new mark is fading. At rest the map is drawn again only when its own clock asks: once a minute, or when something moves half a pixel (ADR-043).
 

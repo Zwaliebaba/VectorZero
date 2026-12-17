@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** Three decisions stand on this page, D328, D329 and D330, all taken by the owner on 17 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** Four decisions stand on this page, D328, D329, D330 and D332, all taken by the owner on 17 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -29,6 +29,8 @@ Which cue each event gets is named as each is built.
 
 **Decided (D329). The player has a music volume, an effects volume and a mute,** one for each bus. They are kept between launches, apart from the run's save, which they never reach.
 
+**Decided (D332). The volumes and the mute live on a Settings page,** by the owner's choice of 17 December 2026: a gear on the top bar of the Outpost and System map screens opens it. It holds sound now, and is where any later setting goes. **Set aside:** a speaker button on the top bar opening a small panel, which keeps the mute nearer and leaves later settings without a home; and keys alone, which give a tablet or a phone no control.
+
 **Decided (D329). The game falls quiet when it loses the player's attention:** minimised, behind another window, or suspended on the tablet. All of its sound fades out over about half a second, and fades back in on its return, with the background where it was.
 
 **Set aside (D329):**
@@ -48,7 +50,11 @@ Which cue each event gets is named as each is built.
 
 **A reading. The piece that enters at the lights is the background itself,** begun there, until the owner supplies a piece of its own for the moment under another name.
 
+**A reading. The settings are kept in a file of their own, by the device,** beside the runs and never in one: a new run, or a run restored from elsewhere, finds the volumes as the player left them here.
+
+**A reading. C-38 is built in two parts.** What does not touch the arrival comes first: the Settings page, the two volumes and the mute, the quiet on losing the player's attention, and the interface's, the reports' and the alerts' cues. The arrival's thrusters, vents and docking, and the placed world events, follow the film's course (D330) as C-40. The owner chose the order on 17 December 2026.
+
 ## 3. Open
 
 - The cue for each event, named as each is built.
-- Where the volume settings are kept between launches: the game has no store of player settings yet.
+- How the Settings page is laid out, which the owner approves from its pictures on each size.

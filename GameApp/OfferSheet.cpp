@@ -33,7 +33,7 @@ OfferSheetResult OfferSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 {
   OfferSheetResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
-  _ui.Panel(_area, false);
+  _ui.Sheet(NeuronClient::MakeId("order-sheet"), _area, _ui.Colors().panel, _ui.Pixels(0.5));
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   // The footer holds the answers, and only while one can be given; the cross closes (D234).
@@ -72,11 +72,12 @@ OfferSheetResult OfferSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const Rect decline = {take.right + spacing, footer.footer.top, footer.footer.right, footer.footer.bottom};
   if (_card.answerable)
   {
-    if (_ui.Button(NeuronClient::MakeId("offer-sheet-take"), take, L"Take", NeuronClient::Emphasis::Primary))
+    if (_ui.Button(NeuronClient::MakeId("offer-sheet-take", m_opportunity.value_or(0)), take, L"Take", NeuronClient::Emphasis::Primary))
     {
       result.answer = true;
     }
-    if (_ui.Button(NeuronClient::MakeId("offer-sheet-decline"), decline, L"Decline", NeuronClient::Emphasis::Secondary))
+    if (_ui.Button(NeuronClient::MakeId("offer-sheet-decline", m_opportunity.value_or(0)), decline, L"Decline",
+                   NeuronClient::Emphasis::Secondary))
     {
       result.answer = false;
     }

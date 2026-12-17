@@ -36,6 +36,10 @@ constexpr std::array<std::wstring_view, 3> PREMISE_LINES = {L"You are not the fi
                                                             L"An expedition came before you and never sent word home.",
                                                             L"Its ships are still out there, dark, where they stopped."};
 constexpr std::array<std::int64_t, 3> PREMISE_LINE_WORDS = {9, 10, 10};
+/// The three as one, as it stands at the lock when motion is reduced (D331).
+constexpr std::wstring_view PREMISE =
+  L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+  L"ships are still out there, dark, where they stopped.";
 constexpr std::wstring_view BRING_UP = L"Bring the station up";
 constexpr std::wstring_view SKIP = L"Skip";
 
@@ -158,8 +162,24 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   ArrivalResult result;
   // The frame shows the phase it began in: a frame whose Escape skips the climb still draws the "Skip" it answered, and
   // the base screen takes over on the next.
-  const ArrivalPhase phase = m_arrival.Phase(_nowMilliseconds);
+  ArrivalPhase phase = m_arrival.Phase(_nowMilliseconds);
   ReadInput(_ui, _area, _nowMilliseconds, result);
+  // Read the old controls first. Landing at the lock never counts as choosing to start.
+  if (_ui.ReducedMotion())
+  {
+    m_arrival.Settle(_nowMilliseconds);
+    // The frame accepting Enter still presents the docked view, just as a tap does. The next
+    // frame belongs to the lit station. Never submit an empty intermediate arrival frame.
+    if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)
+    {
+      phase = m_arrival.Phase(_nowMilliseconds);
+    }
+    if (!m_looking)
+    {
+      m_yaw = {};
+      m_pitch = {};
+    }
+  }
   const NeuronClient::Theme& theme = _ui.Colors();
   const std::int64_t now = _nowMilliseconds;
   m_layout = {};
@@ -425,9 +445,12 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       premiseShare *= 1.0f - Clamp01(static_cast<float>(looked));
     }
   }
-  if (premiseShare > 0.0f && (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach))
+  // With reduced motion the arrival lands at once at the lock, and the premise stands there whole (D331).
+  const bool whole = _ui.ReducedMotion() && phase == ArrivalPhase::Docked;
+  if (whole || (premiseShare > 0.0f && (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)))
   {
-    const std::wstring_view line = PREMISE_LINES[shot.line - 1];
+    const std::wstring_view line = whole ? PREMISE : PREMISE_LINES[shot.line - 1];
+    premiseShare = whole ? 1.0f : premiseShare;
     TextStyle style = _ui.Body();
     style.emPixels *= PREMISE_EM_SHARE;
     style.align = NeuronClient::TextAlign::Center;
@@ -458,6 +481,16 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
   }
 
+  if (_ui.ReducedMotion())
+  {
+    m_arrival.Settle(now);
+    if (!Covers(now))
+    {
+      result.redrawAfterMilliseconds = 0;
+    }
+    return result;
+  }
+
   // Into the black for the base screen.
   if (const float shade = m_arrival.HandoffShade(now); shade > 0.0f)
   {
@@ -486,6 +519,11 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 ArrivalResult ArrivalScreen::ShowOver(NeuronClient::Ui& _ui, const Rect& _area, std::int64_t _nowMilliseconds)
 {
   ArrivalResult result;
+  if (_ui.ReducedMotion())
+  {
+    result.over = true;
+    return result;
+  }
   if (const float shade = m_arrival.HandoffShade(_nowMilliseconds); shade > 0.0f)
   {
     _ui.Draw().FillRect(_area, BLACK.WithAlpha(shade));

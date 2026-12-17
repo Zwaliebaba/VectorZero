@@ -147,6 +147,8 @@ public:
   /// Glides to _pose along an arc from _milliseconds of the monotonic clock (M23): out until both
   /// ends fit, never past the widest, across, and back in to _pose's scale, in the time the scale it
   /// covers takes. Any input meanwhile stops it where the view is.
+  void TravelTo(const MapPose& _pose, std::int64_t _milliseconds, std::int64_t _duration, const CommonLogic::StarSystem& _system,
+                double _timeSeconds);
   void ArcTo(const MapPose& _pose, std::int64_t _milliseconds, const CommonLogic::StarSystem& _system, double _timeSeconds);
   /// How long the arc under way runs in all, or nothing when none is.
   [[nodiscard]] std::optional<std::int64_t> ArcMilliseconds() const noexcept
@@ -225,6 +227,7 @@ private:
     double peakLogScale = 0.0;
     std::int64_t startMilliseconds = 0;
     std::int64_t durationMilliseconds = 0;
+    bool travel = false;
     int sharpness = 1; // each leg's scale follows smoothstep to this power
   };
   /// The pose _arc shows _elapsedMilliseconds in.

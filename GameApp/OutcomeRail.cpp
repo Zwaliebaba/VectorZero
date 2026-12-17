@@ -81,6 +81,31 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
   }
   items.reserve(surveys.size() + landings);
 
+  // A refusal belongs to the order, even if the ship or the sending base has since gone.
+  for (const CommonLogic::OrderRecord& record : _feed.view->Orders())
+  {
+    if (!record.resultKnown || !record.sendRefusal || record.order.kind != CommonLogic::OrderKind::SendShip)
+    {
+      continue;
+    }
+    SendOption refused;
+    refused.refusal = record.sendRefusal;
+    refused.errand = record.order.errand;
+    refused.to = record.order.site;
+    refused.toPlace = refused.to.index < _feed.system->BodyCount() ? BodyName(*_feed.system, refused.to) : L"the destination";
+    RailItem item;
+    item.orderId = record.order.id;
+    item.title = L"Ship not sent to " + refused.toPlace;
+    item.detail =
+      *record.sendRefusal == CommonLogic::SendRefusal::GoodsShort ? L"Not enough goods above the reserve." : SendRefusalText(refused);
+    item.at = record.resultKnown;
+    if (refused.to.index < _feed.system->BodyCount())
+    {
+      item.jump = {RailJump::Kind::Place, 0, refused.to};
+    }
+    items.push_back(std::move(item));
+  }
+
   // A survey's result, when its light reached the seat. A body the seat's own empire holds tells it
   // nothing new.
   for (const CommonLogic::SurveyReading& survey : surveys)

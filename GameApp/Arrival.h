@@ -152,6 +152,8 @@ public:
   /// The player skipped what runs: the black and the approach go straight to the ship at the lock, its camera drawn
   /// back; the climb of the light goes straight to its end. Nothing while docked or done.
   void Skip(std::int64_t _nowMilliseconds) noexcept;
+  /// Land a moving camera at rest, including a pullback already under way. Never start the run.
+  void Settle(std::int64_t _nowMilliseconds) noexcept;
   /// The player brought the station up. True when it was waiting at the lock to be, and the run begins now (D298);
   /// false at any other moment, when it changes nothing.
   bool BringUp(std::int64_t _nowMilliseconds) noexcept;
