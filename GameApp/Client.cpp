@@ -572,8 +572,8 @@ bool Client::Redraw()
     m_window.FramePresented();
     if (!m_startupReported)
     {
-      // The launch's timeline, once (ADR-081): to the first Present, and to the GPU's end of that frame, which is waited
-      // for here only to be measured; the next frame would wait for it all the same.
+      // The launch's timeline, once (ADR-081): to the first Present, and to the GPU's end of that frame, waited for here
+      // only to be measured: once, a stall of the CPU for that frame's GPU time, milliseconds on a GPU.
       m_startup.Mark(L"first present");
       m_device.WaitForIdle();
       m_startup.Mark(L"first frame done on the GPU");
