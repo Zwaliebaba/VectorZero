@@ -1,6 +1,6 @@
 # ADR-033 — The first week's scenario: Valen, the scripted raids and the opportunity stream
 
-Status: proposed, 7 December 2026. Written with SA.4 of stage A (`MvpPlan.md` 2.1, D124). Amended by SB.10 (ADR-058): the raid plan gains a third line, B's raid on the colony at Marrow on day 24, and is applied by `ApplyFirstWeekRaids`.
+Status: accepted, 7 December 2026, and built with SA.4. It read "proposed" until 17 December 2026. Written with SA.4 of stage A (`MvpPlan.md` 2.1, D124). Amended by SB.10 (ADR-058): the raid plan gains a third line, B's raid on the colony at Marrow on day 24, and is applied by `ApplyFirstWeekRaids`.
 
 ## Context
 
