@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -54,20 +56,65 @@ BOOL CALLBACK FindApplicationWindow(HWND _window, LPARAM _context)
   return TRUE;
 }
 
+// The string a debug event names, read a page at a time up to its terminator. The event's length may run past the
+// string's own page into one the process has not mapped: a single read of it all then fails with ERROR_PARTIAL_COPY, by
+// where the string happens to lie, and nothing ran out of time.
+std::vector<char> DebugBytes(HANDLE _process, const OUTPUT_DEBUG_STRING_INFO& _info, std::size_t _unit)
+{
+  SYSTEM_INFO system = {};
+  GetSystemInfo(&system);
+  const std::size_t page = system.dwPageSize;
+  const std::size_t wanted = std::min<std::size_t>(_info.nDebugStringLength, 32'768) * _unit;
+  const auto start = reinterpret_cast<std::uintptr_t>(_info.lpDebugStringData);
+  std::vector<char> bytes;
+  bytes.reserve(wanted + _unit);
+  while (bytes.size() < wanted)
+  {
+    const std::uintptr_t at = start + bytes.size();
+    const std::size_t chunk = std::min(wanted - bytes.size(), page - at % page);
+    const std::size_t had = bytes.size();
+    bytes.resize(had + chunk);
+    SIZE_T read = 0;
+    if (ReadProcessMemory(_process, reinterpret_cast<const void*>(at), bytes.data() + had, chunk, &read) == 0 || read != chunk)
+    {
+      // The first page is the string's own: if it cannot be read, the event is wrong.
+      if (had == 0)
+      {
+        Check(FALSE, "Read debug text");
+      }
+      bytes.resize(had);
+      break;
+    }
+    bool ended = false;
+    for (std::size_t unit = had - had % _unit; unit + _unit <= bytes.size(); unit += _unit)
+    {
+      if (std::all_of(bytes.begin() + static_cast<std::ptrdiff_t>(unit), bytes.begin() + static_cast<std::ptrdiff_t>(unit + _unit),
+                      [](char _byte) { return _byte == 0; }))
+      {
+        ended = true;
+        break;
+      }
+    }
+    if (ended)
+    {
+      break;
+    }
+  }
+  bytes.resize(bytes.size() - bytes.size() % _unit + _unit, '\0');
+  return bytes;
+}
+
 std::wstring DebugText(HANDLE _process, const OUTPUT_DEBUG_STRING_INFO& _info)
 {
-  const std::size_t length = std::min<std::size_t>(_info.nDebugStringLength, 32'768);
   if (_info.fUnicode != 0)
   {
-    std::vector<wchar_t> text(length + 1, L'\0');
-    SIZE_T read = 0;
-    Check(ReadProcessMemory(_process, _info.lpDebugStringData, text.data(), length * sizeof(wchar_t), &read), "Read debug text");
+    const std::vector<char> bytes = DebugBytes(_process, _info, sizeof(wchar_t));
+    std::vector<wchar_t> text(bytes.size() / sizeof(wchar_t));
+    std::memcpy(text.data(), bytes.data(), bytes.size());
     return std::wstring(text.data());
   }
-  std::vector<char> text(length + 1, '\0');
-  SIZE_T read = 0;
-  Check(ReadProcessMemory(_process, _info.lpDebugStringData, text.data(), length, &read), "Read debug text");
-  const std::string narrow(text.data());
+  const std::vector<char> bytes = DebugBytes(_process, _info, 1);
+  const std::string narrow(bytes.data());
   return {narrow.begin(), narrow.end()};
 }
 
