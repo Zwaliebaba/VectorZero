@@ -17,7 +17,7 @@
 
 **Amended (D298).** One thing more than text goes in before the cut: the home station is the first expedition's, dark when the player arrives, and the player brings it up (`3DPlan.md`). It changes neither the save nor a rule.
 
-**Amended (D330).** The arrival becomes a film of about two minutes before the cut, and shows one of the expedition's ships, dark, in orbit near the station: seen there and in the base view's sky, and not yet reachable (`3DPlan.md` section 5). It changes neither the save nor a rule.
+**Amended (D330).** The arrival becomes a film of about two minutes before the cut, and shows one of the expedition's ships, dark, in orbit near the station: seen there alone for now, by D333, and not yet reachable (`3DPlan.md` section 5). It changes neither the save nor a rule.
 
 **Why.** After the cut nothing that changes the save or the first week's rules goes in (`MvpPlan.md:15`), and text changes neither. G0 then says whether the premise makes a newcomer curious, before thirty records are written on it.
 
