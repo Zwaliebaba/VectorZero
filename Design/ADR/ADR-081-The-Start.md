@@ -77,15 +77,15 @@ What they say:
 
 ## A resumed run's catch-up
 
-A run restored from its save catches up, on the loop's first pass and before its first frame, across the time it was away: the smoke, which starts a new run, never does. The timeline marks `Run.sav read`, `run restored` and `first catch-up`, with the sim hours it covered and the events it fired (`HostedRun::EventsFired`). `GameLogicTests.HostedRunTests.AResumedFirstWeeksCatchUpIsTimedOverAnHourADayAndAWeek` times it from a first week saved at its start and three days in, in CI's logic legs, without the debug heap (runs 50011756487 and 50011790317):
+A run restored from its save catches up, on the loop's first pass and before its first frame, across the time it was away: the smoke, which starts a new run, never does. The timeline marks `Run.sav read`, `run restored` and `first catch-up`, with the sim hours it covered and the events it fired (`HostedRun::EventsFired`). `GameLogicTests.HostedRunTests.AResumedFirstWeeksCatchUpIsTimedOverAnHourADayAndAWeek` times it from a first week saved at its start and three days in, in CI's logic legs, without the debug heap; Debug in two runs (50011756487 and 50014936540), whose runners differed by half, Release in one (50011790317):
 
 | Caught up | Events | Debug, saved at 0 h | Debug, saved at 72 h | Release, saved at 0 h | Release, saved at 72 h |
 |---|---:|---:|---:|---:|---:|
-| 1 hour | 722 | 15 ms | 17 ms | 0.2 ms | 0.3 ms |
-| 1 day | 17,343 | 347 ms | 401 ms | 7 ms | 9 ms |
-| 7 days | 121,280 | 2,720 ms | 2,935 ms | 56 ms | 76 ms |
+| 1 hour | 722 | 9 to 15 ms | 11 to 17 ms | 0.2 ms | 0.3 ms |
+| 1 day | 17,343 | 220 to 347 ms | 267 to 401 ms | 7 ms | 9 ms |
+| 7 days | 121,280 | 1,766 to 2,720 ms | 1,901 to 2,935 ms | 56 ms | 76 ms |
 
-The events are those from the save three days in, counted on Linux. Restoring takes 3 ms in Debug and 0.1 ms in Release. The cost is the events, about 24 microseconds each in Debug and half a microsecond in Release, so it grows with the time away: in Debug a day away adds 0.4 s of dark before the first frame, and a week 2.9 s; in Release, under 0.1 s for a week. How to take it off the first frame is open, and not chosen here.
+The events are those from the save three days in, the same on Windows and Linux. Restoring takes 2 to 3 ms in Debug and 0.1 ms in Release. The cost is the events, 15 to 24 microseconds each in Debug and half a microsecond in Release, so it grows with the time away: in Debug a day away adds 0.2 to 0.4 s of dark before the first frame, and a week 1.8 to 2.9 s; in Release, under 0.1 s for a week. How to take it off the first frame is open, and not chosen here.
 
 ## Measured, and not done
 
