@@ -24,12 +24,13 @@ using NeuronClient::Rect;
 
 constexpr double PI = std::numbers::pi;
 
-/// Shot 5's camera, C-36's behind Command (D330). The core's face, white through the ship's throat, is seen only from
+/// Shot 6's camera, C-36's behind Command (D330). The core's face, white through the ship's throat, is seen only from
 /// within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches from
 /// behind the station and above it: the station dark in the foreground, the ship beyond it with the white point of its
-/// throat. It keeps the ship high in the frame and about a third of the way across, so that while the ship is kilometres
-/// out Command's top still stands at the frame's foot, on its other side. Its place is from the lock's face, out along
-/// it, to the camera's side of it, and up.
+/// throat. It holds the ship high in the frame and an eighth of the way across from its left edge, on every frame: so
+/// that while the ship is kilometres out Command's top still stands at the frame's foot, and so that the wreck, some
+/// 10 degrees to the ship's left from here, stays out of the frame and the ship is the only speck in it (D333). Its place
+/// is from the lock's face, out along it, to the camera's side of it, and up.
 struct WatchMount
 {
   double outMeters;
@@ -38,8 +39,7 @@ struct WatchMount
   double shipAcross; // where the ship is held: the frame's half-width, -1 at the left edge
   double shipUp;     // and its half-height, 1 at the top
 };
-constexpr WatchMount TALL_FAR = {-160.0, 25.0, 100.0, -0.35, 0.65};
-constexpr WatchMount WIDE_FAR = {-160.0, 25.0, 100.0, -0.3, 0.65};
+constexpr WatchMount BEHIND_COMMAND = {-160.0, 25.0, 100.0, -0.75, 0.65};
 
 /// The seat's ship's nose, forward of its centre along its -Z (Tools/StationModels/Hulls.py).
 constexpr double SEAT_SHIP_NOSE_METERS = 15.0;
@@ -62,9 +62,10 @@ constexpr double AHEAD_AIM_SHARE = 0.55;
 constexpr double SIDE_AIM_OUT_METERS = -3.4;
 constexpr double SIDE_AIM_UP_METERS = 5.0;
 constexpr double SIDE_METERS = 230.0;
-/// Shot 7: the camera stands this far from the bell's exit, this far off the engine's axis outward from Command, within
-/// the 17.8 degrees from which the whole throat shows; and the throat stands this far up the bell from its exit
-/// (Tools/StationModels/MakeExhaust.py).
+/// Shots 5 and 8, the bookends of the core's heat (D333): the camera stands this far from the bell's exit, this far off
+/// the engine's axis, within the 17.8 degrees from which the whole throat shows; and the throat stands this far up the
+/// bell from its exit (Tools/StationModels/MakeExhaust.py). In shot 5 it rides ahead of the ship, off the axis upward;
+/// in shot 8 it stands below the docked ship, off the axis outward from Command.
 constexpr double BELL_METERS = 30.0;
 constexpr double BELL_OFF_AXIS_RADIANS = 12.0 * PI / 180.0;
 constexpr double THROAT_IN_BELL_METERS = 2.905;
@@ -712,8 +713,7 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   }
   case ArrivalShotKind::BehindCommand:
   {
-    const bool tall = _aspect < 1.0;
-    const WatchMount& mount = tall ? TALL_FAR : WIDE_FAR;
+    const WatchMount& mount = BEHIND_COMMAND;
     const double lockOut = -static_cast<double>(SEAT_SHIP_OUT_METERS); // the lock's face, from the dock point
     chase.eye = at(dock, lockOut + mount.outMeters, mount.sideMeters, mount.upMeters);
     const std::array<double, 3> toShip = {ship[0] - chase.eye[0], ship[1] - chase.eye[1], ship[2] - chase.eye[2]};
@@ -734,9 +734,12 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
     chase.nearMeters = 20.0;
     break;
   }
+  case ArrivalShotKind::IntoTheBell:
   case ArrivalShotKind::UpTheBell:
   {
-    // Below the docked ship, off the engine's axis away from Command, looking up the bell at the throat.
+    // Ahead of the coasting ship and riding with it, or below the docked ship: off the engine's axis, looking up the bell
+    // at the throat.
+    const std::array<double, 3> aside = shot.kind == ArrivalShotKind::IntoTheBell ? std::array<double, 3>{0.0, 1.0, 0.0} : face;
     const MeshTransform exhaust = ArrivalExhaustPose(_arrival, _turnRadians, lockHeight, _plan.geometry, _nowMilliseconds);
     const std::array<double, 3> exit = {exhaust[3], exhaust[7], exhaust[11]};
     const std::array<double, 3> axis = Unit({-exhaust[2], -exhaust[6], -exhaust[10]}); // up the bell: the part's -Z
@@ -744,8 +747,8 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
                                           exit[2] + axis[2] * THROAT_IN_BELL_METERS};
     const double c = std::cos(BELL_OFF_AXIS_RADIANS);
     const double s = std::sin(BELL_OFF_AXIS_RADIANS);
-    chase.eye = {exit[0] + (-axis[0] * c + face[0] * s) * BELL_METERS, exit[1] + (-axis[1] * c) * BELL_METERS,
-                 exit[2] + (-axis[2] * c + face[2] * s) * BELL_METERS};
+    chase.eye = {exit[0] + (-axis[0] * c + aside[0] * s) * BELL_METERS, exit[1] + (-axis[1] * c + aside[1] * s) * BELL_METERS,
+                 exit[2] + (-axis[2] * c + aside[2] * s) * BELL_METERS};
     LookAlong(chase, {throat[0] - chase.eye[0], throat[1] - chase.eye[1], throat[2] - chase.eye[2]});
     chase.nearMeters = 2.0;
     break;

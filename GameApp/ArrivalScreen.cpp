@@ -180,6 +180,13 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       m_pitch = {};
     }
   }
+  // A cut brings the free look home (D330): each shot opens on its own camera.
+  if (const std::size_t shown = m_arrival.ShotIndex(_nowMilliseconds); shown != m_shot)
+  {
+    m_shot = shown;
+    m_yaw = {};
+    m_pitch = {};
+  }
   const NeuronClient::Theme& theme = _ui.Colors();
   const std::int64_t now = _nowMilliseconds;
   m_layout = {};

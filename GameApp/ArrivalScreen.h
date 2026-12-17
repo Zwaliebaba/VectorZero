@@ -96,6 +96,7 @@ private:
   StationTurn m_yaw;   // the free look about the vertical, eased back after a drag as the station's turn is
   StationTurn m_pitch; // and down from the level
   bool m_looking = false;
+  std::size_t m_shot = 0; // the shot the last frame showed: a cut brings the free look home
   ArrivalLayout m_layout;
   ArrivalHearing m_hearing;
 };

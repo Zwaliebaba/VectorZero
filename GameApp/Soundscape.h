@@ -12,7 +12,8 @@ namespace GameApp
 // The game's sounds (D328, ADR-082), WAV files the owner supplies in GameData\Audio beside the executable. A file that is
 // missing or refused is silent, and named to the debugger; the game goes on without it.
 
-/// The background, looped on the music bus from the launch for as long as the game runs.
+/// The background, looped on the music bus from when the run begins for as long as the game runs: at the launch of a
+/// restored run, and when a new run's station is brought up (D330).
 inline constexpr const wchar_t* BACKGROUND_SOUND_FILE = L"Background.wav";
 /// The seat's ship's main engine, looped on the effects bus and placed at its bell's exit while it burns in the arrival.
 inline constexpr const wchar_t* SHIP_ENGINE_SOUND_FILE = L"ShipEngine.wav";
@@ -36,9 +37,11 @@ inline constexpr std::int64_t SHIP_ENGINE_CUTOFF_MILLISECONDS = 800;
 class Soundscape
 {
 public:
-  /// Starts the engine, reads the sounds from _audioFolder and starts the background. It returns at once: the device is
-  /// made and the files read on the engine's thread.
+  /// Starts the engine and reads the sounds from _audioFolder. It returns at once: the device is made and the files read
+  /// on the engine's thread.
   void Start(const std::filesystem::path& _audioFolder);
+  /// The run has begun: the background starts, once.
+  void StartBackground();
 
   /// A frame of the arrival: the ear at its camera, and the ship's engine where it burns, faded out at the cut-off.
   void HearArrival(const ArrivalHearing& _hearing);
@@ -50,6 +53,7 @@ private:
   NeuronClient::SoundId m_background = 0;
   NeuronClient::SoundId m_shipEngine = 0;
   NeuronClient::VoiceId m_shipEngineVoice = 0;
+  bool m_backgroundStarted = false;
 };
 
 } // namespace GameApp

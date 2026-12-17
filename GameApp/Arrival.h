@@ -76,9 +76,10 @@ enum class ArrivalShotKind : std::uint8_t
   HollinOverNose, // 2. Hollin, full, over the ship's nose, then down to Cradle's limb
   HollinCrossing, // 3. a ship of the first expedition crosses Hollin's face
   StationAhead,   // 4. the station ahead, a shape that hides stars, from the ship
-  BehindCommand,  // 5. from behind and above Command: the core coming up to temperature, then the burn
-  Side,           // 6. from the side: the turn-over and the docking, the ship small against Command
-  UpTheBell       // 7. docked: the core's face cooling, seen up the bell
+  IntoTheBell,    // 5. close on the bell, riding ahead of the ship: the core's face warming to white (D333)
+  BehindCommand,  // 6. from behind and above Command: the white point of the throat, and the burn
+  Side,           // 7. from the side: the turn-over and the docking, the ship small against Command
+  UpTheBell       // 8. docked: the core's face cooling, seen up the bell
 };
 
 /// A shot: from when it runs, on the arrival's clock from its first frame to its next shot or the draw-back; its lens,
@@ -96,14 +97,16 @@ struct ArrivalShot
   std::int64_t lineUntilMilliseconds = 0;
 };
 inline constexpr std::int64_t ARRIVAL_LINE_FADE_MILLISECONDS = 500;
-/// The shots, in order, on the arrival's clock (D330). The black is the first 1.2 s of the first. The burn begins at
-/// 87.2 s, cuts off at 97.2 s, the ship docks at 107.2 s, and the camera draws back to the control at 120.2 s.
-inline constexpr std::array<ArrivalShot, 7> ARRIVAL_SHOTS = {{
+/// The shots, in order, on the arrival's clock (D330, D333). The black is the first 1.2 s of the first. The core passes
+/// 500 K at 60.7 s and is white from 73.2 s; the burn begins at 87.2 s, cuts off at 97.2 s, the ship docks at 107.2 s,
+/// and the camera draws back to the control at 120.2 s.
+inline constexpr std::array<ArrivalShot, 8> ARRIVAL_SHOTS = {{
   {ArrivalShotKind::Stars, 0, 40.0, false, 1, ARRIVAL_DARK_MILLISECONDS, 8'500},
   {ArrivalShotKind::HollinOverNose, 9'000, 10.0, false, 0, 0, 0},
   {ArrivalShotKind::HollinCrossing, 26'000, 10.0, false, 2, 27'000, 39'500},
   {ArrivalShotKind::StationAhead, 40'000, 6.0, false, 3, 41'000, 54'000},
-  {ArrivalShotKind::BehindCommand, 64'000, 36.0, true, 0, 0, 0},
+  {ArrivalShotKind::IntoTheBell, 64'000, 20.0, false, 0, 0, 0},
+  {ArrivalShotKind::BehindCommand, 76'000, 36.0, true, 0, 0, 0},
   {ArrivalShotKind::Side, 95'500, 40.0, false, 0, 0, 0},
   {ArrivalShotKind::UpTheBell, 108'000, 20.0, false, 0, 0, 0},
 }};
