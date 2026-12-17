@@ -1,6 +1,6 @@
 # ADR-053 — CI in legs, and the sweeps off pull requests
 
-Status: proposed, 10 December 2026. Task: make CI faster. The owner chose to split the x64 build into three legs, and to keep the Ruler's Desk sweeps but run them only on main.
+Status: accepted, 10 December 2026, and in `.github/workflows/build.yml` since (its legs). It read "proposed" until 17 December 2026. Task: make CI faster. The owner chose to split the x64 build into three legs, and to keep the Ruler's Desk sweeps but run them only on main.
 
 ## Context
 

@@ -6,6 +6,8 @@ How the first playable build of Vector:Zero is built, in stages and in tasks the
 
 ## Paused, 7 December 2026
 
+**A record.** This section was last kept in December 2026, before `Plan.md` became the one live plan of work (D276). What it lists as open is followed there, chiefly in C-12 and C-13.
+
 The owner paused development on 7 December 2026, with stage A short of gate G0. Main stood at 4809b2c. This section says where the plan stands, and the rest of the plan is unchanged.
 
 **Where it stands, 9 December 2026.** Every task of stage A is on main, SA.9 included (#78). Since the pause, three pieces of presentation have landed, each ahead of G0 by the owner's decision: the 3D system view (D200, ADR-045, all five slices with D203 and D204), the UI review's design system and outpost (D206 to D210, ADR-047), and the layout by how the machine is used (D211, ADR-048). The PIX markers (ADR-046) are a development tool. What stands between the tree and G0 is now the owner's alone:
@@ -171,7 +173,7 @@ Then **gate G0**, "the first week" (D116, played as D119 says):
 
 ### 2.2 The overhaul's first playable B
 
-**Proposed, for the owner's review.** The tasks of stage B, "through the charter", the second of the overhaul's two stages (D115). Its gate is D141's, its start D142's and its scope D143's (`Overhaul.md` 2.12). The questions it raised are decided by D144 to D162, and each task names the ones it builds. Every figure in a row is 3.1's, measured by the model, worked from 3.1 and marked so, or a guess.
+**Proposed for the owner's review, and built** from 10 December 2026 (D237); what is still to be run on the devices is `Plan.md`'s C-12. The tasks of stage B, "through the charter", the second of the overhaul's two stages (D115). Its gate is D141's, its start D142's and its scope D143's (`Overhaul.md` 2.12). The questions it raised are decided by D144 to D162, and each task names the ones it builds. Every figure in a row is 3.1's, measured by the model, worked from 3.1 and marked so, or a guess.
 
 B continues each player's own run (D142), so it builds on everything A built, and on A's save. Its first two tasks need nothing of B's: the model extended to B, which comes before any of B's figures is tuned, and the save carried forward, which comes before any task of B's changes the save.
 

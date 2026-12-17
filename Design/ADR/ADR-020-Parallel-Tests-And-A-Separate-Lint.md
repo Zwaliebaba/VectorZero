@@ -1,6 +1,6 @@
 # ADR-020 — Tests in parallel shards, and clang-tidy in a job of its own
 
-Status: proposed, 5 December 2026. Task: make the Windows CI job finish sooner without weakening anything it checks.
+Status: accepted, 5 December 2026, and in `.github/workflows/build.yml` since; amended by ADR-053 (the legs). It read "proposed" until 17 December 2026. Task: make the Windows CI job finish sooner without weakening anything it checks.
 
 ## Context
 
