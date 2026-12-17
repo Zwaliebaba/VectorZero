@@ -24,15 +24,31 @@ using NeuronClient::Rect;
 
 constexpr double PI = std::numbers::pi;
 
-/// The camera behind the ship as it comes in: back along its course, above it and to its right, so that the ship, 30 m
-/// long, is some 9 degrees across, below and to the left of the station it closes on rather than in front of it. 36 degrees from the top of the view to the bottom, looking 12 degrees
-/// down: the station near the top third, the ship below it, and Cradle's limb, 26.5 degrees below the level, across the
-/// foot of the view.
-constexpr double CHASE_BACK_METERS = 190.0;
-constexpr double CHASE_UP_METERS = 40.0;
-constexpr double CHASE_RIGHT_METERS = 22.0;
-constexpr double CHASE_FIELD_RADIANS = 36.0 * PI / 180.0;
-constexpr double CHASE_PITCH_RADIANS = 12.0 * PI / 180.0;
+/// The camera at the station as the ship comes in (C-36). The core's face, white through the ship's throat, is seen only
+/// from within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches from
+/// the station's side of the ship. While the ship is far it stands behind the station and above it: the station dark in
+/// the foreground, the ship beyond it with the white point of its throat. Between WATCH_MOVE_FROM and WATCH_MOVE_UNTIL
+/// into the approach it moves round the station's side, out along the lock's face and down, to beside Command's lock and
+/// above it, for the turn-over and the lock. It keeps the ship where the frame has room for it: on a frame taller than
+/// wide, at its middle across and 35 per cent down, the station below it and the premise above it in the sky; on a wider
+/// frame, at a quarter across and 30 per cent down, the station to the other side and the premise below the two. Its
+/// places are from the lock's face, out along it, to the camera's side of it, and up; the far place is farther back and
+/// farther to the side on a wide frame, so that the station stands clear of the premise there.
+struct WatchMount
+{
+  double outMeters;
+  double sideMeters;
+  double upMeters;
+  double shipAcross; // where the ship is held: the frame's half-width, -1 at the left edge
+  double shipUp;     // and its half-height, 1 at the top
+};
+constexpr WatchMount TALL_FAR = {-160.0, 25.0, 70.0, 0.0, 0.0};
+constexpr WatchMount WIDE_FAR = {-700.0, 80.0, 200.0, -0.3, 0.78};
+constexpr WatchMount TALL_NEAR = {15.0, 60.0, 25.0, 0.0, 0.3};
+constexpr WatchMount WIDE_NEAR = {15.0, 60.0, 25.0, -0.4, 0.2};
+constexpr std::int64_t WATCH_MOVE_FROM_MILLISECONDS = 9'000;
+constexpr std::int64_t WATCH_MOVE_UNTIL_MILLISECONDS = 12'000;
+constexpr double WATCH_FIELD_RADIANS = 36.0 * PI / 180.0;
 
 /// Drawn back to the whole station: 24 degrees, the station's height a share of the view, the limb a share of its foot.
 constexpr double WIDE_FIELD_RADIANS = 24.0 * PI / 180.0;
@@ -482,14 +498,34 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   const double out = _arrival.ShipOutMeters(_nowMilliseconds);
   const std::array<double, 3> dock = ArrivalDockPoint(_turnRadians, lockHeight, _plan.geometry);
 
-  // Behind the ship as it comes in, looking in along the lock's face.
+  // At the station, watching the ship come in: behind and above it while the ship is far, then beside Command's lock.
   ArrivalView chase;
-  const double back = out + CHASE_BACK_METERS;
-  chase.eye = {dock[0] + face[0] * back + right[0] * CHASE_RIGHT_METERS, dock[1] + CHASE_UP_METERS,
-               dock[2] + face[2] * back + right[2] * CHASE_RIGHT_METERS};
-  chase.yawRadians = _turnRadians;
-  chase.pitchRadians = CHASE_PITCH_RADIANS;
-  chase.fieldOfViewRadians = CHASE_FIELD_RADIANS;
+  const bool tall = _aspect < 1.0;
+  const WatchMount& distant = tall ? TALL_FAR : WIDE_FAR;
+  const WatchMount& close = tall ? TALL_NEAR : WIDE_NEAR;
+  const double move = static_cast<double>(
+    SmoothStep(Clamp01(static_cast<double>(_arrival.ApproachMilliseconds(_nowMilliseconds) - WATCH_MOVE_FROM_MILLISECONDS) /
+                       static_cast<double>(WATCH_MOVE_UNTIL_MILLISECONDS - WATCH_MOVE_FROM_MILLISECONDS))));
+  const auto mix = [move](double _distant, double _close) { return _distant + (_close - _distant) * move; };
+  // Out along the face and to the side as it goes, down only late, so that it passes round the station and not through it.
+  const double along = mix(distant.outMeters, close.outMeters);
+  const double side = mix(distant.sideMeters, close.sideMeters);
+  const double up = distant.upMeters + (close.upMeters - distant.upMeters) * move * move;
+  const double lockOut = -static_cast<double>(SEAT_SHIP_OUT_METERS); // the lock's face, from the dock point
+  chase.eye = {dock[0] + face[0] * (lockOut + along) + right[0] * side, dock[1] + up,
+               dock[2] + face[2] * (lockOut + along) + right[2] * side};
+  const std::array<double, 3> toShip = {dock[0] + face[0] * out - chase.eye[0], dock[1] - chase.eye[1],
+                                        dock[2] + face[2] * out - chase.eye[2]};
+  const double halfHeight = WATCH_FIELD_RADIANS * 0.5;
+  const double halfWidth = std::atan(std::max(0.1, _aspect) * std::tan(halfHeight));
+  // Forward is (-sin yaw, -sin pitch, -cos yaw cos pitch). Turned right by a, the ship stands a to the left; looking down
+  // by b more, it stands b higher.
+  chase.yawRadians = std::atan2(-toShip[0], -toShip[2]) + mix(distant.shipAcross, close.shipAcross) * halfWidth;
+  chase.pitchRadians =
+    std::atan2(-toShip[1], std::sqrt(toShip[0] * toShip[0] + toShip[2] * toShip[2])) + mix(distant.shipUp, close.shipUp) * halfHeight;
+  chase.fieldOfViewRadians = WATCH_FIELD_RADIANS;
+  // The draw-back turns the short way round to the station's rest.
+  chase.yawRadians = _turnRadians + std::remainder(chase.yawRadians - _turnRadians, 2.0 * PI);
 
   // Drawn back to the whole station, its middle in the middle of the view and the limb across the view's foot.
   ArrivalView wide;

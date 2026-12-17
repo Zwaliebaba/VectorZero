@@ -509,6 +509,77 @@ public:
     Assert::IsFalse(find(hot).has_value(), L"Under 500 K 26.5 s after the cut-off: not drawn");
   }
 
+  TEST_METHOD(ThePremiseNeverCoversTheStationOrTheShipWhileItStands)
+  {
+    // C-36: on a frame taller than wide the premise stands near the top under "Skip", in the sky above the ship and the
+    // station below it; on a wider frame, low, below the two. At every half second it stands, it covers neither's box.
+    for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      ArrivalBench bench(size);
+      std::size_t sampled = 0;
+      for (std::int64_t at = START + GameApp::ARRIVAL_DARK_MILLISECONDS + 500; at < AT_LOCK; at += 500)
+      {
+        static_cast<void>(bench.RunTo(at));
+        const GameApp::ArrivalLayout& layout = bench.screen.Layout();
+        if (!layout.premise.has_value())
+        {
+          continue;
+        }
+        ++sampled;
+        const NeuronClient::Rect& premise = *layout.premise;
+        Assert::IsTrue(size.height > size.width ? premise.bottom < size.height * 0.4f : premise.top > size.height * 0.6f,
+                       L"Near the top on a tall frame, low on a wide one");
+        for (const std::optional<NeuronClient::Rect>& box : {layout.shipBox, layout.stationBox})
+        {
+          Assert::IsTrue(box.has_value(), L"Both wholly in front of the camera while the premise stands");
+          const bool covers =
+            premise.left < box->right && box->left < premise.right && premise.top < box->bottom && box->top < premise.bottom;
+          Assert::IsFalse(covers, L"The premise clear of the station and the ship");
+        }
+      }
+      Assert::IsTrue(sampled >= 15, L"It stands from the start of the approach to its reading time and its fade");
+    }
+  }
+
+  TEST_METHOD(TheCoresFaceIsSeenFromTheCameraWhileTheShipBrakesAndHiddenOnceItTurns)
+  {
+    // C-36: the bell shows the core's face whole within 17.8 degrees of the engine's axis and none of it past 40.1; the
+    // camera watches from within the first while the ship brakes far out, and is past the second as it turns over.
+    const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(),
+                                                           GameApp::StationGeometryOf(&StationTable()));
+    float lock = 0.0f;
+    for (const GameApp::StationSection& section : plan.sections)
+    {
+      if (section.kind == GameApp::StationSectionKind::Module && section.module == GameApp::ModuleKind::Command)
+      {
+        lock = section.footMeters + plan.geometry.lock[1];
+      }
+    }
+    const Arrival arrival(START);
+    const std::int64_t from = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
+    const auto offAxisDegrees = [&](double _aspect, std::int64_t _at)
+    {
+      const GameApp::ArrivalView view = GameApp::ArrivalViewAt(arrival, plan, GameApp::STATION_REST_RADIANS, _aspect, 0.0, 0.0, _at);
+      const NeuronClient::MeshTransform exit =
+        GameApp::ArrivalExhaustPose(arrival, GameApp::STATION_REST_RADIANS, lock, plan.geometry, _at);
+      const std::array<float, 3> downstream = NeuronClient::MeshPointAt(exit, {0.0f, 0.0f, 1.0f});
+      const std::array<double, 3> axis = {downstream[0] - exit[3], downstream[1] - exit[7], downstream[2] - exit[11]};
+      const std::array<double, 3> toEye = {view.eye[0] - exit[3], view.eye[1] - exit[7], view.eye[2] - exit[11]};
+      const double length = std::sqrt(toEye[0] * toEye[0] + toEye[1] * toEye[1] + toEye[2] * toEye[2]);
+      return std::acos((axis[0] * toEye[0] + axis[1] * toEye[1] + axis[2] * toEye[2]) / length) * 180.0 / 3.14159265358979;
+    };
+    for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      const double aspect = static_cast<double>(size.width) / static_cast<double>(size.height);
+      for (std::int64_t at = from; at <= from + 6'000; at += 500)
+      {
+        Assert::IsTrue(offAxisDegrees(aspect, at) < 17.8, L"The core's face whole while the ship brakes far out");
+      }
+      Assert::IsTrue(offAxisDegrees(aspect, from + GameApp::ARRIVAL_BURN_MILLISECONDS + GameApp::ARRIVAL_TURN_MILLISECONDS / 2) > 40.1,
+                     L"None of it as the ship turns over");
+    }
+  }
+
   TEST_METHOD(TheOneControlBringsTheStationUpAndTheRunBeginsOnce)
   {
     ArrivalBench bench;
@@ -546,18 +617,17 @@ public:
   TEST_METHOD(ALookRoundMovesThePremiseAsideOnceItHasBeenRead)
   {
     // The premise is not moved before its reading time; after it, a look round fades it aside so that it hides nothing
-    // the player turns to find, and it is back once the view has eased home.
+    // the player turns to find; and read, it fades over a second as the camera comes round to the lock (C-36).
     ArrivalBench bench(SYSTEM_PHONE);
     const std::int64_t read = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_PREMISE_READING_MILLISECONDS;
     static_cast<void>(bench.RunTo(read - 3'000));
     bench.Drag(500.0f, 0.0f);
     Assert::IsTrue(bench.Shows(PREMISE), L"Not before it has been read");
-    static_cast<void>(bench.RunTo(read + 4'000));
-    Assert::IsTrue(bench.Shows(PREMISE), L"Eased home, and read");
+    static_cast<void>(bench.RunTo(read + 100));
     bench.Drag(500.0f, 0.0f);
     Assert::IsFalse(bench.Shows(PREMISE), L"Aside for the look round");
-    static_cast<void>(bench.RunTo(bench.now + GameApp::STATION_HOLD_MILLISECONDS + GameApp::STATION_EASE_MILLISECONDS + 100));
-    Assert::IsTrue(bench.Shows(PREMISE), L"Back as the view eases home");
+    static_cast<void>(bench.RunTo(read + 1'100 + GameApp::STATION_HOLD_MILLISECONDS + GameApp::STATION_EASE_MILLISECONDS));
+    Assert::IsFalse(bench.Shows(PREMISE), L"Gone as the camera came round to the lock");
   }
 
   TEST_METHOD(EveryFrameOfTheArrivalDrawsText)

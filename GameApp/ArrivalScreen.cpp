@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -69,6 +70,28 @@ constexpr double CORE_DARK_KELVIN = 500.0;
 [[nodiscard]] float Clamp01(float _value) noexcept
 {
   return std::clamp(_value, 0.0f, 1.0f);
+}
+
+/// How long the premise takes to fade once it has stood its reading time (C-36): as the camera comes round to the lock,
+/// where the station fills the frame behind the ship.
+constexpr std::int64_t PREMISE_FADE_MILLISECONDS = 1'000;
+
+/// The box the corners _corners are drawn in, if every one is in front of the camera.
+[[nodiscard]] std::optional<Rect> BoxOf(const ArrivalCamera& _camera, std::span<const std::array<double, 3>> _corners)
+{
+  std::optional<Rect> box;
+  for (const std::array<double, 3>& corner : _corners)
+  {
+    const std::optional<Point> at = _camera.ScreenAt(corner);
+    if (!at.has_value())
+    {
+      return std::nullopt;
+    }
+    box = box.has_value()
+            ? Rect{std::min(box->left, at->x), std::min(box->top, at->y), std::max(box->right, at->x), std::max(box->bottom, at->y)}
+            : Rect{at->x, at->y, at->x, at->y};
+  }
+  return box;
 }
 
 } // namespace
@@ -257,6 +280,17 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
       instances.push_back(hull);
       m_layout.ship = camera.ScreenAt({hull.world[3], hull.world[7], hull.world[11]});
+      const NeuronClient::ModelPart& part = m_table->parts[*ship];
+      std::array<std::array<double, 3>, 8> corners = {};
+      for (std::size_t corner = 0; corner < corners.size(); ++corner)
+      {
+        const std::array<float, 3> local = {(corner & 1) != 0 ? part.boundsMax[0] : part.boundsMin[0],
+                                            (corner & 2) != 0 ? part.boundsMax[1] : part.boundsMin[1],
+                                            (corner & 4) != 0 ? part.boundsMax[2] : part.boundsMin[2]};
+        const std::array<float, 3> world = NeuronClient::MeshPointAt(hull.world, local);
+        corners[corner] = {world[0], world[1], world[2]};
+      }
+      m_layout.shipBox = BoxOf(camera, corners);
     }
     // Its engine (C-36, D193): a nuclear thermal engine burning hydrogen, whose plume is dark and whose bell the hydrogen
     // cools. What gives light of its own is the core's exit face seen through the throat, at the core's temperature until
@@ -274,6 +308,22 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     // The lamps' lights (ADR-078), each going up with its part's lamps as the light climbs.
     const StationLights lit = LightStation(*m_table, instances);
     _ui.Draw().DrawMeshes(scene, instances, lit.lights, lit.assignment.indices);
+  }
+
+  // The station's box: about its axis as far as its widest part reaches, from its foot to its head.
+  {
+    double reach = 1.0;
+    for (const StationSection& section : plan.sections)
+    {
+      reach = std::max(reach, static_cast<double>(section.reachMeters));
+    }
+    std::array<std::array<double, 3>, 8> corners = {};
+    for (std::size_t corner = 0; corner < corners.size(); ++corner)
+    {
+      corners[corner] = {(corner & 1) != 0 ? reach : -reach, (corner & 2) != 0 ? static_cast<double>(plan.heightMeters) : 0.0,
+                         (corner & 4) != 0 ? reach : -reach};
+    }
+    m_layout.stationBox = BoxOf(camera, corners);
   }
 
   // The two works on the ice come on below (D296), and the free collars show their outlines.
@@ -351,6 +401,9 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     const double looked = std::max(std::abs(m_yaw.Radians()), std::abs(LookPitchRadians())) / ARRIVAL_PREMISE_ASIDE_RADIANS;
     premiseShare *= 1.0f - Clamp01(static_cast<float>(looked));
+    // Read, it fades as the camera comes round to the lock (C-36).
+    const std::int64_t since = m_arrival.ApproachMilliseconds(now) - ARRIVAL_PREMISE_READING_MILLISECONDS;
+    premiseShare *= 1.0f - Clamp01(static_cast<float>(since) / static_cast<float>(PREMISE_FADE_MILLISECONDS));
   }
   if (premiseShare > 0.0f && phase != ArrivalPhase::Rising && phase != ArrivalPhase::Done)
   {
@@ -361,7 +414,11 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const float width = std::min(_area.Width() - 2.0f * gutter, _ui.Pixels(PREMISE_WIDTH_MILLIMETERS));
     const float height = _ui.Measure(PREMISE, style, width).height;
     const float left = (_area.left + _area.right - width) * 0.5f;
-    const float bottom = _area.bottom - _area.Height() * PREMISE_FOOT_SHARE;
+    // Low in the frame above the limb; on a frame taller than wide, near its top under "Skip", in the sky above the ship,
+    // since the station stands below the ship there (C-36).
+    const bool tall = _area.Height() > _area.Width();
+    const float top = _area.top + spacing * 2.0f + target;
+    const float bottom = tall ? top + height : _area.bottom - _area.Height() * PREMISE_FOOT_SHARE;
     const Rect premise = {left, bottom - height, left + width, bottom};
     m_layout.premise = premise;
     _ui.Label(premise, PREMISE, style, theme.text.WithAlpha(premiseShare));
