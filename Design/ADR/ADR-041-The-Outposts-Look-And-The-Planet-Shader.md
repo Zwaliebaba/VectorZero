@@ -261,3 +261,7 @@ Hollin's strength was fitted to its full disc instead, with Minnaert's law, beca
 - **AC-15**: Veil's limb b* 34.8 against its face's 25.5, where they were 33.7 against 29.8. The limb keeps its warmth, and the face is darker.
 
 **Previews.** `Tools/ScreenPreview/Render.py` mirrors the shader: `SurfacePattern` returns the Minnaert exponent, and `SurfaceImage` and `NearSurfaceImage` light by it. The pairs are in `Design/Mockups/FarDiscs/`: the map on tablet and desktop, close zooms on Veil and on Hollin, and the arrival's look round to Hollin.
+
+## System Map surface detail
+
+The disc radius already carried by the quad controls grain and crater contrast. The close ray pass uses its focal length for fully resolved detail. Ice faults share the terrain warp and widen to a pixel as their contrast falls. A rust basin and its lip fit in one noise cell. The giant's storm stays at a fixed latitude and longitude in the body frame, so it can turn into shadow. Only the gas palette receives extra twilight. No texture, clock, instance field or additional draw pass is needed. ScreenPreview mirrors these calculations in Render.py.
