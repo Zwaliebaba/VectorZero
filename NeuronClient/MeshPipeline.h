@@ -54,6 +54,17 @@ class GraphicsDevice;
 /// its six materials; a part with no image has the neutral ones, white, black and flat, and its look says no material
 /// takes them, so that it draws exactly as it did before images. The samplers are static, one for each pair of wraps,
 /// and the look says which each image is read through: ten a pixel stage with the shadows', within tier 1's sixteen.
+/// What Create cost on the CPU, for the startup timeline (ADR-081): the root signatures and pipeline states; the textures'
+/// mipmaps; the geometry and the textures made in GPU memory with the upload memory they are copied from, filled; and the
+/// heaps, the star's map and the timestamps.
+struct MeshCreateCost
+{
+  double pipelineMilliseconds = 0.0;
+  double mipMilliseconds = 0.0;
+  double uploadMilliseconds = 0.0;
+  double otherMilliseconds = 0.0;
+};
+
 class MeshPipeline
 {
 public:
@@ -187,6 +198,11 @@ public:
   {
     return m_uploadGpuMilliseconds;
   }
+  /// What the last Create cost on the CPU.
+  [[nodiscard]] const MeshCreateCost& CreateCost() const noexcept
+  {
+    return m_createCost;
+  }
 
 private:
   [[nodiscard]] bool CreateRootSignatures() noexcept;
@@ -255,6 +271,7 @@ private:
   std::uint64_t m_textureBytes = 0;
   double m_texturePrepareMilliseconds = 0.0;
   std::optional<double> m_uploadGpuMilliseconds;
+  MeshCreateCost m_createCost;
 
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_depthHeap;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_colorTargetHeap; // only with multisampling

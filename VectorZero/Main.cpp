@@ -12,6 +12,7 @@
 #include "SeatFeed.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "StartupTimeline.h"
 #include "VisitsFile.h"
 #include "WallClock.h"
 
@@ -27,8 +28,12 @@
 // the reveal of the truth. The client never sees the run itself.
 int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInstance*/, _In_ LPWSTR /*_commandLine*/, _In_ int _showCommand)
 {
+  // The launch's timeline begins at the process's creation (ADR-081); this is where its own code begins.
+  const double enteredMilliseconds = NeuronClient::StartupTimeline::SinceProcessStart();
   GameLogic::HostedRun run;
   GameApp::Client client;
+  client.Startup().MarkAt(L"wWinMain", enteredMilliseconds);
+  client.Startup().Mark(L"server and client made");
 
   GameApp::RunHost host;
   // A new run is a new first week (D138); the Ruler's Desk was retired with its screens (SA.9).

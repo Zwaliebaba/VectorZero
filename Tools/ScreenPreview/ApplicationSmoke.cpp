@@ -198,6 +198,11 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
       {
         lastDebug.push_back(character >= 32 && character <= 126 ? static_cast<char>(character) : ' ');
       }
+      // The launch's timeline, which the application writes once at its first frame presented (ADR-081), into the log.
+      if (text.starts_with(L"Vector:Zero startup:"))
+      {
+        std::fwprintf(stdout, L"%ls", text.c_str());
+      }
       if (text.starts_with(L"Vector:Zero frame:") && text.find(L" glyphs") != std::wstring::npos)
       {
         std::fwprintf(stdout, L"+%llu ms %ls", elapsed(), text.c_str());

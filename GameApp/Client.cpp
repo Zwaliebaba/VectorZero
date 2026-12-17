@@ -142,7 +142,8 @@ constexpr bool STATION_MULTISAMPLE = false;
 }
 
 /// Reads the station's parts from _folder into _outTable: the fault, naming the file, or nothing.
-[[nodiscard]] std::optional<std::string> LoadStationParts(const std::filesystem::path& _folder, NeuronClient::ModelTable& _outTable)
+[[nodiscard]] std::optional<std::string> LoadStationParts(const std::filesystem::path& _folder, NeuronClient::ModelTable& _outTable,
+                                                          NeuronClient::GltfLoadCost* _cost = nullptr)
 {
   // Each part with the points the game places ships by, which its file must name.
   std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
@@ -156,7 +157,7 @@ constexpr bool STATION_MULTISAMPLE = false;
     files[part] = {part, NeuronClient::STATION_PART_NAMES[part], required[part]};
   }
   std::size_t droppedTriangles = 0;
-  return NeuronClient::LoadGltfFolder(_folder, files, _outTable, droppedTriangles);
+  return NeuronClient::LoadGltfFolder(_folder, files, _outTable, droppedTriangles, _cost);
 }
 
 } // namespace
@@ -186,6 +187,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(nullptr, message.c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return EXIT_STARTUP_FAILED;
   }
+  m_startup.Mark(L"launch options");
 
   // The launch runs the first week, not the Ruler's Desk the server began with (D138, ADR-035).
   if (m_runHost.newRun)
@@ -196,6 +198,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       return EXIT_STARTUP_FAILED;
     }
   }
+  m_startup.Mark(L"first week built");
 
   // The run saved in the folder, if the server accepts it; otherwise the run the server began with
   // goes on, from the clock this client started. A run of the other scenario is kept as it is: this
@@ -233,6 +236,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   {
     BeginRun();
   }
+  m_startup.Mark(L"save read");
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
@@ -242,10 +246,15 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(nullptr, L"The window could not be created.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return EXIT_STARTUP_FAILED;
   }
+  m_startup.Mark(L"window shown");
 
-  if (!m_device.Create(m_options.software) ||
-      !m_swapChain.Create(m_device, m_window.Handle(), m_window.ClientWidthPixels(), m_window.ClientHeightPixels()) ||
-      !m_renderer.Create(m_device))
+  bool graphics = m_device.Create(m_options.software);
+  m_startup.Mark(L"device");
+  graphics = graphics && m_swapChain.Create(m_device, m_window.Handle(), m_window.ClientWidthPixels(), m_window.ClientHeightPixels());
+  m_startup.Mark(L"swap chain");
+  graphics = graphics && m_renderer.Create(m_device);
+  m_startup.Mark(L"renderer");
+  if (!graphics)
   {
     MessageBoxW(m_window.Handle(), L"No Direct3D 12 device could be created on this machine.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
@@ -255,6 +264,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(m_window.Handle(), L"DirectWrite could not be started.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return Finish(EXIT_STARTUP_FAILED);
   }
+  m_startup.Mark(L"DirectWrite");
   // The station's parts: every base is drawn as its station, and there is no other base screen (D296, D308). A model
   // that cannot be read, or a mesh pipeline that cannot be made, stops the launch.
   if (const std::optional<std::wstring> fault = CreateStation())
@@ -276,6 +286,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   {
     StartTextureBench(m_options.measureTextures);
   }
+  m_startup.Mark(L"loop entered");
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
   while (m_window.WaitAndDispatch())
@@ -419,6 +430,10 @@ bool Client::Redraw()
   ShowLightFaults();
   m_ui.End();
   showEvent.reset();
+  if (!m_startupReported)
+  {
+    m_startup.Mark(L"first frame laid out");
+  }
 
   NeuronClient::FrameTarget frame;
   const NeuronClient::FrameResult begun = m_swapChain.BeginFrame(m_ui.Colors().background, frame);
@@ -430,9 +445,23 @@ bool Client::Redraw()
   {
     // A frame whose upload memory could not be had is presented as the clear colour alone.
     static_cast<void>(m_renderer.Record(frame, m_draw, m_text));
+    if (!m_startupReported)
+    {
+      m_startup.Mark(L"first frame recorded");
+    }
     if (m_swapChain.EndFrame() == NeuronClient::FrameResult::DeviceLost)
     {
       return false;
+    }
+    if (!m_startupReported)
+    {
+      // The launch's timeline, once (ADR-081): to the first Present, and to the GPU's end of that frame, which is waited
+      // for here only to be measured; the next frame would wait for it all the same.
+      m_startup.Mark(L"first present");
+      m_device.WaitForIdle();
+      m_startup.Mark(L"first frame done on the GPU");
+      m_startup.Report();
+      m_startupReported = true;
     }
     // Per frame, as PIX counters: what the screen asked to draw and the upload memory it took.
     NeuronClient::ReportCounter(L"DrawList.Shapes", static_cast<float>(m_draw.Shapes().size()));
@@ -535,14 +564,30 @@ std::optional<std::wstring> Client::CreateStation()
   }
   folder /= L"GameData";
   folder /= L"Models";
-  if (const std::optional<std::string> fault = LoadStationParts(folder, m_stationTable))
+  NeuronClient::GltfLoadCost cost;
+  const double loadStarted = NeuronClient::StartupTimeline::SinceProcessStart();
+  if (const std::optional<std::string> fault = LoadStationParts(folder, m_stationTable, &cost))
   {
     return std::format(L"The station's models could not be read: GameData\\Models\\{}", WideFromUtf8(*fault));
   }
+  const double loaded = NeuronClient::StartupTimeline::SinceProcessStart();
   if (!m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE))
   {
     return std::wstring(L"The station's models could not be drawn on this machine.");
   }
+  // The station's steps for the launch's timeline (ADR-081): the models' load, and the mesh pipeline's.
+  m_startup.Mark(L"station");
+  const double loadMilliseconds = loaded - loadStarted;
+  m_startup.AddPart(L"models read", cost.readMilliseconds);
+  m_startup.AddPart(L"PNGs decoded", cost.decodeMilliseconds);
+  m_startup.AddPart(L"tangents made", cost.tangentMilliseconds);
+  m_startup.AddPart(L"models parsed, assembled",
+                    loadMilliseconds - cost.readMilliseconds - cost.decodeMilliseconds - cost.tangentMilliseconds);
+  const NeuronClient::MeshCreateCost& meshes = m_renderer.MeshCost();
+  m_startup.AddPart(L"mipmaps made", meshes.mipMilliseconds);
+  m_startup.AddPart(L"GPU memory and upload", meshes.uploadMilliseconds);
+  m_startup.AddPart(L"root signatures, PSOs", meshes.pipelineMilliseconds);
+  m_startup.AddPart(L"heaps, star map, timers", meshes.otherMilliseconds);
   return std::nullopt;
 }
 

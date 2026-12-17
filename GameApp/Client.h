@@ -20,6 +20,7 @@
 #include "ScreenMetrics.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "StartupTimeline.h"
 #include "SwapChain.h"
 #include "SystemScreen.h"
 #include "TextSystem.h"
@@ -80,6 +81,12 @@ public:
   [[nodiscard]] const LaunchOptions& Options() const noexcept
   {
     return m_options;
+  }
+
+  /// The launch's timeline (ADR-081), reported to the debugger once the first frame is presented.
+  [[nodiscard]] NeuronClient::StartupTimeline& Startup() noexcept
+  {
+    return m_startup;
   }
 
 private:
@@ -150,6 +157,8 @@ private:
   FrameStats m_stats;
 
   LaunchOptions m_options;
+  NeuronClient::StartupTimeline m_startup;
+  bool m_startupReported = false; // the timeline goes to the debugger once, at the first frame presented
   DevControls m_dev;
   DevScreen m_devScreen;
   NeuronClient::ModelTable m_stationTable; // the parts' models, read from their files at every launch (ADR-076)

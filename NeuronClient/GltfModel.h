@@ -70,6 +70,15 @@ struct GltfFault
   std::optional<std::uint32_t> otherPart; // the part that gave a colour this file contradicts
 };
 
+/// What a load cost, for the startup timeline (ADR-081): the wall time to read its files, to decode their PNGs and to make
+/// their tangents. The rest of the load, the time less these, is the parse and the assembly of the table.
+struct GltfLoadCost
+{
+  double readMilliseconds = 0.0;
+  double decodeMilliseconds = 0.0;
+  double tangentMilliseconds = 0.0;
+};
+
 /// The PNGs a table's images were decoded from, kept for one load so that a part's image whose file bytes are another's
 /// is not decoded again (ADR-079): each PNG's bytes and the image of the table it is, and how many PNGs were decoded,
 /// for the tests. It belongs to one table, the one AddGltfPart is given with it, and is filled only when a part is added.
@@ -82,6 +91,8 @@ struct GltfImageCache
   };
   std::vector<Entry> entries;
   std::size_t decodes = 0;
+  /// The time this load spent decoding and making tangents.
+  GltfLoadCost cost;
 
   /// The table's image whose PNG is _png, byte for byte, if any was read.
   [[nodiscard]] std::optional<std::uint32_t> Find(std::span<const std::byte> _png) const noexcept;
@@ -115,8 +126,9 @@ void MakeTangents(std::vector<ModelVertex>& _vertices, std::span<const std::uint
 
 /// Reads <_folder>/<name>.glb for each of _files, in order, into _outTable, each PNG of the same bytes decoded once. On a
 /// fault it returns what to tell the player, naming the file and where in it ("Keel.glb, meshes[0].primitives[1].mode:
-/// ..."), and _outTable is empty.
+/// ..."), and _outTable is empty. With _cost, what the load cost (GltfLoadCost).
 [[nodiscard]] std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, std::span<const GltfFile> _files,
-                                                        ModelTable& _outTable, std::size_t& _droppedTriangles);
+                                                        ModelTable& _outTable, std::size_t& _droppedTriangles,
+                                                        GltfLoadCost* _cost = nullptr);
 
 } // namespace NeuronClient

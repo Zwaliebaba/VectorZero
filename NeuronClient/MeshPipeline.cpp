@@ -294,13 +294,31 @@ bool MeshPipeline::Create(GraphicsDevice& _device, const ModelTable& _table, boo
                     levels.NumQualityLevels > 0;
   }
   m_parts = _table.parts;
-  if (!CreateRootSignatures() || !CreateGeometry(_table) || !CreateTextures(_table) || !CreateHeaps() || !CreateStarShadow() ||
-      !CreatePipelines())
+  m_createCost = {};
+  // Each step timed for the startup timeline; CreateTextures times its mipmaps apart from the rest of it.
+  const auto timed = [](double& _milliseconds, auto&& _step)
+  {
+    const auto started = std::chrono::steady_clock::now();
+    const bool made = _step();
+    _milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    return made;
+  };
+  if (!timed(m_createCost.pipelineMilliseconds, [this] { return CreateRootSignatures(); }) ||
+      !timed(m_createCost.uploadMilliseconds, [this, &_table] { return CreateGeometry(_table); }) ||
+      !timed(m_createCost.uploadMilliseconds, [this, &_table] { return CreateTextures(_table); }) ||
+      !timed(m_createCost.otherMilliseconds, [this] { return CreateHeaps() && CreateStarShadow(); }) ||
+      !timed(m_createCost.pipelineMilliseconds, [this] { return CreatePipelines(); }))
   {
     m_pipeline.Reset();
     return false;
   }
-  CreateTimestamps(_device);
+  timed(m_createCost.otherMilliseconds,
+        [this, &_device]
+        {
+          CreateTimestamps(_device);
+          return true;
+        });
+  m_createCost.uploadMilliseconds -= m_createCost.mipMilliseconds;
   return true;
 }
 
@@ -1135,7 +1153,9 @@ bool MeshPipeline::CreateTextures(const ModelTable& _table)
   }
   for (std::size_t at = 0; at < sources.size(); ++at)
   {
+    const auto mipsStarted = std::chrono::steady_clock::now();
     const std::vector<PngImage> mips = MakeMips(*sources[at].image, sources[at].kind);
+    m_createCost.mipMilliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - mipsStarted).count();
     for (std::size_t level = 0; level <= mips.size(); ++level)
     {
       const PngImage& image = level == 0 ? *sources[at].image : mips[level - 1];

@@ -111,6 +111,11 @@ public:
   {
     return m_meshes.TexturePrepareMilliseconds();
   }
+  /// What the last CreateMeshes cost on the CPU (ADR-081).
+  [[nodiscard]] const MeshCreateCost& MeshCost() const noexcept
+  {
+    return m_meshes.CreateCost();
+  }
   [[nodiscard]] std::optional<double> UploadGpuMilliseconds() const noexcept
   {
     return m_meshes.UploadGpuMilliseconds();

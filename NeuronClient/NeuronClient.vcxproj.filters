@@ -99,6 +99,9 @@
     <ClInclude Include="PixMarkers.h">
       <Filter>Profiling</Filter>
     </ClInclude>
+    <ClInclude Include="StartupTimeline.h">
+      <Filter>Profiling</Filter>
+    </ClInclude>
     <ClInclude Include="Renderer.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -189,6 +192,9 @@
       <Filter>Window</Filter>
     </ClCompile>
     <ClCompile Include="PixMarkers.cpp">
+      <Filter>Profiling</Filter>
+    </ClCompile>
+    <ClCompile Include="StartupTimeline.cpp">
       <Filter>Profiling</Filter>
     </ClCompile>
     <ClCompile Include="Renderer.cpp">

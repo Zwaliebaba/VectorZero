@@ -5,6 +5,7 @@
 #include "Json.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -27,6 +28,12 @@ using Color = std::array<float, 3>;
 
 /// A corner as it is deduplicated: its position, its normal and its material. std::tuple orders floats by <, so 0 and -0
 /// are one key, as they are in the Python mirror's dictionary.
+/// Milliseconds from _started to now, for the cost of a load (GltfLoadCost).
+[[nodiscard]] double MillisecondsSince(std::chrono::steady_clock::time_point _started) noexcept
+{
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - _started).count();
+}
+
 using CornerKey = std::tuple<float, float, float, float, float, float, float, float, float, float, float, float, std::uint32_t>;
 using Uv = std::array<float, 2>;
 using Tangent = std::array<float, 4>;
@@ -1318,6 +1325,7 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
         PngImage image;
         if (!known.has_value())
         {
+          const auto decodeStarted = std::chrono::steady_clock::now();
           if (auto fault = DecodePng(png, MODEL_IMAGE_MOST_PIXELS, image))
           {
             return Fault(Path("images", imageAt), *fault);
@@ -1325,6 +1333,7 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
           if (_images != nullptr)
           {
             ++_images->decodes;
+            _images->cost.decodeMilliseconds += MillisecondsSince(decodeStarted);
           }
         }
         read.emplace(imageAt, static_cast<std::uint32_t>(_part.images.size()));
@@ -1481,7 +1490,12 @@ constexpr double QUARTER_TURN_RADIANS = 1.5707963267948966;
   {
     return Fault("", "the part has no faces");
   }
+  const auto tangentsStarted = std::chrono::steady_clock::now();
   MakeTangents(_part.vertices, _part.indices);
+  if (_images != nullptr)
+  {
+    _images->cost.tangentMilliseconds += MillisecondsSince(tangentsStarted);
+  }
   return ReadTextures(document, _part, _images);
 }
 
@@ -1719,16 +1733,18 @@ std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uin
 }
 
 std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, std::span<const GltfFile> _files, ModelTable& _outTable,
-                                          std::size_t& _droppedTriangles)
+                                          std::size_t& _droppedTriangles, GltfLoadCost* _cost)
 {
   _outTable = {};
   ModelTable table;
   GltfImageCache images;
   std::size_t dropped = 0;
   std::vector<char> bytes;
+  double readMilliseconds = 0.0;
   for (const GltfFile& file : _files)
   {
     const std::string fileName = std::format("{}.glb", file.name);
+    const auto readStarted = std::chrono::steady_clock::now();
     std::ifstream in(_folder / fileName, std::ios::binary);
     if (!in)
     {
@@ -1739,6 +1755,7 @@ std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, 
     {
       return std::format("{} could not be read", fileName);
     }
+    readMilliseconds += MillisecondsSince(readStarted);
     const std::span<const std::byte> view(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size());
     if (std::optional<GltfFault> fault = AddGltfPart(view, file.partId, table, dropped, &images))
     {
@@ -1760,6 +1777,11 @@ std::optional<std::string> LoadGltfFolder(const std::filesystem::path& _folder, 
   }
   _outTable = std::move(table);
   _droppedTriangles = dropped;
+  if (_cost != nullptr)
+  {
+    *_cost = images.cost;
+    _cost->readMilliseconds = readMilliseconds;
+  }
   return std::nullopt;
 }
 
