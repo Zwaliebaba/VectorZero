@@ -2557,6 +2557,24 @@ public:
     Assert::AreEqual(std::wstring(L"ALL CLEAR"), GameApp::AttentionText(0));
   }
 
+  TEST_METHOD(OnlyOneReadySurveyLeadsAnAllClearPanel)
+  {
+    BaseSnapshot base;
+    RailItem survey = Item(RailSection::Hint, L"Survey Marrow");
+    survey.surveyReady = true;
+    survey.detail = L"Flight 4 h · Arrives Day 2 09:00";
+    base.rail = {Item(RailSection::Offer, L"A trader"), Item(RailSection::Hint, L"Build a Lab"), survey};
+    const auto calm = GameApp::RailCards(base);
+    Assert::IsTrue(calm.size() >= 3 && calm[0].surveyReady && calm[1].heading == RailHeading::Offer && calm[2].title == L"Build a Lab");
+    Assert::IsTrue(std::ranges::count(calm, true, &GameApp::RailCard::surveyReady) == 1);
+    base.rail.back().detail = L"Flight 4 h · Arrives Day 2 09:01";
+    Assert::IsTrue(calm.front().Key() == GameApp::RailCards(base).front().Key());
+    base.rail.push_back(Item(RailSection::Decision, L"Unknown ships"));
+    const auto urgent = GameApp::RailCards(base);
+    Assert::IsTrue(urgent.size() >= 4 && urgent.front().heading == RailHeading::NeedsYou && urgent[1].heading == RailHeading::Offer &&
+                   urgent[3].surveyReady);
+  }
+
   TEST_METHOD(EachHeadingHasItsGroup)
   {
     Assert::IsTrue(GameApp::GroupOf(RailHeading::NeedsYou) == GameApp::OperationsGroup::Attention);

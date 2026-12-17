@@ -91,13 +91,15 @@ float Fractal(float3 _point)
 // _haze is how much of the haze, of colour _hazeColor, covers the ground; _rim is how strongly the
 // limb glows with _air, in light: nothing for a body with no air. _minnaert is the ground's Minnaert exponent: 1, Lambert's
 // law, for a solid surface. _n is the normal in the body's frame.
-float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out float3 _hazeColor, out float3 _air, out float _rim,
+float3 Surface(float3 _n, float _palette, float3 _offset, float _radiusPixels, out float _haze, out float3 _hazeColor, out float3 _air, out float _rim,
                out float _minnaert)
 {
   const float3 q = _n * 2.1 + _offset;
   const float3 warp = float3(Fractal(q), Fractal(q + float3(5.2, 1.3, 2.8)), Fractal(q + float3(1.7, 9.2, 3.1)));
   const float height = Fractal(q + warp * 1.6);
-  const float detail = Noise(_n * 40.0 + _offset);
+  // Let subpixel grain settle to its mean as a disc recedes.
+  const float resolved = smoothstep(25.0, 110.0, _radiusPixels);
+  const float detail = lerp(0.5, Noise(_n * 40.0 + _offset), resolved);
   const float3 swirl = _n * 2.6 + warp * 2.2 + _offset * 1.7 + float3(3.3, 0.7, 5.9);
   _haze = 0.0;
   _hazeColor = float3(0.0, 0.0, 0.0);
@@ -110,7 +112,7 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out f
     // Ice shell, as Cradle (D194): bright water ice over an ocean that Hollin's tides keep liquid,
     // crossed by long reddish-brown lineae where the shell has cracked and refrozen, and blotched by
     // chaos terrain, broken blocks of ice in darker refrozen brine. No clouds, and no air to glow.
-    const float3 ice = lerp(float3(0.80, 0.80, 0.78), float3(0.95, 0.95, 0.93), smoothstep(0.35, 0.70, height));
+    const float3 ice = lerp(float3(0.71, 0.79, 0.84), float3(0.97, 0.98, 0.97), smoothstep(0.35, 0.70, height));
     surface = ice * (0.94 + detail * 0.10);
     const float chaos = smoothstep(0.68, 0.76, Fractal(q * 0.9 + float3(7.1, 3.3, 1.9)));
     const float blocks = smoothstep(0.45, 0.60, Noise(_n * 26.0 + _offset));
@@ -122,12 +124,14 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out f
     {
       const float3 key = _offset + float3((float)band * 1.37, (float)band * 2.71, (float)band * 0.53);
       const float3 axis = normalize(float3(Hash(key), Hash(key + float3(5.1, 0.0, 0.0)), Hash(key + float3(0.0, 9.3, 0.0))) - 0.5);
-      const float offPlane = abs(dot(_n, axis) + (Fractal(_n * 3.0 + key) - 0.5) * 0.10);
-      const float width = 0.006 + 0.010 * Hash(key + float3(0.0, 0.0, 3.7));
-      lineae = max(lineae, 1.0 - smoothstep(width * 0.4, width, offPlane));
+      // Share the terrain's warp between faults. A pixel-wide footprint softens distant fractures.
+      const float offPlane = abs(dot(_n + (warp - 0.5) * 0.12, axis) + (Noise(_n * 4.0 + key) - 0.5) * 0.06);
+      const float width = 0.004 + 0.009 * Hash(key + float3(0.0, 0.0, 3.7));
+      const float footprint = max(width, 1.2 / max(_radiusPixels, 1.0));
+      lineae = max(lineae, (1.0 - smoothstep(0.0, footprint, offPlane)) * width / footprint);
     }
     const float fine = 1.0 - smoothstep(0.002, 0.008, abs(Fractal(q * 2.9 + float3(2.2, 8.1, 4.4)) - 0.5));
-    surface = lerp(surface, float3(0.55, 0.32, 0.20), saturate(lineae * 0.85 + fine * 0.35));
+    surface = lerp(surface, float3(0.55, 0.32, 0.20), saturate(lineae + fine * 0.45 * resolved));
     _air = float3(0.62, 0.70, 0.82);
     _rim = 0.23;
   }
@@ -139,6 +143,14 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out f
     surface = lerp(float3(0.22, 0.09, 0.05), float3(0.70, 0.40, 0.20), smoothstep(0.30, 0.72, height));
     surface *= 0.95 + detail * 0.3;
     surface = lerp(surface, float3(0.80, 0.72, 0.62), smoothstep(0.88, 0.98, abs(_n.y)) * 0.7);
+    // A basin and its raised lip fit inside one cell, so no search of neighbouring cells is needed.
+    const float3 rock = _n * 4.5 + _offset;
+    const float3 cell = floor(rock);
+    const float3 center = 0.5 + (float3(Hash(cell), Hash(cell + 3.1), Hash(cell + 7.7)) - 0.5) * 0.32;
+    const float basin = length(frac(rock) - center) / (0.13 + 0.14 * Hash(cell + 1.9));
+    const float lip = 1.0 - smoothstep(0.0, 0.26, abs(basin - 1.0));
+    const float pit = 1.0 - smoothstep(0.50, 1.0, basin);
+    surface *= 1.0 + (0.32 * lip - 0.36 * pit) * smoothstep(14.0, 58.0, _radiusPixels);
     // A thin, cold atmosphere carries a faint ochre haze, never water cloud (D194).
     _haze = smoothstep(0.62, 0.80, Fractal(swirl)) * 0.15;
     _hazeColor = float3(0.78, 0.62, 0.46);
@@ -166,26 +178,27 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out f
     // Gas giant, as Hollin (D196): no surface, only cloud decks in latitude bands of cream, tan and
     // brown, their edges torn by turbulence and sheared along the bands, and a few storm ovals. A deep, scattering
     // atmosphere darkens toward the limb more gently than Lambert's law would: Minnaert's law with k under 1.
-    const float turbulence = (Fractal(float3(_n.x * 3.0, _n.y * 9.0, _n.z * 3.0) + _offset) - 0.5) * 0.10;
-    const float latitude = _n.y + turbulence;
-    const float streak = Fractal(float3(_n.x * 1.5, latitude * 26.0, _n.z * 1.5) + _offset * 1.3);
-    const float bands = sin(latitude * 23.0 + _offset.x) * 0.6 + sin(latitude * 9.0 + _offset.y) * 0.4;
-    surface = lerp(float3(0.92, 0.86, 0.72), float3(0.76, 0.58, 0.40), smoothstep(-0.35, 0.35, bands));
-    surface = lerp(surface, float3(0.50, 0.34, 0.22), smoothstep(0.55, 0.95, bands) * 0.7);
-    surface *= 0.88 + streak * 0.24;
+    const float turbulence = Fractal(_n * float3(4.0, 10.0, 4.0) + _offset) - 0.5;
+    const float latitude = _n.y + turbulence * 0.15 + (detail - 0.5) * 0.012;
+    const float jet = Fractal(float3(_n.x * 2.5, latitude * 32.0, _n.z * 2.5) + _offset * 1.3) - 0.5;
+    const float bands = sin(latitude * 23.0 + _offset.x) * 0.58 + sin(latitude * 9.0 + _offset.y) * 0.42 + jet * resolved;
+    surface = lerp(float3(0.96, 0.91, 0.81), float3(0.79, 0.59, 0.39), smoothstep(-0.40, 0.25, bands));
+    surface = lerp(surface, float3(0.51, 0.40, 0.35), smoothstep(0.35, 0.94, bands));
+    surface *= 1.0 + (0.36 * jet + 0.10 * (detail - 0.5)) * resolved;
     [unroll] for (int storm = 0; storm < 3; ++storm)
     {
       const float3 key = _offset + float3((float)storm * 3.1, (float)storm * 1.7, (float)storm * 5.3);
-      const float3 eye = normalize(float3(Hash(key) - 0.5, (Hash(key + float3(2.0, 0.0, 0.0)) - 0.5) * 0.9, 0.55));
-      const float size = storm == 0 ? 1.0 : 0.45;
+      const float3 eye = storm == 0 ? normalize(float3(-0.42, 0.34, 0.84))
+                                     : normalize(float3(Hash(key) - 0.5, (Hash(key + float3(2.0, 0.0, 0.0)) - 0.5) * 0.9, 0.55));
+      const float size = storm == 0 ? 1.47 : 0.45;
       const float3 apart = _n - eye;
-      const float oval = sqrt(dot(apart.xz, apart.xz) / (0.13 * 0.13) + apart.y * apart.y / (0.07 * 0.07)) / size;
-      const float3 stormColor = storm == 0 ? float3(0.78, 0.44, 0.30) : float3(0.96, 0.93, 0.86);
+      const float oval = sqrt(dot(apart.xz, apart.xz) / (0.13 * 0.13) + apart.y * apart.y / (0.07 * 0.07)) / size + turbulence * 0.35;
+      const float3 stormColor = storm == 0 ? float3(0.84, 0.44, 0.26) * (1.0 + resolved * (jet * 0.45 + 0.08 * cos(oval * 13.0))) : float3(0.96, 0.93, 0.86);
       surface = lerp(surface, stormColor, (1.0 - smoothstep(0.55, 1.0, oval)) * 0.85);
       surface *= 1.0 - 0.18 * (smoothstep(0.85, 1.0, oval) - smoothstep(1.0, 1.25, oval));
     }
     _air = float3(0.85, 0.76, 0.60);
-    _rim = 0.10;
+    _rim = 0.26;
     _minnaert = 0.9;
   }
   return surface;
@@ -235,7 +248,7 @@ float4 NearSurface(ShapeVertex _vertex, float _kind)
   float3 air;
   float rimStrength;
   float minnaert;
-  const float3 ground = Surface(normal, palette, seedOffset, haze, hazeColor, air, rimStrength, minnaert);
+  const float3 ground = Surface(normal, palette, seedOffset, focal, haze, hazeColor, air, rimStrength, minnaert);
   // In light: the ground's colour decoded, times the share of the sun it sends back.
   const float3 lit = LinearFromDisplay(lerp(ground, hazeColor, haze)) * Minnaert(dot(normal, light), saturate(-dot(ray, normal)), minnaert);
   const float4 tint = LinearTint(_vertex.color);
@@ -281,7 +294,7 @@ float4 main(ShapeVertex _vertex) : SV_Target
   float minnaert;
   // The surface is laid on the body's frame; the light, the rim and the limb stay the view's.
   const float3 body = normal.x * g_right.xyz + normal.y * g_up.xyz + normal.z * g_toward.xyz;
-  const float3 ground = Surface(body, palette, seedOffset, haze, hazeColor, air, rimStrength, minnaert);
+  const float3 ground = Surface(body, palette, seedOffset, radius, haze, hazeColor, air, rimStrength, minnaert);
   const float3 albedo = LinearFromDisplay(lerp(ground, hazeColor, haze) * FACE_GAIN);
 
   // In light (C-27): the ground times the sun it sends back, so the day side falls off to the terminator as light does.
@@ -291,8 +304,10 @@ float4 main(ShapeVertex _vertex) : SV_Target
   // the twilight that forward scattering gives.
   const float facing = dot(normal, light);
   const float3 night = LinearFromDisplay(NIGHT_COLOR) * (NIGHT_FILL * (1.0 - saturate(facing)));
-  const float3 lit = albedo * (Minnaert(facing, normal.z, minnaert) + night);
-  const float rim = pow(saturate(1.0 - normal.z), 2.6) * smoothstep(-0.3, 0.6, facing);
+  // Scattered light softens only the giant's terminator. Keep the solid moons' sharp shadow.
+  const float twilight = palette > 3.5 ? 0.018 * (1.0 - smoothstep(0.0, 0.12, abs(facing))) : 0.0;
+  const float3 lit = albedo * (Minnaert(facing, normal.z, minnaert) + night + twilight);
+  const float rim = pow(saturate(1.0 - normal.z), palette > 3.5 ? 4.0 : 2.6) * smoothstep(-0.3, 0.6, facing);
   const float3 shaded = saturate(lit + LinearFromDisplay(air) * (rim * rimStrength));
   const float4 tint = LinearTint(_vertex.color);
   return float4(tint.rgb * shaded, tint.a) * coverage;

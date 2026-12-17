@@ -41,12 +41,13 @@ constexpr double TAB_WIDTH_MILLIMETERS = 30.0;
   return style;
 }
 
-/// The mark of the game: a V of two strokes, in the colour of what needs the player.
+/// The V and a small body crossing its rising stroke.
 void DrawMark(NeuronClient::DrawList& _draw, const Rect& _box, Color _color)
 {
-  const float width = 3.0f;
+  const float width = std::max(1.0f, _box.Width() * 0.095f);
   _draw.Line({_box.left, _box.top}, {_box.Center().x, _box.bottom}, width, _color);
   _draw.Line({_box.right, _box.top}, {_box.Center().x, _box.bottom}, width, _color);
+  _draw.FillCircle({_box.right - _box.Width() * 0.12f, _box.top + _box.Height() * 0.24f}, width * 1.55f, _color);
 }
 
 /// The outpost's tab: four squares, a base's sites from above.
@@ -291,7 +292,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   const TextStyle name = Styled(_ui, 1.25f, NeuronClient::FontWeight::Bold);
   const float markSize = name.emPixels * 0.9f;
   const float middle = firstRow.Center().y;
-  DrawMark(draw, {firstRow.left, middle - markSize * 0.5f, firstRow.left + markSize, middle + markSize * 0.5f}, theme.needs);
+  DrawMark(draw, {firstRow.left, middle - markSize * 0.5f, firstRow.left + markSize, middle + markSize * 0.5f}, theme.champagne);
   float x = firstRow.left + markSize + spacing;
   const bool roomForName = _ui.Class() != NeuronClient::SizeClass::OneColumn;
   if (roomForName)
@@ -302,7 +303,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     x += width + spacing * 2.0f;
   }
 
-  // The tabs: the one shown is underlined in amber and its words are bright (D175).
+  // The tabs: the one shown is underlined in steel and its words are bright (D175).
   const TextStyle tabText = Styled(_ui, 1.0f, NeuronClient::FontWeight::Bold);
   const std::array<std::wstring_view, 2> words = {L"Outpost", L"System map"};
   for (std::size_t index = 0; index < words.size(); ++index)
@@ -316,8 +317,8 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     const bool shown = _facts.tab == tab;
     if (shown)
     {
-      draw.FillRect(area, theme.panel.WithAlpha(0.6f));
-      draw.FillRect({area.left, area.bottom - 3.0f, area.right, area.bottom}, theme.needs);
+      draw.FillRect(area, theme.raised.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA));
+      draw.FillRect({area.left, area.bottom - _ui.Pixels(0.45), area.right, area.bottom}, theme.accent);
     }
     const Color color = shown ? theme.text : theme.mutedText;
     const Rect iconBox = {area.left + spacing, area.Center().y - icon * 0.5f, area.left + spacing + icon, area.Center().y + icon * 0.5f};
@@ -360,7 +361,8 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   const float rowMiddle = secondRow.Center().y;
   const float labelHeight = _ui.Measure(L"0", label, _bar.Width()).height;
   const float valueHeight = _ui.Measure(L"0", value, _bar.Width()).height;
-  const float top = rowMiddle - (labelHeight + valueHeight) * 0.5f;
+  const float meterHeight = std::max(2.0f, _ui.Pixels(NeuronClient::METER_HEIGHT_MILLIMETERS));
+  const float top = rowMiddle - (labelHeight + valueHeight + 2.0f * meterHeight) * 0.5f;
   const auto stacked = [&](float _right, std::wstring_view _over, std::wstring_view _under, Color _color)
   {
     const float width = std::max(_ui.Measure(_over, label, _bar.Width()).width, _ui.Measure(_under, value, _bar.Width()).width) + 2.0f;
@@ -372,7 +374,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     _ui.LabelLine({_right - width, top + labelHeight, _right, top + labelHeight + valueHeight}, _under, underStyle, _color);
     return width;
   };
-  right -= stacked(right, RunDayText(_facts.now, _facts.startSinceMonday), ClockTimeText(_facts.now, _facts.startSinceMonday), theme.needs);
+  right -= stacked(right, RunDayText(_facts.now, _facts.startSinceMonday), ClockTimeText(_facts.now, _facts.startSinceMonday), theme.text);
   right -= spacing * 1.5f;
   draw.FillRect({right, top, right + 1.0f, top + labelHeight + valueHeight}, theme.mutedText.WithAlpha(0.3f));
   right -= spacing * 1.5f;
@@ -453,19 +455,24 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     detail = FitStores(right - leftmost, widths, spacing * 1.5f);
   }
   m_layout.storeDetail = detail;
-  const float meterHeight = std::max(2.0f, _ui.Pixels(NeuronClient::METER_HEIGHT_MILLIMETERS));
-  const float meterGap = meterHeight;
-  const float blockTop = rowMiddle - (labelHeight + valueHeight + meterGap + meterHeight) * 0.5f;
+  // Equal meter lengths where all the labels and rates fit. A compact bar keeps its measured widths.
+  float column = 0.0f;
+  for (const StoreWidths& width : widths)
+  {
+    column = std::max(column, StoreWidth(width, detail));
+  }
+  const bool equal = detail == StoreDetail::Rated && (column + spacing * 1.5f) * static_cast<float>(stores.size()) <= right - leftmost;
+  const float blockTop = top;
   std::vector<Rect> blocks(stores.size());
   for (std::size_t index = 0; index < stores.size(); ++index)
   {
     const Store& store = stores[index];
     const StoreWidths& width = widths[index];
-    const float text = StoreWidth(width, detail) - (detail == StoreDetail::ValueOnly ? 0.0f : width.sign);
+    const float text = (equal ? column : StoreWidth(width, detail)) - (detail == StoreDetail::ValueOnly ? 0.0f : width.sign);
     const float left = right - text;
     // Without its word the amount sits in the middle of the row, over its meter.
     const bool named = detail <= StoreDetail::NoLimit;
-    const float valueTop = named ? blockTop + labelHeight : rowMiddle - (valueHeight + meterGap + meterHeight) * 0.5f;
+    const float valueTop = named ? blockTop + labelHeight : rowMiddle - (valueHeight + 2.0f * meterHeight) * 0.5f;
     if (named)
     {
       _ui.LabelLine({left, blockTop, right, blockTop + labelHeight}, store.name, label, theme.mutedText);
@@ -488,7 +495,8 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
       const double since = *_facts.wallSeconds - m_changedAt[slot];
       if (since >= 0.0 && since < NeuronClient::MOTION_CHANGE_FLASH_SECONDS)
       {
-        const auto fade = static_cast<float>(1.0 - since / NeuronClient::MOTION_CHANGE_FLASH_SECONDS);
+        const auto remaining = static_cast<float>(1.0 - since / NeuronClient::MOTION_CHANGE_FLASH_SECONDS);
+        const float fade = remaining * remaining * (3.0f - 2.0f * remaining);
         draw.FillRect({left - 2.0f, valueTop, left + width.amount + 2.0f, valueTop + valueHeight}, store.rateColor.WithAlpha(0.22f * fade),
                       _ui.Pixels(NeuronClient::CORNER_MILLIMETERS));
         m_layout.flashing = true;
@@ -502,24 +510,24 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
       _ui.LabelLine({left + width.amount, valueTop + valueHeight * 0.25f, right, valueTop + valueHeight}, store.limit, limit,
                     theme.mutedText);
     }
-    const float meterTop = valueTop + valueHeight + meterGap * 0.5f;
+    const float meterTop = valueTop + valueHeight + meterHeight * 0.5f;
     _ui.Meter({left, meterTop, right, meterTop + meterHeight}, store.share, store.meterColor);
-    blocks[index] = {left, blockTop, right, blockTop + labelHeight + valueHeight + meterGap + meterHeight};
+    blocks[index] = {left, blockTop, right, blockTop + labelHeight + valueHeight + 2.0f * meterHeight};
     right = left;
     if (detail != StoreDetail::ValueOnly)
     {
       const Point center = {left - spacing * 0.5f - sign * 0.5f, rowMiddle};
       if (store.sign == 0)
       {
-        DrawMaterialsSign(draw, center, sign, theme.needs);
+        DrawMaterialsSign(draw, center, sign, theme.accent);
       }
       else if (store.sign == 1)
       {
-        DrawPropellantSign(draw, center, sign, theme.needs);
+        DrawPropellantSign(draw, center, sign, theme.accent);
       }
       else
       {
-        DrawStaffSign(draw, center, sign, theme.needs);
+        DrawStaffSign(draw, center, sign, theme.accent);
       }
       right -= width.sign;
       blocks[index].left = right;

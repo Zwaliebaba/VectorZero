@@ -12,7 +12,6 @@
 #include "ShipKind.h"
 #include "StarSystem.h"
 
-#include <cmath>
 #include <cstdint>
 #include <cwctype>
 #include <format>
@@ -75,7 +74,11 @@ using CommonLogic::ModuleKind;
   {
     return {};
   }
-  const CommonLogic::SimDuration flies = CommonLogic::SimDuration::Seconds(std::llround(flight->FlightSeconds()));
+  const CommonLogic::SimDuration flies = flight->arrival - _feed.now;
+  if (_hint.kind == HintKind::SurveyShip || _hint.kind == HintKind::SurveyOnward)
+  {
+    return std::format(L"Flight {} · Arrives {}", DurationText(flies), DayClockText(flight->arrival, _startSinceMonday));
+  }
   return std::format(L"It flies {} and lands {}.", DurationText(flies), DayClockText(_feed.now + flies, _startSinceMonday));
 }
 
@@ -248,11 +251,13 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     item.detail = L"Ships will come while you are away. Say now what your base does when they do.";
     item.jump = {RailJump::Kind::Standing, static_cast<std::uint32_t>(_hint.situationKind), HomeBody(_feed)};
     break;
+  case HintKind::SurveyOnward:
   case HintKind::SurveyShip:
     if (_hint.point == HintPoint::Send)
     {
-      item.title = std::format(L"Send the survey ship to {}", BodyName(_feed, _hint.to));
-      item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" What it finds comes back at the speed of light.";
+      item.title = std::format(L"Survey {}", BodyName(_feed, _hint.to));
+      item.detail = FlightLine(_hint, _feed, _startSinceMonday);
+      item.surveyReady = !item.detail.empty();
       item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
       item.jump.to = _hint.to;
     }
@@ -285,12 +290,6 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
                     : std::format(L"The Lab queues two. A guard ship meets raiders. It takes {} once the first is done.",
                                   DurationText(CommonLogic::ResearchDuration(_hint.research)));
     item.jump = SiteJump(_hint, _feed);
-    break;
-  case HintKind::SurveyOnward:
-    item.title = std::format(L"Send the survey ship on to {}", BodyName(_feed, _hint.to));
-    item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" What it finds there is next week's news.";
-    item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
-    item.jump.to = _hint.to;
     break;
   case HintKind::Array:
     item.title = L"Next: an Array on a free site";

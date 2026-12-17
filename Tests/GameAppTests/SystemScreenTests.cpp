@@ -1022,6 +1022,39 @@ public:
 TEST_CLASS(ChamberlainRailTests)
 {
 public:
+  TEST_METHOD(ReviewingASurveyFromTheMapOpensTheShipWithoutSendingIt)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    std::vector<CommonLogic::OrderRequest> sent;
+    bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.Shows(L"Review flight"));
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.asOf = bench.now;
+    const auto yard = static_cast<std::size_t>(CommonLogic::ModuleKind::Shipyard);
+    report.state.levels[yard] = 1;
+    report.state.queuedLevels[yard] = 1;
+    report.state.sites[yard] = 3;
+    report.fleet = {{5, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle, std::nullopt,
+                     CommonLogic::ShipErrand::Move}};
+    bench.Hear(report, bench.now);
+    bench.OnTheMap();
+    Assert::IsTrue(bench.Shows(L"SUGGESTED ACTION") && bench.Shows(L"Survey Veil"));
+    Assert::IsTrue(bench.ShowsStarting(L"Flight ") && bench.Shows(L"Review flight"));
+    static_cast<void>(bench.Tap(L"Review flight"));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"SEND THE SURVEY SHIP"));
+    Assert::IsTrue(sent.empty());
+  }
+
   TEST_METHOD(TheFirstBuildHintOpensAFreeSiteForTheShipyard)
   {
     SystemBench bench(SYSTEM_TABLET);

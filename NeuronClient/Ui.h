@@ -72,11 +72,13 @@ struct Theme
   Color accent;    // steel blue: what can be touched
   Color accentText;
   Color focus;
-  Color needs;    // amber: what asks for the player, what is selected or being built
-  Color standing; // steel: what is done in advance
-  Color motion;   // blue-grey: what is under way
-  Color warning;  // red: what is overdue, lost or threatened, and what destroys
-  Color positive; // green: what runs as it should
+  Color needs;     // amber: what asks for the player, what is selected or being built
+  Color standing;  // steel: what is done in advance
+  Color motion;    // blue-grey: what is under way
+  Color warning;   // red: what is overdue, lost or threatened, and what destroys
+  Color positive;  // green: what runs as it should
+  Color champagne; // decorative strokes only
+  Color home;      // home outpost on the map
 };
 
 inline constexpr Theme DEFAULT_THEME = {
@@ -94,6 +96,8 @@ inline constexpr Theme DEFAULT_THEME = {
   {0.600f, 0.722f, 0.812f, 1.0f}, // blue-grey communication #99B8CF
   {0.827f, 0.404f, 0.404f, 1.0f}, // muted red #D36767
   {0.475f, 0.710f, 0.627f, 1.0f}, // muted green #79B5A0
+  {0.906f, 0.835f, 0.690f, 1.0f}, // champagne #E7D5B0
+  {0.475f, 0.839f, 0.894f, 1.0f}, // cyan #79D6E4
 };
 
 /// How much a button asks to be pressed (Interface.md 3.3). At most one Primary is on screen.

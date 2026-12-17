@@ -685,8 +685,8 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 **Set aside:** hiding offers behind a tap, since an offer must be seen while it is open.
 
-**Decided (D290). How the offers' group looks.** These are the owner's choices of 14 December 2026, for C-05.
-- **The group** is headed "OFFERS", directly under Requires attention and above the hint. The soonest to expire comes first, and the heading carries no count.
+**Decided (D290, D325). How the offers' group looks.** These are the owner's choices of 14 December 2026, for C-05.
+- **The group** is headed "OFFERS", below Requires attention and above ordinary hints. When the panel is all clear, a ready survey leads the offers as the suggested action. The soonest to expire comes first, and the heading carries no count.
 - **Its mark** is an outlined diamond in the accent colour. The expiry reads "Expires Day 3 01:14" in muted text, and the card's tag is "Offer".
 - **Folded,** the panel counts the offers after Attention, under the same mark. A new offer does not open a folded panel: only what requires attention does.
 - **With nothing that needs the player,** a muted line under "ALL CLEAR" reads "2 offers are open." or "1 offer is open."; with no offers, ALL CLEAR stands alone. On the phone's bar, " · 2 OFFERS" follows ALL CLEAR only when the whole line fits, and the next news never gives way to it (the leader's reading, confirmed by the owner as D294).
