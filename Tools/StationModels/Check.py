@@ -11,7 +11,9 @@ It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
   - every part gives a material the same colour, and each part names the points the game needs (REQUIRED_NODES), every
     Top and socket on the spire's axis;
   - the parts together are within the budget, 100,000 vertices and 6.5 MB as a table of 52-byte vertices (images apart);
-  - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's.
+  - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's;
+  - Exhaust.glb is what MakeExhaust.py writes from SeatShip.glb's bell, and GameApp/Arrival.h places it at the exit
+    MakeExhaust.py measures (C-36).
 It needs no Blender and no package: Python 3.11 or later.
 """
 
@@ -108,6 +110,22 @@ def CheckAll(_folder):
   return wrong, parts
 
 
+def CheckExhaust():
+  """What is wrong with the exhaust (C-36): its file against what MakeExhaust.py writes, and its place on the ship."""
+  from MakeExhaust import OUT, Measured  # noqa: E402: it reads SeatShip.glb, which ReadParts has already found readable
+
+  nozzle, data = Measured()
+  exitZ = nozzle[2]
+  wrong = []
+  if not OUT.is_file() or OUT.read_bytes() != data:
+    wrong.append('Exhaust.glb is not what MakeExhaust.py writes from SeatShip.glb: run it again')
+  arrival = ROOT / 'GameApp' / 'Arrival.h'
+  found = re.search(r'\bSEAT_SHIP_NOZZLE_EXIT_METERS = (-?[0-9.]+)f;$', arrival.read_text(encoding='utf-8'), re.MULTILINE)
+  if found is None or abs(float(found.group(1)) - exitZ) > 5e-4:
+    wrong.append(f'GameApp/Arrival.h\'s SEAT_SHIP_NOZZLE_EXIT_METERS is not {exitZ:.3f}, where MakeExhaust.py measures SeatShip.glb\'s bell\'s exit')
+  return wrong
+
+
 def Main():
   started = time.perf_counter()
   wrong = []
@@ -117,6 +135,8 @@ def Main():
     wrong += CheckHeader(HEADER_FILE.read_text(encoding='utf-8'))
   faults, parts = CheckAll(MODELS)
   wrong += faults
+  if not faults:
+    wrong += CheckExhaust()
   for line in wrong[:40]:
     print(f'error: {line}', file=sys.stderr)
   if wrong:
@@ -132,7 +152,7 @@ def Main():
   print(f'GameData/Models reads clean: {len(parts)} parts, {vertexCount} of {BUDGET_VERTICES} vertices, {indexCount // 3} '
         f'triangles, {TableSize(len(parts), vertexCount, indexCount)} of {BUDGET_BYTES} bytes as a table, {dropped} '
         f'triangles dropped, {lights} lights, {images} images ({distinct} distinct, held once), {size} bytes of files; one colour each for {", ".join(MATERIAL_NAMES[:len(palette)])}; '
-        f'StationParts.h names the parts and their points. {time.perf_counter() - started:.2f} s.')
+        f'StationParts.h names the parts and their points; the exhaust is SeatShip.glb\'s bell\'s. {time.perf_counter() - started:.2f} s.')
   return 0
 
 

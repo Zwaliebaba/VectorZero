@@ -26,10 +26,12 @@ struct ArrivalResult
 /// Where the arrival put things on its last frame, for tests and for whoever must point at them.
 struct ArrivalLayout
 {
-  std::optional<NeuronClient::Rect> premise; // the premise's text, while it stands
-  std::optional<NeuronClient::Rect> skip;    // "Skip", while the black, the approach and the climb run
-  std::optional<NeuronClient::Rect> bringUp; // "Bring the station up", while the ship waits at the lock
-  std::optional<NeuronClient::Point> ship;   // where the ship's centre is drawn
+  std::optional<NeuronClient::Rect> premise;    // the premise's text, while it stands
+  std::optional<NeuronClient::Rect> skip;       // "Skip", while the black, the approach and the climb run
+  std::optional<NeuronClient::Rect> bringUp;    // "Bring the station up", while the ship waits at the lock
+  std::optional<NeuronClient::Point> ship;      // where the ship's centre is drawn
+  std::optional<NeuronClient::Rect> shipBox;    // the box the ship's hull is drawn in, while all of it is in front of the camera
+  std::optional<NeuronClient::Rect> stationBox; // the box the station is drawn in, likewise
 };
 
 /// The arrival (D298, Design/3DPlan.md section 5; ADR-073): before a new run begins, the player's small ship comes in

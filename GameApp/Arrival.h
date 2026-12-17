@@ -36,14 +36,35 @@ inline constexpr std::int64_t ARRIVAL_FADE_MILLISECONDS = 2'500;
 inline constexpr std::int64_t ARRIVAL_PREMISE_READING_MILLISECONDS = 8'000;
 /// How far the player looks round, about the vertical or up and down, before the premise has faded from it whole.
 inline constexpr double ARRIVAL_PREMISE_ASIDE_RADIANS = 0.35;
-/// How long the ship takes from the start of its approach to the lock: with the black, about twenty seconds.
+/// How long the ship takes from the start of its approach to the lock: its main engine's burn, then its thrusters' (D327);
+/// with the black, about twenty seconds.
 inline constexpr std::int64_t ARRIVAL_APPROACH_MILLISECONDS = 20'000;
-/// How far out the ship starts, along the lock's face (D193): 2 km, where the station of D94's start, 130 m tall, is a
-/// small dark shape against the stars.
-inline constexpr double ARRIVAL_START_METERS = 2'000.0;
-/// For how long at the end of the approach the ship turns on its thrusters from flying tail first, its engine braking it,
-/// to nose up the spire and belly to the lock (Tools/StationModels/README.md section 4).
+/// The course (D327, ADR-073 amended for C-36), every figure exact in binary. The main engine brakes the ship, tail first,
+/// from ARRIVAL_START_SPEED at 10 m/s², about 1 g, what a small ship's engine gives, for ARRIVAL_BURN_MILLISECONDS, and
+/// cuts off at ARRIVAL_CUTOFF_SPEED, 25.625 m out. The thrusters then brake it at 0.5125 m/s² to rest at the lock over
+/// the rest of the approach: they turn it over in its first ARRIVAL_TURN_MILLISECONDS, far enough out that its tail
+/// never comes nearer Command's face than it lies when docked, then bring it in belly first. It starts 576.875 m out.
+inline constexpr double ARRIVAL_START_METERS = 576.875;
+inline constexpr double ARRIVAL_START_SPEED_METERS_PER_SECOND = 105.125;
+inline constexpr std::int64_t ARRIVAL_BURN_MILLISECONDS = 10'000;
+inline constexpr double ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND = 5.125;
+/// For how long after the cut-off the thrusters turn the ship from flying tail first, its engine braking it, to nose up
+/// the spire and belly to the lock (Tools/StationModels/README.md section 4).
 inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
+/// The ship's main engine (C-36, D193): where its bell's exit stands along the hull's +Z, its tail, as
+/// Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb. The engine's hot face (StationPart::Exhaust), the
+/// core seen through the throat, is placed from there.
+inline constexpr float SEAT_SHIP_NOZZLE_EXIT_METERS = 15.0f;
+/// The engine's core (C-36): nuclear thermal, burning hydrogen, at 2,700 K at full power (NASA NTRS 20190002787). At the
+/// cut-off its power is brought down and its exit temperature with it, no faster than the fuel's thermal stresses allow,
+/// about 83 K/s on NERVA's designs (its startup and shutdown transients), while the hydrogen flow carries the decay heat
+/// away.
+inline constexpr double ARRIVAL_CORE_KELVIN = 2'700.0;
+inline constexpr double ARRIVAL_CORE_FALL_KELVIN_PER_SECOND = 83.0;
+/// When the camera, watching from behind the station while the ship is far, moves round to beside Command's lock (C-36):
+/// before the ship comes so near that the station would hide it, and the premise fades as it begins to.
+inline constexpr std::int64_t ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS = 8'300;
+inline constexpr std::int64_t ARRIVAL_CAMERA_MOVE_UNTIL_MILLISECONDS = 10'500;
 /// How long the camera takes to draw back from the ship to the whole station once it is docked.
 inline constexpr std::int64_t ARRIVAL_DRAW_BACK_MILLISECONDS = 2'500;
 /// How long the light takes to climb from Command to the keel and the head of the spire.
@@ -99,11 +120,17 @@ public:
   [[nodiscard]] std::optional<std::int64_t> RisingMilliseconds(std::int64_t _nowMilliseconds) const noexcept;
 
   /// How far the ship's centre stands out from where it docks, along the lock's face: ARRIVAL_START_METERS at the start,
-  /// 0 at the lock. Its engine brakes it at a constant 10 m/s², from 200 m/s, which is what a small ship's main engine
-  /// gives: ShipOut = ARRIVAL_START_METERS (1 - t / T)².
+  /// 0 at the lock, at rest (D327). With v the cut-off speed, R the thrusters' time and s what is left of it, ShipOut =
+  /// v s² / 2R after the cut-off; and with r the burn's time left, d = v R / 2 + r (v + 10 m/s² r / 2) before it.
   [[nodiscard]] double ShipOutMeters(std::int64_t _nowMilliseconds) const noexcept;
   /// How far the ship has turned from flying tail first to its pose at the lock, 0 to 1, eased.
   [[nodiscard]] float ShipTurnShare(std::int64_t _nowMilliseconds) const noexcept;
+  /// How hard the main engine burns, 0 or 1 (C-36, D327): 1 while it brakes the ship tail first, from the start to the
+  /// cut-off; 0 from the cut-off, while the thrusters turn the ship over, at the lock, or skipped there.
+  [[nodiscard]] float BurnShare(std::int64_t _nowMilliseconds) const noexcept;
+  /// The core's exit temperature against ARRIVAL_CORE_KELVIN (C-36): 1 until the cut-off, then falling at
+  /// ARRIVAL_CORE_FALL_KELVIN_PER_SECOND, through the turn and on at the lock, to nothing.
+  [[nodiscard]] double CoreHeat(std::int64_t _nowMilliseconds) const noexcept;
 
   /// How far a lamp _heightMeters up the spire is lit, 0 to 1, when the light started at _fromMeters, Command's lock,
   /// and climbs both ways at the pace that takes it over _spanMeters in ARRIVAL_CLIMB_MILLISECONDS. Dark before the
@@ -192,6 +219,11 @@ private:
 /// _geometry.lock out from its axis.
 [[nodiscard]] NeuronClient::MeshTransform ArrivalShipPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters,
                                                           const StationGeometry& _geometry, std::int64_t _nowMilliseconds) noexcept;
+
+/// Where the ship's exhaust (StationPart::Exhaust) stands in the world at _nowMilliseconds: at its bell's exit on its
+/// pose, its +Z downstream, out of the tail.
+[[nodiscard]] NeuronClient::MeshTransform ArrivalExhaustPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters,
+                                                             const StationGeometry& _geometry, std::int64_t _nowMilliseconds) noexcept;
 
 /// The point the ship's centre docks at: Command's lock, out from its face by the ship's belly (README section 4).
 [[nodiscard]] std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters,

@@ -661,8 +661,12 @@ def Footprint(_uv, _levels, _across):
   # How the pixel's footprint lies on the image, from its UVs' derivatives, as the GPU's derivatives give them: the
   # mipmap it reads, and for the game's eight times anisotropy (ADR-079), its longer axis in UV and how many taps along it.
   height, width = _levels[0].shape[:2]
-  du = np.stack(np.gradient(_uv[..., 0]), axis=-1) * _across  # (d/dy, d/dx) of u
-  dv = np.stack(np.gradient(_uv[..., 1]), axis=-1) * _across
+  # A face a single pixel wide or tall has no neighbour to difference against: its edge is repeated, as a 2 x 2 quad's
+  # helper lanes give a derivative of nothing along that axis.
+  rows, columns = _uv.shape[:2]
+  uv = np.pad(_uv, ((0, 1 if rows < 2 else 0), (0, 1 if columns < 2 else 0), (0, 0)), mode='edge')
+  du = (np.stack(np.gradient(uv[..., 0]), axis=-1) * _across)[:rows, :columns]  # (d/dy, d/dx) of u
+  dv = (np.stack(np.gradient(uv[..., 1]), axis=-1) * _across)[:rows, :columns]
   alongX = np.stack([du[..., 1], dv[..., 1]], axis=-1)
   alongY = np.stack([du[..., 0], dv[..., 0]], axis=-1)
   scale = np.array([width, height], dtype=float)
@@ -790,6 +794,22 @@ def GlowLight(_pass, _world, _normal, _pixel):
   chance = 52.9829189 * (chance - np.floor(chance))
   chance = chance - np.floor(chance)
   return np.floor(light + chance[..., None]) / LEVELS
+
+
+# A hot face of a ship's engine (C-36), as MeshGlowPS.hlsl draws it on the instances MESH_INSTANCE_HOT marks: a grey body
+# at its lamp share of the core's temperature, by Planck's law at three wavelengths against a white face under the star.
+MESH_INSTANCE_HOT = 2
+CORE_KELVIN = 2700.0
+EMISSIVITY = 0.85
+STAR_KELVIN = 5772.0
+STAR_RATIO = 3496588.0
+C2_OVER_WAVELENGTH = np.array([23586.5, 26159.6, 30941.4])
+
+
+def GreyBody(_kelvin):
+  if _kelvin < 500.0:
+    return np.zeros(3)
+  return EMISSIVITY * STAR_RATIO * (np.exp(C2_OVER_WAVELENGTH / STAR_KELVIN) - 1.0) / (np.exp(C2_OVER_WAVELENGTH / _kelvin) - 1.0)
 
 
 # The star's shadow (D321), as NeuronClient/MeshStarShadow.h and Shader/MeshPS.hlsl make and read it: one orthographic map
@@ -1060,7 +1080,8 @@ def DrawMeshes(_image, _pass):
       corner = indices[first:first + count] + base
       if (materials[corner[0]] == GLOW) != glowPass:
         continue
-      if glowPass and not glowing:
+      hot = part.get('f', 0) & MESH_INSTANCE_HOT
+      if glowPass and not glowing and not hot:
         continue
       lamp = part['l']
       rows = np.array(part['w'], dtype=float).reshape(3, 4)
@@ -1114,6 +1135,10 @@ def DrawMeshes(_image, _pass):
         weights = pa + pb + pc
         n = (pa[..., None] * normal[t, 0] + pb[..., None] * normal[t, 1] + pc[..., None] * normal[t, 2])
         region = pixels[y0:y1, x0:x1]
+        if hot:
+          light = np.array(_pass['starColor'][:3]) * GreyBody(CORE_KELVIN * lamp)
+          region[inside, :3] = np.clip(region[inside, :3] + light, 0, 1)
+          continue
         if glowPass:
           at = pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]
           at = at / weights[..., None]

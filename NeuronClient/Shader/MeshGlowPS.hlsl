@@ -13,6 +13,12 @@
 //
 // The light is added over the frame, and the alpha left as it is: with multisampling the resolve then lays it over
 // the frame as light added (MeshResolvePS.hlsl).
+//
+// The same pass draws a hot face of a ship's engine (C-36), on the instances MESH_INSTANCE_HOT marks: what of a nuclear
+// thermal engine burning hydrogen gives light of its own in vacuum (D193). Not its plume: hydrogen has no dipole, and
+// the Balmer lines' upper level is 2.7e-23 of the gas at the core's 2,700 K. Not its bell: the hydrogen cools it on its
+// way to the core. The core's exit face, seen through the throat, is a grey body at the core's temperature: its light is
+// Planck's law at three wavelengths against a white face under the star the scene is lit by.
 
 cbuffer Scene : register(b0)
 {
@@ -27,6 +33,15 @@ cbuffer Scene : register(b0)
   float4 g_glowColor;  // the colour of the emission line; w: how bright the shell is at rest
   float4 g_glowField;  // the field's middle, on its axis; w: the seconds the plasma has drifted
   float4 g_glowStrike; // where the shell was struck; w: the seconds since, below 0 none
+};
+
+cbuffer Instance : register(b1)
+{
+  float4 g_worldRows[3]; // where the part stands
+  float g_lamp;          // a hot face's temperature against CORE_KELVIN; the Shield's none
+  uint g_part;
+  uint g_lightFirst;
+  uint g_lightCount; // the high 16 bits: the instance's flags
 };
 
 struct GlowVertex
@@ -112,8 +127,38 @@ float3 LinearFromDisplay(float3 _display)
   return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
 }
 
+// MESH_INSTANCE_HOT (MeshView.h), in the high half of g_lightCount.
+static const uint HOT = 2u;
+// The core of a nuclear thermal engine at full power, and the hydrogen leaving it: 2,700 K (NASA NTRS 20190002787). The
+// instance's lamp share is the face's temperature against it, which falls after the burn as the core's power comes down.
+static const float CORE_KELVIN = 2700.0;
+// The fuel's faces: carbide and graphite, near a black body.
+static const float EMISSIVITY = 0.85;
+// The star the scene is lit by (D193): a body of 5,772 K giving 18 W/m2 at Cradle. A white face under it sends back
+// 18 W/m2 over pi steradians, in the star's spectrum: sigma T^4 / 18 is the black body's radiance at the star's
+// temperature against that face's, bolometric.
+static const float STAR_KELVIN = 5772.0;
+static const float STAR_RATIO = 3496588.0;
+// The second radiation constant, 0.01438777 m K, over the red, green and blue wavelengths, 610, 550 and 465 nm.
+static const float3 C2_OVER_WAVELENGTH = float3(23586.5, 26159.6, 30941.4);
+
+/// The light of a grey body at _kelvin against a white face under the star, at each channel's wavelength: Planck's law,
+/// whose 2hc^2 / lambda^5 cancels between the two.
+float3 GreyBody(float _kelvin)
+{
+  if (_kelvin < 500.0)
+  {
+    return float3(0.0, 0.0, 0.0); // under 500 K a body sends no light the eye sees, and exp(c2 / lambda T) would overflow
+  }
+  return EMISSIVITY * STAR_RATIO * (exp(C2_OVER_WAVELENGTH / STAR_KELVIN) - 1.0) / (exp(C2_OVER_WAVELENGTH / _kelvin) - 1.0);
+}
+
 float4 main(GlowVertex _vertex) : SV_Target
 {
+  if (((g_lightCount >> 16u) & HOT) != 0u)
+  {
+    return float4(g_starColor.rgb * GreyBody(CORE_KELVIN * g_lamp), 0.0);
+  }
   const float3 normal = normalize(_vertex.normal);
   const float3 toEye = normalize(g_eye.xyz - _vertex.world);
   const float path = PathThroughWall(abs(dot(normal, toEye)));

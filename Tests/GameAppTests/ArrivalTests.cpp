@@ -27,6 +27,7 @@
 #include <optional>
 #include <ranges>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -202,25 +203,25 @@ public:
     Assert::IsTrue(arrival.Phase(AT_LOCK + 3'600'000) == ArrivalPhase::Docked);
   }
 
-  TEST_METHOD(TheShipBrakesFromTwoKilometresToTheLockAtAPlausibleRate)
+  TEST_METHOD(TheShipIsBrakedByItsEngineAtAboutOneGThenByItsThrustersToRestAtTheLock)
   {
-    // D193: true scale, and a small ship's engine braking it, 200 m/s to rest at about 1 g.
+    // D193 and D327: true scale; the main engine brakes it at 10 m/s² to the cut-off, then the thrusters at 0.5125 m/s²
+    // to rest at the lock.
     const Arrival arrival(START);
     const std::int64_t from = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
-    Assert::AreEqual(GameApp::ARRIVAL_START_METERS, arrival.ShipOutMeters(from), 1e-9);
-    Assert::AreEqual(0.0, arrival.ShipOutMeters(AT_LOCK), 1e-9);
+    const std::int64_t cutOff = from + GameApp::ARRIVAL_BURN_MILLISECONDS;
     const auto speed = [&](std::int64_t _at)
     { return (arrival.ShipOutMeters(_at) - arrival.ShipOutMeters(_at + 100)) / 0.1; }; // m/s, closing
-    Assert::AreEqual(200.0, speed(from), 2.0, L"200 m/s at the start");
-    for (std::int64_t at = from; at + 1'100 < AT_LOCK; at += 1'000)
+    Assert::AreEqual(GameApp::ARRIVAL_START_SPEED_METERS_PER_SECOND, speed(from), 1.0, L"105 m/s at the start");
+    for (std::int64_t at = from; at + 1'100 <= cutOff; at += 1'000)
     {
-      const double braking = (speed(at) - speed(at + 1'000)) / 1.0;
-      Assert::AreEqual(10.0, braking, 0.1, L"10 m/s² throughout");
+      Assert::AreEqual(10.0, (speed(at) - speed(at + 1'000)) / 1.0, 1e-6, L"10 m/s² while the engine burns");
     }
-    Assert::IsTrue(speed(AT_LOCK - 100) < 1.0, L"At rest at the lock");
-    // It turns from tail first to its pose at the lock only at the end.
-    Assert::AreEqual(0.0f, arrival.ShipTurnShare(AT_LOCK - GameApp::ARRIVAL_TURN_MILLISECONDS));
-    Assert::AreEqual(1.0f, arrival.ShipTurnShare(AT_LOCK));
+    for (std::int64_t at = cutOff; at + 1'100 < AT_LOCK; at += 1'000)
+    {
+      Assert::AreEqual(0.5125, (speed(at) - speed(at + 1'000)) / 1.0, 1e-6, L"0.5125 m/s² on the thrusters");
+    }
+    Assert::IsTrue(speed(AT_LOCK - 100) < 0.03, L"At rest at the lock");
   }
 
   TEST_METHOD(TheShipDocksAtCommandsLockNoseUpTheSpireBellyToTheLock)
@@ -241,7 +242,106 @@ public:
     const NeuronClient::MeshTransform coming = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationGeometry{}, START + 5'000);
     const std::array<float, 3> tail = NeuronClient::MeshPointAt(coming, {0.0f, 0.0f, 1.0f});
     Assert::IsTrue(tail[2] < coming[11], L"Its tail toward the station");
-    Assert::IsTrue(coming[11] > 1'000.0f);
+    Assert::IsTrue(coming[11] > 200.0f);
+  }
+
+  TEST_METHOD(TheCourseIsD327sInClosedForm)
+  {
+    // The figures, each exact in binary, and the ship's place at the start, at the cut-off and at the lock, to the bit;
+    // its place and its speed run on through the cut-off without a jump.
+    Assert::AreEqual(std::int64_t{20'000}, GameApp::ARRIVAL_APPROACH_MILLISECONDS, L"About twenty seconds, as before");
+    Assert::AreEqual(std::int64_t{10'000}, GameApp::ARRIVAL_BURN_MILLISECONDS);
+    Assert::AreEqual(std::int64_t{6'000}, GameApp::ARRIVAL_TURN_MILLISECONDS);
+    Assert::AreEqual(576.875, GameApp::ARRIVAL_START_METERS);
+    Assert::AreEqual(105.125, GameApp::ARRIVAL_START_SPEED_METERS_PER_SECOND);
+    Assert::AreEqual(5.125, GameApp::ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND);
+    const Arrival arrival(START);
+    const std::int64_t from = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
+    const std::int64_t cutOff = from + GameApp::ARRIVAL_BURN_MILLISECONDS;
+    Assert::AreEqual(576.875, arrival.ShipOutMeters(from));
+    Assert::AreEqual(25.625, arrival.ShipOutMeters(cutOff), L"5.125 m/s over the thrusters' 10 s, halved");
+    Assert::AreEqual(0.0, arrival.ShipOutMeters(AT_LOCK));
+    // Across the cut-off: a millisecond either side moves it by its speed's millisecond, 5.125 mm.
+    Assert::AreEqual(0.005125, arrival.ShipOutMeters(cutOff - 1) - arrival.ShipOutMeters(cutOff), 1e-5);
+    Assert::AreEqual(0.005125, arrival.ShipOutMeters(cutOff) - arrival.ShipOutMeters(cutOff + 1), 1e-5);
+    // It turns over in the 6 s after the cut-off, then comes in belly first.
+    Assert::AreEqual(0.0f, arrival.ShipTurnShare(cutOff));
+    Assert::AreEqual(0.5f, arrival.ShipTurnShare(cutOff + GameApp::ARRIVAL_TURN_MILLISECONDS / 2));
+    Assert::AreEqual(1.0f, arrival.ShipTurnShare(cutOff + GameApp::ARRIVAL_TURN_MILLISECONDS));
+  }
+
+  TEST_METHOD(TheMainEngineBurnsUntilTheCutOffAndNeverWhileTheShipTurnsOver)
+  {
+    // C-36, D193: the engine burns while it brakes the ship tail first, its nose along the braking, and is out from the
+    // cut-off, before the thrusters turn its axis away.
+    Arrival arrival(START);
+    const std::int64_t cutOff = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_BURN_MILLISECONDS;
+    constexpr float LOCK = 101.0f;
+    for (std::int64_t at = START; at < AT_LOCK + 1'000; at += 100)
+    {
+      const bool burning = at < cutOff;
+      Assert::AreEqual(burning ? 1.0f : 0.0f, arrival.BurnShare(at));
+      if (burning)
+      {
+        const NeuronClient::MeshTransform pose = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationGeometry{}, at);
+        const std::array<float, 3> nose = NeuronClient::MeshPointAt(pose, {0.0f, 0.0f, -1.0f});
+        Assert::AreEqual(1.0f, nose[2] - pose[11], 1e-5f, L"Its nose along the braking, out from the station");
+      }
+    }
+    Assert::IsTrue(arrival.BringUp(DRAWN_BACK));
+    Assert::AreEqual(0.0f, arrival.BurnShare(DRAWN_BACK + 1'000), L"Nor as the station comes up");
+    Arrival skipped(START);
+    Assert::AreEqual(1.0f, skipped.BurnShare(START + 4'999));
+    skipped.Skip(START + 5'000);
+    Assert::AreEqual(0.0f, skipped.BurnShare(START + 5'000), L"Skipped to the lock, out");
+  }
+
+  TEST_METHOD(TheCoresExitTemperatureFallsAtTheShutdownsPaceFromTheCutOff)
+  {
+    // 2,700 K through the burn; from the cut-off, 83 K/s, through the turn and on at the lock.
+    Arrival arrival(START);
+    const std::int64_t cutOff = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_BURN_MILLISECONDS;
+    Assert::AreEqual(1.0, arrival.CoreHeat(START));
+    Assert::AreEqual(1.0, arrival.CoreHeat(cutOff));
+    Assert::AreEqual(1.0 - 83.0 / 2'700.0, arrival.CoreHeat(cutOff + 1'000), 1e-12);
+    Assert::AreEqual(1.0 - 830.0 / 2'700.0, arrival.CoreHeat(AT_LOCK), 1e-12, L"1,870 K at the lock");
+    Assert::AreEqual(1.0 - 1'245.0 / 2'700.0, arrival.CoreHeat(AT_LOCK + 5'000), 1e-12, L"And on, docked");
+    Assert::AreEqual(0.0, arrival.CoreHeat(AT_LOCK + 60'000));
+    Arrival skipped(START);
+    skipped.Skip(START + 5'000);
+    Assert::AreEqual(1.0 - 83.0 * 12.5 / 2'700.0, skipped.CoreHeat(START + 5'000), 1e-12,
+                     L"Skipped: the thrusters' 10 s and the draw-back's 2.5 s since the cut-off");
+  }
+
+  TEST_METHOD(TheEnginesBellNeverComesNearerCommandsFaceThanWhenDocked)
+  {
+    // D327: the turn is far enough out that the tail swings clear. The bell's outer edge, SeatShip.glb's, at its exit
+    // (1.949 m round at 15 m aft) and at its throat end (1.364 m at 12.095 m), stands off the lock's face never less than
+    // it does docked, through the whole approach.
+    const Arrival arrival(START);
+    constexpr float LOCK = 101.0f;
+    const GameApp::StationGeometry geometry{};
+    const auto nearest = [&](std::int64_t _at)
+    {
+      const NeuronClient::MeshTransform pose = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, geometry, _at);
+      float least = 1.0e9f;
+      for (const auto& [radius, aft] : {std::pair{1.949f, 15.0f}, std::pair{1.364f, 12.095f}})
+      {
+        for (int k = 0; k < 64; ++k)
+        {
+          const float angle = 6.2831853f * static_cast<float>(k) / 64.0f;
+          const std::array<float, 3> point = NeuronClient::MeshPointAt(pose, {radius * std::cos(angle), radius * std::sin(angle), aft});
+          least = std::min(least, point[2] - geometry.lock[2]);
+        }
+      }
+      return least;
+    };
+    const float docked = nearest(AT_LOCK);
+    Assert::IsTrue(docked > 0.0f, L"Docked, clear of the face");
+    for (std::int64_t at = START; at < AT_LOCK; at += 20)
+    {
+      Assert::IsTrue(nearest(at) >= docked - 1e-3f, L"Never nearer than docked");
+    }
   }
 
   TEST_METHOD(TheStationIsBroughtUpOnlyAtTheLockAndOnce)
@@ -343,7 +443,7 @@ public:
       ArrivalBench bench(size);
       static_cast<void>(bench.RunTo(START + 500));
       Assert::IsFalse(bench.Shows(PREMISE), L"Black first");
-      static_cast<void>(bench.RunTo(START + 10'000));
+      static_cast<void>(bench.RunTo(START + 6'000));
       Assert::IsTrue(bench.Shows(PREMISE));
       Assert::IsTrue(bench.Shows(L"Skip"));
       Assert::IsFalse(bench.Shows(L"Bring the station up"), L"No control while the ship flies itself");
@@ -364,9 +464,10 @@ public:
     Assert::IsTrue(hull != meshes.end(), L"The seat's own ship (D302)");
     Assert::AreEqual(1.0f, hull->lamp, L"Its running lights lit");
     // While the station is dark, its only light is reflected sunlight (D193): no lamp and no ambient.
+    const std::optional<std::size_t> exhaust = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
     for (const NeuronClient::MeshInstance& mesh : meshes)
     {
-      if (mesh.part != *ship)
+      if (mesh.part != *ship && (!exhaust.has_value() || mesh.part != *exhaust))
       {
         Assert::AreEqual(0.0f, mesh.lamp, L"No lamp on the dark station");
       }
@@ -375,6 +476,152 @@ public:
     Assert::AreEqual(0.0f, scene.ambient[0] + scene.ambient[1] + scene.ambient[2]);
     Assert::IsTrue(scene.starColor == GameApp::LinearFromDisplay(GameApp::STATION_STAR_COLOR),
                    L"The star's light, at the body's exposure, decoded to light (C-25)");
+  }
+
+  TEST_METHOD(TheCoreGlowsThroughTheThroatAndCoolsAfterTheCutOff)
+  {
+    // C-36: the core's face, seen through the throat, on the ship's engine: at the core's temperature through the burn,
+    // then cooling as the core's power comes down, and gone once it is too cool to give light the eye sees.
+    ArrivalBench bench;
+    const std::optional<std::size_t> hot = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
+    const std::optional<std::size_t> ship = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SeatShip));
+    Assert::IsTrue(hot.has_value() && ship.has_value());
+    const auto find = [&](std::optional<std::size_t> _part) -> std::optional<NeuronClient::MeshInstance>
+    {
+      const auto& meshes = bench.Draw().Meshes();
+      const auto found = std::ranges::find_if(meshes, [&](const NeuronClient::MeshInstance& _mesh) { return _mesh.part == *_part; });
+      return found == meshes.end() ? std::nullopt : std::optional<NeuronClient::MeshInstance>(*found);
+    };
+    const GameApp::Arrival course(START);
+    for (const std::int64_t until : {START + 6'000, AT_LOCK - 3'000, AT_LOCK + 1'000})
+    {
+      static_cast<void>(bench.RunTo(until));
+      const std::optional<NeuronClient::MeshInstance> foundCore = find(hot);
+      const std::optional<NeuronClient::MeshInstance> foundHull = find(ship);
+      Assert::IsTrue(foundCore.has_value() && foundHull.has_value());
+      const NeuronClient::MeshInstance core = foundCore.value_or(NeuronClient::MeshInstance{});
+      const NeuronClient::MeshInstance hull = foundHull.value_or(NeuronClient::MeshInstance{});
+      Assert::AreEqual(static_cast<float>(course.CoreHeat(until)), core.lamp);
+      Assert::IsTrue((core.flags & NeuronClient::MESH_INSTANCE_HOT) != 0);
+      const std::array<float, 3> exit = NeuronClient::MeshPointAt(hull.world, {0.0f, 0.0f, GameApp::SEAT_SHIP_NOZZLE_EXIT_METERS});
+      Assert::AreEqual(exit[2], core.world[11], 1e-3f, L"At the bell's exit");
+    }
+    bench.now = AT_LOCK + 20'000;
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(find(hot).has_value(), L"Under 500 K 26.5 s after the cut-off: not drawn");
+  }
+
+  TEST_METHOD(ThePremiseNeverCoversTheStationOrTheShipWhileItStands)
+  {
+    // C-36: the premise stands near the top under "Skip", in the sky above the ship and the station below it. At every
+    // half second it stands, on every size, it covers neither's box.
+    for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      ArrivalBench bench(size);
+      std::size_t sampled = 0;
+      for (std::int64_t at = START + GameApp::ARRIVAL_DARK_MILLISECONDS + 500; at < AT_LOCK; at += 500)
+      {
+        static_cast<void>(bench.RunTo(at));
+        const GameApp::ArrivalLayout& layout = bench.screen.Layout();
+        if (!layout.premise.has_value())
+        {
+          continue;
+        }
+        ++sampled;
+        const NeuronClient::Rect& premise = *layout.premise;
+        Assert::IsTrue(premise.bottom < size.height * 0.4f, L"Near the top");
+        for (const std::optional<NeuronClient::Rect>& found : {layout.shipBox, layout.stationBox})
+        {
+          Assert::IsTrue(found.has_value(), L"Both wholly in front of the camera while the premise stands");
+          const NeuronClient::Rect box = found.value_or(NeuronClient::Rect{});
+          const bool covers = premise.left < box.right && box.left < premise.right && premise.top < box.bottom && box.top < premise.bottom;
+          Assert::IsFalse(covers, L"The premise clear of the station and the ship");
+        }
+      }
+      Assert::IsTrue(sampled >= 16, L"It stands from the start of the approach to its reading time and its fade");
+    }
+  }
+
+  TEST_METHOD(OnAPhoneTheShipDocksWithCommandsLockInTheFrame)
+  {
+    // C-36: on a frame taller than wide, Command's lock stays in the frame from the moment the camera begins to come
+    // round to the lock; and from the cut-off the whole ship is in the frame with room round it, no wider than half of it.
+    ArrivalBench bench(SYSTEM_PHONE);
+    const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(),
+                                                           GameApp::StationGeometryOf(&StationTable()));
+    float lock = 0.0f;
+    for (const GameApp::StationSection& section : plan.sections)
+    {
+      if (section.kind == GameApp::StationSectionKind::Module && section.module == GameApp::ModuleKind::Command)
+      {
+        lock = section.footMeters + plan.geometry.lock[1];
+      }
+    }
+    const Arrival course(START);
+    const NeuronClient::Rect frame = {0.0f, 0.0f, SYSTEM_PHONE.width, SYSTEM_PHONE.height};
+    const float margin = SYSTEM_PHONE.width * 0.05f;
+    const std::int64_t cutOff = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_BURN_MILLISECONDS;
+    for (std::int64_t at = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS; at <= AT_LOCK;
+         at += 250)
+    {
+      static_cast<void>(bench.RunTo(at));
+      if (at >= cutOff)
+      {
+        const std::optional<NeuronClient::Rect>& found = bench.screen.Layout().shipBox;
+        Assert::IsTrue(found.has_value(), L"The ship wholly in front of the camera");
+        const NeuronClient::Rect ship = found.value_or(NeuronClient::Rect{});
+        Assert::IsTrue(ship.left >= margin && ship.top >= margin && ship.right <= frame.right - margin &&
+                         ship.bottom <= frame.bottom - margin,
+                       L"The whole ship in the frame, with room round it");
+        Assert::IsTrue(ship.Width() <= frame.Width() * 0.5f, L"No wider than half the frame");
+      }
+      const double aspect = static_cast<double>(SYSTEM_PHONE.width) / static_cast<double>(SYSTEM_PHONE.height);
+      const GameApp::ArrivalCamera camera(GameApp::ArrivalViewAt(course, plan, GameApp::STATION_REST_RADIANS, aspect, 0.0, 0.0, at), frame);
+      const double out = static_cast<double>(plan.geometry.lock[2]);
+      const std::optional<NeuronClient::Point> face =
+        camera.ScreenAt({std::sin(GameApp::STATION_REST_RADIANS) * out, lock, std::cos(GameApp::STATION_REST_RADIANS) * out});
+      Assert::IsTrue(face.has_value() && frame.Contains(*face), L"Command's lock in the frame");
+    }
+  }
+
+  TEST_METHOD(TheCoresFaceIsSeenFromTheCameraWhileTheShipBrakesAndHiddenOnceItTurns)
+  {
+    // C-36: the bell shows the core's face whole within 17.8 degrees of the engine's axis and none of it past 40.1; the
+    // camera watches from within the first while the ship brakes far out, within the second to 9 s, and is past the second
+    // as it turns over.
+    const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(),
+                                                           GameApp::StationGeometryOf(&StationTable()));
+    float lock = 0.0f;
+    for (const GameApp::StationSection& section : plan.sections)
+    {
+      if (section.kind == GameApp::StationSectionKind::Module && section.module == GameApp::ModuleKind::Command)
+      {
+        lock = section.footMeters + plan.geometry.lock[1];
+      }
+    }
+    const Arrival arrival(START);
+    const std::int64_t from = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
+    const auto offAxisDegrees = [&](double _aspect, std::int64_t _at)
+    {
+      const GameApp::ArrivalView view = GameApp::ArrivalViewAt(arrival, plan, GameApp::STATION_REST_RADIANS, _aspect, 0.0, 0.0, _at);
+      const NeuronClient::MeshTransform exit =
+        GameApp::ArrivalExhaustPose(arrival, GameApp::STATION_REST_RADIANS, lock, plan.geometry, _at);
+      const std::array<float, 3> downstream = NeuronClient::MeshPointAt(exit, {0.0f, 0.0f, 1.0f});
+      const std::array<double, 3> axis = {downstream[0] - exit[3], downstream[1] - exit[7], downstream[2] - exit[11]};
+      const std::array<double, 3> toEye = {view.eye[0] - exit[3], view.eye[1] - exit[7], view.eye[2] - exit[11]};
+      const double length = std::sqrt(toEye[0] * toEye[0] + toEye[1] * toEye[1] + toEye[2] * toEye[2]);
+      return std::acos((axis[0] * toEye[0] + axis[1] * toEye[1] + axis[2] * toEye[2]) / length) * 180.0 / 3.14159265358979;
+    };
+    for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      const double aspect = static_cast<double>(size.width) / static_cast<double>(size.height);
+      for (std::int64_t at = from; at <= from + 9'000; at += 500)
+      {
+        Assert::IsTrue(offAxisDegrees(aspect, at) < (at <= from + 4'500 ? 17.8 : 40.1), L"The core's face whole far out, then some of it");
+      }
+      Assert::IsTrue(offAxisDegrees(aspect, from + GameApp::ARRIVAL_BURN_MILLISECONDS + GameApp::ARRIVAL_TURN_MILLISECONDS / 2) > 40.1,
+                     L"None of it as the ship turns over");
+    }
   }
 
   TEST_METHOD(TheOneControlBringsTheStationUpAndTheRunBeginsOnce)
@@ -414,18 +661,19 @@ public:
   TEST_METHOD(ALookRoundMovesThePremiseAsideOnceItHasBeenRead)
   {
     // The premise is not moved before its reading time; after it, a look round fades it aside so that it hides nothing
-    // the player turns to find, and it is back once the view has eased home.
+    // the player turns to find; and read, it fades over a second as the camera comes round to the lock (C-36).
     ArrivalBench bench(SYSTEM_PHONE);
     const std::int64_t read = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_PREMISE_READING_MILLISECONDS;
-    static_cast<void>(bench.RunTo(read - 3'000));
+    // Let go 5 s before, the view has eased home, STATION_HOLD and STATION_EASE on, before the reading time is up.
+    static_cast<void>(bench.RunTo(read - 5'000));
     bench.Drag(500.0f, 0.0f);
     Assert::IsTrue(bench.Shows(PREMISE), L"Not before it has been read");
-    static_cast<void>(bench.RunTo(read + 4'000));
-    Assert::IsTrue(bench.Shows(PREMISE), L"Eased home, and read");
+    static_cast<void>(bench.RunTo(read + 100));
+    Assert::IsTrue(bench.Shows(PREMISE), L"Eased home, read, and fading");
     bench.Drag(500.0f, 0.0f);
     Assert::IsFalse(bench.Shows(PREMISE), L"Aside for the look round");
-    static_cast<void>(bench.RunTo(bench.now + GameApp::STATION_HOLD_MILLISECONDS + GameApp::STATION_EASE_MILLISECONDS + 100));
-    Assert::IsTrue(bench.Shows(PREMISE), L"Back as the view eases home");
+    static_cast<void>(bench.RunTo(read + 1'000));
+    Assert::IsFalse(bench.Shows(PREMISE), L"Gone as the camera comes round to the lock");
   }
 
   TEST_METHOD(EveryFrameOfTheArrivalDrawsText)

@@ -27,6 +27,9 @@ enum class MeshAxis : std::uint8_t
 /// The flag of MeshInstance::flags for a part that moves against the station, such as the seat's ship in the arrival: it
 /// casts no shadow from the lights that stand still, and its own lights' maps are made every frame (ADR-078).
 inline constexpr std::uint32_t MESH_INSTANCE_MOVES = 1u;
+/// The flag of MeshInstance::flags for a part of the glow material that is a hot face (C-36): Shader/MeshGlowPS.hlsl
+/// draws it as a grey body at its lamp share of the core's temperature, light added, and not as the Shield's glow.
+inline constexpr std::uint32_t MESH_INSTANCE_HOT = 2u;
 
 /// One part drawn by the mesh pipeline, as Shader/MeshVS.hlsl and MeshPS.hlsl read it: its layout is theirs.
 struct MeshInstance
@@ -36,7 +39,7 @@ struct MeshInstance
   std::uint32_t part = 0;              // which part, as an index into the model table's parts; not read by the shaders
   std::uint32_t lightFirst = 0;        // its lights: a run of its pass's light indices (MeshLights.h, AssignMeshLights)
   std::uint16_t lightCount = 0;        // how many, at most MESH_LIGHTS_PER_PART
-  std::uint16_t flags = 0;             // MESH_INSTANCE_MOVES; not read by the shaders
+  std::uint16_t flags = 0;             // MESH_INSTANCE_MOVES, read by no shader; MESH_INSTANCE_HOT, by the glow's
 };
 static_assert(sizeof(MeshInstance) == 64, "MeshInstance is sent to MeshVS.hlsl and MeshPS.hlsl as 16 root constants");
 
