@@ -298,7 +298,7 @@ By D296 the planet in this screen gives way to the base's station in 3D (`3DPlan
 └──────────────────────────────────────────────────────────────────────────────┴───────────────────────────┘
 ```
 
-The pictures are in `Design/Mockups/UIReview/`, before and after, on the three size classes.
+Current screen previews are indexed in [Mockups](Mockups/README.md). The earlier UI review comparisons remain in Git history.
 
 **Decided (D313). The base screen's frame, from the owner's review of 15 December 2026.** From a desktop screenshot of the station's base screen, the owner had the leader's review applied:
 

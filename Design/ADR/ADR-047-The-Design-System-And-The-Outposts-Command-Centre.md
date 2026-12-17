@@ -154,7 +154,7 @@ The review's own pictures showed the tablet's body running under the stats colum
 - **Where it changes nothing.** On a desktop the body is held to 85 mm and stands clear already, so it does not move. On a phone, and in portrait, the stats are one line under the bar, and this rule is not used.
 - **What it costs on the tablet.** In the preview at 2560 × 1706 the body's radius falls by about a sixth, and its centre moves right by about 4% of the screen's width (measured on the before and after pictures).
 - **Test:** `TheBodyLeavesTheStatsClear`, on the tablet and the desktop. On Linux, under the same stand-in, it fails with the old layout and passes with the new.
-- **The picture:** `Mockups/UIReview/outpost-tablet-stats-clear.png`.
+- **The picture:** [Mockups/UIReview/outpost-tablet-stats-clear.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/outpost-tablet-stats-clear.png).
 
 
 ## What it forecloses
@@ -311,7 +311,7 @@ The pitch is the camera's choice. The horizon's depression is still the orbit's 
 | Veil, Command 1, one collar | 102 m | 22.19° | 12.19° | 13.93° | 1,624.2 → 1,486.4 px |
 | Marrow, Command 1, one collar | 102 m | 31.00° | 21.00° | 22.34° | 1,588.5 → 1,486.4 px |
 
-How far a station moves depends on how its box binds it. In that sample box a grown Cradle moves by 9 px. On the preview's tablet (2,560 × 1,706, the Outpost tab) the same Command 4 Cradle's camera goes from 16.53° to 15.18°, and its horizon at the axis from y 1,447 to y 1,549, 102 px lower: its taller spire had raised the limb above where Cradle's start keeps it. That was measured from the near ground the preview draws (`t-base-command4`). `Design/Mockups/OtherBases/` has its tablet frame before and after.
+How far a station moves depends on how its box binds it. In that sample box a grown Cradle moves by 9 px. On the preview's tablet (2,560 × 1,706, the Outpost tab) the same Command 4 Cradle's camera goes from 16.53° to 15.18°, and its horizon at the axis from y 1,447 to y 1,549, 102 px lower: its taller spire had raised the limb above where Cradle's start keeps it. That was measured from the near ground the preview draws (`t-base-command4`). [Design/Mockups/OtherBases/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/OtherBases/) has its tablet frame before and after.
 
 **Each base over its own body.** `BaseSnapshot::bodyRadiusMeters` comes from the system's radius on the system screen. `StationPlan` carries it, with its orbit's height, and the camera's horizon, `NearBody` and pitch read them. Every station is drawn 200 km above its body: that is an assumption, not a rule (ADR-050's amendment of this date). The body's palette is `SurfaceFor(place)`: Veil is rust with its air's rim, and Marrow is ash without air. The arrival keeps Cradle's fixed figures.
 

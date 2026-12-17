@@ -6,7 +6,7 @@ Status: accepted, 11 December 2026. SB.9 (D101, D102, D110, D112): the planet sc
 
 SB.5 (ADR-056) gave the governor a plan and the seat an order to set it, `OrderKind::SetPlan`, which lands after the light delay. `PlaceView::PlanOf` reads the plan as confirmed and as sent from the seat's own records. Until now no screen sent it. SB.3 refused the seat's builds at a colony (`BuildRefusal::Governed`), and the site sheet showed the refusal. A queued build's sheet still offered "Cancel build", which the server lets lapse at a colony. "+ Queue construction" still stood on the colony's planet screen.
 
-The mockups (`Design/Mockups/Overhaul/`) draw a standing plan panel beside the body: a dial of grow, arm and ship, the supply rule's days, and an ordered build list. D104 makes their controls placeholders. D112 left the dial at grow or arm, and D110 gives one named project, not a list.
+The mockups ([Design/Mockups/Overhaul/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/Overhaul/)) draw a standing plan panel beside the body: a dial of grow, arm and ship, the supply rule's days, and an ordered build list. D104 makes their controls placeholders. D112 left the dial at grow or arm, and D110 gives one named project, not a list.
 
 ## Decision
 

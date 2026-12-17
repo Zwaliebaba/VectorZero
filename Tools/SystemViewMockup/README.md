@@ -3,7 +3,7 @@
 Renders the proposed 3D system view of `Design/Overhaul.md` 2.18 as still pictures, for the owner's review. They are mockups, not the game: nothing here is linked into it, and the game's renderer will draw the view its own way once the design is approved.
 
 ```sh
-python3 Tools/SystemViewMockup/Mockup.py Design/Mockups/D200
+python3 Tools/SystemViewMockup/Mockup.py /tmp/VectorZeroSystemViewMockups
 ```
 
 It needs Python 3.10 or later, numpy and Pillow, and the Inter font (`fonts-inter`), as `Tools/ScreenPreview` does. This is a development tool, so R14 does not bind it.
@@ -20,3 +20,5 @@ What it draws:
 - **Compact tags,** placed greedily.
 
 It prints each view's scale and every body's drawn radius in millimetres.
+
+The D200 concepts are [recorded in Git](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/). Current player screen previews are indexed in [Mockups](../../Design/Mockups/README.md).

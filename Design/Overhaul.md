@@ -14,7 +14,7 @@ Where the owner gave a reason, it is written as **Why.** Where the owner chose w
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168, D169, D170, D171, D172, D173 and D174 (2.14).
 
-**Mockups.** Static mockups of the overhaul were in `Design/Mockups/Overhaul/`; only the far colony's is kept, the rest superseded by D200, D201 and the UI review (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`). They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
+**Mockups.** Static mockups of the overhaul were in [Design/Mockups/Overhaul/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/Overhaul/); only the far colony's is kept, the rest superseded by D200, D201 and the UI review (removed on 10 December 2026; in git at `78e941f`, see [Design/Mockups/README.md](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/README.md)). They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
 ## 1. What the overhaul is, and why
 
@@ -217,7 +217,7 @@ The owner gave no reason, so none is written. 3.1's figures are provisional unti
 
 ### 2.6 The mockups and the working names
 
-**Decided (D104). The mockups set the direction.** The look and the structure of the mockups in `Design/Mockups/Overhaul/` are the direction: the base with its sites around the body, the site sheet, the tilted system map with the bright, live home group against greyed far places, the far colony's planet screen with the governor's plan, and the rail. They remain illustrative and not a specification: D49's rule stands, and where they differ from the documents, the documents are right. Their figures, costs, queue slots, Habitat caps and the controls of the governor's plan are placeholders, not decisions.
+**Decided (D104). The mockups set the direction.** The look and the structure of the mockups in [Design/Mockups/Overhaul/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/Overhaul/) are the direction: the base with its sites around the body, the site sheet, the tilted system map with the bright, live home group against greyed far places, the far colony's planet screen with the governor's plan, and the rail. They remain illustrative and not a specification: D49's rule stands, and where they differ from the documents, the documents are right. Their figures, costs, queue slots, Habitat caps and the controls of the governor's plan are placeholders, not decisions.
 
 **Decided (D107). Working names.** The star is Valen. The home group is Hollin, a gas giant, with Cradle as the moon the run starts on and Veil as the near moon. The far group is Tessaly, with the colony Tessaly Reach. Marrow is an unclaimed group. They are working names, used in the design from now on, and can change later. Arden's names are unchanged: Arden stays the test scenario (D86).
 
@@ -1197,7 +1197,7 @@ ADR-041 holds the engineering.
 
 ### 2.18 A 3D system view (D200)
 
-**Decided (D200).** The owner approved the mockups on 8 December 2026: "Approved, build it". It is built in slices, the game playable after each, and the system map in use today stays until the new view replaces it. G0 waits for it. ADR-045 holds the engineering. The mockups are in `Design/Mockups/D200/`. They were rendered by `Tools/SystemViewMockup/Mockup.py` from Valen's real layout on day 2 at 08:26, 48,360 s into the run, as `MakeValen` places it:
+**Decided (D200).** The owner approved the mockups on 8 December 2026: "Approved, build it". It is built in slices, the game playable after each, and the system map in use today stays until the new view replaces it. G0 waits for it. ADR-045 holds the engineering. The mockups are in [Design/Mockups/D200/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/). They were rendered by `Tools/SystemViewMockup/Mockup.py` from Valen's real layout on day 2 at 08:26, 48,360 s into the run, as `MakeValen` places it:
 1. the full system, on a desktop at 1920 × 1080;
 2. Hollin with Marrow's ring, the mid zoom;
 3. Hollin's group with Cradle and Veil;

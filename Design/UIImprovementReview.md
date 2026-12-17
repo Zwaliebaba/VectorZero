@@ -13,7 +13,7 @@
 - the owner's decisions: D206, D207, D208, D209 and D210;
 - the engineering: ADR-047.
 
-The pictures are in `Mockups/UIReview/`. Every "after" there is the preview's software render (`Tools/ScreenPreview`), not a GPU capture.
+The pictures are in [Mockups/UIReview/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/). Every "after" there is the preview's software render (`Tools/ScreenPreview`), not a GPU capture.
 
 ---
 
@@ -83,7 +83,7 @@ The screen was read at three timescales, because a 4X outpost is looked at in th
 ## 4. What is left, in order
 
 1. **Look at it on the device,** and on a GPU: the night fill, the lights, the halo, and the translucent panel over the real shader.
-2. **Done, 9 December 2026: the tablet's stats column ran under the planet.** The body now moves right, as little as it must, to clear the name and its stats; where it already stands clear, as on the desktop, it does not move (ADR-047, "The body clears the stats"; `Mockups/UIReview/outpost-tablet-stats-clear.png`). Still to be looked at on the device.
+2. **Done, 9 December 2026: the tablet's stats column ran under the planet.** The body now moves right, as little as it must, to clear the name and its stats; where it already stands clear, as on the desktop, it does not move (ADR-047, "The body clears the stats"; [Mockups/UIReview/outpost-tablet-stats-clear.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/outpost-tablet-stats-clear.png)). Still to be looked at on the device.
 3. **The red's contrast on a panel** (D207): `#DB7272` or keep.
 4. **The ships panel** is a full panel when it says only "NONE". D180 asks for "a count with no ships". It could fold into the queue panel's heading.
 5. **The developer's base view** (no system offered) still draws D201's circles. It is a developer tool, but the two screens now disagree.

@@ -586,7 +586,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 ### The art checklist, for the owner's approval
 
 **The target.**
-- The target is the approved mockups `Design/Mockups/D200/1-full-system-desktop.png` to `4-hollin-group-phone.png`, not `slice4/`. Slice 4 is today's map (D223).
+- The target is the approved mockups [Design/Mockups/D200/1-full-system-desktop.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/1-full-system-desktop.png) to `4-hollin-group-phone.png`, not `slice4/`. Slice 4 is today's map (D223).
 - Each item is judged on the day-2 08:26 fixture, on the desktop, the tablet and the phone, at the widest, mid and near poses.
 - "Preview" means a metric script on the software render or on the draw list. Items marked *hardware* are confirmed on WARP or the device, because the preview's lines are aliased.
 
