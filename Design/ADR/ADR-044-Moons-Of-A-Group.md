@@ -117,4 +117,4 @@ The alternative was a group of its own for each moon, a moon of Hollin's group a
 
 ## Not done here
 
-- Cradle and Veil stayed a rigid group of fixed offsets about Hollin's centre (ADR-004). Real moons of an 8 M_J giant at 200,000 km would circle it in about 4.9 hours at about 71 km/s. D195, above, makes them real moons.
+- Cradle and Veil stayed a rigid group of fixed offsets about Hollin's centre (ADR-004). Real moons of an 8 M_J giant at 200,000 km would circle it in about 4.9 hours at about 71 km/s. D195, above, makes them real moons. *Done: D195, above.*

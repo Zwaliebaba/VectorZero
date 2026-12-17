@@ -152,9 +152,9 @@ It also holds the one text each is written as, `FormatRunLogs`, which gives the 
 - the visits and the choices carry the run's delay scale.
 
 **Not built here:**
-- filling the records from a run;
-- writing the files to the run folder;
-- the developer controls.
+- filling the records from a run; *Done since: ADR-019.*
+- writing the files to the run folder; *Done since: ADR-016 and ADR-019 (`HostedRun::WriteLogs`).*
+- the developer controls. *Done since: ADR-015.*
 
 `Events.log` needs the `Universe` to report what happens and which messages tell of it, inside its events. `Beliefs.log` and `Choices.csv` need the seat's deliveries with their message ids. Both touch the event loop that S4.6 is changing, and the client half comes with the screens. Until then "a test run produces all four files, and they agree" is held only on records built by hand.
 
@@ -162,7 +162,7 @@ It also holds the one text each is written as, `FormatRunLogs`, which gives the 
 
 **Superseded by universe format 7 (ADR-006, ADR-019, 5 December 2026):** the save now carries the lone groups, and a run with a base saves and loads. What follows is the state this ADR was written in.
 
-The save holds no star system: Arden is the build's (ADR-006, version 2). A world with a base added by `AddLoneBody` saves its forces at a body the loader does not know, so `Universe::Load` refuses that save. Nothing is lost silently, but a run with a raid plan cannot yet be saved and loaded.
+The save holds no star system: Arden is the build's (ADR-006, version 2). A world with a base added by `AddLoneBody` saves its forces at a body the loader does not know, so `Universe::Load` refuses that save. Nothing is lost silently, but a run with a raid plan cannot yet be saved and loaded. *Fixed since by ADR-019's first part.*
 
 Neither the save format nor its version is changed here, because another stream of stage 4 owns them. The fix is one field in the next version. It could be:
 - the placement, as three i32 written before the world's forces;

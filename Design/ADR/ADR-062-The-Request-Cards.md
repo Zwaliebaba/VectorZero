@@ -45,5 +45,5 @@ The sheet and the rail were built on the Linux g++ shim and checked there, and n
 
 ## Not done here
 
-- **Permission to found, and its grant (SB.6b).** Until then a found request is never drafted, so no card offers a grant.
-- **The project's editor (SB.9).**
+- **Permission to found, and its grant (SB.6b).** Until then a found request is never drafted, so no card offers a grant. *Landed as ADR-063.*
+- **The project's editor (SB.9).** *Landed as ADR-069.*
