@@ -244,6 +244,103 @@ public:
     Assert::IsTrue(coming[11] > 1'000.0f);
   }
 
+  TEST_METHOD(TheCourseIsADR073sAsItWasBeforeTheBurnWasDrawn)
+  {
+    // C-36 draws the burn and changes nothing of the course: its figures, and the ship's place and turn, to the bit.
+    Assert::AreEqual(std::int64_t{1'200}, GameApp::ARRIVAL_DARK_MILLISECONDS);
+    Assert::AreEqual(std::int64_t{20'000}, GameApp::ARRIVAL_APPROACH_MILLISECONDS);
+    Assert::AreEqual(std::int64_t{6'000}, GameApp::ARRIVAL_TURN_MILLISECONDS);
+    Assert::AreEqual(2'000.0, GameApp::ARRIVAL_START_METERS);
+    const Arrival arrival(START);
+    const std::int64_t from = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
+    // ShipOut = 2,000 m (1 - t / 20 s)², exact in binary at each quarter.
+    constexpr std::array<double, 5> OUT = {2'000.0, 1'125.0, 500.0, 125.0, 0.0};
+    for (std::size_t quarter = 0; quarter < OUT.size(); ++quarter)
+    {
+      Assert::AreEqual(OUT[quarter], arrival.ShipOutMeters(from + static_cast<std::int64_t>(quarter) * 5'000));
+    }
+    Assert::AreEqual(0.0f, arrival.ShipTurnShare(AT_LOCK - GameApp::ARRIVAL_TURN_MILLISECONDS));
+    Assert::AreEqual(0.5f, arrival.ShipTurnShare(AT_LOCK - GameApp::ARRIVAL_TURN_MILLISECONDS / 2), L"Half turned at the turn's middle");
+    Assert::AreEqual(1.0f, arrival.ShipTurnShare(AT_LOCK));
+  }
+
+  TEST_METHOD(TheMainEngineBurnsWhileItBrakesTheShipAndNotOnceItIsAtTheLock)
+  {
+    // C-36, D193: the burn is drawn while the main engine brakes the ship, and never while it does not.
+    Arrival arrival(START);
+    const std::int64_t turning = AT_LOCK - GameApp::ARRIVAL_TURN_MILLISECONDS;
+    for (std::int64_t at = START; at <= turning; at += 250)
+    {
+      Assert::AreEqual(1.0f, arrival.BurnShare(at), L"Full thrust while it comes in tail first, its engine along the braking");
+    }
+    float before = 1.0f;
+    for (std::int64_t at = turning + 250; at < AT_LOCK; at += 250)
+    {
+      const float burn = arrival.BurnShare(at);
+      Assert::IsTrue(burn < before && burn > 0.0f, L"Easing off as the thrusters turn the engine away from the braking");
+      before = burn;
+    }
+    Assert::AreEqual(0.0f, arrival.BurnShare(AT_LOCK), L"Out at the lock");
+    Assert::AreEqual(0.0f, arrival.BurnShare(DRAWN_BACK + 60'000), L"And while it waits there");
+    Assert::IsTrue(arrival.BringUp(DRAWN_BACK));
+    Assert::AreEqual(0.0f, arrival.BurnShare(DRAWN_BACK + 1'000), L"And as the station comes up");
+
+    Arrival skipped(START);
+    skipped.Skip(START + 5'000);
+    Assert::AreEqual(1.0f, skipped.BurnShare(START + 4'999));
+    Assert::AreEqual(0.0f, skipped.BurnShare(START + 5'000), L"Skipped to the lock, out");
+  }
+
+  TEST_METHOD(TheBurnsStrengthIsTheThrustAlongTheEngineThatBrakesTheShip)
+  {
+    // The share of the braking the main engine gives along its own axis: its nose, the way its thrust pushes, against the
+    // braking, out along the lock's face.
+    const Arrival arrival(START);
+    constexpr float LOCK = 101.0f;
+    for (std::int64_t at = START + GameApp::ARRIVAL_DARK_MILLISECONDS; at < AT_LOCK; at += 100)
+    {
+      const NeuronClient::MeshTransform pose = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationGeometry{}, at);
+      const std::array<float, 3> nose = NeuronClient::MeshPointAt(pose, {0.0f, 0.0f, -1.0f});
+      const float alongBraking = nose[2] - pose[11];
+      Assert::AreEqual(std::max(0.0f, alongBraking), arrival.BurnShare(at), 1e-5f);
+    }
+    // The exhaust stands at the bell's exit, out of the tail, and points downstream from it.
+    const std::int64_t at = START + 8'000;
+    const NeuronClient::MeshTransform ship = GameApp::ArrivalShipPose(arrival, 0.0, LOCK, GameApp::StationGeometry{}, at);
+    const NeuronClient::MeshTransform exhaust = GameApp::ArrivalExhaustPose(arrival, 0.0, LOCK, GameApp::StationGeometry{}, at);
+    const std::array<float, 3> exit = NeuronClient::MeshPointAt(ship, {0.0f, 0.0f, GameApp::SEAT_SHIP_NOZZLE_EXIT_METERS});
+    Assert::AreEqual(exit[0], exhaust[3], 1e-3f);
+    Assert::AreEqual(exit[1], exhaust[7], 1e-3f);
+    Assert::AreEqual(exit[2], exhaust[11], 1e-3f);
+    const std::array<float, 3> downstream = NeuronClient::MeshPointAt(exhaust, {0.0f, 0.0f, 1.0f});
+    Assert::IsTrue(downstream[2] < exhaust[11], L"Toward the station it brakes against");
+  }
+
+  TEST_METHOD(TheBellGlowsByItsHeatWhichLagsTheBurnAndCoolsAtTheLock)
+  {
+    // The bell's temperature against full thrust's: at it while the engine burns full, falling behind the burn as the
+    // turn takes it away, and cooling by radiation at the lock: du/dt = -k u⁴.
+    Arrival arrival(START);
+    const std::int64_t turning = AT_LOCK - GameApp::ARRIVAL_TURN_MILLISECONDS;
+    Assert::AreEqual(1.0, arrival.BellHeat(START));
+    Assert::AreEqual(1.0, arrival.BellHeat(turning), L"At full thrust's temperature while it burns full");
+    double before = 1.0;
+    for (std::int64_t at = turning + 500; at <= AT_LOCK + 30'000; at += 500)
+    {
+      const double heat = arrival.BellHeat(at);
+      Assert::IsTrue(heat < before, L"Cooling once the burn eases");
+      before = heat;
+    }
+    const double atLock = arrival.BellHeat(AT_LOCK);
+    Assert::IsTrue(atLock > static_cast<double>(arrival.BurnShare(AT_LOCK - 1'000)), L"Its heat lags the burn");
+    const double cooled = std::pow(1.0 / (atLock * atLock * atLock) + 3.0 * GameApp::ARRIVAL_BELL_RATE_PER_SECOND * 10.0, -1.0 / 3.0);
+    Assert::AreEqual(cooled, arrival.BellHeat(AT_LOCK + 10'000), 1e-12, L"Radiating from both faces at the lock");
+    // Skipped to the lock: the burn is over and the bell has cooled for as long as the camera took to draw back.
+    Arrival skipped(START);
+    skipped.Skip(START + 5'000);
+    Assert::IsTrue(skipped.BellHeat(START + 5'000) < 1.0);
+  }
+
   TEST_METHOD(TheStationIsBroughtUpOnlyAtTheLockAndOnce)
   {
     Arrival arrival(START);
@@ -364,9 +461,10 @@ public:
     Assert::IsTrue(hull != meshes.end(), L"The seat's own ship (D302)");
     Assert::AreEqual(1.0f, hull->lamp, L"Its running lights lit");
     // While the station is dark, its only light is reflected sunlight (D193): no lamp and no ambient.
+    const std::optional<std::size_t> exhaust = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
     for (const NeuronClient::MeshInstance& mesh : meshes)
     {
-      if (mesh.part != *ship)
+      if (mesh.part != *ship && (!exhaust.has_value() || mesh.part != *exhaust))
       {
         Assert::AreEqual(0.0f, mesh.lamp, L"No lamp on the dark station");
       }
@@ -375,6 +473,43 @@ public:
     Assert::AreEqual(0.0f, scene.ambient[0] + scene.ambient[1] + scene.ambient[2]);
     Assert::IsTrue(scene.starColor == GameApp::LinearFromDisplay(GameApp::STATION_STAR_COLOR),
                    L"The star's light, at the body's exposure, decoded to light (C-25)");
+  }
+
+  TEST_METHOD(TheBurnIsDrawnWhileTheShipBrakesAndTheBellGlowsUntilItHasCooled)
+  {
+    // C-36: the exhaust's two instances, the plume at the burn's strength and the bell at its heat, on the ship's engine.
+    ArrivalBench bench;
+    const std::optional<std::size_t> exhaust = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
+    const std::optional<std::size_t> ship = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SeatShip));
+    Assert::IsTrue(exhaust.has_value() && ship.has_value());
+    const auto find = [&](std::uint32_t _flag) -> std::optional<NeuronClient::MeshInstance>
+    {
+      const auto& meshes = bench.Draw().Meshes();
+      const auto found = std::ranges::find_if(meshes, [&](const NeuronClient::MeshInstance& _mesh)
+                                              { return _mesh.part == *exhaust && (_mesh.flags & _flag) != 0; });
+      return found == meshes.end() ? std::nullopt : std::optional<NeuronClient::MeshInstance>(*found);
+    };
+    static_cast<void>(bench.RunTo(START + 8'000));
+    const GameApp::Arrival course(START);
+    const std::optional<NeuronClient::MeshInstance> plume = find(NeuronClient::MESH_INSTANCE_PLUME);
+    const std::optional<NeuronClient::MeshInstance> bell = find(NeuronClient::MESH_INSTANCE_HOT_BELL);
+    Assert::IsTrue(plume.has_value() && bell.has_value(), L"Braking: the plume and the hot bell");
+    Assert::AreEqual(course.BurnShare(START + 8'000), plume->lamp);
+    Assert::AreEqual(static_cast<float>(course.BellHeat(START + 8'000)), bell->lamp);
+    const auto& meshes = bench.Draw().Meshes();
+    const auto hull = std::ranges::find_if(meshes, [&](const NeuronClient::MeshInstance& _mesh) { return _mesh.part == *ship; });
+    const std::array<float, 3> exit = NeuronClient::MeshPointAt(hull->world, {0.0f, 0.0f, GameApp::SEAT_SHIP_NOZZLE_EXIT_METERS});
+    Assert::AreEqual(exit[2], plume->world[11], 1e-3f, L"At the bell's exit");
+    Assert::IsTrue(plume->world == bell->world);
+
+    static_cast<void>(bench.RunTo(AT_LOCK + 1'000));
+    Assert::IsFalse(find(NeuronClient::MESH_INSTANCE_PLUME).has_value(), L"At the lock: the burn is out");
+    const std::optional<NeuronClient::MeshInstance> warm = find(NeuronClient::MESH_INSTANCE_HOT_BELL);
+    Assert::IsTrue(warm.has_value() && warm->lamp < 1.0f, L"The bell still warm");
+
+    bench.now = AT_LOCK + 300'000;
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(find(NeuronClient::MESH_INSTANCE_HOT_BELL).has_value(), L"Five minutes on: cold");
   }
 
   TEST_METHOD(TheOneControlBringsTheStationUpAndTheRunBeginsOnce)

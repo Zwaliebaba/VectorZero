@@ -44,6 +44,14 @@ inline constexpr double ARRIVAL_START_METERS = 2'000.0;
 /// For how long at the end of the approach the ship turns on its thrusters from flying tail first, its engine braking it,
 /// to nose up the spire and belly to the lock (Tools/StationModels/README.md section 4).
 inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
+/// The ship's main engine (C-36, D193): where its bell's exit stands along the hull's +Z, its tail, as
+/// Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb. The exhaust (StationPart::Exhaust) stands there.
+inline constexpr float SEAT_SHIP_NOZZLE_EXIT_METERS = 15.0f;
+/// How the bell's metal heats and cools (C-36): a radiatively cooled bell of a niobium alloy 1 mm thick, 8,860 kg/m³ and
+/// 300 J/(kg K), so 2,658 J/(m² K), radiating from both faces at an emissivity of 0.8. Its temperature T against T₀, its
+/// temperature at full thrust, follows du/dt = k (s - u⁴), s the thrust, with k = 2 0.8 σ T₀³ / 2,658 J/(m² K) at T₀ =
+/// 1,400 K, the bell's middle: 0.0937 a second.
+inline constexpr double ARRIVAL_BELL_RATE_PER_SECOND = 0.0937;
 /// How long the camera takes to draw back from the ship to the whole station once it is docked.
 inline constexpr std::int64_t ARRIVAL_DRAW_BACK_MILLISECONDS = 2'500;
 /// How long the light takes to climb from Command to the keel and the head of the spire.
@@ -104,6 +112,14 @@ public:
   [[nodiscard]] double ShipOutMeters(std::int64_t _nowMilliseconds) const noexcept;
   /// How far the ship has turned from flying tail first to its pose at the lock, 0 to 1, eased.
   [[nodiscard]] float ShipTurnShare(std::int64_t _nowMilliseconds) const noexcept;
+  /// How hard the main engine burns, 0 to 1 of the 10 m/s² ShipOutMeters brakes by (C-36): all of it while the ship
+  /// comes in tail first, its engine along the braking; as the thrusters turn it over, the share of the braking along the
+  /// engine's axis, the cosine of its turn; nothing once it is at the lock, or skipped there.
+  [[nodiscard]] float BurnShare(std::int64_t _nowMilliseconds) const noexcept;
+  /// The bell's temperature against its temperature at full thrust (C-36): at full thrust's from the start, since the
+  /// engine was braking before the arrival began, then following BurnShare with the lag of the metal's heat
+  /// (ARRIVAL_BELL_RATE_PER_SECOND), and cooling by radiation once the ship is at the lock.
+  [[nodiscard]] double BellHeat(std::int64_t _nowMilliseconds) const noexcept;
 
   /// How far a lamp _heightMeters up the spire is lit, 0 to 1, when the light started at _fromMeters, Command's lock,
   /// and climbs both ways at the pace that takes it over _spanMeters in ARRIVAL_CLIMB_MILLISECONDS. Dark before the
@@ -192,6 +208,11 @@ private:
 /// _geometry.lock out from its axis.
 [[nodiscard]] NeuronClient::MeshTransform ArrivalShipPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters,
                                                           const StationGeometry& _geometry, std::int64_t _nowMilliseconds) noexcept;
+
+/// Where the ship's exhaust (StationPart::Exhaust) stands in the world at _nowMilliseconds: at its bell's exit on its
+/// pose, its +Z downstream, out of the tail.
+[[nodiscard]] NeuronClient::MeshTransform ArrivalExhaustPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters,
+                                                             const StationGeometry& _geometry, std::int64_t _nowMilliseconds) noexcept;
 
 /// The point the ship's centre docks at: Command's lock, out from its face by the ship's belly (README section 4).
 [[nodiscard]] std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters,

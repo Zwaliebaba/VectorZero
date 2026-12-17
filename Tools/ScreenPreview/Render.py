@@ -780,6 +780,101 @@ def GlowLight(_pass, _world, _normal, _pixel):
   return np.floor(light + chance[..., None]) / LEVELS
 
 
+# An engine's exhaust (C-36), as MeshGlowPS.hlsl draws it on the instances its flags mark, in the exhaust's own frame:
+# the plume's light summed along each line of sight, the gas inside the bell, and the bell's metal glowing by its heat.
+MESH_INSTANCE_PLUME = 2
+MESH_INSTANCE_HOT_BELL = 4
+EXIT_RADIUS = 1.686
+THROAT_Z = -2.905
+THROAT_RADIUS = 0.756
+TAN_ALPHA = 1.0
+PROXY_SHARE = 2.5
+PROXY_LENGTH = 7.0 * EXIT_RADIUS
+APEX_DEPTH = EXIT_RADIUS / TAN_ALPHA
+PLUME_STEPS = 24
+BELL_STEPS = 8
+CHORD_MOST = 4.0 * PROXY_SHARE * (EXIT_RADIUS + PROXY_LENGTH * TAN_ALPHA)
+PLUME_COLOR = (0.55, 0.68, 1.0)
+PLUME_EXIT_RADIANCE = 3.0
+THROAT_KELVIN = 1600.0
+EXIT_KELVIN = 1200.0
+EMISSIVITY = 0.8
+STAR_KELVIN = 5772.0
+STAR_RATIO = 3496588.0
+C2_OVER_WAVELENGTH = np.array([23586.5, 26159.6, 30941.4])
+
+
+def BellRadius(_z):
+  return THROAT_RADIUS + (EXIT_RADIUS - THROAT_RADIUS) * np.clip((_z - THROAT_Z) / -THROAT_Z, 0, 1)
+
+
+def GreyBody(_kelvin):
+  kelvin = np.asarray(_kelvin, dtype=float)[..., None]
+  with np.errstate(over='ignore', divide='ignore'):
+    light = EMISSIVITY * STAR_RATIO * (np.exp(C2_OVER_WAVELENGTH / STAR_KELVIN) - 1.0) / (np.exp(C2_OVER_WAVELENGTH / np.maximum(kelvin, 500.0)) - 1.0)
+  return np.where(kelvin < 500.0, 0.0, light)
+
+
+def PlumeEmission(_point):
+  width = TAN_ALPHA * (_point[..., 2] + APEX_DEPTH)
+  near = EXIT_RADIUS / width
+  across = (_point[..., 0] ** 2 + _point[..., 1] ** 2) / (width * width)
+  return np.where(_point[..., 2] < 0.0, 0.0, near ** 4 * np.exp(-2.0 * across))
+
+
+def PlumeColumn(_eye, _toward, _from, _to):
+  apex = np.array([0.0, 0.0, -APEX_DEPTH])
+  nearest = np.sum((apex - _eye) * _toward, axis=-1)
+  miss = np.maximum(np.linalg.norm(_eye + nearest[..., None] * _toward - apex, axis=-1), 0.05 * APEX_DEPTH)
+  first = np.arctan((_from - nearest) / miss)
+  last = np.arctan((_to - nearest) / miss)
+  stride = (last - first) / PLUME_STEPS
+  total = np.zeros_like(first)
+  for i in range(PLUME_STEPS):
+    angle = first + (i + 0.5) * stride
+    cosine = np.cos(angle)
+    along = nearest + miss * np.tan(angle)
+    total += PlumeEmission(_eye + along[..., None] * _toward) * miss / (cosine * cosine)
+  return total * stride
+
+
+def BellColumn(_eye, _toward, _to):
+  start = np.where((_eye[2] > 0.0) & (_toward[..., 2] < 0.0), np.minimum(-_eye[2] / np.minimum(_toward[..., 2], -1e-12), _to), 0.0)
+  stride = (_to - start) / BELL_STEPS
+  total = np.zeros_like(_to)
+  for i in range(BELL_STEPS):
+    z = _eye[2] + (start + (i + 0.5) * stride) * _toward[..., 2]
+    total += (EXIT_RADIUS / BellRadius(np.minimum(z, 0.0))) ** 4
+  return total * stride
+
+
+def ExhaustLight(_pass, _local, _eye, _front, _flags, _lamp):
+  # MeshGlowPS.hlsl's ExhaustLight for an array of points of the exhaust's part, in its frame, seen from _eye: light, to add.
+  offset = _local - _eye
+  reach = np.linalg.norm(offset, axis=-1)
+  toward = offset / np.maximum(reach, 1e-4)[..., None]
+  bell = _local[..., 2] <= 0.005
+  inside = np.hypot(_local[..., 0], _local[..., 1]) < BellRadius(_local[..., 2])
+  if _flags & MESH_INSTANCE_HOT_BELL:
+    kelvin = (THROAT_KELVIN + (EXIT_KELVIN - THROAT_KELVIN) * np.clip((_local[..., 2] - THROAT_Z) / -THROAT_Z, 0, 1)) * _lamp
+    return np.where(bell[..., None], np.array(_pass['starColor'][:3]) * GreyBody(kelvin), 0.0)
+  column = np.zeros(len(_local))
+  shell = bell & inside
+  if shell.any():
+    column[shell] = BellColumn(_eye, toward[shell], reach[shell])
+  cone = ~bell
+  if cone.any():
+    tz = toward[cone, 2]
+    with np.errstate(divide='ignore', invalid='ignore'):
+      leaving = np.where(tz > 1e-4, (PROXY_LENGTH - _eye[2]) / tz, np.where(tz < -1e-4, -_eye[2] / tz, CHORD_MOST))
+    eyeInside = 0.0 <= _eye[2] <= PROXY_LENGTH and math.hypot(_eye[0], _eye[1]) <= PROXY_SHARE * (EXIT_RADIUS + _eye[2] * TAN_ALPHA)
+    if _front:
+      column[cone] = PlumeColumn(_eye, toward[cone], reach[cone], np.minimum(leaving, reach[cone] + CHORD_MOST))
+    elif eyeInside:
+      column[cone] = PlumeColumn(_eye, toward[cone], np.zeros(cone.sum()), reach[cone])
+  return Decode(PLUME_COLOR) * (PLUME_EXIT_RADIANCE * _lamp * column / (EXIT_RADIUS * 1.25331414))[..., None]
+
+
 # The star's shadow (D321), as NeuronClient/MeshStarShadow.h and Shader/MeshPS.hlsl make and read it: one orthographic map
 # from the star over every solid that stands still, its depth in 16 bits, and a PCSS penumbra by Valen's disc over the
 # lamps' 3 x 3 floor. The preview makes the map on the processor, in the world, from the same table and places.
@@ -1048,7 +1143,8 @@ def DrawMeshes(_image, _pass):
       corner = indices[first:first + count] + base
       if (materials[corner[0]] == GLOW) != glowPass:
         continue
-      if glowPass and not glowing:
+      exhaust = part.get('f', 0) & (MESH_INSTANCE_PLUME | MESH_INSTANCE_HOT_BELL)
+      if glowPass and not glowing and not exhaust:
         continue
       lamp = part['l']
       rows = np.array(part['w'], dtype=float).reshape(3, 4)
@@ -1056,6 +1152,10 @@ def DrawMeshes(_image, _pass):
       look = looks[part['p']]
       textured = any(slot[0] >= 0 for material in look['materials'] for slot in material['slots'])
       world = positions[corner] @ rows[:, :3].T + rows[:, 3]
+      if exhaust:
+        # MeshGlowVS.hlsl: the point in the part's frame, and the eye carried back by the rows' inverse.
+        local = positions[corner].reshape(-1, 3, 3).astype(float)
+        localEye = np.linalg.solve(rows[:, :3], np.array(_pass['eye'][:3]) - rows[:, 3])
       seen = np.concatenate([world, np.ones((len(world), 1))], axis=1) @ clip.T
       carry = np.stack([np.cross(rows[1, :3], rows[2, :3]), np.cross(rows[2, :3], rows[0, :3]), np.cross(rows[0, :3], rows[1, :3])])
       normal = normals[corner] @ carry.T
@@ -1102,6 +1202,11 @@ def DrawMeshes(_image, _pass):
         weights = pa + pb + pc
         n = (pa[..., None] * normal[t, 0] + pb[..., None] * normal[t, 1] + pc[..., None] * normal[t, 2])
         region = pixels[y0:y1, x0:x1]
+        if exhaust:
+          at = (pa[..., None] * local[t, 0] + pb[..., None] * local[t, 1] + pc[..., None] * local[t, 2]) / weights[..., None]
+          light = ExhaustLight(_pass, at[inside], localEye, area[t] > 0, exhaust, lamp)
+          region[inside, :3] = np.clip(region[inside, :3] + light, 0, 1)
+          continue
         if glowPass:
           at = pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]
           at = at / weights[..., None]

@@ -266,6 +266,9 @@
     <CopyFileToFolders Include="..\GameData\Models\DockHub.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Exhaust.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="..\GameData\Models\Freighter.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>

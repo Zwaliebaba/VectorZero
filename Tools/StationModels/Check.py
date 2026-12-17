@@ -11,7 +11,9 @@ It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
   - every part gives a material the same colour, and each part names the points the game needs (REQUIRED_NODES), every
     Top and socket on the spire's axis;
   - the parts together are within the budget, 100,000 vertices and 6.5 MB as a table of 52-byte vertices (images apart);
-  - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's.
+  - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's;
+  - Exhaust.glb is what MakeExhaust.py writes from SeatShip.glb's bell, and GameApp/Arrival.h, MeshGlowPS.hlsl and the
+    preview's Render.py give the bell where MakeExhaust.py measures it (C-36).
 It needs no Blender and no package: Python 3.11 or later.
 """
 
@@ -108,6 +110,29 @@ def CheckAll(_folder):
   return wrong, parts
 
 
+def CheckExhaust():
+  """What is wrong with the exhaust (C-36): its file against what MakeExhaust.py writes, and the bell's figures repeated."""
+  from MakeExhaust import OUT, Measured  # noqa: E402: it reads SeatShip.glb, which ReadParts has already found readable
+
+  nozzle, data = Measured()
+  throatZ, throatR, exitZ, exitR, _ = nozzle
+  wrong = []
+  if not OUT.is_file() or OUT.read_bytes() != data:
+    wrong.append('Exhaust.glb is not what MakeExhaust.py writes from SeatShip.glb: run it again')
+  figures = {
+    ROOT / 'GameApp' / 'Arrival.h': {'SEAT_SHIP_NOZZLE_EXIT_METERS': exitZ},
+    ROOT / 'NeuronClient' / 'Shader' / 'MeshGlowPS.hlsl': {'EXIT_RADIUS': exitR, 'THROAT_Z': throatZ - exitZ, 'THROAT_RADIUS': throatR},
+    ROOT / 'Tools' / 'ScreenPreview' / 'Render.py': {'EXIT_RADIUS': exitR, 'THROAT_Z': throatZ - exitZ, 'THROAT_RADIUS': throatR},
+  }
+  for path, named in figures.items():
+    text = path.read_text(encoding='utf-8')
+    for name, measured in named.items():
+      found = re.search(rf'\b{name} = (-?[0-9.]+)f?;?$', text, re.MULTILINE)
+      if found is None or abs(float(found.group(1)) - measured) > 5e-4:
+        wrong.append(f'{path.relative_to(ROOT).as_posix()}\'s {name} is not {measured:.3f}, where MakeExhaust.py measures SeatShip.glb\'s bell')
+  return wrong
+
+
 def Main():
   started = time.perf_counter()
   wrong = []
@@ -117,6 +142,8 @@ def Main():
     wrong += CheckHeader(HEADER_FILE.read_text(encoding='utf-8'))
   faults, parts = CheckAll(MODELS)
   wrong += faults
+  if not faults:
+    wrong += CheckExhaust()
   for line in wrong[:40]:
     print(f'error: {line}', file=sys.stderr)
   if wrong:
@@ -132,7 +159,7 @@ def Main():
   print(f'GameData/Models reads clean: {len(parts)} parts, {vertexCount} of {BUDGET_VERTICES} vertices, {indexCount // 3} '
         f'triangles, {TableSize(len(parts), vertexCount, indexCount)} of {BUDGET_BYTES} bytes as a table, {dropped} '
         f'triangles dropped, {lights} lights, {images} images ({distinct} distinct, held once), {size} bytes of files; one colour each for {", ".join(MATERIAL_NAMES[:len(palette)])}; '
-        f'StationParts.h names the parts and their points. {time.perf_counter() - started:.2f} s.')
+        f'StationParts.h names the parts and their points; the exhaust is SeatShip.glb\'s bell\'s. {time.perf_counter() - started:.2f} s.')
   return 0
 
 

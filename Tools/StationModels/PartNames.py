@@ -35,6 +35,7 @@ PART_IDS = {
   'Settler': 23,
   'Trader': 24,
   'Raider': 25,
+  'Exhaust': 26,
 }
 
 # What the header says of each part, beside its name, and the first line of its file.
@@ -65,6 +66,7 @@ PART_NOTES = {
   'Settler': 'the settler, 120 m',
   'Trader': "the trader's ship, 80 m",
   'Raider': 'a raider, 50 m',
+  'Exhaust': "the seat's ship's burning engine, all of glow: its hot bell and its plume (C-36)",
 }
 
 # The named points the game places ships by (ADR-077): the empty nodes each part's file must hold. StationParts.h's

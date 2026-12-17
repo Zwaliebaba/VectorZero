@@ -59,6 +59,23 @@ constexpr std::int64_t COME_ON_MILLISECONDS = 500;
   return t * t * (3.0f - 2.0f * t);
 }
 
+/// How far the ship has turned over, 0 to 1, eased, _approachMilliseconds into the approach.
+[[nodiscard]] float TurnShareAt(std::int64_t _approachMilliseconds) noexcept
+{
+  const std::int64_t turning = _approachMilliseconds - (ARRIVAL_APPROACH_MILLISECONDS - ARRIVAL_TURN_MILLISECONDS);
+  return SmoothStep(Clamp01(static_cast<double>(turning) / static_cast<double>(ARRIVAL_TURN_MILLISECONDS)));
+}
+
+/// The main engine's thrust _approachMilliseconds into the approach, while the ship comes in: the share of the braking
+/// along its axis, which the turn takes from along the braking to across it.
+[[nodiscard]] double ThrustAt(std::int64_t _approachMilliseconds) noexcept
+{
+  return std::max(0.0, std::cos(PI * 0.5 * static_cast<double>(TurnShareAt(_approachMilliseconds))));
+}
+
+/// The tick BellHeat steps the bell's heat by through the approach.
+constexpr std::int64_t BELL_TICK_MILLISECONDS = 50;
+
 [[nodiscard]] double Dot(const std::array<double, 3>& _a, const std::array<double, 3>& _b) noexcept
 {
   return _a[0] * _b[0] + _a[1] * _b[1] + _a[2] * _b[2];
@@ -203,8 +220,41 @@ double Arrival::ShipOutMeters(std::int64_t _nowMilliseconds) const noexcept
 
 float Arrival::ShipTurnShare(std::int64_t _nowMilliseconds) const noexcept
 {
-  const std::int64_t turning = ApproachMilliseconds(_nowMilliseconds) - (ARRIVAL_APPROACH_MILLISECONDS - ARRIVAL_TURN_MILLISECONDS);
-  return SmoothStep(Clamp01(static_cast<double>(turning) / static_cast<double>(ARRIVAL_TURN_MILLISECONDS)));
+  return TurnShareAt(ApproachMilliseconds(_nowMilliseconds));
+}
+
+float Arrival::BurnShare(std::int64_t _nowMilliseconds) const noexcept
+{
+  const ArrivalPhase phase = Phase(_nowMilliseconds);
+  if (phase != ArrivalPhase::Dark && phase != ArrivalPhase::Approach)
+  {
+    return 0.0f;
+  }
+  return static_cast<float>(ThrustAt(ApproachMilliseconds(_nowMilliseconds)));
+}
+
+double Arrival::BellHeat(std::int64_t _nowMilliseconds) const noexcept
+{
+  // Through the approach, by the midpoint rule a tick at a time, the thrust at each tick's middle; at the lock the burn
+  // is over, and du/dt = -k u⁴ has its own answer: u = (u₀⁻³ + 3 k t)^(-1/3).
+  const double rate = ARRIVAL_BELL_RATE_PER_SECOND * static_cast<double>(BELL_TICK_MILLISECONDS) / 1000.0;
+  const std::int64_t approach = ApproachMilliseconds(_nowMilliseconds);
+  double heat = 1.0;
+  for (std::int64_t tick = 0; tick < approach; tick += BELL_TICK_MILLISECONDS)
+  {
+    const std::int64_t length = std::min(BELL_TICK_MILLISECONDS, approach - tick);
+    const double share = rate * static_cast<double>(length) / static_cast<double>(BELL_TICK_MILLISECONDS);
+    const double thrust = ThrustAt(tick + length / 2);
+    const double half = heat + 0.5 * share * (thrust - heat * heat * heat * heat);
+    heat += share * (thrust - half * half * half * half);
+  }
+  const ArrivalPhase phase = Phase(_nowMilliseconds);
+  if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)
+  {
+    return heat;
+  }
+  const double cooling = static_cast<double>(std::max<std::int64_t>(0, _nowMilliseconds - DockedAt())) / 1000.0;
+  return std::pow(1.0 / (heat * heat * heat) + 3.0 * ARRIVAL_BELL_RATE_PER_SECOND * cooling, -1.0 / 3.0);
 }
 
 float Arrival::LampAt(float _heightMeters, float _fromMeters, float _spanMeters, std::int64_t _nowMilliseconds) const noexcept
@@ -415,6 +465,13 @@ MeshTransform ArrivalShipPose(const Arrival& _arrival, double _turnRadians, floa
     NeuronClient::MeshThen(NeuronClient::MeshTurned(MeshAxis::X, pitch), NeuronClient::MeshTurned(MeshAxis::Y, _turnRadians));
   return NeuronClient::MeshThen(turned, NeuronClient::MeshMoved(static_cast<float>(dock[0] + face[0] * out), static_cast<float>(dock[1]),
                                                                 static_cast<float>(dock[2] + face[2] * out)));
+}
+
+MeshTransform ArrivalExhaustPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters, const StationGeometry& _geometry,
+                                 std::int64_t _nowMilliseconds) noexcept
+{
+  return NeuronClient::MeshThen(NeuronClient::MeshMoved(0.0f, 0.0f, SEAT_SHIP_NOZZLE_EXIT_METERS),
+                                ArrivalShipPose(_arrival, _turnRadians, _lockHeightMeters, _geometry, _nowMilliseconds));
 }
 
 ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians, double _aspect, double _lookYawRadians,
