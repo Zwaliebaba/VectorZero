@@ -20,6 +20,7 @@
 #include "Message.h"
 #include "Order.h"
 #include "OutpostReport.h"
+#include "OutcomeRail.h"
 #include "PlaceView.h"
 #include "Report.h"
 #include "RequestRail.h"
@@ -1022,6 +1023,49 @@ public:
 TEST_CLASS(ChamberlainRailTests)
 {
 public:
+  TEST_METHOD(ReducingMotionDuringDepartureRestoresTheMapOnce)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    bench.motion = true;
+    static_cast<void>(bench.Frame());
+    bench.screen.ZoomOut();
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Wait(100));
+    Assert::IsTrue(bench.screen.Zoom().Gliding());
+    bench.reduced = true;
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+    bench.reduced = false;
+    static_cast<void>(bench.Wait(100));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+  }
+
+  TEST_METHOD(ARefusedSurveyIsReportedOnceAndOnlyWhenHeard)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    bench.motion = true;
+    CommonLogic::Order order;
+    order.kind = CommonLogic::OrderKind::SendShip;
+    order.id = 42;
+    order.site = bench.marrow;
+    order.errand = CommonLogic::ShipErrand::Survey;
+    order.sent = bench.now;
+    bench.view.Record(order, CommonLogic::OrderMoments{});
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(GameApp::OutcomeRailItems(bench.Feed(), {}).empty());
+    CommonLogic::OrderResult answer;
+    answer.order = order.id;
+    answer.sendRefusal = CommonLogic::SendRefusal::NotDocked;
+    bench.Hear(answer, bench.now);
+    static_cast<void>(bench.Wait(100));
+    Assert::IsTrue(bench.ShowsStarting(L"Order failed"));
+    const auto news = GameApp::OutcomeRailItems(bench.Feed(), {});
+    Assert::IsTrue(news.size() == 1 && news.front().orderId == order.id && news.front().detail.starts_with(L"It is not docked"));
+    static_cast<void>(bench.Wait(2'400));
+    Assert::IsFalse(bench.ShowsStarting(L"Order failed"));
+    Assert::AreEqual(std::size_t{1}, GameApp::OutcomeRailItems(bench.Feed(), {}).size());
+  }
+
   TEST_METHOD(ReviewingASurveyFromTheMapOpensTheShipWithoutSendingIt)
   {
     SystemBench bench(SYSTEM_TABLET);
@@ -1058,6 +1102,7 @@ public:
   TEST_METHOD(TheFirstBuildHintOpensAFreeSiteForTheShipyard)
   {
     SystemBench bench(SYSTEM_TABLET);
+    bench.motion = true;
     std::vector<CommonLogic::OrderRequest> sent;
     bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
     {
@@ -1073,6 +1118,13 @@ public:
     static_cast<void>(bench.Tap(L"Add to build queue"));
     Assert::IsTrue(sent.size() == 1 && sent.front().kind == CommonLogic::OrderKind::Build &&
                    sent.front().module == CommonLogic::ModuleKind::Shipyard && sent.front().outpostSite == 3);
+
+    Assert::IsTrue(bench.Shows(L"Order queued"));
+    static_cast<void>(bench.Wait(360));
+    Assert::IsTrue(bench.Shows(L"Order queued"));
+    static_cast<void>(bench.Wait(2'040));
+    Assert::IsFalse(bench.Shows(L"Order queued"));
+    Assert::AreEqual(std::size_t{1}, sent.size());
 
     // The Shipyard sent: the next hint is the Array, behind it in the queue (D262), and it opens on the Array.
     bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);

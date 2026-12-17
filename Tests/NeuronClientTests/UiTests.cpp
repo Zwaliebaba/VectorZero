@@ -148,6 +148,32 @@ public:
     Assert::IsFalse(ui.Deadline().has_value());
   }
 
+  TEST_METHOD(AClosingSheetKeepsTheSceneUnderneathItQuiet)
+  {
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    const Rect area = {50, 50, 200, 150};
+    const auto frame = [&](std::int64_t _time, bool _show, const std::vector<InputEvent>& _events)
+    {
+      draw.Clear();
+      ui.Begin({{1600, 1000}, {10.0, true}, _events, _time}, draw);
+      if (_show)
+      {
+        ui.Sheet(BUTTON, area, ui.Colors().panel);
+      }
+      const bool reached = !ui.WorldInput().empty();
+      ui.End();
+      return reached;
+    };
+    const auto tap = Event(InputKind::Tap, area.Center());
+    Assert::IsFalse(frame(0, true, {}));
+    Assert::IsFalse(frame(40, false, {tap}));
+    Assert::IsFalse(frame(80, false, {tap}));
+    Assert::IsFalse(frame(160, false, {}));
+    Assert::IsFalse(ui.Deadline().has_value());
+    Assert::IsTrue(frame(161, false, {tap}));
+  }
+
   TEST_METHOD(ReversingTheFoldRetracesOnlyTheElapsedTime)
   {
     NeuronClient::Ui ui(FakeMeasure);

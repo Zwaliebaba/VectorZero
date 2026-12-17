@@ -1570,7 +1570,7 @@ public:
     static_cast<void>(harness.Tap(L"Alter"));
     Assert::IsTrue(harness.Screen().Sending().has_value() && harness.Screen().Sending()->ship == 5u);
     Assert::IsTrue(answers.empty());
-    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("send-sheet-send", 0)));
+    static_cast<void>(harness.Tap(L"Send"));
     Assert::AreEqual(std::size_t{1}, shipsSent.size());
     Assert::AreEqual(5u, shipsSent[0]);
     Assert::AreEqual(std::size_t{1}, answers.size());
@@ -2495,6 +2495,19 @@ public:
 
   // ADR-047: what appears while the player is looking is marked new for a while, and what was there
   // when they arrived is not.
+  TEST_METHOD(AnOfferKeepsItsIdentityWhenItsWordsChange)
+  {
+    GameApp::RailCard card;
+    card.heading = GameApp::RailHeading::Offer;
+    card.jump = {GameApp::RailJump::Kind::Opportunity, 3};
+    card.title = L"Spare parts";
+    const auto key = card.Key();
+    card.detail = L"Ready for collection";
+    Assert::IsTrue(key == card.Key());
+    ++card.jump.index;
+    Assert::IsTrue(key != card.Key());
+  }
+
   TEST_METHOD(ACardThatAppearsIsMarkedNewForAWhile)
   {
     BaseSnapshot before;
