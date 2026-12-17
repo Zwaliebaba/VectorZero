@@ -555,6 +555,15 @@ std::optional<MapMark> SystemView::PickDrawn(Point _window, float _targetPixels)
       return MapMark{MapMarkKind::Star, 0, {}};
     }
   }
+  // A visible tag can lie entirely outside its disc's touch radius. It has the same subject as
+  // the keyboard target on the retained frame. An actual mark under the finger always wins.
+  for (const KeyTarget& tag : KeyTargets())
+  {
+    if (tag.rect.Contains(_window))
+    {
+      return tag.mark;
+    }
+  }
   return std::nullopt;
 }
 

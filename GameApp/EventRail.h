@@ -131,6 +131,8 @@ public:
   void SetCollapsed(bool _collapsed) noexcept
   {
     m_collapsed = _collapsed;
+    // Width or Height samples this layout next. A portrait map supplies its own boundary.
+    m_inMotion = false;
   }
 
   /// Reads _base before the frame is laid out: the panel opens if more now requires attention than when

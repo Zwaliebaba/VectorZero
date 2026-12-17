@@ -2124,6 +2124,32 @@ public:
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering, L"Answered where the rail answers it: Cradle's planet screen");
   }
 
+  TEST_METHOD(AHeldMapLabelSelectsItsBodyWithoutMovingTheCamera)
+  {
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      bench.motion = true;
+      bench.OnTheMap();
+      static_cast<void>(bench.Wait(300));
+      const auto pose = bench.screen.Map().Camera().Shown();
+      const auto targets = bench.screen.Map().KeyTargets();
+      const auto tag =
+        std::ranges::find_if(targets, [&](const auto& _target)
+                             { return _target.mark.kind == GameApp::MapMarkKind::Body && _target.mark.index == bench.cradle.index; });
+      Assert::IsTrue(tag != targets.end());
+      NeuronClient::InputEvent event;
+      event.kind = NeuronClient::InputKind::Press;
+      event.position = tag->rect.Center();
+      static_cast<void>(bench.Frame({event}));
+      static_cast<void>(bench.Wait(60));
+      event.kind = NeuronClient::InputKind::Tap;
+      static_cast<void>(bench.Frame({event}));
+      Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->body == bench.cradle);
+      Assert::IsTrue(bench.screen.Map().Camera().Shown() == pose);
+    }
+  }
+
   TEST_METHOD(ASecondTapEntersOnlyWhenTheViewHasNotMoved)
   {
     // M15: a second tap on an owned outpost enters it, but only if the camera has not moved between
