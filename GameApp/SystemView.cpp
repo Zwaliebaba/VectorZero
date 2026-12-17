@@ -1239,6 +1239,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     pose.tiltRadians = NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES * std::numbers::pi / 180.0;
     m_camera.EaseTo(pose, system, seconds);
   }
+  float diagramAlpha = 1.0f;
   if (m_pendingGlide.has_value())
   {
     // A frame of the system screen's glide (M29): never written to the map's pose, which it is given.
@@ -1251,6 +1252,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     const MapPose mapPose = glide.map.value_or(m_opening.value_or(m_camera.Shown()));
     const MapPose from = glide.from.has_value() ? BodyPose(*glide.from, mapPose, system, seconds) : mapPose;
     m_camera.Place(PoseBetween(from, BodyPose(glide.to, mapPose, system, seconds), glide.closeness, system, seconds));
+    // The map's annotations recede with the camera, so reversing the glide retraces the fade.
+    // Between two outposts the map is only a passing view of the world.
+    const float left = static_cast<float>(std::clamp(1.0 - glide.closeness, 0.0, 1.0));
+    diagramAlpha = glide.from.has_value() ? 0.0f : left * left * (3.0f - 2.0f * left);
     m_pendingGlide.reset();
   }
   if (std::exchange(m_pendingOpening, false) && m_opening.has_value())
@@ -2116,6 +2121,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
 
   // ── 2, the diagram (AC-19): flat theme tokens over the world, never lit ──────────────────────────
   // Each ring once, as hairline polylines cut where they leave the view (M41) and where a body stands.
+  const DrawList::Mark diagram = draw.Here();
   const float leastChord = RING_LEAST_CHORD_PIXELS;
   std::vector<Point> piece;
   std::vector<std::pair<float, float>> open;
@@ -2178,7 +2184,23 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       const float size = _ui.Pixels(1.2);
       const float radius = disc.radiusPixels + size;
       const float stroke = std::max(1.0f, _ui.Pixels(0.23));
-      const Color cyan = theme.home.WithAlpha(disc.sphere);
+      // Ease out before the moon shares its primary's tap target (D236). Keep the YOU tag.
+      float visibility = disc.sphere;
+      if (disc.primary.has_value())
+      {
+        const SceneDisc& primary = m_scene.discs[*disc.primary];
+        if (primary.depth > 0.0)
+        {
+          const float apart = std::max(std::abs(disc.pixel.x - primary.pixel.x), std::abs(disc.pixel.y - primary.pixel.y));
+          const float free = std::clamp(apart / _ui.TargetPixels() - 0.5f, 0.0f, 1.0f);
+          visibility *= free * free * (3.0f - 2.0f * free);
+        }
+      }
+      if (visibility <= 0.0f)
+      {
+        continue;
+      }
+      const Color cyan = theme.home.WithAlpha(visibility);
       // Leave space for the house at the top. The four selection corners remain outside the arcs.
       constexpr float PI = std::numbers::pi_v<float>;
       for (int quadrant = 0; quadrant < 4; ++quadrant)
@@ -2412,6 +2434,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
         }
       }
     }
+  }
+
+  if (diagramAlpha < 1.0f)
+  {
+    draw.FadeSince(diagram, diagramAlpha);
   }
 
   // ── The legend, and when to draw again ─────────────────────────────────────────────────────────

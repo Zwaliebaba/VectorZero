@@ -147,3 +147,7 @@ The owner answered what PR 4 left open on the same day, with the captures beside
 ## System Map dust and stars
 
 The same directional cloud warp now displaces the finer dust layer. The dim end of the star distribution falls to 0.34 and the spread rises to 0.46, keeping the maximum and the cross threshold. Star positions, physical density, edge light and station exposure are unchanged.
+
+## Home and the handoff
+
+The home ring fades as its moon approaches the primary's shared tap target. The diagram and its labels fade together on the existing map leg of the handoff. Their opacity follows the same pose on the way back. A direct glide between stations has no intervening chart annotations. This uses the draw list's existing fade and adds no animation clock, stored pose or input state.
