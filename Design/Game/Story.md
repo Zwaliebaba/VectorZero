@@ -1,6 +1,6 @@
 # Vector:Zero: The Story
 
-**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D298 of 15 December amends one of them. Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
+**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D298 of 15 December and D330 of 17 December amend one of them. Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
 
 ## 1. What is decided
 
@@ -16,6 +16,8 @@
 **Decided (D275). Before G0's build is cut the story adds text only:** a premise at the first sitting, one planted question, and one question in the debrief. The discoveries and the chronicle are designed after G1B, with the aim of the stage after B (D268).
 
 **Amended (D298).** One thing more than text goes in before the cut: the home station is the first expedition's, dark when the player arrives, and the player brings it up (`3DPlan.md`). It changes neither the save nor a rule.
+
+**Amended (D330).** The arrival becomes a film of about two minutes before the cut, and shows one of the expedition's ships, dark, in orbit near the station: seen there and in the base view's sky, and not yet reachable (`3DPlan.md` section 5). It changes neither the save nor a rule.
 
 **Why.** After the cut nothing that changes the save or the first week's rules goes in (`MvpPlan.md:15`), and text changes neither. G0 then says whether the premise makes a newcomer curious, before thirty records are written on it.
 
@@ -102,7 +104,7 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 
 - **The premise**, as in section 3, at the first sitting. It is told in the arrival, as the ship closes on the dark station, on every device (D309; `3DPlan.md` section 5; ADR-073), and the first hint shows its title and its instruction alone. The arrival is shown at a new run's first launch, so the premise needs no saved state of its own.
 - **One planted line**, in the words C-06 gives the first inbound raid, the scout every player sights on day 3 (D184): "It answers with the call sign of a ship of the first expedition." It stands on the contact's card for the raid's whole life. Its hour and its source are filled from the report, as on any line. It ties the raiders to the wrecks on the first day without saying what happened: a reader can take the scout for the expedition's survivors as readily as for its killers, and ring 2 settles which. It is a signal the seat's sensor receives, so it says nothing the seat could not know (section 4, rule 3).
-- **Nothing that reads as an offer.** A line on a survey's result, such as old marks on a site, was weighed and left out: it hints at an action the build does not have, which is the fault P-02 names. A line on the derelict's card naming it a ship of the expedition was weighed too and left out: it would be a second line where D275 allows one, and it would tie the story to a card that pays, against rule 4 of section 4.
+- **Nothing that reads as an offer.** A line on a survey's result, such as old marks on a site, was weighed and left out: it hints at an action the build does not have, which is the fault P-02 names. A line on the derelict's card naming it a ship of the expedition was weighed too and left out: it would be a second line where D275 allows one, and it would tie the story to a card that pays, against rule 4 of section 4. D330's wreck is the one exception, by the owner's choice: it is seen, with no card and no line, and it does hint at an action the build does not have until A-05 gives it one.
 - **One question in G0's debrief:** "What did you want to find out?" It is asked before any question that names the raiders or the first expedition.
 
 **Decided (D309). The premise moves to the arrival.** By the owner's choice of 15 December 2026. On a phone, a rail's strip grown to hold the premise left the station some 15 mm, where its marks overlap; told in the arrival, the premise needs no room on the base screen, and the first hint holds the build alone. **Set aside:** the phone alone dropping the premise for good; no station on the phone until the first order; and the premise's card laid over the station.

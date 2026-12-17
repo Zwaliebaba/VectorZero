@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** Two decisions stand on this page, D328 and D329, both taken by the owner on 17 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** Three decisions stand on this page, D328, D329 and D330, all taken by the owner on 17 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -8,7 +8,7 @@
 
 **Why.** In the owner's words on 17 December 2026: "add XAudio2 and 3D audio to the game code and support event sounds and background music using wav files as source", with a background for the start and an engine for the ship that arrives as its test.
 
-**Decided (D328). The background plays from the launch,** before the arrival, from the moment the device is ready.
+**Decided (D328, as D330 amends it). The background plays from the launch of a restored run,** from the moment the device is ready. **On a new run the music waits for the lights (D330):** the arrival's black is silent, the ship's own sounds carry the approach, and the music enters when the station is brought up and plays on as the background. A skipped arrival is quiet until then too. **Set aside (D330):** the loop under the whole arrival, as first built; and two pieces, one for the approach and one from the lights.
 
 **Decided (D328). The arrival's engine is heard from where it is while it burns,** panned, quietened with distance and shifted in pitch by the ship's speed. **Sound is the one exception to D193:** in vacuum nothing would carry the engine to the camera, and the owner chose to hear it.
 
@@ -44,7 +44,9 @@ Which cue each event gets is named as each is built.
 
 **A reading. Half the Doppler shift is heard:** at the whole, the engine starts near half an octave high; at half, 1.18 times, falling to 1.02 at the cut-off.
 
-**A reading. The background loops on for as long as the game runs,** under the base screen as under the arrival, and on a restored run's launch as on a new run's. "From launch" said where it starts, not where it ends.
+**A reading. The background loops on for as long as the game runs,** once it has begun: from the launch of a restored run, and from the lights of a new one (D330). "From launch" said where it starts, not where it ends.
+
+**A reading. The piece that enters at the lights is the background itself,** begun there, until the owner supplies a piece of its own for the moment under another name.
 
 ## 3. Open
 
