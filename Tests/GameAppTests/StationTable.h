@@ -36,7 +36,7 @@ inline constexpr std::array<Box, 27> PART_BOXES = {{
   {{-20.7f, -10.5f, -22.5f}, {20.7f, 10.5f, 22.5f}},   {{-14.4f, -11.5f, -30.0f}, {14.4f, 11.5f, 30.0f}},
   {{-19.0f, -5.5f, -55.0f}, {19.0f, 5.5f, 55.0f}},     {{-17.7f, -17.7f, -60.0f}, {17.7f, 17.7f, 60.0f}},
   {{-15.0f, -10.0f, -40.0f}, {15.0f, 12.1f, 40.0f}},   {{-17.4f, -9.0f, -25.0f}, {17.4f, 9.0f, 25.0f}},
-  {{-34.0f, -34.0f, -2.9f}, {34.0f, 34.0f, 11.8f}},
+  {{-0.7f, -0.7f, -2.9f}, {0.7f, 0.7f, -2.9f}},
 }};
 
 /// A table with every part as a box of its size and nothing to draw: the view reads only the parts. They are laid

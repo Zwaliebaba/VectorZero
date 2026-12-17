@@ -36,22 +36,25 @@ inline constexpr std::int64_t ARRIVAL_FADE_MILLISECONDS = 2'500;
 inline constexpr std::int64_t ARRIVAL_PREMISE_READING_MILLISECONDS = 8'000;
 /// How far the player looks round, about the vertical or up and down, before the premise has faded from it whole.
 inline constexpr double ARRIVAL_PREMISE_ASIDE_RADIANS = 0.35;
-/// How long the ship takes from the start of its approach to the lock: with the black, about twenty seconds.
+/// How long the ship takes from the start of its approach to the lock: its main engine's burn, then its thrusters' (D325);
+/// with the black, about twenty seconds.
 inline constexpr std::int64_t ARRIVAL_APPROACH_MILLISECONDS = 20'000;
-/// How far out the ship starts, along the lock's face (D193): 2 km, where the station of D94's start, 130 m tall, is a
-/// small dark shape against the stars.
-inline constexpr double ARRIVAL_START_METERS = 2'000.0;
-/// For how long at the end of the approach the ship turns on its thrusters from flying tail first, its engine braking it,
-/// to nose up the spire and belly to the lock (Tools/StationModels/README.md section 4).
+/// The course (D325, ADR-073 amended for C-36), every figure exact in binary. The main engine brakes the ship, tail first,
+/// from ARRIVAL_START_SPEED at 10 m/s², about 1 g, what a small ship's engine gives, for ARRIVAL_BURN_MILLISECONDS, and
+/// cuts off at ARRIVAL_CUTOFF_SPEED, 25.625 m out. The thrusters then brake it at 0.5125 m/s² to rest at the lock over
+/// the rest of the approach: they turn it over in its first ARRIVAL_TURN_MILLISECONDS, far enough out that its tail
+/// never comes nearer Command's face than it lies when docked, then bring it in belly first. It starts 576.875 m out.
+inline constexpr double ARRIVAL_START_METERS = 576.875;
+inline constexpr double ARRIVAL_START_SPEED_METERS_PER_SECOND = 105.125;
+inline constexpr std::int64_t ARRIVAL_BURN_MILLISECONDS = 10'000;
+inline constexpr double ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND = 5.125;
+/// For how long after the cut-off the thrusters turn the ship from flying tail first, its engine braking it, to nose up
+/// the spire and belly to the lock (Tools/StationModels/README.md section 4).
 inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
 /// The ship's main engine (C-36, D193): where its bell's exit stands along the hull's +Z, its tail, as
-/// Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb. The exhaust (StationPart::Exhaust) stands there.
+/// Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb. The engine's hot face (StationPart::Exhaust), the
+/// core seen through the throat, is placed from there.
 inline constexpr float SEAT_SHIP_NOZZLE_EXIT_METERS = 15.0f;
-/// How the bell's metal heats and cools (C-36): a radiatively cooled bell of a niobium alloy 1 mm thick, 8,860 kg/m³ and
-/// 300 J/(kg K), so 2,658 J/(m² K), radiating from both faces at an emissivity of 0.8. Its temperature T against T₀, its
-/// temperature at full thrust, follows du/dt = k (s - u⁴), s the thrust, with k = 2 0.8 σ T₀³ / 2,658 J/(m² K) at T₀ =
-/// 1,400 K, the bell's middle: 0.0937 a second.
-inline constexpr double ARRIVAL_BELL_RATE_PER_SECOND = 0.0937;
 /// How long the camera takes to draw back from the ship to the whole station once it is docked.
 inline constexpr std::int64_t ARRIVAL_DRAW_BACK_MILLISECONDS = 2'500;
 /// How long the light takes to climb from Command to the keel and the head of the spire.
@@ -107,19 +110,14 @@ public:
   [[nodiscard]] std::optional<std::int64_t> RisingMilliseconds(std::int64_t _nowMilliseconds) const noexcept;
 
   /// How far the ship's centre stands out from where it docks, along the lock's face: ARRIVAL_START_METERS at the start,
-  /// 0 at the lock. Its engine brakes it at a constant 10 m/s², from 200 m/s, which is what a small ship's main engine
-  /// gives: ShipOut = ARRIVAL_START_METERS (1 - t / T)².
+  /// 0 at the lock, at rest (D325). With v the cut-off speed, R the thrusters' time and s what is left of it, ShipOut =
+  /// v s² / 2R after the cut-off; and with r the burn's time left, d = v R / 2 + r (v + 10 m/s² r / 2) before it.
   [[nodiscard]] double ShipOutMeters(std::int64_t _nowMilliseconds) const noexcept;
   /// How far the ship has turned from flying tail first to its pose at the lock, 0 to 1, eased.
   [[nodiscard]] float ShipTurnShare(std::int64_t _nowMilliseconds) const noexcept;
-  /// How hard the main engine burns, 0 to 1 of the 10 m/s² ShipOutMeters brakes by (C-36): all of it while the ship
-  /// comes in tail first, its engine along the braking; as the thrusters turn it over, the share of the braking along the
-  /// engine's axis, the cosine of its turn; nothing once it is at the lock, or skipped there.
+  /// How hard the main engine burns, 0 or 1 (C-36, D325): 1 while it brakes the ship tail first, from the start to the
+  /// cut-off; 0 from the cut-off, while the thrusters turn the ship over, at the lock, or skipped there.
   [[nodiscard]] float BurnShare(std::int64_t _nowMilliseconds) const noexcept;
-  /// The bell's temperature against its temperature at full thrust (C-36): at full thrust's from the start, since the
-  /// engine was braking before the arrival began, then following BurnShare with the lag of the metal's heat
-  /// (ARRIVAL_BELL_RATE_PER_SECOND), and cooling by radiation once the ship is at the lock.
-  [[nodiscard]] double BellHeat(std::int64_t _nowMilliseconds) const noexcept;
 
   /// How far a lamp _heightMeters up the spire is lit, 0 to 1, when the light started at _fromMeters, Command's lock,
   /// and climbs both ways at the pace that takes it over _spanMeters in ARRIVAL_CLIMB_MILLISECONDS. Dark before the

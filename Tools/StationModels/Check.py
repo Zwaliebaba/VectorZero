@@ -12,8 +12,8 @@ It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
     Top and socket on the spire's axis;
   - the parts together are within the budget, 100,000 vertices and 6.5 MB as a table of 52-byte vertices (images apart);
   - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's;
-  - Exhaust.glb is what MakeExhaust.py writes from SeatShip.glb's bell, and GameApp/Arrival.h, MeshGlowPS.hlsl and the
-    preview's Render.py give the bell where MakeExhaust.py measures it (C-36).
+  - Exhaust.glb is what MakeExhaust.py writes from SeatShip.glb's bell, and GameApp/Arrival.h places it at the exit
+    MakeExhaust.py measures (C-36).
 It needs no Blender and no package: Python 3.11 or later.
 """
 
@@ -111,25 +111,18 @@ def CheckAll(_folder):
 
 
 def CheckExhaust():
-  """What is wrong with the exhaust (C-36): its file against what MakeExhaust.py writes, and the bell's figures repeated."""
+  """What is wrong with the exhaust (C-36): its file against what MakeExhaust.py writes, and its place on the ship."""
   from MakeExhaust import OUT, Measured  # noqa: E402: it reads SeatShip.glb, which ReadParts has already found readable
 
   nozzle, data = Measured()
-  throatZ, throatR, exitZ, exitR, _ = nozzle
+  exitZ = nozzle[2]
   wrong = []
   if not OUT.is_file() or OUT.read_bytes() != data:
     wrong.append('Exhaust.glb is not what MakeExhaust.py writes from SeatShip.glb: run it again')
-  figures = {
-    ROOT / 'GameApp' / 'Arrival.h': {'SEAT_SHIP_NOZZLE_EXIT_METERS': exitZ},
-    ROOT / 'NeuronClient' / 'Shader' / 'MeshGlowPS.hlsl': {'EXIT_RADIUS': exitR, 'THROAT_Z': throatZ - exitZ, 'THROAT_RADIUS': throatR},
-    ROOT / 'Tools' / 'ScreenPreview' / 'Render.py': {'EXIT_RADIUS': exitR, 'THROAT_Z': throatZ - exitZ, 'THROAT_RADIUS': throatR},
-  }
-  for path, named in figures.items():
-    text = path.read_text(encoding='utf-8')
-    for name, measured in named.items():
-      found = re.search(rf'\b{name} = (-?[0-9.]+)f?;?$', text, re.MULTILINE)
-      if found is None or abs(float(found.group(1)) - measured) > 5e-4:
-        wrong.append(f'{path.relative_to(ROOT).as_posix()}\'s {name} is not {measured:.3f}, where MakeExhaust.py measures SeatShip.glb\'s bell')
+  arrival = ROOT / 'GameApp' / 'Arrival.h'
+  found = re.search(r'\bSEAT_SHIP_NOZZLE_EXIT_METERS = (-?[0-9.]+)f;$', arrival.read_text(encoding='utf-8'), re.MULTILINE)
+  if found is None or abs(float(found.group(1)) - exitZ) > 5e-4:
+    wrong.append(f'GameApp/Arrival.h\'s SEAT_SHIP_NOZZLE_EXIT_METERS is not {exitZ:.3f}, where MakeExhaust.py measures SeatShip.glb\'s bell\'s exit')
   return wrong
 
 

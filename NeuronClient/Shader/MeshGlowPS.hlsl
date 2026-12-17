@@ -14,19 +14,11 @@
 // The light is added over the frame, and the alpha left as it is: with multisampling the resolve then lays it over
 // the frame as light added (MeshResolvePS.hlsl).
 //
-// The same pass draws an engine's exhaust (C-36), on the instances its flags mark, in the exhaust's own frame: its origin
-// the middle of the bell's exit, its +Z downstream. Under D193, what is seen of a burning engine in vacuum is light the
-// gas and the metal give themselves; nothing is there for it to light:
-//
-// - The bell is radiatively cooled: its metal glows by its heat, as a grey body of EMISSIVITY at a temperature that falls
-//   from its throat to its exit, and follows the engine's burn with the lag of its own heat (GameApp's NozzleHeat). Its
-//   light is Planck's law at three wavelengths, against a white face under the star the scene is lit by.
-// - The plume expands freely into vacuum: a broad cone, its density falling as the square of the distance and across it
-//   as a Gaussian of the angle, 1/e at ALPHA (Simons' model gives 43 to 46 degrees for this bell). Its light is from
-//   collisions, two bodies at a time, so it goes as the density squared: brightest at the exit, and gone a few exit
-//   radii out. It is optically thin, so what reaches the eye is its emission summed along the line of sight, from where
-//   the line enters the cone to where it leaves it, or the solids hide it. The gas inside the bell is the same gas,
-//   denser by the bell's area ratio.
+// The same pass draws a hot face of a ship's engine (C-36), on the instances MESH_INSTANCE_HOT marks: what of a nuclear
+// thermal engine burning hydrogen gives light of its own in vacuum (D193). Not its plume: hydrogen has no dipole, and
+// the Balmer lines' upper level is 2.7e-23 of the gas at the core's 2,700 K. Not its bell: the hydrogen cools it on its
+// way to the core. The core's exit face, seen through the throat, is a grey body at the core's temperature: its light is
+// Planck's law at three wavelengths against a white face under the star the scene is lit by.
 
 cbuffer Scene : register(b0)
 {
@@ -46,7 +38,7 @@ cbuffer Scene : register(b0)
 cbuffer Instance : register(b1)
 {
   float4 g_worldRows[3]; // where the part stands
-  float g_lamp;          // an exhaust's: the plume's thrust, or the bell's temperature against full thrust's; the Shield's none
+  float g_lamp;          // a hot face's temperature against CORE_KELVIN; the Shield's none
   uint g_part;
   uint g_lightFirst;
   uint g_lightCount; // the high 16 bits: the instance's flags
@@ -57,8 +49,6 @@ struct GlowVertex
   float4 position : SV_Position;
   float3 world : WORLD;
   float3 normal : NORMAL;
-  float3 local : LOCAL;  // the point in the part's own frame
-  float3 localEye : EYE; // the eye in the part's own frame
 };
 
 static const float PI = 3.14159265;
@@ -137,157 +127,37 @@ float3 LinearFromDisplay(float3 _display)
   return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
 }
 
-// The exhaust's flags (MeshView.h): MESH_INSTANCE_PLUME and MESH_INSTANCE_HOT_BELL, in the high half of g_lightCount.
-static const uint PLUME = 2u;
-static const uint HOT_BELL = 4u;
-
-// The seat's ship's bell, as Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb and builds Exhaust.glb on
-// it, in metres from the middle of its exit: the exit's inner radius, and the throat's place and radius.
-static const float EXIT_RADIUS = 1.686;
-static const float THROAT_Z = -2.905;
-static const float THROAT_RADIUS = 0.756;
-// The plume's spread, and the cone Exhaust.glb holds it in, as MakeExhaust.py builds it.
-static const float TAN_ALPHA = 1.0;
-static const float PROXY_SHARE = 2.5;
-static const float PROXY_LENGTH = 7.0 * EXIT_RADIUS;
-// Where the plume's cone would meet the axis upstream: its density falls as the square of the distance from there.
-static const float APEX_DEPTH = EXIT_RADIUS / TAN_ALPHA;
-static const uint PLUME_STEPS = 24;
-static const uint BELL_STEPS = 8;
-// A line of sight that leaves the cone through its side is summed no farther than this: past the cone there is no light.
-static const float CHORD_MOST = 4.0 * PROXY_SHARE * (EXIT_RADIUS + PROXY_LENGTH * TAN_ALPHA);
-// The plume's colour, as the screen shows it, and how bright a line of sight straight across the exit is against a white
-// face under the star (C-36): chosen, since no propellant is named.
-static const float3 PLUME_COLOR = float3(0.55, 0.68, 1.0);
-static const float PLUME_EXIT_RADIANCE = 3.0;
-
-// The bell's metal at full thrust: its throat end and its exit, in kelvin, and how near a black body it is: a niobium
-// alloy's silicide coating.
-static const float THROAT_KELVIN = 1600.0;
-static const float EXIT_KELVIN = 1200.0;
-static const float EMISSIVITY = 0.8;
+// MESH_INSTANCE_HOT (MeshView.h), in the high half of g_lightCount.
+static const uint HOT = 2u;
+// The core of a nuclear thermal engine at full power, and the hydrogen leaving it: 2,700 K (NASA NTRS 20190002787). After
+// the burn a trickle of hydrogen carries the decay heat away at a high, roughly constant exit temperature (OSTI 4174542).
+static const float CORE_KELVIN = 2700.0;
+// The fuel's faces: carbide and graphite, near a black body.
+static const float EMISSIVITY = 0.85;
 // The star the scene is lit by (D193): a body of 5,772 K giving 18 W/m2 at Cradle. A white face under it sends back
-// 18 W/m2 over pi steradians, in the star's spectrum: sigma T^4 / 18 is the black body's radiance at the star's temperature
-// against that face's, bolometric.
+// 18 W/m2 over pi steradians, in the star's spectrum: sigma T^4 / 18 is the black body's radiance at the star's
+// temperature against that face's, bolometric.
 static const float STAR_KELVIN = 5772.0;
 static const float STAR_RATIO = 3496588.0;
 // The second radiation constant, 0.01438777 m K, over the red, green and blue wavelengths, 610, 550 and 465 nm.
 static const float3 C2_OVER_WAVELENGTH = float3(23586.5, 26159.6, 30941.4);
 
-/// The bell's radius at _z, along its wall from the throat to the exit.
-float BellRadius(float _z)
-{
-  return lerp(THROAT_RADIUS, EXIT_RADIUS, saturate((_z - THROAT_Z) / -THROAT_Z));
-}
-
-/// The light of a grey body at _kelvin, against a white face under the star, at each channel's wavelength: Planck's law,
+/// The light of a grey body at _kelvin against a white face under the star, at each channel's wavelength: Planck's law,
 /// whose 2hc^2 / lambda^5 cancels between the two.
 float3 GreyBody(float _kelvin)
 {
   if (_kelvin < 500.0)
   {
-    return float3(0.0, 0.0, 0.0); // under 500 K a body sends no light the eye sees; and exp(c2 / lambda T) would overflow
+    return float3(0.0, 0.0, 0.0); // under 500 K a body sends no light the eye sees, and exp(c2 / lambda T) would overflow
   }
   return EMISSIVITY * STAR_RATIO * (exp(C2_OVER_WAVELENGTH / STAR_KELVIN) - 1.0) / (exp(C2_OVER_WAVELENGTH / _kelvin) - 1.0);
 }
 
-/// The plume's emission at _point, against its emission at the middle of the exit.
-float PlumeEmission(float3 _point)
+float4 main(GlowVertex _vertex) : SV_Target
 {
-  if (_point.z < 0.0)
+  if (((g_lightCount >> 16u) & HOT) != 0u)
   {
-    return 0.0;
-  }
-  const float width = TAN_ALPHA * (_point.z + APEX_DEPTH);
-  const float closeness = EXIT_RADIUS / width;
-  const float across = dot(_point.xy, _point.xy) / (width * width);
-  return closeness * closeness * closeness * closeness * exp(-2.0 * across);
-}
-
-/// The plume's emission summed along the line of sight from _eye toward _toward, unit length, from _from to _to metres out.
-/// It is summed over the angle the line turns through seen from the cone's apex, where the emission's fall with
-/// reach is gentle, rather than over the distance, where it is steep.
-float PlumeColumn(float3 _eye, float3 _toward, float _from, float _to)
-{
-  const float3 apex = float3(0.0, 0.0, -APEX_DEPTH);
-  const float nearest = dot(apex - _eye, _toward);
-  const float miss = max(length(_eye + nearest * _toward - apex), 0.05 * APEX_DEPTH);
-  const float first = atan((_from - nearest) / miss);
-  const float last = atan((_to - nearest) / miss);
-  const float stride = (last - first) / float(PLUME_STEPS);
-  float sum = 0.0;
-  for (uint i = 0u; i < PLUME_STEPS; ++i)
-  {
-    const float angle = first + (float(i) + 0.5) * stride;
-    const float cosine = cos(angle);
-    const float along = nearest + miss * tan(angle);
-    sum += PlumeEmission(_eye + along * _toward) * miss / (cosine * cosine);
-  }
-  return sum * stride;
-}
-
-/// The gas inside the bell summed along the line of sight from where it crosses the exit's plane to _to metres out.
-float BellColumn(float3 _eye, float3 _toward, float _to)
-{
-  const float from = _eye.z > 0.0 && _toward.z < 0.0 ? min(-_eye.z / _toward.z, _to) : 0.0;
-  const float stride = (_to - from) / float(BELL_STEPS);
-  float sum = 0.0;
-  for (uint i = 0u; i < BELL_STEPS; ++i)
-  {
-    const float z = _eye.z + (from + (float(i) + 0.5) * stride) * _toward.z;
-    const float closeness = EXIT_RADIUS / BellRadius(min(z, 0.0));
-    sum += closeness * closeness * closeness * closeness;
-  }
-  return sum * stride;
-}
-
-/// What an exhaust's instance adds at a pixel of its part: the plume's, or the hot bell's.
-float3 ExhaustLight(GlowVertex _vertex, bool _front, uint _flags)
-{
-  const float3 eye = _vertex.localEye;
-  const float3 from = _vertex.local - eye;
-  const float reach = length(from);
-  const float3 toward = from / max(reach, 1.0e-4);
-  const bool bell = _vertex.local.z <= 0.005;
-  const bool inside = length(_vertex.local.xy) < BellRadius(_vertex.local.z);
-  if ((_flags & HOT_BELL) != 0u)
-  {
-    if (!bell)
-    {
-      return float3(0.0, 0.0, 0.0);
-    }
-    const float kelvin = lerp(THROAT_KELVIN, EXIT_KELVIN, saturate((_vertex.local.z - THROAT_Z) / -THROAT_Z)) * g_lamp;
-    return g_starColor.rgb * GreyBody(kelvin);
-  }
-  // The plume's instance: the gas inside the bell on the bell's inner shell, the plume on its cone.
-  float column = 0.0;
-  if (bell)
-  {
-    column = inside ? BellColumn(eye, toward, reach) : 0.0;
-  }
-  else
-  {
-    const float leaving = toward.z > 1.0e-4 ? (PROXY_LENGTH - eye.z) / toward.z : (toward.z < -1.0e-4 ? -eye.z / toward.z : CHORD_MOST);
-    const bool eyeInside = eye.z >= 0.0 && eye.z <= PROXY_LENGTH && length(eye.xy) <= PROXY_SHARE * (EXIT_RADIUS + eye.z * TAN_ALPHA);
-    if (_front)
-    {
-      column = PlumeColumn(eye, toward, reach, min(leaving, reach + CHORD_MOST));
-    }
-    else if (eyeInside)
-    {
-      column = PlumeColumn(eye, toward, 0.0, reach);
-    }
-  }
-  // Against the column straight across the exit's middle: EXIT_RADIUS sqrt(pi / 2) of the exit's emission.
-  return LinearFromDisplay(PLUME_COLOR) * (PLUME_EXIT_RADIANCE * g_lamp * column / (EXIT_RADIUS * 1.25331414));
-}
-
-float4 main(GlowVertex _vertex, bool _front : SV_IsFrontFace) : SV_Target
-{
-  const uint flags = g_lightCount >> 16u;
-  if ((flags & (PLUME | HOT_BELL)) != 0u)
-  {
-    return float4(ExhaustLight(_vertex, _front, flags), 0.0);
+    return float4(g_starColor.rgb * GreyBody(CORE_KELVIN * g_lamp), 0.0);
   }
   const float3 normal = normalize(_vertex.normal);
   const float3 toEye = normalize(g_eye.xyz - _vertex.world);

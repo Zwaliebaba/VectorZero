@@ -62,19 +62,9 @@ constexpr std::int64_t COME_ON_MILLISECONDS = 500;
 /// How far the ship has turned over, 0 to 1, eased, _approachMilliseconds into the approach.
 [[nodiscard]] float TurnShareAt(std::int64_t _approachMilliseconds) noexcept
 {
-  const std::int64_t turning = _approachMilliseconds - (ARRIVAL_APPROACH_MILLISECONDS - ARRIVAL_TURN_MILLISECONDS);
+  const std::int64_t turning = _approachMilliseconds - ARRIVAL_BURN_MILLISECONDS;
   return SmoothStep(Clamp01(static_cast<double>(turning) / static_cast<double>(ARRIVAL_TURN_MILLISECONDS)));
 }
-
-/// The main engine's thrust _approachMilliseconds into the approach, while the ship comes in: the share of the braking
-/// along its axis, which the turn takes from along the braking to across it.
-[[nodiscard]] double ThrustAt(std::int64_t _approachMilliseconds) noexcept
-{
-  return std::max(0.0, std::cos(PI * 0.5 * static_cast<double>(TurnShareAt(_approachMilliseconds))));
-}
-
-/// The tick BellHeat steps the bell's heat by through the approach.
-constexpr std::int64_t BELL_TICK_MILLISECONDS = 50;
 
 [[nodiscard]] double Dot(const std::array<double, 3>& _a, const std::array<double, 3>& _b) noexcept
 {
@@ -213,9 +203,20 @@ std::optional<std::int64_t> Arrival::RisingMilliseconds(std::int64_t _nowMillise
 
 double Arrival::ShipOutMeters(std::int64_t _nowMilliseconds) const noexcept
 {
-  const double left =
-    1.0 - static_cast<double>(ApproachMilliseconds(_nowMilliseconds)) / static_cast<double>(ARRIVAL_APPROACH_MILLISECONDS);
-  return ARRIVAL_START_METERS * left * left;
+  // The thrusters: braked at v / R to rest at the lock, s before it. The burn: braked at (v0 - v) / c to v at the cut-off,
+  // r before it, where it is the thrusters' distance out, v R / 2. Both are reckoned from whole milliseconds.
+  constexpr double THRUSTERS_SECONDS = static_cast<double>(ARRIVAL_APPROACH_MILLISECONDS - ARRIVAL_BURN_MILLISECONDS) / 1000.0;
+  constexpr double CUTOFF_OUT_METERS = ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND * THRUSTERS_SECONDS * 0.5;
+  const std::int64_t approach = ApproachMilliseconds(_nowMilliseconds);
+  if (approach >= ARRIVAL_BURN_MILLISECONDS)
+  {
+    const double left = static_cast<double>(ARRIVAL_APPROACH_MILLISECONDS - approach) / 1000.0;
+    return ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND * left * left / (2.0 * THRUSTERS_SECONDS);
+  }
+  const std::int64_t before = ARRIVAL_BURN_MILLISECONDS - approach;
+  const double slowed = (ARRIVAL_START_SPEED_METERS_PER_SECOND - ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND) * static_cast<double>(before) /
+                        (2.0 * static_cast<double>(ARRIVAL_BURN_MILLISECONDS));
+  return CUTOFF_OUT_METERS + static_cast<double>(before) / 1000.0 * (ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND + slowed);
 }
 
 float Arrival::ShipTurnShare(std::int64_t _nowMilliseconds) const noexcept
@@ -230,31 +231,7 @@ float Arrival::BurnShare(std::int64_t _nowMilliseconds) const noexcept
   {
     return 0.0f;
   }
-  return static_cast<float>(ThrustAt(ApproachMilliseconds(_nowMilliseconds)));
-}
-
-double Arrival::BellHeat(std::int64_t _nowMilliseconds) const noexcept
-{
-  // Through the approach, by the midpoint rule a tick at a time, the thrust at each tick's middle; at the lock the burn
-  // is over, and du/dt = -k u⁴ has its own answer: u = (u₀⁻³ + 3 k t)^(-1/3).
-  const double rate = ARRIVAL_BELL_RATE_PER_SECOND * static_cast<double>(BELL_TICK_MILLISECONDS) / 1000.0;
-  const std::int64_t approach = ApproachMilliseconds(_nowMilliseconds);
-  double heat = 1.0;
-  for (std::int64_t tick = 0; tick < approach; tick += BELL_TICK_MILLISECONDS)
-  {
-    const std::int64_t length = std::min(BELL_TICK_MILLISECONDS, approach - tick);
-    const double share = rate * static_cast<double>(length) / static_cast<double>(BELL_TICK_MILLISECONDS);
-    const double thrust = ThrustAt(tick + length / 2);
-    const double half = heat + 0.5 * share * (thrust - heat * heat * heat * heat);
-    heat += share * (thrust - half * half * half * half);
-  }
-  const ArrivalPhase phase = Phase(_nowMilliseconds);
-  if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)
-  {
-    return heat;
-  }
-  const double cooling = static_cast<double>(std::max<std::int64_t>(0, _nowMilliseconds - DockedAt())) / 1000.0;
-  return std::pow(1.0 / (heat * heat * heat) + 3.0 * ARRIVAL_BELL_RATE_PER_SECOND * cooling, -1.0 / 3.0);
+  return ApproachMilliseconds(_nowMilliseconds) < ARRIVAL_BURN_MILLISECONDS ? 1.0f : 0.0f;
 }
 
 float Arrival::LampAt(float _heightMeters, float _fromMeters, float _spanMeters, std::int64_t _nowMilliseconds) const noexcept

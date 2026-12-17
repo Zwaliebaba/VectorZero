@@ -1,17 +1,9 @@
 // The glow's pass of the mesh pipeline (C-21, ADR-072): the parts of the glow material, after the solids. As
-// MeshVS.hlsl, but it hands the pixel shader the point in the world as well, for the field's coordinates there, and in
-// the part's own frame with the eye in that frame, for an exhaust's light (C-36).
+// MeshVS.hlsl, but it hands the pixel shader the point in the world as well, for the field's coordinates there.
 
 cbuffer Scene : register(b0)
 {
   float4 g_clipRows[4]; // the world to clip space
-  float4 g_starToward;
-  float4 g_starColor;
-  float4 g_fillToward;
-  float4 g_fillColor;
-  float4 g_ambient;
-  float4 g_materials[6];
-  float4 g_eye; // the camera's place in the world
 };
 
 cbuffer Instance : register(b1)
@@ -33,8 +25,6 @@ struct GlowVertex
   float4 position : SV_Position;
   float3 world : WORLD;
   float3 normal : NORMAL;
-  float3 local : LOCAL;  // the point in the part's own frame
-  float3 localEye : EYE; // the eye in the part's own frame: the same at every vertex
 };
 
 GlowVertex main(MeshInput _input)
@@ -50,10 +40,5 @@ GlowVertex main(MeshInput _input)
   const float3 upward = cross(g_worldRows[2].xyz, g_worldRows[0].xyz);
   const float3 toward = cross(g_worldRows[0].xyz, g_worldRows[1].xyz);
   vertex.normal = float3(dot(across, _input.normal), dot(upward, _input.normal), dot(toward, _input.normal));
-  // The eye carried back by the inverse of the part's rows: their adjugate, the same cross products, over their
-  // determinant.
-  vertex.local = _input.position;
-  const float3 fromOrigin = g_eye.xyz - float3(g_worldRows[0].w, g_worldRows[1].w, g_worldRows[2].w);
-  vertex.localEye = mul(fromOrigin, float3x3(across, upward, toward)) / dot(g_worldRows[0].xyz, across);
   return vertex;
 }

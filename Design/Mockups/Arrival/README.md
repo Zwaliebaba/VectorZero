@@ -16,16 +16,6 @@ These are pictures of the screen preview's software render of the draw list (`To
 | `<size>-8-lit.png` | 3.9 s after: the light up, the works on the ice and the free collars' outlines on | `wait:2600` |
 | `<size>-9-first-hint.png` | the base screen after the dip through black, 19:00 on day 1, its first hint, "Your first build: a Shipyard", without the premise | `wait:2100`, `frame` |
 
-**The braking burn (C-36, ADR-073 amended).** The ship's main engine burning as it brakes, drawn as physics gives it (D193): its bell glowing by its heat, yellow-white at the throat end and orange at the exit, and the plume, a pale blue glow expanding wide from the exit and gone a few metres out. From the chase camera the engine is at the far end of the ship, so the bell's rim and the plume's light show past the hull's edge. The course is as before.
-
-| Picture | Moment | Actions after launch |
-|---|---|---|
-| `<size>-burn-1-early.png` | 3.0 s into the approach, the ship 1.45 km out: full thrust, the bell at 1,600 to 1,200 K | `wait:4200` |
-| `<size>-burn-2-mid.png` | 10.0 s in, 0.5 km out: full thrust | `wait:7000` more |
-| `<size>-burn-3-turn-over.png` | 17.0 s in, 45 m out, half turned over: the thrust at 0.71 along the braking, the plume dimmer, the bell at 1,574 K at the throat | `wait:7000` |
-| `<size>-burn-4-lock.png` | at the lock, 0.1 s after: the burn out, the bell still glowing at 1,365 to 1,024 K as it cools; the one control | `wait:3100` |
-| `tablet-burn-close.png` | the tablet's four, cropped round the ship at full size | |
-
 The phone's are at full size, 780 × 1688; the tablet's, 2560 × 1706, and the desktop's, 3200 × 2000, at half size.
 
 **The light (the leader's review of C-19, ADR-041 and ADR-072 amended).** The ice is lit from its own normal: looking toward the star it is grey, lit at 29 to 45 degrees; turned from it, in the look round, it dims through a sharp terminator to a degree of black night at the horizon. The station's fill is the star's light off the ice, warm white and falling on a wall at about 0.06 of the star's, so the dark station's walls read as dark grey against the stars.
@@ -42,11 +32,4 @@ D=~/.cache/VectorZero/ScreenPreview/Driver
 $D arrival phone wait:600 dump:1.json wait:4400 dump:2.json wait:5500 pan:-663,0 dump:3.json wait:4000 dump:4.json wait:6000 dump:5.json \
   wait:5000 frame dump:6.json "tap:Bring the station up" wait:1300 dump:7.json wait:2600 dump:8.json wait:2100 frame dump:9.json
 for n in 1 2 3 4 5 6 7 8 9; do python3 Tools/ScreenPreview/Render.py $n.json $n.png; done
-```
-
-The burn's, for each size:
-
-```sh
-$D arrival tablet wait:4200 dump:1.json wait:7000 dump:2.json wait:7000 dump:3.json wait:3100 dump:4.json
-for n in 1 2 3 4; do python3 Tools/ScreenPreview/Render.py $n.json $n.png; done
 ```

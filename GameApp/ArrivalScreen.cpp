@@ -63,10 +63,6 @@ constexpr double LOOK_PITCH_MOST_RADIANS = 0.6;
 
 constexpr Color BLACK = {0.0f, 0.0f, 0.0f, 1.0f};
 
-/// Below this share of its temperature at full thrust the bell is not drawn: its throat end is then under 500 K, where
-/// MeshGlowPS.hlsl gives a body no light (C-36).
-constexpr double ARRIVAL_BELL_DARK_SHARE = 500.0 / 1600.0;
-
 [[nodiscard]] float Clamp01(float _value) noexcept
 {
   return std::clamp(_value, 0.0f, 1.0f);
@@ -235,7 +231,6 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const std::array<float, 4> ambient = LinearFromDisplay(STATION_AMBIENT);
     scene.ambient = {ambient[0] * climbed, ambient[1] * climbed, ambient[2] * climbed, 0.0f};
     scene.materials = m_table->palette;
-    scene.eye = {static_cast<float>(camera.Eye()[0]), static_cast<float>(camera.Eye()[1]), static_cast<float>(camera.Eye()[2]), 0.0f};
     std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_table, plan, turn);
     const float span = std::max(lockHeight, plan.heightMeters - lockHeight);
     for (NeuronClient::MeshInstance& instance : instances)
@@ -260,28 +255,22 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       instances.push_back(hull);
       m_layout.ship = camera.ScreenAt({hull.world[3], hull.world[7], hull.world[11]});
     }
-    // Its main engine braking it (C-36, D193): the light the burn gives itself, since in vacuum nothing is there for it to
-    // light. The plume follows the thrust; the bell's metal glows by its heat, which lags the thrust and lingers at the lock.
-    // It casts no light on the station (ADR-073, amended for C-36): until the last seconds it gives the station well under a
-    // hundredth of the star's light, and a lamp's light, which follows its lamp share, could not follow the bell's heat.
-    if (const std::optional<std::size_t> exhaust = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
-        exhaust.has_value())
+    // Its engine (C-36, D193): a nuclear thermal engine burning hydrogen, whose plume is dark and whose bell the hydrogen
+    // cools. What gives light of its own is the core's exit face seen through the throat, at the core's temperature from
+    // the burn on, since after it a trickle of hydrogen carries the decay heat away at much the same temperature. The face
+    // lights what it looks at, the station as the ship closes, by the spot light its part carries; while the ship moves
+    // that light's map is made every frame (ADR-078).
+    if (const std::optional<std::size_t> hot = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
+        hot.has_value())
     {
-      NeuronClient::MeshInstance burn;
-      burn.part = static_cast<std::uint32_t>(*exhaust);
-      burn.world = ArrivalExhaustPose(m_arrival, turn, lockHeight, plan.geometry, now);
-      if (const float thrust = m_arrival.BurnShare(now); thrust > 0.0f)
-      {
-        burn.lamp = thrust;
-        burn.flags = NeuronClient::MESH_INSTANCE_PLUME;
-        instances.push_back(burn);
-      }
-      if (const double heat = m_arrival.BellHeat(now); heat > ARRIVAL_BELL_DARK_SHARE)
-      {
-        burn.lamp = static_cast<float>(heat);
-        burn.flags = NeuronClient::MESH_INSTANCE_HOT_BELL;
-        instances.push_back(burn);
-      }
+      NeuronClient::MeshInstance core;
+      core.part = static_cast<std::uint32_t>(*hot);
+      core.world = ArrivalExhaustPose(m_arrival, turn, lockHeight, plan.geometry, now);
+      core.lamp = 1.0f;
+      core.flags = static_cast<std::uint16_t>(
+        NeuronClient::MESH_INSTANCE_HOT |
+        (ArrivalExhaustPose(m_arrival, turn, lockHeight, plan.geometry, now + 1) == core.world ? 0u : NeuronClient::MESH_INSTANCE_MOVES));
+      instances.push_back(core);
     }
     // The lamps' lights (ADR-078), each going up with its part's lamps as the light climbs.
     const StationLights lit = LightStation(*m_table, instances);
