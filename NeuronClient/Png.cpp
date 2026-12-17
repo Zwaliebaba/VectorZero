@@ -659,7 +659,7 @@ std::optional<std::string> InflateZlib(std::span<const std::byte> _stream, std::
     }
     return std::nullopt;
   };
-  const std::optional<std::string> fault = blocks();
+  std::optional<std::string> fault = blocks();
   _outBytes.resize(written);
   if (fault.has_value())
   {
