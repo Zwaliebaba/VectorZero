@@ -1,6 +1,6 @@
 # Vector:Zero: the base as a station in 3D
 
-**Status.** Written by the leader on 15 December 2026 from the owner's brief of that day. The owner ruled on it the same day, and four decisions stand on this page: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3, and starts C-16 before the device figures, in section 8. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
+**Status.** Written by the leader on 15 December 2026 from the owner's brief of that day. The owner ruled on it the same day, and four decisions stand on this page: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3, and starts C-16 before the device figures, in section 8; D330 makes the arrival a film of about two minutes, in section 5. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
 
 **The owner's brief.** The home base is today a 2D planet with boxes. It becomes a station like the reference picture: a tall dark spire in space. The player arrives in a small ship, finds it dark, and switches it on. The modules of today are then built on it. Ships that are built are seen as 3D ships, waiting to be sent. The solar system and the game's logic do not change.
 
@@ -102,13 +102,36 @@ A built ship waits at the Dock's arms as a small solid of its own: the survey sh
 **It changes no rule.** The run is not yet begun when the game first opens. The arrival is the client's alone: nothing of it is saved, logged or sent.
 
 1. Black, then stars and Cradle's limb, with the station ahead, dark against the star behind it. Hollin is full and behind the player, opposite the star, and the free look finds it: at the run's start Cradle stands on Hollin's sunward side, so a crescent would break D193 (ADR-073). The premise stands as text (D277, D309), and the station is one more thing the first expedition left.
-2. The ship closes on a shape that hides stars. The player may drag to look round; the ship flies itself. It takes about twenty seconds and can be skipped.
+2. The ship closes on a shape that hides stars. The player may drag to look round; the ship flies itself. It takes about two minutes, told in cuts (D330, below), and can be skipped at any moment.
 3. Docked at Command, one control: **Bring the station up.**
 4. Light climbs from Command to the keel and the mast, the two works on the ice come on below, and the free collars show their outlines. The run begins at this moment: 19:00 on day 1, with Command, Mine 1 and Ice works 1 standing (D94). The first hint follows as today: "Your first build: a Shipyard".
 
 A later launch opens on the lit station while the empire is one bound group, and on the system map once a far colony is held (D91, D249). A new base elsewhere comes up the same way without a switch: a settler's two days of founding are the hull going from dark to lit.
 
 **Decided (D315). A run a developer begins opens on its arrival too.** The developer page's new run plays the arrival, as a new run's first launch does, so that the arrival can be seen again without emptying a run folder. The run begins when the station is brought up, as any new run does; the page closes so that the arrival is seen. A player still sees the arrival once, at a run's first launch. **Set aside:** a launch option that replays the arrival over a restored run, which would show a start that run never had.
+**Decided (D330). The arrival is a film of about two minutes.** By the owner's choices of 17 December 2026, on the leader's review of the arrival as a film. It was about twenty seconds in one camera move, which had to establish the place, show the burn and cover the docking at once.
+
+- **It is told in cuts.** Still frames and slow moves, with a long lens or a wide one as the shot needs; no move has to carry the camera from one job to the next. The lens is the camera's, so D193 holds.
+- **One true course, in real time.** The ship coasts in at the speed its burn begins at, then brakes, turns over and docks as D327 has it. No cut skips time.
+- **The premise is three lines, one to a quiet frame,** and no longer one block over the action.
+- **The shots, in order:**
+  1. Black, then the stars, and the first line.
+  2. Hollin, full, over the ship's nose, which points back the way it came since it flies tail first; then down to Cradle's limb.
+  3. A ship of the first expedition, dark, crosses Hollin's face in silhouette, and the second line.
+  4. The station ahead, a shape that hides stars, and the third line.
+  5. From behind Command: the engine lights, the white point of its throat, the burn.
+  6. From the side, wide: the turn-over and the docking, the ship small against Command.
+  7. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The station is then wholly dark.
+  8. The one control, and the light climbing by the player's hand, as built.
+- **The wreck is seen, and not yet reachable.** It is a fixed object in orbit near the station: in the film, and afterwards in the base view's sky when the player looks round. It is a silhouette and no more, since showing it opened and stripped would give away the story's first answer (`Game/Story.md` section 5). It adds no rule and nothing to the save. The story's first discovery, A-05, makes it the first place a ship is sent.
+- **The music waits for the lights.** The black is silent, the ship's own sounds carry the approach (D328, D329), and the music enters when the station is brought up and plays on as the background (`Game/Sound.md`).
+- **It is built before G0's build is cut,** which amends D275 as D298 did.
+
+**A reading. A drag turns the camera within a shot, and a cut brings it home.** The look round stays (D298), and no shot waits on it.
+
+**A reading. The thrusters' time may grow** so that the tail still swings clear of Command, and D327's figures for the course change with it. ADR-073 carries the figures as they are built and measured.
+
+**Set aside:** about 90 seconds, and about three minutes; no wreck, a wreck in the film alone, and a wreck a ship can be sent to before the cut, which would be a new rule and a change to the save; a storyboard now with the build after the cut, and the design alone with no date; the background's loop under the whole film, and two pieces of music; and the core's cooling left unseen.
 
 ## 6. How it is drawn
 
