@@ -52,6 +52,11 @@ void StartupTimeline::AddPart(std::wstring_view _name, double _milliseconds)
   m_entries.push_back({std::wstring(_name), _milliseconds, true});
 }
 
+void StartupTimeline::AddFigure(std::wstring_view _name, double _value, std::wstring_view _unit)
+{
+  m_entries.push_back({std::wstring(_name), _value, true, std::wstring(_unit)});
+}
+
 std::vector<std::wstring> StartupTimeline::Lines() const
 {
   std::vector<std::wstring> lines;
@@ -61,7 +66,7 @@ std::vector<std::wstring> StartupTimeline::Lines() const
   {
     if (entry.part)
     {
-      lines.push_back(std::format(L"Vector:Zero startup:   {:<26} {:>9.1f} ms\n", entry.name, entry.milliseconds));
+      lines.push_back(std::format(L"Vector:Zero startup:   {:<26} {:>9.1f} {}\n", entry.name, entry.milliseconds, entry.unit));
       continue;
     }
     lines.push_back(std::format(L"Vector:Zero startup: {:<28} at {:>9.1f} ms, +{:.1f} ms\n", entry.name, entry.milliseconds,
