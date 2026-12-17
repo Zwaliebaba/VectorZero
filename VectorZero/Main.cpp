@@ -39,23 +39,17 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   // A new run is a new first week (D138); the Ruler's Desk was retired with its screens (SA.9).
   host.newRun = [&run](const GameApp::NewRunRequest& _request) { return run.BeginFirstWeek(_request.delayScaleHundredths); };
   host.revealTruth = [&run](const std::filesystem::path& _runFolder) { return run.RevealTruth(_runFolder); };
-  host.catchUp = [&run, &client, first = true](CommonLogic::SimTime _now) mutable
+  // Each catch-up's figures, for the launch's timeline (ADR-081). A resumed launch's first catch-up runs on a thread the
+  // client lends the run host to, so they are kept here, beside the run, and read when the host is back.
+  GameApp::CatchUpFigures lastCatchUp;
+  host.catchUp = [&run, &lastCatchUp](CommonLogic::SimTime _now)
   {
-    if (!first)
-    {
-      run.CatchUp(_now);
-      return;
-    }
-    // The first catch-up, a resumed run's across the time it was away, before its first frame: in the launch's timeline,
-    // with the sim time it covered (ADR-081).
-    first = false;
     const CommonLogic::SimTime from = run.Now();
     const std::uint64_t firedBefore = run.EventsFired();
     run.CatchUp(_now);
-    client.Startup().Mark(L"first catch-up");
-    client.Startup().AddFigure(L"sim time caught up", (run.Now() - from).InHours(), L"h");
-    client.Startup().AddFigure(L"events fired", static_cast<double>(run.EventsFired() - firedBefore), L"events");
+    lastCatchUp = {(run.Now() - from).InHours(), run.EventsFired() - firedBefore};
   };
+  host.lastCatchUp = [&lastCatchUp] { return lastCatchUp; };
   host.seat = [&run]()
   {
     GameApp::SeatFeed feed;
