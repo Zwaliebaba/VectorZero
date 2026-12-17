@@ -291,8 +291,8 @@ public:
     Assert::IsTrue(arrival.BringUp(DRAWN_BACK));
     Assert::AreEqual(0.0f, arrival.BurnShare(DRAWN_BACK + 1'000), L"Nor as the station comes up");
     Arrival skipped(START);
-    skipped.Skip(START + 5'000);
     Assert::AreEqual(1.0f, skipped.BurnShare(START + 4'999));
+    skipped.Skip(START + 5'000);
     Assert::AreEqual(0.0f, skipped.BurnShare(START + 5'000), L"Skipped to the lock, out");
   }
 
@@ -496,13 +496,15 @@ public:
     for (const std::int64_t until : {START + 6'000, AT_LOCK - 3'000, AT_LOCK + 1'000})
     {
       static_cast<void>(bench.RunTo(until));
-      const std::optional<NeuronClient::MeshInstance> core = find(hot);
-      const std::optional<NeuronClient::MeshInstance> hull = find(ship);
-      Assert::IsTrue(core.has_value() && hull.has_value());
-      Assert::AreEqual(static_cast<float>(course.CoreHeat(until)), core->lamp);
-      Assert::IsTrue((core->flags & NeuronClient::MESH_INSTANCE_HOT) != 0);
-      const std::array<float, 3> exit = NeuronClient::MeshPointAt(hull->world, {0.0f, 0.0f, GameApp::SEAT_SHIP_NOZZLE_EXIT_METERS});
-      Assert::AreEqual(exit[2], core->world[11], 1e-3f, L"At the bell's exit");
+      const std::optional<NeuronClient::MeshInstance> foundCore = find(hot);
+      const std::optional<NeuronClient::MeshInstance> foundHull = find(ship);
+      Assert::IsTrue(foundCore.has_value() && foundHull.has_value());
+      const NeuronClient::MeshInstance core = foundCore.value_or(NeuronClient::MeshInstance{});
+      const NeuronClient::MeshInstance hull = foundHull.value_or(NeuronClient::MeshInstance{});
+      Assert::AreEqual(static_cast<float>(course.CoreHeat(until)), core.lamp);
+      Assert::IsTrue((core.flags & NeuronClient::MESH_INSTANCE_HOT) != 0);
+      const std::array<float, 3> exit = NeuronClient::MeshPointAt(hull.world, {0.0f, 0.0f, GameApp::SEAT_SHIP_NOZZLE_EXIT_METERS});
+      Assert::AreEqual(exit[2], core.world[11], 1e-3f, L"At the bell's exit");
     }
     bench.now = AT_LOCK + 20'000;
     static_cast<void>(bench.Frame());
@@ -528,11 +530,11 @@ public:
         ++sampled;
         const NeuronClient::Rect& premise = *layout.premise;
         Assert::IsTrue(premise.bottom < size.height * 0.4f, L"Near the top");
-        for (const std::optional<NeuronClient::Rect>& box : {layout.shipBox, layout.stationBox})
+        for (const std::optional<NeuronClient::Rect>& found : {layout.shipBox, layout.stationBox})
         {
-          Assert::IsTrue(box.has_value(), L"Both wholly in front of the camera while the premise stands");
-          const bool covers =
-            premise.left < box->right && box->left < premise.right && premise.top < box->bottom && box->top < premise.bottom;
+          Assert::IsTrue(found.has_value(), L"Both wholly in front of the camera while the premise stands");
+          const NeuronClient::Rect box = found.value_or(NeuronClient::Rect{});
+          const bool covers = premise.left < box.right && box.left < premise.right && premise.top < box.bottom && box.top < premise.bottom;
           Assert::IsFalse(covers, L"The premise clear of the station and the ship");
         }
       }
@@ -565,12 +567,13 @@ public:
       static_cast<void>(bench.RunTo(at));
       if (at >= cutOff)
       {
-        const std::optional<NeuronClient::Rect>& ship = bench.screen.Layout().shipBox;
-        Assert::IsTrue(ship.has_value(), L"The ship wholly in front of the camera");
-        Assert::IsTrue(ship->left >= margin && ship->top >= margin && ship->right <= frame.right - margin &&
-                         ship->bottom <= frame.bottom - margin,
+        const std::optional<NeuronClient::Rect>& found = bench.screen.Layout().shipBox;
+        Assert::IsTrue(found.has_value(), L"The ship wholly in front of the camera");
+        const NeuronClient::Rect ship = found.value_or(NeuronClient::Rect{});
+        Assert::IsTrue(ship.left >= margin && ship.top >= margin && ship.right <= frame.right - margin &&
+                         ship.bottom <= frame.bottom - margin,
                        L"The whole ship in the frame, with room round it");
-        Assert::IsTrue(ship->Width() <= frame.Width() * 0.5f, L"No wider than half the frame");
+        Assert::IsTrue(ship.Width() <= frame.Width() * 0.5f, L"No wider than half the frame");
       }
       const double aspect = static_cast<double>(SYSTEM_PHONE.width) / static_cast<double>(SYSTEM_PHONE.height);
       const GameApp::ArrivalCamera camera(GameApp::ArrivalViewAt(course, plan, GameApp::STATION_REST_RADIANS, aspect, 0.0, 0.0, at), frame);
@@ -661,7 +664,8 @@ public:
     // the player turns to find; and read, it fades over a second as the camera comes round to the lock (C-36).
     ArrivalBench bench(SYSTEM_PHONE);
     const std::int64_t read = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_PREMISE_READING_MILLISECONDS;
-    static_cast<void>(bench.RunTo(read - 3'000));
+    // Let go 5 s before, the view has eased home, STATION_HOLD and STATION_EASE on, before the reading time is up.
+    static_cast<void>(bench.RunTo(read - 5'000));
     bench.Drag(500.0f, 0.0f);
     Assert::IsTrue(bench.Shows(PREMISE), L"Not before it has been read");
     static_cast<void>(bench.RunTo(read + 100));
