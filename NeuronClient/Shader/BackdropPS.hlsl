@@ -35,8 +35,8 @@ static const float NEBULA_SCALE = 5.4;
 static const float STAR_CHANCE = 0.195;
 static const float STAR_MOST = 0.22;
 // A star's brightness b runs from STAR_DIM to STAR_DIM + STAR_SPREAD, and a few, by a steep spike, to 1.
-static const float STAR_DIM = 0.4;
-static const float STAR_SPREAD = 0.4;
+static const float STAR_DIM = 0.34;
+static const float STAR_SPREAD = 0.46;
 // A star's core and its arms' width, as shares of the square of its cell's side, so a star is as large
 // in millimetres on every device: the mockup's 1.6 and 0.35 square pixels at 96 dpi in a 2.5 mm cell.
 static const float STAR_CORE_SHARE = 1.6 / (9.45 * 9.45);
@@ -97,8 +97,9 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float3 warp = float3(Fractal(p + float3(3.1, 0.0, 0.0)), Fractal(p + float3(7.7, 0.0, 0.0)), 0.0);
   const float cloud = Fractal(p * 1.3 + warp * 1.8);
   const float drift = Fractal(p * 0.8 + warp + float3(21.0, 0.0, 0.0));
-  const float dust = Noise(p * 6.0 + float3(11.0, 0.0, 0.0));
-  float3 sky = (SKY + VIOLET * smoothstep(0.48, 0.68, cloud) + TEAL * smoothstep(0.50, 0.66, drift)) * (0.75 + 0.5 * dust);
+  // Filaments twist with the clouds and leave stretches of the sky quiet between them.
+  const float dust = Noise(p * 8.0 + warp * 5.0 + float3(11.0, 0.0, 0.0));
+  float3 sky = (SKY + VIOLET * smoothstep(0.48, 0.68, cloud) + TEAL * smoothstep(0.50, 0.66, drift)) * (0.64 + 0.66 * smoothstep(0.12, 0.88, dust));
 
   // The stars: a grid of cells on the direction, as many across a radian as cells of the asked size fit
   // in the focal length. A cell holds a point; the point is a star only where it lies within half a cell

@@ -451,8 +451,8 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba, _window=None):
 # BackdropPS.hlsl's: the brightest star's luminance, and its core and arms' width as shares of its cell squared.
 STAR_MOST = 0.22
 STAR_CHANCE = 0.195
-STAR_DIM = 0.4
-STAR_SPREAD = 0.4
+STAR_DIM = 0.34
+STAR_SPREAD = 0.46
 STAR_CORE_SHARE = 1.6 / 9.45**2
 STAR_ARM_SHARE = 0.35 / 9.45**2
 
@@ -503,11 +503,11 @@ def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels,
   warp = np.stack([StarFractal(p + [3.1, 0, 0]), StarFractal(p + [7.7, 0, 0]), np.zeros_like(x)], axis=-1)
   cloud = StarFractal(p * 1.3 + warp * 1.8)
   drift = StarFractal(p * 0.8 + warp + [21.0, 0, 0])
-  dust = Noise(p * 6.0 + [11.0, 0, 0])
+  dust = Noise(p * 8.0 + warp * 5.0 + [11.0, 0, 0])
   violet = Smooth(0.48, 0.68, cloud)
   teal = Smooth(0.50, 0.66, drift)
   nebula = (np.array([0.020, 0.028, 0.050]) + np.array([0.05, 0.025, 0.08]) * violet[..., None] +
-            np.array([0.01, 0.045, 0.06]) * teal[..., None]) * (0.75 + 0.5 * dust)[..., None]
+            np.array([0.01, 0.045, 0.06]) * teal[..., None]) * (0.64 + 0.66 * Smooth(0.12, 0.88, dust))[..., None]
   return dict(nebula=nebula, violet=violet, teal=teal, stars=BackdropStars(look, across, upward, _focal, _cellPixels, basis))
 
 
