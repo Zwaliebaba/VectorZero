@@ -60,6 +60,19 @@ constexpr std::array<std::wstring_view, 3> LINES = {L"You are not the first to c
                                                     L"Its ships are still out there, dark, where they stopped."};
 constexpr std::array<std::int64_t, 3> LINE_WORDS = {9, 10, 10};
 
+/// MeshGlowPS.hlsl's grey body at _kelvin against a white face under the star, red, green and blue, in linear light.
+[[nodiscard]] std::array<double, 3> GreyBody(double _kelvin)
+{
+  constexpr std::array<double, 3> C2_OVER_WAVELENGTH = {23'586.5, 26'159.6, 30'941.4};
+  std::array<double, 3> light = {};
+  for (std::size_t channel = 0; channel < light.size(); ++channel)
+  {
+    light[channel] =
+      0.85 * 3'496'588.0 * std::expm1(C2_OVER_WAVELENGTH[channel] / 5'772.0) / std::expm1(C2_OVER_WAVELENGTH[channel] / _kelvin);
+  }
+  return light;
+}
+
 /// When shot _index begins and ends on the arrival's clock, from its start.
 [[nodiscard]] std::int64_t ShotFrom(std::size_t _index)
 {
@@ -405,9 +418,18 @@ public:
     Assert::AreEqual(1.0 - 83.0 * 23.0 / 2'700.0, arrival.CoreHeat(AT_LOCK), 1e-12, L"791 K as the camera draws back");
     Assert::AreEqual(1.0 - 83.0 * 28.0 / 2'700.0, arrival.CoreHeat(AT_LOCK + 5'000), 1e-12, L"And on, docked");
     Assert::AreEqual(0.0, arrival.CoreHeat(AT_LOCK + 60'000));
+    // Skipped, or settled by reduced motion, it lands where the course has the camera drawn back, 25.5 s after the
+    // cut-off, at the core's temperature there: 583.5 K, whose grey body is under a half level of 255 in every channel,
+    // so no ember shows; and under 500 K, where it is no longer drawn, 1.01 s on.
     Arrival skipped(START);
     skipped.Skip(BURN + 5'000);
-    Assert::AreEqual(0.0, skipped.CoreHeat(BURN + 5'000), L"Skipped: at the lock with no ember");
+    const double landed = 1.0 - 83.0 * 25.5 / 2'700.0;
+    Assert::AreEqual(landed, skipped.CoreHeat(BURN + 5'000), 1e-12, L"Skipped: the course's temperature at the draw-back");
+    for (const double light : GreyBody(landed * 2'700.0))
+    {
+      Assert::IsTrue(light < 0.5 / 255.0 / 12.92, L"Too cool to give light the eye sees");
+    }
+    Assert::IsTrue(skipped.CoreHeat(BURN + 6'010) * 2'700.0 < 500.0, L"And not drawn a second on");
   }
 
   TEST_METHOD(TheEnginesBellNeverComesNearerCommandsFaceThanWhenDocked)
@@ -1000,6 +1022,18 @@ public:
     bench.reducedMotion = true;
     const auto first = bench.Frame();
     Assert::IsFalse(first.begun);
+    // Settled at the lock at the course's moment there: the core 583.5 K, too cool to show (D193).
+    const std::optional<std::size_t> hot = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
+    for (const NeuronClient::MeshInstance& mesh : bench.Draw().Meshes())
+    {
+      if (hot.has_value() && mesh.part == *hot)
+      {
+        for (const double light : GreyBody(static_cast<double>(mesh.lamp) * 2'700.0))
+        {
+          Assert::IsTrue(light < 0.5 / 255.0 / 12.92, L"No ember shows");
+        }
+      }
+    }
     Assert::IsFalse(first.redrawAfterMilliseconds.has_value());
     Assert::IsTrue(bench.Shows(PREMISE));
     Assert::IsTrue(bench.Shows(L"Bring the station up"));

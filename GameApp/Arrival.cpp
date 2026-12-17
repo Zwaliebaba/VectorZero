@@ -311,13 +311,9 @@ float Arrival::BurnShare(std::int64_t _nowMilliseconds) const noexcept
 
 double Arrival::CoreHeat(std::int64_t _nowMilliseconds) const noexcept
 {
-  // A skipped arrival is at the lock with its core long cold.
-  if (m_skippedAt.has_value() && _nowMilliseconds >= *m_skippedAt)
-  {
-    return 0.0;
-  }
   // Before the burn, as long as it has yet to reach full temperature; after it, since the cut-off: through the thrusters'
-  // turn, the rest at the lock, and on once the camera has drawn back.
+  // turn, the rest at the lock, and on once the camera has drawn back. A skipped arrival lands where the course has the
+  // camera drawn back, 25.5 s after the cut-off, at the core's temperature there (D193).
   const std::int64_t approach = ApproachMilliseconds(_nowMilliseconds);
   std::int64_t off = std::max<std::int64_t>(0, BURN_FROM_MILLISECONDS - approach);
   if (approach >= CUTOFF_MILLISECONDS)
