@@ -13,6 +13,7 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -518,8 +519,10 @@ private:
 /// looks down by more or less, so that every station keeps the same strip of its body's limb under it. The horizon's
 /// depression is still the orbit's, so the limb's curve and its light do not change; the pitch is the camera's choice.
 /// Cradle's start gets StationPitchRadians() itself. Where no pitch in reach puts the horizon on the line, the nearest.
+/// A line below _lowest, as in a box that binds the station by its width, is taken as _lowest, so the limb stays in view.
 [[nodiscard]] double StationPitchOnLine(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame,
-                                        std::optional<StationReach> _ships = std::nullopt);
+                                        std::optional<StationReach> _ships = std::nullopt,
+                                        float _lowest = std::numeric_limits<float>::max());
 
 /// The star as _camera sees it (right, up, toward the viewer): its bearing round the station from _bearing, a light as
 /// the camera sees it, such as the map's (D189), and its height over the level STATION_STAR_ELEVATION_DEGREES.
