@@ -50,4 +50,4 @@ On the Linux g++ shim on 11 December 2026, in SB.10's game with a colony on Marr
 
 ## Not done here
 
-- **The rail's cards,** with send, alter and refuse: ADR-062.
+- **The rail's cards,** with send, alter and refuse: ADR-062. *Landed.*
