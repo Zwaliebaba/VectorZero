@@ -540,6 +540,42 @@ public:
     }
   }
 
+  TEST_METHOD(OnAPhoneTheShipDocksWithCommandsLockInTheFrame)
+  {
+    // C-36: on a frame taller than wide, from the cut-off to the lock, the camera stands far enough out that the whole ship
+    // is in the frame with room round it, no wider than half of it, and Command's lock is in the frame beside it.
+    ArrivalBench bench(SYSTEM_PHONE);
+    const GameApp::StationPlan plan = GameApp::PlanStation(GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Snapshot(),
+                                                           GameApp::StationGeometryOf(&StationTable()));
+    float lock = 0.0f;
+    for (const GameApp::StationSection& section : plan.sections)
+    {
+      if (section.kind == GameApp::StationSectionKind::Module && section.module == GameApp::ModuleKind::Command)
+      {
+        lock = section.footMeters + plan.geometry.lock[1];
+      }
+    }
+    const Arrival course(START);
+    const NeuronClient::Rect frame = {0.0f, 0.0f, SYSTEM_PHONE.width, SYSTEM_PHONE.height};
+    const float margin = SYSTEM_PHONE.width * 0.05f;
+    for (std::int64_t at = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_BURN_MILLISECONDS; at <= AT_LOCK; at += 500)
+    {
+      static_cast<void>(bench.RunTo(at));
+      const std::optional<NeuronClient::Rect>& ship = bench.screen.Layout().shipBox;
+      Assert::IsTrue(ship.has_value(), L"The ship wholly in front of the camera");
+      Assert::IsTrue(ship->left >= margin && ship->top >= margin && ship->right <= frame.right - margin &&
+                       ship->bottom <= frame.bottom - margin,
+                     L"The whole ship in the frame, with room round it");
+      Assert::IsTrue(ship->Width() <= frame.Width() * 0.5f, L"No wider than half the frame");
+      const double aspect = static_cast<double>(SYSTEM_PHONE.width) / static_cast<double>(SYSTEM_PHONE.height);
+      const GameApp::ArrivalCamera camera(GameApp::ArrivalViewAt(course, plan, GameApp::STATION_REST_RADIANS, aspect, 0.0, 0.0, at), frame);
+      const double out = static_cast<double>(plan.geometry.lock[2]);
+      const std::optional<NeuronClient::Point> face =
+        camera.ScreenAt({std::sin(GameApp::STATION_REST_RADIANS) * out, lock, std::cos(GameApp::STATION_REST_RADIANS) * out});
+      Assert::IsTrue(face.has_value() && frame.Contains(*face), L"Command's lock in the frame");
+    }
+  }
+
   TEST_METHOD(TheCoresFaceIsSeenFromTheCameraWhileTheShipBrakesAndHiddenOnceItTurns)
   {
     // C-36: the bell shows the core's face whole within 17.8 degrees of the engine's axis and none of it past 40.1; the

@@ -28,8 +28,9 @@ constexpr double PI = std::numbers::pi;
 /// from within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches from
 /// the station's side of the ship. While the ship is far it stands behind the station and above it: the station dark in
 /// the foreground, the ship beyond it with the white point of its throat. Between ARRIVAL_CAMERA_MOVE_FROM and _UNTIL
-/// into the approach it moves round the station's side, out along the lock's face and down, to beside Command's lock and
-/// above it, for the turn-over and the lock. It keeps the ship where the frame has room for it: on a frame taller than
+/// into the approach it moves round the station's side, out along the lock's face and down, for the turn-over and the
+/// lock: on a wide frame to beside Command's lock and above it; on a tall one, 17 degrees across, out past the ship's
+/// course, so that the 30 m ship stays within half the frame with Command's lock beside it. It keeps the ship where the frame has room for it: on a frame taller than
 /// wide, at its middle across and 35 per cent down, the station below it and the premise above it in the sky; on a wider
 /// frame, at a quarter across and 30 per cent down, the station to the other side and the premise below the two. Its
 /// places are from the lock's face, out along it, to the camera's side of it, and up; the far place is farther back and
@@ -44,7 +45,7 @@ struct WatchMount
 };
 constexpr WatchMount TALL_FAR = {-160.0, 25.0, 100.0, 0.0, 0.0};
 constexpr WatchMount WIDE_FAR = {-160.0, 25.0, 100.0, -0.3, 0.0};
-constexpr WatchMount TALL_NEAR = {15.0, 60.0, 25.0, 0.0, 0.3};
+constexpr WatchMount TALL_NEAR = {260.0, 150.0, 75.0, 0.0, 0.1};
 constexpr WatchMount WIDE_NEAR = {15.0, 60.0, 25.0, -0.4, 0.2};
 constexpr double WATCH_FIELD_RADIANS = 36.0 * PI / 180.0;
 
@@ -506,7 +507,10 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
                        static_cast<double>(ARRIVAL_CAMERA_MOVE_UNTIL_MILLISECONDS - ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS))));
   const auto mix = [move](double _distant, double _close) { return _distant + (_close - _distant) * move; };
   // Out along the face and to the side as it goes, down only late, so that it passes round the station and not through it.
-  const double along = mix(distant.outMeters, close.outMeters);
+  // On a tall frame the near place is far out along the face, beyond the ship's course; it goes out late too, so that the
+  // camera stays behind the ship while the core's face is still to be seen.
+  const double outShare = tall ? move * move : move;
+  const double along = distant.outMeters + (close.outMeters - distant.outMeters) * outShare;
   const double side = mix(distant.sideMeters, close.sideMeters);
   const double up = distant.upMeters + (close.upMeters - distant.upMeters) * move * move;
   const double lockOut = -static_cast<double>(SEAT_SHIP_OUT_METERS); // the lock's face, from the dock point
