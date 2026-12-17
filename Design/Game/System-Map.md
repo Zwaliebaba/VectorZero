@@ -4,12 +4,13 @@
 
 ## 2.19 One continuous system map
 
-This section holds D219 to D236.
+This section holds D219 to D236, and D323.
 
 **Status.**
 - The eight items under "Decided" are the owner's (D219).
 - **The rest is decided too.** It was proposed on 9 December 2026, and the owner approved it on 10 December, answering every question at the end with its recommendation (D220 to D225).
 - D220 amends decided item 3: the wheel zooms in about the cursor.
+- D323 amends decided item 3, M10 and M12: the wheel zooms out about the cursor too, and a view zoomed out keeps the group it follows.
 - **After PR 4,** the owner answered the questions the build left open, on the same day (D226 to D232, "Questions after PR 4" below).
 - **After a playtest of main,** the owner ended the fold: every moon is drawn at every zoom (D236, "After the playtest of main" below). Where an item below speaks of folding, pips or the count, D236 replaces it.
 - The jump extension (M25) is approved with the design.
@@ -51,7 +52,7 @@ The preview cannot show any of the following, and all of it is the owner's on ha
    - With no outpost, it frames the seat's known location.
    - Later visits restore the last pose.
    - The pose is remembered for the session only: in memory, not in settings, not in the save.
-3. **Zoom anchors.** A pinch zooms about the fingers. The buttons, the keys and the wheel keep the middle of the map fixed. This amends D187 for the pinch only. **Amended by D220:** the wheel zooms in about the cursor, and out about the middle.
+3. **Zoom anchors.** A pinch zooms about the fingers. The buttons, the keys and the wheel keep the middle of the map fixed. This amends D187 for the pinch only. **Amended by D220:** the wheel zooms in about the cursor, and out about the middle. **Amended by D323:** the wheel zooms out about the cursor too, so that a notch out and a notch in with the cursor still bring the map back to where it was. A notch out that reaches the widest zoom centres the full system on the star.
 4. **Selection.**
    - A tap or click selects any body, Hollin included, and opens its card at the current scale (D177).
    - A tap on Hollin no longer frames its group.
@@ -218,7 +219,8 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **Keys and buttons** change `logScale` only. The focus is untouched, so the middle stays fixed in double by construction (decided item 3).
 - **The wheel** (D220):
   - Zooming in keeps the plane point under the cursor fixed, by the pinch's solve below, with the same horizon clamp.
-  - Zooming out changes `logScale` only, so the middle stays fixed.
+  - Zooming out keeps the plane point under the cursor fixed too, by the same solve (D323), with the focus held inside M11's bound.
+  - A notch out that reaches the widest scale lands on the full system, centred on the star with no offset (D323).
   - A wheel event with no cursor over the map zooms about the middle both ways.
 - **A pinch** keeps the plane point under the fingers fixed:
   1. W = `ToPlane`(previous centroid), under the shown pose.
@@ -242,7 +244,8 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **Recenter** anchors on its target, with zero offset.
 - **A pinch** keeps the anchor and solves the offset.
 - **A pan** re-anchors once its centroid has travelled 2 mm in total. The new anchor is the group containing the focus, or the star.
-- **Crossing 10^8 m/mm** re-anchors Group ↔ Star.
+- **Crossing 10^8 m/mm inward** anchors on the group nearest the focus.
+- **Outward, the group stays the anchor at every scale** (D323): its orbit carries a wide view with it, and zooming back in finds the group where it is now. A pan's re-anchor or the widest notch's centring puts a wide view on the star.
 - **Every re-anchor keeps the world focus within 1e-2 m.** A tighter bound is not meaningful: at 43 AU, one ulp of a double is about 1e-3 m.
 - **Re-anchoring is invisible,** so it needs no hysteresis.
 - **Why the body, not its group:** with only the group followed, as today, Cradle drifts 8.3 px in 10 sim minutes at 1 cm ≈ 0.1 M km (measured).
