@@ -182,6 +182,7 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       news.title = std::format(L"{} was not ordered", ShipLabel(order.shipKind));
       news.detail = ShipRefusalText(refused, Snapshot(*record.resultKnown));
       news.at = record.resultKnown;
+      news.orderId = order.id;
       m_news.push_back(std::move(news));
       continue;
     }
@@ -199,6 +200,7 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       news.title = std::format(L"{} was not researched", ResearchLabel(order.research));
       news.detail = ResearchRefusalText(refused, Snapshot(*record.resultKnown));
       news.at = record.resultKnown;
+      news.orderId = order.id;
       m_news.push_back(std::move(news));
       continue;
     }
@@ -211,6 +213,7 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       news.title = L"Your plan was not taken";
       news.detail = L"It reached the governor, who could not take it. The plan in force stands.";
       news.at = record.resultKnown;
+      news.orderId = order.id;
       m_news.push_back(std::move(news));
       continue;
     }
@@ -224,6 +227,7 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       news.title = L"Your supply rule was not taken";
       news.detail = L"It could not be taken where it landed. The rule in force stands.";
       news.at = record.resultKnown;
+      news.orderId = order.id;
       m_news.push_back(std::move(news));
       continue;
     }
@@ -241,6 +245,7 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
     news.title = std::format(L"{} was not built", ModuleLabel(order.module));
     news.detail = RefusalText(refused, Snapshot(*record.resultKnown));
     news.at = record.resultKnown;
+    news.orderId = order.id;
     m_news.push_back(std::move(news));
   }
 }

@@ -297,6 +297,32 @@ MapPose SystemCamera::ArcPose(const Arc& _arc, std::int64_t _elapsedMilliseconds
   return pose;
 }
 
+void SystemCamera::TravelTo(const MapPose& _pose, std::int64_t _milliseconds, std::int64_t _duration,
+                            const CommonLogic::StarSystem& _system, double _timeSeconds)
+{
+  const bool retarget = Moving();
+  EaseTo(_pose, _system, _timeSeconds);
+  if (retarget)
+  {
+    return;
+  }
+  const double pixels = (m_target.offsetMeters - m_shown.offsetMeters).Length() / std::exp(m_shown.logScale) * m_pixelsPerMillimeter;
+  if (_duration <= 0 || (pixels < SYSTEM_VIEW_SNAP_PIXELS && std::abs(m_target.logScale - m_shown.logScale) < SYSTEM_VIEW_SNAP_LOG_SCALE &&
+                         std::abs(ShorterWay(m_target.turnRadians - m_shown.turnRadians)) < SYSTEM_VIEW_SNAP_RADIANS &&
+                         std::abs(m_target.tiltRadians - m_shown.tiltRadians) < SYSTEM_VIEW_SNAP_RADIANS))
+  {
+    Land();
+    return;
+  }
+  Arc path;
+  path.from = m_shown;
+  path.to = m_target;
+  path.startMilliseconds = _milliseconds;
+  path.durationMilliseconds = _duration;
+  path.travel = true;
+  m_arc = path;
+}
+
 void SystemCamera::ArcTo(const MapPose& _pose, std::int64_t _milliseconds, const CommonLogic::StarSystem& _system, double _timeSeconds)
 {
   EaseTo(_pose, _system, _timeSeconds);
@@ -625,6 +651,22 @@ bool SystemCamera::Advance(std::int64_t _milliseconds, const CommonLogic::StarSy
       m_arc.reset();
       Follow(_system, _timeSeconds);
       return Moving();
+    }
+    if (m_arc->travel)
+    {
+      const double u = std::clamp(static_cast<double>(elapsed) / static_cast<double>(m_arc->durationMilliseconds), 0.0, 1.0);
+      const double t = u * u * u * (10.0 + u * (6.0 * u - 15.0));
+      const MapPose& from = m_arc->from;
+      const MapPose& to = m_arc->to;
+      m_shown = from;
+      m_shown.offsetMeters = from.offsetMeters + (to.offsetMeters - from.offsetMeters) * t;
+      m_shown.logScale = std::lerp(from.logScale, to.logScale, t);
+      m_shown.tiltRadians = std::lerp(from.tiltRadians, to.tiltRadians, t);
+      if (from.turnRadians != to.turnRadians)
+      {
+        m_shown.turnRadians = WrapTurn(from.turnRadians + ShorterWay(to.turnRadians - from.turnRadians) * t);
+      }
+      return true;
     }
     m_shown = ArcPose(*m_arc, elapsed);
     return true;

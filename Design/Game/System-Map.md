@@ -196,6 +196,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - A control at its clamp is drawn in `mutedText` with a hairline edge and does nothing. The key does nothing either.
 
 **M8. Discrete input eases; gestures do not.**
+- **Travel from rest (D331).** Level takes 360 ms. In-view Recenter takes 240 to 480 ms, rounded to the nearest millisecond, increasing linearly with projected distance up to half the viewport diagonal. Use quintic smoothstep on the live destination anchor and the shortest turn. Retarget an active ease with the ordinary response. D323 still governs wheel zoom in both directions.
 - **The ease.** The shown pose moves toward the target by α = 1 − exp(−dt / τ), with τ = 80 ms and dt in monotonic milliseconds.
   - Scale, offset, turn and tilt ease together.
   - 95% of a step lands within ln 20 × 80 = 240 ms.

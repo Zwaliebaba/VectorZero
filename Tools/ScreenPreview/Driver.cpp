@@ -336,7 +336,7 @@ public:
       m_beginFrame();
     }
     m_draw.Clear();
-    m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true}, std::move(_input)}, m_draw);
+    m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true}, std::move(_input), m_time, m_reduced}, m_draw);
     m_screen.show(m_ui);
     m_ui.End();
   }
@@ -400,8 +400,19 @@ public:
     Frame();
   }
 
+  void Motion(bool _reduced)
+  {
+    m_time = m_time.value_or(1'000'000);
+    m_reduced = _reduced;
+    Frame();
+  }
+
   void Wait(std::int64_t _milliseconds)
   {
+    if (m_time)
+    {
+      *m_time += _milliseconds;
+    }
     if (m_screen.wait)
     {
       m_screen.wait(_milliseconds);
@@ -617,6 +628,8 @@ public:
 #endif
 
 private:
+  std::optional<std::int64_t> m_time;
+  bool m_reduced = false;
   NeuronClient::Ui m_ui;
   NeuronClient::DrawList m_draw;
   NeuronClient::Size m_viewport;
@@ -960,7 +973,7 @@ void Usage()
     "<phone|tablet|desktop> [action...]\n"
     "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
     "   or: Driver --star-parity out.json   (a known case of the star's shadow, for StarParity.py; D321)\n"
-    "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
+    "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  motion  reduced  wait:Milliseconds  body:Name  pinch:Share  "
     "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
     "dump:path.json\n");
 }
@@ -1861,6 +1874,10 @@ int Run(int _argc, char** _argv)
       for (int hint = 0; hint < 8 && driver.TapText(L"Got it", false, true); ++hint)
       {
       }
+    }
+    else if (action == "motion" || action == "reduced")
+    {
+      driver.Motion(action == "reduced");
     }
     else if (action.starts_with("wait:"))
     {
