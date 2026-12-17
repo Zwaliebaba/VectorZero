@@ -3,7 +3,7 @@
 
 usage: python3 Tools/StationModels/MakeExhaust.py [--check]
 
-The seat's ship is driven by a nuclear thermal engine burning hydrogen (D325). In vacuum, all of it that gives light of
+The seat's ship is driven by a nuclear thermal engine burning hydrogen (D326). In vacuum, all of it that gives light of
 its own is the core's exit face, seen through the throat at the core's 2,700 K: hydrogen's plume is dark, and the bell
 is cooled by the hydrogen on its way to the core (ADR-073, amended for C-36). This part is that face: a disc of the glow
 material across the throat, 4 cm downstream of the ship's own throat face, so that the glow's pass draws it after the

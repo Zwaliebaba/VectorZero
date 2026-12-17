@@ -36,10 +36,10 @@ inline constexpr std::int64_t ARRIVAL_FADE_MILLISECONDS = 2'500;
 inline constexpr std::int64_t ARRIVAL_PREMISE_READING_MILLISECONDS = 8'000;
 /// How far the player looks round, about the vertical or up and down, before the premise has faded from it whole.
 inline constexpr double ARRIVAL_PREMISE_ASIDE_RADIANS = 0.35;
-/// How long the ship takes from the start of its approach to the lock: its main engine's burn, then its thrusters' (D325);
+/// How long the ship takes from the start of its approach to the lock: its main engine's burn, then its thrusters' (D326);
 /// with the black, about twenty seconds.
 inline constexpr std::int64_t ARRIVAL_APPROACH_MILLISECONDS = 20'000;
-/// The course (D325, ADR-073 amended for C-36), every figure exact in binary. The main engine brakes the ship, tail first,
+/// The course (D326, ADR-073 amended for C-36), every figure exact in binary. The main engine brakes the ship, tail first,
 /// from ARRIVAL_START_SPEED at 10 m/s², about 1 g, what a small ship's engine gives, for ARRIVAL_BURN_MILLISECONDS, and
 /// cuts off at ARRIVAL_CUTOFF_SPEED, 25.625 m out. The thrusters then brake it at 0.5125 m/s² to rest at the lock over
 /// the rest of the approach: they turn it over in its first ARRIVAL_TURN_MILLISECONDS, far enough out that its tail
@@ -120,12 +120,12 @@ public:
   [[nodiscard]] std::optional<std::int64_t> RisingMilliseconds(std::int64_t _nowMilliseconds) const noexcept;
 
   /// How far the ship's centre stands out from where it docks, along the lock's face: ARRIVAL_START_METERS at the start,
-  /// 0 at the lock, at rest (D325). With v the cut-off speed, R the thrusters' time and s what is left of it, ShipOut =
+  /// 0 at the lock, at rest (D326). With v the cut-off speed, R the thrusters' time and s what is left of it, ShipOut =
   /// v s² / 2R after the cut-off; and with r the burn's time left, d = v R / 2 + r (v + 10 m/s² r / 2) before it.
   [[nodiscard]] double ShipOutMeters(std::int64_t _nowMilliseconds) const noexcept;
   /// How far the ship has turned from flying tail first to its pose at the lock, 0 to 1, eased.
   [[nodiscard]] float ShipTurnShare(std::int64_t _nowMilliseconds) const noexcept;
-  /// How hard the main engine burns, 0 or 1 (C-36, D325): 1 while it brakes the ship tail first, from the start to the
+  /// How hard the main engine burns, 0 or 1 (C-36, D326): 1 while it brakes the ship tail first, from the start to the
   /// cut-off; 0 from the cut-off, while the thrusters turn the ship over, at the lock, or skipped there.
   [[nodiscard]] float BurnShare(std::int64_t _nowMilliseconds) const noexcept;
   /// The core's exit temperature against ARRIVAL_CORE_KELVIN (C-36): 1 until the cut-off, then falling at
