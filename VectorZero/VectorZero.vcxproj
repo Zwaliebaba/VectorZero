@@ -233,7 +233,82 @@
     <!-- The parts' models are files the game reads at startup (ADR-077): beside the executable, where Client finds them.
          CopyFileToFolders takes part in Visual Studio's fast up-to-date check, so a model exported from Blender is
          copied on F5 with no code changed. -->
-    <CopyFileToFolders Include="..\GameData\Models\*.glb">
+    <CopyFileToFolders Include="..\GameData\Models\ArrayMast.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ArrayTip.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\BuildFrame.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Collar.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandCap.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandCore.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandDeck.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DepotTank.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DepotTier.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DockArm.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DockHub.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Freighter.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\GuardShip.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\HabitatRing.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Keel.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\LabBoom.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\LabCore.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Raider.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\SeatShip.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Settler.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShieldCoil.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShieldField.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShipyardBay.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShipyardEnd.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\SurveyShip.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Trader.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
   </ItemGroup>
