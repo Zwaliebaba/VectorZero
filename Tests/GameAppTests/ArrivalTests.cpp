@@ -55,9 +55,10 @@ constexpr std::int64_t STALLED_FRAME_MILLISECONDS = 250;
 constexpr std::wstring_view PREMISE =
   L"You are not the first to come to Valen. StarWatch sent an expedition before you, and it never sent word home. Its "
   L"ships are still out there, dark, where they stopped.";
-/// Its three lines, one to a shot (D330), and how many words each has; the second names who sent the expedition (D352).
+/// Its three lines, one to a shot (D330), and how many words each has; the second names who sent the expedition (D352)
+/// and breaks at its comma (D353).
 constexpr std::array<std::wstring_view, 3> LINES = {L"You are not the first to come to Valen.",
-                                                    L"StarWatch sent an expedition before you, and it never sent word home.",
+                                                    L"StarWatch sent an expedition before you,\nand it never sent word home.",
                                                     L"Its ships are still out there, dark, where they stopped."};
 constexpr std::array<std::int64_t, 3> LINE_WORDS = {9, 12, 10};
 /// What stands over the one control (D352).
@@ -224,6 +225,20 @@ public:
   [[nodiscard]] bool Shows(std::wstring_view _text) const
   {
     return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
+  }
+  /// A line of the premise is shown when each of its parts is drawn (D353).
+  [[nodiscard]] bool ShowsLine(std::wstring_view _line) const
+  {
+    for (std::wstring_view rest = _line; !rest.empty();)
+    {
+      const std::wstring_view part = rest.substr(0, rest.find(L'\n'));
+      if (!Shows(part))
+      {
+        return false;
+      }
+      rest.remove_prefix(std::min(part.size() + 1, rest.size()));
+    }
+    return true;
   }
   [[nodiscard]] const NeuronClient::DrawList& Draw() const noexcept
   {
@@ -668,7 +683,7 @@ public:
     {
       ArrivalBench bench(size);
       static_cast<void>(bench.RunTo(START + 500));
-      Assert::IsFalse(bench.Shows(LINES[0]), L"Black first");
+      Assert::IsFalse(bench.ShowsLine(LINES[0]), L"Black first");
       for (std::size_t index = 0; index < GameApp::ARRIVAL_SHOTS.size(); ++index)
       {
         const GameApp::ArrivalShot& shot = GameApp::ARRIVAL_SHOTS[index];
@@ -679,7 +694,7 @@ public:
         static_cast<void>(bench.RunTo(START + (shot.lineFromMilliseconds + shot.lineUntilMilliseconds) / 2));
         for (std::size_t line = 0; line < LINES.size(); ++line)
         {
-          Assert::AreEqual(line + 1 == shot.line, bench.Shows(LINES[line]), L"The shot's own line, and no other");
+          Assert::AreEqual(line + 1 == shot.line, bench.ShowsLine(LINES[line]), L"The shot's own line, and no other");
         }
         Assert::IsFalse(bench.Shows(PREMISE));
         Assert::IsTrue(bench.Shows(L"Skip"));
@@ -687,8 +702,35 @@ public:
         const auto& layout = bench.screen.Layout();
         Assert::IsTrue(layout.premise.has_value() && layout.premise->left >= 0.0f && layout.premise->right <= size.width);
         static_cast<void>(bench.RunTo(START + shot.lineUntilMilliseconds + FRAME_MILLISECONDS));
-        Assert::IsFalse(bench.Shows(LINES[shot.line - 1]), L"Gone before the cut");
+        Assert::IsFalse(bench.ShowsLine(LINES[shot.line - 1]), L"Gone before the cut");
       }
+    }
+  }
+
+  TEST_METHOD(TheSecondLineBreaksAtItsCommaAndItsPartsStandOneUnderTheOther)
+  {
+    // D353: the second line breaks after "before you," on every size, where its sense does and not where its width runs
+    // out. Each part is drawn on its own, the second under the first in the same column, and the break is never drawn.
+    constexpr std::wstring_view FIRST = L"StarWatch sent an expedition before you,";
+    constexpr std::wstring_view SECOND = L"and it never sent word home.";
+    const GameApp::ArrivalShot& shot = GameApp::ARRIVAL_SHOTS[2];
+    Assert::AreEqual(std::uint8_t{2}, shot.line);
+    for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      ArrivalBench bench(size);
+      static_cast<void>(bench.RunTo(START + (shot.lineFromMilliseconds + shot.lineUntilMilliseconds) / 2));
+      const auto& texts = bench.Draw().Texts();
+      const auto first = std::ranges::find(texts, FIRST, &NeuronClient::TextItem::text);
+      const auto second = std::ranges::find(texts, SECOND, &NeuronClient::TextItem::text);
+      Assert::IsTrue(first != texts.end() && second != texts.end(), L"Each part is drawn on its own");
+      Assert::IsTrue(std::ranges::none_of(texts, [](const NeuronClient::TextItem& _item) { return _item.text.contains(L'\n'); }),
+                     L"The break is never drawn");
+      Assert::AreEqual(first->bounds.left, second->bounds.left, 0.01f, L"One column");
+      Assert::AreEqual(first->bounds.right, second->bounds.right, 0.01f, L"One column");
+      Assert::AreEqual(first->bounds.bottom, second->bounds.top, 0.01f, L"The second part under the first");
+      const NeuronClient::Rect place = bench.screen.Layout().premise.value_or(NeuronClient::Rect{});
+      Assert::AreEqual(first->bounds.top, place.top, 0.01f, L"The line's place is both parts'");
+      Assert::AreEqual(second->bounds.bottom, place.bottom, 0.01f, L"The line's place is both parts'");
     }
   }
 
@@ -1571,15 +1613,15 @@ public:
       ArrivalBench bench(SYSTEM_PHONE);
       static_cast<void>(bench.RunTo(laid + 600));
       bench.Drag(500.0f, 0.0f);
-      Assert::IsTrue(bench.Shows(LINES[2]), L"Not before it has been read");
+      Assert::IsTrue(bench.ShowsLine(LINES[2]), L"Not before it has been read");
     }
     ArrivalBench bench(SYSTEM_PHONE);
     static_cast<void>(bench.RunTo(read - GameApp::STATION_HOLD_MILLISECONDS - GameApp::STATION_EASE_MILLISECONDS - 300));
     bench.Drag(500.0f, 0.0f);
     static_cast<void>(bench.RunTo(read + 100));
-    Assert::IsTrue(bench.Shows(LINES[2]), L"Eased home, and read");
+    Assert::IsTrue(bench.ShowsLine(LINES[2]), L"Eased home, and read");
     bench.Drag(500.0f, 0.0f);
-    Assert::IsFalse(bench.Shows(LINES[2]), L"Aside for the look round");
+    Assert::IsFalse(bench.ShowsLine(LINES[2]), L"Aside for the look round");
   }
 
   TEST_METHOD(ACutBringsTheFreeLookHome)

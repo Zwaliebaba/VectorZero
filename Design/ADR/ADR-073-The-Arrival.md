@@ -175,7 +175,7 @@ The owner's two changes of text of 18 December 2026 (D352; `Game/Story-Arc.md`, 
 
 **The second line** (`PREMISE_LINES`, `PREMISE`) reads "StarWatch sent an expedition before you, and it never sent word home.": 12 words where there were 10, so the premise is 31 words and `PREMISE_LINE_WORDS` is 9, 12 and 10. The pace is unchanged, the 29 words the premise first had in 8 s (D309), at which 12 words take 3.31 s; the line stands whole 4.3 s, from 27.2 to 31.5 s, and has gone 0.65 s before the wreck's centre reaches the disc, as before. It is drawn in three rows on the phone, 691 × 179 px with its foot at 324 px, and in two on the tablet and the desktop, 1,121 × 100 px with its foot at 222 px and 907 × 81 px with its foot at 179 px, the second row "word home." alone. Hollin's lit edge at the frame's middle is at 661, 454 and 541 px in the pictures at 27.5 s, so the line clears it by 337, 232 and 362 px. A frame wider than tall keeps the disc's lit edge 0.27 of the height down, 454 of 1,706 px and 541 of 2,000, and the line's foot stays where its rows put it: by these figures the two meet on a window under some 830 px tall at the tablet's density, about 89 mm, which the client does not refuse and no test holds.
 
-**The charter's line** (`CHARTER`, `ArrivalLayout::charter`) is "Your charter: restore the outpost.", drawn in `ArrivalScreen::DrawControl` inside the control's own fade, so it comes up with the control from 123.2 s, is whole with it at 123.8 s, goes over the 250 ms the control goes over, and stands at once after a skip or with reduced motion. It is words on a plate, not a control: it takes no press and no focus, and a tap on it starts nothing. It is set in the body's face at 0.85 of its size (`CHARTER_EM_SHARE`), centred, on a plate of the page's background at 0.82 (`CHARTER_PLATE_ALPHA`), as wide as the control unless the words need more, one spacing over it.
+**The charter's line** (`CHARTER`, `ArrivalLayout::charter`) is "Your charter: restore the outpost.", drawn in `ArrivalScreen::Show` inside the control's own fade, so it comes up with the control from 123.2 s, is whole with it at 123.8 s, goes over the 250 ms the control goes over, and stands at once after a skip or with reduced motion. It is words on a plate, not a control: it takes no press and no focus, and a tap on it starts nothing. It is set in the body's face at 0.85 of its size (`CHARTER_EM_SHARE`), centred, on a plate of the page's background at 0.82 (`CHARTER_PLATE_ALPHA`), as wide as the control unless the words need more, one spacing over it.
 
 | | The plate | Its top and foot | The control under it | The words' size, and the control's label |
 |---|---|---|---|---|
@@ -192,3 +192,23 @@ The plate is the control's width on all three. It lies over Cradle's limb on eac
 **The pictures.** `Design/Mockups/Arrival` was rendered again at 124.0 s, with the charter's line over the control.
 
 **Not done here.** As above; and whether "charter" reads as StarWatch's here and as a governor's in the hints is a question for G0's newcomer (`Game/Story-Arc.md`, section 9).
+
+## Amended, 18 December 2026: the second line breaks at its comma (D353)
+
+The owner's choice of 18 December 2026 (D353), built after C-44. No word, shot, time or sound changes. The figures are from the preview's draw lists and pictures at 27.5 s, each size at its own size and not scaled.
+
+**The break is in the line, and is never drawn.** `PREMISE_LINES[1]` holds the line with `PREMISE_BREAK`, a line feed, after "before you,". `ArrivalScreen::Show` lays the line out in its parts: each is measured at the premise's width and drawn as a label of its own, directly under the last, in the same column and with the line's fade, so each part wraps as its width needs and is centred as the line was. No part holds the break, so no line feed reaches `Ui::Measure`, `Ui::Label` or the text system, and nothing rests on what any of the three makes of one: the game's text is DirectWrite's, the tests' measure knows no line feed, and only the preview's own text path was seen to break at one. `ArrivalLayout::premise` covers every part. `PREMISE`, the whole premise shown with reduced motion, is one paragraph without the break (the leader's reading, D353), and `PREMISE_LINE_WORDS` is unchanged, so the line's time against its reading is as it was.
+
+| | The rows | The line, and where it stands | Each part |
+|---|---|---|---|
+| Phone, 780 × 1688 | "StarWatch sent an expedition", "before you,", "and it never sent word home." | 691 × 179 px, 145 to 324 px | 119 px in two rows, and 60 px in one |
+| Tablet, 2560 × 1706 | "StarWatch sent an expedition before you,", "and it never sent word home." | 1,121 × 100 px, 121 to 221 px | 50 px, a row each |
+| Desktop, 3200 × 2000 | as the tablet's | 907 × 81 px, 98 to 179 px | 40 px, a row each |
+
+The line's box is the one it had before the break on all three, to the hundredth of a pixel in the draw lists of the phone and the tablet (44.57, 144.86, 735.43, 323.81 and 719.42, 121.46, 1,840.58, 221.49 before and after): the parts stack at the height of a row, and the break makes no row more. So the line clears Hollin's lit edge as measured above, and the small-window limit above stands. By the owner's choice of the same day (D353) nothing is done about that limit.
+
+**Before the break** the phone's rows were "StarWatch sent an expedition", "before you, and it never sent" and "word home."; the tablet's and the desktop's were the line to "sent" and then "word home." alone.
+
+**The tests.** `ArrivalTests` are 62 with `TheSecondLineBreaksAtItsCommaAndItsPartsStandOneUnderTheOther`: on the three sizes, in the middle of the line's time, each part is drawn as a text of its own, no drawn text holds a line feed, the two share a column, the second starts where the first ends, and the layout's place for the line runs from the first's top to the second's foot. The tests that held a line shown now hold each of its parts shown (`ArrivalBench::ShowsLine`); those of reduced motion still hold the whole premise as one text. Run on Linux as above: 62 passed.
+
+**Not done here.** The break was seen in the preview's pictures and not on a device. On a device each part is one DirectWrite layout at the premise's width, as every label is, so what is new there is two labels where there was one; the rows within the first part on the phone are DirectWrite's to place, and are checked with the film's look at G0's day 0 (D339). The charter's line is drawn as above until the owner rules on it that day (D353).
