@@ -83,7 +83,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12; D289 | screens | | done, on `claude/plan-c09` |
 | C-10 | The Lab lists only the items whose rule exists | P-02; D266; D287 | screens | | done, `claude/plan-c10` |
 | C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D288 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
-| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `Archive/UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-27: the runs are made once, on the build with the station | open |
+| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `Archive/UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-27: the runs are made once, on the build with the station | moved into G-01, at G0's day 0 (D339) |
 | C-14 | The station's spike: a depth buffer, one lit pipeline for triangles, the baked table's layout, and a dark and a lit spire of plain sections. The owner runs it on x64 and on the tablet, and the ADR is written from the measured frame times | D299; `Archive/3DPlan.md` section 8 | the renderer | | built, on `claude/c14-station-lead` (ADR-072); the Shield's figures on x64 measured (RTX 4070), the rest of x64 and the tablet open |
 | C-15 | The Blender scripts and the baker: a section for each module and level, the collar, the trusses, four hulls. Renders for the owner's approval | D297 | tools, the baked table | C-14's layout | done, with C-14 (D302; `Tools/StationModels/`) |
 | C-16 | The station in the base screen behind the same layout, with callouts for the sites | D296 | screens | C-14, C-15 | done, `claude/c16-station-screen` (D303, D304, D309; ADR-041, ADR-047 amended) |
@@ -114,7 +114,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-41 | An opportunity taken whose outcome is still pending is counted as a thing in flight, so the first session's "three things in flight" (D50) reads it | ADR-038, "Not done"; D50 | the run's log, tools | | open |
 | C-42 | The run's log says when a colony's governor is replaced, not only that the ship arrived | ADR-064, "Not done here"; SB.12 | the run's log | | open |
 | C-43 | The colony is in the seat's brief: its region has a name in `Choices.csv`, where today only its body names it | ADR-055, "Not done here"; SB.12 | the run's log | | open |
-| C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
+| C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | all of band C's code; C-12's runs follow the cut (D339) | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
 
@@ -122,9 +122,13 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 
 Nothing goes into the build between G0's first day and G1B's close.
 
+**Decided (D339). The owner's runs are made at G0,** by the owner's choice of 18 December 2026: band C's code is finished first, and C-12's runs and measures are taken on the build that is cut, as part of G-01, not before the cut. The figures C-14, C-30, C-31 and C-33 wait on go into the build at their present values until then.
+
+**A reading, the leader's. The owner's own sitting is G0's day 0,** on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build. G0's first day, from which nothing goes in, is the newcomer's.
+
 | Item | What | Read for | State |
 |---|---|---|---|
-| G-01 | G0: week 1, the owner and at least one newcomer on the hints alone | Its pass and change of course (`MvpPlan.md:168`); the lines of D264 | open |
+| G-01 | G0: week 1, the owner and at least one newcomer on the hints alone; the owner's runs of C-12 first, on day 0 (D339) | Its pass and change of course (`MvpPlan.md:168`); the lines of D264; C-12's measures | open |
 | G-02 | G0's debrief | Q-12, the hints after the first sitting (D252); whether the tutorial comes next (D174); "what did you want to find out?"; the siege's tuning (D172); SB.1's retune | open |
 | G-03 | G1B: the same run to day 28 | Its pass; D158; who was away between day 24 and day 26 (D267); whether the freighter earned its place; the three answers for the aim | open |
 | G-04 | G1B's close | The owner answers Q-13 to Q-20 and the story's open points. Bands A and S are then put in order on the answers | open |
