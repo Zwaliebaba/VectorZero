@@ -1,46 +1,114 @@
-# C-12: the owner's runs before the cut
+# G0's day 0: the owner's runs (C-12)
 
-**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026, when band C's build items C-01 to C-11 were all on main. These are the runs only the owner can do, on the owner's own hardware. They come before C-13, the cut that fixes G0's build. Each step names the line that asks for it. A result goes where the step says, or to the leader, who records it.
+**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11 and rewritten on 18 December 2026. By the owner's choice (D339), the runs are no longer made before the build is cut: they are made on the build that is cut, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build (D339, the leader's reading). The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 12 collects them.
 
 ## 0. The builds
 
 **From CI**, which needs no Windows build machine (`AGENTS.md`, `build.yml`):
-1. Open Actions, choose "Build", then "Run workflow" on `main`, with configuration **Release** and platform **both**.
-2. When it finishes, download the artifacts `VectorZero-Release-x64` and `VectorZero-Release-ARM64`. Each holds `VectorZero.exe` and `msquic.dll`; keep the two files together.
+1. Open Actions, choose "Build", then "Run workflow" on the cut build, with configuration **Release** and platform **both**.
+2. Download `VectorZero-Release-x64` and `VectorZero-Release-ARM64`. Each holds `VectorZero.exe` and `msquic.dll`; keep the two files together.
 
-A run on `main` is cancelled by the next merge to `main`, because both share one concurrency group. Start it when nothing is merging, or ask the leader to start it.
+**Locally**, with Visual Studio 2026, build `VectorZero.slnx` for `Release|x64` and `Release|ARM64`, after `msbuild VectorZero.slnx /t:Restore /p:RestorePackagesConfig=true`. The output is `<Platform>\Release\VectorZero.exe`; the ARM64 build runs only on the tablet.
 
-**Locally**, with Visual Studio 2026, from the repository root:
+**Every measure below is on a Release build.** Plug the tablet in, set Windows' power mode to Best performance on both machines, close other programs, and leave the display at its own resolution and refresh rate (`Tools/StationModels/README.md` section 7). Note the device, build, resolution and refresh rate with each figure.
 
-```
-msbuild VectorZero.slnx /t:Restore /p:RestorePackagesConfig=true
-msbuild VectorZero.slnx /p:Configuration=Release /p:Platform=x64 /m /v:minimal /nologo
-msbuild VectorZero.slnx /p:Configuration=Release /p:Platform=ARM64 /m /v:minimal /nologo
-```
+**An old save.** A `Run.sav` this build cannot read is renamed `Run.sav.unreadable-<format>`, with a line in `Launch.log`, and a new first week starts (`MvpPlan.md:79`, ADR-006). A save it can read is resumed, without the arrival.
 
-The output is `<Platform>\Release\VectorZero.exe`. The ARM64 build cross-compiles on x64 and runs only on the ARM64 device.
+## 1. The order of the sitting
 
-**An old save.** A `Run.sav` this build cannot read is renamed `Run.sav.unreadable-<format>`, with a line in `Launch.log` in the run folder, and a new first week starts (`MvpPlan.md:79`, ADR-006). A save it can read is resumed, without the arrival: section 1 says how to start the week afresh.
+Take them in order, section 5 after the first launch's checks, since it takes the machine over; section 10 is on the `--dev` run, and section 11 comes last. A fault is fixed in the build before the newcomer plays (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md:43`).
 
-## 1. The first week, on x64 and on the ARM64 tablet
+## 2. The first launch
 
-Asked for by `MvpPlan.md:12` and `:79`, and by SA.5's "done when" (`MvpPlan.md:31`).
+Asked for by `MvpPlan.md:12` and `:79`.
 
-- Start the week from an empty run folder, so that it opens on the arrival (D298). A folder that holds a saved run resumes it on the lit station, and the arrival never plays. Before the first launch, rename `%LOCALAPPDATA%\VectorZero\FirstWeek` if it exists (to `FirstWeek-old`, say), then launch with no options. The run lives in that folder. Or launch with `--run` and a folder that does not exist yet.
-- The arrival plays once, at that first launch, and the run begins when the station is brought up. Every later launch from the same folder resumes the run.
-- Play it as a player would, in real time, visiting when the game says the next news comes. One run per device is the plan. `--run <folder>` can put one run in a folder both devices reach.
-- Afterwards, run `python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"` (Python 3.11 or later) and send the leader its output. Also send anything that looked wrong, with the device and the day.
+1. Start from an empty run folder, so that the game opens on the arrival (D298): rename `%LOCALAPPDATA%\VectorZero\FirstWeek` if it exists, then launch with no options. A folder that holds a saved run resumes it, and the arrival never plays.
+2. Read the launch's timeline in Visual Studio's output window and write down the milliseconds to the first Present on each device. CI's WARP figure is 458 ms in Release; neither of your machines is measured (ADR-081). Check that the window is dark from the moment it opens, with no white screen.
 
-## 2. The look on the device
+Record the figures with the leader, who writes them to ADR-081.
 
-Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, and ADR-045's owner's review.
+## 3. The arrival film
 
-- The night fill, the lights, the halo, and the translucent panel over the real shader, on the GPU of each device.
-- The tablet's stats column, against [Mockups/UIReview/outpost-tablet-stats-clear.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/outpost-tablet-stats-clear.png).
-- **The red's contrast on a panel (D207):** `#DB7272`, or keep today's red. This is a decision; tell the leader which.
-- **The 3D view, reviewed** (ADR-045). Its GPU cost was estimated, not measured. Say whether it stutters on the tablet.
+About two minutes (D330, `Game/Station.md` section 5; ADR-073, "Amended, 17 December 2026: the arrival as a film"). Watch it whole once on each machine.
 
-## 3. The system map on hardware, H1 to H9
+1. **The cuts.** Eight shots in hard cuts, at film times 0, 9.0, 26.0, 40.0, 64.0, 76.0, 95.5 and 108.0 s; the control stands at 120.2 s (ADR-073, the table of shots). Judge each cut. A drag turns the camera within a shot and a cut brings it home (D338).
+2. **The premise.** Three lines, one to a quiet shot, under "Skip" (D330).
+3. **The wreck.** It crosses Hollin's face from 30.65 to 35.65 s and is in no other frame (D333). Judge that it reads as dead: sunlit, not a silhouette, with no light of its own (D338).
+4. **The warm-up (D334).** In shot 5 the core's face reads grey at about 66 s, salmon at 69 s, pale yellow at 72 s and white at 75 s. It must not read dark, red, then white.
+5. **The ember.** Docked, in shade: white for about 14 s after the cut-off, orange about 17 s, red at 18 and 19 s, gone by about 21 s (ADR-073, D333).
+6. **The course.** Burn from 87.2 s, cut-off at 97.2 s, docked at 107.2 s. Judge that the turn-over reads as one true course and the ship does not run into Command.
+7. **Skip, and reduced motion.** Skip at a few points; the run begins only by the control. With Windows' animation reduction on, a new run must land at the lock with the whole premise and the control, no shot played (ADR-073, D331).
+8. **Its cost.** With `--frame-log` on the tablet, take the mean and most of the arrival's frames as section 4 does.
+
+Record: a line each for 1 to 7, per device, with the leader; the frame times go to ADR-073, "Not done here".
+
+## 4. The station's frame times
+
+ADR-072, "The cost of a frame". Plan C-14 names what is open: the Shield's figures on x64 measured (RTX 4070), the rest of x64 and the tablet open.
+
+Launch `VectorZero.exe --frame-log` under a debugger or DebugView with its output saved, on the device's own screen, and open the home base's Outpost tab. Each line is `Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms`; the GPU's times come two frames late.
+
+1. **Turning:** drag across the station for ten seconds or more. **At rest:** let go and take the last four frames before the screen stops asking. Take the mean and the most of each column.
+2. Do both on x64 with four samples off, and on the tablet with them off and on. Four samples need a build with `STATION_MULTISAMPLE` true in `GameApp/Client.cpp`.
+3. **The Shield's glow:** with a Shield built, the mean of 120 frames at rest with it on screen, and again during a strike, on both devices, four samples off and on (ADR-072, "The glow, not yet measured"). 
+4. **The battery (D306):** on the tablet, on battery, an hour with a built Shield on screen and nothing else moving, then an hour with it off screen. Write down the share of the battery each took.
+5. **Judge on the tablet** whether the fine parts, the truss most of all, alias without four samples and whether four are enough, and the video memory the depth and four-sample targets take. **Decide** whether four samples ship (ADR-072; Plan C-23).
+
+Record: the figures go to ADR-072's tables; the decision to the leader, who logs it.
+
+## 5. The lamps, the textures and the star's shadows
+
+ADR-078, ADR-079 and ADR-080 (D319, D320, D321; Plan C-30, C-31, C-33). The game measures itself: three runs on each machine, about 830 frames, some 14 seconds; touch nothing. The steps are in `Tools/StationModels/README.md`, sections 7 and 8.
+
+1. **Lamps and star's shadows:** `VectorZero.exe --measure-lights` (or **Measure the lamps' lights** on the developer page), three times on each machine. It writes `LightMeasure-<date>-<time>.json` to the run folder. A red line naming lights with no shadow map should not appear.
+2. **Textures:** `python Tools\StationModels\MakeTextureMeasure.py C:\VZ\TextureMeasure` (never into `GameData`), then `VectorZero.exe --measure-textures C:\VZ\TextureMeasure`, three times on each machine, and `--measure-lights` once on the same build for the figures without images.
+3. **The light limit of 8 a part (ADR-078).** 52 of the full station's 60 parts meet more than eight lights. Judge from the pictures and figures whether eight is enough or the count or reach must come down.
+4. **The seeds' brightness (ADR-078, Plan C-30).** Judge each part's lamps on the device and say which are too bright or too dim; you tune them in Blender.
+5. **The textures' byte budget (ADR-079, Plan C-31).** From their GPU memory (about 400 MiB for the measure's 75 images by arithmetic), the mipmaps' time and the folder's reading time, set how many images, how large, and whether a normal map should be RG8 or the images compressed.
+6. **The star's shadows (ADR-080, Plan C-33).** Read `starShadow`: the pass at rest (should be none), the drag's remake as median and 95th percentile, and the map's memory. **Choose** between the 2,048² map kept, a 4,096² map (32 MiB, halves the texel), and two fixed maps (one over the core's 150 m, one over the whole). Judge the Dock's close view of a full station.
+
+Record: send the files; the leader writes the figures to the three ADRs and logs your choices.
+
+## 6. The look on the device
+
+Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, ADR-045 and `Game/Station.md` section 9.
+
+1. **The lit look** (`Game/Station.md` section 9, "Open, for the owner"). On each device, lit and dark: the lamps' light on hulls and ships, the star's shadows, the textures, the Shield's glow. Say what is wrong, by part.
+2. **The night fill, the lights, the halo and the translucent panel** over the real shader, on each GPU.
+3. **The tablet's stats column**, against [Mockups/UIReview/outpost-tablet-stats-clear.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/outpost-tablet-stats-clear.png).
+4. **The red's contrast on a panel (D207):** `#D36767` is 4.18:1, under AA for body text; `#DB7272` is 4.71:1. Compare on each device and **decide**: lighten it, or keep today's.
+5. **The 3D view** (ADR-045). Its GPU cost was estimated, not measured: does it stutter on the tablet?
+
+Record: the red with the leader, who amends `UIDesignSystem.md` and the log; the rest as a line each.
+
+## 7. Sound
+
+ADR-082 and `Game/Sound.md`; Plan C-37 and C-38. Every file is a placeholder under the name yours will take (D328). 
+
+1. **The background.** Judge its level and its loop's seam.
+2. **The engine** in the arrival, from where it burns, panned and pitched by speed (D328; Plan C-37). Judge the placing.
+3. **The six cues** (ADR-082's table): `UiPress`, `OrderConfirmed`, `PanelOpen`, `PanelClose`, `Report`, `Threat` (D337). Provoke each on the `--dev` run and judge its level against the others and whether any is too frequent.
+4. **The Settings page,** opened by the gear. Move both sliders by touch, mouse and Left and Right (5% a step); mute; press Escape, which closes the page and leaves a sheet beneath it open. Relaunch: the settings are kept in `%LOCALAPPDATA%\VectorZero\Settings.txt`, never in a run. Approve the page's layout on each size (`Game/Sound.md` section 3).
+5. **Quiet on losing attention:** click another window; the sound fades over 500 ms and stops, and fades in on return. Minimise and restore.
+6. **Sleep, on the tablet.** Sleep and wake with the game running. The order of the sleep notice against the loop's next pass was never tried (ADR-082).
+7. **The cost:** the game's CPU in Task Manager with the background playing, on each device (ADR-082, "Not done here").
+8. **The phone gear's width under Segoe UI (Plan C-38).** On the phone's layout the gear should be at least 6.2 mm, with a tap at the map tab's drawn edge opening the map and nothing leaving the bar. Measure it; if no device is phone-sized, narrow the window and say so.
+9. **Placeholder, C-40 (not yet built).** The arrival's thrusters, the vents and the docking, and the placed world events (D329; Plan C-40). The leader fills this step in when C-40 lands.
+
+Record: a line each for 1 to 8; they go to ADR-082, "Not done here", and Plan C-38.
+
+## 8. The motion and press timings
+
+D331 and ADR-083: touch latency and frame pacing need hardware. `Archive/UIdesign.md` section 9 is the review's script.
+
+1. **Travel from rest** (`Game/System-Map.md`): **Level** takes 360 ms, an in-view **Recenter** 240 to 480 ms by distance. Judge that each starts at once and does not overshoot.
+2. **The confirmation stroke** (`UIDesignSystem.md`): one outward 360 ms stroke, once, per queued order. Reopening Operations must not replay it; a refusal always shows.
+3. **The Windows animation preference:** switch it off mid-flight; motion settles at the next frame and never reverses.
+4. **Frames:** note dropped frames and idle redraws on each device; a settled screen writes no `--frame-log` lines.
+
+Record: a line each, with device, refresh rate and input method, to ADR-083, "Consequences".
+
+## 9. The system map on hardware, H1 to H9
 
 These are in `Playtests/SystemMapHardware.md`. Its table says what to do and what must hold. Fill in the Result cell of each row, with the device and the build.
 
@@ -50,11 +118,11 @@ Run them on a run of their own, so the first week's folder stays clean:
 VectorZero.exe --dev --run "%LOCALAPPDATA%\VectorZero\Hardware"
 ```
 
-Start the run from the developer page's new run. It opens on the arrival (D315): watch it or skip it, bring the station up, then open the developer page again and go to day 2 08:26. H6 judges the art. H9 is H1 to H3 again on the Release builds of both platforms. The lines under the table (a pinch across the Operations panel, Tab order, the scale readout and the footer's words) are checked on the same run.
+Start the run from the developer page's new run. It opens on the arrival (D315): watch it or skip it, bring the station up, then open the developer page again and go to day 2 08:26. H6 judges the art. H9 is H1 to H3 again on the Release builds of both platforms. The lines under the table (a pinch across the Operations panel, Tab order, the scale readout and the footer's words) are checked on the same run. 
 
-## 4. Stage B's parts that were built but not run
+## 10. Stage B's parts built but not run
 
-`MvpPlan.md:52` to `:62` mark these built and tested but never run on a device. They come after the first week, so reach them on the `--dev` run of step 3, at the developer speed. Check that each does what its ADR says:
+`MvpPlan.md:52` to `:62` mark these built and tested but never run on a device. Reach them on the `--dev` run of section 9, at the developer speed. Check that each does what its ADR says:
 
 | Part | What to see | ADR |
 |---|---|---|
@@ -66,11 +134,30 @@ Start the run from the developer page's new run. It opens on the arrival (D315):
 | SB.9, 1st to 3rd | the far colony's plan, Alter and Send on a project request | ADR-068, ADR-069, ADR-071 |
 | SB.11 | the chamberlain's hints for B's firsts | ADR-070 |
 
-## 5. What the leader needs back
+## 11. The first week, on x64 and on the tablet
 
-- G0Report's output for each device.
-- The H table filled in.
-- The red: `#DB7272` or keep.
-- A line for each item in sections 2 and 4: fine, or what was wrong.
+Asked for by `MvpPlan.md:12` and `:79`.
 
-A fault found here is fixed before the cut. A fault that changes the first week's save also means SB.2's fixture is written again (`MvpPlan.md:43`).
+1. Start from an empty run folder, as in section 2, and play it in real time, visiting when the game says the next news comes. One run per device is the plan.
+2. Run `python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"` (Python 3.11 or later) and send the leader its output, with anything that looked wrong, the device and the day.
+3. Say what the models' load took on the tablet, from the launch's timeline: ADR-076 and ADR-077 have only CI's x64 figures ("Not measured").
+
+## 12. What the leader needs back
+
+| What | Where it goes |
+|---|---|
+| G0Report's output, for each device | `MvpPlan.md` section 15 |
+| The H table filled in | `Playtests/SystemMapHardware.md`, the Result column |
+| The red: `#DB7272` or keep | D207's row, `UIDesignSystem.md` |
+| The lit look; lines for the 3D view, the night fill and the stats column | `Game/Station.md` section 9; ADR-045, ADR-047 |
+| The station's, the glow's and the battery's figures; whether four samples ship | ADR-072; Plan C-14, C-21, C-23 |
+| The lamps' files, the limit of 8, the seeds' brightness | ADR-078; Plan C-30 |
+| The textures' files and the byte budget | ADR-079; Plan C-31 |
+| The star's shadow figures, and the 2,048², 4,096² or two-map choice | ADR-080; Plan C-33 |
+| The arrival's lines and its frame times; the launch timeline | ADR-073, "Not done here"; ADR-081 |
+| The sound, the phone gear's width and the cost | ADR-082, "Not done here"; Plan C-37, C-38 |
+| The motion and press timings | ADR-083, "Consequences" |
+| A line for each part of stage B | `MvpPlan.md:52` to `:62` |
+| C-40's cues, once built (placeholder) | Plan C-40 |
+
+Anything wrong goes to the leader, who fixes it before the newcomer plays (D339).

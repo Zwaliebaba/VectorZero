@@ -1,6 +1,6 @@
 # ADR-045 — The 3D system view: its camera and its renderer
 
-Status: accepted for review, 8 December 2026. This is D200, as `Overhaul.md` 2.18 has it. It is built in slices, and this record grows with them.
+Status: accepted for review, 8 December 2026. This is D200, as `Game/System-Map-Look.md` 2.18 has it. It is built in slices, and this record grows with them.
 
 It supersedes, for the system screen:
 - ADR-040's 2D map;
@@ -429,6 +429,6 @@ Not verified here: `Window.cpp` and `Client.cpp` are Windows-only, so they are b
 
 ## Amended by ADR-050, 10 December 2026
 
-Overhaul 2.19's continuous map (D219) removes Slice 4's framings: the framing menu, its three entries, the framing popover, the levelling that each framing and Recenter did, and Hollin's re-framing. D203's composition of the home group survives as the first visit's pose. Its turn is the one Level and Home's default return to. A player's twist stays theirs until they press Level, not until they choose a framing.
+`Game/System-Map.md` 2.19's continuous map (D219) removes Slice 4's framings: the framing menu, its three entries, the framing popover, the levelling that each framing and Recenter did, and Hollin's re-framing. D203's composition of the home group survives as the first visit's pose. Its turn is the one Level and Home's default return to. A player's twist stays theirs until they press Level, not until they choose a framing.
 
 The previews were renamed: `{d,t,p}-view-full`, `-mid`, `-group` and `-turned` are now `{d,t,p}-map-widest`, `-mid`, `-first` and `-turned`, and they settle rather than wait 500 ms. The widest is now fitted on the known system at the least foreshortened tilt (M43). Against Slice 4's, it is 26% wider on the desktop and 18% on the tablet, and 16% narrower on the phone, whose old widest held far more than the system (ADR-050 says how this was measured).

@@ -163,7 +163,7 @@ public:
 
   TEST_METHOD(PageDownAndPageUpCycleWhileNothingHasTheFocus)
   {
-    // Overhaul 2.19, M50: PageDown steps the selection on through the one order, PageUp back; a control
+    // Game/System-Map.md 2.19, M50: PageDown steps the selection on through the one order, PageUp back; a control
     // with the focus keeps them.
     const std::vector<InputEvent> events = {KeyDown(NeuronClient::Key::PageDown), KeyDown(NeuronClient::Key::PageUp)};
     const MapIntents read = GameApp::ReadMapIntents(events, Context(), {});

@@ -67,7 +67,7 @@ public:
   /// Milliseconds since the Unix epoch, from the system clock. This is the only read of it.
   [[nodiscard]] static std::int64_t WallNow() noexcept;
   /// Milliseconds on the steady clock, which never steps back: what the map's camera eases on and
-  /// what input is stamped with (Overhaul 2.19, M33). Never mapped to sim time or to a date.
+  /// what input is stamped with (Game/System-Map.md 2.19, M33). Never mapped to sim time or to a date.
   [[nodiscard]] static std::int64_t MonotonicNow() noexcept;
 
   /// The player's offset from UTC at _wallMilliseconds, in minutes, by the machine's time zone and

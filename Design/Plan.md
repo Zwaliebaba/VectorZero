@@ -27,16 +27,16 @@ The owner answered the review's first eleven questions and three more, and later
 | Decision | The rule | Its home |
 |---|---|---|
 | D263 | G1B's empty visits are read from SB.12's logs. | `MvpPlan.md` section 15 |
-| D264 | The gates' report prints the player's answers to "Did you want this visit?" and who began each order, beside D158's count. Nothing becomes a pass criterion. | `Overhaul.md` 2.12, at D158 |
-| D265 | Offers stay in sight in a group of their own, leave "N need you", and lose the threat's colour. Amends D170. | `Overhaul.md` 2.14, at D170 |
-| D266 | The Lab lists an item only once its rule exists. Claims, and finds met with no research under way, leave the stream after G1B. | `Overhaul.md`, at the research tree and at D120 |
-| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B. | `Overhaul.md` 3.1, "What stays open" |
+| D264 | The gates' report prints the player's answers to "Did you want this visit?" and who began each order, beside D158's count. Nothing becomes a pass criterion. | `Game/Stage-B.md` 2.12, at D158 |
+| D265 | Offers stay in sight in a group of their own, leave "N need you", and lose the threat's colour. Amends D170. | `Game/Stage-A.md` 2.14, at D170 |
+| D266 | The Lab lists an item only once its rule exists. Claims, and finds met with no research under way, leave the stream after G1B. | `Game/Stage-A.md` 2.3, at the research tree, and 2.9, at D120 |
+| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B. | `Game/Outpost-Modules.md` 3.1, "What stays open" |
 | D268 | A run goes on past day 28. A page names two candidate aims, the raiders' base and Tessaly Reach, and the choice is made when G1B closes. | `Game/After-Stage-B.md` |
 | D269 | A topic page says what the rule is; the log says that it was decided, when and by which numbers; an ADR says how the build does it. An amended statement is rewritten to the rule as it stands. | `Design/README.md` |
 | D270 | A leader's reading is a state of its own until the owner confirms it. D247, D255 and D256 are in it. | `Design/README.md`; `GameDesign.md`, "How to read it" |
 | D271 | D40 is provisional until the stage after B builds its first operation; D55 until a headless run of an adversarial raid plan; D54 and D56 on the scripted nights. | `GameDesign.md`, at each |
 | D272 | Open question 18 is asked of Valen by a headless run with a governed colony at Tessaly Reach, the delay on and off. | `GameDesign.md`, open question 18 |
-| D273 | "Operations" in the documents; a review keeps three files; `Overhaul.md` takes no section after 2.19. | `Design/README.md` |
+| D273 | "Operations" in the documents; a review keeps three files; `Archive/Overhaul.md` took no section after 2.19. | `Design/README.md` |
 | D274 | The story is a mystery that play uncovers. | `Game/Story.md` |
 | D275 | Before the cut the story adds a premise, one planted question and a debrief question, as text only. | `Game/Story.md` |
 | D276 | This file is the one live plan. Q-12 to Q-20 are answered at the gates. | here |
@@ -63,7 +63,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
 | N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, D281; `claude/plan-n11-relief-night` |
 | N-12 | `Design/Archive/` for what is obsolete and still cited: the old tutorial's design and the UI review of 9 December moved to it, the System Map's spent redesign prompt removed, and a status for every document in `Design/README.md`'s map | D326 | documents | | done, `claude/amazing-lovelace-t5fukv` |
-| N-13 | `Overhaul.md` carried whole to topic pages under `Game/`, kept under its numbers, its log rows and citations re-pointed, and the rest archived | D335; D326 | documents | | open |
+| N-13 | `Overhaul.md` carried whole to topic pages under `Game/`, kept under its numbers, its log rows and citations re-pointed, and the rest archived | D335; D326 | documents | | done, #249 |
 | N-14 | The station's plan carried: its sections 2 to 7 and 9 whole to `Game/Station.md`, its brief and order of work archived | D335; D326 | documents | | done, `claude/3dplan-archive-lead` |
 
 ## 4. Band C: before G0's build is cut
@@ -83,7 +83,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12; D289 | screens | | done, on `claude/plan-c09` |
 | C-10 | The Lab lists only the items whose rule exists | P-02; D266; D287 | screens | | done, `claude/plan-c10` |
 | C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D288 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
-| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `Archive/UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-27: the runs are made once, on the build with the station | open |
+| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `Archive/UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-27: the runs are made once, on the build with the station | moved into G-01, at G0's day 0 (D339) |
 | C-14 | The station's spike: a depth buffer, one lit pipeline for triangles, the baked table's layout, and a dark and a lit spire of plain sections. The owner runs it on x64 and on the tablet, and the ADR is written from the measured frame times | D299; `Archive/3DPlan.md` section 8 | the renderer | | built, on `claude/c14-station-lead` (ADR-072); the Shield's figures on x64 measured (RTX 4070), the rest of x64 and the tablet open |
 | C-15 | The Blender scripts and the baker: a section for each module and level, the collar, the trusses, four hulls. Renders for the owner's approval | D297 | tools, the baked table | C-14's layout | done, with C-14 (D302; `Tools/StationModels/`) |
 | C-16 | The station in the base screen behind the same layout, with callouts for the sites | D296 | screens | C-14, C-15 | done, `claude/c16-station-screen` (D303, D304, D309; ADR-041, ADR-047 amended) |
@@ -108,13 +108,13 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-35 | The start: a dark window from the moment it opens, a timeline of every step to the first Present, and the station loaded on its own thread in parallel, bit for bit as before; a resumed run caught up on a thread of its own beside it | — | client | — | done, `claude/c35-startup` (ADR-081): first Present 9,313 → 2,357 ms in Debug and 1,529 → 458 ms in Release on CI's WARP; a week away 3,742 → 2,494 ms in Debug and 509 → 305 ms in Release |
 | C-36 | The braking burn in the arrival: the ship still comes in tail first, on a course its engine and thrusters can fly, and what of its nuclear thermal engine gives light is drawn as physics gives it, the core's face white-hot through the throat, cooling after the cut-off | D327; D193 | screens | C-19 | done, `claude/c36-braking-burn` (ADR-073 amended): from 576.875 m at 105.125 m/s, 10 s at 10 m/s² to 5.125 m/s, then 10 s at 0.5125 m/s² on the thrusters, the turn-over in its first 6 s; the bell never nearer Command than docked; the core's face white through the throat, cooling at 83 K/s from the cut-off; the camera at the station, a crane move from behind it to beside the lock, on a phone to 400 m to the side by the turn-over's middle, turning no faster than 36°/s; the crane move gives way to C-39's cuts |
 | C-37 | Sound: XAudio2 and X3DAudio, WAV files from `GameData/Audio`, the background from the launch and the arrival's engine heard from where it burns | D328; D193 | client, screens | — | done, #234 (ADR-082): one engine thread for every XAudio2 call, silent without a device; placeholders until the owner's files; the engine -13.8 dB at the burn's start to whole from 10.5 s; compiled by MSVC on x64 and ARM64 and its tests pass in CI; the first listen and its cost on the devices wait on the owner |
-| C-38 | The sounds after the first: interface, report and alert cues played plain; a Settings page, opened by a gear on the top bar, with a music volume, an effects volume and a mute kept between launches; the game quiet when it loses the player's attention | D329, D332; D328 | client, screens | C-37 | open |
+| C-38 | The sounds after the first: interface, report and alert cues played plain; a Settings page, opened by a gear on the top bar, with a music volume, an effects volume and a mute kept between launches; the game quiet when it loses the player's attention | D329, D332, D337; D328 | client, screens | C-37 | done, #247 (ADR-082 amended): `Settings.txt` by the device, never in a run; the buses at (percent / 100)², −12 dB at the middle; the gear 6.2 mm drawn on the preview's phone, its target 1.4 mm over the map tab's, nothing off the bar; all sound out over 500 ms and the engine stopped without the player; six cues, one interface cue and one arrival a frame, one cue for all that arrived while away; the first listen, the cues' cost, Segoe's width and sleep on the tablet wait on the owner's run |
 | C-39 | The arrival as a film of about two minutes, in cuts on one true course: Hollin, a dark ship of the first expedition across its face, the station ahead, the core warming close on the bell, the burn, the docking, the ember in the bell, then the lights; the premise as three lines; the wreck in the film alone; the music entering at the lights | D330, D333, D334; D193, D327, D328 | screens, client | C-36, C-37 | done, #245 (ADR-073 and ADR-082 amended): 86 s of coast from 9,617.625 m at 105.125 m/s, then D327's course unchanged, and 13 s at the lock, the control at 120.2 s; eight shots in hard cuts, then the draw-back; the core warming at 83 K/s close on the bell before the burn; the wreck, a dark survey ship, across Hollin in 5.00 s and in no other frame; the music from the run's start |
 | C-40 | The arrival's thrusters, vents and docking heard from where they are, on the film's course, and the placed world events | D329; D330 | client, screens | C-38, C-39 | open |
 | C-41 | An opportunity taken whose outcome is still pending is counted as a thing in flight, so the first session's "three things in flight" (D50) reads it | ADR-038, "Not done"; D50 | the run's log, tools | | open |
 | C-42 | The run's log says when a colony's governor is replaced, not only that the ship arrived | ADR-064, "Not done here"; SB.12 | the run's log | | open |
 | C-43 | The colony is in the seat's brief: its region has a name in `Choices.csv`, where today only its body names it | ADR-055, "Not done here"; SB.12 | the run's log | | open |
-| C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
+| C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | all of band C's code; C-12's runs follow the cut (D339) | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
 
@@ -122,9 +122,13 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 
 Nothing goes into the build between G0's first day and G1B's close.
 
+**Decided (D339). The owner's runs are made at G0,** by the owner's choice of 18 December 2026: band C's code is finished first, and C-12's runs and measures are taken on the build that is cut, as part of G-01, not before the cut. The figures C-14, C-30, C-31 and C-33 wait on go into the build at their present values until then.
+
+**A reading, the leader's. The owner's own sitting is G0's day 0,** on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build. G0's first day, from which nothing goes in, is the newcomer's.
+
 | Item | What | Read for | State |
 |---|---|---|---|
-| G-01 | G0: week 1, the owner and at least one newcomer on the hints alone | Its pass and change of course (`MvpPlan.md:168`); the lines of D264 | open |
+| G-01 | G0: week 1, the owner and at least one newcomer on the hints alone; the owner's runs of C-12 first, on day 0 (D339) | Its pass and change of course (`MvpPlan.md:168`); the lines of D264; C-12's measures | open |
 | G-02 | G0's debrief | Q-12, the hints after the first sitting (D252); whether the tutorial comes next (D174); "what did you want to find out?"; the siege's tuning (D172); SB.1's retune | open |
 | G-03 | G1B: the same run to day 28 | Its pass; D158; who was away between day 24 and day 26 (D267); whether the freighter earned its place; the three answers for the aim | open |
 | G-04 | G1B's close | The owner answers Q-13 to Q-20 and the story's open points. Bands A and S are then put in order on the answers | open |
@@ -151,7 +155,7 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
 | A-15 | A situation report says why each situation ended: arrived, turned away, identified, lost. A raid whose raider arrived then stays open until its siege or its settlement's report is heard | D293 | the save and the wire, with an ADR | G-04 | open |
 | A-16 | The rules `Interface.md` still holds carried to a live page, and the document then archived. `UIDesignSystem.md` points to its principles, its words and term table, and its size classes and frame; D218 and D235 name it as their Home; the code cites its Briefing, its kit and its model besides. Which of those bind is settled with the owner as the page is written | D326 | documents | | begun now, by D335: the rules that still bind are put to the owner |
-| A-17 | Escort gated on the Convoy escort research, as D149 has it, once it is settled what an empire with no research record may escort | ADR-057, "Not done here"; D149 | the core | that answer, from the owner | open |
+| A-17 | Escort gated on the Convoy escort research, as D149 has it, for an empire that keeps a research record; an empire with none escorts freely (D340) | ADR-057, "Not done here"; D149, D340 | the core | | open |
 | A-18 | `--raid-plan <path>` and its parser, so a raid plan written by `FormatRaidPlan` can be run again | ADR-014; ADR-016, "Not done here"; S6.2 | tools | | open |
 
 ## 7. Band S: the stage after B

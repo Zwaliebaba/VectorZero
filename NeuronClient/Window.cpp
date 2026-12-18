@@ -335,7 +335,7 @@ LRESULT CALLBACK Window::WindowProc(HWND _handle, UINT _message, WPARAM _wParam,
   try
   {
     // What this message adds to the input happened now: it is stamped so that the view eases to it
-    // at the time it happened, not the time it is read (Overhaul 2.19, M9).
+    // at the time it happened, not the time it is read (Game/System-Map.md 2.19, M9).
     const std::size_t before = window->m_input.size();
     const LRESULT handled = window->HandleMessage(_message, _wParam, _lParam);
     if (window->m_input.size() > before)
@@ -464,6 +464,20 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
       m_input.push_back(held);
     }
     m_keysDown.clear();
+    break;
+
+  case WM_POWERBROADCAST:
+    // The system is about to sleep, or has woken: the owner falls quiet before it sleeps, and comes back after (D329).
+    if (_wParam == PBT_APMSUSPEND)
+    {
+      m_suspended = true;
+      m_redrawRequested = true;
+    }
+    else if (_wParam == PBT_APMRESUMEAUTOMATIC || _wParam == PBT_APMRESUMESUSPEND)
+    {
+      m_suspended = false;
+      m_redrawRequested = true;
+    }
     break;
 
   case WM_SIZE:

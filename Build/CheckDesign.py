@@ -274,7 +274,7 @@ SECTION_CITE = re.compile(
 
 
 def SectionCitations(line, documents_by_name):
-  """(document, number) for each section cited with its file's name: "`Overhaul.md` 2.19", "MvpPlan section 15"."""
+  """(document, number) for each section cited with its file's name: "`Game/System-Map.md` 2.19", "MvpPlan section 15"."""
   cited = []
   for match in SECTION_CITE.finditer(line):
     name = match.group('quoted') or match.group('linked') or match.group('named') or match.group('bare')
@@ -285,7 +285,7 @@ def SectionCitations(line, documents_by_name):
 
 
 def DocumentsByName(documents):
-  """A document by every name it can be cited by: "Overhaul", "Overhaul.md"'s stem, "Game/Story", "AGENTS"."""
+  """A document by every name it can be cited by: "Stage-A", "Stage-A.md"'s stem, "Game/Story", "AGENTS"."""
   names = {}
   for path in documents:
     names.setdefault(path.stem, path)

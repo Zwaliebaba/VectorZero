@@ -21,7 +21,7 @@ using CommonLogic::SimTime;
 namespace CommonLogicTests
 {
 
-// The rules of the ships of stage A (SA.3, ADR-032), against the provisional tables of Overhaul.md
+// The rules of the ships of stage A (SA.3, ADR-032), against the provisional tables of Game/Outpost-Modules.md
 // 3.1. When a value there is retuned, the line here that names it changes with it.
 TEST_CLASS(ShipKindTests)
 {

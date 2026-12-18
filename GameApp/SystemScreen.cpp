@@ -3,6 +3,7 @@
 #include "SystemScreen.h"
 
 #include "ChamberlainRail.h"
+#include "Cues.h"
 #include "DesignTokens.h"
 #include "EventRail.h"
 #include "FirstReport.h"
@@ -49,7 +50,7 @@ constexpr std::int64_t GLIDE_FRAME_MILLISECONDS = 16;
 constexpr double SHEET_WIDTH_MILLIMETERS = 105.0;
 constexpr float SHEET_SHARE_OF_MAP = 0.58f;
 constexpr double CARD_PADDING_MILLIMETERS = 3.0;
-/// The cluster's targets stand this far apart: + and − do opposite things (Overhaul 2.19, M47). An
+/// The cluster's targets stand this far apart: + and − do opposite things (Game/System-Map.md 2.19, M47). An
 /// assumption until the touch run.
 constexpr double CLUSTER_GAP_MILLIMETERS = 1.5;
 /// Recenter's label: its mark alone on the phone, and the word beside it in landscape (M47).
@@ -572,6 +573,11 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   SystemScreenResult result;
   m_card.reset();
   m_layout = {};
+  // While the Settings page is open, Escape closes it and nothing under it (D332).
+  if (m_settingsPage.IsOpen() && _ui.TakeEscape())
+  {
+    result.settingsKeep = m_settingsPage.Close();
+  }
   if (!_feed.Ready())
   {
     _ui.Draw().FillRect(_area, _ui.Colors().background);
@@ -885,6 +891,41 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     ShowMap(_ui, content, frame, start, result);
   }
 
+  // The Settings page (D332), over what is on screen: in the rail's place on a tablet, as a sheet is (D311), a sheet's
+  // width at the right on a desktop, and over everything under the bar on a phone or in portrait.
+  m_layout.settings.reset();
+  if (m_settingsPage.IsOpen())
+  {
+    const float spacing = _ui.SpacingPixels();
+    Rect page = {content.left + spacing * 0.5f, content.top + spacing * 0.5f, content.right - spacing * 0.5f,
+                 content.bottom - spacing * 0.5f};
+    if (landscape)
+    {
+      const float width = _ui.Class() == NeuronClient::SizeClass::TwoPanes
+                            ? EventRail::ColumnWidth(_ui, _area.Width())
+                            : std::min(_ui.Pixels(SHEET_WIDTH_MILLIMETERS), content.Width() * SHEET_SHARE_OF_MAP);
+      page = {content.right - spacing * 0.5f - width, content.top + spacing * 0.5f, content.right - spacing * 0.5f,
+              content.bottom - spacing * 0.5f};
+    }
+    m_layout.settings = page;
+    const SettingsPageResult settings = m_settingsPage.Show(_ui, page, m_settings);
+    result.settingsChanged = settings.changed;
+    result.settingsKeep = settings.keep;
+    if (settings.close && m_settingsPage.Close())
+    {
+      result.settingsKeep = true;
+    }
+  }
+
+  // What the seat now knows that the cues hear (D329): every outpost's cards and the raids', as the map's rail lists them,
+  // and each outpost's full stores, whichever screen is shown.
+  m_cueCards.clear();
+  AddCueCards(m_cueCards, RailOver(nullptr, _feed, start).rail);
+  for (const Pane& pane : m_panes)
+  {
+    AddStoreCueCards(m_cueCards, pane.body.index, pane.snapshot.pool);
+  }
+
   // The bar last, so that its tabs read what this frame did. Its stores are the outpost's on screen,
   // or the home's.
   TopBarFacts facts;
@@ -905,7 +946,21 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   facts.wallSeconds = barAwake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt;
   facts.now = _feed.now;
   facts.startSinceMonday = start;
+  facts.gear = true;
+  facts.settingsOpen = m_settingsPage.IsOpen();
   TopBarResult chosen = m_bar.Show(_ui, bar, facts);
+  if (chosen.settings)
+  {
+    // The gear opens the page, and closes it again.
+    if (m_settingsPage.IsOpen())
+    {
+      result.settingsKeep = m_settingsPage.Close() || result.settingsKeep;
+    }
+    else
+    {
+      m_settingsPage.Open();
+    }
+  }
   if (m_bar.Layout().flashing)
   {
     result.redrawAfterWallMilliseconds =
@@ -1004,7 +1059,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   }
 
   // The selection's card, from what the seat was told (D177): a body's, a group's primary's, the
-  // star's, a contact's or a ship's (Overhaul 2.19, M15, M20).
+  // star's, a contact's or a ship's (Game/System-Map.md 2.19, M15, M20).
   const auto readCard = [&]
   {
     m_card.reset();

@@ -77,7 +77,7 @@ int Settle(SystemCamera& _camera, const CommonLogic::StarSystem& _system, double
 
 } // namespace
 
-// D200, ADR-045, ADR-049, Overhaul 2.19: the 3D system view's camera.
+// D200, ADR-045, ADR-049, Game/System-Map.md 2.19: the 3D system view's camera.
 TEST_CLASS(SystemCameraTests)
 {
 public:

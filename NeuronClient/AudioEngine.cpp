@@ -186,6 +186,20 @@ void VolumeRamp::To(float _target, std::int64_t _nowMilliseconds, std::int64_t _
   m_duration = std::max<std::int64_t>(0, _durationMilliseconds);
 }
 
+void AttentionFade::Set(bool _attending, std::int64_t _nowMilliseconds) noexcept
+{
+  if (_attending == m_attending)
+  {
+    return;
+  }
+  m_attending = _attending;
+  // From where it stands, at the whole fade's pace: a fade turned about halfway takes half the time back.
+  const float from = m_ramp.At(_nowMilliseconds);
+  const float to = _attending ? 1.0f : 0.0f;
+  m_ramp.To(to, _nowMilliseconds,
+            static_cast<std::int64_t>(std::lround(std::abs(to - from) * static_cast<float>(ATTENTION_FADE_MILLISECONDS))));
+}
+
 float VolumeRamp::At(std::int64_t _nowMilliseconds) const noexcept
 {
   if (m_duration <= 0 || _nowMilliseconds >= m_start + m_duration)
@@ -237,6 +251,7 @@ struct AudioEngine::State
   VoiceId nextVoice = 1;
   AudioListener listener;
   std::array<float, 2> busVolume = {1.0f, 1.0f};
+  AttentionFade attention;
 
   // The engine's thread alone.
   ComPtr<IXAudio2> engine;
@@ -244,6 +259,8 @@ struct AudioEngine::State
   MasteringVoice master;
   std::array<SubmixVoice, 2> buses;
   std::array<float, 2> busApplied = {-1.0f, -1.0f};
+  float masterApplied = -1.0f;
+  bool running = true; // the engine as last started or stopped
   X3DAUDIO_HANDLE x3d = {};
   std::uint32_t outputChannels = 0;
   bool active = false;
@@ -304,6 +321,8 @@ struct AudioEngine::State
       bus.reset(submix);
     }
     busApplied = {-1.0f, -1.0f};
+    masterApplied = -1.0f;
+    running = true; // a new engine runs from its making
     active = true;
     everMade = true;
     Say(std::format(L"XAudio2 on {} channels at {} Hz", details.InputChannels, details.InputSampleRate));
@@ -476,11 +495,30 @@ struct AudioEngine::State
           busApplied[bus] = busVolume[bus];
         }
       }
+      // The quiet on losing attention: the mix fades on the mastering voice, and the engine stops once it is out, so every
+      // voice, the background's too, holds its place until it runs again.
+      if (const float mix = attention.Volume(_nowMilliseconds); mix != masterApplied)
+      {
+        static_cast<void>(master->SetVolume(mix));
+        masterApplied = mix;
+      }
+      if (const bool run = attention.Running(_nowMilliseconds); run != running)
+      {
+        if (run)
+        {
+          static_cast<void>(engine->StartEngine());
+        }
+        else
+        {
+          engine->StopEngine();
+        }
+        running = run;
+      }
     }
     bool busy = false;
     static_cast<void>(
       std::erase_if(voices, [&](const std::unique_ptr<Voice>& _voice) { return !Pass(*_voice, _nowMilliseconds, _outEnded, busy); }));
-    return busy;
+    return busy || !attention.Settled(_nowMilliseconds);
   }
 };
 
@@ -595,6 +633,31 @@ void AudioEngine::SetBusVolume(AudioBus _bus, float _volume)
   const std::scoped_lock lock(state.mutex);
   state.busVolume[static_cast<std::size_t>(_bus)] = _volume;
   state.Poke();
+}
+
+void AudioEngine::SetAttending(bool _attending)
+{
+  State& state = *m_state;
+  const std::scoped_lock lock(state.mutex);
+  if (state.attention.Attending() != _attending)
+  {
+    state.attention.Set(_attending, SteadyMilliseconds());
+    state.Poke();
+  }
+}
+
+float AudioEngine::BusVolume(AudioBus _bus) const
+{
+  const State& state = *m_state;
+  const std::scoped_lock lock(state.mutex);
+  return state.busVolume[static_cast<std::size_t>(_bus)];
+}
+
+bool AudioEngine::Attending() const
+{
+  const State& state = *m_state;
+  const std::scoped_lock lock(state.mutex);
+  return state.attention.Attending();
 }
 
 void AudioEngine::Run(const std::stop_token& _stop)

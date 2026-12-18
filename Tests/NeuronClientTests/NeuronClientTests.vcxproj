@@ -251,6 +251,24 @@
     <CopyFileToFolders Include="..\..\GameData\Audio\ShipEngine.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\UiPress.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\OrderConfirmed.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\PanelOpen.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\PanelClose.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\Report.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\Threat.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <!-- The parts' models, beside the test DLL as beside the executable, for GltfModelTests to read (ADR-077).

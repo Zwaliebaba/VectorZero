@@ -29,7 +29,7 @@ namespace
 
 } // namespace
 
-// The research tree (SA.2, ADR-031), against the provisional tables of Overhaul.md 3.1. When a value
+// The research tree (SA.2, ADR-031), against the provisional tables of Game/Outpost-Modules.md 3.1. When a value
 // there is retuned, the line here that names it changes with it.
 TEST_CLASS(ResearchTreeTests)
 {

@@ -12,7 +12,7 @@
 namespace GameApp
 {
 
-/// The 3D system view's scale, in metres per millimetre of screen at the focus (D200, Overhaul
+/// The 3D system view's scale, in metres per millimetre of screen at the focus (D200, Game/System-Map-Look.md
 /// 2.18): from close on a moon to the full system with Tessaly's ring and room round it.
 inline constexpr double SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER = 1.0e6;
 inline constexpr double SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER = 3.5e10;
@@ -22,12 +22,12 @@ inline constexpr double SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER = 3.5e10;
 inline constexpr double SYSTEM_VIEW_WIDEST_ACROSS_METERS = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER * 508.0;
 /// The widest view holds the known system's farthest orbit × this, across both of the map's
 /// dimensions at the least foreshortened tilt, so that it never changes as the player tilts and the
-/// system fits every viewport (Overhaul 2.19, M43).
+/// system fits every viewport (Game/System-Map.md 2.19, M43).
 inline constexpr double SYSTEM_VIEW_WIDEST_REACH_MARGIN = 1.15;
 /// Narrower than this the focus moves with the group nearest it, as the flat map's does (ADR-017);
 /// wider, the view keeps the group it followed, or the star (D323, M12).
 inline constexpr double SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER = 1.0e8;
-/// A wheel notch away from the player narrows the view by this factor (Overhaul 2.19, M5).
+/// A wheel notch away from the player narrows the view by this factor (Game/System-Map.md 2.19, M5).
 inline constexpr double SYSTEM_VIEW_WHEEL_NOTCH_FACTOR = 1.5;
 /// A discrete input eases the view toward where it asked, by 1 − exp(−dt / this) (M8): 95% of a
 /// step in about 240 ms.
@@ -58,7 +58,7 @@ inline constexpr double SYSTEM_VIEW_ARC_MILLISECONDS_PER_LOG = 75.0;
 inline constexpr std::int64_t SYSTEM_VIEW_ARC_GENTLE_MILLISECONDS = 300;
 inline constexpr double SYSTEM_VIEW_ARC_GENTLE_LOG_PER_SECOND = 4.5;
 
-/// What the focus is held relative to (Overhaul 2.19, M1): the star, a group's centre or a body.
+/// What the focus is held relative to (Game/System-Map.md 2.19, M1): the star, a group's centre or a body.
 enum class MapAnchorKind : std::uint8_t
 {
   Star,

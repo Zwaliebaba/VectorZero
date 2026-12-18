@@ -1061,7 +1061,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     m_pendingSelect.reset();
     m_tapPose.reset();
   }
-  // A button pressed on the last frame: a step about the middle, eased (Overhaul 2.19, M5, M8).
+  // A button pressed on the last frame: a step about the middle, eased (Game/System-Map.md 2.19, M5, M8).
   if (m_pendingZoom != 0)
   {
     m_camera.ZoomBy((m_pendingZoom > 0 ? 1.0 : -1.0) * std::log(SYSTEM_VIEW_STEP_FACTOR), std::nullopt);

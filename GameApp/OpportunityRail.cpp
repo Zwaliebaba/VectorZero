@@ -65,7 +65,7 @@ using CommonLogic::SimTime;
   return L"An opportunity";
 }
 
-/// What it gives, by the stream's figures (Overhaul.md 3.1).
+/// What it gives, by the stream's figures (Game/Outpost-Modules.md 3.1).
 [[nodiscard]] std::wstring Gives(const CommonLogic::OpportunityReport& _report, const SeatFeed& _feed)
 {
   const CommonLogic::OpportunityTuning& tuning = CommonLogic::TuningOf(_report.offer.kind);

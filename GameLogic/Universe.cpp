@@ -1488,7 +1488,7 @@ void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)
   }
 
   // The settlement is in its base's region, so it shares the region's stores (D21), and its outpost
-  // is a younger base than Cradle: fewer sites, and a lower highest Command (Overhaul.md 3.1, D314).
+  // is a younger base than Cradle: fewer sites, and a lower highest Command (Game/Outpost-Modules.md 3.1, D314).
   const std::optional<SettlementId> settlement =
     AddSettlement(ship.empire, ship.body, RegionOf(m_outposts[ship.outpost]), CommonLogic::SettlementKind::Outpost, {});
   if (!settlement.has_value())

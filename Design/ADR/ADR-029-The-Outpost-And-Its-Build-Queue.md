@@ -4,7 +4,7 @@ Status: accepted, 7 December 2026. Written with SA.1 of stage A (`MvpPlan.md` 2.
 
 ## Context
 
-Stage A puts a base on Cradle: build sites, modules that grow a level at a time, a build queue that runs whether the game is open or not, and staff housed by a Habitat (`Overhaul.md` section 3, D85, D94 to D98). The figures are `Overhaul.md` 3.1's, which are provisional and tuned on G0; the model that produced them is `Tools/OverhaulTuning/Model.py`. Two rules from earlier engineering hold:
+Stage A puts a base on Cradle: build sites, modules that grow a level at a time, a build queue that runs whether the game is open or not, and staff housed by a Habitat (`Game/Outpost-Modules.md` section 3, D85, D94 to D98). The figures are `Game/Outpost-Modules.md` 3.1's, which are provisional and tuned on G0; the model that produced them is `Tools/OverhaulTuning/Model.py`. Two rules from earlier engineering hold:
 
 - state changes only inside events, and is integers (ADR-005);
 - everything held is saved, and a save loads only in the format that wrote it (ADR-006).

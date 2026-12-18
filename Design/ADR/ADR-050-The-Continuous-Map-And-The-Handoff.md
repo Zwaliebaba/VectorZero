@@ -1,10 +1,10 @@
 # ADR-050 — The continuous map and the handoff to an outpost
 
-Status: accepted, 10 December 2026, with PR 2 of `Design/Overhaul.md` 2.19. The owner's decisions D219, D220, D221, D222, D223, D224 and D225. It builds on ADR-049's camera. It amends ADR-045's framings and Slice 4, and ADR-037's zoom.
+Status: accepted, 10 December 2026, with PR 2 of `Design/Game/System-Map.md` 2.19. The owner's decisions D219, D220, D221, D222, D223, D224 and D225. It builds on ADR-049's camera. It amends ADR-045's framings and Slice 4, and ADR-037's zoom.
 
 ## Context
 
-ADR-049 gave the map one pose and one writer of it. The map was still driven as three framings chosen from a menu, "Inner system ▾" among them. The handoff to an outpost and back had a fifth, dead stage (`ZoomStage::Body`). And only bodies with a base could be selected. Overhaul 2.19 replaced all of that with one continuous view (D219), and the owner answered its open questions in D220 to D225.
+ADR-049 gave the map one pose and one writer of it. The map was still driven as three framings chosen from a menu, "Inner system ▾" among them. The handoff to an outpost and back had a fifth, dead stage (`ZoomStage::Body`). And only bodies with a base could be selected. `Game/System-Map.md` 2.19 replaced all of that with one continuous view (D219), and the owner answered its open questions in D220 to D225.
 
 ## Decision
 
@@ -83,7 +83,7 @@ Every figure above is a constant in the code or a test's assertion. None was mea
 | Tablet, 2560 × 1706 at 9.34 px/mm | 6.49 × 10^10 m/mm | 7.69 × 10^10 m/mm | +18% |
 | Desktop, 3200 × 2000 at 7.56 px/mm | 4.20 × 10^10 m/mm | 5.30 × 10^10 m/mm | +26% |
 
-Overhaul 2.19 put the growth at "about 11%", without saying on which viewport. These figures replace it. The phone's widest falls, because Slice 4's held the system with room to spare.
+`Game/System-Map.md` 2.19 put the growth at "about 11%", without saying on which viewport. These figures replace it. The phone's widest falls, because Slice 4's held the system with room to spare.
 
 UiTests passed 21 of 22. `ALabelLineIsCutWithAnEllipsis` fails the same way without this change: it is an artefact of the stand-in's text metrics.
 
@@ -101,7 +101,7 @@ Mutations that disabled the swallowing, the second-tap check, the reveal, the cl
 
 ## Not done here
 
-These are PR 3 and PR 4 of Overhaul 2.19:
+These are PR 3 and PR 4 of 2.19 of `Game/System-Map.md`:
 
 - The scene's latches (M35, M40), and the crumb and Hollin's count moving onto them. *Done since: ADR-051.*
 - Pips (M37, M38, M17), the sphere ↔ point fade (M39), rings in millimetres (M41) and the star's hand-off (M42). *Done since: ADR-051.*

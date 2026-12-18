@@ -60,7 +60,7 @@ constexpr double SECONDS_PER_DAY = 86'400.0;
 
 } // namespace
 
-// SA.4 (D107, Overhaul.md 3.1): Valen's layout, with the distances 3.1 proposes.
+// SA.4 (D107, Game/Outpost-Modules.md 3.1): Valen's layout, with the distances 3.1 proposes.
 TEST_CLASS(ValenTests)
 {
 public:

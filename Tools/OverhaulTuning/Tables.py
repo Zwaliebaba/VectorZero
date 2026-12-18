@@ -1,7 +1,7 @@
 """The provisional tables of the overhaul's first playable: modules, research, ships, the start and the layout.
 
 Provisional, for the owner's review; tuned on G0. None of these values is decided. `Model.py` plays a greedy player
-against them, and `Model.py --tables` prints them as the Markdown that `Design/Overhaul.md` 3.1 carries.
+against them, and `Model.py --tables` prints them as the Markdown that `Design/Game/Outpost-Modules.md` 3.1 carries.
 
 Units follow `CommonLogic/Tuning.h`: materials and propellant in whole units, rates per day, times in minutes here.
 """

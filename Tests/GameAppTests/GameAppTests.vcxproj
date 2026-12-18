@@ -229,6 +229,7 @@
     <ClCompile Include="ResearchViewTests.cpp" />
     <ClCompile Include="RunFileTests.cpp" />
     <ClCompile Include="SavePolicyTests.cpp" />
+    <ClCompile Include="SettingsTests.cpp" />
     <ClCompile Include="SeatReadingTests.cpp" />
     <ClCompile Include="SystemScreenTests.cpp" />
     <ClCompile Include="VisitLogTests.cpp" />

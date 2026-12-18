@@ -2,7 +2,10 @@
 
 #include "Arrival.h"
 #include "AudioEngine.h"
+#include "Cues.h"
+#include "Settings.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 
@@ -48,11 +51,25 @@ public:
   /// The arrival is over or set aside: its engine dies away if it still burns.
   void EndArrival();
 
+  /// The player's volumes and mute on the two buses (D329), from the launch and on every change.
+  void Apply(const Settings& _settings);
+  /// Whether the game has the player's attention: without it, all sound fades out and holds (D329).
+  void SetAttending(bool _attending);
+  /// One frame's cues, plain on the effects bus.
+  void Play(const CuePlay& _cues);
+
+  [[nodiscard]] const NeuronClient::AudioEngine& Engine() const noexcept
+  {
+    return m_engine;
+  }
+
 private:
   NeuronClient::AudioEngine m_engine;
   NeuronClient::SoundId m_background = 0;
   NeuronClient::SoundId m_shipEngine = 0;
   NeuronClient::VoiceId m_shipEngineVoice = 0;
+  std::array<NeuronClient::SoundId, 4> m_controlCues = {}; // by ControlCue
+  std::array<NeuronClient::SoundId, 2> m_alertCues = {};   // by AlertCue
   bool m_backgroundStarted = false;
 };
 
