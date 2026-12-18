@@ -84,6 +84,8 @@ Checked on Linux by calling `Plan` on 720 names beside the `Plan` it replaces. W
 
 **Not done here.** The client leg's restore key still matches the logic legs' caches, so it will read one of theirs whenever theirs is the newer, and then run round-robin where its own file would have packed it. A key that no other leg's begins with would end that; it changes the workflow and is left for a change of its own. The Windows run is CI's.
 
+**Done since.** The client leg's key is now its own, and no leg reads another's file: ADR-053, amended on the same day.
+
 ## What this forecloses
 
 - **Tests run concurrently, in separate processes.** A test that touches the file system uses a folder named for that test, under the temp directory, and no other test uses that folder. On every branch open when this was written, all four tests that write files already do: `VectorZeroSaveArchiveTests`, `VectorZeroRunFileTests`, `VectorZeroVisitsTest` and `VectorZeroTruthTest`. No checker enforces this, so it is a review rule. The same goes for anything else process-wide and outside the process, such as a named mutex, a registry key or a fixed port.
