@@ -41,7 +41,7 @@ namespace
 {
 
 constexpr std::int64_t START = 5'000'000; // the arrival's start, on the monotonic clock
-// The course's moments (D327, D330, D350): the approach's start after the black, the burn's start, the cut-off, the ship
+// The course's moments (D327, D330, D351): the approach's start after the black, the burn's start, the cut-off, the ship
 // at the lock, the film's last cut, to the whole station, and the one control standing.
 constexpr std::int64_t FROM = START + GameApp::ARRIVAL_DARK_MILLISECONDS;
 constexpr std::int64_t BURN = FROM + GameApp::ARRIVAL_COAST_MILLISECONDS;
@@ -55,12 +55,12 @@ constexpr std::int64_t STALLED_FRAME_MILLISECONDS = 250;
 constexpr std::wstring_view PREMISE =
   L"You are not the first to come to Valen. StarWatch sent an expedition before you, and it never sent word home. Its "
   L"ships are still out there, dark, where they stopped.";
-/// Its three lines, one to a shot (D330), and how many words each has; the second names who sent the expedition (D351).
+/// Its three lines, one to a shot (D330), and how many words each has; the second names who sent the expedition (D352).
 constexpr std::array<std::wstring_view, 3> LINES = {L"You are not the first to come to Valen.",
                                                     L"StarWatch sent an expedition before you, and it never sent word home.",
                                                     L"Its ships are still out there, dark, where they stopped."};
 constexpr std::array<std::int64_t, 3> LINE_WORDS = {9, 12, 10};
-/// What stands over the one control (D351).
+/// What stands over the one control (D352).
 constexpr std::wstring_view CHARTER = L"Your charter: restore the outpost.";
 
 /// MeshGlowPS.hlsl's GreyBody at _kelvin against a white face under the star, red, green and blue, in linear light.
@@ -319,7 +319,7 @@ public:
 
   TEST_METHOD(TheOneControlComesUpOnceTheWholeStationHasStoodAMoment)
   {
-    // D350: the film's last cut is to the whole station, and the control is not there yet: it comes up after a beat, so
+    // D351: the film's last cut is to the whole station, and the control is not there yet: it comes up after a beat, so
     // that nothing can be pressed that is not on the screen, and no press cuts a camera's move short.
     Arrival arrival(START);
     Assert::AreEqual(0.0f, arrival.ControlShare(AT_LOCK - 1), L"Not while the film runs");
@@ -417,7 +417,7 @@ public:
 
   TEST_METHOD(TheThrustersPushTheShipIntoItsTurnLetItTurnAndPushItOut)
   {
-    // D350: the turn is flown, not eased. A constant push for 1.5 s, the rate it gave held for 3 s, 20 degrees a second,
+    // D351: the turn is flown, not eased. A constant push for 1.5 s, the rate it gave held for 3 s, 20 degrees a second,
     // and the same push against it for 1.5 s: the rate never jumps, and it is steady between the two pushes.
     const Arrival arrival(START);
     Assert::AreEqual(std::int64_t{1'500}, GameApp::ARRIVAL_TURN_BURST_MILLISECONDS);
@@ -483,7 +483,7 @@ public:
     Assert::AreEqual(1.0 - 83.0 * 24.5 / 2'700.0, arrival.CoreHeat(AT_LOCK), 1e-12, L"666.5 K at the film's last cut");
     Assert::AreEqual(1.0 - 83.0 * 29.5 / 2'700.0, arrival.CoreHeat(AT_LOCK + 5'000), 1e-12, L"And on, docked");
     Assert::AreEqual(0.0, arrival.CoreHeat(AT_LOCK + 60'000));
-    // D350: the film holds on the core's face until it is dark, and a while longer, before it cuts away. Its grey body is
+    // D351: the film holds on the core's face until it is dark, and a while longer, before it cuts away. Its grey body is
     // under a half level of 255 in every channel, which no display shows, from 22.3 s after the cut-off: 2.2 s before the
     // cut.
     const auto dark = [&](std::int64_t _at)
@@ -536,7 +536,7 @@ public:
     Arrival arrival(START);
     Assert::IsFalse(arrival.BringUp(START + 5'000), L"Not while the ship comes in");
     Assert::IsTrue(arrival.Phase(START + 5'000) == ArrivalPhase::Approach, L"Which changed nothing");
-    Assert::IsFalse(arrival.BringUp(AT_LOCK + 100), L"Nor at the lock before the control has come up (D350)");
+    Assert::IsFalse(arrival.BringUp(AT_LOCK + 100), L"Nor at the lock before the control has come up (D351)");
     Assert::IsTrue(arrival.Phase(AT_LOCK + 100) == ArrivalPhase::Docked, L"Which changed nothing either");
     Assert::IsTrue(arrival.BringUp(CONTROL + 100));
     Assert::IsTrue(arrival.Phase(CONTROL + 100) == ArrivalPhase::Rising);
@@ -563,7 +563,7 @@ public:
 
   TEST_METHOD(TheStationWakesFromCommandInTheOrderItsPowerReachesThings)
   {
-    // D350: Command's own lamps first, where the ship is docked, alone for a beat; then the light climbs both ways, each
+    // D351: Command's own lamps first, where the ship is docked, alone for a beat; then the light climbs both ways, each
     // part striking as it is reached; then the works on the ice, the nearer first; then the collars' outlines; and the
     // whole stands lit a while before the base screen takes over.
     Arrival arrival(START);
@@ -695,7 +695,7 @@ public:
   TEST_METHOD(EachLineStandsAsLongAsItsWordsTakeToReadAndNeverOverACut)
   {
     // D330: each line stands, whole, at least as long as its words take at the pace the 29 words had in 8 s, besides its
-    // fades in and out, and within its shot; each of the three is told once, in order. D351's second line has two words
+    // fades in and out, and within its shot; each of the three is told once, in order. D352's second line has two words
     // more, and the pace is still D309's.
     std::uint8_t told = 0;
     for (std::size_t index = 0; index < GameApp::ARRIVAL_SHOTS.size(); ++index)
@@ -719,7 +719,7 @@ public:
 
   TEST_METHOD(TheShotsCoverTheFilmInOrderWithoutAGap)
   {
-    // D330, D333 and D350: the film is told in eight shots, and its last cut is to the whole station, where the control
+    // D330, D333 and D351: the film is told in eight shots, and its last cut is to the whole station, where the control
     // comes up: one shot at every moment from the first frame on, each after the last, and in D333's order.
     using Kind = GameApp::ArrivalShotKind;
     constexpr std::array<Kind, 9> ORDER = {Kind::Stars,        Kind::HollinOverNose, Kind::HollinCrossing,
@@ -746,7 +746,7 @@ public:
     Assert::AreEqual(GameApp::ARRIVAL_SHOTS.size() - 1, last, L"The whole station holds from the last cut on");
     // The warm-up has its shot before the burn, and the burn is seen from behind Command (D333).
     Assert::IsTrue(ShotFrom(ShotOf(Kind::BehindCommand)) < BURN && ShotUntil(ShotOf(Kind::IntoTheBell)) < BURN);
-    // D350: the side shot holds on the docked ship for 2 s, the clamps' time, before the cut to the ember.
+    // D351: the side shot holds on the docked ship for 2 s, the clamps' time, before the cut to the ember.
     Assert::AreEqual(DOCKS + 2'000, ShotFrom(ShotOf(Kind::UpTheBell)), L"The ember 2 s after the ship docks");
   }
 
@@ -791,7 +791,7 @@ public:
       Assert::IsTrue(first.has_value(), L"It crosses the disc");
       const double seconds = static_cast<double>(last - first.value_or(last)) / 1000.0;
       Assert::IsTrue(seconds >= 4.0 && seconds <= 6.0, L"In 4 to 6 s");
-      // D350: the shot's line has gone before the wreck is on the disc, and the crossing ends within the shot.
+      // D351: the shot's line has gone before the wreck is on the disc, and the crossing ends within the shot.
       Assert::IsTrue(first.value_or(0) >= START + GameApp::ARRIVAL_SHOTS[crossing].lineUntilMilliseconds, L"The line gone first");
       Assert::IsTrue(last + 1'000 <= ShotUntil(crossing), L"And the crossing over a second before the cut");
       // And it is large enough to be known for a ship: its 45 m hull at least 6 mm long on every size, mid-crossing.
@@ -806,7 +806,7 @@ public:
   TEST_METHOD(TheWreckIsNeverInTheFrameBehindCommand)
   {
     // D333: from behind Command the hero ship is the only speck: no corner of the wreck's hull is in the frame, nor near
-    // its edge, at any moment of the shot on any frame, through the widening of its lens (D350).
+    // its edge, at any moment of the shot on any frame, through the widening of its lens (D351).
     const StartStation station;
     const Arrival arrival(START);
     const std::size_t behind = ShotOf(GameApp::ArrivalShotKind::BehindCommand);
@@ -827,7 +827,7 @@ public:
 
   TEST_METHOD(TheCutFromTheBellFindsTheShipWhereTheEyeWasThenTheLensWidensAndIsStillForTheBurn)
   {
-    // D350: the warm-up's shot ends on the white core in the frame's middle, and the cut behind Command opens on a
+    // D351: the warm-up's shot ends on the white core in the frame's middle, and the cut behind Command opens on a
     // 9 degree lens with the ship in the middle too, large enough to be seen for a ship. The lens then widens to the
     // shot's 36 degrees, the ship held never farther than 8 degrees from the frame's left edge, and it is still from a
     // second before the burn, so that the braking is seen against a frame that does not move.
@@ -883,7 +883,7 @@ public:
 
   TEST_METHOD(TheFilmsLastCutIsToTheWholeStationWhereNothingMovesAndNoPressMovesIt)
   {
-    // D350: nothing draws the camera back. From the docking to the control, on every frame, the ship or the station is in
+    // D351: nothing draws the camera back. From the docking to the control, on every frame, the ship or the station is in
     // the picture: the side shot's ship, the ember's throat in the middle, then at the cut the whole station, its middle
     // where the throat's was. From the cut on the camera is still: the same before the control, as it comes up, a minute
     // on, and across the press.
@@ -957,7 +957,7 @@ public:
 
   TEST_METHOD(AheadTheLitShipStandsClearOfTheDarkStationAndClosesOnIt)
   {
-    // D350: the camera flies a course of its own behind the ship, falling back from it and drawing aside, so the ship,
+    // D351: the camera flies a course of its own behind the ship, falling back from it and drawing aside, so the ship,
     // in the frame whole, shrinks while the station grows, and the gap between their boxes narrows without the ship ever
     // covering the station.
     const StartStation station;
@@ -1342,7 +1342,7 @@ public:
   {
     ArrivalBench bench;
     std::vector<GameApp::ArrivalResult> results = bench.RunTo(AT_LOCK + GameApp::ARRIVAL_CONTROL_AFTER_MILLISECONDS);
-    Assert::IsFalse(bench.Shows(L"Bring the station up"), L"Not at the cut, nor for a beat after it (D350)");
+    Assert::IsFalse(bench.Shows(L"Bring the station up"), L"Not at the cut, nor for a beat after it (D351)");
     Assert::IsFalse(bench.screen.Layout().bringUp.has_value());
     Assert::IsTrue(bench.Shows(L"Skip"), L"Skip stands through the beat");
     const std::vector<GameApp::ArrivalResult> rest = bench.RunTo(CONTROL + 100);
@@ -1380,7 +1380,7 @@ public:
 
   TEST_METHOD(NothingBringsTheStationUpBeforeTheControlIsOnTheScreen)
   {
-    // D350: through the film, the cut and the beat after it, Enter and a tap where the control will stand do nothing;
+    // D351: through the film, the cut and the beat after it, Enter and a tap where the control will stand do nothing;
     // Escape in the beat brings the control at once and starts nothing; then the first press of it begins the run.
     ArrivalBench bench(SYSTEM_PHONE);
     NeuronClient::InputEvent enter;
@@ -1429,7 +1429,7 @@ public:
 
   TEST_METHOD(TheCharterStandsOverTheControlAndComesAndGoesWithIt)
   {
-    // D351: "Your charter: restore the outpost." is words over the one control. It is not in the film, nor in the moment
+    // D352: "Your charter: restore the outpost." is words over the one control. It is not in the film, nor in the moment
     // before the control; it stands whole in the frame over the control, on every size; it answers nothing; and it goes
     // with the control when that is pressed.
     for (const NeuronClient::Size size : FRAMES)
@@ -1540,7 +1540,7 @@ public:
 
   TEST_METHOD(TheLastCutBringsTheFreeLookHomeAndTheWholeStationCanBeLookedRound)
   {
-    // D330, D350: a look round held up to the last cut is home on the whole station, as at any cut; and there a drag
+    // D330, D351: a look round held up to the last cut is home on the whole station, as at any cut; and there a drag
     // still turns the camera, eases home, and starts nothing.
     ArrivalBench bench;
     static_cast<void>(bench.RunTo(AT_LOCK - 400));
@@ -1916,7 +1916,7 @@ public:
   TEST_METHOD(TheThrustersFireFromTheCutOffToTheLockWholeForTheTurnsTwoPushes)
   {
     // On the film's clock: the cut-off at 97.2 s, the turn over by 103.2 s, the ship at rest at the lock at 107.2 s. The
-    // turn's two pushes, into it and out of it (D350), are heard whole; the braking alone between them and after.
+    // turn's two pushes, into it and out of it (D351), are heard whole; the braking alone between them and after.
     Assert::AreEqual<std::int64_t>(97'200, CUT_OFF - START);
     Assert::AreEqual<std::int64_t>(107'200, DOCKS - START);
     const GameApp::Arrival arrival(START);
@@ -1968,7 +1968,7 @@ public:
 
   TEST_METHOD(TheCoresLowFlowIsHeardWhileItWarmsAndNotOnceItBurns)
   {
-    // D350: before the burn the core is brought up to temperature at a flow too low to brake the ship, and that flow is
+    // D351: before the burn the core is brought up to temperature at a flow too low to brake the ship, and that flow is
     // heard from the bell as hot as the core is: nothing for the film's first 54.7 s, then rising to the burn, when the
     // engine itself takes over.
     GameApp::Arrival arrival(START);

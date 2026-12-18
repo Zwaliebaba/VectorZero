@@ -39,7 +39,7 @@ inline constexpr float SHIP_ENGINE_DOPPLER_SCALE = 0.5f;
 inline constexpr std::int64_t SHIP_ENGINE_START_MILLISECONDS = 600;
 inline constexpr std::int64_t SHIP_ENGINE_CUTOFF_MILLISECONDS = 800;
 
-/// The core's low flow before the burn (D350): the little hydrogen that carries its heat off while it warms, looped at
+/// The core's low flow before the burn (D351): the little hydrogen that carries its heat off while it warms, looped at
 /// the bell's exit as the engine is and as loud as the core is hot. It is the film's first sound, from 54.7 s in: under
 /// -32 dB of its volume from behind the ship, some 420 to 475 m off; whole from the warm-up's shot, 30 m off the bell,
 /// where it rises from -10.8 to -3.7 dB as the core warms; and -37 dB as the shot behind Command opens 1,905 m off,

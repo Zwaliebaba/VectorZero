@@ -30,7 +30,7 @@ using NeuronClient::Point;
 using NeuronClient::Rect;
 using NeuronClient::TextStyle;
 
-/// The story's premise (D277, D351; Game/Story.md, section 3), told here on every device as the ship closes on the dark
+/// The story's premise (D277, D352; Game/Story.md, section 3), told here on every device as the ship closes on the dark
 /// station (D309): its three sentences, one to a quiet frame (D330), with how many words each has.
 constexpr std::array<std::wstring_view, 3> PREMISE_LINES = {L"You are not the first to come to Valen.",
                                                             L"StarWatch sent an expedition before you, and it never sent word home.",
@@ -41,7 +41,7 @@ constexpr std::wstring_view PREMISE =
   L"You are not the first to come to Valen. StarWatch sent an expedition before you, and it never sent word home. Its "
   L"ships are still out there, dark, where they stopped.";
 constexpr std::wstring_view BRING_UP = L"Bring the station up";
-/// Why the station is brought up, over the control (D351).
+/// Why the station is brought up, over the control (D352).
 constexpr std::wstring_view CHARTER = L"Your charter: restore the outpost.";
 constexpr std::wstring_view SKIP = L"Skip";
 
@@ -431,7 +431,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   // "Skip", at the top right, while the black, the approach and the climb run (Design/Game/Station.md section 5: it can be
-  // skipped), and through the beat before the control, which it gives way to as that comes up (D350).
+  // skipped), and through the beat before the control, which it gives way to as that comes up (D351).
   if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach || phase == ArrivalPhase::Rising ||
       (phase == ArrivalPhase::Docked && standing < 1.0f))
   {
@@ -489,7 +489,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     _ui.Label(premise, line, style, theme.text.WithAlpha(premiseShare));
   }
 
-  // At the lock, the one control (D298). It comes up once the whole station has stood a moment (D350), and goes as soon
+  // At the lock, the one control (D298). It comes up once the whole station has stood a moment (D351), and goes as soon
   // as it is pressed: while it goes it is drawn and answers nothing.
   const std::optional<std::int64_t> risen = m_arrival.RisingMilliseconds(now);
   const float leaving =
@@ -504,7 +504,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const float left = (_area.left + _area.right - width) * 0.5f;
     const Rect control = {left, _area.bottom - spacing * 3.0f - target, left + width, _area.bottom - spacing * 3.0f};
     const NeuronClient::DrawList::Mark mark = _ui.Draw().Here();
-    // Over it, the charter (D351): words alone, which come and go with the control and answer nothing.
+    // Over it, the charter (D352): words alone, which come and go with the control and answer nothing.
     TextStyle charterStyle = _ui.Body();
     charterStyle.emPixels *= CHARTER_EM_SHARE;
     charterStyle.align = NeuronClient::TextAlign::Center;

@@ -147,7 +147,7 @@ After that the story slows. The histories say how to know that the counting is o
 
 ## 8. The arrival
 
-**Taken by the owner on 18 December 2026: the two changes of text below, before the cut.** The owner asked whether the film has to change, took both changes, and gave their build to the arrival's own item, the film's polish, C-44. The rule is D351, recorded with that build on `Game/Station.md` section 5, and not here.
+**Taken by the owner on 18 December 2026: the two changes of text below, before the cut.** The owner asked whether the film has to change, took both changes, and gave their build to the arrival's own item, the film's polish, C-44. The rule is D352, recorded with that build on `Game/Station.md` section 5, and not here.
 
 **Its pictures: nothing.** Every shot of D330 is true to the story as it now stands, and three mean more than they did. The ship's nose points back the way it came, which is the door home. The dark ship crossing Hollin is one whose name something else will answer with on day 3. And the one control is the charter's first order carried out.
 
@@ -164,7 +164,7 @@ After that the story slows. The histories say how to know that the counting is o
 
 - **It is the most-told story of its kind.** An old enemy that returns is in a dozen games and as many books. What is this game's own is section 5: the enemy's habits are rules the player has already met, and the story only says later what they meant.
 - **The trader can carry word home.** A trader that calls at Valen and leaves it is a ship that could take a warning down the road, and the story needs Valen to be the only post that knows. Who the trader is was unsaid before (`Game/Story.md`, section 2). D347 closes the gap: it never passes a door. Whose ship it is stays open.
-- **One word, two charters.** The Governor's charter is an item of research on the screens (D90). StarWatch's charter to the ruler uses the word on purpose. D351 has the chamberlain's hints say "the governor's charter" in full, so the word alone is StarWatch's. If testers still confuse them, StarWatch's takes another word.
+- **One word, two charters.** The Governor's charter is an item of research on the screens (D90). StarWatch's charter to the ruler uses the word on purpose. D352 has the chamberlain's hints say "the governor's charter" in full, so the word alone is StarWatch's. If testers still confuse them, StarWatch's takes another word.
 - **StarWatch is another author's name.** Whether it is a registered mark has not been checked. D348 keeps it as a working name until a public universe is near.
 - **A Commander with no one to answer to.** The title reads as a rank under orders, and D343 gives none. The charter's last line, "Act as we would", carries that, and it has to be read early.
 - **G0 can still overturn the premise** (`Game/Story.md`, section 7). So the spine is decided and no record is written: the sets are still A-05's and S-04's.

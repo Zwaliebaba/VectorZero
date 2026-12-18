@@ -67,7 +67,7 @@ public:
 
   TEST_METHOD(TheCoresFlowIsTheFilmsFirstSoundAndGivesWayToTheEngine)
   {
-    // D350: nothing sounds while the core is cold. Its low flow begins as it warms, one voice that grows with its heat, and
+    // D351: nothing sounds while the core is cold. Its low flow begins as it warms, one voice that grows with its heat, and
     // dies away under the engine as that lights.
     GameApp::Soundscape sound;
     GameApp::ArrivalHearing hearing;

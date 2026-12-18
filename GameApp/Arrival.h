@@ -44,7 +44,7 @@ inline constexpr double ARRIVAL_PREMISE_ASIDE_RADIANS = 0.35;
 /// thrusters then brake it at 0.5125 m/s² to rest at the lock over ARRIVAL_THRUSTERS_MILLISECONDS: they turn it over in
 /// its first ARRIVAL_TURN_MILLISECONDS, far enough out that its tail never comes nearer Command's face than it lies when
 /// docked, then bring it in belly first. It rests at the lock for ARRIVAL_EMBER_MILLISECONDS while its core cools to the
-/// dark, before the film cuts to the whole station and the one control (D350).
+/// dark, before the film cuts to the whole station and the one control (D351).
 inline constexpr std::int64_t ARRIVAL_COAST_MILLISECONDS = 86'000;
 inline constexpr double ARRIVAL_START_METERS = 576.875;
 inline constexpr double ARRIVAL_START_SPEED_METERS_PER_SECOND = 105.125;
@@ -59,7 +59,7 @@ inline constexpr std::int64_t ARRIVAL_APPROACH_MILLISECONDS =
 /// For how long after the cut-off the thrusters turn the ship from flying tail first, its engine braking it, to nose up
 /// the spire and belly to the lock (Tools/StationModels/README.md section 4).
 inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
-/// The turn is the thrusters' (D350): they push the ship into it for this long, let it turn at the rate that gave, and
+/// The turn is the thrusters' (D351): they push the ship into it for this long, let it turn at the rate that gave, and
 /// push against it for as long to stop it, nose up the spire. Each push is constant, which is what a thruster gives.
 inline constexpr std::int64_t ARRIVAL_TURN_BURST_MILLISECONDS = 1'500;
 /// The ship's main engine (C-36, D193): where its bell's exit stands along the hull's +Z, its tail, as
@@ -97,7 +97,7 @@ enum class ArrivalShotKind : std::uint8_t
   BehindCommand,  // 6. from behind and above Command: the white point of the throat, and the burn
   Side,           // 7. from the side: the turn-over and the docking, the ship small against Command
   UpTheBell,      // 8. docked: the core's face cooling to the dark, seen up the bell
-  WholeStation    // the film's last cut (D350): the whole station, dark, the limb at its foot, and the one control
+  WholeStation    // the film's last cut (D351): the whole station, dark, the limb at its foot, and the one control
 };
 
 /// A shot: from when it runs, on the arrival's clock from its first frame to its next shot; its lens, across the frame's
@@ -115,7 +115,7 @@ struct ArrivalShot
   std::int64_t lineUntilMilliseconds = 0;
 };
 inline constexpr std::int64_t ARRIVAL_LINE_FADE_MILLISECONDS = 500;
-/// The film's eight shots, in order, on the arrival's clock (D330, D333, D350), and after them the cut to the whole
+/// The film's eight shots, in order, on the arrival's clock (D330, D333, D351), and after them the cut to the whole
 /// station, where the film ends and the player takes over. The black is the first 1.2 s of the first. The core passes
 /// 500 K at 60.7 s and is white from 73.2 s; the burn begins at 87.2 s, cuts off at 97.2 s, the ship docks at 107.2 s,
 /// the side shot holds on it for 2 s more, and the film cuts to the whole station at 121.7 s, the core's face dark.
@@ -132,16 +132,16 @@ inline constexpr std::array<ArrivalShot, ARRIVAL_FILM_SHOTS + 1> ARRIVAL_SHOTS =
   {ArrivalShotKind::WholeStation, ARRIVAL_DARK_MILLISECONDS + ARRIVAL_APPROACH_MILLISECONDS, 24.0, true, 0, 0, 0},
 }};
 /// Where the wreck of the first expedition crosses Hollin's face in shot 3, on the arrival's clock, and how long it takes
-/// to cross through the disc's middle. It reaches the disc half a second after the shot's line has gone (D350).
+/// to cross through the disc's middle. It reaches the disc half a second after the shot's line has gone (D351).
 inline constexpr std::int64_t ARRIVAL_WRECK_CROSSES_MILLISECONDS = 35'000;
 inline constexpr std::int64_t ARRIVAL_WRECK_CROSSING_MILLISECONDS = 5'000;
 /// How long the whole station stands, dark, after the cut to it before the one control begins to come up, and how long
-/// the control takes to come up (D350). Until it has begun to, nothing brings the station up.
+/// the control takes to come up (D351). Until it has begun to, nothing brings the station up.
 inline constexpr std::int64_t ARRIVAL_CONTROL_AFTER_MILLISECONDS = 1'500;
 inline constexpr std::int64_t ARRIVAL_CONTROL_FADE_MILLISECONDS = 600;
 /// How long the control takes to go once it has been pressed.
 inline constexpr std::int64_t ARRIVAL_CONTROL_LEAVES_MILLISECONDS = 250;
-/// The station brought up, in the order its power reaches things (D350), from the press. Command's own lamps strike
+/// The station brought up, in the order its power reaches things (D351), from the press. Command's own lamps strike
 /// first, at the lock the ship is docked at, over ARRIVAL_FIRST_LIGHT_MILLISECONDS, and stand alone for a beat. From
 /// ARRIVAL_CLIMB_FROM_MILLISECONDS the light climbs from Command to the keel and the head of the spire over
 /// ARRIVAL_CLIMB_MILLISECONDS, each part's lamps striking as it reaches them.
@@ -190,7 +190,7 @@ public:
   void Skip(std::int64_t _nowMilliseconds) noexcept;
   /// The player brought the station up. True when the control stood at the lock for it, and the run begins now (D298);
   /// false at any other moment, when it changes nothing: before the control has begun to come up there is nothing to
-  /// press (D350).
+  /// press (D351).
   bool BringUp(std::int64_t _nowMilliseconds) noexcept;
 
   /// How far into the approach the arrival is, from 0 at its start to ARRIVAL_APPROACH_MILLISECONDS at the last cut.
@@ -207,7 +207,7 @@ public:
   }
   /// How far the stars, the limb and the premise have come up out of the black, 0 to 1.
   [[nodiscard]] float SkyShare(std::int64_t _nowMilliseconds) const noexcept;
-  /// How far the one control has come up, 0 to 1 (D350): nothing until the whole station has stood for
+  /// How far the one control has come up, 0 to 1 (D351): nothing until the whole station has stood for
   /// ARRIVAL_CONTROL_AFTER_MILLISECONDS, whole at once when that beat or the approach was skipped, and nothing again
   /// once it is pressed.
   [[nodiscard]] float ControlShare(std::int64_t _nowMilliseconds) const noexcept;
@@ -227,11 +227,11 @@ public:
   /// The core's exit temperature against ARRIVAL_CORE_KELVIN (C-36): 1 until the cut-off, then falling at
   /// ARRIVAL_CORE_FALL_KELVIN_PER_SECOND, through the turn and on at the lock, to nothing.
   [[nodiscard]] double CoreHeat(std::int64_t _nowMilliseconds) const noexcept;
-  /// How hard the thrusters fire (D329, D350): 1 while they push the ship into its turn after the cut-off and out of it,
+  /// How hard the thrusters fire (D329, D351): 1 while they push the ship into its turn after the cut-off and out of it,
   /// ARRIVAL_THRUSTERS_BRAKING_SHARE while they brake it alone, between the two pushes and on to the lock, 0 before the
   /// cut-off, once docked, and in a skipped arrival.
   [[nodiscard]] float ThrustShare(std::int64_t _nowMilliseconds) const noexcept;
-  /// How far the core has been brought up toward its full temperature before the burn (D350), 0 to 1: its low flow is
+  /// How far the core has been brought up toward its full temperature before the burn (D351), 0 to 1: its low flow is
   /// heard from the bell while it warms. 0 once the burn begins, when the engine itself is heard, and in a skipped
   /// arrival.
   [[nodiscard]] float WarmingShare(std::int64_t _nowMilliseconds) const noexcept;
@@ -380,7 +380,7 @@ struct ArrivalHearing
   std::array<double, 3> engine = {0.0, 0.0, 0.0};
   std::array<double, 3> engineVelocity = {0.0, 0.0, 0.0};
   float burn = 0.0f; // Arrival::BurnShare: 1 while the main engine burns
-  // Before the burn (D350): the core brought up to temperature at a low flow, heard from the bell as hot as it is.
+  // Before the burn (D351): the core brought up to temperature at a low flow, heard from the bell as hot as it is.
   float warming = 0.0f; // Arrival::WarmingShare
   // After the cut-off (D329): the thrusters, heard from the ship's belly as hard as they fire; the two vents, as hard as
   // the core still is hot, with how long until it is cold; and the lock's clamps, once the ship has docked on its course.

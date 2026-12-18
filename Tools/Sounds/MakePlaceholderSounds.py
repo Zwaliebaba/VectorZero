@@ -29,7 +29,7 @@ The world events the base view shows (D329, ADR-082), each mono, 44,100 Hz, 16-b
   BerthClamp.wav      0.6 s, played once: a ship arriving held at its berth.
   ShieldStrike.wav    1 s, played once: a raider's fire on the Shield, a crack and the field's falling ring.
 
-The core's low flow before the burn (D350, ADR-082), mono, 44,100 Hz, 16-bit, placed at the bell's exit:
+The core's low flow before the burn (D351, ADR-082), mono, 44,100 Hz, 16-bit, placed at the bell's exit:
 
   CoreFlow.wav        4 s, looped: the little hydrogen through the warming core, a soft low breath over the turbopumps'
                       hum at 30 Hz, two thirds of what they turn at for the burn.

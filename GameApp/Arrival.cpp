@@ -28,7 +28,7 @@ constexpr double PI = std::numbers::pi;
 /// within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches from
 /// behind the station and above it. Its place is from the lock's face, out along it, to the camera's side of it, and up.
 /// It opens on a long lens, the ship alone in the frame's middle with the white point of its throat, where the cut from
-/// the bell left the eye (D350); then the lens widens, slowly, to the shot's own, and the station comes up dark into
+/// the bell left the eye (D351); then the lens widens, slowly, to the shot's own, and the station comes up dark into
 /// the foreground, Command's top at the frame's foot, the ship held high. The wreck stands some 10 degrees to the ship's
 /// left from here, and the ship is to be the only speck in the frame (D333): so the ship is never held farther from the
 /// frame's left edge than WATCH_CLEAR_RADIANS, in the middle while the lens is long and toward the left as it widens.
@@ -62,7 +62,7 @@ constexpr double WATCH_EASES_IN = 0.25;
 constexpr double WATCH_EASES_OUT = 0.4;
 /// Shot 3: Hollin this far under the frame's middle, clear of the line above it on a wide frame.
 constexpr double CROSSING_HOLLIN_LOW_RADIANS = 0.5 * PI / 180.0;
-/// Shot 4 (D350): the camera flies a straight course of its own behind the ship's, a little slower and a little off it,
+/// Shot 4 (D351): the camera flies a straight course of its own behind the ship's, a little slower and a little off it,
 /// so that it falls back from the first of these distances to the second over the shot while it draws aside: beside the
 /// course on a frame wider than tall, above it on a taller one. It looks midway between the ship and this share of the
 /// station's height. The ship, lit, stands beside the dark station or under it and clear of it, shrinking as it draws
@@ -116,7 +116,7 @@ constexpr std::int64_t COME_ON_MILLISECONDS = 500;
   return t * t * (3.0f - 2.0f * t);
 }
 
-/// A move as a hand on the camera makes it (D350), _share of the way through its time: its rate eased up over the first
+/// A move as a hand on the camera makes it (D351), _share of the way through its time: its rate eased up over the first
 /// _in of that time, held, and eased down over the last _out. With r the held rate, 1 / (1 - (_in + _out) / 2), the way
 /// gone is r _in (x³ - x⁴ / 2) while it eases up, x the share of that ease, and the same from the end as it eases down.
 [[nodiscard]] double Operated(double _share, double _in, double _out) noexcept
@@ -738,7 +738,7 @@ std::array<double, 3> ArrivalWreckPlace(double _turnRadians, float _lockHeightMe
 MeshTransform ArrivalWreckPose(double _turnRadians, float _lockHeightMeters, const StationGeometry& _geometry,
                                std::int64_t _milliseconds) noexcept
 {
-  // A turn a minute about an axis tipped from the hull's own: slow, and enough to be seen to turn as it crosses (D350).
+  // A turn a minute about an axis tipped from the hull's own: slow, and enough to be seen to turn as it crosses (D351).
   constexpr double TUMBLE_MILLISECONDS = 60'000.0;
   constexpr float TIP_RADIANS = 0.6f;
   const double tumble = 2.0 * PI * std::fmod(static_cast<double>(_milliseconds), TUMBLE_MILLISECONDS) / TUMBLE_MILLISECONDS;
@@ -774,7 +774,7 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   const auto shipAt = [&](std::int64_t _at) { return at(dock, _arrival.ShipOutMeters(_at), 0.0, 0.0); };
 
   // The shot that runs (D330): a camera of its own, cut to from the last with nothing between, the whole station's the
-  // last (D350).
+  // last (D351).
   const std::size_t index = _arrival.ShotIndex(_nowMilliseconds);
   const ArrivalShot& shot = ARRIVAL_SHOTS[index];
   const std::int64_t film = _arrival.FilmMilliseconds(_nowMilliseconds);

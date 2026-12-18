@@ -121,7 +121,7 @@ using CommonLogic::ModuleKind;
 
 /// The charter's step (D90, D108, SB.11) in words: the research, the Lab or Shipyard it needs, and
 /// the settler, built and sent to found, or waiting for the goods its founding takes from home. The words say "the
-/// governor's charter" in full (D351): the ruler holds a charter too, told at the arrival.
+/// governor's charter" in full (D352): the ruler holds a charter too, told at the arrival.
 void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
 {
   constexpr std::wstring_view WHY = L"The governor's charter lets a settler found a colony in another group, under a governor of its own.";
