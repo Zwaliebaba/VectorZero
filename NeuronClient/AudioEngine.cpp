@@ -250,15 +250,15 @@ struct AudioEngine::State
   std::vector<std::unique_ptr<Voice>> voices;
   VoiceId nextVoice = 1;
   AudioListener listener;
-  std::array<float, 2> busVolume = {1.0f, 1.0f};
+  std::array<float, AUDIO_BUS_COUNT> busVolume = {1.0f, 1.0f, 1.0f};
   AttentionFade attention;
 
   // The engine's thread alone.
   ComPtr<IXAudio2> engine;
   EngineCallback callback;
   MasteringVoice master;
-  std::array<SubmixVoice, 2> buses;
-  std::array<float, 2> busApplied = {-1.0f, -1.0f};
+  std::array<SubmixVoice, AUDIO_BUS_COUNT> buses;
+  std::array<float, AUDIO_BUS_COUNT> busApplied = {-1.0f, -1.0f, -1.0f};
   float masterApplied = -1.0f;
   bool running = true; // the engine as last started or stopped
   X3DAUDIO_HANDLE x3d = {};
@@ -279,7 +279,7 @@ struct AudioEngine::State
     wake.notify_one();
   }
 
-  /// Makes the device, the two buses and X3DAudio; false, and nothing made, on any failure.
+  /// Makes the device, the buses and X3DAudio; false, and nothing made, on any failure.
   bool Make()
   {
     if (const HRESULT made = XAudio2Create(engine.ReleaseAndGetAddressOf(), 0, XAUDIO2_DEFAULT_PROCESSOR); FAILED(made))
@@ -320,7 +320,7 @@ struct AudioEngine::State
       }
       bus.reset(submix);
     }
-    busApplied = {-1.0f, -1.0f};
+    busApplied.fill(-1.0f);
     masterApplied = -1.0f;
     running = true; // a new engine runs from its making
     active = true;

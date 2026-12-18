@@ -48,9 +48,10 @@ private:
   bool m_unkept = false; // a change made and not yet written: a slider still moving writes once it stands
 };
 
-/// The page's controls, for tests to find: the two sliders and the mute.
+/// The page's controls, for tests to find: the three sliders and the mute.
 inline constexpr NeuronClient::WidgetId SETTINGS_MUSIC_SLIDER = NeuronClient::MakeId("settings-music");
 inline constexpr NeuronClient::WidgetId SETTINGS_EFFECTS_SLIDER = NeuronClient::MakeId("settings-effects");
+inline constexpr NeuronClient::WidgetId SETTINGS_VOICE_SLIDER = NeuronClient::MakeId("settings-voice");
 inline constexpr NeuronClient::WidgetId SETTINGS_MUTE = NeuronClient::MakeId("settings-mute");
 inline constexpr NeuronClient::WidgetId SETTINGS_CLOSE = NeuronClient::MakeId("settings-close");
 

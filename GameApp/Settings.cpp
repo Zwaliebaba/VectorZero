@@ -20,6 +20,7 @@ namespace
 constexpr std::string_view MUSIC_KEY = "MusicVolume";
 constexpr std::string_view EFFECTS_KEY = "EffectsVolume";
 constexpr std::string_view MUTE_KEY = "Mute";
+constexpr std::string_view VOICE_KEY = "VoiceVolume";
 
 [[nodiscard]] std::wstring Widened(std::string_view _text)
 {
@@ -77,7 +78,7 @@ SettingsRead ReadSettings(const std::filesystem::path& _file)
     return read;
   }
   const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-  std::array<bool, 3> given = {false, false, false};
+  std::array<bool, 4> given = {false, false, false, false};
   std::size_t lineNumber = 0;
   std::size_t start = 0;
   while (start < text.size())
@@ -99,7 +100,7 @@ SettingsRead ReadSettings(const std::filesystem::path& _file)
     const std::string_view value = space == std::string_view::npos ? std::string_view{} : line.substr(space + 1);
     const auto refuse = [&](std::wstring_view _why)
     { read.refusals.push_back(std::format(L"line {}, \"{}\": {}", lineNumber, Widened(line), _why)); };
-    const std::size_t slot = key == MUSIC_KEY ? 0 : key == EFFECTS_KEY ? 1 : key == MUTE_KEY ? 2 : given.size();
+    const std::size_t slot = key == MUSIC_KEY ? 0 : key == EFFECTS_KEY ? 1 : key == MUTE_KEY ? 2 : key == VOICE_KEY ? 3 : given.size();
     if (slot == given.size())
     {
       refuse(L"no such setting");
@@ -127,7 +128,7 @@ SettingsRead ReadSettings(const std::filesystem::path& _file)
         refuse(L"a volume is a whole percent from 0 to 100");
         continue;
       }
-      (slot == 0 ? read.settings.musicPercent : read.settings.effectsPercent) = *percent;
+      (slot == 0 ? read.settings.musicPercent : slot == 1 ? read.settings.effectsPercent : read.settings.voicePercent) = *percent;
     }
     given[slot] = true;
   }
@@ -136,8 +137,8 @@ SettingsRead ReadSettings(const std::filesystem::path& _file)
 
 std::string SettingsText(const Settings& _settings)
 {
-  return std::format("{} {}\r\n{} {}\r\n{} {}\r\n", MUSIC_KEY, _settings.musicPercent, EFFECTS_KEY, _settings.effectsPercent, MUTE_KEY,
-                     _settings.muted ? "on" : "off");
+  return std::format("{} {}\r\n{} {}\r\n{} {}\r\n{} {}\r\n", MUSIC_KEY, _settings.musicPercent, EFFECTS_KEY, _settings.effectsPercent,
+                     VOICE_KEY, _settings.voicePercent, MUTE_KEY, _settings.muted ? "on" : "off");
 }
 
 bool WriteSettings(const std::filesystem::path& _file, const Settings& _settings)

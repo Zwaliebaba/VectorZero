@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -27,12 +28,14 @@ using SoundId = std::uint32_t;
 /// A voice the engine plays, from 1; 0 is none. An id is never reused.
 using VoiceId = std::uint32_t;
 
-/// Where a voice is mixed.
+/// Where a voice is mixed: each bus has the player's volume of its own.
 enum class AudioBus : std::uint8_t
 {
   Music,
-  Effects
+  Effects,
+  Voice // the spoken word
 };
+inline constexpr std::size_t AUDIO_BUS_COUNT = 3;
 
 /// The front left and front right speakers, the mask of a stereo output.
 inline constexpr std::uint32_t AUDIO_SPEAKERS_STEREO = 0x3;
@@ -133,7 +136,7 @@ private:
   VolumeRamp m_ramp{1.0f};
 };
 
-/// The engine: the device, the two buses and every voice, on a thread of its own.
+/// The engine: the device, the buses and every voice, on a thread of its own.
 class AudioEngine
 {
 public:
