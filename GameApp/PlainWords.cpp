@@ -17,7 +17,7 @@ namespace GameApp
 namespace
 {
 
-/// What a chosen answer does and risks, and the answer as standing orders do it (Interface.md 5.9,
+/// What a chosen answer does and risks, and the answer as standing orders do it (UIDesignSystem.md 11.3,
 /// 5.10). {0} is the place, {1} the region.
 struct AnswerDeeds
 {

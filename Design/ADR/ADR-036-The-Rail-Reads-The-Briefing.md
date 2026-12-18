@@ -1,6 +1,6 @@
 # ADR-036 — The rail reads the Briefing
 
-Status: accepted for review, 7 December 2026. SA.6's real raid cards, on the base view of the first week (ADR-030, ADR-035).
+Status: accepted for review, 7 December 2026. SA.6's real raid cards, on the base view of the first week (ADR-030, ADR-035). The rules of what a card stands for, which it reads from the Briefing, are `UIDesignSystem.md` 6.2's, and its answer sheet is 6.7's (since 18 December 2026, D335).
 
 ## Context
 
@@ -18,7 +18,7 @@ The old Briefing already turns the seat's view into cards (ADR-013), in `CommonL
 - the orders in motion;
 - the next news.
 
-GameApp's `BriefingText` and `PlainWords` hold the owner's in-game words for all of it (Interface.md 2.1). Until SA.8's map, the rail is the only place under the first week where the player can act on a raid.
+GameApp's `BriefingText` and `PlainWords` hold the owner's in-game words for all of it (UIDesignSystem.md 11.1). Until SA.8's map, the rail is the only place under the first week where the player can act on a raid.
 
 ## Decision
 

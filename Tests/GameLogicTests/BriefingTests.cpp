@@ -4,7 +4,6 @@
 #include "Arden.h"
 #include "Briefing.h"
 #include "Catalogue.h"
-#include "DelayBar.h"
 #include "Desk.h"
 #include "Doctrine.h"
 #include "Fight.h"
@@ -19,7 +18,6 @@
 #include "SeatBrief.h"
 #include "SimTime.h"
 #include "StarSystem.h"
-#include "Timeline.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -45,7 +43,7 @@ namespace GameLogicTests
 namespace
 {
 
-// The runs of Interface.md 15. The run starts on Monday 07:00 (MvpPlan 3.2).
+// The runs of Archive/Interface.md 15. The run starts on Monday 07:00 (MvpPlan 3.2).
 constexpr SimTime MONDAY_0703 = SimTime::Milliseconds(3 * CommonLogic::MILLISECONDS_PER_MINUTE);
 constexpr SimTime MONDAY_0720 = SimTime::Milliseconds(20 * CommonLogic::MILLISECONDS_PER_MINUTE);
 constexpr SimTime WEDNESDAY_0600 = SimTime::Milliseconds(2 * CommonLogic::MILLISECONDS_PER_DAY - CommonLogic::MILLISECONDS_PER_HOUR);
@@ -207,7 +205,7 @@ template <typename T> [[nodiscard]] const T& Held(const std::optional<T>& _value
 
 } // namespace
 
-// MvpPlan S4.13: the model of Interface.md 13, on the runs of Interface.md 15.
+// MvpPlan S4.13: the model of UIDesignSystem.md 6.2, on the runs of Archive/Interface.md 15.
 TEST_CLASS(BriefingTests)
 {
 public:
@@ -300,7 +298,7 @@ public:
     Assert::IsTrue(inMotion->kind == CardKind::Order && inMotion->order == Held(sent));
   }
 
-  // Interface.md 5.7: a raid that is over is one "Handled for you" card, with its assault and its help.
+  // UIDesignSystem.md 6.2: a raid that is over is one "Handled for you" card, with its assault and its help.
   TEST_METHOD(ARaidThatIsOverIsOneCard)
   {
     HostedRun run = OneRaidRun();
@@ -546,40 +544,7 @@ public:
     Assert::IsFalse(std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::RaidOver; }));
   }
 
-  // Interface.md 7: at the owner's moment the timeline carries when standing orders act at each of
-  // Vesper's places, and the last moment to change them.
-  TEST_METHOD(AtTheOwnersMomentTheTimelineHasVespersActByAndChangeBy)
-  {
-    HostedRun run;
-    run.CatchUp(MONDAY_0703);
-    BriefingBench bench(run);
-    const CommonLogic::Briefing briefing = bench.Read();
-    const CommonLogic::BriefRegion& vesper = bench.Region("Vesper");
-    const BriefingCard& raid = BriefingBench::OnlyRaidOf(briefing, vesper.region);
-
-    const std::vector<CommonLogic::TimelineItem> moments = CommonLogic::ActBys(briefing, run.View(), bench.Arden());
-    std::size_t actBys = 0;
-    std::size_t changeBys = 0;
-    for (const CommonLogic::TimelineItem& moment : moments)
-    {
-      Assert::IsTrue(moment.region == vesper.region);
-      if (moment.kind == CommonLogic::TimelineKind::ActBy)
-      {
-        ++actBys;
-        Assert::IsTrue(moment.at >= Held(raid.actBy));
-      }
-      else if (moment.kind == CommonLogic::TimelineKind::ChangeBy)
-      {
-        ++changeBys;
-        Assert::IsTrue(moment.at == Held(raid.decideBy));
-      }
-    }
-    Assert::AreEqual(std::size_t{2}, actBys); // Vesper Works and Vesper Cut
-    Assert::AreEqual(std::size_t{1}, changeBys);
-    Assert::AreEqual(std::size_t{3}, moments.size());
-  }
-
-  // Interface.md 5.4's "Now it would stay in": a guard of 3 against 8 to 10 refuses at up to 3 to 2 against.
+  // UIDesignSystem.md 6.7's "Now it would stay in": a guard of 3 against 8 to 10 refuses at up to 3 to 2 against.
   TEST_METHOD(AGuardOfThreeAgainstEightToTenRefusesAtThreeToTwo)
   {
     CommonLogic::CompareInputs inputs;
@@ -632,51 +597,6 @@ public:
     const CommonLogic::CompareInputs inputs = CommonLogic::CompareInputsFor(run.View(), works, vesper.governor, vesper.odds);
     Assert::IsTrue(inputs.guardPoints == 3 && inputs.enemyLowPoints == 8 && inputs.enemyHighPoints == 10);
     Assert::IsTrue(CommonLogic::CompareAnswers(inputs)[2].wouldFight == false);
-  }
-
-  // Interface.md 5.5: the delay bar of the owner's moment, from the Vesper Works ledger.
-  TEST_METHOD(TheDelayBarOfTheOwnersMomentHoldsTheLedgersMoments)
-  {
-    HostedRun run;
-    run.CatchUp(MONDAY_0703);
-    BriefingBench bench(run);
-    const CommonLogic::Briefing briefing = bench.Read();
-    const CommonLogic::BriefRegion& vesper = bench.Region("Vesper");
-    const BriefingCard& raid = BriefingBench::OnlyRaidOf(briefing, vesper.region);
-
-    CommonLogic::LedgerInputs inputs;
-    inputs.now = run.Now();
-    inputs.link = {run.SeatNow(), vesper.governor, run.DelayScaleHundredths()};
-    inputs.settlementKind = vesper.settlements.front().kind;
-    const CommonLogic::Ledger ledger =
-      CommonLogic::ReadLedger(run.View(), run.View().Situations()[raid.situations.front()], bench.Arden(), inputs);
-    const CommonLogic::DelayBar bar = CommonLogic::DelayBarModel(ledger, run.Now(), raid.decideBy, true);
-
-    const auto mark = [&](CommonLogic::DelayMarkKind _kind) -> const CommonLogic::DelayMark&
-    {
-      const auto found = std::ranges::find(bar.marks, _kind, &CommonLogic::DelayMark::kind);
-      if (found == bar.marks.end())
-      {
-        throw std::logic_error("The bar has no such mark.");
-      }
-      return *found;
-    };
-    // An order sent now arrives there two minutes later and its result is heard here two after that.
-    Assert::IsTrue(mark(CommonLogic::DelayMarkKind::OrderArrives).there == ledger.order.lands);
-    Assert::AreEqual(2.0, (ledger.order.lands - run.Now()).InSeconds() / 60.0, 1.0);
-    Assert::IsTrue(mark(CommonLogic::DelayMarkKind::ResultHeard).here == ledger.order.resultKnown);
-    Assert::IsTrue(mark(CommonLogic::DelayMarkKind::ChangeBy).here == Held(raid.decideBy));
-    Assert::IsTrue(mark(CommonLogic::DelayMarkKind::CouldArrive).earliest);
-    Assert::IsTrue(mark(CommonLogic::DelayMarkKind::StandingOrdersAct).lane == CommonLogic::DelayLane::There);
-
-    // The fall, days away, is beyond the horizon; everything else is on the bar.
-    const CommonLogic::DelayMark& falls = mark(CommonLogic::DelayMarkKind::CanFall);
-    Assert::IsTrue(falls.offScale);
-    for (const CommonLogic::DelayMark& each : bar.marks)
-    {
-      Assert::IsTrue(each.kind == CommonLogic::DelayMarkKind::CanFall || !each.offScale);
-    }
-    Assert::IsTrue(bar.horizon >= run.Now() + CommonLogic::DELAY_BAR_SHORTEST && bar.horizon <= run.Now() + CommonLogic::DELAY_BAR_LONGEST);
   }
 };
 

@@ -83,7 +83,7 @@ Nothing in this phase judges. Its product is the folder `Evidence/`, which every
 **Give to Sonnet,** in parallel. Use `sonnet-worker` where the answer is a long table written to one named file under `Evidence/`, and `sonnet-scout` where the answer is short. Each brief names the files, the columns and the shape of the answer, and tells the worker to write that one file and touch nothing else.
 
 - **The decision ledger,** `Evidence/DecisionLedger.md`, by two workers, one from D1 to D130 and one from D131 to the last. One row for each decision in `Design/DecisionLog.md`: its number, its date, an area from a list you fix, its gist in at most twenty words, its state (stands; amended by; superseded by; provisional until which test; the leader's reading), where its prose lives, and the ADRs it names. Also every number missing from the sequence.
-- **The open inventory,** `Evidence/OpenInventory.md`: every statement the documents mark as open, proposed and not decided, provisional, thin, still to cover, parked, on hold, deferred or to be tuned, across `GameDesign.md`, the overhaul's pages under `Game/`, `Interface.md`, `Archive/Tutorial.md`, `MvpPlan.md` and `UIDesignSystem.md`. For each: `path:line`, the question in at most twenty-five words, and what it waits for.
+- **The open inventory,** `Evidence/OpenInventory.md`: every statement the documents mark as open, proposed and not decided, provisional, thin, still to cover, parked, on hold, deferred or to be tuned, across `GameDesign.md`, the overhaul's pages under `Game/`, `Archive/Tutorial.md`, `MvpPlan.md` and `UIDesignSystem.md`. For each: `path:line`, the question in at most twenty-five words, and what it waits for.
 - **The first review's closure,** `Evidence/PriorReviewClosure.md`: for each of F-01 to F-29 in the consolidated review, each of the executive summary's five risks and five recommendations, and each item of the owner's backlog, the decisions that answer it and its state: closed, partly, open, overtaken by the overhaul, or set aside.
 - **The documents' measures,** `Evidence/DocumentMeasures.md`, each from a script that the file reproduces:
   - for each file under `Design/`: bytes, lines, an estimate of tokens, and the longest line;
@@ -110,7 +110,7 @@ Eight fresh agents on your own model, started in one message, none able to see a
 
 - Read `Evidence/` first. Take decisions from the ledger and not from the log's table, and open a row of the log only to quote it.
 - `Design/GameDesign.md` is about 53,000 tokens. Read it, and the overhaul's pages under `Design/Game/`, by section. `Design/Game/System-Map.md` 2.19 alone is about 900 lines and is for the look's seat.
-- `Design/Interface.md` describes the Ruler's Desk, whose screens were retired by SA.9 (D117). Read it for what the overhaul kept, and say when a point rests on a retired screen.
+- `Design/Archive/Interface.md` describes the Ruler's Desk, whose screens were retired by SA.9 (D117). What the overhaul kept of it is in `Design/UIDesignSystem.md`; say when a point rests on a retired screen.
 - The mockups under `Design/Mockups/` and the shots are pictures: open them.
 - Write one file, `SeatReviews/Seat<N>-<Name>.md`, of at most 4,000 words; Seat 4's sketches go beside it. Touch nothing else in the tree. A scratch copy of a tool may be changed outside the tree, and the change is stated.
 

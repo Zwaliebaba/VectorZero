@@ -15,11 +15,11 @@
 namespace CommonLogic
 {
 
-// The Briefing of Interface.md 5 and 13: the desk of MvpPlan 3.5 regrouped into five groups, with
+// The Briefing of UIDesignSystem.md 6.2: the desk of MvpPlan 3.5 regrouped into five groups, with
 // the raid card, "Yours to change" and the next news. Like the desk (ADR-013) it is worked out from
 // the seat's view and nothing else, on every frame, and nothing is stored.
 
-/// The Briefing's five groups, in the order the page lists them (Interface.md 5.1).
+/// The Briefing's five groups, in the order the page lists them (UIDesignSystem.md 6.2).
 enum class BriefingGroup : std::uint8_t
 {
   NeedsYou = 0,      // an order still reaches it, and its window is long enough to wait for the player
@@ -68,7 +68,7 @@ struct BriefingCard
   std::vector<std::size_t> situations;
 
   /// Raid: the "settlement threatened" situations of the same region about the same places, raised
-  /// at the same moment: the help standing orders would send (Interface.md 5.4).
+  /// at the same moment: the help standing orders would send (UIDesignSystem.md 6.7).
   std::vector<std::size_t> help;
 
   /// Raid and RaidOver: the contact. A siege's card: the contact of the raid it carries on (D163).
@@ -108,13 +108,13 @@ struct BriefingCard
   bool overdue = false;
 };
 
-/// The seat's Briefing (Interface.md 5.1, 13.1 to 13.3).
+/// The seat's Briefing (UIDesignSystem.md 6.2).
 struct Briefing
 {
   std::vector<BriefingCard> cards; // group by group, in BriefingGroup's order
 
   /// The earliest moment after now at which anything the player set in motion is due to report, or
-  /// a decision falls due (Interface.md 5.8, 13.3). None when there is none.
+  /// a decision falls due (UIDesignSystem.md 6.2). None when there is none.
   std::optional<SimTime> nextNews;
 
   [[nodiscard]] std::size_t CountOf(BriefingGroup _group) const noexcept;
@@ -132,14 +132,14 @@ struct Briefing
 ///   with what has none last; "In motion" lists the operations as the desk does, then every other
 ///   order not yet heard to be done, by id; "Handled for you" is the desk's region lines, region by
 ///   region; "Worth a look" is the opportunities.
-/// - A raid that is over is one "Handled for you" card (Interface.md 5.7): once every "unknown
+/// - A raid that is over is one "Handled for you" card (UIDesignSystem.md 6.2): once every "unknown
 ///   contact inbound" situation one contact raised in a region has ended, those situations, and the
 ///   region's "settlement threatened" and "settlement under assault" situations about the same
 ///   places opened from the raid's first sighting to its end, fold into one card where the first of
 ///   them stood.
 [[nodiscard]] Briefing ReadBriefing(const PlaceView& _view, const StarSystem& _system, const DeskInputs& _inputs);
 
-/// The next news (Interface.md 13.3): the earliest moment after _now among every report due of an
+/// The next news (UIDesignSystem.md 6.2): the earliest moment after _now among every report due of an
 /// operation in motion, every acknowledgement and result not yet heard of an order in flight, and
 /// every decide by of a "Needs you" card.
 [[nodiscard]] std::optional<SimTime> NextNews(const PlaceView& _view, const std::vector<BriefingCard>& _cards, SimTime _now);

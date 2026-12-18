@@ -19,26 +19,26 @@
 namespace GameApp
 {
 
-// The words of the Briefing (Interface.md 2.1, 5): the plain in-game names of the design's terms,
+// The words of the Briefing (UIDesignSystem.md 11.1 and 6.2): the plain in-game names of the design's terms,
 // the sentences of the headline, the cards, the answers and "if you do nothing". The code keeps the
 // design's names (Response::StandTo); only the words drawn change.
 
-/// What a situation is called on a card (Interface.md 2.1): "Unknown ships heading for Vesper
+/// What a situation is called on a card (UIDesignSystem.md 11.1): "Unknown ships heading for Vesper
 /// Works", "Tuve under siege", "Help for Tuve", "The Pale Harbor–Halla convoy in danger", "Home running low on
 /// propellant".
 [[nodiscard]] std::wstring SituationTitle(CommonLogic::SituationKind _kind, std::wstring_view _subject, std::wstring_view _region);
 
-/// The question above a card's answers (Interface.md 5.4): "How should Vesper meet them?".
+/// The question above a card's answers (UIDesignSystem.md 6.7): "How should Vesper meet them?".
 [[nodiscard]] std::wstring QuestionOf(CommonLogic::SituationKind _kind, std::wstring_view _subject, std::wstring_view _region);
 
-/// The "Now" line of an answer the rules say would act as another (Interface.md 5.4, 5.9), or
+/// The "Now" line of an answer the rules say would act as another (UIDesignSystem.md 6.7 and 11.3), or
 /// nothing. _short is the one line that replaces the answer's own; otherwise the full sentence.
 [[nodiscard]] std::optional<std::wstring> NowLine(const CommonLogic::AnswerComparison& _answer, const CommonLogic::CompareInputs& _inputs,
                                                   std::wstring_view _place, bool _short);
 
 /// The names a card is written with.
 [[nodiscard]] std::wstring RegionName(const SeatFeed& _feed, CommonLogic::PlaceId _region);
-/// A card closed: its tag's word, its time chip, its title and its body (Interface.md 5.3).
+/// A card closed: its tag's word, its time chip, its title and its body (UIDesignSystem.md 6.2).
 struct CardText
 {
   std::wstring tag;

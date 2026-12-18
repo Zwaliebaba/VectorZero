@@ -202,7 +202,6 @@
     <ClInclude Include="FrameStats.h" />
     <ClInclude Include="Framing.h" />
     <ClInclude Include="FramingScreen.h" />
-    <ClInclude Include="Hints.h" />
     <ClInclude Include="InputScreen.h" />
     <ClInclude Include="KitCardScreen.h" />
     <ClInclude Include="LaunchOptions.h" />
@@ -273,7 +272,6 @@
     <ClCompile Include="FirstReport.cpp" />
     <ClCompile Include="Framing.cpp" />
     <ClCompile Include="FramingScreen.cpp" />
-    <ClCompile Include="Hints.cpp" />
     <ClCompile Include="InputScreen.cpp" />
     <ClCompile Include="KitCardScreen.cpp" />
     <ClCompile Include="LaunchOptions.cpp" />

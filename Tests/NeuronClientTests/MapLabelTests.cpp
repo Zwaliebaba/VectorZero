@@ -35,7 +35,7 @@ namespace
 
 } // namespace
 
-// Interface.md 12.6: labels placed round their marks, never over one another.
+// UIDesignSystem.md 7: labels placed round their marks, never over one another.
 TEST_CLASS(MapLabelTests)
 {
 public:

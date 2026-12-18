@@ -60,7 +60,7 @@ using WidgetId = std::uint64_t;
 /// The kit's colours: the semantic tokens of the design system (Design/UIDesignSystem.md). Colour never
 /// carries a meaning alone (MvpPlan 3.10): a selected tab is also bold and underlined, a pressed button
 /// also moves its outline, and each of the meaning colours goes with a shape and a word wherever it is
-/// used (Interface.md 4).
+/// used (UIDesignSystem.md 2).
 struct Theme
 {
   Color background; // deep space: the page, and the world behind it
@@ -100,7 +100,7 @@ inline constexpr Theme DEFAULT_THEME = {
   {0.475f, 0.839f, 0.894f, 1.0f}, // cyan #79D6E4
 };
 
-/// How much a button asks to be pressed (Interface.md 3.3). At most one Primary is on screen.
+/// How much a button asks to be pressed (UIDesignSystem.md 6.6). At most one Primary is on screen.
 enum class Emphasis : std::uint8_t
 {
   Primary,   // filled with the accent: the one thing the screen is for
@@ -254,7 +254,7 @@ public:
     return found != m_previousTargets.end() ? std::optional<Rect>{found->visual} : std::nullopt;
   }
   /// Where the Primary buttons drawn on the page so far in this frame are, for a popover to keep
-  /// clear of (Interface.md 10.2: a hint never covers a primary button).
+  /// clear of (UIDesignSystem.md 6.5: a hint never covers a primary button).
   [[nodiscard]] std::span<const Rect> PrimaryRects() const noexcept
   {
     return m_primaryRects;
@@ -326,13 +326,13 @@ public:
   /// Flips _on when activated, and returns true then.
   bool Toggle(WidgetId _id, const Rect& _visual, std::wstring_view _label, bool& _on, ToggleLook _look = ToggleLook::Box);
 
-  /// One option of a group (Interface.md 12.2): a radio ring, the bold label with its badge, and the
+  /// One option of a group (UIDesignSystem.md 6.6): a radio ring, the bold label with its badge, and the
   /// wrapped detail. Selected, the ring is filled, a 1 mm bar marks the leading edge and the fill is
   /// lighter. True in the frame it is activated.
   bool Option(WidgetId _id, const Rect& _visual, const OptionDesc& _option, bool _selected);
 
-  /// The height an option takes at a width. The detail is written to three lines at most (Interface.md
-  /// 12.2); the row grows to hold whatever it is given rather than cut it.
+  /// The height an option takes at a width. The detail is written to three lines at most (UIDesignSystem.md
+  /// 6.6); the row grows to hold whatever it is given rather than cut it.
   [[nodiscard]] float OptionHeight(const OptionDesc& _option, float _widthPixels) const;
 
   /// The options one under another from the top of _area. Returns the one activated in this frame,
@@ -350,7 +350,7 @@ public:
   bool Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _labels, std::size_t& _selected,
             std::span<const Glyph> _icons = {});
 
-  /// The bottom tab bar of a phone (Interface.md 3.1): each tab a shape above its word. The chosen
+  /// The bottom tab bar of a phone (Archive/Interface.md 3.1): each tab a shape above its word. The chosen
   /// tab's word is bold and a bar runs along its top.
   bool BottomTabs(WidgetId _id, const Rect& _area, std::span<const TabDesc> _tabs, std::size_t& _selected);
 

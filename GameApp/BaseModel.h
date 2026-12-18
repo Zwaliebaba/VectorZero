@@ -419,13 +419,13 @@ struct SiteOffer
 [[nodiscard]] std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base);
 
 /// One answer to a situation, as the answer sheet offers it (ADR-036): its plain name, its one line,
-/// and the rules' "Now" line where they say it would act as another (Interface.md 5.4).
+/// and the rules' "Now" line where they say it would act as another (UIDesignSystem.md 6.7).
 struct AnswerChoice
 {
   CommonLogic::Response response = CommonLogic::Response::StandTo;
   std::wstring name;
   std::wstring line;
-  std::wstring does; // drawn when it is chosen (Interface.md 5.4, 5.9)
+  std::wstring does; // drawn when it is chosen (UIDesignSystem.md 6.7 and 11.3)
   std::wstring risk;
   bool standing = false; // the region's standing order, as the seat knows it
 };

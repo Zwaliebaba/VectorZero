@@ -14,7 +14,7 @@ namespace GameApp
 class VisitQuestionsScreen
 {
 public:
-  /// _sheet is what "Done for now" says before the questions (Interface.md 5.8), when it ended the visit.
+  /// _sheet is what "Done for now" says before the questions (UIDesignSystem.md 6.2), when it ended the visit.
   void Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, VisitTracker& _visits, std::wstring_view _sheet = {});
 };
 
