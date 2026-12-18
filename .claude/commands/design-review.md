@@ -83,7 +83,7 @@ Nothing in this phase judges. Its product is the folder `Evidence/`, which every
 **Give to Sonnet,** in parallel. Use `sonnet-worker` where the answer is a long table written to one named file under `Evidence/`, and `sonnet-scout` where the answer is short. Each brief names the files, the columns and the shape of the answer, and tells the worker to write that one file and touch nothing else.
 
 - **The decision ledger,** `Evidence/DecisionLedger.md`, by two workers, one from D1 to D130 and one from D131 to the last. One row for each decision in `Design/DecisionLog.md`: its number, its date, an area from a list you fix, its gist in at most twenty words, its state (stands; amended by; superseded by; provisional until which test; the leader's reading), where its prose lives, and the ADRs it names. Also every number missing from the sequence.
-- **The open inventory,** `Evidence/OpenInventory.md`: every statement the documents mark as open, proposed and not decided, provisional, thin, still to cover, parked, on hold, deferred or to be tuned, across `GameDesign.md`, the overhaul's pages under `Game/`, `Archive/Tutorial.md`, `MvpPlan.md` and `UIDesignSystem.md`. For each: `path:line`, the question in at most twenty-five words, and what it waits for.
+- **The open inventory,** `Evidence/OpenInventory.md`: every statement the documents mark as open, proposed and not decided, provisional, thin, still to cover, parked, on hold, deferred or to be tuned, across `Plan.md`, `GameDesign.md`, every page under `Game/` (the overhaul's, `Station.md`, `Sound.md`, `Words.md`, `Story.md` and the rest), `Archive/Tutorial.md`, `MvpPlan.md` and `UIDesignSystem.md`. For each: `path:line`, the question in at most twenty-five words, and what it waits for.
 - **The first review's closure,** `Evidence/PriorReviewClosure.md`: for each of F-01 to F-29 in the consolidated review, each of the executive summary's five risks and five recommendations, and each item of the owner's backlog, the decisions that answer it and its state: closed, partly, open, overtaken by the overhaul, or set aside.
 - **The documents' measures,** `Evidence/DocumentMeasures.md`, each from a script that the file reproduces:
   - for each file under `Design/`: bytes, lines, an estimate of tokens, and the longest line;
@@ -109,7 +109,8 @@ Eight fresh agents on your own model, started in one message, none able to see a
 **Common notes.**
 
 - Read `Evidence/` first. Take decisions from the ledger and not from the log's table, and open a row of the log only to quote it.
-- `Design/GameDesign.md` is about 53,000 tokens. Read it, and the overhaul's pages under `Design/Game/`, by section. `Design/Game/System-Map.md` 2.19 alone is about 900 lines and is for the look's seat.
+- `Design/Plan.md` is the one live plan of work (D276): what is done, what is next, and what waits for which decision. Read it first.
+- `Design/GameDesign.md` is about 18,000 tokens. Read it, and the pages under `Design/Game/`, by section. `Design/Game/System-Map.md` 2.19 alone is about 900 lines and is for the look's seat.
 - `Design/Archive/Interface.md` describes the Ruler's Desk, whose screens were retired by SA.9 (D117). What the overhaul kept of it is in `Design/UIDesignSystem.md`; say when a point rests on a retired screen.
 - The mockups under `Design/Mockups/` and the shots are pictures: open them.
 - Write one file, `SeatReviews/Seat<N>-<Name>.md`, of at most 4,000 words; Seat 4's sketches go beside it. Touch nothing else in the tree. A scratch copy of a tool may be changed outside the tree, and the change is stated.
@@ -163,7 +164,7 @@ A seat that fails twice is yours to do, or is recorded as not run.
 
 - **The fact check,** by Sonnet scouts, about fifteen items each. For every item: do its citations exist, and do they say what is claimed? Does the ledger hold a decision that already answers it, or that set the proposal aside? Is a claim of absence true, searched by the topic's own words across `Design/`? Each item comes back as holds, holds in part or refuted, with `path:line`.
 - **The advocate for the statements,** a fresh agent on your model. It attacks every proposal. Which statement does it trade against? Does it make presence pay? Does it bring a rule that fails the fifth statement's three tests? Does it reopen a decision? Is it something already set aside under another name? Each comes back as clean, a named trade, or breaks.
-- **The producer,** a fresh agent on your model. It costs every proposal against the tree as it stands (`MvpPlan.md` "Paused", sections 2 and 15) and says what each reaches. The save, the deterministic core and the wire are the leader's own ground in `CLAUDE.md`, and D142 fixes A's save format from the build G0 is played on. It gives each proposal its smallest useful form, its cheapest test, and its place before or after G0 and G1B.
+- **The producer,** a fresh agent on your model. It costs every proposal against the tree as it stands (`Plan.md`, the one live plan (D276), and `MvpPlan.md` sections 2 and 15) and says what each reaches. The save, the deterministic core and the wire are the leader's own ground in `CLAUDE.md`, and D142 fixes A's save format from the build G0 is played on. It gives each proposal its smallest useful form, its cheapest test, and its place before or after G0 and G1B.
 
 **Figures.** A proposal that changes a number is played through a copy of the pacing model outside the tree before it is recommended. Report it against the unchanged run.
 

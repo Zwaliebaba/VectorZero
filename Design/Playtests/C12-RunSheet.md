@@ -1,6 +1,6 @@
 # G0's day 0: the owner's runs (C-12)
 
-**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11 and rewritten on 18 December 2026. By the owner's choice (D339), the runs are no longer made before the build is cut: they are made on the build that is cut, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build (D339, the leader's reading). The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 12 collects them.
+**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11 and rewritten on 18 December 2026. By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in and a newcomer is found. The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 12 collects them.
 
 ## 0. The builds
 

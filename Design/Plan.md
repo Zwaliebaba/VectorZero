@@ -114,7 +114,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-41 | An opportunity taken whose outcome is still pending is counted as a thing in flight, so the first session's "three things in flight" (D50) reads it | ADR-038, "Not done"; D50 | the run's log, tools | | done, #253 (ADR-038): a derelict taken whose answer is on its way and a trader's ship flying are things in flight in `Milestones.csv`'s first session |
 | C-42 | The run's log says when a colony's governor is replaced, not only that the ship arrived | ADR-064, "Not done here"; SB.12 | the run's log | | done, #253 (ADR-064): `Events.log` writes `governor-replaced` after the ship's arrival; the save unchanged with or without the recorder |
 | C-43 | The colony is in the seat's brief: its region has a name in `Choices.csv`, where today only its body names it | ADR-055, "Not done here"; SB.12 | the run's log | | done, #253 (ADR-055): the colony enters the seat's brief once its outpost is heard, named by its body, with the chartered temperament's preset; `Choices.csv`, the cards and the system screen read its name; nothing saved |
-| C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | all of band C's code; C-12's runs follow the cut (D339) | open |
+| C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | all of band C's code; G0's day 0 and its fixes, then a newcomer found (D339) | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
 
@@ -122,9 +122,9 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 
 Nothing goes into the build between G0's first day and G1B's close.
 
-**Decided (D339). The owner's runs are made at G0,** by the owner's choice of 18 December 2026: band C's code is finished first, and C-12's runs and measures are taken on the build that is cut, as part of G-01, not before the cut. The figures C-14, C-30, C-31 and C-33 wait on go into the build at their present values until then.
+**Decided (D339). The owner's runs are made at G0,** by the owner's choice of 18 December 2026: band C's code is finished first, and C-12's runs and measures are taken at G0, on band C's finished build, as part of G-01, not as a step of band C. The figures C-14, C-30, C-31 and C-33 wait on go into the build at their present values until then.
 
-**A reading, the leader's. The owner's own sitting is G0's day 0,** on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build. G0's first day, from which nothing goes in, is the newcomer's.
+**Decided (D339). The owner's own sitting is G0's day 0,** on x64 and on the tablet, before the newcomer plays, by the owner's confirmation of 18 December 2026 of the leader's reading. What it finds may still go into the build, and a fix that changes the first week's save means SB.2's fixture is written again. The newcomer is found after day 0, and the build is cut, C-13, once day 0's fixes are in and a newcomer is found. G0's first day, from which nothing goes in, is the newcomer's.
 
 | Item | What | Read for | State |
 |---|---|---|---|
