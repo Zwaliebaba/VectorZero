@@ -166,10 +166,10 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 
 | Item | What | From | Needs | State |
 |---|---|---|---|---|
-| S-01 | The aim, and the gate that tests it | Q-13; D268 | G-04, N-09 | open |
+| S-01 | The aim, and the gate that tests it. The aim pays the story's promise that the raiders come back stronger (`Game/Story-Arc.md`, section 6) | Q-13; D268, D345 | G-04, N-09 | open |
 | S-02 | The first operation a player drafts: an aim, a force and thrust, an end, dated expectations | D40, D271 | S-01 | open |
 | S-03 | A row on the send sheet for each thrust researched; the Drive branch returns to the Lab with its rule | P-11; Q-19; D266 | S-01 | open |
-| S-04 | The story's further rings: the raiders' base and Tessaly Reach | D274 | S-01, A-05 | open |
+| S-04 | The story's further rings: the raiders' base and Tessaly Reach, as `Game/Story-Arc.md` section 4 proposes them | D274, D344, D346 | S-01, A-05 | open |
 | S-05 | A figure for "attendance does not pay" and for absence, printed by the model | Q-14 | N-08 | open |
 | S-06 | Quiet hours, and then whether the game may send one notice | P-22; Q-20 | | open |
 | S-07 | What stage B left out by decision, weighed again: several colonies (D143), upkeep (D161), the escort (D149) | F2-14 | S-01 | open |
@@ -184,7 +184,7 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 | G1B's close | Q-15, the record beside the save | A-02 to A-05 |
 | G1B's close | Q-16, Cradle's day; Q-17, a contact on the Outpost; Q-18, the phone's Outpost | A-07, A-08, A-09 |
 | G1B's close | Whether the hollow offers leave the stream or become leads | A-06 |
-| G1B's close | The story's open points (`Game/Story.md`, section 9) | A-05, S-04 |
+| G1B's close | The story's open points (`Game/Story.md`, section 9; `Game/Story-Arc.md`, section 10) | A-05, S-04 |
 | The stage after B | Q-19, thrust; Q-20, a notice | S-03, S-06 |
 
 The questions are set out, with their options, in [Reviews/2026-12-14/OwnerDecisionBacklog.md](Reviews/2026-12-14/OwnerDecisionBacklog.md).
