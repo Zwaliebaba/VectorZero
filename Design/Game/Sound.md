@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** Four decisions stand on this page, D328, D329, D330 and D332, all taken by the owner on 17 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** Five decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, and D337, taken on 18 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -34,7 +34,7 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 | A new card of the log or of what requires attention: news such as an order done, a decision, an offer, a request | `Report.wav` | `SystemScreen::CueCards()`, a card not shown on the frame before |
 | A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
 
-**The owner's choices for the cues, given in C-38's review** (their row of the log comes with the change):
+**Decided (D337). Every new card sounds, and a press is every activation,** by the owner's choice of 18 December 2026 in C-38's review and the owner's confirmation of the leader's reading:
 
 - **Every new card sounds.** A raid to answer, the assault and an output lost play the threat's cue; every other new card of the log or of what requires attention plays the report's, offers and requests included.
 - **A press is every activation,** the world's marks included. A drag, a pan or a pinch is none, and plays nothing.
@@ -45,9 +45,11 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **Decided (D329). The player has a music volume, an effects volume and a mute,** one for each bus. They are kept between launches, apart from the run's save, which they never reach.
 
+**Decided (D337). A volume follows the square of its slider,** by the owner's confirmation of the leader's reading in C-38's review: a bus's gain is (percent / 100)², so the slider's middle is −12 dB, and a step along it is heard as about the same change wherever it is taken.
+
 **Decided (D332). The volumes and the mute live on a Settings page,** by the owner's choice of 17 December 2026: a gear on the top bar of the Outpost and System map screens opens it. It holds sound now, and is where any later setting goes. **Set aside:** a speaker button on the top bar opening a small panel, which keeps the mute nearer and leaves later settings without a home; and keys alone, which give a tablet or a phone no control.
 
-**The owner's choice, given in C-38's review: the page shows only its controls,** the heading SOUND over the music's slider, the effects' slider and the mute, with no line about where they are kept. As built (ADR-082), it is a sheet with its cross and no footer, over all under the bar on a phone, in the rail's place on a tablet and 105 mm wide at the right on a desktop. Escape closes it and nothing under it.
+**Decided (D337). The page shows only its controls,** by the owner's choice in C-38's review: the heading SOUND over the music's slider, the effects' slider and the mute, with no line about where they are kept. As built (ADR-082), it is a sheet with its cross and no footer, over all under the bar on a phone, in the rail's place on a tablet and 105 mm wide at the right on a desktop. Escape closes it and nothing under it, by the owner's confirmation of the leader's reading.
 
 **Decided (D329). The game falls quiet when it loses the player's attention:** minimised, behind another window, or suspended on the tablet. All of its sound fades out over about half a second, and fades back in on its return, with the background where it was.
 
