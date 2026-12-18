@@ -65,6 +65,62 @@ public:
     Assert::AreEqual(std::size_t{0}, ended.clamps);
   }
 
+  TEST_METHOD(TheCoresFlowIsTheFilmsFirstSoundAndGivesWayToTheEngine)
+  {
+    // D343: nothing sounds while the core is cold. Its low flow begins as it warms, one voice that grows with its heat, and
+    // dies away under the engine as that lights.
+    GameApp::Soundscape sound;
+    GameApp::ArrivalHearing hearing;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().flow == 0 && sound.ArrivalVoicesNow().engine == 0, L"Silence while the ship coasts cold");
+
+    hearing.warming = 0.1f;
+    sound.HearArrival(hearing);
+    const NeuronClient::VoiceId flow = sound.ArrivalVoicesNow().flow;
+    Assert::IsTrue(flow != 0 && sound.Engine().Playing(flow), L"The flow as the core warms");
+    Assert::IsTrue(sound.ArrivalVoicesNow().engine == 0);
+    hearing.warming = 0.9f;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().flow == flow, L"The same voice, louder as the core is hotter");
+
+    hearing.warming = 0.0f;
+    hearing.burn = 1.0f;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().flow == 0 && sound.ArrivalVoicesNow().engine != 0, L"The engine takes over");
+
+    hearing.burn = 0.0f;
+    hearing.warming = 0.5f;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().flow != 0);
+    sound.EndArrival();
+    Assert::IsTrue(sound.ArrivalVoicesNow().flow == 0, L"Ended with the arrival");
+  }
+
+  TEST_METHOD(MutedOrWithTheMusicOffTheArrivalsVoicesStillFollowTheFilm)
+  {
+    // The settings quiet a bus and stop no voice: a film watched muted, or with the music off, keeps its voices where the
+    // course has them, so that a volume brought back mid-film is heard at once.
+    GameApp::Soundscape sound;
+    GameApp::Settings settings;
+    settings.muted = true;
+    sound.Apply(settings);
+    Assert::AreEqual(0.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Effects));
+    Assert::AreEqual(0.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Music));
+    GameApp::ArrivalHearing hearing;
+    hearing.warming = 0.5f;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().flow != 0, L"Muted, the flow's voice still runs");
+    settings.muted = false;
+    settings.musicPercent = 0;
+    sound.Apply(settings);
+    Assert::AreEqual(0.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Music), L"The music off");
+    Assert::IsTrue(sound.Engine().BusVolume(NeuronClient::AudioBus::Effects) > 0.0f, L"And the ship's sounds still heard");
+    hearing.warming = 0.0f;
+    hearing.burn = 1.0f;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().engine != 0);
+  }
+
   TEST_METHOD(ASkippedArrivalSoundsNoClamps)
   {
     // Skipped, the hearing never says docked, and its shares are none: nothing of the cut-off's sounds plays.
@@ -78,7 +134,7 @@ public:
       sound.HearArrival(hearing);
     }
     const GameApp::ArrivalVoices voices = sound.ArrivalVoicesNow();
-    Assert::IsTrue(voices.engine == 0 && voices.thrusters == 0 && voices.vents[0] == 0);
+    Assert::IsTrue(voices.flow == 0 && voices.engine == 0 && voices.thrusters == 0 && voices.vents[0] == 0);
     Assert::AreEqual(std::size_t{0}, voices.clamps);
   }
 

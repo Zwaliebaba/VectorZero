@@ -93,7 +93,7 @@ A built ship waits at the Dock's arms as a small solid of its own: the survey sh
 1. Black, then stars and Cradle's limb, with the station ahead, dark against the star behind it. Hollin is full and behind the player, opposite the star, and the free look finds it: at the run's start Cradle stands on Hollin's sunward side, so a crescent would break D193 (ADR-073). The premise stands as text (D277, D309), and the station is one more thing the first expedition left.
 2. The ship closes on a shape that hides stars. The player may drag to look round; the ship flies itself. It takes about two minutes, told in cuts (D330, below), and can be skipped at any moment.
 3. Docked at Command, one control: **Bring the station up.**
-4. Light climbs from Command to the keel and the mast, the two works on the ice come on below, and the free collars show their outlines. The run begins at this moment: 19:00 on day 1, with Command, Mine 1 and Ice works 1 standing (D94). The first hint follows as today: "Your first build: a Shipyard".
+4. Command's own lamps strike first, where the ship is docked; then light climbs from Command to the keel and the mast, the two works on the ice come on below, and the free collars show their outlines (D343). The run begins at the press: 19:00 on day 1, with Command, Mine 1 and Ice works 1 standing (D94). The first hint follows as today: "Your first build: a Shipyard".
 
 A later launch opens on the lit station while the empire is one bound group, and on the system map once a far colony is held (D91, D249). A new base elsewhere comes up the same way without a switch: a settler's two days of founding are the hull going from dark to lit.
 
@@ -107,14 +107,14 @@ A later launch opens on the lit station while the empire is one bound group, and
   1. Black, then the stars, and the first line.
   2. Hollin, full, over the ship's nose, which points back the way it came since it flies tail first; then down to Cradle's limb.
   3. A ship of the first expedition crosses Hollin's face with no light of its own, and the second line.
-  4. The station ahead, a shape that hides stars, and the third line.
+  4. The station ahead, a shape that hides stars, seen past the ship from a camera that flies behind it: the lit ship closes on the dark station (D343). The third line.
   5. Close on the bell, from ahead of the ship and riding with it: the core warms to white in the star's light, which falls into the bell: grey, then salmon, then pale yellow, then white, where the ember of shot 8, in shade, goes white, orange, red and out (D333, D334).
-  6. From behind Command: the white point of its throat, and the burn.
-  7. From the side, wide: the turn-over and the docking, the ship small against Command.
-  8. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The station is then wholly dark.
-  9. The one control, and the light climbing by the player's hand, as built.
+  6. From behind Command: the cut finds the ship, on a long lens, where the white core was; the lens widens to the shot's own and is still before the burn (D343). Then the burn.
+  7. From the side, wide: the turn-over, which the thrusters push the ship into and out of, and the docking, the ship small against Command. The shot holds two seconds on the docked ship (D343).
+  8. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The shot holds on the dark core a little over two seconds (D343). The station is then wholly dark.
+  9. A last cut to the whole station, dark, on the camera the base screen rests at. The one control comes up a moment later, and the light climbs by the player's hand (D343).
 - **The wreck is seen, and not yet reachable.** It is a fixed object in orbit near the station, seen in the film alone for now (D333): the base view cannot look round, and the wreck lies behind its camera. It shows no light of its own and stands too far off for its state to be read, since showing it opened and stripped would give away the story's first answer (`Game/Story.md` section 5). It adds no rule and nothing to the save. The story's first discovery, A-05, makes it the first place a ship is sent.
-- **The music waits for the lights.** The black is silent, the ship's own sounds carry the approach (D328, D329), and the music enters when the station is brought up and plays on as the background (`Game/Sound.md`).
+- **The music waits for the lights.** The black is silent, the ship's own sounds carry the approach (D328, D329), the first of them the core's low flow as it warms, some 55 s in (D343), and the music enters when the station is brought up and plays on as the background (`Game/Sound.md`).
 - **It is built before G0's build is cut,** which amends D275 as D298 did.
 
 **Decided (D338). A drag turns the camera within a shot, and a cut brings it home,** by the owner's confirmation of 18 December 2026 of the leader's reading. The look round stays (D298), and no shot waits on it.
@@ -122,6 +122,20 @@ A later launch opens on the lit station while the empire is one bound group, and
 **Decided (D338). The wreck is sunlit, not a silhouette,** by the owner's confirmation of the leader's reading. Hollin is full because the star is behind whoever looks at it, so a hull seen against Hollin is lit by the same star (D193). What marks it as dead is that it carries no light and turns slowly, with nothing holding it.
 
 **Decided (D333). The film's warm-up, and the wreck seen in the film alone.** By the owner's choices of 17 December 2026, on what the storyboard found. The core can warm no faster than it cools, 83 K/s (D327), so the engine cannot light at a stroke: it comes up from dark to white over some 32 s while the ship still coasts, at a flow of hydrogen too small to brake it. Seen from behind Command that is a point of a pixel, so the warm-up has a shot of its own, close on the bell, before the burn is seen from the station. And the base view cannot look round, so the wreck is in the film alone until the story's first discovery gives the player a way to see it. **Set aside:** the warm-up seen from behind Command only; a look round added to the base view; the wreck as a speck in the base view's frame.
+
+**A reading (D343). The film's polish.** The leader's readings of 18 December 2026 on the owner's brief of that day, which asked for the film reviewed and refined with its direction, its physics (D193), its story and its rules kept. They stay readings until the owner confirms them. ADR-073 carries each as built and measured.
+
+- **The film ends on a cut, not a draw-back.** The draw-back lost the ship and the station from the frame while the control already stood, and a press during it snapped the camera. The ember's shot now holds until the core is dark, and the film's last cut is to the whole station, dark, on the camera the base screen rests at. Nothing moves there. The control comes up a second and a half after the cut, and no press, skip or setting moves the camera. A skipped arrival, and one landed by reduced motion, stand there with the control at once.
+- **The cut behind Command keeps the eye.** The warm-up's shot ends on the white core in the middle of the frame. The next shot opens on a long lens with the ship in the middle too, large enough to be seen for a ship, then widens slowly to its own lens and is still a second before the burn. The lens is the camera's, so the ship is never drawn larger than the place makes it (D193).
+- **The station ahead is seen past the ship.** The camera flies a straight course of its own behind the ship, a little slower and a little aside, so the ship shrinks ahead of it while the station grows: depth and a closing, with nothing moved but by flying.
+- **The wreck is seen larger, and alone.** Shot 3's lens is longer, the second line has gone before the wreck reaches Hollin's disc, and the wreck turns once a minute, so that its tumble is seen in the time it takes to cross.
+- **The thrusters turn the ship by two pushes.** A push starts the turn, the ship turns at a steady rate, and a push against it stops the turn. The turn takes the six seconds it took, and the bell comes no nearer Command. The thrusters are heard whole for the two pushes.
+- **The core's low flow is heard while it warms.** It is the film's first sound, placed at the bell as the engine is (D328): near silence from behind the ship, present close on the bell, near silence again from behind Command, and gone under the engine as that lights. The film's first 55 seconds stay silent, and the music still waits for the lights (D330).
+- **The station wakes in the order its power reaches things.** Command first, where the ship is docked, alone for a beat; then the keel, the works on the ice and the collars' outlines, each within a second of the last; then the lit station stands a second and a half before the base screen takes over. The run still begins at the press.
+
+The premise's words (D277) and the shot each line stands on (D330) are unchanged; only their moments within the shots moved. The brief offered other words for the lines, which is the owner's to choose (`Game/Story.md`).
+
+**Set aside (D343):** an authored pull-back from the ember to the whole station, which must travel 450 m and turn 97 degrees, so it is either a move of some seven seconds that delays the control or the whip it replaces, and D330 has no move carry the camera from one job to the next; a clamp seen closing at the lock, since the parts are the owner's files (D316) and carry no moving clamp, and one half a metre long would be 2 px on the phone from the side shot's 230 m; and a sound for the lights, where the music enters (D330).
 
 **A reading. The thrusters' time may grow** so that the tail still swings clear of Command, and D327's figures for the course change with it. ADR-073 carries the figures as they are built and measured.
 

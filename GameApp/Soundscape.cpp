@@ -24,6 +24,7 @@ namespace
 void Soundscape::Start(const std::filesystem::path& _audioFolder)
 {
   m_background = m_engine.Load(_audioFolder / BACKGROUND_SOUND_FILE);
+  m_coreFlow = m_engine.Load(_audioFolder / CORE_FLOW_SOUND_FILE);
   m_shipEngine = m_engine.Load(_audioFolder / SHIP_ENGINE_SOUND_FILE);
   m_thrusters = m_engine.Load(_audioFolder / THRUSTERS_SOUND_FILE);
   m_vent = m_engine.Load(_audioFolder / VENT_SOUND_FILE);
@@ -60,6 +61,23 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
       _voice = 0;
     }
   };
+
+  // The core's low flow, while it warms: as loud as the core is hot, and gone under the engine as that comes up.
+  const NeuronClient::AudioSource flow = {Single(_hearing.engine), Single(_hearing.engineVelocity), CORE_FLOW_FULL_METERS,
+                                          SHIP_ENGINE_DOPPLER_SCALE};
+  if (_hearing.warming <= 0.0f)
+  {
+    stop(voices.flow, SHIP_ENGINE_START_MILLISECONDS);
+  }
+  else if (voices.flow == 0)
+  {
+    voices.flow = m_engine.PlayAt(m_coreFlow, flow, CORE_FLOW_VOLUME * _hearing.warming, true, CORE_FLOW_START_MILLISECONDS);
+  }
+  else
+  {
+    m_engine.Place(voices.flow, flow);
+    m_engine.SetVolume(voices.flow, CORE_FLOW_VOLUME * _hearing.warming);
+  }
 
   // The main engine, while it burns.
   const NeuronClient::AudioSource engine = {Single(_hearing.engine), Single(_hearing.engineVelocity), SHIP_ENGINE_FULL_METERS,
@@ -262,7 +280,7 @@ void Soundscape::EndArrival()
   {
     m_engine.Stop(voices.engine, SHIP_ENGINE_CUTOFF_MILLISECONDS);
   }
-  for (const NeuronClient::VoiceId voice : {voices.thrusters, voices.vents[0], voices.vents[1]})
+  for (const NeuronClient::VoiceId voice : {voices.flow, voices.thrusters, voices.vents[0], voices.vents[1]})
   {
     if (voice != 0)
     {

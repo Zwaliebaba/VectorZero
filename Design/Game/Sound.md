@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** Five decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, and D337, taken on 18 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** Five decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, and D337, taken on 18 December 2026. D343 of 18 December 2026 is a reading with a number. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -33,6 +33,7 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 | A sheet closed | `PanelClose.wav` | `Ui::SheetsClosed()` |
 | A new card of the log or of what requires attention: news such as an order done, a decision, an offer, a request | `Report.wav` | `SystemScreen::CueCards()`, a card not shown on the frame before |
 | A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
+| The core's low flow while it warms, before the burn (C-44, D343) | `CoreFlow.wav` | `Arrival::WarmingShare`, placed at the bell's exit |
 | The arrival's thrusters, from the cut-off to the lock (C-40) | `ThrusterBrake.wav` | `Arrival::ThrustShare`, placed at the ship's belly |
 | The arrival's cooldown, from the cut-off until the core is cold (C-40) | `VentHiss.wav` | `Arrival::VentShare`, placed at the ship's two side vents |
 | The arrival's docking (C-40) | `DockClamp.wav` | `Arrival::DockedOnCourse`, placed at the lock |
@@ -83,7 +84,11 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **A reading. The world events placed are a ship leaving its berth, a ship arriving at it, and the Shield struck,** the leader's of 18 December 2026 for D329's third family, and only what the base view already draws: a ship leaving backs off on its thrusters and its drive takes it (C-18), heard from where it is drawn, on the frame its move starts, until the map takes it; a ship arriving does the same backwards, and the clamps hold it at its berth as its move ends; and a raider's fire landing on a built Shield (C-21) is heard where it lands, once, at the strike's moment. Each is read from the view's own drawing, never from the run, and none plays on the map, while the player is away, or for a ship at rest. **Left out:** the map's darts and orbits, since the map is a chart at the scale of astronomical units, where a sound placed at a dart would place it nowhere a listener could be; the wreck of the first expedition, which is dead; and the light climbing as a station is brought up, which is not in D329's words and where the music enters (D330). It stays a reading until the owner hears it at G0.
 
+**A reading (D343). The core's low flow is heard while it warms,** the leader's of 18 December 2026 on the owner's brief for the film's polish, which asked what physically sourced sound could carry the 87 s before the burn with the opening left silent. The core is brought up from 54.7 s at a flow of hydrogen too small to brake the ship (D333): that flow is heard, placed at the bell as the engine is (D328), as loud as the core is hot, and it gives way to the engine as the burn starts. It is next to nothing from behind the ship and from behind Command and present close on the bell, so the film's first 55 s are silent, and the music still waits for the lights (D330). **Left out:** an ambience under the coast, which no source in the picture makes; and the wreck, which is dead. It stays a reading until the owner hears it at G0.
+
 ## 3. Open
+
+- Whether the core's flow should be heard, and how loud against the engine, for the owner at G0.
 
 - Whether the world events placed are the right ones, for the owner at G0.
 - How the Settings page is laid out, which the owner approves from its pictures on each size.

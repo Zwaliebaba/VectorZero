@@ -163,16 +163,19 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   // The frame shows the phase it began in: a frame whose Escape skips the climb still draws the "Skip" it answered, and
   // the base screen takes over on the next.
   ArrivalPhase phase = m_arrival.Phase(_nowMilliseconds);
+  float standing = m_arrival.ControlShare(_nowMilliseconds);
   ReadInput(_ui, _area, _nowMilliseconds, result);
   // Read the old controls first. Landing at the lock never counts as choosing to start.
   if (_ui.ReducedMotion())
   {
-    m_arrival.Settle(_nowMilliseconds);
+    m_arrival.Skip(_nowMilliseconds);
     // The frame accepting Enter still presents the docked view, just as a tap does. The next
-    // frame belongs to the lit station. Never submit an empty intermediate arrival frame.
-    if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)
+    // frame belongs to the lit station. Never submit an empty intermediate arrival frame. A frame that lands at the
+    // lock, from the film or from the moment before the control, shows the control it landed with.
+    if (m_arrival.Phase(_nowMilliseconds) == ArrivalPhase::Docked)
     {
-      phase = m_arrival.Phase(_nowMilliseconds);
+      phase = ArrivalPhase::Docked;
+      standing = m_arrival.ControlShare(_nowMilliseconds);
     }
     if (!m_looking)
     {
@@ -192,11 +195,13 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   m_layout = {};
 
   const StationPlan plan = PlanStation(_base, StationGeometryOf(m_table));
+  float commandFoot = 0.0f;
   float lockHeight = 0.0f;
   for (const StationSection& section : plan.sections)
   {
     if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
     {
+      commandFoot = section.footMeters;
       lockHeight = section.footMeters + plan.geometry.lock[1];
     }
   }
@@ -267,8 +272,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   // 18 W/m² the limb is drawn in, and the fill the ice below gives back. No lamp and no ambient: a shape that hides
   // stars, lit at its edges from behind. Brought up, its lamps come on as the light climbs from Command both ways, and the
   // light it spills fills its shadows.
-  const std::optional<std::int64_t> rising = m_arrival.RisingMilliseconds(now);
-  const float climbed = rising.has_value() ? Clamp01(static_cast<float>(*rising) / static_cast<float>(ARRIVAL_CLIMB_MILLISECONDS)) : 0.0f;
+  const float climbed = m_arrival.ClimbShare(now);
   if (m_table != nullptr)
   {
     NeuronClient::MeshScene scene;
@@ -282,11 +286,11 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     scene.ambient = {ambient[0] * climbed, ambient[1] * climbed, ambient[2] * climbed, 0.0f};
     scene.materials = m_table->palette;
     std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_table, plan, turn);
-    const float span = std::max(lockHeight, plan.heightMeters - lockHeight);
+    const float span = std::max(commandFoot, plan.heightMeters - commandFoot);
     for (NeuronClient::MeshInstance& instance : instances)
     {
       // The part's foot is the fourth column of its second row: its height up the spire.
-      instance.lamp = instance.lamp > 0.0f ? m_arrival.LampAt(instance.world[7], lockHeight, span, now) : 0.0f;
+      instance.lamp = instance.lamp > 0.0f ? m_arrival.LampAt(instance.world[7], commandFoot, span, now) : 0.0f;
     }
     // The seat's own ship (D302), its running lights lit.
     if (const std::optional<std::size_t> ship = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SeatShip));
@@ -363,13 +367,17 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_layout.stationBox = BoxOf(camera, corners);
   }
 
-  // The two works on the ice come on below (D296), and the free collars show their outlines.
-  const float works = m_arrival.WorksShare(now);
+  // The two works on the ice come on below (D296), one after the other, and the free collars show their outlines.
   const std::optional<Point> axis = camera.ScreenAt({0.0, 0.0, 0.0});
-  if (works > 0.0f && axis.has_value() && limbCenter.has_value())
+  if (axis.has_value() && limbCenter.has_value())
   {
     for (std::size_t work = 0; work < plan.works.size(); ++work)
     {
+      const float works = m_arrival.WorkShare(work, now);
+      if (works <= 0.0f)
+      {
+        continue;
+      }
       const float side = work % 2 == 0 ? -1.0f : 1.0f;
       const std::size_t pair = work / 2; // the third work and on stand farther out, a pair at a time
       const float x = axis->x + side * _area.Width() * WORK_SHARE * (1.0f + static_cast<float>(pair));
@@ -416,18 +424,21 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   // "Skip", at the top right, while the black, the approach and the climb run (Design/Game/Station.md section 5: it can be
-  // skipped).
-  if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach || phase == ArrivalPhase::Rising)
+  // skipped), and through the beat before the control, which it gives way to as that comes up (D343).
+  if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach || phase == ArrivalPhase::Rising ||
+      (phase == ArrivalPhase::Docked && standing < 1.0f))
   {
     TextStyle style = _ui.Body();
     style.singleLine = true;
     const float width = std::max(target * 1.6f, _ui.Measure(SKIP, style, _area.Width()).width + 2.0f * spacing);
     const Rect skip = {_area.right - spacing - width, _area.top + spacing, _area.right - spacing, _area.top + spacing + target};
     m_layout.skip = skip;
+    const NeuronClient::DrawList::Mark mark = _ui.Draw().Here();
     if (_ui.Button(SKIP_ID, skip, SKIP, NeuronClient::Emphasis::Quiet))
     {
       m_arrival.Skip(now);
     }
+    _ui.Draw().FadeSince(mark, 1.0f - standing);
   }
 
   // The premise (D277, D309, D330): the shot's line, at the top under Skip, in the sky above what the shot shows. It fades
@@ -471,8 +482,12 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     _ui.Label(premise, line, style, theme.text.WithAlpha(premiseShare));
   }
 
-  // At the lock, the one control (D298).
-  if (phase == ArrivalPhase::Docked)
+  // At the lock, the one control (D298). It comes up once the whole station has stood a moment (D343), and goes as soon
+  // as it is pressed: while it goes it is drawn and answers nothing.
+  const std::optional<std::int64_t> risen = m_arrival.RisingMilliseconds(now);
+  const float leaving =
+    risen.has_value() ? 1.0f - Clamp01(static_cast<float>(*risen) / static_cast<float>(ARRIVAL_CONTROL_LEAVES_MILLISECONDS)) : 0.0f;
+  if (const float shown = std::max(standing, leaving); shown > 0.0f)
   {
     TextStyle style = _ui.Body();
     style.singleLine = true;
@@ -481,16 +496,22 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
                std::max(_ui.Pixels(CONTROL_WIDTH_MILLIMETERS), _ui.Measure(BRING_UP, style, _area.Width()).width + 4.0f * spacing));
     const float left = (_area.left + _area.right - width) * 0.5f;
     const Rect control = {left, _area.bottom - spacing * 3.0f - target, left + width, _area.bottom - spacing * 3.0f};
-    m_layout.bringUp = control;
-    if (_ui.Button(BRING_UP_ID, control, BRING_UP, NeuronClient::Emphasis::Primary) && m_arrival.BringUp(now))
+    const NeuronClient::DrawList::Mark mark = _ui.Draw().Here();
+    const bool pressed = _ui.Button(BRING_UP_ID, control, BRING_UP, NeuronClient::Emphasis::Primary);
+    _ui.Draw().FadeSince(mark, shown);
+    if (standing > 0.0f)
     {
-      result.begun = true;
+      m_layout.bringUp = control;
+      if (pressed && m_arrival.BringUp(now))
+      {
+        result.begun = true;
+      }
     }
   }
 
   if (_ui.ReducedMotion())
   {
-    m_arrival.Settle(now);
+    m_arrival.Skip(now);
     if (!Covers(now))
     {
       result.redrawAfterMilliseconds = 0;
