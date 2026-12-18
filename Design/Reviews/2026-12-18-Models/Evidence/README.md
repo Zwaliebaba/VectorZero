@@ -73,9 +73,9 @@ Everything here can be made again from the commands below. Nothing in the game, 
 
 ## 7. What is committed
 
-By the owner's choice of 18 December 2026 the repository holds the review's documents, its data and scripts, and every picture a document links to or names by its path, a linked folder's pictures with it: 109 MiB. The rest of the capture was not committed: 808 PNG files, 182 MiB, listed in [`NotCommitted.txt`](NotCommitted.txt). Nothing but pictures was left out: every draw list, table, log, script and patch is here, so each picture can be made again.
+The repository holds the whole capture. By the owner's first choice of 18 December 2026 it held the review's documents, its data and scripts, and every picture a document links to or names by its path, a linked folder's pictures with it: 109 MiB. The rest, 808 PNG files of 182 MiB, was added later the same day on the owner's word, and [`AddedLater.txt`](AddedLater.txt) lists those files. They show the models as the review found them, before any edit. Each can still be made again from the draw lists, tables, scripts and patches beside it.
 
-| Left out | Files | Made again by |
+| Added later | Files | Made again by |
 |---|---:|---|
 | `Blender/Parts/`: the turnaround frames behind the contact sheets | 484 | `Tools/BatchTurnarounds.py` (section 4). The sheets in `Blender/Sheets/` are committed |
 | `Preview/`: game frames no document links to or names by path | 97 | `Tools/ScreenPreview/Render.py` on the frame's draw list, which is committed beside it, or `Tools/PreviewShots.py Preview` for all of them |
@@ -83,4 +83,4 @@ By the owner's choice of 18 December 2026 the repository holds the review's docu
 | The seats' own crops and sheets that no document names (`Agent1/` to `Agent6/`), among them the 25 prototype frames behind the sheets of `Agent5/Renderer/` | 191 | each seat's scripts, in its folder; for the prototype frames, `Agent5/Renderer/Render-look.diff` on the committed draw lists |
 | `Lead/`: the lead's prototype frames behind its sheets, and crops | 15 | `Lead/Renderer/Lead-look.diff` on the committed draw lists (`Lead/Renderer/README.md`) |
 
-Two consequences. The measurement scripts of the renderer prototypes (`Agent5/Renderer/Measure.py`, `Lead/Renderer/Measure.py`) read whole frames, so on a fresh checkout the frames they name are drawn again first; their filed outputs (`Measurements.csv`, `Measurements.txt`) are committed. And a frame that a document names only by its short name, such as `t-start`, is found as its draw list `Preview/Gameplay/t-start.json`, not always as a picture.
+With them added, the two consequences of the first choice no longer hold. The measurement scripts of the renderer prototypes (`Agent5/Renderer/Measure.py`, `Lead/Renderer/Measure.py`) read whole frames, and both now run on a checkout as it is: run on 18 December 2026 with every picture in place, they left their filed outputs (`Measurements.csv`, `Measurements.txt`) unchanged. And every draw list under `Preview/` has its picture beside it, so a frame that a document names only by its short name, such as `t-start`, is found as `Preview/Gameplay/t-start.png`.
