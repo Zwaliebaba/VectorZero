@@ -1,6 +1,6 @@
 # ADR-025 — The command dashboard
 
-Status: accepted, 6 December 2026. Implements the owner's approved D64 concepts and Interface.md 19.
+Status: accepted, 6 December 2026. Implements the owner's approved D64 concepts and Archive/Interface.md 19.
 
 ## Decision
 

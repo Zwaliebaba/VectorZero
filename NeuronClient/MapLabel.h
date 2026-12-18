@@ -31,7 +31,7 @@ struct LabelPlacement
   std::vector<std::size_t> unplaced;
 };
 
-/// Interface.md 12.6. Each of _labels in turn, so that earlier labels have priority, takes the first
+/// UIDesignSystem.md 7. Each of _labels in turn, so that earlier labels have priority, takes the first
 /// of four places round its marks, _gapPixels clear of them: right, left, above, below. A place is
 /// free when its rectangle overlaps no label already placed and none of _marks, the visuals of every
 /// mark drawn, and lies within _within when that is given. With _stepPastMarks, a label with none of

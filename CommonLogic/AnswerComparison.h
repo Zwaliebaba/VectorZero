@@ -13,7 +13,7 @@
 namespace CommonLogic
 {
 
-// "Compare outcomes" (Interface.md 5.11, 13.4): for each answer to a situation, what the catalogue's
+// "Compare outcomes" (UIDesignSystem.md 1): for each answer to a situation, what the catalogue's
 // rules say from what the seat knows. Nothing here needs a die, and nothing predicts who would win a
 // fight: the rules decide that by dice (MvpPlan section 13).
 

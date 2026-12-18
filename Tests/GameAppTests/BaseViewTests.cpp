@@ -575,7 +575,7 @@ public:
   {
     // C-09 (P-12): on day 3, with Shield 1 and no guard ship at Cradle, the sheet says what Cradle has,
     // what raising the alert costs, and that scouting or meeting them outside needs a guard. The
-    // chosen answer opens to what it does and risks (Interface.md 5.4).
+    // chosen answer opens to what it does and risks (UIDesignSystem.md 6.7).
     RaidBench bench;
     BaseFixture fixture(BaseFixture::Moment::Start);
     CommonLogic::OutpostReport report = fixture.Report();
@@ -1894,7 +1894,7 @@ public:
     Assert::IsTrue(flight.has_value() && fromShip[0].lands == flight->arrival);
     Assert::AreEqual(std::wstring(L"Survey Veil"), GameApp::SendErrandText(fromShip[0]));
     {
-      // Each way has a Send of its own, and none of them is the screen's one Primary (Interface.md 3.3).
+      // Each way has a Send of its own, and none of them is the screen's one Primary (UIDesignSystem.md 6.6).
       NeuronClient::Ui ui(HalfEmMeasure);
       NeuronClient::DrawList draw;
       GameApp::SendSheet sheet;

@@ -1529,7 +1529,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
 
   float y = inner.top;
   const bool send = _card.canSend && !m_panes.empty();
-  // The card's View base is the screen's one Primary, until the send sheet opens beside it (Interface.md 3.3).
+  // The card's View base is the screen's one Primary, until the send sheet opens beside it (UIDesignSystem.md 6.6).
   const NeuronClient::Emphasis viewBase =
     m_send.Request().has_value() ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Primary;
   if (!m_layout.landscape)

@@ -97,7 +97,7 @@ public:
   /// once.
   [[nodiscard]] std::vector<Visit> TakeFinished();
 
-  /// When the last visit to end began: "Since {last visit}" (Interface.md 5.2). None before any
+  /// When the last visit to end began: "Since {last visit}" (Archive/Interface.md 5.2). None before any
   /// visit has ended, or since ForgetLast.
   [[nodiscard]] const std::optional<Moment>& LastStart() const noexcept
   {

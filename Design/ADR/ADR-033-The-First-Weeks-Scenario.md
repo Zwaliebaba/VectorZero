@@ -225,7 +225,7 @@ So a report sent before another but arriving after it changes nothing. A test pl
 - **The order's result reports the stream's outcome.** When the governor takes the order in hand, the stream has already carried the taking out or lapsed it. The governor reports the order lapsed exactly when the offer did.
 - **A decline** has nothing to carry out, and its order is done when it lands.
 
-**On the rail, an open offer is a decision whose decide-by is its expiry.** D92's rail has decisions, news and what is due; it has no place for "Worth a look" (Interface.md 5's sixth group). An offer must be seen while it is open, so it is shown as a decision:
+**On the rail, an open offer is a decision whose decide-by is its expiry.** D92's rail has decisions, news and what is due; it has no place for "Worth a look" (Archive/Interface.md 5's sixth group). An offer must be seen while it is open, so it is shown as a decision:
 - its card reads "Expires Tue 17:18" where a decision's reads "Decide by";
 - its card opens an offer sheet with what it gives and costs, how it is paid, and Take or Decline.
 

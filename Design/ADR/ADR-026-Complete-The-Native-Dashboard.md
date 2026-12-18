@@ -1,6 +1,6 @@
 # ADR-026 — Complete the native dashboard
 
-Status: accepted, 6 December 2026. Implements D65 and Interface.md 20 after the native screenshot exposed incomplete visual acceptance.
+Status: accepted, 6 December 2026. Implements D65 and Archive/Interface.md 20 after the native screenshot exposed incomplete visual acceptance.
 
 ## Decision
 

@@ -1,12 +1,12 @@
 # ADR-022 — The interface kit's overlay layer
 
-Status: accepted, 5 December 2026. Task: MvpPlan S4.12. Design: `Interface.md` 12.3 and 12.4, D58.
+Status: accepted, 5 December 2026. Task: MvpPlan S4.12. Design: `Archive/Interface.md` 12.3 and 12.4, D58.
 
 ## Context
 
 The kit of S2.4 (`NeuronClient::Ui`) is immediate mode: a screen draws in order, later things cover earlier ones, and a touch is matched against the targets of the frame before. The redesign asks for things that sit above whatever the screen draws: the popover of 12.3 (the "?" explainers, a time chip's two clocks, the map legend, the caption's details) and the coach marks of 12.4 (the drill). A popover is usually asked for by a widget halfway down a screen, so it is drawn in the middle of the frame and must still come out on top, and what it covers must not take a touch. Coach marks have the opposite need: everything dimmed takes no touch except a hole round the one thing being explained.
 
-`Interface.md` 12 sets the constraints: no new shader or pipeline; one popover open at a time; a tap outside or Esc closes it; the kit stays game-blind (R9).
+`Archive/Interface.md` 12 sets the constraints: no new shader or pipeline; one popover open at a time; a tap outside or Esc closes it; the kit stays game-blind (R9).
 
 ## Decision
 
@@ -26,11 +26,11 @@ The kit of S2.4 (`NeuronClient::Ui`) is immediate mode: a screen draws in order,
 
 **Shapes from what the draw list has.** The kit's shapes (the diamond, shield, arrow and triangle of the four meaning colours, the clock of a time chip, a popover's pointer) are convex polygons filled as one segment per pixel row. A 3.5 mm shape at 10 px/mm is 30 segments.
 
-**Labels.** `PlaceLabels` and `MapLabel` move to `NeuronClient` (`MapLabel.h`), because the delay bar and the map both need them and they know nothing of the game. There is one function, the rule of 12.6: right, left, above, below, in that order; free of every label placed and of every mark given, and inside a bounding rectangle when one is given; and it returns, by index, the labels that had no room, beside the rectangles of those that did. It replaces both the old `PlaceLabels`, which checked labels against labels only, and `PlaceLabelsClear` of ADR-021, which added the marks and the map's edge but tried only right and left. The map and the workbench's framing screen pass every drawn mark, Arden's included, and the map's rectangle. On the map a label with no room is a choice, and its mark keeps its target (Interface.md 8.3); on the delay bar it is a defect its test fails on (5.5). `MapLabel` gains `halfHeightPixels`, so that a label above or below clears its own marks.
+**Labels.** `PlaceLabels` and `MapLabel` move to `NeuronClient` (`MapLabel.h`), because the delay bar and the map both need them and they know nothing of the game. There is one function, the rule of 12.6: right, left, above, below, in that order; free of every label placed and of every mark given, and inside a bounding rectangle when one is given; and it returns, by index, the labels that had no room, beside the rectangles of those that did. It replaces both the old `PlaceLabels`, which checked labels against labels only, and `PlaceLabelsClear` of ADR-021, which added the marks and the map's edge but tried only right and left. The map and the workbench's framing screen pass every drawn mark, Arden's included, and the map's rectangle. On the map a label with no room is a choice, and its mark keeps its target (UIDesignSystem.md 7); on the delay bar it is a defect its test fails on (5.5). `MapLabel` gains `halfHeightPixels`, so that a label above or below clears its own marks.
 
 ## What this forecloses
 
-- **One overlay at a time, and no overlay over an overlay.** A popover cannot open a second popover above itself, and a popover drawn while a coach mark is up shares its layer. Nested overlays need a stack of layers and a stack of open ids; nothing in `Interface.md` asks for one.
+- **One overlay at a time, and no overlay over an overlay.** A popover cannot open a second popover above itself, and a popover drawn while a coach mark is up shares its layer. Nested overlays need a stack of layers and a stack of open ids; nothing in `Archive/Interface.md` asks for one.
 - **Nothing on the page can be drawn above an overlay.** That is the point, and it includes the keyboard focus ring of a covered target.
 - **A popover's size is known before it is drawn.** Content that wants to size itself to its text must measure it first.
 - **No touch goes through a veil or a panel.** A screen cannot let a coach mark's veil pass a tap to the page; the hole is the only way through.

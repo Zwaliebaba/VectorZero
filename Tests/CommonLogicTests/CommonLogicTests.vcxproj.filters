@@ -95,9 +95,6 @@
     <ClCompile Include="SimTimeTests.cpp">
       <Filter>Time</Filter>
     </ClCompile>
-    <ClCompile Include="TimelineTests.cpp">
-      <Filter>Timeline</Filter>
-    </ClCompile>
     <ClCompile Include="TrackTests.cpp">
       <Filter>Knowledge</Filter>
     </ClCompile>

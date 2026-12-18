@@ -1,5 +1,7 @@
 # Vector:Zero — Interface
 
+**Archived on 18 December 2026 (D335).** The rules of this page that still bind are in `UIDesignSystem.md`: its principles in section 1, its sizes in sections 4 and 9, its popovers and hints in 6.5, its buttons and options in 6.6, the Briefing's model and card frame in 6.2, its decision card and standing orders in 6.7, its rule for labels in section 7, and its words and answers in section 11. What it said of the map is `Game/System-Map.md` 2.19's. The rest is the record of the Ruler's Desk, whose screens SA.9 retired (D117). No rule is read from this page.
+
 **7 December 2026 (D78, D79, D92):** this document describes today's screens, which the overhaul (`Game/Stage-A.md`) replaces once it lands.
 
 **7 December 2026, at the pause (`MvpPlan.md`, "Paused"):** stage A's screens have landed beside these, and the first week is the default launch (D138). Where they supersede this document:

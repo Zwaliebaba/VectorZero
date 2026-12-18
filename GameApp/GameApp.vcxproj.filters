@@ -144,9 +144,6 @@
     <ClInclude Include="FramingScreen.h">
       <Filter>Map</Filter>
     </ClInclude>
-    <ClInclude Include="Hints.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
     <ClInclude Include="InputScreen.h">
       <Filter>Workbench</Filter>
     </ClInclude>
@@ -361,9 +358,6 @@
     </ClCompile>
     <ClCompile Include="FramingScreen.cpp">
       <Filter>Map</Filter>
-    </ClCompile>
-    <ClCompile Include="Hints.cpp">
-      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="InputScreen.cpp">
       <Filter>Workbench</Filter>

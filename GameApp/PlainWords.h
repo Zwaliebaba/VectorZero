@@ -10,27 +10,27 @@
 namespace GameApp
 {
 
-// The in-game words for the design's terms (Interface.md 2.1, approved by the owner on 5 December
+// The in-game words for the design's terms (Game/Words.md 11.1, approved by the owner on 5 December
 // 2026). The code and the design keep their own names (Response::StandTo); only the strings drawn
 // change.
 
 /// An answer's name as a choice reads: "Raise the alert".
 [[nodiscard]] std::wstring_view AnswerName(CommonLogic::Response _response) noexcept;
 
-/// An answer's one line (Interface.md 5.9): "Ships stay in port; the guard stays home."
+/// An answer's one line (Game/Words.md 11.3): "Ships stay in port; the guard stays home."
 [[nodiscard]] std::wstring_view AnswerLine(CommonLogic::Response _response) noexcept;
 
-/// What a chosen answer does, and what it risks, with _place and _region filled in (Interface.md 5.9).
+/// What a chosen answer does, and what it risks, with _place and _region filled in (Game/Words.md 11.3).
 [[nodiscard]] std::wstring AnswerDoes(CommonLogic::Response _response, std::wstring_view _place, std::wstring_view _region);
 [[nodiscard]] std::wstring AnswerRisk(CommonLogic::Response _response, std::wstring_view _place, std::wstring_view _region);
 
-/// The answer as standing orders do it, a verb phrase (Interface.md 5.10): "raise the alert".
+/// The answer as standing orders do it, a verb phrase (Game/Words.md 11.3): "raise the alert".
 [[nodiscard]] std::wstring_view AnswerVerb(CommonLogic::Response _response) noexcept;
 
 /// A kind of situation as a standing order's heading: "Unknown ships heading for a place".
 [[nodiscard]] std::wstring_view SituationHeading(CommonLogic::SituationKind _kind) noexcept;
 
-/// When a standing order for _kind applies, in one sentence about _region (Interface.md 6.2).
+/// When a standing order for _kind applies, in one sentence about _region (UIDesignSystem.md 6.7).
 [[nodiscard]] std::wstring SituationWhen(CommonLogic::SituationKind _kind, std::wstring_view _region);
 
 /// A kind of situation as a region's status reads: "Raiders heading for it", "Running low".

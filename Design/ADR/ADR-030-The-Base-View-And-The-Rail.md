@@ -64,7 +64,7 @@ A store that is full while it still fills gets a warning card among what needs t
 
 **Cancelling.** The sheet of a site whose build is in the queue shows when it is done and what cancelling it gives back. Its action is "Cancel build", drawn as the kit's danger button.
 
-**Look.** The overhaul's screens follow D64's steel-blue palette through the kit's `DEFAULT_THEME`, not the older tokens of `Interface.md` 4 that the mockups drew. The mockups are direction only (D104). No text is smaller than the body em. The moon is drawn with the shapes pipeline's existing icy planet material, lit from the upper left, with Hollin dim behind it. Module signs, dashed rings, arcs and the stars are lines and circles of the same pipeline. There is no new shader, texture or dependency.
+**Look.** The overhaul's screens follow D64's steel-blue palette through the kit's `DEFAULT_THEME`, not the older tokens of `Archive/Interface.md` 4 that the mockups drew. The mockups are direction only (D104). No text is smaller than the body em. The moon is drawn with the shapes pipeline's existing icy planet material, lit from the upper left, with Hollin dim behind it. Module signs, dashed rings, arcs and the stars are lines and circles of the same pipeline. There is no new shader, texture or dependency.
 
 **The kit gains `Ui::Area`.** This is a target over something a screen drew itself, such as a card or a site. The kit draws only the pressed outline and the focus over it, so keyboard focus and Enter reach cards and sites (D83).
 

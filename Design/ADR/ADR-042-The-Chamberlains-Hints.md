@@ -14,7 +14,7 @@ The brief for SA.7 asked for these things:
 - A newcomer who does only what the hints point at reaches D50's first session.
 
 Two things in the tree shaped the decision:
-- **There was a hint store already:** `GameApp/Hints.h`, Interface.md 10.2's six first-encounter hints for the Ruler's Desk. It remembers the hints seen in `Hints.txt`, in the run folder and not in `Run.sav`. It is the client's, so a test in `GameLogicTests` cannot reach it.
+- **There was a hint store already:** GameApp's `Hints.h`, removed on 18 December 2026 as dead code (A-16, D341), held `Archive/Interface.md` 10.2's six first-encounter hints for the Ruler's Desk. It remembers the hints seen in `Hints.txt`, in the run folder and not in `Run.sav`. It is the client's, so a test in `GameLogicTests` cannot reach it.
 - **The first week had no way to set a standing answer before a threat.** The answer sheet opens only on a situation. D184's standing answer is set on day 1, and the first unknown contact is heard on Tuesday evening.
 
 ## Decision

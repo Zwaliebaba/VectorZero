@@ -154,9 +154,10 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-13 | A warning before a store fills; staffing shown where it binds; the hint folded into the first decision | `Archive/UIImprovementReview.md:97`, `:98`, `:100` | the core for the first; screens | Q-12 for the third | open |
 | A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
 | A-15 | A situation report says why each situation ended: arrived, turned away, identified, lost. A raid whose raider arrived then stays open until its siege or its settlement's report is heard | D293 | the save and the wire, with an ADR | G-04 | open |
-| A-16 | The rules `Interface.md` still holds carried to a live page, and the document then archived. `UIDesignSystem.md` points to its principles, its words and term table, and its size classes and frame; D218 and D235 name it as their Home; the code cites its Briefing, its kit and its model besides. Which of those bind is settled with the owner as the page is written | D326 | documents | | begun now, by D335: the rules that still bind are put to the owner |
+| A-16 | The rules `Interface.md` still holds carried to a live page, and the document then archived. `UIDesignSystem.md` points to its principles, its words and term table, and its size classes and frame; D218 and D235 name it as their Home; the code cites its Briefing, its kit and its model besides. Which of those bind is settled with the owner as the page is written | D326 | documents | | done, #252 (D335, D341): the binding rules in `UIDesignSystem.md` and `Game/Words.md`, the rest in `Archive/Interface.md`, and the Desk's dead code removed |
 | A-17 | Escort gated on the Convoy escort research, as D149 has it, for an empire that keeps a research record; an empire with none escorts freely (D340) | ADR-057, "Not done here"; D149, D340 | the core | | open |
 | A-18 | `--raid-plan <path>` and its parser, so a raid plan written by `FormatRaidPlan` can be run again | ADR-014; ADR-016, "Not done here"; S6.2 | tools | | open |
+| A-19 | MapSubject's framing rules (`FramingHolds`, `NarrowestFramingHolding`) checked for what reaches them, and removed if only the workbench's framing screen does, since `Game/System-Map.md` 2.19 has no framings | A-16; D341 | screens | | open |
 
 ## 7. Band S: the stage after B
 
