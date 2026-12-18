@@ -448,18 +448,80 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba, _window=None):
   return Image.fromarray(pixels)
 
 
-# BackdropPS.hlsl's: the brightest star's luminance, and its core and arms' width as shares of its cell squared.
-STAR_MOST = 0.22
-STAR_CHANCE = 0.195
-STAR_DIM = 0.34
-STAR_SPREAD = 0.46
+# BackdropPS.hlsl's (D364): empty space, the clouds' colours and shape, the lanes, and the stars' power law and knee.
+NEBULA_SCALE = 5.4
+BACKDROP_SKY = np.array([0.007, 0.008, 0.012])
+BACKDROP_VIOLET = np.array([0.22, 0.10, 0.34])
+BACKDROP_TEAL = np.array([0.04, 0.19, 0.25])
+CLOUD_START = 0.54
+CLOUD_SPAN = 0.22
+CLOUD_CURVE = 1.6
+SKIRT = 0.12
+FILAMENT_SCALE = 1.7
+FILAMENT_SHARE = 0.3
+LANE_START = 0.75
+LANE_FULL = 0.97
+LANE_DEPTH = 0.8
+LANE_STARS = 0.85
+STAR_CHANCE = 0.75
+STAR_FAINTEST = 0.015
+STAR_SLOPE = 0.97
+STAR_MOST = 0.20
 STAR_CORE_SHARE = 1.6 / 9.45**2
 STAR_ARM_SHARE = 0.35 / 9.45**2
+CROSS_BRIGHTNESS = 10.0
+STAR_WARM = np.array([1.0, 0.80, 0.62])
+STAR_COOL = np.array([0.72, 0.84, 1.0])
+OCTAVE_TURN = np.array([[0.00, 0.80, 0.60], [-0.80, 0.36, -0.48], [-0.60, -0.48, 0.64]])
+
+
+def BackdropHash(_point):
+  # BackdropPS.hlsl's Hash in float32, as the GPU computes it. Its last product reaches some 10^4, where float32's step
+  # moved the nebula by half a level of 255 against float64 on CI's WARP (D364).
+  p = np.asarray(_point, dtype=np.float32) * np.float32(0.1031)
+  p = p - np.floor(p)
+  p = (p + np.sum(p * (np.roll(p, -1, axis=-1) + np.float32(33.33)), axis=-1, dtype=np.float32)[..., None]).astype(np.float32)
+  h = (p[..., 0] + p[..., 1]) * p[..., 2]
+  return (h - np.floor(h)).astype(float)
+
+
+def BackdropHash3(_point):
+  # BackdropPS.hlsl's Hash3 in float32.
+  p = np.asarray(_point, dtype=np.float32) * np.array([0.1031, 0.1030, 0.0973], dtype=np.float32)
+  p = p - np.floor(p)
+  p = (p + np.sum(p * (p[..., [1, 0, 2]] + np.float32(33.33)), axis=-1, dtype=np.float32)[..., None]).astype(np.float32)
+  h = (p[..., [0, 0, 1]] + p[..., [1, 0, 0]]) * p[..., [2, 1, 0]]
+  return (h - np.floor(h)).astype(float)
+
+
+def BackdropNoise(_point):
+  # BackdropPS.hlsl's Noise, on BackdropHash.
+  cell = np.floor(_point)
+  f = Frac(_point)
+  w = f * f * (3 - 2 * f)
+  mix = lambda _a, _b, _t: _a + (_b - _a) * _t
+  a = mix(BackdropHash(cell), BackdropHash(cell + [1, 0, 0]), w[..., 0])
+  b = mix(BackdropHash(cell + [0, 1, 0]), BackdropHash(cell + [1, 1, 0]), w[..., 0])
+  c = mix(BackdropHash(cell + [0, 0, 1]), BackdropHash(cell + [1, 0, 1]), w[..., 0])
+  d = mix(BackdropHash(cell + [0, 1, 1]), BackdropHash(cell + [1, 1, 1]), w[..., 0])
+  return mix(mix(a, b, w[..., 1]), mix(c, d, w[..., 1]), w[..., 2])
+
+
+def BackdropFractal(_point, _octaves):
+  # BackdropPS.hlsl's Fractal: _octaves octaves, each turned from the last.
+  total = np.zeros(_point.shape[:-1])
+  weight, whole, p = 0.5, 0.0, _point
+  for _ in range(_octaves):
+    total = total + BackdropNoise(p) * weight
+    whole += weight
+    weight *= 0.5
+    p = (p @ OCTAVE_TURN) * 2.03 + [1.7, 9.2, 4.1]
+  return total / whole
 
 
 def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
   # BackdropPS.hlsl's stars: cells of _cellPixels on the screen, each point on the sphere it is seen along,
-  # searched in the eight cells nearest the pixel; under half a point mark's ring at the brightest.
+  # searched in the eight cells nearest the pixel; a power law under a soft knee, under half a point mark's ring.
   cellPixels = max(_cellPixels, 1.0)
   cells = _focal / cellPixels
   q = _look * cells
@@ -468,53 +530,64 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
   light = np.zeros(_look.shape)
   for corner in range(8):
     cell = base + [corner & 1, (corner >> 1) & 1, (corner >> 2) & 1]
-    spot = cell + Hash3(cell)
+    spot = cell + BackdropHash3(cell)
     reach = np.linalg.norm(spot, axis=-1)
-    lit = (np.abs(reach - cells) < 0.5) & (Hash(cell + [17.0, 3.0, 9.0]) < STAR_CHANCE)
+    lit = (np.abs(reach - cells) < 0.5) & (BackdropHash(cell + [17.0, 3.0, 9.0]) < STAR_CHANCE)
     seen = spot / reach[..., None]
     depth = seen @ -_basis[2]
     lit = lit & (depth > 0)
     depth = np.where(depth > 0, depth, 1.0)
     x = (_across - (seen @ _basis[0]) / depth) * _focal
     y = (_upward - (seen @ _basis[1]) / depth) * _focal
-    shade = Hash(cell + [5.0, 11.0, 2.0])
-    bright = np.minimum(STAR_DIM + STAR_SPREAD * shade + 0.2 * shade ** 60.0, 1.0)
-    glow = np.exp(-(x * x + y * y) / (STAR_CORE_SHARE * cellPixels * cellPixels))
+    raw = STAR_FAINTEST * np.maximum(BackdropHash(cell + [5.0, 11.0, 2.0]), 0.001) ** (-1.0 / STAR_SLOPE)
+    luminance = STAR_MOST * (1.0 - np.exp(-raw / STAR_MOST))
+    bright = luminance / STAR_MOST
+    glow = np.exp(-(x * x + y * y) / (STAR_CORE_SHARE * cellPixels * cellPixels * (0.5 + 0.7 * bright)))
     width = STAR_ARM_SHARE * cellPixels * cellPixels
     arms = 0.5 * (np.exp(-y * y / width) * np.clip(1.0 - np.abs(x) / arm, 0, 1) +
                   np.exp(-x * x / width) * np.clip(1.0 - np.abs(y) / arm, 0, 1))
-    glow = np.where(bright > 0.8, np.maximum(glow, arms), glow)
-    tint = np.array([0.85, 0.90, 1.0]) + (np.array([1.0, 0.95, 0.85]) - np.array([0.85, 0.90, 1.0])) * Hash(cell + [2.0, 7.0, 13.0])[..., None]
-    light = np.maximum(light, tint * np.where(lit, bright * STAR_MOST * glow, 0.0)[..., None])
+    glow = np.where(raw > CROSS_BRIGHTNESS * STAR_MOST, np.maximum(glow, arms), glow)
+    temperature = BackdropHash(cell + [2.0, 7.0, 13.0])[..., None]
+    tint = np.where(temperature < 0.5, STAR_WARM + (1.0 - STAR_WARM) * temperature * 2.0,
+                    1.0 + (STAR_COOL - 1.0) * (temperature * 2.0 - 1.0))
+    light = np.maximum(light, tint * np.where(lit, luminance * glow, 0.0)[..., None])
   return light
 
 
 def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis=(0, 0)):
-  # The same sky as BackdropPS.hlsl (D200, ADR-045, ADR-052): a nebula and a starfield on the look direction,
+  # The same sky as BackdropPS.hlsl (D200, ADR-045, D364): sparse clouds and a starfield on the look direction,
   # about the view's axis, _axis pixels right of and below the viewport's middle (D307).
-  # Its parts apart, as MapMetrics.py measures them: the nebula, its violet and teal weights, the stars.
+  # Its parts apart, as MapMetrics.py measures them: the nebula, its violet and teal light, its lanes, the stars
+  # as seen through the lanes.
   y, x = np.mgrid[:_height, :_width].astype(float)
   basis = np.array(_basis, dtype=float).reshape(3, 3)
   across = (x + _left + 0.5 - _viewport[0] * 0.5 - _axis[0]) / _focal
   upward = (_viewport[1] * 0.5 + _axis[1] - (y + _top + 0.5)) / _focal
   look = -basis[2] + across[..., None] * basis[0] + upward[..., None] * basis[1]
   look = look / np.linalg.norm(look, axis=-1)[..., None]
-  p = look * 5.4
-  warp = np.stack([StarFractal(p + [3.1, 0, 0]), StarFractal(p + [7.7, 0, 0]), np.zeros_like(x)], axis=-1)
-  cloud = StarFractal(p * 1.3 + warp * 1.8)
-  drift = StarFractal(p * 0.8 + warp + [21.0, -0.07, -0.28])
-  dust = Noise(p * 8.0 + warp * 5.0 + [11.0, 0, 0])
-  violet = Smooth(0.48, 0.68, cloud)
-  teal = Smooth(0.50, 0.66, drift)
-  nebula = (np.array([0.020, 0.028, 0.050]) + np.array([0.05, 0.025, 0.08]) * violet[..., None] +
-            np.array([0.01, 0.045, 0.06]) * teal[..., None]) * (0.64 + 0.66 * Smooth(0.12, 0.88, dust))[..., None]
-  return dict(nebula=nebula, violet=violet, teal=teal, stars=BackdropStars(look, across, upward, _focal, _cellPixels, basis))
+  p = look * NEBULA_SCALE
+  warp = np.stack([BackdropFractal(p + [3.1, 0, 0], 2), BackdropFractal(p + [7.7, 0, 0], 2), np.zeros_like(x)], axis=-1)
+  q = p * 1.3 + warp * 1.8
+  cloud = BackdropFractal(q, 4)
+  density = np.clip((cloud - CLOUD_START) / CLOUD_SPAN, 0, 1) ** CLOUD_CURVE
+  ridge = np.where(density > 0, 1.0 - np.abs(2.0 * BackdropFractal(q * FILAMENT_SCALE + [11.0, 0, 0], 3) - 1.0), 0.0)
+  lanes = Smooth(LANE_START, LANE_FULL, ridge) * Smooth(0.0, 0.35, density)
+  hue = Smooth(0.35, 0.65, BackdropNoise(p * 0.9 + [21.0, -0.07, -0.28]))
+  skirt = Smooth(CLOUD_START - 0.10, CLOUD_START + 0.12, cloud)
+  glow = (SKIRT * skirt + density * (1.0 - FILAMENT_SHARE + FILAMENT_SHARE * ridge)) * (1.0 - LANE_DEPTH * lanes)
+  nebula = BACKDROP_SKY + (BACKDROP_VIOLET + (BACKDROP_TEAL - BACKDROP_VIOLET) * hue[..., None]) * glow[..., None]
+  stars = BackdropStars(look, across, upward, _focal, _cellPixels, basis) * (1.0 - LANE_STARS * lanes)[..., None]
+  return dict(nebula=nebula, violet=glow * (1 - hue), teal=glow * hue, lanes=lanes, stars=stars)
 
 
 def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _rgba, _axis=(0, 0)):
   layers = BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis)
   sky = np.clip(layers['nebula'] + layers['stars'], 0, 1) * (np.array(Color(_rgba)[:3]) / 255)
-  return np.dstack([sky * 255, np.full((_height, _width), 255.0)]).astype(np.uint8)
+  # BackdropPS.hlsl's dither, under half a step of the 8-bit target, on the pixel's centre.
+  y, x = np.mgrid[_top:_top + _height, _left:_left + _width].astype(float) + 0.5
+  sky = np.clip(sky + ((BackdropHash(np.stack([x, y, np.full_like(x, 0.37)], axis=-1)) - 0.5) / 255)[..., None], 0, 1)
+  # Rounded to the nearest level, as the GPU writes an 8-bit target.
+  return np.dstack([sky * 255 + 0.5, np.full((_height, _width), 255.0)]).astype(np.uint8)
 
 
 def DrawShape(_draw, _item, _layer):

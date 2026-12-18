@@ -34,7 +34,6 @@ TEXT = np.array([0.863, 0.898, 0.929])
 MUTED_TEXT = np.array([0.639, 0.706, 0.765])
 BACKGROUND = np.array([0.047, 0.078, 0.118])
 POINT_RING_ALPHA = 0.45
-NEBULA_SCALE = 5.4  # BackdropPS.hlsl's NEBULA_SCALE
 FINDABLE_MILLIMETERS = 0.6
 GAS_GIANT, RUST, ICE_SHELL = 4, 1, 0  # SurfacePalette
 
@@ -165,11 +164,15 @@ def Backdrop(_shot, _results):
   enough = crosses >= 3 or not _shot.name.endswith('widest') or _shot.name[0] != 'd'
   _shot.Check('AC-3', enough and longest <= 1.5 * _shot.ppm,
               f'{crosses} crosses, the longest arm {longest / _shot.ppm:.2f} mm')
-  teal = float((layers['teal'] > 0.25).mean())
-  violet = float((layers['violet'] > 0.25).mean())
-  # The mockups have teal on 17-26% and violet on 30-42% (D226).
-  _shot.Check('AC-4', 0.15 <= teal <= 0.28 and 0.28 <= violet <= 0.44, f'teal on {teal:.0%}, violet on {violet:.0%}')
-  cells = NEBULA_SCALE * 1.3 * (x1 - x0) / max(values[4], 1.0)
+  # Mostly empty space, its clouds in both colours (D364): a cloud's light above 0.05 is about 2/255 over the dark.
+  light = layers['violet'] + layers['teal']
+  cover = float((light > 0.05).mean())
+  teal = float((layers['teal'] > 0.05).mean())
+  violet = float((layers['violet'] > 0.05).mean())
+  most = 0.50 if _shot.name[0] == 'p' else 0.40
+  _shot.Check('AC-4', 0.15 <= cover <= most and teal >= 0.05 and violet >= 0.05,
+              f'clouds on {cover:.0%} (15-{most:.0%}), teal on {teal:.0%}, violet on {violet:.0%}')
+  cells = Render.NEBULA_SCALE * 1.3 * (x1 - x0) / max(values[4], 1.0)
   _shot.Check('AC-5', cells >= 4 or _shot.name[0] != 'd', f'{cells:.1f} nebula cells across the map')
   mean = float(Luma(np.clip(layers['nebula'] + layers['stars'], 0, 1)).mean() * 255)
   _shot.Check('AC-6', mean <= 25, f'backdrop mean {mean:.1f}/255')
@@ -179,6 +182,12 @@ def Backdrop(_shot, _results):
   top = float(np.percentile(Luma(cloud), 98) * 255)
   chroma = float(np.percentile(cloud.max(-1) - cloud.min(-1), 90) * 255)
   _shot.Check('AC-6', top <= 28 and chroma <= 27, f'clouds at {top:.1f}/255 (98th), chroma {chroma:.1f}/255 (90th)')
+  # And the empty sky between them near black and smooth (D364): no mottle where no cloud lies.
+  empty = nebula[light < 0.01] * 255
+  dark = float(np.median(empty)) if empty.size else 0.0
+  spread = float(empty.std()) if empty.size else 0.0
+  _shot.Check('AC-6', empty.size > 0 and dark <= 4 and spread <= 0.5,
+              f'empty sky on {empty.size / nebula.size:.0%}, at {dark:.1f}/255 (median), varying by {spread:.2f}/255')
   _results[_shot.name] = bright
 
 
