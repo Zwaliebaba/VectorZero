@@ -1,5 +1,7 @@
 # Vector:Zero UI interaction and motion design
 
+**Archived after implementation in [PR #237](https://github.com/Zwaliebaba/VectorZero/pull/237).** The current rules are in [the UI design system](../UIDesignSystem.md) and [the System Map specification](../Game/System-Map.md) (D331).
+
 **Adopted · 17 December 2026 · Built with PR #237.** This is the implementation brief for the player interface. It covers the System Map, Outpost, Operations, shared controls and first arrival. The owner adopted its camera changes, its single confirmation stroke and its reduced-motion policy as D331, and ADR-083 records how they are built. It changes no gameplay. Its durations and distances are tuning targets, not measurements: frame pacing, input latency and touch on the ARM64 tablet wait for the owner's runs on the devices.
 
 ## 1. What the player should experience
@@ -16,7 +18,7 @@ Consider a survey of Marrow. The Operations row darkens under the finger. On rel
 | What did I choose? | Solid marker and label on the current item, one settling accent | Until changed or dismissed |
 | What actually happened? | Result icon and words beside the affected item, one outward confirmation stroke when warranted | The stroke ends. The reported state remains readable |
 
-Use the [UI design system](UIDesignSystem.md) for colours, type, minimum 9 mm targets and touch-first navigation. Keep [System Map behaviour](Game/System-Map.md), [station and arrival behaviour](3DPlan.md) and [the design decision process](README.md) authoritative. This brief is independent of the System Map's visual redesign, which is on main since 17 December 2026 (D325). It works with today's layout and does not reorder Operations.
+Use the [UI design system](../UIDesignSystem.md) for colours, type, minimum 9 mm targets and touch-first navigation. Keep [System Map behaviour](../Game/System-Map.md), [station and arrival behaviour](../3DPlan.md) and [the design decision process](../README.md) authoritative. This brief is independent of the System Map's visual redesign, which is on main since 17 December 2026 (D325). It works with today's layout and does not reorder Operations.
 
 ## 2. Timing vocabulary
 
@@ -144,7 +146,7 @@ The map stays still while the player reads it, apart from the motion already req
 
 **Why the two changes matter.** Before D331, the on-screen Recenter and Level used the same exponential response as the wheel. Its speed is highest immediately. A deliberate trip should accelerate from rest, reach its fastest point in the middle and slow to rest. With Travel, the camera covers about 10.35%, 50% and 89.65% of its path at one quarter, half and three quarters of its time. For a 360 ms trip these checkpoints fall at 90, 180 and 270 ms.
 
-**Implementation boundary.** The two changes above require an owner ruling on the scope of the existing discrete-input rule in [the System Map specification](Game/System-Map.md). Until adopted, retain the 80 ms response there. Do not change the wheel or gesture paths to obtain the new feel. Keep the camera as the sole pose writer. Rebase endpoints onto the destination anchor at the same simulation time, interpolate relative offsets and log scale, and sample the live anchor each frame. Skip interpolation of unchanged components. If a discrete ease is already moving when a new in-view command arrives, retarget with the existing ease from the displayed pose. Do not introduce a stop just to accelerate again.
+**Implementation boundary.** The two changes above require an owner ruling on the scope of the existing discrete-input rule in [the System Map specification](../Game/System-Map.md). Until adopted, retain the 80 ms response there. Do not change the wheel or gesture paths to obtain the new feel. Keep the camera as the sole pose writer. Rebase endpoints onto the destination anchor at the same simulation time, interpolate relative offsets and log scale, and sample the live anchor each frame. Skip interpolation of unchanged components. If a discrete ease is already moving when a new in-view command arrives, retarget with the existing ease from the displayed pose. Do not introduce a stop just to accelerate again.
 
 ### 6.2 Crossing between places
 
@@ -197,11 +199,11 @@ A switch to reduced motion during a transition settles it immediately. Switching
 
 **State lifetime.** Store only presentation state across immediate-mode frames. Key a transition by screen instance, stable subject, widget and effect. Keep the sampled value, target, start time, duration and curve or reversible progress. Keep pending order identity in the existing game layer. Never cache a live widget, a snapshot pointer or a command callback for later playback. Remove completed effects and orphaned subjects. Clear run-specific history on a new run. Do not persist animations, modify the wire format or put game concepts into the engine.
 
-**Suggested delivery order.** First build the clock, reduced-motion path and press feedback with tests. Then implement selection, panels and safe dismissal. Next implement Operations and order outcomes. Finally tune the approved camera changes and check everything together. Respect existing project registration and engineering decision rules in [AGENTS.md](../AGENTS.md). Keep a stage independently testable even if a different stage awaits a design decision.
+**Suggested delivery order.** First build the clock, reduced-motion path and press feedback with tests. Then implement selection, panels and safe dismissal. Next implement Operations and order outcomes. Finally tune the approved camera changes and check everything together. Respect existing project registration and engineering decision rules in [AGENTS.md](../../AGENTS.md). Keep a stage independently testable even if a different stage awaits a design decision.
 
 ## 9. Acceptance tests
 
-Use injected monotonic timestamps and real input events. Check the first frame, intermediate geometry, final frame and the first quiet frame. Recommended starting suites include [UI](../Tests/NeuronClientTests/UiTests.cpp), [camera](../Tests/GameAppTests/SystemCameraTests.cpp), [handoff](../Tests/GameAppTests/HandoffTests.cpp), [system screen](../Tests/GameAppTests/SystemScreenTests.cpp), [station](../Tests/GameAppTests/BaseStationTests.cpp) and [arrival](../Tests/GameAppTests/ArrivalTests.cpp).
+Use injected monotonic timestamps and real input events. Check the first frame, intermediate geometry, final frame and the first quiet frame. Recommended starting suites include [UI](../../Tests/NeuronClientTests/UiTests.cpp), [camera](../../Tests/GameAppTests/SystemCameraTests.cpp), [handoff](../../Tests/GameAppTests/HandoffTests.cpp), [system screen](../../Tests/GameAppTests/SystemScreenTests.cpp), [station](../../Tests/GameAppTests/BaseStationTests.cpp) and [arrival](../../Tests/GameAppTests/ArrivalTests.cpp).
 
 | Case | Required observation |
 |---|---|
