@@ -172,3 +172,7 @@ The logic legs' restore keys begin no other leg's, and on the last two of those 
 
 - The client leg found no file: "Cache not found for input keys: test-durations-Debug-x64-app-50261196689-1, test-durations-Debug-x64-app-". It dealt its 721 tests round-robin, its shards ran 114, 127, 132 and 69 s, all 721 passed, and it saved `test-durations-Debug-x64-app-50261196689-1`.
 - The logic legs restored `test-durations-Debug-x64-logic-1-50256172676-1` and `-2-50256172676-1`, main's, knew 239 of 239 and 280 of 280, and ran 189 to 239 s and 198 to 200 s a shard.
+
+Run 50262942047, the second, on 4c38def: the client leg restored `test-durations-Debug-x64-app-50261196689-1`, the file its first run saved, knew 721 of 721, packed for 108 s a shard and ran 108, 100, 100 and 110 s. The logic legs restored the files their own first runs saved.
+
+**Not done here.** A leg with no file deals round-robin, and for the second logic leg on main that may pass the deadline, as above. That is how a leg starts once GitHub has dropped a cache unused for seven days. A run that fails saves no file, because the step that saves it is skipped once a step has failed, so the next run would deal the same way. Nothing has shown this happen, and nothing here guards against it.
