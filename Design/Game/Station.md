@@ -209,7 +209,7 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **Decided (D321). The star casts shadows.** Every part and every ship shades whatever lies behind it from the star, on the station and on the ships at it, so a module shades the one below it and a docked ship shades its berth. Valen is the Sun's twin seen from 8.6 AU, a disc of 0.062°, so its shadows are near hard: a caster 100 m off gives an edge about 11 cm wide. The shadow follows the star's direction in the station's own frame, so it moves with a drag or a glide, and its cost is measured on the tablet and the desktop first, by the measure C-30 began (ADR-078). It comes after the textures. **Set aside:** no shadows from the star, which lets the star light faces it cannot reach.
 
-**Decided (D356). The lit look, and what the renderer is opened for.** By the owner's choices of 18 December 2026, on the models review of that day, which found the lit station reading as painted and the pass paying for pixels it never shows. The renderer is opened for three things now, each behind a developer's switch until a device has shown it: four samples a pixel, the depth drawn before the light, and the lit rooms. ADR-072 carries each as built, with its figures.
+**Decided (D360). The lit look, and what the renderer is opened for.** By the owner's choices of 18 December 2026, on the models review of that day, which found the lit station reading as painted and the pass paying for pixels it never shows. The renderer is opened for three things now, each behind a developer's switch until a device has shown it: four samples a pixel, the depth drawn before the light, and the lit rooms. ADR-072 carries each as built, with its figures.
 
 - **An unlit lamp is a dark lens.** A lamp that is off shows the panel's colour and not its own, so a station without power shows no lamps. This one is the look as built, with no switch.
 - **The lit rooms keep their amber.** Lit glass and the windows show three times their light, bent under the screen's white so that their hue holds; nothing lit turns white. Provisional: it stays behind `--lit-rooms` until the owner has seen it on native captures beside the look as built.
@@ -218,9 +218,9 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 - **Bloom** is taken if the tablet holds it, and with it a lamp's face stands at three times its light and never four. It is not built.
 - **The ambient** is left as it is until a device shows the look.
 
-**A reading, in D356.** With the lit rooms on, a lit lamp's face shows `lerp(1, 3, share²)` times its colour, where the owner's answer kept the lamp's level as it is without bloom: under the shoulder a face left at its level would stand below the windows beside it.
+**A reading, in D360.** With the lit rooms on, a lit lamp's face shows `lerp(1, 3, share²)` times its colour, where the owner's answer kept the lamp's level as it is without bloom: under the shoulder a face left at its level would stand below the windows beside it.
 
-**Set aside (D356):** windows and lamps that clip to white; and, held as options with their bounds, a highlight, an occlusion term and plating by shader, the review's R5 to R7, which came back small on this set.
+**Set aside (D360):** windows and lamps that clip to white; and, held as options with their bounds, a highlight, an occlusion term and plating by shader, the review's R5 to R7, which came back small on this set.
 
 **The renderer gains** a depth buffer and one lit pipeline for triangles. The planet, the star and the text stay as they are, and the station is drawn over the body's disc.
 
@@ -275,6 +275,6 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **A reading, in D357.** `truss` is darker, (0.24, 0.245, 0.25) where it was (0.352, 0.353, 0.35), the middle value between hull and panel: the review's, applied by the leader in every file without a question to the owner. And the Trader's accent became `truss`, where the review left it between `panel` and `truss`. In the build frame: the gantries stand 2.8 m further out than the old cage's faces, which opens the gates to 30 m; each has two braces that cross, in two layers, where the old face had two that met at a node half way up; and each lamp housing shows a strip on its outer and its inner face, eight lit faces for the review's four strips, so that one is seen from either side. Its lamps burn at the station's share, a quarter while it recovers (D284).
 
-**Open, for the owner:** the lit look on the device, from C-14, in C-12's runs; and with it, D356's three switches: the lit rooms beside the look as built, the frame time at four samples, and what the depth drawn first saves.
+**Open, for the owner:** the lit look on the device, from C-14, in C-12's runs; and with it, D360's three switches: the lit rooms beside the look as built, the frame time at four samples, and what the depth drawn first saves.
 
 **The pages that follow the build.** `Game/System-Map-Look.md` 2.15 and `Game/Playtest-8-December.md` 2.17, `UIDesignSystem.md` 7 and 10 and `Game/Story.md` carry a line for the decisions above and describe today's build until the station replaces it; each is rewritten in the pull request that changes what it describes. ADR-041, ADR-047 and ADR-050 gain their amendments the same way, and the pipeline gets an ADR of its own at C-14.

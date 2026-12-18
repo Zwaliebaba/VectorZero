@@ -239,7 +239,7 @@ By the owner's choice of 18 December 2026, on the models review of that day (`De
 
 **The distance.** `RAIDER_STANDOFF_METERS` is 750. `StationCamera::WorldAt` carries each raider that far beyond the station's axis along the view, so in the three size classes' draw lists they stand 731 to 781 m from the axis, and 1,234 to 1,365 m from the camera where they stood 3,565 to 3,615. A raider's box is now 61 pixels across on the phone, 129 on the tablet and 158 on the desktop. The camera's far plane is as it was, `distance + max(around, RAIDER_STANDOFF_METERS * 1.25)`, and still reaches past them. They stay at their true scale (D302).
 
-**No light of their own.** `BaseScreen::ShowSiege` draws each with its lamps off, a lamp share of 0 where it was 1, so its lamp faces are dark lenses and its glass unlit by D356's rule, and the eight lamp lights of 344 cd are out of `Raider.glb` with the `KHR_lights_punctual` extension that held them: the files hold 77 lights. The star and Hollin light the hull.
+**No light of their own.** `BaseScreen::ShowSiege` draws each with its lamps off, a lamp share of 0 where it was 1, so its lamp faces are dark lenses and its glass unlit by D360's rule, and the eight lamp lights of 344 cd are out of `Raider.glb` with the `KHR_lights_punctual` extension that held them: the files hold 77 lights. The star and Hollin light the hull.
 
 **Three pale faces.** The front of each nacelle and the front of the pod are `hull`, the palette's pale material, where they were `panel`: 26 triangles, 24.3 m2, 0.68% of the hull's 3,564 m2. They are what the eye finds first at this size. The 308.3 m2 of `accent` are `panel`, since accent is the seat's own colour (D357), and the two triangles that carried the CAUTION stencil are laid plain. No vertex moved: the file's 3,460 triangles are the same triangles by position. `Tools/StationModels/Edits/Raider.py` is the record of the edit.
 
@@ -257,7 +257,7 @@ By the owner's choice of 18 December 2026 on the models review of that day (its 
 
 **The girth.** `COLLAR_GIRTH` is {7, 13} where it was {16, 23}: the core is the plates' radius, which is where a callout's hairline ends and what the section's box for the sky's share is taken from, and the reach clears the housings by a metre. A free site always stands between the keel and a module, both wider than it, so its reach sets no frame. The review's sentence was "about {12, 14}"; the core at 12 would end a callout's hairline in the air between two arms, so it is the body's, as the Dock's is. That is the leader's reading.
 
-**The lamps.** A planned site already drew its part with a lamp share of 1 and a free one with 0 (`BaseStation.cpp`), so the six strips light when a site is planned and are dark lenses on a free one (ADR-072, D356), with no change to the code that sets the share.
+**The lamps.** A planned site already drew its part with a lamp share of 1 and a free one with 0 (`BaseStation.cpp`), so the six strips light when a site is planned and are dark lenses on a free one (ADR-072, D360), with no change to the code that sets the share.
 
 **Checked.** `Tools/StationModels/Check.py` reads the file clean. In the software preview the first screen's three free sites read as the spire's own, and a planned site shows its strips lit. `Tests/GameAppTests/StationTable.h` keeps a box for this part of 16.4 m, the old ring's: it is a fixture of its own that reads no file, the tests that use it could not be run where the change was made, and it is left as it was.
 
