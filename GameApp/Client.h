@@ -206,7 +206,7 @@ private:
   std::optional<std::int64_t> m_glideDueMilliseconds; // the zoom's next frame, in wall milliseconds
   std::optional<SavePolicy> m_savePolicy;             // from the moment the run begins, when it is saved
   std::optional<ArrivalScreen> m_arrival;             // a new run's arrival, until the base screen has taken over (C-19)
-  Soundscape m_sound;                                 // the background from launch, and the arrival's engine (ADR-082)
+  Soundscape m_sound;                                 // the background from the run's start, and the arrival's engine (ADR-082)
   CueDirector m_cues;                                 // the interface's, the reports' and the alerts' cues (D329)
   std::filesystem::path m_settingsFile;               // the player's settings, by the device (D332); empty without LOCALAPPDATA
   bool m_hearing = true;                              // the sound has the player: focused, not minimised, not asleep

@@ -250,8 +250,8 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     return EXIT_STARTUP_FAILED;
   }
   m_startup.Mark(L"launch options");
-  // The sounds, from GameData\Audio beside the executable, and the background from now (D328, ADR-082). The device is made
-  // and the files read on the engine's own thread, so nothing here waits for them.
+  // The sounds, from GameData\Audio beside the executable (D328, ADR-082); the background waits for the run to begin
+  // (D330). The device is made and the files read on the engine's own thread, so nothing here waits for them.
   // The player's settings first, from their own file by the device and never from a run (D329, D332), so that the
   // background starts at the volume the player left it.
   if (const std::wstring localAppData = LocalAppDataFolder(); !localAppData.empty())
@@ -1115,6 +1115,8 @@ void Client::BeginRun()
     m_clock.Anchor() = RunStartsAt(wall);
   }
   m_runBegun = true;
+  // The music enters as the run begins: at the launch of a restored run, and at the lights of a new one (D330).
+  m_sound.StartBackground();
   if (m_runSaved)
   {
     m_savePolicy.emplace(wall);

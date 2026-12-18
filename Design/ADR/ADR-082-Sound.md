@@ -17,7 +17,7 @@ Audio was out of the MVP (`MvpPlan.md` section 1, "Out") and the arrival left it
 **Placed voices, through X3DAudio.** A voice placed in the world is panned to the output's speakers, quietened beyond its full distance by X3DAudio's default curve, one over the distance in amplitude, dulled by its direct-path low-pass, and shifted in pitch by its velocity and the listener's along the line between them, at a scale the caller sets. Every channel of a placed sound stands at its point. The world is right-handed with +Y up, and X3DAudio's left-handed, so the engine turns z about on the way in; `HearSourceTests` hold that a sound to the right is heard on the right.
 
 **The game's sounds** (`GameApp/Soundscape.h`). `Client::Run` starts the engine just after the launch options, with `GameData\Audio` beside the executable; it returns at once, and nothing is added to the launch's timeline (ADR-081), since nothing on the main thread waits for it. The files are the owner's, named:
-- `Background.wav`, looped on the music bus at 0.6 from the launch, faded in over 2 s, on every launch, a restored run's too, for as long as the game runs;
+- `Background.wav`, looped on the music bus at 0.6 from when the run begins, faded in over 2 s: at the launch of a restored run, and when a new run's station is brought up (D330, C-39; it began at every launch as first built), for as long as the game runs;
 - `ShipEngine.wav`, looped on the effects bus and placed at the bell's exit while the main engine burns in the arrival.
 
 A file that is missing or refused is silent and named to the debugger in a line beginning `Vector:Zero audio:`, and the game goes on.

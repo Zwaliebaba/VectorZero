@@ -26,8 +26,17 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
   m_controlCues = {m_engine.Load(_audioFolder / ORDER_SOUND_FILE), m_engine.Load(_audioFolder / PANEL_OPEN_SOUND_FILE),
                    m_engine.Load(_audioFolder / PANEL_CLOSE_SOUND_FILE), m_engine.Load(_audioFolder / PRESS_SOUND_FILE)};
   m_alertCues = {m_engine.Load(_audioFolder / REPORT_SOUND_FILE), m_engine.Load(_audioFolder / THREAT_SOUND_FILE)};
-  static_cast<void>(m_engine.Play(m_background, NeuronClient::AudioBus::Music, BACKGROUND_VOLUME, true, BACKGROUND_FADE_IN_MILLISECONDS));
   m_engine.Start();
+}
+
+void Soundscape::StartBackground()
+{
+  if (m_backgroundStarted)
+  {
+    return;
+  }
+  m_backgroundStarted = true;
+  static_cast<void>(m_engine.Play(m_background, NeuronClient::AudioBus::Music, BACKGROUND_VOLUME, true, BACKGROUND_FADE_IN_MILLISECONDS));
 }
 
 void Soundscape::HearArrival(const ArrivalHearing& _hearing)

@@ -21,7 +21,7 @@
 
 namespace GameApp
 {
-// A base drawn as a station in orbit round its body (D296, D303, Design/3DPlan.md section 3), from the baked table's
+// A base drawn as a station in orbit round its body (D296, D303, Design/Game/Station.md section 3), from the baked table's
 // parts (D297, ADR-072). The station is assembled as Tools/StationModels/README.md section 4 places the parts: the
 // keel always, the free sites' collars together above it, and each built module at its family's place, in the order
 // from the keel to the mast: Depot, Shipyard, Habitat, Dock, Command, Lab, Array. The site a module stands on does not
@@ -35,7 +35,7 @@ enum class StationSectionKind : std::uint8_t
   Module  // a built module, at its level
 };
 
-/// What a section is doing, as the station shows it in light (Design/3DPlan.md section 3, C-17, D207).
+/// What a section is doing, as the station shows it in light (Design/Game/Station.md section 3, C-17, D207).
 enum class StationState : std::uint8_t
 {
   Standing, // a module lit, two lights a level; a free collar dark; the keel lit
@@ -71,7 +71,7 @@ struct SurfaceWork
 inline constexpr float RECOVERY_LAMP_SHARE = 0.25f;
 
 /// The station a base's snapshot makes, and the works below it.
-/// The orbit a station is drawn in (Design/3DPlan.md section 3, D193): Cradle's radius and the station's height above
+/// The orbit a station is drawn in (Design/Game/Station.md section 3, D193): Cradle's radius and the station's height above
 /// it, in metres. Another base's station stands over its own body's radius (C-20); neither the rules nor the design give
 /// a base its own orbit's height, so every station is drawn this high above its body.
 inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
@@ -157,7 +157,7 @@ struct StationPlan
 [[nodiscard]] std::vector<NeuronClient::MeshInstance> StationInstances(const NeuronClient::ModelTable& _table, const StationPlan& _plan,
                                                                        double _turnRadians);
 
-/// A ship waiting at the station (C-18, Design/3DPlan.md section 4): one of the base's own, docked here, or the trader's
+/// A ship waiting at the station (C-18, Design/Game/Station.md section 4): one of the base's own, docked here, or the trader's
 /// while it calls (D125), which is never sent. The seat's own ship is not one: it stands at Command's lock.
 struct StationShip
 {
@@ -220,7 +220,7 @@ struct StationReach
 /// spire and belly to the lock. Nothing without Command.
 [[nodiscard]] std::optional<NeuronClient::MeshTransform> SeatShipAt(const StationPlan& _plan);
 
-/// How a ship leaves its berth (Design/3DPlan.md section 4, D193): it backs off on its thrusters at
+/// How a ship leaves its berth (Design/Game/Station.md section 4, D193): it backs off on its thrusters at
 /// SHIP_BACK_OFF_MILLI_G for SHIP_BACK_OFF_SECONDS, then its drive takes it along its nose at its kind's thrust
 /// (ShipThrustMilliG), each at constant thrust. The screen shows it SHIP_LEAVE_TIME_SCALE times faster than it
 /// happens, so the whole of it takes SHIP_LEAVE_SECONDS; then the map has it. No plume or beam is drawn: there is
@@ -266,7 +266,7 @@ inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
 /// How high the star stands over the ground under the station, at the moment of its orbit its views are drawn at: the
 /// arrival's moment (ARRIVAL_SUN_TOWARD), so that the base screen it hands over to is lit as it was. The map gives the
 /// star's bearing (D189); the orbit, which passes into Cradle's shadow and out ten times a day, gives its height, which
-/// the map's flat world cannot (Design/3DPlan.md section 3).
+/// the map's flat world cannot (Design/Game/Station.md section 3).
 inline constexpr double STATION_STAR_ELEVATION_DEGREES = 20.0;
 
 /// How far the station is turned about its axis at rest, so that its depth shows: the base screen's, and the arrival's,
@@ -415,7 +415,7 @@ inline constexpr double STATION_REST_DISTANCE_GUESS_METERS = 1'000.0;
 /// _restDistanceMeters from its middle at rest: the eye starts where the true sphere shows at the disc's drawn size.
 [[nodiscard]] double ApproachLogSpanOf(const MapHandoff& _handoff, double _bodyRadiusMeters, double _restDistanceMeters) noexcept;
 
-/// The camera of a base's station (Design/3DPlan.md section 3): it looks from near +Z, down by StationPitchRadians,
+/// The camera of a base's station (Design/Game/Station.md section 3): it looks from near +Z, down by StationPitchRadians,
 /// where the arms, the radiators and the booms are seen side on, and it frames the station in a box of the screen. The station's
 /// axis stands in the middle of the box and its foot on the box's foot; it fills the box's height or its width,
 /// whichever binds, and keeps that whichever way it is turned. The clip transform is the whole frame's, since the mesh
@@ -528,7 +528,7 @@ private:
 /// the camera sees it, such as the map's (D189), and its height over the level STATION_STAR_ELEVATION_DEGREES.
 [[nodiscard]] std::array<float, 3> StationStarSeen(const StationCamera& _camera, const std::array<float, 3>& _bearing) noexcept;
 
-/// How the station turns under a drag and comes back to rest (Design/3DPlan.md section 3): a horizontal drag turns it
+/// How the station turns under a drag and comes back to rest (Design/Game/Station.md section 3): a horizontal drag turns it
 /// about its axis; let go, it holds its turn for STATION_HOLD_MILLISECONDS and then eases back over
 /// STATION_EASE_MILLISECONDS. Without a clock it comes back at once. It changes nothing that can be tapped.
 inline constexpr std::int64_t STATION_HOLD_MILLISECONDS = 3'000;
