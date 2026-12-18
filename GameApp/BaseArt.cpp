@@ -245,44 +245,94 @@ void DrawPropellantSign(DrawList& _draw, Point _center, float _sizePixels, Color
   Polyline(_draw, _center, half, width, _color, {{-0.53f, 0.16f}, {0.0f, -0.9f}, {0.53f, 0.16f}});
 }
 
-std::optional<float> NearBodyFacing(const LitNearBody& _near, Point _pixel) noexcept
+namespace
+{
+
+/// A direction, in doubles.
+struct Direction
+{
+  double x = 0.0;
+  double y = 0.0;
+  double z = 0.0;
+};
+
+/// What NearBodyFacing takes from a body that no pixel changes, worked out once for a grid of pixels: LitShare asks for
+/// 4,096 pixels a frame, and in the tests' build, which is not optimised, that was most of a frame's cost (ADR-020).
+struct NearBodyFrame
+{
+  double focal = 1.0;
+  double eye = 0.0;
+  double halfWidth = 0.0;
+  double halfHeight = 0.0;
+  double offsetX = 0.0;
+  double offsetY = 0.0;
+  Direction right;
+  Direction up;
+  Direction toward;
+  Direction light;
+  double lightLength = 0.0;
+};
+
+[[nodiscard]] NearBodyFrame FrameOf(const LitNearBody& _near) noexcept
 {
   const NeuronClient::NearBodyView& view = _near.view;
-  const double focal = std::max(1e-6, static_cast<double>(view.focalPixels));
-  const double eye = static_cast<double>(view.distanceRadii);
-  const double across = (static_cast<double>(_pixel.x) - _near.viewport.width * 0.5 - view.axisOffsetPixels[0]) / focal;
-  const double down = (static_cast<double>(_pixel.y) - _near.viewport.height * 0.5 - view.axisOffsetPixels[1]) / focal;
-  std::array<double, 3> ray = {};
-  for (std::size_t axis = 0; axis < 3; ++axis)
-  {
-    ray[axis] = across * view.right[axis] - down * view.up[axis] - view.toward[axis];
-  }
-  const double length = std::sqrt(ray[0] * ray[0] + ray[1] * ray[1] + ray[2] * ray[2]);
-  for (double& part : ray)
-  {
-    part /= length;
-  }
-  // t^2 + 2 t D ray.y + D^2 - 1 = 0: the nearer root, where the ray first meets the sphere.
-  const double b = eye * ray[1];
-  const double discriminant = b * b - eye * eye + 1.0;
-  if (eye <= 1.0 || discriminant < 0.0 || -b - std::sqrt(discriminant) <= 0.0)
-  {
-    return std::nullopt;
-  }
-  const double t = -b - std::sqrt(discriminant);
-  const std::array<double, 3> normal = {ray[0] * t, ray[1] * t + eye, ray[2] * t};
+  NearBodyFrame frame;
+  frame.focal = std::max(1e-6, static_cast<double>(view.focalPixels));
+  frame.eye = static_cast<double>(view.distanceRadii);
+  frame.halfWidth = _near.viewport.width * 0.5;
+  frame.halfHeight = _near.viewport.height * 0.5;
+  frame.offsetX = view.axisOffsetPixels[0];
+  frame.offsetY = view.axisOffsetPixels[1];
+  frame.right = {view.right[0], view.right[1], view.right[2]};
+  frame.up = {view.up[0], view.up[1], view.up[2]};
+  frame.toward = {view.toward[0], view.toward[1], view.toward[2]};
   std::array<double, 3> light = {};
   for (std::size_t axis = 0; axis < 3; ++axis)
   {
     light[axis] = _near.light[0] * view.right[axis] + _near.light[1] * view.up[axis] + _near.light[2] * view.toward[axis];
   }
-  const double lightLength = std::sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
-  const double normalLength = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-  if (lightLength <= 0.0 || normalLength <= 0.0)
+  frame.light = {light[0], light[1], light[2]};
+  frame.lightLength = std::sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
+  return frame;
+}
+
+/// NearBodyFacing for the pixel _pixel of a body's frame.
+[[nodiscard]] std::optional<float> FacingIn(const NearBodyFrame& _frame, Point _pixel) noexcept
+{
+  const double across = (static_cast<double>(_pixel.x) - _frame.halfWidth - _frame.offsetX) / _frame.focal;
+  const double down = (static_cast<double>(_pixel.y) - _frame.halfHeight - _frame.offsetY) / _frame.focal;
+  double rayX = across * _frame.right.x - down * _frame.up.x - _frame.toward.x;
+  double rayY = across * _frame.right.y - down * _frame.up.y - _frame.toward.y;
+  double rayZ = across * _frame.right.z - down * _frame.up.z - _frame.toward.z;
+  const double length = std::sqrt(rayX * rayX + rayY * rayY + rayZ * rayZ);
+  rayX /= length;
+  rayY /= length;
+  rayZ /= length;
+  // t^2 + 2 t D ray.y + D^2 - 1 = 0: the nearer root, where the ray first meets the sphere.
+  const double b = _frame.eye * rayY;
+  const double discriminant = b * b - _frame.eye * _frame.eye + 1.0;
+  if (_frame.eye <= 1.0 || discriminant < 0.0 || -b - std::sqrt(discriminant) <= 0.0)
   {
     return std::nullopt;
   }
-  return static_cast<float>((normal[0] * light[0] + normal[1] * light[1] + normal[2] * light[2]) / (lightLength * normalLength));
+  const double t = -b - std::sqrt(discriminant);
+  const double normalX = rayX * t;
+  const double normalY = rayY * t + _frame.eye;
+  const double normalZ = rayZ * t;
+  const double normalLength = std::sqrt(normalX * normalX + normalY * normalY + normalZ * normalZ);
+  if (_frame.lightLength <= 0.0 || normalLength <= 0.0)
+  {
+    return std::nullopt;
+  }
+  return static_cast<float>((normalX * _frame.light.x + normalY * _frame.light.y + normalZ * _frame.light.z) /
+                            (_frame.lightLength * normalLength));
+}
+
+} // namespace
+
+std::optional<float> NearBodyFacing(const LitNearBody& _near, Point _pixel) noexcept
+{
+  return FacingIn(FrameOf(_near), _pixel);
 }
 
 float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs, std::span<const NeuronClient::Rect> _solids,
@@ -293,6 +343,7 @@ float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs,
   {
     return 0.0f;
   }
+  const NearBodyFrame frame = _near != nullptr ? FrameOf(*_near) : NearBodyFrame{};
   float lit = 0.0f;
   for (int row = 0; row < SAMPLES; ++row)
   {
@@ -323,7 +374,8 @@ float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs,
           brightest = std::max(brightest, disc.weight);
         }
       }
-      if (_near != nullptr && NearBodyFacing(*_near, at).value_or(0.0f) > 0.0f)
+      // A sample at 1 or over asks the body nothing: it counts 1 either way.
+      if (brightest < 1.0f && _near != nullptr && FacingIn(frame, at).value_or(0.0f) > 0.0f)
       {
         brightest = 1.0f;
       }
