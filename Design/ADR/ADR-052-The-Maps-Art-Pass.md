@@ -174,22 +174,22 @@ The home ring fades as its moon approaches the primary's shared tap target. The 
 - AC-4 asks for a mostly empty sky with both colours: a cloud's light above 0.05 on 15–40% of the map on the desktop and the tablet and 15–50% on the phone, and teal and violet each on at least 5%. *The leader's reading:* the bands were set from the nine shots below, around what they measured.
 - AC-6 keeps its ceilings and adds a floor for the empty sky, where a cloud's light is under 0.01: its median 4/255 or less, and its standard deviation 0.5/255 or less.
 
-**Measured.** On the nine map shots, through `Render.py`; every pose of a device gives the same figures, since the sky turns only with the camera.
+**Measured.** On the nine map shots, through `Render.py` with its float32 hash; all 136 of `MapMetrics.py`'s checks pass, and every pose of a device gives the same figures, since the sky turns only with the camera.
 
 | Check | Desktop | Tablet | Phone |
 |---|---|---|---|
-| AC-1 bright stars per 100 mm² (at least 0.4 on the desktop) | 0.75 | 0.88 | 0.78 |
-| AC-1 stars per 100 mm² (at least 2.0 on the desktop) | 4.27 | 4.46 | 4.56 |
+| AC-1 bright stars per 100 mm² (at least 0.4 on the desktop) | 0.76 | 0.86 | 0.77 |
+| AC-1 stars per 100 mm² (at least 2.0 on the desktop) | 4.29 | 4.45 | 4.54 |
 | AC-1 brightest star (under half a ring, 0.20) | 0.198 | 0.198 | 0.192 |
-| AC-3 crosses at the widest (at least 3 on the desktop) | 85 | 30 | 8 |
-| AC-4 clouds, teal and violet | 24%, 9%, 16% | 23%, 10%, 13% | 33%, 16%, 17% |
+| AC-3 crosses at the widest (at least 3 on the desktop) | 92 | 25 | 9 |
+| AC-4 clouds, teal and violet | 24%, 9%, 16% | 23%, 10%, 13% | 33%, 17%, 17% |
 | AC-6 backdrop mean (at most 25/255) | 4.2 | 4.0 | 5.1 |
-| AC-6 clouds at the 98th percentile, chroma at the 90th (/255) | 15.3, 9.5 | 13.3, 8.6 | 21.9, 10.9 |
-| AC-6 empty sky: share, median, standard deviation (/255) | 55%, 2.1, 0.09 | 56%, 2.1, 0.09 | 42%, 2.1, 0.10 |
+| AC-6 clouds at the 98th percentile, chroma at the 90th (/255) | 15.5, 9.6 | 13.6, 8.8 | 22.2, 11.0 |
+| AC-6 empty sky: share, median, standard deviation (/255) | 56%, 2.1, 0.08 | 57%, 2.1, 0.08 | 42%, 2.1, 0.10 |
 
-On the arrival's opening shot, at half size: the empty sky, now 34% of it, sits at 2.1/255 and varies by 0.10/255, against 7.3 and 1.37 before. The nebula spans 44 levels, its median at 3.6/255 and its 98th percentile at 28.5, against 13.3 and 28.7. The stars' peaks run from 3.1/255 at the 10th percentile through 5.9 at the median to 43.6 at the 99th. The variation between 1.5 and 10 pixels over the whole shot rose, from 0.87/255 to 1.24: it is now the lanes and the clouds' edges, where before it was the dust over everything.
+On the arrival's opening shot, at half size: the empty sky, now 34% of it, sits at 2.1/255 and varies by 0.10/255, against 7.3 and 1.37 before. The nebula spans 44 levels, its median at 3.6/255 and its 98th percentile at 28.5, against 13.3 and 28.7. The stars' peaks run from 3.1/255 at the 10th percentile through 5.9 at the median to 43.2 at the 99th. The variation between 1.5 and 10 pixels over the whole shot rose, from 0.87/255 to 1.24: it is now the lanes and the clouds' edges, where before it was the dust over everything.
 
-**Held to the shader.** `MeshParityTests.TheGamesBackdropAndThePreviewDrawTheSkyAlike` draws the sky through the game's renderer on WARP, on a camera turned, tilted and off the middle, and compares it with `BackdropPreview.png`, which `SlabGolden.py` draws with `Render.py`. Its limit is 0.5 levels on the mean until CI's first figure is in. The shader was compiled here only by glslang's HLSL front end; DXC at shader model 6.7 with warnings as errors sees it in CI.
+**Held to the shader.** `MeshParityTests.TheGamesBackdropAndThePreviewDrawTheSkyAlike` draws the sky through the game's renderer on WARP, on a camera turned, tilted and off the middle, and compares it with `BackdropPreview.png`, which `SlabGolden.py` draws with `Render.py`. DXC at shader model 6.7 with warnings as errors compiles it in CI. The first run differed by 0.534 levels on the mean over 144,000 pixels: the noise's hash reaches products of some 10^4, where the GPU's float32 and the preview's float64 part, and emulating float32 there reproduced 0.528. `Render.py` now hashes the sky in float32 (`BackdropHash`, `BackdropHash3`, `BackdropNoise`), and CI's WARP then gave 0.000 levels. The test fails above 0.05.
 
 **What this forecloses.** A layer of noise over the empty sky. Stars of one brightness band.
 

@@ -376,7 +376,8 @@ private:
   // CI's WARP gave 0.047 levels for the face and 0.315 for the plume (run 50302549535).
   static constexpr double FACE_LIMIT_LEVELS = 0.1;
   static constexpr double PLUME_LIMIT_LEVELS = 0.5;
-  static constexpr double SKY_LIMIT_LEVELS = 0.5;
+  // CI's WARP gave 0.000 levels for the sky, once the preview hashed in float32 as the GPU does (run 50350226384).
+  static constexpr double SKY_LIMIT_LEVELS = 0.05;
 };
 
 } // namespace NeuronClientTests
