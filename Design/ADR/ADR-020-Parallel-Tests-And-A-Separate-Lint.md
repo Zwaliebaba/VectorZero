@@ -73,6 +73,17 @@ The Windows run, with the real vstest and its console logger's own wording, is C
 
 The tests now run in three x64 legs, each a job of its own: the client's suites on one, and the logic suites split between two by a hash of each test's name. Each leg packs its own part into shards as above, from a durations file of its own. A pull request leaves out `SweepTests`, and main runs them. That is the one exception to "the slow tests stay as they are", and it is the owner's decision of 10 December 2026. clang-tidy is two jobs, each linting half of the files.
 
+## Amended: a durations file that knows too few tests packs nothing (18 December 2026)
+
+CI run 50252257662, on pull request 255, failed in the client leg's test step with no test failing: the leg's second shard was killed at the 6-minute deadline with 48 of its tests not yet run. The leg had restored `test-durations-Debug-x64-logic-2-50252257662-1`, the file the second logic leg of the same run had just saved. Its restore key, `test-durations-Debug-x64-`, is also how the logic legs' keys begin, and the newest cache that matches wins. That file knew 372 of the leg's 720 tests. With the 348 it did not know counted at the median of those, the 720 were expected to take 44 s in all, so the shards were packed 30, 623, 34 and 33 tests. The second held all 61 tests of the arrival, which took 295 s as that run measured them, and it ran 361 s. Run 50246676238 of the same pull request restored the leg's own file, which knew 702 of 719, and its shards ran 194, 117, 136 and 74 s.
+
+- **A file that knows fewer than nine in ten of the listed tests is taken for none** (`TRUSTED_KNOWN_SHARE`), and the tests are dealt round-robin, as with no file. Such a file is another leg's or an old one, and what it does know is as old.
+- **The rest is unchanged.** A file that knows nine in ten or more packs as before, with a test it does not know at the median.
+
+Checked on Linux by calling `Plan` on 720 names beside the `Plan` it replaces. With every test known, and with 702 known, the two give the same shards. With 648 known it still packs, and with 647 it deals round-robin. With 372 known, three of them long and the rest slight, it deals 180 to a shard where the old one gave 1, 1, 1 and 717. By the failed run's own durations, the arrival's 61 tests dealt in turn in their file's order hold 52, 64, 71 and 107 s.
+
+**Not done here.** The client leg's restore key still matches the logic legs' caches, so it will read one of theirs whenever theirs is the newer, and then run round-robin where its own file would have packed it. A key that no other leg's begins with would end that; it changes the workflow and is left for a change of its own. The Windows run is CI's.
+
 ## What this forecloses
 
 - **Tests run concurrently, in separate processes.** A test that touches the file system uses a folder named for that test, under the temp directory, and no other test uses that folder. On every branch open when this was written, all four tests that write files already do: `VectorZeroSaveArchiveTests`, `VectorZeroRunFileTests`, `VectorZeroVisitsTest` and `VectorZeroTruthTest`. No checker enforces this, so it is a review rule. The same goes for anything else process-wide and outside the process, such as a named mutex, a registry key or a fixed port.
