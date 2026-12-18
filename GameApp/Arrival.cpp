@@ -46,11 +46,23 @@ constexpr double WATCH_CLEAR_RADIANS = 8.0 * PI / 180.0;
 constexpr std::int64_t WATCH_WIDENS_FROM_MILLISECONDS = 800;
 constexpr std::int64_t WATCH_WIDENS_UNTIL_MILLISECONDS = 10'200;
 
+/// Every shot's camera is operated (D354): what it does over its shot it does as a hand on the camera would, from rest
+/// after the cut to rest before the next. A shot's move begins this long into the shot and has ended this long before
+/// the shot's end, and its rate eases up and down over these shares of its time.
+constexpr std::int64_t MOVE_FROM_MILLISECONDS = 500;
+constexpr std::int64_t MOVE_BEFORE_END_MILLISECONDS = 1'000;
+constexpr double MOVE_EASES_IN = 0.3;
+constexpr double MOVE_EASES_OUT = 0.4;
+/// Shot 1: the camera pans this far across the stars, about the vertical, half of it either side of where it looked.
+constexpr double STARS_PAN_RADIANS = 9.0 * PI / 180.0;
+
 /// The seat's ship's nose, forward of its centre along its -Z (Tools/StationModels/Hulls.py).
 constexpr double SEAT_SHIP_NOSE_METERS = 15.0;
-/// Shot 2: the camera stands this far back from the ship's nose, on the line that puts the nose this far below Hollin's
-/// middle, and tilts from between the two down to the limb, this far over the horizon, between these moments of the shot.
-constexpr double OVER_NOSE_METERS = 300.0;
+/// Shot 2: the camera closes from the first of these distances behind the ship's nose to the second, on the line that
+/// puts the nose this far below Hollin's middle, so that the nose grows against Hollin; and tilts from between the two
+/// down to the limb, this far over the horizon, between these moments of the shot.
+constexpr double OVER_NOSE_FROM_METERS = 330.0;
+constexpr double OVER_NOSE_METERS = 270.0;
 constexpr double NOSE_BELOW_HOLLIN_RADIANS = 3.5 * PI / 180.0;
 constexpr double LIMB_END_RADIANS = 2.2 * PI / 180.0;
 constexpr std::int64_t TILT_FROM_MILLISECONDS = 4'000;
@@ -60,32 +72,55 @@ constexpr double TILT_EASES_IN = 0.25;
 constexpr double TILT_EASES_OUT = 0.35;
 constexpr double WATCH_EASES_IN = 0.25;
 constexpr double WATCH_EASES_OUT = 0.4;
-/// Shot 3: Hollin this far under the frame's middle, clear of the line above it on a wide frame.
+/// Shot 3: Hollin this far under the frame's middle, clear of the line above it on a wide frame; and the lens opens this
+/// much wider than the shot's own and closes to it over the shot (D354), Hollin and the wreck growing together.
 constexpr double CROSSING_HOLLIN_LOW_RADIANS = 0.5 * PI / 180.0;
-/// Shot 4 (D351): the camera flies a straight course of its own behind the ship's, a little slower and a little off it,
-/// so that it falls back from the first of these distances to the second over the shot while it draws aside: beside the
-/// course on a frame wider than tall, above it on a taller one. It looks midway between the ship and this share of the
-/// station's height. The ship, lit, stands beside the dark station or under it and clear of it, shrinking as it draws
-/// ahead while the station grows toward it. Nothing here moves but by flying.
+constexpr double CROSSING_OPENS_WIDER = 1.18;
+/// Shot 4 (D351, D354): the camera flies a course of its own behind the ship's, a little off it, and falls back from the
+/// first of these distances to the second over the shot while it draws aside: beside the course on a frame wider than
+/// tall, above it on a taller one. It looks between the ship and this share of the station's height, nearer the ship as
+/// the shot opens and nearer the station as it ends. The ship, lit, stands beside the dark station or under it and
+/// clear of it, shrinking as it draws ahead while the station grows toward it.
 constexpr double AHEAD_BACK_FROM_METERS = 320.0;
 constexpr double AHEAD_BACK_UNTIL_METERS = 460.0;
 constexpr double AHEAD_SIDE_FROM_METERS = 14.0;
 constexpr double AHEAD_SIDE_UNTIL_METERS = 18.0;
 constexpr double AHEAD_UP_FROM_METERS = 22.0;
-constexpr double AHEAD_UP_UNTIL_METERS = 32.0;
+constexpr double AHEAD_UP_UNTIL_METERS = 28.0;
 constexpr double AHEAD_AIM_SHARE = 0.55;
-/// Shot 6: the point the camera looks at, back from the dock point along the lock's face and up, midway between
+/// The ship's weight in where shot 4 looks, against the station's 1, as the shot opens and as it ends: the ship keeps
+/// its place in the frame as the two draw together, and the station comes toward it.
+constexpr double AHEAD_SHIP_WEIGHT_FROM = 1.3;
+constexpr double AHEAD_SHIP_WEIGHT_UNTIL = 0.8;
+/// Shot 6's camera follows the ship as a hand does (D354): it looks where the ship was this long ago, once its lens has
+/// widened, so that the ship runs a little ahead of where it is held, the more as it nears, and is gained on at the last
+/// as the burn slows it.
+constexpr std::int64_t WATCH_LAG_MILLISECONDS = 250;
+/// Shot 7: the point the camera looks at, back from the dock point along the lock's face and up, midway between
 /// Command's far side and the ship's nose when the shot begins; and how far to the side of it the camera stands, on the
-/// side the star lights.
+/// side the star lights. The camera closes from the first distance to the second while it goes round the point from
+/// the first bearing to the second, outward of square to the course and then inward (D354), and leans toward the ship by
+/// this share of how far out it was a moment ago, so that it comes to rest on the lock as the ship does. The move ends
+/// this long after the ship has docked.
 constexpr double SIDE_AIM_OUT_METERS = -3.4;
 constexpr double SIDE_AIM_UP_METERS = 5.0;
-constexpr double SIDE_METERS = 230.0;
-/// Shots 5 and 8, the bookends of the core's heat (D333): the camera stands this far from the bell's exit, this far off
-/// the engine's axis, within the 17.8 degrees from which the whole throat shows; and the throat stands this far up the
-/// bell from its exit (Tools/StationModels/MakeExhaust.py). In shot 5 it rides ahead of the ship, off the axis upward;
-/// in shot 8 it stands below the docked ship, off the axis outward from Command.
-constexpr double BELL_METERS = 30.0;
-constexpr double BELL_OFF_AXIS_RADIANS = 12.0 * PI / 180.0;
+constexpr double SIDE_FROM_METERS = 240.0;
+constexpr double SIDE_METERS = 205.0;
+constexpr double SIDE_BEARING_FROM_RADIANS = 6.0 * PI / 180.0;
+constexpr double SIDE_BEARING_UNTIL_RADIANS = -3.0 * PI / 180.0;
+constexpr double SIDE_LEAN_SHARE = 0.25;
+constexpr std::int64_t SIDE_LEAN_LAG_MILLISECONDS = 300;
+constexpr std::int64_t SIDE_SETTLED_AFTER_DOCKING_MILLISECONDS = 800;
+/// Shots 5 and 8, the bookends of the core's heat (D333): the camera stands from the first of these distances from the
+/// bell's exit to the second, from the first angle off the engine's axis to the second, within the 17.8 degrees from
+/// which the whole throat shows; and the throat stands this far up the bell from its exit
+/// (Tools/StationModels/MakeExhaust.py). In shot 5 it rides ahead of the ship, off the axis upward, and closes on the
+/// bell as the core warms, the bell's wall turning against the throat; in shot 8 it stands below the docked ship, off
+/// the axis outward from Command, and draws back the same way as the core goes dark (D354).
+constexpr double BELL_FAR_METERS = 34.0;
+constexpr double BELL_NEAR_METERS = 27.0;
+constexpr double BELL_FAR_OFF_AXIS_RADIANS = 9.0 * PI / 180.0;
+constexpr double BELL_NEAR_OFF_AXIS_RADIANS = 14.0 * PI / 180.0;
 constexpr double THROAT_IN_BELL_METERS = 2.905;
 /// The depth the shots draw between: far enough for the wreck, near enough for what each shot holds close.
 constexpr double FILM_FAR_METERS = 20'000.0;
@@ -781,6 +816,11 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   const std::int64_t shotEnds = index + 1 < ARRIVAL_SHOTS.size() ? ARRIVAL_SHOTS[index + 1].fromMilliseconds
                                                                  : ARRIVAL_DARK_MILLISECONDS + ARRIVAL_APPROACH_MILLISECONDS;
   const std::array<double, 3> ship = shipAt(_nowMilliseconds);
+  // How far through its move the shot's camera is (D354). The last shot has no move, and does not read it.
+  const double moved =
+    Operated(static_cast<double>(film - shot.fromMilliseconds - MOVE_FROM_MILLISECONDS) /
+               static_cast<double>(shotEnds - shot.fromMilliseconds - MOVE_FROM_MILLISECONDS - MOVE_BEFORE_END_MILLISECONDS),
+             MOVE_EASES_IN, MOVE_EASES_OUT);
   ArrivalView view;
   view.fieldOfViewRadians = FieldUpTheHeight(shot, _aspect);
   view.nearMeters = 10.0;
@@ -788,17 +828,20 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   switch (shot.kind)
   {
   case ArrivalShotKind::Stars:
-    // Beside the ship, up and away from the star, Hollin and the ice: the stars alone.
+    // Beside the ship, up and away from the star, Hollin and the ice: the stars alone, turning slowly as the camera pans.
     view.eye = ship;
     LookAlong(view, {-0.2 * right[0] + 0.4 * face[0], 0.9, -0.2 * right[2] + 0.4 * face[2]});
+    view.yawRadians += STARS_PAN_RADIANS * (moved - 0.5);
     break;
   case ArrivalShotKind::HollinOverNose:
   {
-    // Back from the nose on the line that puts it under Hollin, riding with the ship; the star behind the camera.
+    // Back from the nose on the line that puts it under Hollin, riding with the ship and closing on it; the star behind
+    // the camera.
     const std::array<double, 3> nose = at(ship, SEAT_SHIP_NOSE_METERS, 0.0, 0.0);
     const double hollinElevation = std::asin(hollin[1]);
     const std::array<double, 3> toNose = AtElevation(hollin, hollinElevation - NOSE_BELOW_HOLLIN_RADIANS);
-    view.eye = {nose[0] - toNose[0] * OVER_NOSE_METERS, nose[1] - toNose[1] * OVER_NOSE_METERS, nose[2] - toNose[2] * OVER_NOSE_METERS};
+    const double back = OVER_NOSE_FROM_METERS + (OVER_NOSE_METERS - OVER_NOSE_FROM_METERS) * moved;
+    view.eye = {nose[0] - toNose[0] * back, nose[1] - toNose[1] * back, nose[2] - toNose[2] * back};
     const double tilt =
       Operated(static_cast<double>(film - shot.fromMilliseconds - TILT_FROM_MILLISECONDS) /
                  static_cast<double>(shotEnds - shot.fromMilliseconds - TILT_FROM_MILLISECONDS - TILT_BEFORE_END_MILLISECONDS),
@@ -812,27 +855,28 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   case ArrivalShotKind::HollinCrossing:
   {
     // Above the course by what puts the wreck at the lock's height, moving with the ship: its motion carries the wreck
-    // across Hollin's face.
+    // across Hollin's face, while the lens closes on the two.
     const double distance = WreckDistanceMeters(_turnRadians);
     view.eye = at(ship, 0.0, 0.0, -hollin[1] * distance);
     LookAlong(view, AtElevation(hollin, std::asin(hollin[1]) + CROSSING_HOLLIN_LOW_RADIANS));
+    view.fieldOfViewRadians =
+      2.0 * std::atan(std::tan(view.fieldOfViewRadians * 0.5) * (CROSSING_OPENS_WIDER + (1.0 - CROSSING_OPENS_WIDER) * moved));
     view.nearMeters = 20.0;
     break;
   }
   case ArrivalShotKind::StationAhead:
   {
-    // Behind the ship on a straight course of its own, falling back from it and drawing aside at a steady pace, and
-    // looking midway between it and the station ahead.
-    const double fallen =
-      std::clamp(static_cast<double>(film - shot.fromMilliseconds) / static_cast<double>(shotEnds - shot.fromMilliseconds), 0.0, 1.0);
-    const double back = AHEAD_BACK_FROM_METERS + (AHEAD_BACK_UNTIL_METERS - AHEAD_BACK_FROM_METERS) * fallen;
-    const double side = AHEAD_SIDE_FROM_METERS + (AHEAD_SIDE_UNTIL_METERS - AHEAD_SIDE_FROM_METERS) * fallen;
-    const double up = AHEAD_UP_FROM_METERS + (AHEAD_UP_UNTIL_METERS - AHEAD_UP_FROM_METERS) * fallen;
+    // Behind the ship on a course of its own, falling back from it and drawing aside, and looking between it and the
+    // station ahead: nearer the ship at first, nearer the station at the last.
+    const double back = AHEAD_BACK_FROM_METERS + (AHEAD_BACK_UNTIL_METERS - AHEAD_BACK_FROM_METERS) * moved;
+    const double side = AHEAD_SIDE_FROM_METERS + (AHEAD_SIDE_UNTIL_METERS - AHEAD_SIDE_FROM_METERS) * moved;
+    const double up = AHEAD_UP_FROM_METERS + (AHEAD_UP_UNTIL_METERS - AHEAD_UP_FROM_METERS) * moved;
     view.eye = _aspect >= 1.0 ? at(ship, back, side, 0.0) : at(ship, back, 0.0, up);
     const std::array<double, 3> toShip = Unit({ship[0] - view.eye[0], ship[1] - view.eye[1], ship[2] - view.eye[2]});
     const std::array<double, 3> toStation =
       Unit({-view.eye[0], static_cast<double>(_plan.heightMeters) * AHEAD_AIM_SHARE - view.eye[1], -view.eye[2]});
-    LookAlong(view, {toShip[0] + toStation[0], toShip[1] + toStation[1], toShip[2] + toStation[2]});
+    const double weight = AHEAD_SHIP_WEIGHT_FROM + (AHEAD_SHIP_WEIGHT_UNTIL - AHEAD_SHIP_WEIGHT_FROM) * moved;
+    LookAlong(view, {toShip[0] * weight + toStation[0], toShip[1] * weight + toStation[1], toShip[2] * weight + toStation[2]});
     view.nearMeters = 20.0;
     break;
   }
@@ -841,7 +885,6 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
     const WatchMount& mount = BEHIND_COMMAND;
     const double lockOut = -static_cast<double>(SEAT_SHIP_OUT_METERS); // the lock's face, from the dock point
     view.eye = at(dock, lockOut + mount.outMeters, mount.sideMeters, mount.upMeters);
-    const std::array<double, 3> toShip = {ship[0] - view.eye[0], ship[1] - view.eye[1], ship[2] - view.eye[2]};
     // The lens: long as the shot opens, widened at a steady rate of magnification to the shot's own.
     const double wideHalf = view.fieldOfViewRadians * 0.5;
     // Long enough, on a frame wider than 16:9, that the ship stands in the middle of it with the wreck out of it.
@@ -853,6 +896,11 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
     const double halfHeight = std::atan(std::tan(openHalf) * std::pow(std::tan(wideHalf) / std::tan(openHalf), widened));
     const double halfWidth = std::atan(std::max(0.1, _aspect) * std::tan(halfHeight));
     view.fieldOfViewRadians = 2.0 * halfHeight;
+    // It looks where the ship was a moment ago: on the ship itself at the cut, and behind it by the whole of the lag once
+    // the lens is wide.
+    const std::array<double, 3> followed =
+      shipAt(_nowMilliseconds - static_cast<std::int64_t>(std::llround(static_cast<double>(WATCH_LAG_MILLISECONDS) * widened)));
+    const std::array<double, 3> toShip = {followed[0] - view.eye[0], followed[1] - view.eye[1], followed[2] - view.eye[2]};
     // Forward is (-sin yaw, -sin pitch, -cos yaw cos pitch). Turned right by a, the ship stands a to the left; looking down
     // by b more, it stands b higher.
     const double up =
@@ -863,10 +911,20 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   }
   case ArrivalShotKind::Side:
   {
-    // Still, to the side the star lights, level with a point between Command and the ship.
+    // To the side the star lights, level with a point between Command and the ship: closing on it and going round it
+    // until the ship has docked, and leaning toward the ship as it comes in.
+    const double closed =
+      Operated(static_cast<double>(film - shot.fromMilliseconds - MOVE_FROM_MILLISECONDS) /
+                 static_cast<double>(ARRIVAL_DARK_MILLISECONDS + DOCKS_MILLISECONDS + SIDE_SETTLED_AFTER_DOCKING_MILLISECONDS -
+                                     shot.fromMilliseconds - MOVE_FROM_MILLISECONDS),
+               MOVE_EASES_IN, MOVE_EASES_OUT);
     const std::array<double, 3> aim = at(dock, SIDE_AIM_OUT_METERS, 0.0, SIDE_AIM_UP_METERS);
-    view.eye = at(aim, 0.0, -SIDE_METERS, 0.0);
-    LookAlong(view, {aim[0] - view.eye[0], aim[1] - view.eye[1], aim[2] - view.eye[2]});
+    const double away = SIDE_FROM_METERS + (SIDE_METERS - SIDE_FROM_METERS) * closed;
+    const double bearing = SIDE_BEARING_FROM_RADIANS + (SIDE_BEARING_UNTIL_RADIANS - SIDE_BEARING_FROM_RADIANS) * closed;
+    view.eye = at(aim, away * std::sin(bearing), -away * std::cos(bearing), 0.0);
+    const std::array<double, 3> leaned =
+      at(aim, SIDE_LEAN_SHARE * _arrival.ShipOutMeters(_nowMilliseconds - SIDE_LEAN_LAG_MILLISECONDS), 0.0, 0.0);
+    LookAlong(view, {leaned[0] - view.eye[0], leaned[1] - view.eye[1], leaned[2] - view.eye[2]});
     view.nearMeters = 20.0;
     break;
   }
@@ -874,17 +932,22 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
   case ArrivalShotKind::UpTheBell:
   {
     // Ahead of the coasting ship and riding with it, or below the docked ship: off the engine's axis, looking up the bell
-    // at the throat.
-    const std::array<double, 3> aside = shot.kind == ArrivalShotKind::IntoTheBell ? std::array<double, 3>{0.0, 1.0, 0.0} : face;
+    // at the throat. It closes on the bell and goes farther off its axis as the core warms, and draws back the same way
+    // as it cools.
+    const bool warming = shot.kind == ArrivalShotKind::IntoTheBell;
+    const double closer = warming ? moved : 1.0 - moved;
+    const double meters = BELL_FAR_METERS + (BELL_NEAR_METERS - BELL_FAR_METERS) * closer;
+    const double offAxis = BELL_FAR_OFF_AXIS_RADIANS + (BELL_NEAR_OFF_AXIS_RADIANS - BELL_FAR_OFF_AXIS_RADIANS) * closer;
+    const std::array<double, 3> aside = warming ? std::array<double, 3>{0.0, 1.0, 0.0} : face;
     const MeshTransform exhaust = ArrivalExhaustPose(_arrival, _turnRadians, lockHeight, _plan.geometry, _nowMilliseconds);
     const std::array<double, 3> exit = {exhaust[3], exhaust[7], exhaust[11]};
     const std::array<double, 3> axis = Unit({-exhaust[2], -exhaust[6], -exhaust[10]}); // up the bell: the part's -Z
     const std::array<double, 3> throat = {exit[0] + axis[0] * THROAT_IN_BELL_METERS, exit[1] + axis[1] * THROAT_IN_BELL_METERS,
                                           exit[2] + axis[2] * THROAT_IN_BELL_METERS};
-    const double c = std::cos(BELL_OFF_AXIS_RADIANS);
-    const double s = std::sin(BELL_OFF_AXIS_RADIANS);
-    view.eye = {exit[0] + (-axis[0] * c + aside[0] * s) * BELL_METERS, exit[1] + (-axis[1] * c + aside[1] * s) * BELL_METERS,
-                exit[2] + (-axis[2] * c + aside[2] * s) * BELL_METERS};
+    const double c = std::cos(offAxis);
+    const double s = std::sin(offAxis);
+    view.eye = {exit[0] + (-axis[0] * c + aside[0] * s) * meters, exit[1] + (-axis[1] * c + aside[1] * s) * meters,
+                exit[2] + (-axis[2] * c + aside[2] * s) * meters};
     LookAlong(view, {throat[0] - view.eye[0], throat[1] - view.eye[1], throat[2] - view.eye[2]});
     view.nearMeters = 2.0;
     break;
