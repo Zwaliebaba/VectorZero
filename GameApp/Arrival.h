@@ -12,7 +12,7 @@
 namespace GameApp
 {
 
-// The arrival (D298, Design/3DPlan.md section 5): at the first launch of a new run, before the run begins, the player's
+// The arrival (D298, Design/Game/Station.md section 5): at the first launch of a new run, before the run begins, the player's
 // small ship closes on the dark station, docks at Command's lock, and the player brings the station up. This is its
 // course in time and space, with no drawing in it; ArrivalScreen draws it. It is the client's alone: nothing of it is
 // saved, logged or sent (ADR-073).
@@ -31,23 +31,30 @@ enum class ArrivalPhase : std::uint8_t
 inline constexpr std::int64_t ARRIVAL_DARK_MILLISECONDS = 1'200;
 /// How long the stars, the limb and the premise take to come up out of the black.
 inline constexpr std::int64_t ARRIVAL_FADE_MILLISECONDS = 2'500;
-/// How long the premise stands before a look round may move it aside: its 29 words at some 230 a minute, from when the
-/// stars begin to come up.
+/// The pace the premise is read at: its 29 words in 8 s, some 220 a minute (D309). Each of its three lines stands at
+/// least as long as its words take at that pace (D330).
 inline constexpr std::int64_t ARRIVAL_PREMISE_READING_MILLISECONDS = 8'000;
+inline constexpr std::int64_t ARRIVAL_PREMISE_WORDS = 29;
 /// How far the player looks round, about the vertical or up and down, before the premise has faded from it whole.
 inline constexpr double ARRIVAL_PREMISE_ASIDE_RADIANS = 0.35;
-/// How long the ship takes from the start of its approach to the lock: its main engine's burn, then its thrusters' (D327);
-/// with the black, about twenty seconds.
-inline constexpr std::int64_t ARRIVAL_APPROACH_MILLISECONDS = 20'000;
-/// The course (D327, ADR-073 amended for C-36), every figure exact in binary. The main engine brakes the ship, tail first,
-/// from ARRIVAL_START_SPEED at 10 m/s², about 1 g, what a small ship's engine gives, for ARRIVAL_BURN_MILLISECONDS, and
-/// cuts off at ARRIVAL_CUTOFF_SPEED, 25.625 m out. The thrusters then brake it at 0.5125 m/s² to rest at the lock over
-/// the rest of the approach: they turn it over in its first ARRIVAL_TURN_MILLISECONDS, far enough out that its tail
-/// never comes nearer Command's face than it lies when docked, then bring it in belly first. It starts 576.875 m out.
+/// The course (D327, D330; ADR-073), in whole milliseconds and every figure exact in binary. The ship coasts in at
+/// ARRIVAL_START_SPEED for ARRIVAL_COAST_MILLISECONDS from 9,617.625 m out, its engine cold, while its core is brought up
+/// to temperature. Its main engine then brakes it, tail first, at 10 m/s², about 1 g, what a small ship's engine gives,
+/// for ARRIVAL_BURN_MILLISECONDS from ARRIVAL_START_METERS out, and cuts off at ARRIVAL_CUTOFF_SPEED, 25.625 m out. The
+/// thrusters then brake it at 0.5125 m/s² to rest at the lock over ARRIVAL_THRUSTERS_MILLISECONDS: they turn it over in
+/// its first ARRIVAL_TURN_MILLISECONDS, far enough out that its tail never comes nearer Command's face than it lies when
+/// docked, then bring it in belly first. It rests at the lock for ARRIVAL_EMBER_MILLISECONDS while its core cools, before
+/// the camera draws back to the one control.
+inline constexpr std::int64_t ARRIVAL_COAST_MILLISECONDS = 86'000;
 inline constexpr double ARRIVAL_START_METERS = 576.875;
 inline constexpr double ARRIVAL_START_SPEED_METERS_PER_SECOND = 105.125;
 inline constexpr std::int64_t ARRIVAL_BURN_MILLISECONDS = 10'000;
 inline constexpr double ARRIVAL_CUTOFF_SPEED_METERS_PER_SECOND = 5.125;
+inline constexpr std::int64_t ARRIVAL_THRUSTERS_MILLISECONDS = 10'000;
+inline constexpr std::int64_t ARRIVAL_EMBER_MILLISECONDS = 13'000;
+/// How long the approach takes, from the stars to the camera's draw-back: with the black, two minutes to the control.
+inline constexpr std::int64_t ARRIVAL_APPROACH_MILLISECONDS =
+  ARRIVAL_COAST_MILLISECONDS + ARRIVAL_BURN_MILLISECONDS + ARRIVAL_THRUSTERS_MILLISECONDS + ARRIVAL_EMBER_MILLISECONDS;
 /// For how long after the cut-off the thrusters turn the ship from flying tail first, its engine braking it, to nose up
 /// the spire and belly to the lock (Tools/StationModels/README.md section 4).
 inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
@@ -55,16 +62,58 @@ inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
 /// Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb. The engine's hot face (StationPart::Exhaust), the
 /// core seen through the throat, is placed from there.
 inline constexpr float SEAT_SHIP_NOZZLE_EXIT_METERS = 15.0f;
-/// The engine's core (C-36): nuclear thermal, burning hydrogen, at 2,700 K at full power (NASA NTRS 20190002787). At the
-/// cut-off its power is brought down and its exit temperature with it, no faster than the fuel's thermal stresses allow,
-/// about 83 K/s on NERVA's designs (its startup and shutdown transients), while the hydrogen flow carries the decay heat
-/// away.
+/// The engine's core (C-36): nuclear thermal, burning hydrogen, at 2,700 K at full power (NASA NTRS 20190002787). Its
+/// temperature changes no faster than the fuel's thermal stresses allow, about 83 K/s on NERVA's designs, its startup and
+/// shutdown transients: it is brought up to temperature before the burn, at a flow too low to brake the ship, and down
+/// from the cut-off while the hydrogen carries the decay heat away (D330).
 inline constexpr double ARRIVAL_CORE_KELVIN = 2'700.0;
 inline constexpr double ARRIVAL_CORE_FALL_KELVIN_PER_SECOND = 83.0;
-/// When the camera, watching from behind the station while the ship is far, moves round to beside Command's lock (C-36):
-/// before the ship comes so near that the station would hide it, and the premise fades as it begins to.
-inline constexpr std::int64_t ARRIVAL_CAMERA_MOVE_FROM_MILLISECONDS = 8'300;
-inline constexpr std::int64_t ARRIVAL_CAMERA_MOVE_UNTIL_MILLISECONDS = 10'500;
+
+/// What a shot of the arrival shows, and so where its camera stands and what it looks at (D330, Design/Game/Station.md section 5).
+enum class ArrivalShotKind : std::uint8_t
+{
+  Stars,          // 1. the black, then the stars, away from every body
+  HollinOverNose, // 2. Hollin, full, over the ship's nose, then down to Cradle's limb
+  HollinCrossing, // 3. a ship of the first expedition crosses Hollin's face
+  StationAhead,   // 4. the station ahead, a shape that hides stars, from the ship
+  IntoTheBell,    // 5. close on the bell, riding ahead of the ship: the core's face warming to white (D333)
+  BehindCommand,  // 6. from behind and above Command: the white point of the throat, and the burn
+  Side,           // 7. from the side: the turn-over and the docking, the ship small against Command
+  UpTheBell       // 8. docked: the core's face cooling, seen up the bell
+};
+
+/// A shot: from when it runs, on the arrival's clock from its first frame to its next shot or the draw-back; its lens,
+/// across the frame's shorter side, or up its height as C-36's camera behind Command was; and the premise's line it
+/// carries, with when it is laid in and when it has gone. A line fades in and out over ARRIVAL_LINE_FADE_MILLISECONDS
+/// within its time, and never stands over a cut.
+struct ArrivalShot
+{
+  ArrivalShotKind kind = ArrivalShotKind::Stars;
+  std::int64_t fromMilliseconds = 0;
+  double fieldDegrees = 36.0;
+  bool fieldUpTheHeight = false;
+  std::uint8_t line = 0; // 1 to 3, or 0 for none
+  std::int64_t lineFromMilliseconds = 0;
+  std::int64_t lineUntilMilliseconds = 0;
+};
+inline constexpr std::int64_t ARRIVAL_LINE_FADE_MILLISECONDS = 500;
+/// The shots, in order, on the arrival's clock (D330, D333). The black is the first 1.2 s of the first. The core passes
+/// 500 K at 60.7 s and is white from 73.2 s; the burn begins at 87.2 s, cuts off at 97.2 s, the ship docks at 107.2 s,
+/// and the camera draws back to the control at 120.2 s.
+inline constexpr std::array<ArrivalShot, 8> ARRIVAL_SHOTS = {{
+  {ArrivalShotKind::Stars, 0, 40.0, false, 1, ARRIVAL_DARK_MILLISECONDS, 8'500},
+  {ArrivalShotKind::HollinOverNose, 9'000, 10.0, false, 0, 0, 0},
+  {ArrivalShotKind::HollinCrossing, 26'000, 10.0, false, 2, 27'000, 39'500},
+  {ArrivalShotKind::StationAhead, 40'000, 6.0, false, 3, 41'000, 54'000},
+  {ArrivalShotKind::IntoTheBell, 64'000, 20.0, false, 0, 0, 0},
+  {ArrivalShotKind::BehindCommand, 76'000, 36.0, true, 0, 0, 0},
+  {ArrivalShotKind::Side, 95'500, 40.0, false, 0, 0, 0},
+  {ArrivalShotKind::UpTheBell, 108'000, 20.0, false, 0, 0, 0},
+}};
+/// Where the wreck of the first expedition crosses Hollin's face in shot 3, on the arrival's clock, and how long it takes
+/// to cross through the disc's middle.
+inline constexpr std::int64_t ARRIVAL_WRECK_CROSSES_MILLISECONDS = 33'000;
+inline constexpr std::int64_t ARRIVAL_WRECK_CROSSING_MILLISECONDS = 5'000;
 /// How long the camera takes to draw back from the ship to the whole station once it is docked.
 inline constexpr std::int64_t ARRIVAL_DRAW_BACK_MILLISECONDS = 2'500;
 /// How long the light takes to climb from Command to the keel and the head of the spire.
@@ -80,7 +129,7 @@ inline constexpr std::int64_t ARRIVAL_HANDOFF_MILLISECONDS = 350;
 
 /// The direction the star stands in, from the station, in the station's world (+Y up the spire, away from Cradle) with
 /// the station unturned, its lock facing +Z: ahead of the camera as the ship comes in, 20 degrees above the level and to
-/// the left, so that the station is lit from behind and is a dark shape against the stars (Design/3DPlan.md section 3).
+/// the left, so that the station is lit from behind and is a dark shape against the stars (Design/Game/Station.md section 3).
 /// It is a moment of the orbit's: the station passes into the moon's shadow and out again, and the arrival is on the day
 /// side. ArrivalSunToward turns it with the station.
 inline constexpr std::array<float, 3> ARRIVAL_SUN_TOWARD = {-0.43f, 0.34f, -0.84f};
@@ -112,8 +161,13 @@ public:
   /// false at any other moment, when it changes nothing.
   bool BringUp(std::int64_t _nowMilliseconds) noexcept;
 
-  /// How far into the approach the arrival is, from 0 at its start to ARRIVAL_APPROACH_MILLISECONDS at the lock.
+  /// How far into the approach the arrival is, from 0 at its start to ARRIVAL_APPROACH_MILLISECONDS at the draw-back.
   [[nodiscard]] std::int64_t ApproachMilliseconds(std::int64_t _nowMilliseconds) const noexcept;
+  /// How far into the film the arrival is, from its first frame, the black's: ARRIVAL_SHOTS's clock, held at the
+  /// draw-back, and there from a skip.
+  [[nodiscard]] std::int64_t FilmMilliseconds(std::int64_t _nowMilliseconds) const noexcept;
+  /// The shot that runs at _nowMilliseconds, from ARRIVAL_SHOTS: the last one from the draw-back on.
+  [[nodiscard]] std::size_t ShotIndex(std::int64_t _nowMilliseconds) const noexcept;
   /// When the approach begins, on the clock: after the black, or earlier by however much was skipped.
   [[nodiscard]] std::int64_t ApproachStartMilliseconds() const noexcept
   {
@@ -175,6 +229,8 @@ struct ArrivalView
   double yawRadians = 0.0;   // about +Y, from looking along -Z, counter-clockwise seen from above
   double pitchRadians = 0.0; // down from the level
   double fieldOfViewRadians = 0.6;
+  double nearMeters = 2.0; // the depth the mesh pass draws between
+  double farMeters = 6'000.0;
 };
 
 /// The arrival's camera on a frame (ADR-072): the clip transform the mesh pass draws with, where a point of the world is
@@ -244,6 +300,16 @@ private:
 /// The point the ship's centre docks at: Command's lock, out from its face by the ship's belly (README section 4).
 [[nodiscard]] std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters,
                                                      const StationGeometry& _geometry) noexcept;
+
+/// The wreck of a ship of the first expedition (D330): a survey ship, dark, in orbit near the station, where shot 3's
+/// camera sees it cross Hollin's face. It stands at the lock's height, on the station's own orbit, so that it keeps its
+/// place against the station: it is a fixed object of the world, in the film and afterwards in the base view's sky.
+[[nodiscard]] std::array<double, 3> ArrivalWreckPlace(double _turnRadians, float _lockHeightMeters,
+                                                      const StationGeometry& _geometry) noexcept;
+/// Its pose at _milliseconds on any clock: at its place, in one slow tumble about an axis of its own, with nothing to
+/// hold it.
+[[nodiscard]] NeuronClient::MeshTransform ArrivalWreckPose(double _turnRadians, float _lockHeightMeters, const StationGeometry& _geometry,
+                                                           std::int64_t _milliseconds) noexcept;
 
 /// What the arrival lets the player hear at a moment (ADR-082): the ear is the camera, where it stands and which way it
 /// looks; the ship's main engine is heard from its bell's exit, as hard as it burns, and its velocity, metres a second,

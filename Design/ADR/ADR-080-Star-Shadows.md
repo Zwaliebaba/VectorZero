@@ -1,6 +1,6 @@
 # ADR-080 — The star casts shadows
 
-Status: accepted for its design, 16 December 2026; its cost figures are open until the owner's measure. It records C-33, built from D321 (`Design/3DPlan.md`): every solid part and ship shades what lies behind it from the star, with the edge Valen's disc gives. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with `--measure-lights` as section 7 of `Tools/StationModels/README.md` says; CI's runner has no real GPU, so none are given here. It is a record of its own rather than an amendment of ADR-078, since the star's map is a second shadow system beside the lamps', with its own view, filter and remake rule; ADR-078's amendment of the same day records where the two differ.
+Status: accepted for its design, 16 December 2026; its cost figures are open until the owner's measure. It records C-33, built from D321 (`Design/Game/Station.md`): every solid part and ship shades what lies behind it from the star, with the edge Valen's disc gives. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with `--measure-lights` as section 7 of `Tools/StationModels/README.md` says; CI's runner has no real GPU, so none are given here. It is a record of its own rather than an amendment of ADR-078, since the star's map is a second shadow system beside the lamps', with its own view, filter and remake rule; ADR-078's amendment of the same day records where the two differ.
 
 ## Context
 

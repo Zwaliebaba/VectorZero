@@ -53,7 +53,7 @@ namespace
 
 } // namespace
 
-// The base drawn as its station (D296, D303, Design/3DPlan.md section 3), from the README's table of parts.
+// The base drawn as its station (D296, D303, Design/Game/Station.md section 3), from the README's table of parts.
 TEST_CLASS(BaseStationTests)
 {
 public:

@@ -1,6 +1,6 @@
 # Vector:Zero: The System Map's Look
 
-**Status.** Sections 2.13, 2.15 and 2.18, the system map before the continuous map of `System-Map.md` 2.19, of `Overhaul.md`, moved here whole on 18 December 2026 and kept under their numbers, so that a section of `Overhaul.md` cited in the log, an ADR or a review and the same number here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), with a table of where each of its sections went, and no rule is read there. Where this text cites a section on another page, it names the page.
+**Status.** Sections 2.13, 2.15 and 2.18, the system map before the continuous map of `System-Map.md` 2.19, of `Overhaul.md`, moved here whole on 18 December 2026 and kept under their numbers (D335), so that a section of `Overhaul.md` cited in the log, an ADR or a review and the same number here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), with a table of where each of its sections went, and no rule is read there. Where this text cites a section on another page, it names the page.
 
 **How to read it.** Every statement is in one of the states of `Design/README.md` section 3. Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
@@ -152,7 +152,7 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 
 **Amended (D194).** No body of Valen has land and ocean, or clouds of water: at 95 K and colder none can. Cradle is an ice shell, drawn as one, and the other palettes keep only what their cold allows (`Playtest-8-December.md` 2.17).
 
-**Amended (D296, D297).** The planet with its sites gives way to the base's station in orbit, drawn in 3D from models, with the body below it. D179's frame round it stands, and the bodies stay procedural. `3DPlan.md` holds the design. Until the station is built, this section describes the build.
+**Amended (D296, D297).** The planet with its sites gives way to the base's station in orbit, drawn in 3D from models, with the body below it. D179's frame round it stands, and the bodies stay procedural. `Game/Station.md` holds the design. Until the station is built, this section describes the build.
 
 **Decided (D182). "Choose your next module" is a hint, not a decision.** Hints have their own style on the rail, and they are not counted with the decisions. Their content comes with SA.7 (D118), and this slice builds only the hint's style and its place on the rail. The one nudge already on the rail, what to build on the free sites (D106), moves into that place.
 

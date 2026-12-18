@@ -1,19 +1,8 @@
-# Vector:Zero: the base as a station in 3D
+# Vector:Zero: the base as a station in 3D, and the arrival
 
-**Status.** Written by the leader on 15 December 2026 from the owner's brief of that day. The owner ruled on it the same day, and four decisions stand on this page: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3, and starts C-16 before the device figures, in section 8; D330 makes the arrival a film of about two minutes, in section 5. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
+**Status.** Sections 2 to 7 and 9 of the plan for the station, `Archive/3DPlan.md`, moved here whole on 18 December 2026 and kept under their numbers (D335), so that the plan's section 5 and section 5 here name the same text. The plan's brief, its section 1 and its order of work, section 8, are a record in `Archive/3DPlan.md`, which says where each section went.
 
-**The owner's brief.** The home base is today a 2D planet with boxes. It becomes a station like the reference picture: a tall dark spire in space. The player arrives in a small ship, finds it dark, and switches it on. The modules of today are then built on it. Ships that are built are seen as 3D ships, waiting to be sent. The solar system and the game's logic do not change.
-
-**The reference picture** is a screenshot of another game's station. It sets the mood: a vertical stack of sections, backlit, dark, with fine antennae. The station drawn here is our own shape. Nothing of the picture's model is copied.
-
-## 1. What stands in the way
-
-Four facts shape this plan. Each was read from the tree.
-
-1. **The renderer cannot draw a solid.** It has no depth buffer and no triangle mesh: every pipeline draws quads, and a planet is a sphere worked out in the pixel shader (`Renderer.cpp`, ADR-041, ADR-045). The game holds no asset at all besides the glyph atlas. A station needs a new pipeline, and it is the first engineering decision.
-2. **The base screen is a diagram that works.** Ten fixed sites, marks shaped by family, labels, targets of 9 mm, and a form for the phone (ADR-047, D209). A solid hides its far side and overlaps itself. The station must keep every site in sight and in reach without turning it.
-3. **A station was not where the design put the base.** Cradle is an ice moon and "the colony lives under domes" (D194). A Mine and an Ice works do not sit on a spire in orbit, and D193 holds every picture to the right physics. D296 answers it.
-4. **The first sitting is what G0 measures.** An arrival and a switch come before the first build, inside the thirty minutes D50 and D184 laid out.
+The owner ruled on the plan on 15 December 2026, and four decisions stand from that day: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3; D330 makes the arrival a film of about two minutes, and D333 and D334 settle its warm-up and its wreck, in section 5. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
 
 ## 2. The decisions
 
@@ -119,7 +108,7 @@ A later launch opens on the lit station while the empire is one bound group, and
   2. Hollin, full, over the ship's nose, which points back the way it came since it flies tail first; then down to Cradle's limb.
   3. A ship of the first expedition crosses Hollin's face with no light of its own, and the second line.
   4. The station ahead, a shape that hides stars, and the third line.
-  5. Close on the bell, from ahead of the ship and riding with it: the core warms from dark through red and orange to white, the ember of shot 7 in reverse (D333).
+  5. Close on the bell, from ahead of the ship and riding with it: the core warms to white in the star's light, which falls into the bell: grey, then salmon, then pale yellow, then white, where the ember of shot 8, in shade, goes white, orange, red and out (D333, D334).
   6. From behind Command: the white point of its throat, and the burn.
   7. From the side, wide: the turn-over and the docking, the ship small against Command.
   8. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The station is then wholly dark.
@@ -178,36 +167,17 @@ A later launch opens on the lit station while the empire is one bound group, and
 
 **Tests and previews.** `BaseViewTests` reads marks from the layout and taps their centres, so its 86 tests should hold if the layout's meaning holds. The 53 preview scenarios of the base are remade, and their phone taps at fixed pixels move.
 
-## 8. The order of work
-
-Each step is an item of band C in `Plan.md`, and one pull request unless it says otherwise. **Decided (D303):** C-16 starts while the owner measures C-14 on the devices; if the figures are too dear, the texture fallback of section 9 goes under C-16's screen in a follow-up.
-
-| Item | Step | Done when |
-|---|---|---|
-| C-14 | **The spike.** A depth buffer, one lit pipeline, the baked table's layout, and one dark and one lit spire of plain sections | The owner runs it on the tablet and on x64; frame time at rest and in motion is measured; the ADR is written from the figures |
-| C-15 | The Blender scripts and the baker: every section, the collar, the trusses, four hulls | The owner approves the renders; the bake is the same bytes on every run; the software preview draws it |
-| C-16 | The station in `BaseScreen` behind the same layout, with callouts | Every existing base test passes; three size classes previewed |
-| C-17 | The states of section 3, the Shield's among them | A scenario for each state |
-| C-21 | The Shield as the field's glow (D305): a pass of added light in the mesh pipeline, the capsule in place of the lattice, the drift along the field's lines and the brightening where it is struck; then the filaments' contrast and the coils of D310 | The owner approves its look; its cost is measured on x64 and on the tablet as an amendment of ADR-072 |
-| C-22 | The system map's sky behind the station's views (D307): the base screen, the bench and the arrival; the stars dimmed while a lit body or the station fills the view | The camera's turn and glide move the stars and the screen does not; the base tests unchanged |
-| C-18 | The four hulls at the Dock; tap to send; leaving and arriving | Send-sheet tests unchanged; a ship is told from another in silhouette |
-| C-24 | On a tablet, an open sheet over the Operations rail (D311) | The station keeps its size with a sheet open; the sheet tests unchanged; the tablet previewed with a sheet open |
-| C-25 | Linear light (D312): the 3D passes lit in linear terms and encoded to sRGB on output, the interface unchanged | The interface's pixels unchanged; before and after of the base screen, the arrival and the system map; the cost measured on x64 and noted for the tablet |
-| C-27 | The far discs in linear light (D312): the planets' and Hollin's palettes re-authored so the disc shader lights them in linear terms, and the map's art checks re-baselined | Before and after of the system map and the arrival for the owner's look; the art checks pass on their new baselines |
-| C-19 | The arrival and the switch; the first hint after it | The run's first save is byte for byte today's; G0Report reads the first sitting as before |
-| C-20 | The handoff from the map, and the other bases | The map's tests; Veil and Marrow previewed |
-| C-23 | One base screen and no bench (D308): the old screen and its fallback removed, `--station` and `--station-msaa` and the bench removed, the station's pass time in `--frame-log`'s line | The game starts on the station; a table that cannot be read stops the launch with a message; ADR-072 says how a device is measured now |
-| C-12 | The owner's runs, once, on this build | The owner's pass; then C-13, the cut |
-
 ## 9. Risks, and what is open
 
 - **The cut waits on a pipeline not yet measured.** C-14 goes first and alone for that reason. If its figures are bad on the tablet, the fallback is the station drawn once to a texture and redrawn only on change, and the owner hears before C-16 starts.
 - **The look disappoints.** Scripted parts can read as crates on a pole. The owner sees renders at C-15 and approves shapes before the screen is built on them.
 - **Reach on a phone.** Ten callouts beside a spire at 70 mm are tight. If they do not fit at 9 mm, the phone keeps a list beside a smaller spire.
-- **G0 measures a longer opening.** The arrival adds under a minute before the first build. `Tools/G0Report` must still read the first sitting as it does.
+- **G0 measures a longer opening.** The arrival adds about two minutes before the first build since D330. `Tools/G0Report` must still read the first sitting as it does, and C-39's tests hold that it does.
 
 **Decided (D302). The shapes' direction.** From C-15's first renders, the owner approved the stacked spire, its order from the mast to the keel (Array, Lab, Command, Dock, Habitat, Shipyard, Depot, the keel), and levels shown as a count of tanks, rings, dishes and arms. Under D193 the leader returned three corrections the same day: no wings or fins on a hull, a fission reactor at the keel in place of solar arrays, which would gather 18 W/m² out here, and radiators where heat is made.
 
-**Open, for the owner:** the revised renders, and the lit look on the device, from C-14.
+**Decided (D336). The revised renders are approved.** The owner approved the renders made after D302's corrections: no wings or fins, a fission reactor at the keel, and radiators where heat is made.
+
+**Open, for the owner:** the lit look on the device, from C-14, in C-12's runs.
 
 **The pages that follow the build.** `Game/System-Map-Look.md` 2.15 and `Game/Playtest-8-December.md` 2.17, `UIDesignSystem.md` 7 and 10 and `Game/Story.md` carry a line for the decisions above and describe today's build until the station replaces it; each is rewritten in the pull request that changes what it describes. ADR-041, ADR-047 and ADR-050 gain their amendments the same way, and the pipeline gets an ADR of its own at C-14.

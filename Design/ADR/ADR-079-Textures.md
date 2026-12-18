@@ -1,6 +1,6 @@
 # ADR-079 — The parts carry textures
 
-Status: accepted for its design, 16 December 2026; its cost figures and the budget are open until the owner's measure. It records C-31, built from D320 (`Design/3DPlan.md`): a part's file may carry three images, a base colour, an emission and a normal map, PNG inside its `.glb`. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below was measured on one. The images' budget is set from those figures, and the record is not accepted until they are in. It amends ADR-072's vertex and pixel shader, ADR-077's files and ADR-078's lit pass.
+Status: accepted for its design, 16 December 2026; its cost figures and the budget are open until the owner's measure. It records C-31, built from D320 (`Design/Game/Station.md`): a part's file may carry three images, a base colour, an emission and a normal map, PNG inside its `.glb`. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below was measured on one. The images' budget is set from those figures, and the record is not accepted until they are in. It amends ADR-072's vertex and pixel shader, ADR-077's files and ADR-078's lit pass.
 
 ## Context
 

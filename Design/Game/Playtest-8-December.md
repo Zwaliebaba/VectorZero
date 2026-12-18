@@ -1,6 +1,6 @@
 # Vector:Zero: The Owner's Playtest of 8 December
 
-**Status.** Section 2.17 of `Overhaul.md`, moved here whole on 18 December 2026 and kept under its number, so that a section of `Overhaul.md` cited in the log, an ADR or a review and the same number here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), with a table of where each of its sections went, and no rule is read there. Where this text cites a section on another page, it names the page.
+**Status.** Section 2.17 of `Overhaul.md`, moved here whole on 18 December 2026 and kept under its number (D335), so that a section of `Overhaul.md` cited in the log, an ADR or a review and the same number here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), with a table of where each of its sections went, and no rule is read there. Where this text cites a section on another page, it names the page.
 
 **How to read it.** Every statement is in one of the states of `Design/README.md` section 3. Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
@@ -160,7 +160,7 @@ A body named nowhere above takes one of the four cold palettes. Before, it could
 
 This amends D181's "land, ocean and cloud". ADR-041 holds the engineering.
 
-**Amended (D296).** A base is a station in orbit round its body. Of Cradle's works, the Mine and the Ice works stand on the ice, and nothing else of the colony does (`3DPlan.md`).
+**Amended (D296).** A base is a station in orbit round its body. Of Cradle's works, the Mine and the Ice works stand on the ice, and nothing else of the colony does (`Game/Station.md`).
 
 **Why.** The owner asked that what is shown follow physics. An Earth-like moon at 8.6 AU breaks that more plainly than anything else on screen.
 

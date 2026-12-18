@@ -1,6 +1,6 @@
 # Vector:Zero: The System Map
 
-**Status.** Section 2.19 of `Overhaul.md`, moved here whole on 14 December 2026 and kept under its number, so that a citation of 2.19 of `Overhaul.md` and 2.19 here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), and its other sections are on pages beside this one, under their numbers, since 18 December 2026. Where this text cites one of them, it names the page.
+**Status.** Section 2.19 of `Overhaul.md`, moved here whole on 14 December 2026 and kept under its number, so that a citation of 2.19 of `Overhaul.md` and 2.19 here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), and its other sections are on pages beside this one, under their numbers, since 18 December 2026 (D335). Where this text cites one of them, it names the page.
 
 ## 2.19 One continuous system map
 

@@ -1,6 +1,6 @@
 # ADR-076 — The models are files the game loads at startup
 
-Status: accepted, 16 December 2026. It records C-28, built from D316: the station's and the ships' models are files the owner edits by hand in Blender, and the game reads them (`Design/3DPlan.md`). It amends ADR-072, whose baked table, reader and resource it replaces; its pipeline, light and glow are unchanged. **Amended by ADR-077 (C-29):** the files are glTF 2.0 binaries that give the colours and the points as well as the triangles, read by `NeuronClient/GltfModel.cpp`; this record's format and loader are history, and its copy step, its folder beside the executable and its rules for the triangles stand.
+Status: accepted, 16 December 2026. It records C-28, built from D316: the station's and the ships' models are files the owner edits by hand in Blender, and the game reads them (`Design/Game/Station.md`). It amends ADR-072, whose baked table, reader and resource it replaces; its pipeline, light and glow are unchanged. **Amended by ADR-077 (C-29):** the files are glTF 2.0 binaries that give the colours and the points as well as the triangles, read by `NeuronClient/GltfModel.cpp`; this record's format and loader are history, and its copy step, its folder beside the executable and its rules for the triangles stand.
 
 ## Context
 

@@ -3,7 +3,7 @@
 usage: python3 Tools/StationModels/Render.py [NAME ...] [--out DIR] [--backfaces]
 
 With no name it renders every picture. Each is lit by one distant light, Valen's disc, under a dark sky, which is
-how the station will be seen: the star gives 18 W/m2 out here (Design/3DPlan.md section 3). The camera's
+how the station will be seen: the star gives 18 W/m2 out here (Design/Game/Station.md section 3). The camera's
 exposure is set for that light, as an eye's would be. A face in shadow is given a hundredth of its own colour,
 so that it keeps its edge against the sky. A lit part's lamps' lights (ADR-078) light it and what is round it, each
 as strong against the star as the game makes it: I candela give I / d^2 lux against the star's STAR_LUX.

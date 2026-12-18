@@ -1,6 +1,6 @@
 # ADR-072 — The station's mesh pipeline: a depth buffer, lit triangles and the baked table
 
-Status: **draft, 15 December 2026, for the leader's review.** It records the spike of C-14 (`Design/3DPlan.md`, section 8), which D299 put before G0's build is cut. Nothing in it has run on a GPU: it was written and tested on Linux, where there is no Direct3D, and compiled by CI. Every figure that needs hardware reads "not yet measured", and the owner fills them from the base screen, by `--frame-log` and PIX, on an x64 PC and on the ARM64 tablet. The record is not accepted until they are. **Amended for the Shield's glow (C-21, D305, D306)**, below; **by ADR-076 (C-28):** the table is no longer baked into the executable but read at startup from one OBJ file a part in GameData/Models, which the owner edits in Blender, and the sections "The baked table", "The reader" and "The table is a resource of the executable" are history; **by ADR-077 (C-29):** the files are glTF and give the six materials' colours, which were the theme's here (`StationMaterials`, section "Amended, 15 December 2026: light in light"), and the points ships stand by; and **by D308 (C-23):** the developer bench this record built is gone, with `--station` and `--station-msaa`; the base screen is the station at every launch, and a table or a pipeline that cannot be made stops the launch. **By ADR-078 (C-30, D319):** the lamps' lights light what is round them and cast shadows, and every face's tenth of the lamp's colour (section "The light") is gone. **By ADR-079 (C-31, D320):** a part may carry a base colour, an emission and a normal map, and the vertex is 52 bytes.
+Status: **draft, 15 December 2026, for the leader's review.** It records the spike of C-14 (`Design/Archive/3DPlan.md`, section 8), which D299 put before G0's build is cut. Nothing in it has run on a GPU: it was written and tested on Linux, where there is no Direct3D, and compiled by CI. Every figure that needs hardware reads "not yet measured", and the owner fills them from the base screen, by `--frame-log` and PIX, on an x64 PC and on the ARM64 tablet. The record is not accepted until they are. **Amended for the Shield's glow (C-21, D305, D306)**, below; **by ADR-076 (C-28):** the table is no longer baked into the executable but read at startup from one OBJ file a part in GameData/Models, which the owner edits in Blender, and the sections "The baked table", "The reader" and "The table is a resource of the executable" are history; **by ADR-077 (C-29):** the files are glTF and give the six materials' colours, which were the theme's here (`StationMaterials`, section "Amended, 15 December 2026: light in light"), and the points ships stand by; and **by D308 (C-23):** the developer bench this record built is gone, with `--station` and `--station-msaa`; the base screen is the station at every launch, and a table or a pipeline that cannot be made stops the launch. **By ADR-078 (C-30, D319):** the lamps' lights light what is round them and cast shadows, and every face's tenth of the lamp's colour (section "The light") is gone. **By ADR-079 (C-31, D320):** a part may carry a base colour, an emission and a normal map, and the vertex is 52 bytes.
 
 It adds to ADR-045's renderer and takes nothing from it. Its last line of "What it forecloses", "No depth buffer", now holds for everything but a mesh pass.
 
@@ -132,7 +132,7 @@ The renderer then sets its own root signature, heap, constants and topology agai
 
 **A material is a flat colour, one of six, and the game sends the six.** The base screen takes them from the theme's colours (`Ui.h`): steel for the hull and the truss, a darker plate, deep space for glass, amber for a lamp, steel blue for the accent. `DesignTokens.h` holds motion and measures and no colour, so no colour token was there to fit; the lamps' rise takes its time from `MOTION_CHANGE_FLASH_SECONDS`.
 
-There are no shadows and no textures. A face on the night side is close to the sky's own colour, which is the silhouette `3DPlan.md` section 3 asks for.
+There are no shadows and no textures. A face on the night side is close to the sky's own colour, which is the silhouette `Game/Station.md` section 3 asks for.
 
 ### Anti-aliasing
 
@@ -193,7 +193,7 @@ Two cautions for whoever reads the figures:
 
 ### The rest state
 
-**The base screen draws when something changes and stops when it settles** (`3DPlan.md`, section 6): the client draws a frame only when the window asks for one. While a drag turns the station, input draws the frames; let go, the station holds its turn for 3 s, eases back over 0.6 s, and asks for four frames more, so that the GPU's times, which come back two frames late, are the picture's own; then it asks for none (`StationTurn`, ADR-047's amendment of 15 December 2026).
+**The base screen draws when something changes and stops when it settles** (`Game/Station.md`, section 6): the client draws a frame only when the window asks for one. While a drag turns the station, input draws the frames; let go, the station holds its turn for 3 s, eases back over 0.6 s, and asks for four frames more, so that the GPU's times, which come back two frames late, are the picture's own; then it asks for none (`StationTurn`, ADR-047's amendment of 15 December 2026).
 
 **The Shield's drift is the one exception (D306),** and it belongs to the station's view on the base screen. The rule is `GameApp::PaceOf` (`ShieldGlow.h`): every frame while anything moves, settles or is struck; fifteen frames a second while a built Shield is drawn, some of it is in the view and nothing else moves; none otherwise. `SecondsToNextFrame` turns a pace into the time the client sets its next frame due, as it does for a run's clock, and `PartInView` says the Shield is out of the view only when every corner of the capsule's box is beyond one and the same plane of the view. The base screen asks for its next frame through them: `BaseScreen::Show` takes the sooner of the station's ease and the Shield's pace, a fifteenth of a second for the drift and the display's 16 ms during a strike, and neither without a clock. The system screen passes it on as it passes the ease.
 
@@ -249,13 +249,13 @@ The owner measured both rows on 15 December 2026 on a Release build of main afte
 Also not yet measured, and the owner's to judge on the device:
 - whether the fine parts, the truss most of all, alias without the four samples, and whether four are enough;
 - the video memory the depth buffer and the four-sample targets take at the tablet's size;
-- the lit look, which `3DPlan.md` section 9 leaves open until the device shows it.
+- the lit look, which `Game/Station.md` section 9 leaves open until the device shows it.
 
 ## What it forecloses
 
 - **One timed pass a frame.** A frame's second mesh pass is drawn and not timed.
 - **A part is never mirrored.** A place with a negative determinant would be lit inside out and drawn from behind.
-- **Opaque solids, and light added after them.** A part is a solid or it is glow (C-21). A build's frame of struts (`3DPlan.md`, section 3), if it is to be seen through, needs a third, blended pass, or thin solid struts; glow is light and cannot darken what is behind it.
+- **Opaque solids, and light added after them.** A part is a solid or it is glow (C-21). A build's frame of struts (`Game/Station.md`, section 3), if it is to be seen through, needs a third, blended pass, or thin solid struts; glow is light and cannot darken what is behind it.
 - **A solid has a depth only against other solids of its pass.** A callout or a mark drawn after the pass is over the station wherever it is, which is what the diagram's callouts want.
 - **The resource is the executable's.** Whatever draws the station outside `VectorZero.exe` needs the table handed to it another way: the Linux preview reads the committed file, and the native preview driver draws no base.
 - **No base screen without the pipeline (D308).** A device that cannot make the mesh pipeline, or a build whose table cannot be read, does not start: there is no 2D base screen to fall back on.

@@ -75,7 +75,7 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 
 **Motion is bounded:**
 - A repeating pulse takes two seconds. One queued order may draw one outward 360 ms stroke beside its arrow (D331). The stroke signals local queuing only. A refusal keeps its report and reason.
-- Windows reduced motion settles controls and travel directly and preserves the player's explicit start action. [System Map](Game/System-Map.md) governs camera travel and cursor zoom. [The arrival plan](3DPlan.md) governs the approach to the station.
+- Windows reduced motion settles controls and travel directly and preserves the player's explicit start action. [System Map](Game/System-Map.md) governs camera travel and cursor zoom. [The arrival plan](Game/Station.md) governs the approach to the station.
 - Nothing flashes for good.
 - Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, the 60 s after any input, or while a flash or a new mark is fading. At rest the map is drawn again only when its own clock asks: once a minute, or when something moves half a pixel (ADR-043).
 
@@ -293,7 +293,7 @@ The size classes and their navigation are Interface.md 3's. Which class a screen
 
 ## 10. The Outpost screen
 
-By D296 the planet in this screen gives way to the base's station in 3D (`3DPlan.md`). The frame, the panels and the marks' shapes stand. This section describes the build until the station replaces the planet.
+By D296 the planet in this screen gives way to the base's station in 3D (`Game/Station.md`). The frame, the panels and the marks' shapes stand. This section describes the build until the station replaces the planet.
 
 ```
 ┌ VECTOR:ZERO  Outpost  System map ─────────── MATERIALS +6/day  PROPELLANT +1/day  STAFF 4 free  DAY 1 19:01 ┐

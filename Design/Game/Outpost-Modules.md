@@ -1,6 +1,6 @@
 # Vector:Zero: The Outpost's Modules
 
-**Status.** Section 3, with 3.1, of `Overhaul.md`, moved here whole on 18 December 2026 and kept under their numbers, so that a section of `Overhaul.md` cited in the log, an ADR or a review and the same number here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), with a table of where each of its sections went, and no rule is read there. Where this text cites a section on another page, it names the page.
+**Status.** Section 3, with 3.1, of `Overhaul.md`, moved here whole on 18 December 2026 and kept under their numbers (D335), so that a section of `Overhaul.md` cited in the log, an ADR or a review and the same number here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), with a table of where each of its sections went, and no rule is read there. Where this text cites a section on another page, it names the page.
 
 **How to read it.** Every statement is in one of the states of `Design/README.md` section 3. Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 

@@ -46,7 +46,7 @@ struct BaseScreenResult
   std::optional<OutToSystem> system; // a pinch or the wheel out past the base's widest: out to the system map (D165)
   std::optional<RailJump> jump;      // a card of the rail, for the system screen to route (SA.8); see RouteJumps
   bool pulsing = false;              // LIVE or a job's head pulses on screen (D201): worth a redraw at the star's cadence
-  // The station holds a turn, eases back or settles (Design/3DPlan.md section 3): the next frame is due this many
+  // The station holds a turn, eases back or settles (Design/Game/Station.md section 3): the next frame is due this many
   // milliseconds on, on the clock SetClock gives. Nothing once it rests.
   std::optional<std::int64_t> redrawAfterMilliseconds;
 };
@@ -245,7 +245,7 @@ public:
 
   /// The Shield was struck at _atMilliseconds on the clock SetClock gives, _aroundRadians round the axis from +X toward
   /// +Z and _heightShare of the way up its capsule (C-21): its glow brightens there and along the field's line, and is
-  /// gone in SHIELD_STRIKE_SECONDS. A siege's fire is to call it (Design/3DPlan.md section 3).
+  /// gone in SHIELD_STRIKE_SECONDS. A siege's fire is to call it (Design/Game/Station.md section 3).
   void StrikeShield(double _aroundRadians, float _heightShare, std::int64_t _atMilliseconds) noexcept
   {
     m_strike = ShieldStrikeAt{_aroundRadians, _heightShare, _atMilliseconds};
@@ -356,7 +356,7 @@ private:
   [[nodiscard]] std::wstring WallsName(const BaseSnapshot& _base) const;
   /// The Shield's callout: its name, and under it the time left or "queued" while its job is in the queue (D313).
   [[nodiscard]] SiteWords WallsWords(const NeuronClient::Ui& _ui, const BaseSnapshot& _base) const;
-  /// A drag across the station turns it (Design/3DPlan.md section 3): one that starts on _region and not on a panel.
+  /// A drag across the station turns it (Design/Game/Station.md section 3): one that starts on _region and not on a panel.
   void ReadStationDrag(const NeuronClient::Ui& _ui, const NeuronClient::Rect& _region);
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowShips(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);

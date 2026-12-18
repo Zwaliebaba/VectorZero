@@ -4127,7 +4127,7 @@ public:
 
   TEST_METHOD(EachShipWaitsAtTheStationAsItsOwnHullAndTheSeatsAtTheLock)
   {
-    // C-18, Design/3DPlan.md section 4: each docked ship is its own hull at its true scale (D302), the trader's while it
+    // C-18, Design/Game/Station.md section 4: each docked ship is its own hull at its true scale (D302), the trader's while it
     // calls, and the seat's own at Command's lock while the seat is here. A tap on one of the base's opens its send
     // sheet, as tapping a dart did; the trader's and the seat's are not the base's to send.
     for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
@@ -4292,7 +4292,7 @@ public:
 
   TEST_METHOD(AShipSentBacksOffItsArmAndLeavesAndOneArrivingComesIn)
   {
-    // C-18, Design/3DPlan.md section 4: a ship the report has newly flying from here backs off its arm and leaves along
+    // C-18, Design/Game/Station.md section 4: a ship the report has newly flying from here backs off its arm and leaves along
     // its course over SHIP_LEAVE_SECONDS, drawn at the display's pace, before the map takes it over; a ship newly docked
     // from a flight here does the same backwards. The others keep their berths. A screen that was away replays nothing.
     BaseHarness harness(BASE_TABLET, BaseFixture::Moment::WeekOne);

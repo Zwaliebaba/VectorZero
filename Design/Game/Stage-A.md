@@ -1,6 +1,6 @@
 # Vector:Zero: Stage A
 
-**Status.** Sections 1, 2.1 to 2.11, 2.14 and 2.16 of `Overhaul.md`, moved here whole on 18 December 2026 and kept under their numbers, so that a section of `Overhaul.md` cited in the log, an ADR or a review and the same number here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), with a table of where each of its sections went, and no rule is read there. Where this text cites a section on another page, it names the page.
+**Status.** Sections 1, 2.1 to 2.11, 2.14 and 2.16 of `Overhaul.md`, moved here whole on 18 December 2026 and kept under their numbers (D335), so that a section of `Overhaul.md` cited in the log, an ADR or a review and the same number here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), with a table of where each of its sections went, and no rule is read there. Where this text cites a section on another page, it names the page.
 
 **How to read it.** Every statement is in one of the states of `Design/README.md` section 3. Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
@@ -136,7 +136,7 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Decided (D91). The screen the game opens on follows the empire.** While the empire is one bound group, the game opens on the home base view. Once the player holds a far colony (D90), it opens on the system map. This follows D23's arc from commander to sovereign.
 
-**Amended (D298).** A run's first launch opens on the arrival at the dark station, and the base view follows the switch (`3DPlan.md`).
+**Amended (D298).** A run's first launch opens on the arrival at the dark station, and the base view follows the switch (`Game/Station.md`).
 
 **Set aside:** always opening on the base, with the map one tap away; and always opening on the map.
 

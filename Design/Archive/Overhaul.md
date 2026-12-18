@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-**Archived (D326, 18 December 2026):** every section of this document is now on a topic page under `Game/`, kept under its number, as the table below says, and the open items that still stand are on those pages. It is kept because the reviews' records cite it by section and by line. No rule is read here.
+**Archived on 18 December 2026 (D335).** Every section of this document is now on a topic page under `Game/`, kept under its number, as the table below says, and the open items that still stand are on those pages. It is kept because the reviews' records cite it by section and by line. No rule is read here.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -14,7 +14,7 @@ Where the owner gave a reason, it is written as **Why.** Where the owner chose w
 
 ## Where each section went
 
-Moved whole on 18 December 2026, but 2.19, moved on 14 December 2026 (D292). The text of each section is as it was here, but for its cross-references, which name the page a section is on now.
+Moved whole on 18 December 2026 (D335), but 2.19, moved on 14 December 2026 (D292). The text of each section is as it was here, but for its cross-references, which name the page a section is on now.
 
 | Section | Title | Now on |
 |---|---|---|
