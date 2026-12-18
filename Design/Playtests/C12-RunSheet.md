@@ -93,9 +93,9 @@ ADR-082 and `Game/Sound.md`; Plan C-37 and C-38. Every file is a placeholder und
 6. **Sleep, on the tablet.** Sleep and wake with the game running. The order of the sleep notice against the loop's next pass was never tried (ADR-082).
 7. **The cost:** the game's CPU in Task Manager with the background playing, on each device (ADR-082, "Not done here").
 8. **The phone gear's width under Segoe UI (Plan C-38).** On the phone's layout the gear should be at least 6.2 mm, with a tap at the map tab's drawn edge opening the map and nothing leaving the bar. Measure it; if no device is phone-sized, narrow the window and say so.
-9. **Placeholder, C-40 (not yet built).** The arrival's thrusters, the vents and the docking, and the placed world events (D329; Plan C-40). The leader fills this step in when C-40 lands.
+9. **The arrival's other sounds and the world events (C-40; D329; ADR-082, "Amended, 18 December 2026 (C-40)").** In the arrival: the thrusters from the cut-off at 97.2 s to docking at 107.2 s, louder through the turn; the side vents' hiss from 97.2 s, fading with the core's heat until it is cold at about 129.7 s; the clamps once at 107.2 s, at the lock. On the Outpost tab: a ship backing off its berth and its drive taking it, the same backwards for one arriving with its clamp at the berth, and the Shield struck. Judge each one's place and level: the distances at which each plays at full volume were set so that each is heard in its shot, and are yours to tune. Skip the arrival once and check that none of its three plays. The world events placed are the leader's reading (`Game/Sound.md` section 2); say if one is missing or wrong.
 
-Record: a line each for 1 to 8; they go to ADR-082, "Not done here", and Plan C-38.
+Record: a line each for 1 to 9; they go to ADR-082, "Not done here", and Plan C-38.
 
 ## 8. The motion and press timings
 
@@ -158,6 +158,6 @@ Asked for by `MvpPlan.md:12` and `:79`.
 | The sound, the phone gear's width and the cost | ADR-082, "Not done here"; Plan C-37, C-38 |
 | The motion and press timings | ADR-083, "Consequences" |
 | A line for each part of stage B | `MvpPlan.md:52` to `:62` |
-| C-40's cues, once built (placeholder) | Plan C-40 |
+| C-40's sounds: place, level, and the world events' list | ADR-082, "Amended, 18 December 2026 (C-40)"; `Game/Sound.md` section 2 |
 
 Anything wrong goes to the leader, who fixes it before the newcomer plays (D339).

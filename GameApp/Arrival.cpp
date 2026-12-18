@@ -309,6 +309,35 @@ float Arrival::BurnShare(std::int64_t _nowMilliseconds) const noexcept
   return approach >= BURN_FROM_MILLISECONDS && approach < CUTOFF_MILLISECONDS ? 1.0f : 0.0f;
 }
 
+float Arrival::ThrustShare(std::int64_t _nowMilliseconds) const noexcept
+{
+  if (m_skippedAt.has_value() || Phase(_nowMilliseconds) != ArrivalPhase::Approach)
+  {
+    return 0.0f;
+  }
+  const std::int64_t approach = ApproachMilliseconds(_nowMilliseconds);
+  if (approach < CUTOFF_MILLISECONDS || approach >= DOCKS_MILLISECONDS)
+  {
+    return 0.0f;
+  }
+  return approach < CUTOFF_MILLISECONDS + ARRIVAL_TURN_MILLISECONDS ? 1.0f : ARRIVAL_THRUSTERS_BRAKING_SHARE;
+}
+
+double Arrival::VentShare(std::int64_t _nowMilliseconds) const noexcept
+{
+  if (m_skippedAt.has_value() || ApproachMilliseconds(_nowMilliseconds) < CUTOFF_MILLISECONDS)
+  {
+    return 0.0;
+  }
+  return CoreHeat(_nowMilliseconds);
+}
+
+bool Arrival::DockedOnCourse(std::int64_t _nowMilliseconds) const noexcept
+{
+  // At the lock from the thrusters' last moment, while the core cools there before the draw-back, and on.
+  return !m_skippedAt.has_value() && ApproachMilliseconds(_nowMilliseconds) >= DOCKS_MILLISECONDS;
+}
+
 double Arrival::CoreHeat(std::int64_t _nowMilliseconds) const noexcept
 {
   // Before the burn, as long as it has yet to reach full temperature; after it, since the cut-off: through the thrusters'
@@ -818,6 +847,28 @@ ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _pla
   const std::int64_t before = middle - HEARING_HALF_SPAN_MILLISECONDS;
   const std::int64_t after = middle + HEARING_HALF_SPAN_MILLISECONDS;
   hearing.engineVelocity = VelocityOf(engineAt(before), engineAt(after));
+
+  // After the cut-off: the thrusters at the belly, the vents at the beam's edges aft, and the lock (D329).
+  const auto shipAt = [&](std::int64_t _at, float _x, float _y, float _z)
+  {
+    return PlaceOf(NeuronClient::MeshThen(NeuronClient::MeshMoved(_x, _y, _z),
+                                          ArrivalShipPose(_arrival, _turnRadians, _lockHeightMeters, _plan.geometry, _at)));
+  };
+  hearing.thrusters = shipAt(_nowMilliseconds, 0.0f, -SEAT_SHIP_THRUSTERS_BELOW_METERS, 0.0f);
+  hearing.thrustersVelocity =
+    VelocityOf(shipAt(before, 0.0f, -SEAT_SHIP_THRUSTERS_BELOW_METERS, 0.0f), shipAt(after, 0.0f, -SEAT_SHIP_THRUSTERS_BELOW_METERS, 0.0f));
+  hearing.thrust = _arrival.ThrustShare(_nowMilliseconds);
+  hearing.vents = {shipAt(_nowMilliseconds, -SEAT_SHIP_VENT_ACROSS_METERS, 0.0f, SEAT_SHIP_VENT_AFT_METERS),
+                   shipAt(_nowMilliseconds, SEAT_SHIP_VENT_ACROSS_METERS, 0.0f, SEAT_SHIP_VENT_AFT_METERS)};
+  hearing.ventsVelocity =
+    VelocityOf(shipAt(before, 0.0f, 0.0f, SEAT_SHIP_VENT_AFT_METERS), shipAt(after, 0.0f, 0.0f, SEAT_SHIP_VENT_AFT_METERS));
+  const double heat = _arrival.VentShare(_nowMilliseconds);
+  hearing.vent = static_cast<float>(heat);
+  // The heat falls in a straight line, so the time left is the heat left at its rate.
+  hearing.ventColdInMilliseconds =
+    static_cast<std::int64_t>(std::llround(heat * ARRIVAL_CORE_KELVIN / ARRIVAL_CORE_FALL_KELVIN_PER_SECOND * 1000.0));
+  hearing.lock = ArrivalDockPoint(_turnRadians, _lockHeightMeters, _plan.geometry);
+  hearing.docked = _arrival.DockedOnCourse(_nowMilliseconds);
   return hearing;
 }
 
