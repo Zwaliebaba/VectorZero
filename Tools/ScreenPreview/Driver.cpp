@@ -393,7 +393,7 @@ public:
     Frame();
   }
 
-  // The window resized, or the device turned, between two frames (Overhaul 2.19, H4, H5).
+  // The window resized, or the device turned, between two frames (Game/System-Map.md 2.19, H4, H5).
   void Resize(NeuronClient::Size _viewport)
   {
     m_viewport = _viewport;
@@ -420,7 +420,7 @@ public:
     Frame();
   }
 
-  // Frames 16 ms apart for long enough that any ease of the map and any glide have ended (Overhaul
+  // Frames 16 ms apart for long enough that any ease of the map and any glide have ended (Game/System-Map.md
   // 2.19, M34): the map's ease snaps within a second, a glide within half of one.
   void Settle()
   {

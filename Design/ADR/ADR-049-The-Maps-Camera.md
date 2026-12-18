@@ -1,10 +1,10 @@
 # ADR-049 — The map's camera: one pose, one pipeline
 
-Status: accepted, 10 December 2026, with PR 1 of `Design/Overhaul.md` 2.19. The owner's decisions D219, D220 and D221. It amends ADR-045's camera and ADR-037's glide.
+Status: accepted, 10 December 2026, with PR 1 of `Design/Game/System-Map.md` 2.19. The owner's decisions D219, D220 and D221. It amends ADR-045's camera and ADR-037's glide.
 
 ## Context
 
-ADR-045 gave the 3D system view a camera, `GameApp::SystemCamera`, holding a focus, a scale, a tilt and a turn. Overhaul 2.19 found six faults in how it was driven:
+ADR-045 gave the 3D system view a camera, `GameApp::SystemCamera`, holding a focus, a scale, a tilt and a turn. `Game/System-Map.md` 2.19 found six faults in how it was driven:
 
 - **The pose was held in three places.** `SystemCamera` had the focus and the scale. `SystemView` had pending framings and views. `SystemScreen` kept the map's place as an absolute `Framing` in `m_mapView` and `m_glideFrom`.
 - **A return from the base drifted.** The view kept was an absolute centre, so a group that moved while the player was in the base came back somewhere else. Measured on the tablet, Hollin's sphere moved 6.6 px after 60 sim minutes in the base and 64.4 px after 600.
@@ -65,7 +65,7 @@ The figures above were checked by tests on the Linux stand-in of the test runner
 
 ## Not done here
 
-These were later PRs of Overhaul 2.19. All of them landed with PR 2, and ADR-050 records them:
+These were later PRs of `Game/System-Map.md` 2.19. All of them landed with PR 2, and ADR-050 records them:
 
 - **`MapIntent`**, the pure function from events to intents (M2). PR 1 read the events in `SystemView` directly, through the camera's operations above. `ReadMapIntents` now reads them, and its latch holds who owns each gesture.
 - **The shared fixture header for the tests:** `Tests/GameAppTests/SystemBench.h`.

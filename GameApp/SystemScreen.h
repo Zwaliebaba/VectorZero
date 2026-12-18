@@ -51,7 +51,7 @@ struct SystemLayout
   NeuronClient::Rect rail;
   NeuronClient::Rect footer;
   NeuronClient::Rect title;
-  NeuronClient::Rect readout; // the scale bar over the cluster (Overhaul 2.19, M48)
+  NeuronClient::Rect readout; // the scale bar over the cluster (Game/System-Map.md 2.19, M48)
   NeuronClient::Rect controls;
   NeuronClient::Rect legend;
   std::optional<NeuronClient::Rect> card;     // the body card (D177)
@@ -75,7 +75,7 @@ struct SystemLayout
 ///
 /// It reads what the seat was told, through SeatFeed, and orders through SeatOrders, and knows nothing
 /// else (ADR-016, ADR-034). Its clock, for the glides, the map's ease and the star, is the monotonic
-/// clock the client hands it, WallClock::MonotonicNow (Overhaul 2.19, M33); the parameters keep
+/// clock the client hands it, WallClock::MonotonicNow (Game/System-Map.md 2.19, M33); the parameters keep
 /// their older name, "wall", until the handoff's rework (PR 4 of 2.19).
 class SystemScreen
 {
@@ -96,7 +96,7 @@ public:
     m_asked = Ask{Ask::Kind::Body, {}, _body};
   }
 
-  /// Selects _mark on the map and moves nothing, as a chip of a card does (Overhaul 2.19, M18).
+  /// Selects _mark on the map and moves nothing, as a chip of a card does (Game/System-Map.md 2.19, M18).
   void ChooseMark(const MapMark& _mark) noexcept
   {
     m_map.SelectMark(_mark);
@@ -247,7 +247,7 @@ private:
                SystemScreenResult& _result);
   /// The large title at the map's upper left: where the map is, the system's name, and what it is.
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame);
-  /// The cluster at the map's upper right (Overhaul 2.19, M47): zoom in, zoom out and Recenter on one
+  /// The cluster at the map's upper right (Game/System-Map.md 2.19, M47): zoom in, zoom out and Recenter on one
   /// panel, and Level below Recenter while the view is turned or tilted (M24).
   void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _landscape);
   /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
@@ -305,7 +305,7 @@ private:
   std::optional<CommonLogic::BodyId> m_hintBody;   // the body a hint's Place jump selected on the map (C-01)
   std::optional<MapMark> m_chosenMember;           // a chip of the card was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
-  std::optional<MapPose> m_mapPose; // where the player left the map, exactly (Overhaul 2.19, M27, M29)
+  std::optional<MapPose> m_mapPose; // where the player left the map, exactly (Game/System-Map.md 2.19, M27, M29)
   std::optional<PendingJump> m_pendingJump;
   std::optional<Ask> m_asked;
   bool m_opened = false;

@@ -11,7 +11,7 @@ Stage A is played in real time for a week at an outpost on Cradle (D115). SA.4 b
 - the day-3 raider scout and the week-2 raid of D122;
 - D120's stream of opportunities.
 
-The figures are `Overhaul.md` 3.1's. They are provisional, and are played by `Tools/OverhaulTuning/Model.py`. Four rules from earlier engineering bind it:
+The figures are `Game/Outpost-Modules.md` 3.1's. They are provisional, and are played by `Tools/OverhaulTuning/Model.py`. Four rules from earlier engineering bind it:
 
 - state is integers and changes only inside events (ADR-005);
 - everything held is saved, and a save loads only in the format that wrote it (ADR-006);
@@ -61,7 +61,7 @@ SA.2 (research) and SA.3 (ships and the trader's ship) are built beside this tas
 
 The two raids are a `RaidPlan`, applied by S4.9's machinery, so the rules of detection, tracks, light delay and fights apply to them unchanged.
 
-- **The base.** `RaiderBasePlacement` puts the base 0.500 AU from Hollin's centre, at a bearing of 0°, straight out from Valen. *Amended by D185 (8 December 2026): at 90°, ahead of Hollin along its orbit, so that it is not 0.1 AU from Marrow on Marrow's new orbit; it is 0.781 AU from Marrow at the start and 0.789 AU on day 21, and the raids land at 09:56 on days 5 and 11 (measured, see `Overhaul.md` 2.17). A save from before the change keeps the base where it was, since a lone group stores its orbit; B's lift of A's saves (SB.2) can re-place it, and the format does not change for it now.* Its guard is 2 points, the fewest section 14 allows, and it has a sensor of Pale Harbor's class. *Amended by D193: the base is a retrograde moon of Hollin, 0.5 AU from its centre, starting at 90°; a save from before D193 keeps it round Valen (ADR-044).*
+- **The base.** `RaiderBasePlacement` puts the base 0.500 AU from Hollin's centre, at a bearing of 0°, straight out from Valen. *Amended by D185 (8 December 2026): at 90°, ahead of Hollin along its orbit, so that it is not 0.1 AU from Marrow on Marrow's new orbit; it is 0.781 AU from Marrow at the start and 0.789 AU on day 21, and the raids land at 09:56 on days 5 and 11 (measured, see `Game/Playtest-8-December.md` 2.17). A save from before the change keeps the base where it was, since a lone group stores its orbit; B's lift of A's saves (SB.2) can re-place it, and the format does not change for it now.* Its guard is 2 points, the fewest section 14 allows, and it has a sensor of Pale Harbor's class. *Amended by D193: the base is a retrograde moon of Hollin, 0.5 AU from its centre, starting at 90°; a save from before D193 keeps it round Valen (ADR-044).*
 - **Two refactors make this possible,** and both leave Arden's paths as they were:
   - `BaseOrbit` gains an overload that counts the placement from any point, round any star.
   - `ApplyRaidPlan` gains an overload that takes a `Universe` and the base's orbit.

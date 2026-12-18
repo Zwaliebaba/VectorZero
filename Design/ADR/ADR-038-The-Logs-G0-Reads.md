@@ -92,7 +92,7 @@ Counts of `TEST_METHOD`s against main at 1bcf63f: `CommonLogicTests` 135 to 136,
 - At that moment, in flight: Mine 2, due in 21 minutes; the settler ship, due in 12 hours; and the guard ship, waiting.
 - The Lab takes its 8 minutes from the first minute, and the two research orders, sent at Cradle, land as they are sent.
 
-So D50's three things in flight and a standing answer now fit in one sitting. The spread D50 asks for is something within hours and something tomorrow, but not yet something next week. A survey ship sent to Marrow would add that (`Overhaul.md` 2.9). The test asserts the moment falls within the first session and logs it; it does not pin it. Measured with the Linux preview build (`Tools/ScreenPreview`) under GCC 13, running the test suite against a stand-in for the MSTest framework.
+So D50's three things in flight and a standing answer now fit in one sitting. The spread D50 asks for is something within hours and something tomorrow, but not yet something next week. A survey ship sent to Marrow would add that (`Game/Stage-A.md` 2.9). The test asserts the moment falls within the first session and logs it; it does not pin it. Measured with the Linux preview build (`Tools/ScreenPreview`) under GCC 13, running the test suite against a stand-in for the MSTest framework.
 
 ### Amended, 8 December 2026: either order (SA.7)
 

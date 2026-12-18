@@ -6,7 +6,7 @@ The single place the interface's visual and interaction rules are written: its t
 - words and the term table (2);
 - size classes, navigation and the top bar's frame (3).
 
-Its Briefing (5) and Regions (6) were retired with the Ruler's Desk by SA.9 (D117), and no longer bind. Nor does its map (8), the 2D map that went with the Desk: the system map is `Overhaul.md` 2.19, one continuous view (D219), built by ADR-049, ADR-050, ADR-051 and ADR-052.
+Its Briefing (5) and Regions (6) were retired with the Ruler's Desk by SA.9 (D117), and no longer bind. Nor does its map (8), the 2D map that went with the Desk: the system map is `Game/System-Map.md` 2.19, one continuous view (D219), built by ADR-049, ADR-050, ADR-051 and ADR-052.
 
 This document does not repeat them; it points. `GameDesign.md` says what the game is, and this document says what it looks like and how it is handled.
 
@@ -95,9 +95,9 @@ The timings are tuning targets. Frame pacing, input latency and native ARM64 tou
 
 ## 4. Type
 
-Segoe UI in two weights, regular and bold (ADR-007). The sizes are Interface.md 3's: the body em is 3.5 mm, and nothing is smaller than it. The display face is the outpost's name. Labels on the world are bold in a pill of `background` at 0.82. Figures in the bar are bold, with their limit after them in regular, muted. The system map's scale readout is on the same backing, at the body em: its distance bold in `text` above the bar, and its light time regular in `mutedText` below it, such as "200,000 km" over "0.67 s light" (Overhaul 2.19, M48).
+Segoe UI in two weights, regular and bold (ADR-007). The sizes are Interface.md 3's: the body em is 3.5 mm, and nothing is smaller than it. The display face is the outpost's name. Labels on the world are bold in a pill of `background` at 0.82. Figures in the bar are bold, with their limit after them in regular, muted. The system map's scale readout is on the same backing, at the body em: its distance bold in `text` above the bar, and its light time regular in `mutedText` below it, such as "200,000 km" over "0.67 s light" (`Game/System-Map.md` 2.19, M48).
 
-One exception to "nothing is smaller than the body em" stands, D200's: the system map's tags and point marks are sized in millimetres below it, so that the world, not its labels, fills the view. A tag's name is bold capitals at 2.9 mm in `text`, its line regular at 2.3 mm in `mutedText`, on an `accent` bar, and both stand on a halo of `background` at 0.82, 0.3 mm wide, which takes the place of the pill. A body too small to draw is a point mark 1.2 mm across in `text`, with its ring. These sizes hold on every device (Overhaul 2.19, AC-11, AC-16, ADR-052).
+One exception to "nothing is smaller than the body em" stands, D200's: the system map's tags and point marks are sized in millimetres below it, so that the world, not its labels, fills the view. A tag's name is bold capitals at 2.9 mm in `text`, its line regular at 2.3 mm in `mutedText`, on an `accent` bar, and both stand on a halo of `background` at 0.82, 0.3 mm wide, which takes the place of the pill. A body too small to draw is a point mark 1.2 mm across in `text`, with its ring. These sizes hold on every device (`Game/System-Map.md` 2.19, AC-11, AC-16, ADR-052).
 
 Capitals are for section and group headings only: "OPERATIONS", "REQUIRES ATTENTION", "BUILD QUEUE". Two more things on the map are headings in this sense, and are in capitals: the names of places on the world, on their tags and edge pointers ("MARROW"), and the crumb that says where the map is ("HOLLIN / NAVIGATION", M49). Text the player reads as a sentence is in sentence case, the map's footer included.
 

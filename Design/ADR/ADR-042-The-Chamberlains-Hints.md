@@ -81,13 +81,13 @@ At 08:01 two things are in flight: the survey ship's flight, until 11:24, and th
 
 **Measured again, with research orders and D190,** on main at a251b0c, whose first week starts at 19:00 on Monday. The newcomer reaches the first session at +0d 01:01 (Mon 20:01). The milestone row's detail reads: "3 in flight; a standing answer set; Research: Settler ship, due in 11 h 50 min; Research: Guard ship, waiting; Survey ship flying to Veil, due in 3 h 22 min". `ChamberlainHintTests` logs the row on every run.
 
-**D192's onward survey** comes after the first session, so the row cannot name it. Measured on the same run: the Veil survey is heard and the ship sent on to Marrow about 4 h 30 min in, and it lands about 2 days 5 hours later, early on day 4. That is this week, not next: `Overhaul.md` 2.17 records it under D192, and the owner accepted it. **D192, amended:** the milestone row names the onward survey as conditional, "then: survey ship on to Marrow, after Veil is heard". `GameLogic::OnwardSurvey` writes it while the survey ship flies to its first survey and none is heard, choosing the next body with `CommonLogic::NextSurveyTarget`, the hints' own rule, on the seat's map. The world's map is not used: it has bodies, such as the raiders' base, that the seat does not know.
+**D192's onward survey** comes after the first session, so the row cannot name it. Measured on the same run: the Veil survey is heard and the ship sent on to Marrow about 4 h 30 min in, and it lands about 2 days 5 hours later, early on day 4. That is this week, not next: `Game/Playtest-8-December.md` 2.17 records it under D192, and the owner accepted it. **D192, amended:** the milestone row names the onward survey as conditional, "then: survey ship on to Marrow, after Veil is heard". `GameLogic::OnwardSurvey` writes it while the survey ship flies to its first survey and none is heard, choosing the next body with `CommonLogic::NextSurveyTarget`, the hints' own rule, on the seat's map. The world's map is not used: it has bodies, such as the raiders' base, that the seat does not know.
 
 ### Amended, 12 December 2026: the dense first session (D262)
 
 **The problem, as the owner played it.** On D184's order a player queued Mine 2 and a Shipyard at the start, and then had nothing to send for 29 minutes. Command 1 has one crew and two queue slots. Mine 2 takes 21 minutes and stood first, so the Shipyard, 8 minutes, stood only at about 0:30, and this ADR's table held the Array and the Lab until it did.
 
-**The order is now a Shipyard, the Array, the Lab, Mine 2.** No figure of `Overhaul.md` 3.1 moves:
+**The order is now a Shipyard, the Array, the Lab, Mine 2.** No figure of `Game/Outpost-Modules.md` 3.1 moves:
 - The first build is a Shipyard alone.
 - The Array follows it at once, as the queue's second, and is built when the Shipyard stands.
 - The Lab is shown once the Shipyard stands, which frees a slot.

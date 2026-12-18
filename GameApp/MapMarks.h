@@ -39,7 +39,7 @@ enum class MapMarkKind : std::uint8_t
   Body,
   OwnForce,
   Track,
-  Primary, // a group's primary, as Hollin, by its group's index: the 3D system view selects it (Overhaul 2.19, M15)
+  Primary, // a group's primary, as Hollin, by its group's index: the 3D system view selects it (Game/System-Map.md 2.19, M15)
   Star,    // the star: the 3D system view selects it too
   Fleet    // one of the seat's ships that flies as no force, by its ship id, from its base's report (SB.8)
 };

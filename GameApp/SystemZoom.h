@@ -31,7 +31,7 @@ struct HandoffLegs
 [[nodiscard]] HandoffLegs HandoffLegsAt(double _progress, bool _bodyToBody, double _mapLogSpan, double _leaveSpeed,
                                         double _arriveSpeed) noexcept;
 
-/// Where the system screen is in the handoff between the map and an outpost (Overhaul 2.19, M28).
+/// Where the system screen is in the handoff between the map and an outpost (Game/System-Map.md 2.19, M28).
 enum class ZoomStage : std::uint8_t
 {
   Map,      // the system map, at the pose the player left it at

@@ -1,6 +1,6 @@
 # Vector:Zero: The System Map
 
-**Status.** Section 2.19 of [Overhaul.md](../Overhaul.md), moved here whole on 14 December 2026 and kept under its number, so that `Overhaul.md` 2.19 and 2.19 here name the same text. Where this text cites another section of `Overhaul.md`, it says so.
+**Status.** Section 2.19 of `Overhaul.md`, moved here whole on 14 December 2026 and kept under its number, so that a citation of 2.19 of `Overhaul.md` and 2.19 here name the same text. `Overhaul.md` is archived as [Archive/Overhaul.md](../Archive/Overhaul.md), and its other sections are on pages beside this one, under their numbers, since 18 December 2026 (D335). Where this text cites one of them, it names the page.
 
 ## 2.19 One continuous system map
 
@@ -14,7 +14,7 @@ This section holds D219 to D236, and D323.
 - **After PR 4,** the owner answered the questions the build left open, on the same day (D226 to D232, "Questions after PR 4" below).
 - **After a playtest of main,** the owner ended the fold: every moon is drawn at every zoom (D236, "After the playtest of main" below). Where an item below speaks of folding, pips or the count, D236 replaces it.
 - The jump extension (M25) is approved with the design.
-- Where a decided item changes `Overhaul.md` 2.18, `Overhaul.md` 2.18 carries a note saying so.
+- Where a decided item changes `System-Map-Look.md` 2.18, 2.18 carries a note saying so.
 
 **How it was made.** Seven roles analysed the map on main at 4befe1a and then reviewed one another's work:
 - a senior game designer;
@@ -437,7 +437,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
   - The "folded above" points are measured with the 1.3 band and hold under 1.5, since the fold point q = 1 does not move.
   - The "whole below" points move with the band and are re-measured in PR3.
-- **This replaces `Overhaul.md` 2.18's "a 3 px gap on the screen"** with a ratio on the plane. The intent, that moons unfold as they outgrow the primary's disc, stands.
+- **This replaces `System-Map-Look.md` 2.18's "a 3 px gap on the screen"** with a ratio on the plane. The intent, that moons unfold as they outgrow the primary's disc, stands.
 
 **M38. A folded moon stays visible as a pip on its primary's limb, at its true bearing** (D222). **Replaced by D236:** there are no pips; the moon itself is drawn.
 - **Where.** The pip is drawn at the primary's projected rim, along the screen direction to the moon's true place.
@@ -448,7 +448,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **What this solves.** No pose can draw Hollin's three known moons apart: Marrow at 0.6 AU and the inner moons at 2.0 to 2.4 million km cannot share a view as discs. "The day-2 fixture shows Hollin's three known moons" is read as the count "3 moons" plus the pips.
 
 **M39. A body's sphere and its point mark cross-fade.**
-- The cross-fade runs over 0.5 to 0.7 mm of drawn radius. `Overhaul.md` 2.18's 0.6 mm sits inside it.
+- The cross-fade runs over 0.5 to 0.7 mm of drawn radius. `System-Map-Look.md` 2.18's 0.6 mm sits inside it.
 - Both shapes are drawn, at complementary opacity.
 - The 9 mm tap target is the same before, during and after the cross-fade.
 
@@ -461,7 +461,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 **M41. Rings fade by their size in mm, and are drawn once each.**
 - **Opacity.** α = smoothstep(1.3 mm, 4.3 mm, D) × (1 − smoothstep(12, 40 view-widths, D)). A moon's orbit is also multiplied by its w (**gone with D236**).
   - D is the analytic projected diameter at the ring centre's depth.
-  - This is `Overhaul.md` 2.18's 12–40 px, restated in mm at the tablet's density, so a phone and a desktop read alike.
+  - This is `System-Map-Look.md` 2.18's 12–40 px, restated in mm at the tablet's density, so a phone and a desktop read alike.
 - **Width and colour.** 0.12 mm (at least 1 px), in `mutedText`. `accent` is kept for the selection, links and buttons.
 - **One draw per ring.**
   - Today a ring is 360 overlapping capsules. Their caps overdraw to as much as 4.7× the asked opacity, which reads as beads (measured on the draw list).

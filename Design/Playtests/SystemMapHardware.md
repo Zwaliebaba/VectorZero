@@ -1,6 +1,6 @@
 # System map hardware checklist — 10 December 2026
 
-The continuous system map of `Design/Overhaul.md` 2.19 (PR 2, ADR-050) was built and tested in the Linux cloud environment, on the preview driver and on the test benches. The preview cannot show any of what follows: real input devices, refresh rates, a GPU, a 2-in-1 that changes shape, or the ARM64 build at all. Every item is the owner's, on hardware (decided item 8). H6 also judges the art, so it waits for PR 4.
+The continuous system map of `Design/Game/System-Map.md` 2.19 (PR 2, ADR-050) was built and tested in the Linux cloud environment, on the preview driver and on the test benches. The preview cannot show any of what follows: real input devices, refresh rates, a GPU, a 2-in-1 that changes shape, or the ARM64 build at all. Every item is the owner's, on hardware (decided item 8). H6 also judges the art, so it waits for PR 4.
 
 Run each item on the first week's run, at day 2 08:26 unless the item says otherwise, from the developer page's new run. Note the device, the build (Debug or Release, x64 or ARM64) and what was seen against "What must hold".
 

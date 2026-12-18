@@ -15,7 +15,7 @@ namespace CommonLogicTests
 {
 
 // The rules of the outpost's modules (SA.1, ADR-029), against the provisional tables of
-// Overhaul.md 3.1. When a value there is retuned, the line here that names it changes with it.
+// Game/Outpost-Modules.md 3.1. When a value there is retuned, the line here that names it changes with it.
 TEST_CLASS(ModuleTests)
 {
 public:
@@ -33,7 +33,7 @@ public:
     Assert::IsTrue(CommonLogic::BuildDuration(ModuleKind::Mine, 9) == SimDuration{});
   }
 
-  // Costs as Overhaul.md 3.1 gives them, in tenths. Only Command, the Lab and the Shipyard cost
+  // Costs as Game/Outpost-Modules.md 3.1 gives them, in tenths. Only Command, the Lab and the Shipyard cost
   // propellant.
   TEST_METHOD(CostsAreTheTablesInTenths)
   {

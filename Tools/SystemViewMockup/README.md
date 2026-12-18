@@ -1,6 +1,6 @@
 # System view mockups (D200)
 
-Renders the proposed 3D system view of `Design/Overhaul.md` 2.18 as still pictures, for the owner's review. They are mockups, not the game: nothing here is linked into it, and the game's renderer will draw the view its own way once the design is approved.
+Renders the proposed 3D system view of `Design/Game/System-Map-Look.md` 2.18 as still pictures, for the owner's review. They are mockups, not the game: nothing here is linked into it, and the game's renderer will draw the view its own way once the design is approved.
 
 ```sh
 python3 Tools/SystemViewMockup/Mockup.py /tmp/VectorZeroSystemViewMockups
