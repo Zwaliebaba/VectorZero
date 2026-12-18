@@ -373,9 +373,9 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
       _ui.Underline(NeuronClient::MakeId("top-gear-underline"), {box.left, box.bottom - _ui.Pixels(0.45), box.right, box.bottom});
     }
     const float glyph = std::min(width, target) * 0.6f;
-    const NeuronClient::Point middle = box.Center();
+    const NeuronClient::Point gearCenter = box.Center();
     _ui.DrawGlyph(NeuronClient::Glyph::Gear,
-                  {middle.x - glyph * 0.5f, middle.y - glyph * 0.5f, middle.x + glyph * 0.5f, middle.y + glyph * 0.5f},
+                  {gearCenter.x - glyph * 0.5f, gearCenter.y - glyph * 0.5f, gearCenter.x + glyph * 0.5f, gearCenter.y + glyph * 0.5f},
                   _facts.settingsOpen ? theme.text : theme.mutedText);
     if (_ui.Area(TOP_BAR_GEAR, box))
     {
