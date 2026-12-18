@@ -1354,8 +1354,59 @@ def Shouldered(_light):
   return np.where(most <= SHOULDER, _light, _light * bent / np.maximum(most, 1e-9))
 
 
+# MeshPS.hlsl's plating (D365): its plates, its groove, its tones and where each fades out.
+PLATE_METERS = (2.4, 1.2)
+GROOVE_METERS = 0.03
+GROOVE_DARK = 0.35
+PLATE_TONE = 0.05
+PLATE_DARK = 0.12
+PLATE_DARK_ONE_IN = 12.0
+GROOVE_FADE = (0.10, 0.35)
+PLATE_FADE = (0.35, 0.9)
+PLAIN_TILE = 0.25
+
+
+def Smoothstep(_low, _high, _value):
+  share = np.clip((_value - _low) / (_high - _low), 0.0, 1.0)
+  return share * share * (3.0 - 2.0 * share)
+
+
+def Plating(_local, _localNormal, _cover):
+  # MeshPS.hlsl's Plating over a face's pixels: what the plating multiplies the face's colour by.
+  size = np.abs(_localNormal)
+  x = (size[..., 0] >= size[..., 1]) & (size[..., 0] >= size[..., 2])
+  y = ~x & (size[..., 1] >= size[..., 2])
+  axis = np.where(x, 0, np.where(y, 1, 2))
+  first, second = (axis + 1) % 3, (axis + 2) % 3
+  take = lambda _of, _which: np.take_along_axis(_of, _which[..., None], axis=-1)[..., 0]
+  u, v = take(_local, first), take(_local, second)
+  coverU, coverV = np.maximum(take(_cover, first), 1e-6), np.maximum(take(_cover, second), 1e-6)
+  side = axis + 3 * (take(_localNormal, axis) < 0)
+  course = np.floor(v / PLATE_METERS[1])
+  shifted = u + 0.5 * PLATE_METERS[0] * (course - 2.0 * np.floor(0.5 * course))
+  column = np.floor(shifted / PLATE_METERS[0])
+
+  def GrooveShare(_fromMiddle, _size, _width):
+    half = 0.5 * GROOVE_METERS
+    toEdge = 0.5 * _size - np.abs(_fromMiddle)
+    low, high = toEdge - 0.5 * _width, toEdge + 0.5 * _width
+    ours = np.clip(np.minimum(high, half) - np.maximum(low, 0.0), 0.0, None)
+    theirs = np.clip(np.minimum(high, 0.0) - np.maximum(low, -half), 0.0, None)
+    return (ours + theirs) / _width
+
+  inAcross = GrooveShare(shifted - (column + 0.5) * PLATE_METERS[0], PLATE_METERS[0], coverU)
+  inAlong = GrooveShare(v - (course + 0.5) * PLATE_METERS[1], PLATE_METERS[1], coverV)
+  foot = np.maximum(coverU, coverV)
+  grooves = 1.0 - Smoothstep(GROOVE_FADE[0], GROOVE_FADE[1], foot)
+  plates = 1.0 - Smoothstep(PLATE_FADE[0], PLATE_FADE[1], foot)
+  wrap = lambda _value: (_value.astype(np.int64) & 0xFFFFFFFF).astype(np.uint32)
+  tone = PLATE_TONE * (2.0 * GlowHash(wrap(column), wrap(course), wrap(side)) - 1.0)
+  tone = tone - PLATE_DARK * (GlowHash(wrap(column), wrap(course), wrap(side + 101)) < 1.0 / PLATE_DARK_ONE_IN)
+  return (1.0 + tone * plates) * (1.0 - GROOVE_DARK * (1.0 - (1.0 - inAcross) * (1.0 - inAlong)) * grooves)
+
+
 def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _along, _side, _across, _pass, _base, _lampColor, _lamp,
-                  _panelColor, _starSeen=1.0, _litRooms=False, _lampLight=None):
+                  _panelColor, _starSeen=1.0, _litRooms=False, _lampLight=None, _plated=None):
   # MeshPS.hlsl for a part with images (ADR-079), over a face's pixels: its base colour image multiplies the material's
   # colour; its normal map, in glTF's tangent space and scaled, turns the normal the star and the fill meet, though a star
   # behind the face gives nothing; its emission adds the image times the factor times the lamp share, and lights nothing.
@@ -1387,6 +1438,12 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   baseTexel = Texel(0)
   if baseTexel is not None:
     base = base * baseTexel
+    if _material <= 1 and _plated is not None:
+      # The plating, on hull and panel where the face lies on the sheet's plain tile (MeshPS.hlsl).
+      plain = _inside & (uv[..., 0] >= 0) & (uv[..., 1] >= 0) & (uv[..., 0] < PLAIN_TILE) & (uv[..., 1] < PLAIN_TILE)
+      if plain.any():
+        own, ownNormal, cover = _plated()
+        base[plain] = base[plain] * Plating(own[plain], ownNormal[plain], cover[plain])[..., None]
   normal = _face
   normalTexel = Texel(2)
   side = (pa * _side[0] + pb * _side[1] + pc * _side[2]) / weights
@@ -1485,6 +1542,7 @@ def DrawMeshes(_image, _pass):
       normal = normal.reshape(-1, 3, 3)
       world = world.reshape(-1, 3, 3)
       local = positions[corner].reshape(-1, 3, 3)
+      localNormal = normals[corner].reshape(-1, 3, 3)
       material = materials[corner].reshape(-1, 3)[:, 0]  # the first vertex's, as nointerpolation takes it
       if textured:
         uv = uvs[corner].reshape(-1, 3, 2)
@@ -1558,9 +1616,24 @@ def DrawMeshes(_image, _pass):
           lit[_inside] = LampLight(_partLamps, lampShadowOf, _at[_inside], _normal[_inside], _n[_inside])
           return lit
 
+        def Plated(_t=t, _wa=wa, _wb=wb, _total=total, _corners=(ax, ay, bx, by, cx, cy), _pa=pa, _pb=pb, _pc=pc, _weights=weights):
+          # The point and the normal in the part's own frame, and what a pixel covers of the part along each of its axes:
+          # the point a pixel on and a pixel down, less the point here, as ddx and ddy take them (MeshPS.hlsl).
+          def Own(_a, _b):
+            qa, qb, qc = _a / w[_t, 0], _b / w[_t, 1], (1 - _a - _b) / w[_t, 2]
+            return (qa[..., None] * local[_t, 0] + qb[..., None] * local[_t, 1] + qc[..., None] * local[_t, 2]) / (qa + qb + qc)[..., None]
+
+          cornerAx, cornerAy, cornerBx, cornerBy, cornerCx, cornerCy = _corners
+          own = Own(_wa, _wb)
+          step = float(across)
+          onward = Own(_wa + step * (cornerBy - cornerCy) / _total, _wb + step * (cornerCy - cornerAy) / _total)
+          downward = Own(_wa + step * (cornerCx - cornerBx) / _total, _wb + step * (cornerAx - cornerCx) / _total)
+          ownNormal = (_pa[..., None] * localNormal[_t, 0] + _pb[..., None] * localNormal[_t, 1] + _pc[..., None] * localNormal[_t, 2])
+          return own, ownNormal / _weights[..., None], np.abs(onward - own) + np.abs(downward - own)
+
         if textured:
           color = TexturedColor(look, textures, m, n, inside, (pa, pb, pc, weights), uv[t], along[t], side[t], across, _pass, palette[m],
-                                lampColor, lamp, palette[1], starSeen, litRooms, LampsOn if partLamps else None)
+                                lampColor, lamp, palette[1], starSeen, litRooms, LampsOn if partLamps else None, Plated)
           region[inside, :3] = np.clip(color[inside], 0, 1)
           region[inside, 3] = 1.0
           depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])

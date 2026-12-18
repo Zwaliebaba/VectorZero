@@ -134,6 +134,8 @@ struct MeshVertex
   nointerpolation uint material : MATERIAL;
   float2 uv : TEXCOORD;
   float4 tangent : TANGENT;
+  float3 local : LOCAL;             // the point in the part's own frame
+  float3 localNormal : LOCALNORMAL; // and the normal there
 };
 
 static const uint MATERIAL_PANEL = 1;
@@ -357,6 +359,93 @@ float3 MappedNormal(float3 _face, float4 _tangent, float3 _texel, float _scale)
   return normalize(along * tilt.x + up * tilt.y + _face * tilt.z);
 }
 
+// The plating (D365): hull and panel faces that lie on the sheet's plain tile, which is one flat colour, are drawn as
+// plates PLATE_METERS in a brick course, in the part's own frame, across the two axes the face's normal looks least
+// along. A groove GROOVE_METERS wide between plates darkens by GROOVE_DARK, and each plate's value is within PLATE_TONE
+// of the face's by a hash of its column, course and side, one in PLATE_DARK_ONE_IN darker by PLATE_DARK. Both are
+// filtered over what the pixel covers of the part, so a groove narrower than a pixel is a share of it and never a broken
+// line, and both fade out with that cover: the grooves between GROOVE_FADE's two widths, the values between PLATE_FADE's.
+static const float2 PLATE_METERS = float2(2.4, 1.2);
+static const float GROOVE_METERS = 0.03;
+static const float GROOVE_DARK = 0.35;
+static const float PLATE_TONE = 0.05;
+static const float PLATE_DARK = 0.12;
+static const float PLATE_DARK_ONE_IN = 12.0;
+static const float2 GROOVE_FADE = float2(0.10, 0.35);
+static const float2 PLATE_FADE = float2(0.35, 0.9);
+static const float PLAIN_TILE = 0.25; // the sheet is four tiles a side, and the plain one is its first
+
+// MeshGlowPS.hlsl's hash: 0 to 1 from three integers.
+float PlateHash(uint3 _cell)
+{
+  uint3 v = _cell * 1664525u + 1013904223u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  return float(v.x & 0xFFFFFFu) / 16777216.0;
+}
+
+// The share of a pixel _cover wide that lies in the groove at the nearer edge of a plate _size across, _fromMiddle from
+// the plate's middle: half the groove is this plate's and half its neighbour's.
+float GrooveShare(float _fromMiddle, float _size, float _cover)
+{
+  const float halfGroove = 0.5 * GROOVE_METERS;
+  const float toEdge = 0.5 * _size - abs(_fromMiddle);
+  const float low = toEdge - 0.5 * _cover;
+  const float high = toEdge + 0.5 * _cover;
+  const float ours = max(min(high, halfGroove) - max(low, 0.0), 0.0);
+  const float theirs = max(min(high, 0.0) - max(low, -halfGroove), 0.0);
+  return (ours + theirs) / _cover;
+}
+
+// What the plating multiplies a face's colour by at _local, a point of the part, on a face whose normal there is
+// _localNormal, where a pixel covers _cover of the part along each axis.
+float Plating(float3 _local, float3 _localNormal, float3 _cover)
+{
+  const float3 size = abs(_localNormal);
+  float2 at;
+  float2 cover;
+  uint side;
+  if (size.x >= size.y && size.x >= size.z)
+  {
+    at = _local.yz;
+    cover = _cover.yz;
+    side = _localNormal.x < 0.0 ? 3u : 0u;
+  }
+  else if (size.y >= size.z)
+  {
+    at = _local.zx;
+    cover = _cover.zx;
+    side = _localNormal.y < 0.0 ? 4u : 1u;
+  }
+  else
+  {
+    at = _local.xy;
+    cover = _cover.xy;
+    side = _localNormal.z < 0.0 ? 5u : 2u;
+  }
+  cover = max(cover, 1.0e-6);
+  const float course = floor(at.y / PLATE_METERS.y);
+  const float shifted = at.x + 0.5 * PLATE_METERS.x * (course - 2.0 * floor(0.5 * course));
+  const float column = floor(shifted / PLATE_METERS.x);
+  const float inAcross = GrooveShare(shifted - (column + 0.5) * PLATE_METERS.x, PLATE_METERS.x, cover.x);
+  const float inAlong = GrooveShare(at.y - (course + 0.5) * PLATE_METERS.y, PLATE_METERS.y, cover.y);
+  const float foot = max(cover.x, cover.y);
+  const float grooves = 1.0 - smoothstep(GROOVE_FADE.x, GROOVE_FADE.y, foot);
+  const float plates = 1.0 - smoothstep(PLATE_FADE.x, PLATE_FADE.y, foot);
+  const uint3 cell = uint3(uint(int(column)), uint(int(course)), side);
+  float tone = PLATE_TONE * (2.0 * PlateHash(cell) - 1.0);
+  if (PlateHash(cell + uint3(0u, 0u, 101u)) < 1.0 / PLATE_DARK_ONE_IN)
+  {
+    tone -= PLATE_DARK;
+  }
+  return (1.0 + tone * plates) * (1.0 - GROOVE_DARK * (1.0 - (1.0 - inAcross) * (1.0 - inAlong)) * grooves);
+}
+
 // _light with its largest channel bent under the screen's white above SHOULDER, and its hue kept.
 float3 Shouldered(float3 _light)
 {
@@ -372,6 +461,8 @@ float4 main(MeshVertex _vertex) : SV_Target
   // The UVs' gradients, taken while every pixel of the quad is here: the branches below are not uniform across it.
   const float2 uvDx = ddx(_vertex.uv);
   const float2 uvDy = ddy(_vertex.uv);
+  // And what the pixel covers of the part, along each of its axes, for the plating.
+  const float3 cover = abs(ddx(_vertex.local)) + abs(ddy(_vertex.local));
   // The face's material's own images, each read only where it has one: a part without images draws as it did before them.
   const PartLook look = g_partLooks[g_part];
   const uint first = material * 3;
@@ -383,6 +474,10 @@ float4 main(MeshVertex _vertex) : SV_Target
   if ((look.images & (1u << (first + SLOT_BASE_COLOR))) != 0)
   {
     base *= PartImage(look, first + SLOT_BASE_COLOR, _vertex.uv, uvDx, uvDy);
+    if (material <= MATERIAL_PANEL && _vertex.uv.x >= 0.0 && _vertex.uv.y >= 0.0 && _vertex.uv.x < PLAIN_TILE && _vertex.uv.y < PLAIN_TILE)
+    {
+      base *= Plating(_vertex.local, _vertex.localNormal, cover);
+    }
   }
   float3 normal = face;
   if ((look.images & (1u << (first + SLOT_NORMAL))) != 0 && _vertex.tangent.w != 0.0)
