@@ -12,7 +12,7 @@
 namespace GameApp
 {
 
-// The arrival (D298, Design/3DPlan.md section 5): at the first launch of a new run, before the run begins, the player's
+// The arrival (D298, Design/Game/Station.md section 5): at the first launch of a new run, before the run begins, the player's
 // small ship closes on the dark station, docks at Command's lock, and the player brings the station up. This is its
 // course in time and space, with no drawing in it; ArrivalScreen draws it. It is the client's alone: nothing of it is
 // saved, logged or sent (ADR-073).
@@ -69,7 +69,7 @@ inline constexpr float SEAT_SHIP_NOZZLE_EXIT_METERS = 15.0f;
 inline constexpr double ARRIVAL_CORE_KELVIN = 2'700.0;
 inline constexpr double ARRIVAL_CORE_FALL_KELVIN_PER_SECOND = 83.0;
 
-/// What a shot of the arrival shows, and so where its camera stands and what it looks at (D330, Design/3DPlan.md section 5).
+/// What a shot of the arrival shows, and so where its camera stands and what it looks at (D330, Design/Game/Station.md section 5).
 enum class ArrivalShotKind : std::uint8_t
 {
   Stars,          // 1. the black, then the stars, away from every body
@@ -129,7 +129,7 @@ inline constexpr std::int64_t ARRIVAL_HANDOFF_MILLISECONDS = 350;
 
 /// The direction the star stands in, from the station, in the station's world (+Y up the spire, away from Cradle) with
 /// the station unturned, its lock facing +Z: ahead of the camera as the ship comes in, 20 degrees above the level and to
-/// the left, so that the station is lit from behind and is a dark shape against the stars (Design/3DPlan.md section 3).
+/// the left, so that the station is lit from behind and is a dark shape against the stars (Design/Game/Station.md section 3).
 /// It is a moment of the orbit's: the station passes into the moon's shadow and out again, and the arrival is on the day
 /// side. ArrivalSunToward turns it with the station.
 inline constexpr std::array<float, 3> ARRIVAL_SUN_TOWARD = {-0.43f, 0.34f, -0.84f};

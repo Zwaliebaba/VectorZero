@@ -1,6 +1,6 @@
 # ADR-073 — The arrival: a new run's first launch, before the run begins
 
-Status: **draft, 15 December 2026, for the leader's review.** It records C-19 (`Design/3DPlan.md`, sections 5 and 8), built from D298 as D309 amends D288. It was written and tested on Linux, where there is no Direct3D, and compiled by CI. Nothing in it has run on a GPU or on the tablet: its cost there is ADR-072's to measure, and no figure below is a frame time. **Amended for the braking burn (C-36)**, below: a new course, the engine's light, and the camera. **Amended for the film (C-39)**, below: about two minutes in cuts, the course's coast, the core's warm-up, the wreck and the music's start (D330, D333).
+Status: **draft, 15 December 2026, for the leader's review.** It records C-19 (`Design/Game/Station.md` section 5 and `Design/Archive/3DPlan.md` section 8), built from D298 as D309 amends D288. It was written and tested on Linux, where there is no Direct3D, and compiled by CI. Nothing in it has run on a GPU or on the tablet: its cost there is ADR-072's to measure, and no figure below is a frame time. **Amended for the braking burn (C-36)**, below: a new course, the engine's light, and the camera. **Amended for the film (C-39)**, below: about two minutes in cuts, the course's coast, the core's warm-up, the wreck and the music's start (D330, D333).
 
 ## Context
 
@@ -55,7 +55,7 @@ When a frame reports `begun`, `Client::BeginRun` anchors sim time's start at tha
 - **A new base elsewhere coming up without a switch** (section 5's last line): C-20's.
 - **Sound,** since built by ADR-082 (D328): the engine is heard from where it burns.
 
-**Hollin, decided.** The leader kept true geometry under D193, over the plan's "crescent", and corrects section 5 of `3DPlan.md`.
+**Hollin, decided.** The leader kept true geometry under D193, over the plan's "crescent", and corrects section 5 of `Game/Station.md`.
 
 ## Amends
 

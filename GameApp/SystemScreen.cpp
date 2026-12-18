@@ -836,7 +836,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     }
     if (planet.redrawAfterMilliseconds.has_value())
     {
-      // The station holds a turn, eases back to rest or settles (Design/3DPlan.md section 3).
+      // The station holds a turn, eases back to rest or settles (Design/Game/Station.md section 3).
       result.redrawAfterWallMilliseconds =
         std::min(result.redrawAfterWallMilliseconds.value_or(*planet.redrawAfterMilliseconds), *planet.redrawAfterMilliseconds);
     }
