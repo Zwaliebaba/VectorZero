@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Writes the preview's pictures that MeshParityTests compares the game's WARP pass with: the textured slab (ADR-079) and
-the engine's glow, the core's exit face and its plume (C-46).
+"""Writes the preview's pictures that MeshParityTests compares the game's WARP passes with: the textured slab (ADR-079),
+the engine's glow, the core's exit face and its plume (C-46), and the sky (D356).
 
 usage: python3 Tools/ScreenPreview/SlabGolden.py
 
 It builds the driver, runs its textured-slab and textured-slab-bare scenarios at TexturedSlabScene.h's size and its
 engine-face and engine-plume scenarios at EngineGlowScene.h's, and draws each with Render.py, without the notice strip,
 as Tests/NeuronClientTests/Fixtures/TexturedSlabPreview.png, TexturedSlabBarePreview.png, EngineFacePreview.png and
-EnginePlumePreview.png. Run it again after changing the slab (Tools/StationModels/MakeTexturedSlab.py), the engine's
-parts (Tools/StationModels/MakeExhaust.py), a scene, MeshPS.hlsl, MeshGlowPS.hlsl or the preview's rasterizer, and commit
-what it writes.
+EnginePlumePreview.png. The sky needs no driver: it is Render.py's BackdropImage on MeshParityTests.cpp's camera, as
+BackdropPreview.png. Run it again after changing the slab (Tools/StationModels/MakeTexturedSlab.py), the engine's parts
+(Tools/StationModels/MakeExhaust.py), a scene, MeshPS.hlsl, MeshGlowPS.hlsl, BackdropPS.hlsl or the preview's
+rasterizer, and commit what it writes.
 """
 
 import subprocess
@@ -25,6 +26,11 @@ import Render  # noqa: E402
 
 FIXTURES = HERE.parent.parent / 'Tests' / 'NeuronClientTests' / 'Fixtures'
 SIZE = '480x300'  # TexturedSlab::WIDTH_PIXELS x HEIGHT_PIXELS, and EngineGlow's
+# MeshParityTests.cpp's sky: SkyBasis(), SKY_FOCAL_PIXELS and SKY_CELL_PIXELS.
+SKY_BASIS = (0.8, 0.0, 0.6, -0.36, 0.8, 0.48, -0.48, -0.6, 0.64)
+SKY_AXIS = (24.0, -12.0)
+SKY_FOCAL_PIXELS = 400.0
+SKY_CELL_PIXELS = 18.9
 SCENARIOS = (('textured-slab', 'TexturedSlabPreview.png'), ('textured-slab-bare', 'TexturedSlabBarePreview.png'),
              ('engine-face', 'EngineFacePreview.png'), ('engine-plume', 'EnginePlumePreview.png'))
 
@@ -40,6 +46,11 @@ def Main():
       image = Render.Draw(Render.json.loads(dump.read_text(encoding='utf-8'), strict=False), _withText=False)
       image.convert('RGB').save(FIXTURES / name, optimize=True)
       print(FIXTURES / name)
+  width, height = (int(side) for side in SIZE.split('x'))
+  sky = Render.BackdropImage(width, height, 0, 0, (width, height), SKY_FOCAL_PIXELS, SKY_CELL_PIXELS, SKY_BASIS, (1.0, 1.0, 1.0, 1.0),
+                             SKY_AXIS)
+  Render.Image.fromarray(sky, 'RGBA').convert('RGB').save(FIXTURES / 'BackdropPreview.png', optimize=True)
+  print(FIXTURES / 'BackdropPreview.png')
   return 0
 
 

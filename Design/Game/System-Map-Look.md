@@ -264,9 +264,10 @@ At the full system the moons fold into Hollin. Tessaly Reach is a point, and Val
 - **The star is `StarPS.hlsl`'s photosphere and corona (D189),** with a stronger bloom that is always visible:
   - D197's 250 ms boil stays.
   - D199's ordered size is replaced by the rule above.
-- **The backdrop is procedural, behind everything:**
-  - a nebula of a few octaves of warped noise, in dim violet and teal;
-  - a starfield of points with a power-law brightness, a few with a small cross.
+- **The backdrop is procedural, behind everything, and reads as deep space (D356).** The same sky is drawn behind the station and in the arrival (D307):
+  - most of it is empty space, near black and smooth;
+  - the clouds are sparse, of warped noise, in dim violet and teal. Each fades into the dark through a faint skirt, and carries filaments and dark lanes of dust within it, never across the empty sky;
+  - a starfield of points whose brightness follows a power law, many faint and few bright, from warm to cool, dimmed where a lane lies over them. Only the brightest few carry a small cross.
   - No image, and no third-party art (R14 and the owner's content rule).
   - The backdrop is fixed to the camera's turn, not its pan, so it reads as far away.
 - **The grid is dropped.** A faint radial scale on the plane can come back if play shows a need for one.

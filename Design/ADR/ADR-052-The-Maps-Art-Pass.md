@@ -120,7 +120,7 @@ The owner answered what PR 4 left open on the same day, with the captures beside
 - Overlays in colours of their own. A new overlay colour is a theme token first.
 - Rings under the bodies, and point marks among them.
 - A second clock-driven fade. D228's tag fade is the one; every other opacity on the map stays a function of the pose.
-- A sky brighter or busier than the approved mockups: AC-1, AC-4 and AC-6 now hold it to them (D226).
+- A sky brighter or busier than AC-1, AC-4 and AC-6 allow. They held it to the approved mockups (D226) until D356 made it darker and emptier than the mockups; see the amendment of 18 December 2026.
 
 ## Amended, 15 December 2026: the sky behind the station (D307, C-22)
 
@@ -146,8 +146,51 @@ The owner answered what PR 4 left open on the same day, with the captures beside
 
 ## System Map dust and stars
 
+*Replaced by D356: the dust layer and this star distribution are gone; see the amendment of 18 December 2026.*
+
 The same directional cloud warp now displaces the finer dust layer. The dim end of the star distribution falls to 0.34 and the spread rises to 0.46, keeping the maximum and the cross threshold. Star positions, physical density, edge light and station exposure are unchanged.
 
 ## Home and the handoff
 
 The home ring fades as its moon approaches the primary's shared tap target. The diagram and its labels fade together on the existing map leg of the handoff. Their opacity follows the same pose on the way back. A direct glide between stations has no intervening chart annotations. This uses the draw list's existing fade and adds no animation clock, stored pose or input state.
+
+## Amended, 18 December 2026: deep space (D356)
+
+**Why.** The owner saw the arrival's opening shot, which is sky alone, as noisy and not like space. Measured on that shot through `Render.py`, at half its size:
+- A single octave of dust at eight times the clouds' scale multiplied the whole sky by 0.64 to 1.30, the empty sky included. Where neither colour stood, 15% of the shot, the sky sat at 7.3/255 and varied by 1.37/255; without the dust it varied by a tenth of that.
+- The clouds covered most of the view, and the whole nebula spanned 29 levels of the 8-bit target, without dither.
+- The stars' peaks ran from 18.0/255 at the 10th percentile to 43.0 at the 99th, so they read as grain rather than a field. `System-Map-Look.md` asked for a power law, and the shader's brightness was linear in its hash.
+
+**The sky** (`BackdropPS.hlsl`, mirrored by `Render.py`'s `BackdropLayers`).
+- *Empty space* is (0.007, 0.008, 0.012), about 2/255, with nothing laid over it. The dust is gone.
+- *The clouds* are one field of four octaves, warped by two of two, each octave turned from the last so that no lattice lines up. A cloud starts at 0.54 of its noise and is full 0.22 above, on a curve of 1.6, so most of the sky is empty, and a skirt of 0.12 of its light lets it fade into the dark. Violet (0.22, 0.10, 0.34) and teal (0.04, 0.19, 0.25) are mixed by one slow octave.
+- *Filaments and lanes* come from three octaves of ridged noise at 1.7 times the clouds' scale, computed only where there is a cloud: they carry 0.3 of a cloud's light, and where the ridge passes 0.75 a lane takes up to 0.8 of it, and 0.85 of the light of the stars behind.
+- *The stars* keep their cells, their places on the sphere and their sizes in millimetres. Three cells in four hold one. Its brightness before the knee is 0.015 u^(−1/0.97) for a hash u, a power law, brought under the cap of 0.20 by a soft knee, 0.2 (1 − e^(−b/0.2)). A faint star's core is half the old share and the brightest's 1.2 times. A star ten times the cap before the knee carries the cross. Its colour runs from warm (1.0, 0.80, 0.62) through white to cool (0.72, 0.84, 1.0).
+- *The dither* is a hash of the pixel, under half a level of the 8-bit target, so the dark sky and the skirts do not band.
+- *The cost.* Twelve octaves of noise a pixel, where there were thirteen: two and two for the warp, four for the clouds, three for the filaments and one for the colour. The filaments' three run only inside a cloud, in a branch that whole regions of the screen take alike. The stars keep their eight cells, with a `pow` and an `exp` more each. Nothing of the GPU's time was measured here.
+
+**The checks** (`MapMetrics.py`).
+- AC-1 and AC-2 are unchanged. AC-3's cross is for a star ten times the cap before the knee.
+- AC-4 asks for a mostly empty sky with both colours: a cloud's light above 0.05 on 15–40% of the map on the desktop and the tablet and 15–50% on the phone, and teal and violet each on at least 5%. *The leader's reading:* the bands were set from the nine shots below, around what they measured.
+- AC-6 keeps its ceilings and adds a floor for the empty sky, where a cloud's light is under 0.01: its median 4/255 or less, and its standard deviation 0.5/255 or less.
+
+**Measured.** On the nine map shots, through `Render.py`; every pose of a device gives the same figures, since the sky turns only with the camera.
+
+| Check | Desktop | Tablet | Phone |
+|---|---|---|---|
+| AC-1 bright stars per 100 mm² (at least 0.4 on the desktop) | 0.75 | 0.88 | 0.78 |
+| AC-1 stars per 100 mm² (at least 2.0 on the desktop) | 4.27 | 4.46 | 4.56 |
+| AC-1 brightest star (under half a ring, 0.20) | 0.198 | 0.198 | 0.192 |
+| AC-3 crosses at the widest (at least 3 on the desktop) | 85 | 30 | 8 |
+| AC-4 clouds, teal and violet | 24%, 9%, 16% | 23%, 10%, 13% | 33%, 16%, 17% |
+| AC-6 backdrop mean (at most 25/255) | 4.2 | 4.0 | 5.1 |
+| AC-6 clouds at the 98th percentile, chroma at the 90th (/255) | 15.3, 9.5 | 13.3, 8.6 | 21.9, 10.9 |
+| AC-6 empty sky: share, median, standard deviation (/255) | 55%, 2.1, 0.09 | 56%, 2.1, 0.09 | 42%, 2.1, 0.10 |
+
+On the arrival's opening shot, at half size: the empty sky, now 34% of it, sits at 2.1/255 and varies by 0.10/255, against 7.3 and 1.37 before. The nebula spans 44 levels, its median at 3.6/255 and its 98th percentile at 28.5, against 13.3 and 28.7. The stars' peaks run from 3.1/255 at the 10th percentile through 5.9 at the median to 43.6 at the 99th. The variation between 1.5 and 10 pixels over the whole shot rose, from 0.87/255 to 1.24: it is now the lanes and the clouds' edges, where before it was the dust over everything.
+
+**Held to the shader.** `MeshParityTests.TheGamesBackdropAndThePreviewDrawTheSkyAlike` draws the sky through the game's renderer on WARP, on a camera turned, tilted and off the middle, and compares it with `BackdropPreview.png`, which `SlabGolden.py` draws with `Render.py`. Its limit is 0.5 levels on the mean until CI's first figure is in. The shader was compiled here only by glslang's HLSL front end; DXC at shader model 6.7 with warnings as errors sees it in CI.
+
+**What this forecloses.** A layer of noise over the empty sky. Stars of one brightness band.
+
+**Not done.** The sky on a GPU and on a screen is the owner's to see. A sky baked once into a cube texture, which would allow costlier noise, and a brighter sky for the arrival than for the map were set aside.

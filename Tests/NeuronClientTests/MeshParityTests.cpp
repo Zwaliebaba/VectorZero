@@ -5,9 +5,11 @@
 #include "GraphicsDevice.h"
 #include "MeshPipeline.h"
 #include "Png.h"
+#include "Renderer.h"
 #include "StationParts.h"
 #include "SwapChain.h"
 #include "TexturedSlabScene.h"
+#include "TextSystem.h"
 #include "UploadRing.h"
 
 #include <array>
@@ -97,16 +99,13 @@ namespace
   return table;
 }
 
-/// One part of _table, _instance, under _sceneValue, drawn by the game's mesh pass on _device as the frame's pass draws it
-/// (Renderer.cpp): into a target cleared to black, through its sRGB view, at one sample, and read back as 8-bit RGBA rows.
-[[nodiscard]] std::vector<std::uint8_t> DrawPass(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
-                                                 const NeuronClient::MeshScene& _sceneValue, const NeuronClient::MeshInstance& _instance)
+/// What _record draws on _device into a frame as SwapChain::BeginFrame opens one: a target cleared to black, whose views are
+/// the back buffer's, at one sample, with its own view bound. Read back as 8-bit RGBA rows.
+template <typename Record> [[nodiscard]] std::vector<std::uint8_t> DrawOnWarp(NeuronClient::GraphicsDevice& _device, Record&& _record)
 {
   ID3D12Device* device = _device.Device();
   constexpr UINT WIDTH = TexturedSlab::WIDTH_PIXELS;
   constexpr UINT HEIGHT = TexturedSlab::HEIGHT_PIXELS;
-  NeuronClient::MeshPipeline pipeline;
-  Assert::IsTrue(pipeline.Create(_device, _table, false), L"the mesh pipeline is made on WARP");
 
   // A target whose views are the back buffer's: the display values, and the sRGB view the pass writes light through.
   const D3D12_HEAP_PROPERTIES defaultHeap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
@@ -148,25 +147,11 @@ namespace
   constexpr std::array<float, 4> BLACK = {0.0f, 0.0f, 0.0f, 1.0f};
   list->ClearRenderTargetView(frame.renderTarget, BLACK.data(), 0, nullptr);
   list->OMSetRenderTargets(1, &frame.renderTarget, FALSE, nullptr);
-
-  NeuronClient::UploadRing ring;
-  Assert::IsTrue(ring.Create(device));
-  constexpr std::uint64_t CONSTANT_ALIGNMENT = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
-  Assert::IsTrue(ring.BeginFrame(0, NeuronClient::UploadRing::Reserve(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT) +
-                                      NeuronClient::MeshPipeline::ReserveBytes(0, 0)));
-  const NeuronClient::UploadAllocation scene =
-    ring.Allocate(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT).value_or(NeuronClient::UploadAllocation{});
-  Assert::IsTrue(scene.cpu != nullptr, L"the frame's upload memory holds the scene");
-  const NeuronClient::MeshScene sceneValue = _sceneValue;
-  std::memcpy(scene.cpu, &sceneValue, sizeof(sceneValue));
-
   frame.commandList = list.Get();
   frame.frameIndex = 0;
   frame.widthPixels = WIDTH;
   frame.heightPixels = HEIGHT;
-  pipeline.BeginFrame(0);
-  const std::array<NeuronClient::MeshInstance, 1> instances = {_instance};
-  pipeline.Record(frame, scene.gpu, sceneValue.starToward, instances, {}, {}, NeuronClient::MESH_IDENTITY, ring);
+  _record(frame);
 
   // Read back.
   D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
@@ -222,6 +207,63 @@ namespace
   return pixels;
 }
 
+/// One part of _table, _instance, under _sceneValue, drawn by the game's mesh pass on _device as the frame's pass draws it
+/// (Renderer.cpp), through the target's sRGB view.
+[[nodiscard]] std::vector<std::uint8_t> DrawPass(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
+                                                 const NeuronClient::MeshScene& _sceneValue, const NeuronClient::MeshInstance& _instance)
+{
+  NeuronClient::MeshPipeline pipeline;
+  Assert::IsTrue(pipeline.Create(_device, _table, false), L"the mesh pipeline is made on WARP");
+  NeuronClient::UploadRing ring;
+  Assert::IsTrue(ring.Create(_device.Device()));
+  return DrawOnWarp(_device,
+                    [&](const NeuronClient::FrameTarget& _frame)
+                    {
+                      constexpr std::uint64_t CONSTANT_ALIGNMENT = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
+                      Assert::IsTrue(
+                        ring.BeginFrame(0, NeuronClient::UploadRing::Reserve(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT) +
+                                             NeuronClient::MeshPipeline::ReserveBytes(0, 0)));
+                      const NeuronClient::UploadAllocation scene =
+                        ring.Allocate(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT).value_or(NeuronClient::UploadAllocation{});
+                      Assert::IsTrue(scene.cpu != nullptr, L"the frame's upload memory holds the scene");
+                      const NeuronClient::MeshScene sceneValue = _sceneValue;
+                      std::memcpy(scene.cpu, &sceneValue, sizeof(sceneValue));
+                      pipeline.BeginFrame(0);
+                      const std::array<NeuronClient::MeshInstance, 1> instances = {_instance};
+                      pipeline.Record(_frame, scene.gpu, sceneValue.starToward, instances, {}, {}, NeuronClient::MESH_IDENTITY, ring);
+                    });
+}
+
+/// The sky that MeshParityTests compares (D356): BackdropPS.hlsl over the whole target, on a camera turned and tilted, whose
+/// axis is off the middle. Tools/ScreenPreview/SlabGolden.py draws the preview's picture of it with the same figures.
+constexpr float SKY_FOCAL_PIXELS = 400.0f;
+constexpr float SKY_CELL_PIXELS = 18.9f; // 2.5 mm at the desktop's 7.56 px/mm
+[[nodiscard]] NeuronClient::ViewBasis SkyBasis() noexcept
+{
+  NeuronClient::ViewBasis basis;
+  basis.right = {0.8f, 0.0f, 0.6f};
+  basis.up = {-0.36f, 0.8f, 0.48f};
+  basis.toward = {-0.48f, -0.6f, 0.64f};
+  basis.axisOffsetPixels = {24.0f, -12.0f};
+  return basis;
+}
+
+/// That sky, drawn by the game's renderer on _device as a frame draws its list.
+[[nodiscard]] std::vector<std::uint8_t> DrawSky(NeuronClient::GraphicsDevice& _device)
+{
+  NeuronClient::Renderer renderer;
+  Assert::IsTrue(renderer.Create(_device), L"the renderer is made on WARP");
+  NeuronClient::TextSystem text;
+  Assert::IsTrue(text.Create(), L"the text system is made");
+  NeuronClient::DrawList draw;
+  draw.SetViewBasis(SkyBasis());
+  draw.FillBackdrop({0.0f, 0.0f, static_cast<float>(TexturedSlab::WIDTH_PIXELS), static_cast<float>(TexturedSlab::HEIGHT_PIXELS)},
+                    SKY_FOCAL_PIXELS, SKY_CELL_PIXELS, NeuronClient::Color{1.0f, 1.0f, 1.0f, 1.0f});
+  draw.SetViewBasis({});
+  return DrawOnWarp(_device, [&](const NeuronClient::FrameTarget& _frame)
+                    { Assert::IsTrue(renderer.Record(_frame, draw, text), L"the renderer records the sky"); });
+}
+
 /// The slab drawn so.
 [[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table)
 {
@@ -270,7 +312,8 @@ struct Difference
 } // namespace
 
 // ADR-079: the game's mesh pass, on WARP, and Tools/ScreenPreview draw the textured slab alike, as they draw it bare: the
-// preview's pictures (Tools/ScreenPreview/SlabGolden.py) against the pass read back from the GPU.
+// preview's pictures (Tools/ScreenPreview/SlabGolden.py) against the pass read back from the GPU. The engine's glow (C-46)
+// and the sky (D356) are held the same way.
 TEST_CLASS(MeshParityTests)
 {
 public:
@@ -314,12 +357,26 @@ public:
     Assert::IsTrue(plume.meanLevels <= PLUME_LIMIT_LEVELS, figures.c_str());
   }
 
+  TEST_METHOD(TheGamesBackdropAndThePreviewDrawTheSkyAlike)
+  {
+    // D356: BackdropPS.hlsl as the game compiles it, run on WARP, against Tools/ScreenPreview/Render.py's mirror of it, which
+    // MapMetrics.py measures: the clouds, their lanes, the stars and their crosses, and the dither.
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    const Difference sky = Compare(DrawSky(device), Preview(L"BackdropPreview.png"));
+    const std::wstring figures = std::format(L"MeshParity: the sky {:.3f} levels over {} pixels", sky.meanLevels, sky.pixels);
+    Logger::WriteMessage(figures.c_str());
+    Assert::IsTrue(sky.pixels > 100'000, figures.c_str());
+    Assert::IsTrue(sky.meanLevels <= SKY_LIMIT_LEVELS, figures.c_str());
+  }
+
 private:
   static constexpr double BARE_LIMIT_LEVELS = 0.05;
   static constexpr double TEXTURED_LIMIT_LEVELS = 1.0;
   // CI's WARP gave 0.047 levels for the face and 0.315 for the plume (run 50302549535).
   static constexpr double FACE_LIMIT_LEVELS = 0.1;
   static constexpr double PLUME_LIMIT_LEVELS = 0.5;
+  static constexpr double SKY_LIMIT_LEVELS = 0.5;
 };
 
 } // namespace NeuronClientTests

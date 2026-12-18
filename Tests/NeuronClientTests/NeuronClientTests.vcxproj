@@ -383,7 +383,10 @@
     <CopyFileToFolders Include="..\..\GameData\Models\Trader.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
-    <!-- The textured slab and the preview's pictures of it, for MeshParityTests (ADR-079). -->
+    <!-- The textured slab and the preview's pictures of it, the engine's glow and the sky, for MeshParityTests (ADR-079). -->
+    <CopyFileToFolders Include="Fixtures\BackdropPreview.png">
+      <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\EngineFacePreview.png">
       <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
     </CopyFileToFolders>
