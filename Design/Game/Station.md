@@ -220,7 +220,9 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **A reading, in D360.** With the lit rooms on, a lit lamp's face shows `lerp(1, 3, share²)` times its colour, where the owner's answer kept the lamp's level as it is without bloom: under the shoulder a face left at its level would stand below the windows beside it.
 
-**Set aside (D360):** windows and lamps that clip to white; and, held as options with their bounds, a highlight, an occlusion term and plating by shader, the review's R5 to R7, which came back small on this set.
+**Set aside (D360):** windows and lamps that clip to white; and, held as options with their bounds, a highlight and an occlusion term, the review's R5 and R6, which came back small on this set.
+
+**Decided (D365). Plating is drawn by the shader, always.** `hull` and `panel` faces that lie on the sheet's plain tile, one flat colour, are drawn as plates 2.4 m by 1.2 m in a brick course, with a dark groove between them and each plate's value a little its own. It is the review's R7 as prototyped, without the groove's tilt of the normal. The owner asked for it on 18 December 2026, and for it on at every launch, after being told what the review measured: that it shows in the arrival's close shots and not at the base view's distance, that it is an even grid on every face, and that it runs across round forms. It has no switch. Built; nothing of it has run on a GPU (ADR-072 has the figures).
 
 **The renderer gains** a depth buffer and one lit pipeline for triangles. The planet, the star and the text stay as they are, and the station is drawn over the body's disc.
 

@@ -43,6 +43,8 @@ struct MeshVertex
   nointerpolation uint material : MATERIAL;
   float2 uv : TEXCOORD;
   float4 tangent : TANGENT;
+  float3 local : LOCAL;             // the point in the part's own frame, for the plating (MeshPS.hlsl)
+  float3 localNormal : LOCALNORMAL; // and the normal there
 };
 
 MeshVertex main(MeshInput _input)
@@ -68,5 +70,7 @@ MeshVertex main(MeshInput _input)
                                 dot(g_worldRows[2].xyz, _input.tangent.xyz));
   const float mirror = dot(g_worldRows[0].xyz, across) < 0.0 ? -1.0 : 1.0;
   vertex.tangent = float4(tangent, _input.tangent.w * mirror);
+  vertex.local = _input.position;
+  vertex.localNormal = _input.normal;
   return vertex;
 }

@@ -437,3 +437,17 @@ The models review of 18 December 2026 (item H11 of its backlog) found the parts 
 **Not measured.** What a GPU or the tablet gains from it. A count of triangles is not a frame time.
 
 **Not built.** The rest of H11: a face its part hides only in part has to be cut along the line where the solids meet, which adds vertices, and is left until a part is rebuilt. H15, the lights that cannot show.
+
+## Amended, 18 December 2026: plating drawn by the shader (D365)
+
+The models review of 18 December 2026 found 62.7% of the solid surface on the sheet's plain tile, which is one flat colour, and prototyped plating by the shader as its R7. Its lead held it back: invisible at play distance, an even grid on every face, and skewed on round forms. The owner, told that, asked for it on at every launch.
+
+**What is drawn.** `MeshVS.hlsl` hands the pixel shader the point and the normal in the part's own frame, 24 bytes more a vertex between the stages. In `MeshPS.hlsl`, a face of `hull` or `panel` whose part has a base colour image and whose UV lies in the sheet's first tile has its colour multiplied by `Plating`: plates 2.4 m by 1.2 m in a brick course across the two axes the normal looks least along; a groove 0.03 m wide that darkens by 35%; each plate's value within 5% by a hash of its column, course and side, and one in twelve 12% darker. Groove and value are filtered over what the pixel covers of the part, and fade out with it, the grooves between 0.10 and 0.35 m a pixel and the values between 0.35 and 0.9 m. It reads no texture. `Tools/ScreenPreview/Render.py` mirrors it.
+
+**Where it differs from the prototype.** The groove does not tilt the normal: it darkens only. `panel` is plated as well as `hull`. There is no switch to draw without it.
+
+**Measured**, in the software preview on the tablet's frame of 2,560 by 1,706, against the same frame drawn without it; a pixel changed is one with a channel 4 levels of 255 or more away, and in brackets 16 or more. The arrival at 20 s: 0.38% of the frame (0.036%). The arrival at 64 s, into the bell: 1.38% (0.177%). The base view at the start: 0.21% (0.006%). In the film the hull reads as plated. At the base it does not show.
+
+**Seen and not cured.** The bell's throat plate, a flat disc, carries a cross of grooves until the core lights. The side tanks' round ends carry lines that run as planes through them. The plates take no notice of the panel lines the base colour image paints on other tiles.
+
+**Checked.** `Tools/ScreenPreview/SlabGolden.py` wrote the test pictures again: the textured slab's and its lit rooms' changed, 594 pixels of 144,000 by at most 7 levels in the first, since the slab has faces in that corner of its own image. `MeshParityTests` compares the game's WARP pass with them by a mean over the picture, so it holds the two shaders together only loosely on this term. The shaders were not compiled where the change was made; CI's build is the first. Nothing has run on a GPU, and its cost on the tablet is not measured: the review counted 40 to 60 operations a plated pixel.
