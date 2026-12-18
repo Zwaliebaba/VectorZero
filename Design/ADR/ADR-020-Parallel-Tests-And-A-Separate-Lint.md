@@ -112,7 +112,7 @@ On 18 December 2026 the owner chose to cut the arrival's tests' time in CI, rest
 | `LitShare` changed, the tests as they were | 91.0 s | 85.5 s |
 | `LitShare` changed and the tests restepped | 22.5 s | 21.6 s |
 
-That build stands in for MSVC's Debug and is not it. CI's own figures, from this change's run, are to follow here.
+That build stands in for MSVC's Debug and is not it. CI's own figures are from run 50269625433, this change's first: the 62 arrival tests are 35.3 s as their durations sum, where they were 374.2 s, `TheFilmIsTheSameAtAnyFramePace` 10 s where it was 67 s, and none of the other six named above over 6 s. The leg's test step took 37.1 s where it took 131.8 s, all 721 tests passing. Its shards ran 34, 19, 20 and 30 s: they were packed by the durations of the run before, which expected 107 s of each, and the next run packs by these.
 
 **Tried and left out.** The pixel loop written out for a build that does not optimise: the spans indexed by hand, comparisons in place of `std::max` and `std::clamp`, and a `bool` with an out parameter in place of the `std::optional`. Together they took the last row from 27.1 and 26.7 s to 23.2 and 23.9 s, on the same machine in the same minutes. The game's code is not written for that build.
 
