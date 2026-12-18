@@ -49,8 +49,8 @@ inline constexpr float CORE_FLOW_VOLUME = 0.6f;
 inline constexpr float CORE_FLOW_FULL_METERS = 40.0f;
 inline constexpr std::int64_t CORE_FLOW_START_MILLISECONDS = 400;
 
-/// The premise spoken (D356): a voice for each of its three lines, in order, played plain on the effects bus as its line is
-/// laid in, and ended with the line's fade (ArrivalPremiseVoiceAt). A line whose file is not there is only read.
+/// The premise spoken (D356): a voice for each of its three lines, in order, played plain on the voice bus (D357) as its
+/// line is laid in, and ended with the line's fade (ArrivalPremiseVoiceAt). A line whose file is not there is only read.
 inline constexpr std::array<const wchar_t*, 3> PREMISE_VOICE_SOUND_FILES = {L"Intro1.wav", L"Intro2.wav", L"Intro3.wav"};
 inline constexpr float PREMISE_VOICE_VOLUME = 1.0f;
 
@@ -142,7 +142,7 @@ public:
   void HearBase(const std::optional<BaseHearing>& _hearing);
   [[nodiscard]] BaseVoices BaseVoicesNow() const noexcept;
 
-  /// The player's volumes and mute on the two buses (D329), from the launch and on every change.
+  /// The player's volumes and mute on the three buses (D329, D357), from the launch and on every change.
   void Apply(const Settings& _settings);
   /// Whether the game has the player's attention: without it, all sound fades out and holds (D329).
   void SetAttending(bool _attending);

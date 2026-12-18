@@ -99,6 +99,7 @@ public:
     Assert::IsTrue(read.settings == GameApp::Settings{});
     Assert::AreEqual(100, read.settings.musicPercent);
     Assert::AreEqual(100, read.settings.effectsPercent);
+    Assert::AreEqual(100, read.settings.voicePercent);
     Assert::IsFalse(read.settings.muted);
     Assert::IsTrue(read.refusals.empty());
   }
@@ -106,13 +107,27 @@ public:
   TEST_METHOD(WrittenTheSettingsReadBackAndTheFileIsTheirLines)
   {
     const std::filesystem::path file = FolderFor(L"Written") / L"Not yet made" / GameApp::SETTINGS_FILE_NAME;
-    const GameApp::Settings settings{60, 25, true};
+    const GameApp::Settings settings{60, 25, true, 45};
     Assert::IsTrue(GameApp::WriteSettings(file, settings), L"Its folder is made where it is missing");
-    Assert::AreEqual(std::string("MusicVolume 60\r\nEffectsVolume 25\r\nMute on\r\n"), ReadText(file));
+    Assert::AreEqual(std::string("MusicVolume 60\r\nEffectsVolume 25\r\nVoiceVolume 45\r\nMute on\r\n"), ReadText(file));
     const GameApp::SettingsRead read = GameApp::ReadSettings(file);
     Assert::IsTrue(read.settings == settings);
     Assert::IsTrue(read.refusals.empty());
     Assert::IsFalse(std::filesystem::exists(file.parent_path() / L"Settings.txt.new"), L"The file beside it is renamed over it");
+  }
+
+  TEST_METHOD(AFileKeptBeforeTheVoiceHadAVolumeLeavesItAtItsDefault)
+  {
+    // D357: the voice's line came after the file's first three; a file without it is whole, and refuses nothing.
+    const std::filesystem::path file = FolderFor(L"BeforeTheVoice") / GameApp::SETTINGS_FILE_NAME;
+    WriteText(file, "MusicVolume 60\r\nEffectsVolume 25\r\nMute off\r\n");
+    const GameApp::SettingsRead read = GameApp::ReadSettings(file);
+    Assert::IsTrue(read.settings == GameApp::Settings{60, 25, false, 100});
+    Assert::IsTrue(read.refusals.empty());
+    WriteText(file, "VoiceVolume 30\r\nVoiceVolume 70\r\nVoiceVolume 101\r\n");
+    const GameApp::SettingsRead again = GameApp::ReadSettings(file);
+    Assert::AreEqual(30, again.settings.voicePercent, L"Read as the other volumes are, the first standing");
+    Assert::AreEqual(std::size_t{2}, again.refusals.size());
   }
 
   TEST_METHOD(EachBadLineIsRefusedAloneAndItsSettingKeepsItsDefault)
@@ -185,12 +200,15 @@ public:
   {
     GameApp::Soundscape sound;
     Assert::AreEqual(1.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Music), L"The defaults are today's sound");
-    sound.Apply(GameApp::Settings{60, 30, false});
+    Assert::AreEqual(1.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Voice));
+    sound.Apply(GameApp::Settings{60, 30, false, 50});
     Assert::AreEqual(0.36f, sound.Engine().BusVolume(NeuronClient::AudioBus::Music), 1e-6f);
     Assert::AreEqual(0.09f, sound.Engine().BusVolume(NeuronClient::AudioBus::Effects), 1e-6f);
-    sound.Apply(GameApp::Settings{60, 30, true});
+    Assert::AreEqual(0.25f, sound.Engine().BusVolume(NeuronClient::AudioBus::Voice), 1e-6f, L"The voice its own (D357)");
+    sound.Apply(GameApp::Settings{60, 30, true, 50});
     Assert::AreEqual(0.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Music));
     Assert::AreEqual(0.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Effects));
+    Assert::AreEqual(0.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Voice), L"The mute is all sound");
   }
 
   TEST_METHOD(AttentionReachesTheEngine)
@@ -232,14 +250,14 @@ public:
         Assert::AreEqual(1'050.0f, page.Width(), 0.5f, L"A desktop's a sheet's 105 mm");
       }
       Assert::IsTrue(page.right >= viewport.width - spacing, L"At the right");
-      for (const NeuronClient::WidgetId control :
-           {GameApp::SETTINGS_MUSIC_SLIDER, GameApp::SETTINGS_EFFECTS_SLIDER, GameApp::SETTINGS_MUTE, GameApp::SETTINGS_CLOSE})
+      for (const NeuronClient::WidgetId control : {GameApp::SETTINGS_MUSIC_SLIDER, GameApp::SETTINGS_EFFECTS_SLIDER,
+                                                   GameApp::SETTINGS_VOICE_SLIDER, GameApp::SETTINGS_MUTE, GameApp::SETTINGS_CLOSE})
       {
         const std::optional<NeuronClient::Rect> drawn = bench.Interface().TargetRect(control);
         Assert::IsTrue(drawn.has_value() && page.Contains(drawn->Center()), L"Each control is on the page");
         Assert::IsTrue(drawn.value_or(NeuronClient::Rect{}).Height() >= 89.9f, L"A full 9 mm tall");
       }
-      for (const std::wstring_view text : {L"Settings", L"SOUND", L"Music", L"Effects", L"Mute all sound", L"100%"})
+      for (const std::wstring_view text : {L"Settings", L"SOUND", L"Music", L"Effects", L"Voice", L"Mute all sound", L"100%"})
       {
         Assert::IsTrue(bench.Shows(text), std::wstring(text).c_str());
       }
@@ -367,6 +385,21 @@ public:
     Assert::IsTrue(closed.settingsKeep, L"Escape on a change not yet written closes the page and keeps it");
     Assert::AreEqual(0, bench.screen.CurrentSettings().effectsPercent);
     Assert::IsFalse(bench.screen.SettingsOpen());
+  }
+
+  TEST_METHOD(TheVoiceHasASliderOfItsOwn)
+  {
+    // D357: below the effects', above the mute, and it moves the voice alone.
+    SystemBench bench(SYSTEM_PHONE);
+    OpenSettings(bench);
+    const NeuronClient::Rect effects = bench.Interface().TargetRect(GameApp::SETTINGS_EFFECTS_SLIDER).value_or(NeuronClient::Rect{});
+    const NeuronClient::Rect voice = bench.Interface().TargetRect(GameApp::SETTINGS_VOICE_SLIDER).value_or(NeuronClient::Rect{});
+    const NeuronClient::Rect mute = bench.Interface().TargetRect(GameApp::SETTINGS_MUTE).value_or(NeuronClient::Rect{});
+    Assert::IsTrue(effects.bottom <= voice.top && voice.bottom <= mute.top);
+    Assert::IsTrue(bench.Frame({TapEvent({voice.left + 25.0f, voice.Center().y})}).settingsChanged);
+    Assert::AreEqual(0, bench.screen.CurrentSettings().voicePercent);
+    Assert::AreEqual(100, bench.screen.CurrentSettings().effectsPercent);
+    Assert::AreEqual(100, bench.screen.CurrentSettings().musicPercent);
   }
 
   TEST_METHOD(TheKeysStepAVolumeByFivePercent)

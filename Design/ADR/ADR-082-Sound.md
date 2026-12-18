@@ -1,6 +1,6 @@
 # ADR-082 — Sound: XAudio2 and X3DAudio, WAV files, a background from launch and the arrival's engine
 
-Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
+Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. **Amended for D357**, below: the voice's bus and slider. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
 
 ## Context
 
@@ -211,3 +211,22 @@ The owner supplied `Intro1.wav`, a voice reading the premise's first line, to be
 **Tests.** `ArrivalSoundsTests`: each line given from its laying in until it fades, beginning only in its first 250 ms, and none after a skip. `SoundscapeArrivalTests`: a line spoken once by one voice while it stands, ended as it fades and with the arrival, the next line its own voice, and a line whose moment was missed not spoken.
 
 **Not done here.** Hearing it. Its level against the core's flow and the engine, and whether a third slider is wanted for voice, are the owner's at G0's listening.
+
+
+## Amended, 18 December 2026: the voice's bus and slider (D357)
+
+The owner chose a volume of its own for the spoken word over the leader's reading in D356, which had put the premise on the effects bus. It was written on Linux: `Settings`, `SettingsPage` and `Soundscape` compiled with g++ 13 against the screen preview's objects, with `SystemBench`, and their tests run there under a stand-in for CppUnitTest and one for the engine. `AudioEngine.cpp` was not compiled; CI's MSVC build is its first. Nobody has heard it.
+
+**The bus** (`AudioBus::Voice`, `AUDIO_BUS_COUNT`). `AudioEngine` makes a third submix voice beside the music's and the effects', as it makes them, and keeps a volume for it as for them; the arrays that were two are the bus count. A new device forgets every bus's applied volume, the third's too, so the next pass sets each. Placed voices still go to the effects bus: nothing spoken is placed.
+
+**The setting** (`Settings::voicePercent`, `VoiceVolume`). The file gains a line, written between the effects' and the mute: `MusicVolume 100`, `EffectsVolume 100`, `VoiceVolume 100`, `Mute off`. It is read as the other volumes are, a whole percent from 0 to 100, the first of two standing. A file written before it has no such line and refuses nothing: the voice is at its default, 100. `Settings` keeps the member after `muted`, so that a settings value written as the three it had still means what it said. `Soundscape::Apply` sets the voice's bus by the same square law and the same mute.
+
+**The page.** A third slider, "Voice", under "Effects" and over "Mute all sound", the same row as the others: its word and its percent, then the slider a full target tall (`SETTINGS_VOICE_SLIDER`). The page takes the height under the bar on every size, so it adds no scrolling. On the test bench's phone, tablet and desktop each of the four controls is on the page and 9 mm tall.
+
+**The premise** plays on the voice's bus, at `PREMISE_VOICE_VOLUME`, 1.0, as before.
+
+**Untouched.** The save, the logs and the wire: the settings never reach them. The music's and the effects' buses, and every sound on them.
+
+**Tests.** `SettingsFileTests`: the voice's default, its line written and read back, and a file kept before it, which refuses nothing and leaves the voice whole. `SoundscapeSettingsTests`: the voice's bus from its percent and silent muted. `SettingsPageTests`: the slider on the page at every size, between the effects' and the mute, moving the voice alone. `AudioEngineTests`: a third bus whose volume is its own.
+
+**Not done here.** Hearing it, and the slider on the owner's device.

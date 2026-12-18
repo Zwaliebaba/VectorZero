@@ -217,6 +217,9 @@ public:
     engine.SetBusVolume(NeuronClient::AudioBus::Music, 0.36f);
     Assert::AreEqual(0.36f, engine.BusVolume(NeuronClient::AudioBus::Music));
     Assert::AreEqual(1.0f, engine.BusVolume(NeuronClient::AudioBus::Effects));
+    engine.SetBusVolume(NeuronClient::AudioBus::Voice, 0.25f);
+    Assert::AreEqual(0.25f, engine.BusVolume(NeuronClient::AudioBus::Voice), L"The voice a bus of its own (D357)");
+    Assert::AreEqual(0.36f, engine.BusVolume(NeuronClient::AudioBus::Music));
   }
 };
 
