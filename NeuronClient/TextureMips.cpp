@@ -199,26 +199,52 @@ TableMips MakeTableMips(const ModelTable& _table)
   return mips;
 }
 
+std::array<float, 3> MeshShouldered(const std::array<float, 3>& _light) noexcept
+{
+  const float most = std::max({_light[0], _light[1], _light[2]});
+  if (most <= MESH_SHOULDER)
+  {
+    return _light;
+  }
+  const float bent = MESH_SHOULDER + (1.0f - MESH_SHOULDER) * (1.0f - std::exp((MESH_SHOULDER - most) / (1.0f - MESH_SHOULDER)));
+  const float share = bent / most;
+  return {_light[0] * share, _light[1] * share, _light[2] * share};
+}
+
 std::array<float, 3> MeshSurfaceColor(const MeshSurface& _surface) noexcept
 {
+  const float level = _surface.litRooms ? MESH_LIT_ROOMS_LEVEL : 1.0f;
+  const float lampLevel = 1.0f + (level - 1.0f) * _surface.lamp * _surface.lamp;
   std::array<float, 3> color = {};
   for (std::size_t channel = 0; channel < 3; ++channel)
   {
-    const float base = _surface.material[channel] * (_surface.baseTexel.has_value() ? (*_surface.baseTexel)[channel] : 1.0f);
+    // A lamp that is off is a dark lens: the panel's colour, and its own by its lamps' share.
+    const float face = _surface.materialNumber == MATERIAL_LAMP
+                         ? _surface.panelColor[channel] + (_surface.material[channel] - _surface.panelColor[channel]) * _surface.lamp
+                         : _surface.material[channel];
+    const float base = face * (_surface.baseTexel.has_value() ? (*_surface.baseTexel)[channel] : 1.0f);
     float shown = base * _surface.light[channel];
     if (_surface.materialNumber == MATERIAL_LAMP)
     {
-      shown += (_surface.lampColor[channel] - shown) * _surface.lamp;
+      shown += (_surface.lampColor[channel] * lampLevel - shown) * _surface.lamp;
     }
     else if (_surface.materialNumber == MATERIAL_GLASS)
     {
-      shown += (_surface.lampColor[channel] * GLASS_GLOW_SHARE - shown) * _surface.lamp;
+      shown += (_surface.lampColor[channel] * (GLASS_GLOW_SHARE * level) - shown) * _surface.lamp;
     }
     if (_surface.emissionTexel.has_value())
     {
-      shown += (*_surface.emissionTexel)[channel] * _surface.emissionFactor[channel] * _surface.lamp;
+      shown += (*_surface.emissionTexel)[channel] * _surface.emissionFactor[channel] * (_surface.lamp * level);
     }
-    color[channel] = std::clamp(shown, 0.0f, 1.0f);
+    color[channel] = shown;
+  }
+  if (_surface.litRooms)
+  {
+    color = MeshShouldered(color);
+  }
+  for (float& channel : color)
+  {
+    channel = std::clamp(channel, 0.0f, 1.0f);
   }
   return color;
 }

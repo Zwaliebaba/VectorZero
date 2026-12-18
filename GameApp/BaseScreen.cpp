@@ -76,7 +76,7 @@ constexpr float SURFACE_WORK_GLOW_PIXELS = 5.0f;
 // A siege (C-17): where its raiders are seen, as shares of the station's box across and down, and how often its fire
 // lands on a built Shield. One strike in six seconds keeps the screen at the drift's pace (D306) but for the second
 // each strike is seen.
-constexpr std::array<std::array<float, 2>, 3> SIEGE_RAIDER_PLACES = {{{0.12f, 0.10f}, {0.86f, 0.24f}, {0.20f, 0.42f}}};
+constexpr std::array<std::array<float, 2>, 3> SIEGE_RAIDER_PLACES = {{{0.10f, 0.08f}, {0.94f, 0.20f}, {0.09f, 0.90f}}};
 constexpr std::int64_t SIEGE_STRIKE_MILLISECONDS = 6'000;
 constexpr float SIEGE_STRIKE_LOWEST = 0.2f; // of the capsule's straight length: strikes land between this and its mirror
 constexpr float TITLE_NAME_EMS = 1.9f;      // the base's name in the title block: about half its 3.8 em of before D313
@@ -1724,8 +1724,8 @@ void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const St
                            std::vector<NeuronClient::MeshInstance>& _instances)
 {
   // A siege's raiders standing off beyond the station at their true scale (D302), at RAIDER_STANDOFF_METERS, placed to
-  // be seen beside the spire in the upper part of its box, each nose toward the station's axis. They do not turn with
-  // the station: a drag turns the station, not the raiders.
+  // be seen round the spire at the edges of its box, clear of its modules and of the Shield's coils, each nose toward
+  // the station's axis. They do not turn with the station: a drag turns the station, not the raiders.
   if (!_base.siegeSince.has_value())
   {
     return;
@@ -1749,7 +1749,8 @@ void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const St
     instance.world = NeuronClient::MeshThen(NeuronClient::MeshThen(NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, heading),
                                                                    NeuronClient::MeshMoved(world[0], world[1], world[2])),
                                             NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, -_turnRadians));
-    instance.lamp = 1.0f;
+    // No light of their own (D358): a raider's lamps and windows stay dark, and the star and Hollin light its hull.
+    instance.lamp = 0.0f;
     instance.flags = NeuronClient::MESH_INSTANCE_MOVES;
     _instances.push_back(instance);
   }
@@ -1902,27 +1903,22 @@ std::vector<ShipBerth> BaseScreen::ReadBerths(const BaseSnapshot& _base, const S
     ships.push_back({TRADER_SHIP, CommonLogic::ShipKind::Trader});
   }
   // The ships that were here keep their slots, so none moves to another berth when one leaves; a new one takes the
-  // first slot free.
-  std::vector<std::uint32_t> taken;
+  // first slot free that no hull crosses (BerthSlotFor).
+  std::vector<StationShip> waiting;
   for (StationShip& ship : ships)
   {
     if (const auto found = std::ranges::find(m_berths, ship.ship, &ShipBerth::ship); found != m_berths.end())
     {
       ship.slot = found->slot;
-      taken.push_back(ship.slot);
+      waiting.push_back(ship);
     }
   }
   for (StationShip& ship : ships)
   {
     if (!std::ranges::contains(m_berths, ship.ship, &ShipBerth::ship))
     {
-      std::uint32_t slot = 0;
-      while (std::ranges::contains(taken, slot))
-      {
-        ++slot;
-      }
-      ship.slot = slot;
-      taken.push_back(slot);
+      ship.slot = BerthSlotFor(_plan, waiting, ship.kind);
+      waiting.push_back(ship);
     }
   }
   std::vector<ShipBerth> berths = PlaceShips(_plan, ships);

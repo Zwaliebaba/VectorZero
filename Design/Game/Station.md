@@ -84,6 +84,12 @@ A built ship waits at the Dock's arms as a small solid of its own: the survey sh
 
 **Set aside:** ships drawn two to three times larger at the Dock.
 
+**Decided (D358). A siege's raiders stand near enough to be read.** By the owner's choice of 18 December 2026, on the models review of that day (`Reviews/2026-12-18-Models`). They hold 700 to 800 m beyond the station, where they held 3 km and were flecks of 22 pixels on the phone. They carry no light of their own, as the wreck carries none, and three pale faces, the fronts of the two engines and of the pod, are what the eye finds on a dark hull. They stay at their true scale (D302). ADR-047 carries it as built: 750 m.
+
+**Decided (D359). Where a ship berths is the view's to say.** By the owner's choice of 18 December 2026. Which berth a ship takes at the Dock is no rule of the game and nothing saved, so the view places ships so that no hull passes through another: a ship takes the first free berth at which it clears the ships two arms above and below it, and the Settler and the Trader do not take Command's berths while there is a Dock. ADR-047 carries the rule as built.
+
+**A reading, in D359.** The visiting Trader takes a free arm that clears, and the line beyond the arms when none does. The review had it on the line.
+
 **The seat's own ship.** The seat is docked at a body or aboard a ship on its flight (`SeatLocation`, D5). When the seat is at home, its ship is the one at Command's lock. It is the small ship of the arrival.
 
 ## 5. The arrival and the switch
@@ -203,6 +209,19 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **Decided (D321). The star casts shadows.** Every part and every ship shades whatever lies behind it from the star, on the station and on the ships at it, so a module shades the one below it and a docked ship shades its berth. Valen is the Sun's twin seen from 8.6 AU, a disc of 0.062°, so its shadows are near hard: a caster 100 m off gives an edge about 11 cm wide. The shadow follows the star's direction in the station's own frame, so it moves with a drag or a glide, and its cost is measured on the tablet and the desktop first, by the measure C-30 began (ADR-078). It comes after the textures. **Set aside:** no shadows from the star, which lets the star light faces it cannot reach.
 
+**Decided (D360). The lit look, and what the renderer is opened for.** By the owner's choices of 18 December 2026, on the models review of that day, which found the lit station reading as painted and the pass paying for pixels it never shows. The renderer is opened for three things now, each behind a developer's switch until a device has shown it: four samples a pixel, the depth drawn before the light, and the lit rooms. ADR-072 carries each as built, with its figures.
+
+- **An unlit lamp is a dark lens.** A lamp that is off shows the panel's colour and not its own, so a station without power shows no lamps. This one is the look as built, with no switch.
+- **The lit rooms keep their amber.** Lit glass and the windows show three times their light, bent under the screen's white so that their hue holds; nothing lit turns white. Provisional: it stays behind `--lit-rooms` until the owner has seen it on native captures beside the look as built.
+- **Four samples a pixel** are the tablet's frame time to decide.
+- **The depth first** stays behind `--depth-first` until the tablet's measure says what it saves.
+- **Bloom** is taken if the tablet holds it, and with it a lamp's face stands at three times its light and never four. It is not built.
+- **The ambient** is left as it is until a device shows the look.
+
+**A reading, in D360.** With the lit rooms on, a lit lamp's face shows `lerp(1, 3, share²)` times its colour, where the owner's answer kept the lamp's level as it is without bloom: under the shoulder a face left at its level would stand below the windows beside it.
+
+**Set aside (D360):** windows and lamps that clip to white; and, held as options with their bounds, a highlight, an occlusion term and plating by shader, the review's R5 to R7, which came back small on this set.
+
 **The renderer gains** a depth buffer and one lit pipeline for triangles. The planet, the star and the text stay as they are, and the station is drawn over the body's disc.
 
 **Decided (D307). The station's views have the system map's sky.** Behind the station, on the base screen, in the developer bench and in the arrival, the stars are the system map's, laid on the sky by direction (D223, ADR-052), in place of the base screen's flat field. They stay fixed to the sky, so they move as the camera turns or glides to the Dock (D302) and in the arrival's free look, and never with the screen. They are faint, and dimmer while a sunlit moon or station fills the view, as an eye or a camera sees them at 1.3% of Earth's light (D193). **Set aside:** stars in the bench alone, which leaves the base screen's flat field to slide with the screen once the camera moves; and more or brighter stars, which the light out here does not allow.
@@ -242,6 +261,21 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **Decided (D336). The revised renders are approved.** The owner approved the renders made after D302's corrections: no wings or fins, a fission reactor at the keel, and radiators where heat is made.
 
-**Open, for the owner:** the lit look on the device, from C-14, in C-12's runs.
+**Decided (D357). The models' corrections.** By the owner's choices of 18 December 2026, on the models review of that day (`Reviews/2026-12-18-Models`), whose backlog names each:
+
+- **The free site** is a length of spine with six stub arms, each ending in a housing with a lamp strip, lit while the site is planned. Built.
+- **The build frame** is four corner gantries and no longer a closed cage: open along X and along Z, where radiators, arms and booms reach out, with plain node blocks and a work-lamp strip up one post of each gantry, lit while the build runs. Built.
+- **The seat's ship's bell** has 64 sides, a thin lip and three hoops, and its two side tanks 32, on the figures the arrival's engine is drawn by, which do not move (ADR-073). Built. The bell's inner wall dark and ribbed, and a chamber behind its throat, are not: each takes from the light D355 put on the bell, so each is the owner's to choose from a picture.
+- **Accent is the seat's.** It is kept for the seat's own station and ships: the Trader and the Raider carry none. Built for those two. A stronger blue is chosen by drawing both candidates, and the bands on the seat's own parts are not yet moved.
+- **The radiators go pale.** Provisional: after one test picture of the keel and the seat's ship both ways, which can overturn it.
+- **The seat's ship's hull** is decided on block-outs, in the film's second, fifth and seventh shots and at 23 pixels, before it is rebuilt.
+- **The Shield's coils** wait for a device's frame at four samples. D310 stands until then.
+- **The lettering reads.** Every lettered tile that was mapped mirrored is turned the right way round, and "AIR LOCK" stands upright on Command's lock door, the Dock's arm and the Freighter's two doors. Built. The door's re-cut to a 3.0 m tile, and the rest of the lock face, are not.
+- **A Depot's tanks stand in two columns.** A tier's `Top` no longer turns the tier above it 60 degrees on, so a Depot of six shows two columns of three and its level is a count, where its tanks stood at six bearings and hid one another. The turn is the file's (D318), and it reaches nothing above the Depot. Built. The Lab's booms stay at 6.5, 12 and 17.5 m: the review asked for 4 and 20 m, which are the drum's shoulders, where a boom's root, 3.4 m tall, would stand half on the drum and half over the cone below it, and the mounts the drum carries would have to move with it. That is a change to the drum and not to two points, and it is open.
+- **The budget of vertices.** The faces no view can see come out of the files first; the loader's limit is raised after that, if the models still need it. The first half is built: 14,565 triangles and 5,749 vertices came out of 23 files, by a rule that takes only what lies inside a part's own closed solids, where no eye and no light reaches (ADR-072). That leaves 89,025 of the 100,000 vertices and 90.5% of the budget's bytes, where it was 97.8%. It is fewer than the review's 29,516, which were counted by sampling directions, and of which its own test found 52 that a camera met through a slit: a face a part hides only in part, or behind an open shell, stays until the part is rebuilt.
+
+**A reading, in D357.** `truss` is darker, (0.24, 0.245, 0.25) where it was (0.352, 0.353, 0.35), the middle value between hull and panel: the review's, applied by the leader in every file without a question to the owner. And the Trader's accent became `truss`, where the review left it between `panel` and `truss`. In the build frame: the gantries stand 2.8 m further out than the old cage's faces, which opens the gates to 30 m; each has two braces that cross, in two layers, where the old face had two that met at a node half way up; and each lamp housing shows a strip on its outer and its inner face, eight lit faces for the review's four strips, so that one is seen from either side. Its lamps burn at the station's share, a quarter while it recovers (D284).
+
+**Open, for the owner:** the lit look on the device, from C-14, in C-12's runs; and with it, D360's three switches: the lit rooms beside the look as built, the frame time at four samples, and what the depth drawn first saves.
 
 **The pages that follow the build.** `Game/System-Map-Look.md` 2.15 and `Game/Playtest-8-December.md` 2.17, `UIDesignSystem.md` 7 and 10 and `Game/Story.md` carry a line for the decisions above and describe today's build until the station replaces it; each is rewritten in the pull request that changes what it describes. ADR-041, ADR-047 and ADR-050 gain their amendments the same way, and the pipeline gets an ADR of its own at C-14.

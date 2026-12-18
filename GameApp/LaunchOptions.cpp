@@ -29,6 +29,8 @@ constexpr std::wstring_view STATION_MULTISAMPLE_ARGUMENT = L"--station-msaa";
 constexpr std::wstring_view BASE_ARGUMENT = L"--base";
 constexpr std::wstring_view DESK_ARGUMENT = L"--desk";
 constexpr std::wstring_view AWAY_ARGUMENT = L"--away";
+constexpr std::wstring_view LIT_ROOMS_ARGUMENT = L"--lit-rooms";
+constexpr std::wstring_view DEPTH_FIRST_ARGUMENT = L"--depth-first";
 constexpr std::int32_t MOST_AWAY_DAYS = 365;
 
 [[nodiscard]] LaunchParse Failure(std::wstring _error)
@@ -136,6 +138,14 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
       options.awayDays = *days;
       ++index;
     }
+    else if (argument == LIT_ROOMS_ARGUMENT)
+    {
+      options.litRooms = true;
+    }
+    else if (argument == DEPTH_FIRST_ARGUMENT)
+    {
+      options.depthFirst = true;
+    }
     else if (argument == BASE_ARGUMENT)
     {
       // The default since D138; kept so that old shortcuts still launch.
@@ -147,7 +157,8 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     else
     {
       return Failure(std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --frame-log, "
-                                 L"--measure-lights, --measure-textures <folder>, --away <days> (with --dev) and --base.",
+                                 L"--measure-lights, --measure-textures <folder>, --away <days> (with --dev), --lit-rooms (with --dev), "
+                                 L"--depth-first (with --dev) and --base.",
                                  argument));
     }
   }
@@ -159,6 +170,14 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
   if (options.awayDays != 0 && !options.dev)
   {
     return Failure(L"--away requires --dev.");
+  }
+  if (options.litRooms && !options.dev)
+  {
+    return Failure(L"--lit-rooms requires --dev.");
+  }
+  if (options.depthFirst && !options.dev)
+  {
+    return Failure(L"--depth-first requires --dev.");
   }
   if (options.measureLights && !options.measureTextures.empty())
   {

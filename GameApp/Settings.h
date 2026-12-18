@@ -9,7 +9,7 @@
 namespace GameApp
 {
 
-// The player's settings (D329, D332, D357): a music volume, an effects volume, a voice volume and a mute, kept between
+// The player's settings (D329, D332, D361): a music volume, an effects volume, a voice volume and a mute, kept between
 // launches in a file of their own by the device, %LOCALAPPDATA%\VectorZero\Settings.txt, beside the runs and never in one.
 // Nothing of them reaches a run's save, its logs or the wire. A missing or unreadable file is the defaults, and the game goes on.
 //
@@ -35,7 +35,7 @@ struct Settings
   std::int32_t musicPercent = VOLUME_MOST_PERCENT;
   std::int32_t effectsPercent = VOLUME_MOST_PERCENT;
   bool muted = false;
-  std::int32_t voicePercent = VOLUME_MOST_PERCENT; // the spoken word (D357)
+  std::int32_t voicePercent = VOLUME_MOST_PERCENT; // the spoken word (D361)
 
   [[nodiscard]] friend bool operator==(const Settings&, const Settings&) noexcept = default;
 };

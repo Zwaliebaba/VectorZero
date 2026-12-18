@@ -118,7 +118,7 @@ public:
 
   TEST_METHOD(AFileKeptBeforeTheVoiceHadAVolumeLeavesItAtItsDefault)
   {
-    // D357: the voice's line came after the file's first three; a file without it is whole, and refuses nothing.
+    // D361: the voice's line came after the file's first three; a file without it is whole, and refuses nothing.
     const std::filesystem::path file = FolderFor(L"BeforeTheVoice") / GameApp::SETTINGS_FILE_NAME;
     WriteText(file, "MusicVolume 60\r\nEffectsVolume 25\r\nMute off\r\n");
     const GameApp::SettingsRead read = GameApp::ReadSettings(file);
@@ -204,7 +204,7 @@ public:
     sound.Apply(GameApp::Settings{60, 30, false, 50});
     Assert::AreEqual(0.36f, sound.Engine().BusVolume(NeuronClient::AudioBus::Music), 1e-6f);
     Assert::AreEqual(0.09f, sound.Engine().BusVolume(NeuronClient::AudioBus::Effects), 1e-6f);
-    Assert::AreEqual(0.25f, sound.Engine().BusVolume(NeuronClient::AudioBus::Voice), 1e-6f, L"The voice its own (D357)");
+    Assert::AreEqual(0.25f, sound.Engine().BusVolume(NeuronClient::AudioBus::Voice), 1e-6f, L"The voice its own (D361)");
     sound.Apply(GameApp::Settings{60, 30, true, 50});
     Assert::AreEqual(0.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Music));
     Assert::AreEqual(0.0f, sound.Engine().BusVolume(NeuronClient::AudioBus::Effects));
@@ -389,7 +389,7 @@ public:
 
   TEST_METHOD(TheVoiceHasASliderOfItsOwn)
   {
-    // D357: below the effects', above the mute, and it moves the voice alone.
+    // D361: below the effects', above the mute, and it moves the voice alone.
     SystemBench bench(SYSTEM_PHONE);
     OpenSettings(bench);
     const NeuronClient::Rect effects = bench.Interface().TargetRect(GameApp::SETTINGS_EFFECTS_SLIDER).value_or(NeuronClient::Rect{});

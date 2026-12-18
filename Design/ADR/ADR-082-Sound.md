@@ -1,6 +1,6 @@
 # ADR-082 — Sound: XAudio2 and X3DAudio, WAV files, a background from launch and the arrival's engine
 
-Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. **Amended for D357**, below: the voice's bus and slider. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
+Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. **Amended for D361**, below: the voice's bus and slider. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
 
 ## Context
 
@@ -213,7 +213,7 @@ The owner supplied `Intro1.wav`, a voice reading the premise's first line, to be
 **Not done here.** Hearing it. Its level against the core's flow and the engine, and whether a third slider is wanted for voice, are the owner's at G0's listening.
 
 
-## Amended, 18 December 2026: the voice's bus and slider (D357)
+## Amended, 18 December 2026: the voice's bus and slider (D361)
 
 The owner chose a volume of its own for the spoken word over the leader's reading in D356, which had put the premise on the effects bus. It was written on Linux: `Settings`, `SettingsPage` and `Soundscape` compiled with g++ 13 against the screen preview's objects, with `SystemBench`, and their tests run there under a stand-in for CppUnitTest and one for the engine. `AudioEngine.cpp` was not compiled; CI's MSVC build is its first. Nobody has heard it.
 

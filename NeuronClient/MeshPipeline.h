@@ -94,6 +94,17 @@ public:
   {
     return m_multisample;
   }
+  /// Whether the solids' depth is drawn before they are lit, so that a pixel is lit once, by its nearest surface, and
+  /// not once for every surface drawn before a nearer one (ADR-072). Asked before Create, which makes the two pipelines
+  /// it takes; off until it is asked for.
+  void SetDepthFirst(bool _depthFirst) noexcept
+  {
+    m_depthFirst = _depthFirst;
+  }
+  [[nodiscard]] bool DepthFirst() const noexcept
+  {
+    return m_depthPipeline != nullptr;
+  }
 
   /// The upload memory a pass of _lightCount lights and _lightIndexCount light indices takes, which the frame must ask for.
   [[nodiscard]] static std::uint64_t ReserveBytes(std::size_t _lightCount, std::size_t _lightIndexCount) noexcept;
@@ -232,11 +243,14 @@ private:
   GraphicsDevice* m_graphics = nullptr;
   ID3D12Device* m_device = nullptr;
   bool m_multisample = false;
+  bool m_depthFirst = false;
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_shadowRootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipeline;
-  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_glowPipeline;   // the glow's, after the solids
-  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_shadowPipeline; // the lamps' lights' maps
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_depthPipeline;      // with depth first: the solids' depth, no pixel shader
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_shadedOncePipeline; // with depth first: m_pipeline where the depth is equal
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_glowPipeline;       // the glow's, after the solids
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_shadowPipeline;     // the lamps' lights' maps
 
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_resolvePipeline; // only with multisampling
 

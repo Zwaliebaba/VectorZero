@@ -98,15 +98,19 @@ namespace
 }
 
 /// One part of _table, _instance, under _sceneValue, drawn by the game's mesh pass on _device as the frame's pass draws it
-/// (Renderer.cpp): into a target cleared to black, through its sRGB view, at one sample, and read back as 8-bit RGBA rows.
+/// (Renderer.cpp): into a target cleared to black, through its sRGB view, at one sample, and read back as 8-bit RGBA rows;
+/// with the solids' depth drawn first where _depthFirst.
 [[nodiscard]] std::vector<std::uint8_t> DrawPass(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
-                                                 const NeuronClient::MeshScene& _sceneValue, const NeuronClient::MeshInstance& _instance)
+                                                 const NeuronClient::MeshScene& _sceneValue, const NeuronClient::MeshInstance& _instance,
+                                                 bool _depthFirst = false)
 {
   ID3D12Device* device = _device.Device();
   constexpr UINT WIDTH = TexturedSlab::WIDTH_PIXELS;
   constexpr UINT HEIGHT = TexturedSlab::HEIGHT_PIXELS;
   NeuronClient::MeshPipeline pipeline;
+  pipeline.SetDepthFirst(_depthFirst);
   Assert::IsTrue(pipeline.Create(_device, _table, false), L"the mesh pipeline is made on WARP");
+  Assert::IsTrue(pipeline.DepthFirst() == _depthFirst, L"the depth is drawn first where it was asked for, and only there");
 
   // A target whose views are the back buffer's: the display values, and the sRGB view the pass writes light through.
   const D3D12_HEAP_PROPERTIES defaultHeap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
@@ -222,10 +226,11 @@ namespace
   return pixels;
 }
 
-/// The slab drawn so.
-[[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table)
+/// The slab drawn so; with its lit rooms where _litRooms, and its depth drawn first where _depthFirst.
+[[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
+                                                 bool _litRooms = false, bool _depthFirst = false)
 {
-  return DrawPass(_device, _table, TexturedSlab::Scene(_table), TexturedSlab::Instance());
+  return DrawPass(_device, _table, TexturedSlab::Scene(_table, _litRooms), TexturedSlab::Instance(), _depthFirst);
 }
 
 /// The game's picture against the preview's, in 8-bit levels: the mean absolute difference of the three channels over the
@@ -259,6 +264,35 @@ struct Difference
   return difference;
 }
 
+/// The same over the pixels where _preview and _other differ by SHOWN_LEVELS or more in a channel: where a look shows.
+[[nodiscard]] Difference CompareWhereTheyDiffer(const std::vector<std::uint8_t>& _game, const NeuronClient::PngImage& _preview,
+                                                const NeuronClient::PngImage& _other)
+{
+  constexpr int SHOWN_LEVELS = 16;
+  Difference difference;
+  double sum = 0.0;
+  for (std::size_t at = 0; at < _game.size(); at += 4)
+  {
+    bool shown = false;
+    for (std::size_t channel = 0; channel < 3; ++channel)
+    {
+      shown =
+        shown || std::abs(static_cast<int>(_preview.rgba[at + channel]) - static_cast<int>(_other.rgba[at + channel])) >= SHOWN_LEVELS;
+    }
+    if (!shown)
+    {
+      continue;
+    }
+    ++difference.pixels;
+    for (std::size_t channel = 0; channel < 3; ++channel)
+    {
+      sum += std::abs(static_cast<int>(_game[at + channel]) - static_cast<int>(_preview.rgba[at + channel]));
+    }
+  }
+  difference.meanLevels = difference.pixels == 0 ? 0.0 : sum / (3.0 * static_cast<double>(difference.pixels));
+  return difference;
+}
+
 [[nodiscard]] NeuronClient::PngImage Preview(const wchar_t* _name)
 {
   NeuronClient::PngImage image;
@@ -274,6 +308,47 @@ struct Difference
 TEST_CLASS(MeshParityTests)
 {
 public:
+  TEST_METHOD(TheGamesPassAndThePreviewDrawTheLitRoomsAlike)
+  {
+    // ADR-072, amended 18 December 2026: the slab's windows at three times their light, bent under the screen's white by
+    // MeshPS.hlsl on WARP and by the preview's copy of it. The windows are a small share of the slab, so the game's
+    // picture is also held to the look where it shows: on the pixels the two previews differ on, it is far nearer the
+    // lit rooms' than the look's as built.
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    const std::vector<std::uint8_t> game = DrawSlab(device, SlabTable(false), true);
+    const NeuronClient::PngImage litRooms = Preview(L"TexturedSlabLitRoomsPreview.png");
+    const NeuronClient::PngImage asBuilt = Preview(L"TexturedSlabPreview.png");
+    const Difference whole = Compare(game, litRooms);
+    const Difference shown = CompareWhereTheyDiffer(game, litRooms, asBuilt);
+    const Difference shownAsBuilt = CompareWhereTheyDiffer(game, asBuilt, litRooms);
+    const std::wstring figures =
+      std::format(L"MeshParity: lit rooms {:.3f} levels over {} pixels; where the look shows, {:.3f} over {} against {:.3f} as built",
+                  whole.meanLevels, whole.pixels, shown.meanLevels, shown.pixels, shownAsBuilt.meanLevels);
+    Logger::WriteMessage(figures.c_str());
+    Assert::IsTrue(whole.pixels > 10'000 && shown.pixels > 500, figures.c_str());
+    Assert::IsTrue(whole.meanLevels <= TEXTURED_LIMIT_LEVELS, figures.c_str());
+    Assert::IsTrue(2.0 * shown.meanLevels < shownAsBuilt.meanLevels, figures.c_str());
+  }
+
+  TEST_METHOD(TheDepthDrawnFirstLeavesThePictureAsItWas)
+  {
+    // ADR-072, amended 18 December 2026: with the solids' depth drawn first, the lit pass shades each pixel's nearest
+    // surface and no other. It is the surface the pass showed before, so on one device the picture is the same bytes.
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    const NeuronClient::ModelTable table = SlabTable(false);
+    const std::vector<std::uint8_t> asBuilt = DrawSlab(device, table);
+    const std::vector<std::uint8_t> depthFirst = DrawSlab(device, table, false, true);
+    Assert::AreEqual(asBuilt.size(), depthFirst.size());
+    std::size_t differing = 0;
+    for (std::size_t at = 0; at < asBuilt.size(); ++at)
+    {
+      differing += asBuilt[at] != depthFirst[at] ? std::size_t{1} : std::size_t{0};
+    }
+    Assert::AreEqual(std::size_t{0}, differing, L"bytes of the picture that the depth drawn first changed");
+  }
+
   TEST_METHOD(TheGamesPassAndThePreviewDrawTheTexturedSlabAsAlikeAsTheBareOne)
   {
     NeuronClient::GraphicsDevice device;

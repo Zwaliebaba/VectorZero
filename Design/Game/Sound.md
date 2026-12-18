@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** Eight decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, and D337, D351, D356 and D357, taken or confirmed on 18 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** Eight decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, and D337, D351, D356 and D361, taken or confirmed on 18 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -34,7 +34,7 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 | A new card of the log or of what requires attention: news such as an order done, a decision, an offer, a request | `Report.wav` | `SystemScreen::CueCards()`, a card not shown on the frame before |
 | A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
 | The core's low flow while it warms, before the burn (C-44, D351) | `CoreFlow.wav` | `Arrival::WarmingShare`, placed at the bell's exit |
-| The premise's three lines spoken, each as it is laid in (D356) | `Intro1.wav`, `Intro2.wav`, `Intro3.wav` | `ArrivalPremiseVoiceAt`, plain on the voice bus (D357) |
+| The premise's three lines spoken, each as it is laid in (D356) | `Intro1.wav`, `Intro2.wav`, `Intro3.wav` | `ArrivalPremiseVoiceAt`, plain on the voice bus (D361) |
 | The arrival's thrusters, from the cut-off to the lock (C-40) | `ThrusterBrake.wav` | `Arrival::ThrustShare`, placed at the ship's belly |
 | The arrival's cooldown, from the cut-off until the core is cold (C-40) | `VentHiss.wav` | `Arrival::VentShare`, placed at the ship's two side vents |
 | The arrival's docking (C-40) | `DockClamp.wav` | `Arrival::DockedOnCourse`, placed at the lock |
@@ -52,13 +52,13 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **Decided (D329). The arrival's thrusters, the cooldown's vents and the docking are placed, as its engine is:** each is heard from its own nozzle, vent or clamp, from the camera, under D328's exception to D193. Placeholders stand in until the owner's files.
 
-**Decided (D329, as D357 amends it). The player has a music volume, an effects volume, a voice volume and a mute,** a volume for each bus and the mute over all three. They are kept between launches, apart from the run's save, which they never reach.
+**Decided (D329, as D361 amends it). The player has a music volume, an effects volume, a voice volume and a mute,** a volume for each bus and the mute over all three. They are kept between launches, apart from the run's save, which they never reach.
 
 **Decided (D337). A volume follows the square of its slider,** by the owner's confirmation of the leader's reading in C-38's review: a bus's gain is (percent / 100)², so the slider's middle is −12 dB, and a step along it is heard as about the same change wherever it is taken.
 
 **Decided (D332). The volumes and the mute live on a Settings page,** by the owner's choice of 17 December 2026: a gear on the top bar of the Outpost and System map screens opens it. It holds sound now, and is where any later setting goes. **Set aside:** a speaker button on the top bar opening a small panel, which keeps the mute nearer and leaves later settings without a home; and keys alone, which give a tablet or a phone no control.
 
-**Decided (D337). The page shows only its controls,** by the owner's choice in C-38's review: the heading SOUND over the music's slider, the effects' slider, the voice's slider (D357) and the mute, with no line about where they are kept. As built (ADR-082), it is a sheet with its cross and no footer, over all under the bar on a phone, in the rail's place on a tablet and 105 mm wide at the right on a desktop. Escape closes it and nothing under it, by the owner's confirmation of the leader's reading.
+**Decided (D337). The page shows only its controls,** by the owner's choice in C-38's review: the heading SOUND over the music's slider, the effects' slider, the voice's slider (D361) and the mute, with no line about where they are kept. As built (ADR-082), it is a sheet with its cross and no footer, over all under the bar on a phone, in the rail's place on a tablet and 105 mm wide at the right on a desktop. Escape closes it and nothing under it, by the owner's confirmation of the leader's reading.
 
 **Decided (D329). The game falls quiet when it loses the player's attention:** minimised, behind another window, or suspended on the tablet. All of its sound fades out over about half a second, and fades back in on its return, with the background where it was.
 
@@ -89,7 +89,7 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **Decided (D356). The premise is spoken,** by the owner's request of 18 December 2026, with the first line's voice, `Intro1.wav`, as its test, and the owner's condition that it keep in step with the words. Each of the premise's three lines has a voice of its own, begun as the line is laid in and heard only until the line begins to fade, so that voice and words come and go together. The first is the film's first sound, at 1.2 s, as the black lifts. D351's opening is silent no longer: until the core's flow, some 55 s in, only the premise is heard.
 
-**Decided (D357). The spoken word has a volume of its own,** by the owner's choice of 18 December 2026 on the leader's question in D356: a third bus, the voice's, with its own slider on the Settings page, under the effects' and over the mute. The premise plays plain on it, at its whole volume, not placed, since it is nobody's in the world. So a player who turns the music or the effects off still hears the story told, and one who wants it quieter than the ship can have it. The mute silences it with the rest. A settings file kept before it has no line for the voice, which then stands at its default, the whole. **Set aside:** the voice on the effects bus, the leader's reading of D356, which muted the story with the clicks; and on the music's, which muted it with the score.
+**Decided (D361). The spoken word has a volume of its own,** by the owner's choice of 18 December 2026 on the leader's question in D356: a third bus, the voice's, with its own slider on the Settings page, under the effects' and over the mute. The premise plays plain on it, at its whole volume, not placed, since it is nobody's in the world. So a player who turns the music or the effects off still hears the story told, and one who wants it quieter than the ship can have it. The mute silences it with the rest. A settings file kept before it has no line for the voice, which then stands at its default, the whole. **Set aside:** the voice on the effects bus, the leader's reading of D356, which muted the story with the clicks; and on the music's, which muted it with the score.
 
 **A reading (D356). A voice never starts late.** One not begun within a quarter of a second of its line's laying in is not begun at all: back from another window after a line was laid in, the player reads it unspoken rather than hears it behind its words. A voice already begun is held by the quiet on losing attention (D329) as every sound is, resumes where it was, and still ends with its line.
 
