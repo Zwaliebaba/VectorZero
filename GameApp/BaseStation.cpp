@@ -64,7 +64,7 @@ struct Girth
   float reachMeters = 0.0f;
 };
 constexpr Girth KEEL_GIRTH = {30.0f, 49.0f};
-constexpr Girth COLLAR_GIRTH = {16.0f, 23.0f};
+constexpr Girth COLLAR_GIRTH = {7.0f, 13.0f};
 
 [[nodiscard]] Girth GirthOf(ModuleKind _kind) noexcept
 {

@@ -31,7 +31,7 @@ namespace GameApp
 enum class StationSectionKind : std::uint8_t
 {
   Keel,   // the lifter's berth and the reactor: always there, and no site's
-  Collar, // a free site: an open ring where the station grows
+  Collar, // a free site: a length of spine with six stub arms, where the station grows
   Module  // a built module, at its level
 };
 
@@ -299,9 +299,10 @@ struct StationGlide
   NeuronClient::Rect room; // what of the frame the shot may fill: wider than the station's box, since its ships reach out
 };
 
-/// How far beyond the station a siege's raiders hold, in metres (C-17): past the reach of a station's guns and of the
-/// Shield's field, close enough to strike it, at their true scale (D302).
-inline constexpr double RAIDER_STANDOFF_METERS = 3'000.0;
+/// How far beyond the station a siege's raiders hold, in metres (C-17), at their true scale (D302): beyond the Shield's
+/// field, and near enough for each hull to be read as a ship beside the spire, by the owner's choice of 18 December
+/// 2026 (D356).
+inline constexpr double RAIDER_STANDOFF_METERS = 750.0;
 /// The camera's field from the top of its own view to the bottom.
 inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
 /// How high the star stands over the ground under the station, at the moment of its orbit its views are drawn at: the

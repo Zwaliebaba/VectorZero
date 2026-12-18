@@ -3847,7 +3847,8 @@ public:
       if (StationTable().parts[instance.part].partId == static_cast<std::uint32_t>(NeuronClient::StationPart::Raider))
       {
         const float away = std::hypot(instance.world[3], instance.world[11]);
-        Assert::IsTrue(away > 1'000.0f, L"Standing off, kilometres from the station");
+        Assert::IsTrue(away > 500.0f && away < 1'200.0f, L"Standing off, hundreds of metres from the station and not kilometres");
+        Assert::AreEqual(0.0f, instance.lamp, L"No light of their own");
       }
     }
     Assert::IsTrue(struck.redrawAfterMilliseconds == GameApp::STATION_FRAME_MILLISECONDS, L"A strike is seen at the display's pace");

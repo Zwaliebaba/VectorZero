@@ -233,6 +233,24 @@ The states of `Game/Station.md` section 3's table are seen on the station, throu
 
 **Previews.** `base-building`, `base-planned`, `base-lost`, `base-siege` (a Shield of level 2, struck at the first frame) and `base-recovering`, at the three size classes as `p-`, `t-` and `d-state-*` in `Shoot.py`; free and operational are `base-start` and `base-week1`.
 
+## Amended, 18 December 2026: the raiders stand 750 m off, dark but for three pale faces (D356)
+
+By the owner's choice of 18 December 2026, on the models review of that day (`Design/Reviews/2026-12-18-Models`, its backlog's H7), which reopens the 3 km this ADR set under C-17. At 3 km a 50 m hull was a fleck: its box 22 pixels across on the phone and 45 on the tablet, and nothing of it could be read. The owner chose 700 to 800 m and pale faces.
+
+**The distance.** `RAIDER_STANDOFF_METERS` is 750. `StationCamera::WorldAt` carries each raider that far beyond the station's axis along the view, so in the three size classes' draw lists they stand 731 to 781 m from the axis, and 1,234 to 1,365 m from the camera where they stood 3,565 to 3,615. A raider's box is now 61 pixels across on the phone, 129 on the tablet and 158 on the desktop. The camera's far plane is as it was, `distance + max(around, RAIDER_STANDOFF_METERS * 1.25)`, and still reaches past them. They stay at their true scale (D302).
+
+**No light of their own.** `BaseScreen::ShowSiege` draws each with its lamps off, a lamp share of 0 where it was 1, so its lamp faces are dark lenses and its glass unlit by D354's rule, and the eight lamp lights of 344 cd are out of `Raider.glb` with the `KHR_lights_punctual` extension that held them: the files hold 77 lights. The star and Hollin light the hull.
+
+**Three pale faces.** The front of each nacelle and the front of the pod are `hull`, the palette's pale material, where they were `panel`: 26 triangles, 24.3 m2, 0.68% of the hull's 3,564 m2. They are what the eye finds first at this size. The 308.3 m2 of `accent` are `panel`, since accent is the seat's own colour (D355), and the two triangles that carried the CAUTION stencil are laid plain. No vertex moved: the file's 3,460 triangles are the same triangles by position. `Tools/StationModels/Edits/Raider.py` is the record of the edit.
+
+**Where they are seen.** `SIEGE_RAIDER_PLACES` is (0.10, 0.08), (0.94, 0.20) and (0.09, 0.90) of the station's box: above the spire to the left, beside Command to the right, and below the keel's arrays to the left. At the old places a hull drawn 2.7 times the size stood against Command's array on the desktop and inside the Shield's coils on every screen.
+
+**A reading, the leader's.** The backlog's sentence makes the raider's lamp and glass faces `panel` in the file. Built, they stay lamp and glass in the file and the game draws them dark, which gives the same picture and leaves the owner the choice of lighting a raider again by one number.
+
+**Tests.** `BaseStationScreenTests`: the siege's raiders stand between 500 and 1,200 m from the axis, where the test held them to more than a kilometre, and each is drawn with a lamp share of 0. `Tools/StationModels/Check.py` reads the edited file clean.
+
+**How it was measured.** The distances and the boxes are read from the preview driver's draw lists of `base-siege` at the three size classes, and the pictures are the software preview's (`Tools/ScreenPreview`), which is not a GPU capture. The C++ tests were not run where the change was made: they run on Windows in CI.
+
 ## Amended, 15 December 2026: the ships at the station (C-18)
 
 `Game/Station.md` section 4 is built. Each ship of the base's that is docked here waits at the station as its own hull from the baked table (the survey ship, the settler, the guard ship and the freighter, `HullOf`), and the trader's while it calls (D125). All of them are at true scale (D302); no hull is enlarged. They replace the docked darts beside the Dock's or Command's callout, which C-16 drew in the meantime.
