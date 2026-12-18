@@ -27,14 +27,14 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 | Page | What it holds | Status |
 |---|---|---|
 | [DecisionLog.md](DecisionLog.md) | The decision log, one file per hundred rows under [Log/](Log/): that a decision was taken, when, and by which numbers | Live. A row is added with every decision. The files hold what stands; `Log/Retired.md` holds the rest (D300) |
-| [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) | Live. Band N is done. Band C is done or built, but for the owner's runs, C-12, and the cut, C-13. The gates are open, and so is nearly all of the two bands after them |
+| [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) | Live. Band N is done. Band C is done or built, but for C-38, C-40 to C-43, the owner's runs, C-12, and the cut, C-13. The gates are open, and so is nearly all of the two bands after them |
 | [MvpPlan.md](MvpPlan.md) | The record of the stages built and how they were built, and the gates whole in section 15 | Record, with section 15 live: G0 and G1B are judged by it. `Plan.md` is followed for what comes next (D276) |
 
 ### The build, the runs, the pictures and the reviews
 
 | Page | What it holds | Status |
 |---|---|---|
-| [ADR/](ADR/) | How the build does it: one engineering decision a file, with measured figures (`AGENTS.md` section 6) | Live. ADR-001 to ADR-082, with ADR-027 reserved for the tutorial. By their own Status lines 48 are accepted, 24 accepted for review, 3 accepted for their design with cost figures open until the owner's measure (ADR-078, ADR-079, ADR-080), 4 proposed (ADR-020, ADR-033, ADR-039, ADR-053) and 2 draft (ADR-072, ADR-073) |
+| [ADR/](ADR/) | How the build does it: one engineering decision a file, with measured figures (`AGENTS.md` section 6) | Live. ADR-001 to ADR-083, with ADR-027 reserved for the tutorial. By their own Status lines 53 are accepted, 24 accepted for review, 3 accepted for their design with cost figures open until the owner's measure (ADR-078, ADR-079, ADR-080), and 2 draft until the owner's measures on the devices (ADR-072, ADR-073) |
 | [Playtests/C12-RunSheet.md](Playtests/C12-RunSheet.md) | The owner's runs before the cut, step by step | Live. Open: it is the plan's C-12 |
 | [Playtests/SystemMapHardware.md](Playtests/SystemMapHardware.md) | The system map's hardware pass, H1 to H9 | Live. No result is recorded yet |
 | [Playtests/Rules1-Checks.md](Playtests/Rules1-Checks.md) | The rules' headless checks and how each was measured | Live. The Home of D56 and D285, and the tests cite its figures. The four files under `Playtests/Rules1-Checks/` are what the reruns of 5 and 6 December wrote: a record |
@@ -48,7 +48,7 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 |---|---|---|
 | [Archive/Tutorial.md](Archive/Tutorial.md) | The tutorial designed for the Ruler's Desk | Archived. It was retired with those screens (D87). A new tutorial is parked until after G0 (D174), and ADR-027 is reserved for it |
 | [Archive/UIImprovementReview.md](Archive/UIImprovementReview.md) | The UI review of 9 December | Archived. It was decided as D206, D207, D208, D209 and D210. Its rules are in `UIDesignSystem.md`, and what it left is in `Plan.md`, which cites it by line |
-| [Archive/UIdesign.md](Archive/UIdesign.md) | The interaction and motion brief of 17 December | Archived after implementation in PR #237. The current rules are in `UIDesignSystem.md` and `Game/System-Map.md` (D331, ADR-083) |
+| [Archive/UIdesign.md](Archive/UIdesign.md) | The interaction and motion brief of 17 December | Archived after implementation in PR #237. The current rules are in `UIDesignSystem.md` and `Game/System-Map.md` (D331, ADR-083). Device timing checks remain open. |
 
 ## 2. Which says what the rule is
 

@@ -89,7 +89,7 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 | Live updates | Reveal a new row's leading rule over 160 ms with Respond. Keep NEW for 12 s and the changed-figure highlight for 1.5 s. Emphasise increased urgency for 800 ms. |
 | Order feedback | Keep the caption for 2.4 s. During the single stroke, expand the 0.25 mm outline by 1.2 mm × Respond and use opacity `0.65 × (1 − u)²`. Hold a validation error's edge for 200 ms and fade it over 600 ms. |
 
-The [archived interaction brief](Archive/UIdesign.md) records the original proposal and device review sequence.
+The timings are tuning targets. Frame pacing, input latency and native ARM64 touch still need device checks. The [archived interaction brief](Archive/UIdesign.md) records the adopted design and the device review sequence.
 
 ---
 
@@ -334,4 +334,3 @@ Current screen previews are indexed in [Mockups](Mockups/README.md). The earlier
 - **The red's contrast on a panel** (2, D207).
 - **A second theme,** such as high contrast or colour-blind safe. The `Theme` is a value, so it is possible, but nothing passes one yet (ADR-047).
 - **Whether the night fill should know the body's neighbour,** such as Hollin's light on Cradle. That needs a per-body parameter (ADR-047).
-- **What a hint's own words are** comes with SA.7 (D182).

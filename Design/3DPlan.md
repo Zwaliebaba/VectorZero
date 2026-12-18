@@ -119,17 +119,20 @@ A later launch opens on the lit station while the empire is one bound group, and
   2. Hollin, full, over the ship's nose, which points back the way it came since it flies tail first; then down to Cradle's limb.
   3. A ship of the first expedition crosses Hollin's face with no light of its own, and the second line.
   4. The station ahead, a shape that hides stars, and the third line.
-  5. From behind Command: the engine lights, the white point of its throat, the burn.
-  6. From the side, wide: the turn-over and the docking, the ship small against Command.
-  7. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The station is then wholly dark.
-  8. The one control, and the light climbing by the player's hand, as built.
-- **The wreck is seen, and not yet reachable.** It is a fixed object in orbit near the station: in the film, and afterwards in the base view's sky when the player looks round. It shows no light of its own and stands too far off for its state to be read, since showing it opened and stripped would give away the story's first answer (`Game/Story.md` section 5). It adds no rule and nothing to the save. The story's first discovery, A-05, makes it the first place a ship is sent.
+  5. Close on the bell, from ahead of the ship and riding with it: the core warms from dark through red and orange to white, the ember of shot 7 in reverse (D333).
+  6. From behind Command: the white point of its throat, and the burn.
+  7. From the side, wide: the turn-over and the docking, the ship small against Command.
+  8. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The station is then wholly dark.
+  9. The one control, and the light climbing by the player's hand, as built.
+- **The wreck is seen, and not yet reachable.** It is a fixed object in orbit near the station, seen in the film alone for now (D333): the base view cannot look round, and the wreck lies behind its camera. It shows no light of its own and stands too far off for its state to be read, since showing it opened and stripped would give away the story's first answer (`Game/Story.md` section 5). It adds no rule and nothing to the save. The story's first discovery, A-05, makes it the first place a ship is sent.
 - **The music waits for the lights.** The black is silent, the ship's own sounds carry the approach (D328, D329), and the music enters when the station is brought up and plays on as the background (`Game/Sound.md`).
 - **It is built before G0's build is cut,** which amends D275 as D298 did.
 
 **A reading. A drag turns the camera within a shot, and a cut brings it home.** The look round stays (D298), and no shot waits on it.
 
 **A reading. The wreck is sunlit, not a silhouette.** Hollin is full because the star is behind whoever looks at it, so a hull seen against Hollin is lit by the same star (D193). What marks it as dead is that it carries no light and turns slowly, with nothing holding it.
+
+**Decided (D333). The film's warm-up, and the wreck seen in the film alone.** By the owner's choices of 17 December 2026, on what the storyboard found. The core can warm no faster than it cools, 83 K/s (D327), so the engine cannot light at a stroke: it comes up from dark to white over some 32 s while the ship still coasts, at a flow of hydrogen too small to brake it. Seen from behind Command that is a point of a pixel, so the warm-up has a shot of its own, close on the bell, before the burn is seen from the station. And the base view cannot look round, so the wreck is in the film alone until the story's first discovery gives the player a way to see it. **Set aside:** the warm-up seen from behind Command only; a look round added to the base view; the wreck as a speck in the base view's frame.
 
 **A reading. The thrusters' time may grow** so that the tail still swings clear of Command, and D327's figures for the course change with it. ADR-073 carries the figures as they are built and measured.
 

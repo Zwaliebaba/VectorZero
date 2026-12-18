@@ -177,5 +177,5 @@ What the client cannot know comes back as the order's ResearchRefusal, and the b
 - Carrying the Lab's queue on the outpost report.
 
 **Not done here:**
-- **The rail's "next news" and "coming up"** are built from the build queue and do not yet count the Lab's queue. D50 asks that "next news" name the earliest time anything set in motion can report, and a research item is such a thing. The rail was outside this change, because SA.7's hints were changing it alongside.
+- **The rail's "next news" and "coming up"** are built from the build queue and do not yet count the Lab's queue. D50 asks that "next news" name the earliest time anything set in motion can report, and a research item is such a thing. The rail was outside this change, because SA.7's hints were changing it alongside. *Done since: the rail counts the Lab's queue (`EventRail.cpp`).*
 - **Researched items** are counted on each branch's line but not listed by name on the sheet.

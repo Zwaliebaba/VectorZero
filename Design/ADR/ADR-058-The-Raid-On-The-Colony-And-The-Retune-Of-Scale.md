@@ -49,6 +49,6 @@ Every figure here was measured by a probe test since removed from the tree, unle
 
 ## Not done here
 
-- **The governor does not ask for reinforcements yet.** That is SB.6's request, which this raid gives a real threat to answer.
+- **The governor does not ask for reinforcements yet.** That is SB.6's request, which this raid gives a real threat to answer. *Done since: SB.6 (ADR-059).*
 - **A colony on Tessaly Reach meets no raid**, as in the model. If B is to threaten every colony, that is a design question for the owner.
 - **D150's day-9 raid stays as A had it.** SB.10 adds no other raid.

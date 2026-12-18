@@ -140,10 +140,10 @@ The two gaps under "Not done here" that S4.9 needs, restoring a run with a base 
 
 ## Not done here
 
-- `Choices.csv`, `Events.log` and `Beliefs.log` are not filled from a run. Their records and formats are ADR-014's. Filling them needs the universe to report its events with the messages that tell of them, and the seat's deliveries with their message ids; neither exists yet. So "a test run produces all four files" is still held only on records built by hand.
-- `--raid-plan <path>` and its parser are S6.2's.
-- Opportunities: nothing yet drafts one, so the desk's fourth group is empty in play.
-- What the other answers would have done, on a report of applied doctrine (MvpPlan 3.5), is not shown. The ledger is.
+- `Choices.csv`, `Events.log` and `Beliefs.log` are not filled from a run. Their records and formats are ADR-014's. Filling them needs the universe to report its events with the messages that tell of them, and the seat's deliveries with their message ids; neither exists yet. So "a test run produces all four files" is still held only on records built by hand. *Done since: ADR-019's second part, `RunRecorder`.*
+- `--raid-plan <path>` and its parser are S6.2's. *In `Plan.md` as A-18.*
+- Opportunities: nothing yet drafts one, so the desk's fourth group is empty in play. *Done since: ADR-033's opportunity stream; the desk itself was retired with SA.9 (D117).*
+- What the other answers would have done, on a report of applied doctrine (MvpPlan 3.5), is not shown. The ledger is. *Retired with the Ruler's Desk screens (SA.9, D117).*
 
 ## Amended by SA.9
 

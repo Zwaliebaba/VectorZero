@@ -1,6 +1,6 @@
 # ADR-039 — CI runs what a change needs
 
-Status: proposed, 7 December 2026. Task: speed up CI, with four changes the owner chose.
+Status: accepted, 7 December 2026, and in `.github/workflows/build.yml` since (its "what changed" job). It read "proposed" until 17 December 2026. Task: speed up CI, with four changes the owner chose.
 
 ## Context
 

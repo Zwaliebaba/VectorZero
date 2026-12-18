@@ -2,7 +2,7 @@
 
 **Archived after implementation in [PR #237](https://github.com/Zwaliebaba/VectorZero/pull/237).** The current rules are in [the UI design system](../UIDesignSystem.md) and [the System Map specification](../Game/System-Map.md) (D331).
 
-**Proposed · 17 December 2026 · Design only.** This is an implementation brief for the player interface. It covers the System Map, Outpost, Operations, shared controls and first arrival. It does not record an owner decision or change gameplay. New durations and distances are tuning targets, not measurements.
+**Adopted · 17 December 2026 · Built with PR #237.** This is the implementation brief for the player interface. It covers the System Map, Outpost, Operations, shared controls and first arrival. The owner adopted its camera changes, its single confirmation stroke and its reduced-motion policy as D331, and ADR-083 records how they are built. It changes no gameplay. Its durations and distances are tuning targets, not measurements: frame pacing, input latency and touch on the ARM64 tablet wait for the owner's runs on the devices.
 
 ## 1. What the player should experience
 
@@ -101,7 +101,7 @@ Keep the existing group order and sorting. Key each row by the underlying event 
 
 ### 5.1 A single confirmation pulse
 
-Treat a confirmation like a small stamp beside the result. It plays once in a **360 ms** window. Repeating pulses remain reserved for work under way. This one-shot treatment is proposed separately from the design system's two-second pulse rule. If that rule is interpreted to cover single strokes, retain the static result until the owner settles the exception.
+Treat a confirmation like a small stamp beside the result. It plays once in a **360 ms** window. Repeating pulses remain reserved for work under way. This one-shot treatment is an exception to the design system's two-second pulse rule, which the owner settled in D331.
 
 1. On a confirmed change, draw the result word and its small icon immediately. Use an arrow for a queued order, a tick for a known successful result, or a warning triangle with a reason for failure. Use the existing semantic colours.
 2. On the first eligible acknowledgement, draw one additional 0.25 mm outline around the icon. Its outward offset is `1.2 mm × Respond(u)` and its opacity is `0.65 × (1 - u)²`. At 180 ms the offset is 1.05 mm and opacity is 16.25%. It never paints over the text. Remove it exactly at 360 ms. A refusal uses the error treatment instead.
@@ -137,14 +137,14 @@ The map stays still while the player reads it, apart from the motion already req
 |---|---|---|
 | Drag, pinch, twist or tilt | Direct, including the first frame. Stop any interruptible map ease at the displayed pose. No coasting after release. | Preserve gesture anchors, bounds and the current follow rules. |
 | Wheel, zoom buttons, repeated pan or turn keys | Keep the existing exponential response `1 - exp(-dt / 80 ms)`, about 95% in 240 ms. Accumulate requests on the target. | Preserve cursor anchoring on wheel-in, centre on wheel-out and the existing snap thresholds. No second filter. |
-| Recenter or Home with an on-screen target | **Proposed change.** From rest, glide with Travel over `round(240 + 240 × clamp(d / h, 0, 1))` ms. Here `d` is the projected distance to the viewport centre in pixels and `h` is half the viewport diagonal in pixels. | Follow the chosen body. Preserve target scale, turn and tilt exactly. If already within the camera's snap tolerance, place it directly. Keep second-Home behaviour. |
-| Level | **Proposed change.** From rest, use Travel over 360 ms. Interpolate the shortest signed turn and the clamped tilt together. | Default view angles, unchanged focus and scale. Preserve show and hide thresholds. |
+| Recenter or Home with an on-screen target | **Changed by D331.** From rest, glide with Travel over `round(240 + 240 × clamp(d / h, 0, 1))` ms. Here `d` is the projected distance to the viewport centre in pixels and `h` is half the viewport diagonal in pixels. | Follow the chosen body. Preserve target scale, turn and tilt exactly. If already within the camera's snap tolerance, place it directly. Keep second-Home behaviour. |
+| Level | **Changed by D331.** From rest, use Travel over 360 ms. Interpolate the shortest signed turn and the clamped tilt together. | Default view angles, unchanged focus and scale. Preserve show and hide thresholds. |
 | Off-screen Recenter or reveal | Keep the existing 450–1,200 ms widening arc. Show the relationship between origin and destination before closing in. | Respect the widest clamp and the 4.5 log-units/s bound in the first and last 300 ms. Do not ease the arc twice. |
 | Map ↔ Outpost | Preserve the 700 ms handoff and matched camera speeds. Enter over 250 ms on the map and 450 ms approaching the station. Reverse the order on exit. | End at the station's rest pose or the stored map pose. For Outpost ↔ Outpost retain the existing three equal legs. |
 | Outpost ↔ Dock | Preserve 1,200 ms for the full travel, Settle. Reverse the current progress when Ships closes mid-move. | Ship size stays truthful. Never restart at the station centre when a berth changes. |
 | Rotate station and release | Direct while dragging. Hold for 3,000 ms, then return over 600 ms, Settle. | A new drag takes over at the visible angle. Retain the existing settling frames and then sleep. |
 
-**Why the two proposed changes matter.** The current on-screen Recenter and Level use the same exponential response as the wheel. Its speed is highest immediately. A deliberate trip should accelerate from rest, reach its fastest point in the middle and slow to rest. With Travel, the camera covers about 10.35%, 50% and 89.65% of its path at one quarter, half and three quarters of its time. For a 360 ms trip these checkpoints fall at 90, 180 and 270 ms.
+**Why the two changes matter.** Before D331, the on-screen Recenter and Level used the same exponential response as the wheel. Its speed is highest immediately. A deliberate trip should accelerate from rest, reach its fastest point in the middle and slow to rest. With Travel, the camera covers about 10.35%, 50% and 89.65% of its path at one quarter, half and three quarters of its time. For a 360 ms trip these checkpoints fall at 90, 180 and 270 ms.
 
 **Implementation boundary.** The two changes above require an owner ruling on the scope of the existing discrete-input rule in [the System Map specification](../Game/System-Map.md). Until adopted, retain the 80 ms response there. Do not change the wheel or gesture paths to obtain the new feel. Keep the camera as the sole pose writer. Rebase endpoints onto the destination anchor at the same simulation time, interpolate relative offsets and log scale, and sample the live anchor each frame. Skip interpolation of unchanged components. If a discrete ease is already moving when a new in-view command arrives, retarget with the existing ease from the displayed pose. Do not introduce a stop just to accelerate again.
 
@@ -171,7 +171,7 @@ The map stays still while the player reads it, apart from the motion already req
 
 ## 7. Reduced motion, interruptions and rendering
 
-**Proposed accessibility policy.** Respect the Windows animation preference at startup and when it changes. Pass a presentation flag through the client. A separate in-game setting is outside this brief. Where no preference is available, retain the current normal presentation. Tests must be able to force either mode.
+**Accessibility policy (D331).** Respect the Windows animation preference at startup and when it changes. Pass a presentation flag through the client. A separate in-game setting is outside this brief. Where no preference is available, retain the current normal presentation. Tests must be able to force either mode.
 
 | Situation | Reduced motion |
 |---|---|
