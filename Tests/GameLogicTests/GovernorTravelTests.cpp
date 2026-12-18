@@ -7,6 +7,7 @@
 #include "Outpost.h"
 #include "ResearchTree.h"
 #include "RulersDesk.h"
+#include "RunRecorder.h"
 #include "SaveArchive.h"
 #include "Settlement.h"
 #include "Ship.h"
@@ -18,11 +19,16 @@
 #include "Units.h"
 #include "Universe.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::SendRefusal;
@@ -171,6 +177,36 @@ public:
     Assert::IsTrue(game.Colony().plan == plan);
     Assert::IsTrue(game.universe.Passages().empty());
     Assert::IsTrue(game.universe.Ships()[survey].body == game.marrow);
+  }
+
+  // SB.12, C-42: the run's log says the governor was replaced, on a line of Events.log after the
+  // ship's arrival, at the colony's body, with the new temperament and the old; and recording it
+  // changes nothing in the run.
+  TEST_METHOD(TheRunsLogSaysWhenAColonysGovernorIsReplaced)
+  {
+    Game game = MakeGame();
+    Game alone = MakeGame();
+    GameLogic::RunRecorder recorder(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS,
+                                    CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen), game.universe.Truth().MessagesSent(),
+                                    {}, {});
+    game.universe.SetRecorder(&recorder);
+    const std::uint32_t survey = game.Build(ShipKind::Survey);
+    Assert::AreEqual(survey, alone.Build(ShipKind::Survey));
+    const auto lands = game.universe.SendShip(survey, game.marrow, ShipErrand::Govern, Temperament::Bold);
+    Assert::IsTrue(lands.has_value() && alone.universe.SendShip(survey, alone.marrow, ShipErrand::Govern, Temperament::Bold) == lands);
+    const SimTime landed = lands.value_or(SimTime::Start());
+    Assert::IsTrue(game.universe.AdvanceTo(landed + SimDuration::Seconds(1)) && alone.universe.AdvanceTo(landed + SimDuration::Seconds(1)));
+    const std::vector<CommonLogic::TrueEventRecord>& events = recorder.Released().events;
+    const auto replaced = std::ranges::find(events, std::string("governor-replaced"), &CommonLogic::TrueEventRecord::kind);
+    Assert::IsTrue(replaced != events.end(), L"The change of governor is a line of its own");
+    Assert::IsTrue(replaced->at == landed);
+    Assert::AreEqual(std::string("Marrow"), replaced->where);
+    Assert::AreEqual(std::string("a bold governor takes the colony from a steady one, landed by the survey ship"), replaced->detail);
+    Assert::IsTrue(replaced != events.begin() && std::prev(replaced)->kind == "ship-arrives" && std::prev(replaced)->at == landed,
+                   L"After the ship's arrival");
+    Assert::AreEqual(std::size_t{1}, static_cast<std::size_t>(
+                                       std::ranges::count(events, std::string("governor-replaced"), &CommonLogic::TrueEventRecord::kind)));
+    Assert::IsTrue(game.universe.Save().Bytes() == alone.universe.Save().Bytes(), L"Recording it changes nothing in the run");
   }
 
   // D113, D157: a new governor sails from home, in a ship of the home base docked there, to the body

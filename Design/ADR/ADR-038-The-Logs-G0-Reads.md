@@ -40,9 +40,10 @@ A `Visits.csv` begun by an older build keeps its old header, and its new rows ca
 - each build in the empire's outposts' queues, under way or waiting;
 - each item of its research, under way or waiting;
 - each ship ordered at its Shipyards;
-- each of its ships flying.
+- each of its ships flying;
+- each opportunity its seat took whose outcome is still pending (C-41): the answer on its way to the region that carries it out, "Derelict taken", due where it lands as the stream reckons it; or a trader called whose ship has yet to dock, "Trader's propellant on its way", due when it docks.
 
-A trader's ship is the trader's (ADR-037), and is not counted.
+A trader's ship is the trader's (ADR-037), and is not counted as a ship: its call is the opportunity's.
 
 The row's detail names each thing in flight and when it is due, counted from the moment, or "waiting". The spread D50 asks for (something within hours, something tomorrow, something next week) is read from it by hand.
 
@@ -180,6 +181,6 @@ The run host hands the origin to the recorder and never to `Universe::Submit`. S
 
 ## Not done here
 
-- **An opportunity taken whose outcome is still pending** is to count as a thing in flight, as the trader's call is in A. It waits for the views session's opportunity report to reach main, and is not counted yet. TODO for whoever lands that report: add it to `ThingsInFlight` and to `FirstSessionTests`. *In `Plan.md` as C-41.*
+- **An opportunity taken whose outcome is still pending** is to count as a thing in flight, as the trader's call is in A. *Done since: C-41 (ADR-038).* `ThingsInFlight` counts it, as the list above says, and `FirstSessionTests.ATradersCallTakenIsAThingInFlightUntilItsShipDocks` has the first week's first offer, a trader's propellant at 13 minutes, taken while Command 2 is queued: a Lab queued while its ship flies is the third thing, and the row reads "Trader's propellant on its way, due in 3 h …". `Tools/G0Report` reads such a row's moment as any other's.
 - **The run's clock in the logs** read from the Ruler's Desk's 07:00 (`FormatRunTime`), so in the first week the clock part of `start`, `end` and a milestone's `at` was twelve hours off the clock the player sees. **Fixed on 8 December 2026:** every time the logs write, in all five files and in the lines of `Events.log` and `Beliefs.log`, now reads from the run's own start, `CommonLogic::RunStartSinceMonday`, which the top bar reads from too: 19:00 on the first day for the first week, 07:00 for the Ruler's Desk. The `+Nd hh:mm:ss.mmm` part did not change. `VisitLogTests` checks that the clock in `Visits.csv` is the one the top bar shows, and `Tools/G0Report`'s fixture was brought to the corrected clock. Logs written before the fix keep the old clock in their rows; G0 reads `start_local`, which was always right.
 - **Whether a player returned "without being asked"** is not in any log. It is the owner's to judge.

@@ -19,6 +19,7 @@
 #include "World.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -255,17 +256,42 @@ void RunRecorder::EventEnds(const Universe& _universe, const Event& _event)
 {
   m_inEvent = false;
   CheckMilestones(_universe, _event.time);
-  if (m_told.empty() && !AlwaysRecorded(_event.kind))
+  if (!m_told.empty() || AlwaysRecorded(_event.kind))
   {
+    auto [where, detail] = Describe(_universe, _event);
+    CommonLogic::TrueEventRecord record;
+    record.at = _event.time;
+    record.kind = EventWord(_event.kind);
+    record.where = std::move(where);
+    record.detail = std::move(detail);
+    record.told = std::exchange(m_told, {});
+    Emit(std::move(record));
+  }
+  for (CommonLogic::TrueEventRecord& line : std::exchange(m_after, {}))
+  {
+    Emit(std::move(line));
+  }
+}
+
+void RunRecorder::GovernorReplaced(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body, CommonLogic::Temperament _from,
+                                   CommonLogic::Temperament _to, CommonLogic::ShipKind _ship, CommonLogic::SimTime _now)
+{
+  CommonLogic::TrueEventRecord record;
+  record.at = _now;
+  record.kind = "governor-replaced";
+  record.where = BodyName(_system, _body);
+  std::string ship(CommonLogic::ShipName(_ship));
+  if (!ship.empty())
+  {
+    ship[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(ship[0])));
+  }
+  record.detail = std::format("a {} governor takes the colony from a {} one, landed by the {}", CommonLogic::TemperamentWord(_to),
+                              CommonLogic::TemperamentWord(_from), ship);
+  if (m_inEvent)
+  {
+    m_after.push_back(std::move(record));
     return;
   }
-  auto [where, detail] = Describe(_universe, _event);
-  CommonLogic::TrueEventRecord record;
-  record.at = _event.time;
-  record.kind = EventWord(_event.kind);
-  record.where = std::move(where);
-  record.detail = std::move(detail);
-  record.told = std::exchange(m_told, {});
   Emit(std::move(record));
 }
 

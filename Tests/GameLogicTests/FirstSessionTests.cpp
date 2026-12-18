@@ -94,6 +94,30 @@ public:
     Assert::IsTrue(run.Submit(request).has_value());
   }
 
+  /// Runs on a minute at a time until an opportunity is open at the seat, and takes it there; the kind
+  /// it was, or nothing if none was offered within the first session.
+  [[nodiscard]] std::optional<CommonLogic::OpportunityKind> TakeTheFirstOffered()
+  {
+    const SimTime sessionEnds = SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES);
+    while (run.Now() < sessionEnds)
+    {
+      for (const CommonLogic::OpportunityReading& reading : run.View().Opportunities())
+      {
+        if (reading.report.offer.state == CommonLogic::OpportunityState::Open)
+        {
+          CommonLogic::OrderRequest request;
+          request.kind = CommonLogic::OrderKind::TakeOpportunity;
+          request.recipient = reading.report.region;
+          request.opportunity = reading.report.opportunity;
+          Assert::IsTrue(run.Submit(request).has_value());
+          return reading.report.offer.kind;
+        }
+      }
+      RunTo(run.Now() + SimDuration::Minutes(1));
+    }
+    return std::nullopt;
+  }
+
   /// Runs on a minute at a time, as the first session's player does, until the seat hears that
   /// _kind stands at _level; false if the first session ends first.
   [[nodiscard]] bool RunUntilBuilt(ModuleKind _kind, std::int32_t _level)
@@ -219,6 +243,37 @@ public:
     const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," +
                                  CommonLogic::FormatRunTime(set, CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen)) + ",";
     Assert::IsTrue(lines[1].starts_with(expected), std::wstring(lines[1].begin(), lines[1].end()).c_str());
+    bench.Clean();
+  }
+
+  // An opportunity taken whose outcome is still pending is a thing in flight (C-41, ADR-038): the first
+  // week's first, a trader's offer of propellant, taken at Cradle, calls a trader's ship, which is due
+  // when it docks. With Command 2 queued and the standing answer set, the Lab queued while the ship
+  // flies is the third.
+  TEST_METHOD(ATradersCallTakenIsAThingInFlightUntilItsShipDocks)
+  {
+    FirstSessionBench bench(L"VectorZeroFirstSessionTraderTest");
+    bench.RunTo(SimTime::Start() + SimDuration::Minutes(1));
+    bench.Build(ModuleKind::Command);
+    bench.SetStandingAnswer();
+    const std::optional<CommonLogic::OpportunityKind> kind = bench.TakeTheFirstOffered();
+    Assert::IsTrue(kind == CommonLogic::OpportunityKind::TraderOffersPropellant, L"The first week's first offer");
+    bench.RunTo(bench.run.Now() + SimDuration::Minutes(5));
+    Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+    Assert::AreEqual(std::size_t{1}, bench.MilestoneLines().size(), L"Command 2 and the trader's call: two");
+
+    const SimTime queued = bench.run.Now();
+    bench.Build(ModuleKind::Lab, 3);
+    bench.RunTo(queued + SimDuration::Minutes(1));
+    Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+    const std::vector<std::string> lines = bench.MilestoneLines();
+    Assert::AreEqual(std::size_t{2}, lines.size());
+    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," +
+                                 CommonLogic::FormatRunTime(queued, CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen)) + ",";
+    Assert::IsTrue(lines[1].starts_with(expected), std::wstring(lines[1].begin(), lines[1].end()).c_str());
+    Assert::IsTrue(lines[1].find("3 in flight; a standing answer set") != std::string::npos);
+    Assert::IsTrue(lines[1].find("Trader's propellant on its way, due in 3 h") != std::string::npos,
+                   std::wstring(lines[1].begin(), lines[1].end()).c_str());
     bench.Clean();
   }
 

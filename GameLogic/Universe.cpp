@@ -1442,6 +1442,10 @@ void Universe::GovernorLands(std::uint32_t _ship)
   }
   // The new governor takes the colony: its temperament's preset replaces the old, and what the old
   // one judged by the old odds is judged again (D113, D156). The plan is the colony's, and stays.
+  if (RunRecorder* recorder = m_world.Recorder(); recorder != nullptr)
+  {
+    recorder->GovernorReplaced(m_world.System(), carried.body, colony->temperament, carried.temperament, ship.kind, m_now);
+  }
   colony->temperament = carried.temperament;
   ApplyTemperament(region, carried.temperament);
   if (Governor* governor = GovernorFor(region); governor != nullptr)

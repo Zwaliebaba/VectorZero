@@ -5,9 +5,11 @@
 #include "Ids.h"
 #include "Message.h"
 #include "RunLog.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "Temperament.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -58,6 +60,10 @@ public:
   /// among the messages from _firstMessage up to, not including, _endMessage.
   void DoctrineDecided(CommonLogic::PlaceId _region, const CommonLogic::Situation& _situation, CommonLogic::Response _response,
                        bool _standingWasDefault, CommonLogic::SimTime _now, std::uint64_t _firstMessage, std::uint64_t _endMessage);
+  /// A new governor of temperament _to, carried by a ship of _ship's kind, took the colony at _body
+  /// from one of temperament _from (SB.7, ADR-064; C-42): a line of Events.log after the arrival's own.
+  void GovernorReplaced(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body, CommonLogic::Temperament _from,
+                        CommonLogic::Temperament _to, CommonLogic::ShipKind _ship, CommonLogic::SimTime _now);
 
   // ── From the run host ───────────────────────────────────────────────────────────────────────────
 
@@ -126,7 +132,8 @@ private:
   std::vector<std::pair<CommonLogic::PlaceId, std::string>> m_regionNames;
 
   bool m_inEvent = false;
-  std::vector<std::uint64_t> m_told; // the messages the event in hand has sent
+  std::vector<std::uint64_t> m_told;                 // the messages the event in hand has sent
+  std::vector<CommonLogic::TrueEventRecord> m_after; // lines of the event in hand that follow its own
   std::uint64_t m_nextEventId = 1;
   bool m_taken = false;
 

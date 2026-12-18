@@ -113,6 +113,18 @@ class ReportTests(unittest.TestCase):
   def test_the_first_session_is_placed_in_its_visit(self) -> None:
     self.assertEqual('+0d 00:20:00.000 Mon 19:20, in visit 1', self.report.first_session)
 
+  def test_a_first_session_with_a_traders_call_in_flight_is_placed_as_any_other(self) -> None:
+    # C-41: a taken opportunity still pending is a thing in flight, named in the row's detail, which the
+    # report prints nothing of; the moment is read as before.
+    with tempfile.TemporaryDirectory() as folder:
+      run = Path(folder)
+      shutil.copytree(FIXTURE, run, dirs_exist_ok=True)
+      (run / Report.MILESTONES_FILE).write_text(
+        'milestone,at,detail\n'
+        'first-session,+0d 00:20:00.000 Mon 19:20,"3 in flight; a standing answer set; Command 2, due in 2 h 0 min; '
+        'Lab 1, waiting; Trader\'s propellant on its way, due in 3 h 32 min"\n', encoding='utf-8', newline='')
+      self.assertEqual('+0d 00:20:00.000 Mon 19:20, in visit 1', Report.Measure(run).first_session)
+
   def test_a_later_week_reads_its_own_days(self) -> None:
     second = Report.Measure(FIXTURE, 2)
     self.assertEqual([0] * 7, second.per_day)

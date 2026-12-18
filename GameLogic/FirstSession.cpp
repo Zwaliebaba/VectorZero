@@ -3,6 +3,7 @@
 #include "FirstSession.h"
 
 #include "ChamberlainHint.h"
+#include "LightDelay.h"
 #include "Module.h"
 #include "PlaceView.h"
 #include "ResearchTree.h"
@@ -26,6 +27,25 @@ namespace
 
 constexpr std::int64_t MINUTES_PER_HOUR = 60;
 constexpr std::int64_t MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+
+/// What a taken opportunity of _kind is called in a thing in flight.
+[[nodiscard]] std::string_view OpportunityWord(CommonLogic::OpportunityKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case CommonLogic::OpportunityKind::SurveyFind:
+    return "Survey find";
+  case CommonLogic::OpportunityKind::TraderOffersPropellant:
+    return "Trader's propellant";
+  case CommonLogic::OpportunityKind::TraderOffersMaterials:
+    return "Trader's materials";
+  case CommonLogic::OpportunityKind::Derelict:
+    return "Derelict";
+  case CommonLogic::OpportunityKind::BodyWorthClaiming:
+    return "Claim";
+  }
+  return "Opportunity";
+}
 
 /// "4 h 20 min", "1 d 2 h 0 min": how far off a thing is due.
 [[nodiscard]] std::string DueIn(CommonLogic::SimDuration _left)
@@ -114,6 +134,35 @@ std::vector<InFlight> ThingsInFlight(const Universe& _universe, CommonLogic::Emp
     const CommonLogic::BodyId to = ship.flight->to;
     const std::string_view where = to.index < _universe.System().BodyCount() ? std::string_view(_universe.System().BodyAt(to).name) : "?";
     things.push_back({std::format("{} flying to {}", CommonLogic::ShipName(ship.kind), where), ship.flight->arrival});
+  }
+  // The opportunities the empire's seat took whose outcome is still to come (C-41): the answer on its
+  // way, due where it lands, as the stream reckons it; or a trader called, due when its ship docks.
+  const OpportunityStream& stream = _universe.Stream();
+  if (stream.IsRunning() && world.PlaceAt(stream.Region()).empire == _empire)
+  {
+    for (const CommonLogic::OpportunityOffer& offer : stream.Opportunities())
+    {
+      const std::string_view word = OpportunityWord(offer.kind);
+      if (offer.state == CommonLogic::OpportunityState::Taking && offer.answered.has_value())
+      {
+        const CommonLogic::SimTime sent = *offer.answered;
+        const CommonLogic::Vec2 emitter = world.PlacePositionAt(world.SeatPlace(stream.Seat()), sent.InSeconds());
+        const CommonLogic::SimTime lands =
+          CommonLogic::ArrivalAtReceiver(
+            emitter, sent, [&](double _timeSeconds) { return world.PlacePositionAt(stream.Region(), _timeSeconds); },
+            _universe.DelayScaleHundredths())
+            .arrival;
+        things.push_back({std::format("{} taken", word), lands});
+      }
+      else if (offer.state == CommonLogic::OpportunityState::Taken && offer.trader.has_value() && *offer.trader < _universe.Ships().size())
+      {
+        const Ship& trader = _universe.Ships()[*offer.trader];
+        if (trader.state == ShipState::Flying && trader.flight.has_value() && trader.flight->arrival > _now)
+        {
+          things.push_back({std::format("{} on its way", word), trader.flight->arrival});
+        }
+      }
+    }
   }
   return things;
 }
