@@ -11,6 +11,8 @@
 #include "RunLog.h"
 #include "SaveArchive.h"
 #include "Settlement.h"
+#include "ShipKind.h"
+#include "TemperamentPreset.h"
 #include "World.h"
 
 #include <algorithm>
@@ -24,6 +26,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -162,6 +165,57 @@ void HostedRun::CatchUp(CommonLogic::SimTime _now)
   }
   // Stage B's Valen is told as stage A's until stage B starts (D248, ADR-063).
   m_brief.system = SeatSystemAt(Held().Truth().SystemOf(), Held().Now());
+  LearnColonies();
+}
+
+void HostedRun::LearnColonies()
+{
+  // The desk's regions are all in its brief from the start; only the first week founds colonies.
+  if (m_desk)
+  {
+    return;
+  }
+  const CommonLogic::PlaceView& view = View();
+  const CommonLogic::StarSystem& system = Held().System();
+  // The first outpost the seat hears of is its home base's, as the client reads it (SB.3), and no colony.
+  const std::span<const CommonLogic::OutpostReading> outposts = view.Outposts();
+  for (const CommonLogic::OutpostReading& reading : outposts.subspan(std::min<std::size_t>(1, outposts.size())))
+  {
+    const CommonLogic::PlaceId region = reading.report.region;
+    const CommonLogic::BodyId body = reading.report.body;
+    if (region == outposts.front().report.region ||
+        std::ranges::find(m_brief.regions, region, &CommonLogic::BriefRegion::region) != m_brief.regions.end() ||
+        body.index >= system.BodyCount())
+    {
+      continue;
+    }
+    // The temperament the seat chartered: its own last order that sent a settler to found there.
+    CommonLogic::Temperament temperament = CommonLogic::Temperament::Steady;
+    std::optional<CommonLogic::SimTime> chartered;
+    for (const CommonLogic::OrderRecord& record : view.Orders())
+    {
+      const CommonLogic::Order& order = record.order;
+      if (order.kind == CommonLogic::OrderKind::SendShip && order.errand == CommonLogic::ShipErrand::Found && order.site == body &&
+          (!chartered.has_value() || order.sent >= *chartered))
+      {
+        chartered = order.sent;
+        temperament = order.temperament;
+      }
+    }
+    const CommonLogic::TemperamentPreset preset = CommonLogic::PresetOf(temperament);
+    CommonLogic::BriefRegion colony;
+    colony.region = region;
+    colony.name = system.BodyAt(body).name;
+    colony.governor = body;
+    colony.settlements.push_back({body, CommonLogic::SettlementKind::Outpost});
+    colony.doctrine = preset.doctrine;
+    colony.odds = preset.odds;
+    if (m_recorder != nullptr)
+    {
+      m_recorder->NameRegion(region, colony.name);
+    }
+    m_brief.regions.push_back(std::move(colony));
+  }
 }
 
 CommonLogic::SeatLocation HostedRun::SeatNow() const
@@ -580,6 +634,7 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
     m_brief = BriefOf(*week);
     m_week = std::move(week);
   }
+  LearnColonies();
   Attach();
   return true;
 }

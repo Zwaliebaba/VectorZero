@@ -91,6 +91,8 @@ public:
 
   /// The name a region goes by in Choices.csv.
   [[nodiscard]] std::string RegionName(CommonLogic::PlaceId _region) const;
+  /// _region is known to the seat from now as _name, as a colony is once the seat hears of it (C-43).
+  void NameRegion(CommonLogic::PlaceId _region, std::string _name);
 
   /// Numbers the events not yet written after _lastId, the last one of a file written before:
   /// Events.log goes on counting across a restart. Only before anything has been taken.

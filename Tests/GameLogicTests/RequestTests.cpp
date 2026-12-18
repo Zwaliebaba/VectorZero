@@ -1,12 +1,15 @@
 #include "pch.h"
 
+#include "Briefing.h"
 #include "Colony.h"
 #include "Convoy.h"
 #include "FirstWeek.h"
 #include "GovernorPlan.h"
 #include "GovernorRequest.h"
+#include "Desk.h"
 #include "HostedRun.h"
 #include "Ids.h"
+#include "Ledger.h"
 #include "LightDelay.h"
 #include "Module.h"
 #include "Order.h"
@@ -19,8 +22,10 @@
 #include "RulersDesk.h"
 #include "RunLog.h"
 #include "SaveArchive.h"
+#include "SeatBrief.h"
 #include "Settlement.h"
 #include "Ship.h"
+#include "StarSystem.h"
 #include "Supply.h"
 #include "ShipKind.h"
 #include "SimTime.h"
@@ -33,6 +38,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -174,7 +180,7 @@ struct Game
 };
 
 [[nodiscard]] Game MakeGame(Temperament _temperament, bool _guardAtHome = false, std::int32_t _shipyard = 2,
-                            CommonLogic::SystemKind _system = CommonLogic::SystemKind::Valen)
+                            CommonLogic::SystemKind _system = CommonLogic::SystemKind::Valen, bool _foundedBySeat = false)
 {
   Game game{_system};
   GameLogic::Universe& universe = game.universe;
@@ -217,6 +223,30 @@ struct Game
   if (!universe.OrderShip(game.outpost, ShipKind::Settler).has_value() || !universe.AdvanceTo(SimTime::Start() + SimDuration::Hours(7)))
   {
     throw std::logic_error("The settler was refused.");
+  }
+  if (_foundedBySeat)
+  {
+    // The seat's own order charters the colony, as the send sheet sends it (C-43).
+    CommonLogic::OrderRequest found;
+    found.kind = CommonLogic::OrderKind::SendShip;
+    found.recipient = game.region;
+    found.ship = 0;
+    found.site = game.marrow;
+    found.errand = ShipErrand::Found;
+    found.temperament = _temperament;
+    if (!universe.Submit(game.seat, found).has_value())
+    {
+      throw std::logic_error("The founding order was refused.");
+    }
+    for (int hour = 0; hour < 24 * 10 && universe.Colonies().empty(); ++hour)
+    {
+      static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Hours(1)));
+    }
+    if (universe.Colonies().empty())
+    {
+      throw std::logic_error("The colony was not founded on Marrow.");
+    }
+    return game;
   }
   const auto lands = universe.SendShip(0, game.marrow, ShipErrand::Found, _temperament);
   if (!lands.has_value() || !universe.AdvanceTo(*lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS)) || universe.Colonies().empty())
@@ -870,6 +900,113 @@ public:
   }
 
   // ADR-059: a request on its way and one answered are saved, and a loaded run goes on to hear them.
+  // C-43 (ADR-055): the colony is in the seat's brief from the first report the seat hears of its
+  // outpost, and not before: named for its body, governed from it, its outpost there, and standing by
+  // the preset of the temperament the seat chartered. Choices.csv names its region from then on, and a
+  // run restored from its save learns it again.
+  TEST_METHOD(TheColonyIsInTheSeatsBriefOnceItsOutpostIsHeard)
+  {
+    const Game game = MakeGame(Temperament::Bold, false, 2, CommonLogic::SystemKind::Valen, true);
+    const CommonLogic::PlaceId colonyRegion = game.Colony().region;
+    GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(run.Restore(game.universe.Save().Bytes(), game.universe.DelayScaleHundredths()));
+    const bool heard = std::ranges::any_of(run.View().Outposts(), [&](const CommonLogic::OutpostReading& _reading)
+                                           { return _reading.report.region == colonyRegion; });
+    Assert::AreEqual(heard ? std::size_t{2} : std::size_t{1}, run.Brief().regions.size(), L"Only what the seat has heard");
+    run.CatchUp(run.Now() + SimDuration::Hours(2));
+    Assert::AreEqual(std::size_t{2}, run.Brief().regions.size(), L"Heard within the hour's light");
+    const CommonLogic::BriefRegion& colony = run.Brief().regions.back();
+    Assert::IsTrue(colony.region == colonyRegion);
+    Assert::AreEqual(std::string("Marrow"), colony.name);
+    Assert::IsTrue(colony.governor == game.marrow);
+    Assert::AreEqual(std::size_t{1}, colony.settlements.size());
+    Assert::IsTrue(colony.settlements.front().body == game.marrow &&
+                   colony.settlements.front().kind == CommonLogic::SettlementKind::Outpost);
+    Assert::IsTrue(colony.pools.empty(), L"No report names its stores");
+    const CommonLogic::TemperamentPreset bold = CommonLogic::PresetOf(Temperament::Bold);
+    Assert::IsTrue(colony.odds == bold.odds, L"The chartered temperament's odds");
+    for (std::uint8_t kind = 0; kind < CommonLogic::SITUATION_KIND_COUNT; ++kind)
+    {
+      const auto situation = static_cast<CommonLogic::SituationKind>(kind);
+      Assert::IsTrue(colony.doctrine.AnswerTo(situation) == bold.doctrine.AnswerTo(situation), L"And its standing answers");
+    }
+    Assert::AreEqual(std::string("Cradle"), run.Brief().regions.front().name, L"The home region as it was");
+
+    // A standing answer set for the colony is a row of Choices.csv under its name.
+    CommonLogic::OrderRequest standing;
+    standing.kind = CommonLogic::OrderKind::SetStandingAnswer;
+    standing.recipient = colonyRegion;
+    standing.premise = {CommonLogic::SituationKind::UnknownContactInbound, 0};
+    standing.response = CommonLogic::Response::StandTo;
+    Assert::IsTrue(run.Submit(standing).has_value());
+    Assert::AreEqual(std::string("Marrow"), run.Recorded().choices.back().region);
+
+    GameLogic::HostedRun restored(GameLogic::HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(restored.Restore(run.SaveBytes(), game.universe.DelayScaleHundredths()));
+    Assert::AreEqual(std::size_t{2}, restored.Brief().regions.size(), L"Learned again from the restored view");
+    Assert::AreEqual(std::string("Marrow"), restored.Brief().regions.back().name);
+  }
+
+  // C-43: with the colony in the brief, the raid on it is on the seat's Briefing, its cards timed by
+  // the seat's link to the colony's governor at Marrow; read without it, none of the colony's are; and
+  // the home region's cards are the same either way.
+  TEST_METHOD(TheRaidOnTheColonyIsOnTheBriefingOnceTheColonyIsInTheBrief)
+  {
+    Game game = MakeGame(Temperament::Steady);
+    const CommonLogic::PlaceId colonyRegion = game.Colony().region;
+    const auto heardOfIt = [&]
+    {
+      return std::ranges::any_of(game.universe.View(game.seat).Situations(),
+                                 [&](const CommonLogic::SituationReading& _reading) { return _reading.report.region == colonyRegion; });
+    };
+    for (SimTime at = game.universe.Now(); !heardOfIt() && at <= game.RaidLands(); at = at + SimDuration::Minutes(10))
+    {
+      static_cast<void>(game.universe.AdvanceTo(at));
+    }
+    Assert::IsTrue(heardOfIt(), L"The seat hears of the raid on the colony");
+    GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(run.Restore(game.universe.Save().Bytes(), game.universe.DelayScaleHundredths()));
+    Assert::AreEqual(std::size_t{2}, run.Brief().regions.size());
+
+    const CommonLogic::StarSystem system = CommonLogic::MakeSystem(run.Brief().system);
+    const std::vector<CommonLogic::InMotion> inMotion = CommonLogic::OperationsInMotion(run.View());
+    const auto read = [&](std::span<const CommonLogic::BriefRegion> _regions)
+    {
+      std::vector<CommonLogic::DeskRegion> regions;
+      for (const CommonLogic::BriefRegion& region : _regions)
+      {
+        regions.push_back({region.region, region.governor});
+      }
+      CommonLogic::DeskInputs inputs;
+      inputs.now = run.Now();
+      inputs.seat = run.SeatNow();
+      inputs.delayScaleHundredths = run.DelayScaleHundredths();
+      inputs.regions = regions;
+      inputs.inMotion = inMotion;
+      return CommonLogic::ReadBriefing(run.View(), system, inputs).cards;
+    };
+    const std::vector<CommonLogic::BriefingCard> with = read(run.Brief().regions);
+    const std::vector<CommonLogic::BriefingCard> without = read(std::span(run.Brief().regions).first(1));
+    const auto ofColony = [&](const CommonLogic::BriefingCard& _card) { return _card.region == colonyRegion; };
+    Assert::IsTrue(std::ranges::any_of(with, ofColony), L"The colony's raid is on the Briefing");
+    Assert::IsFalse(std::ranges::any_of(without, ofColony), L"It was not, without the colony in the brief");
+    const CommonLogic::SeatLink link{run.SeatNow(), game.marrow, run.DelayScaleHundredths()};
+    const auto raid = std::ranges::find_if(with, [&](const CommonLogic::BriefingCard& _card)
+                                           { return ofColony(_card) && _card.group == CommonLogic::BriefingGroup::NeedsYou; });
+    Assert::IsTrue(raid != with.end() && raid->actBy.has_value() && raid->decideBy.has_value(), L"It needs the player, by a time");
+    Assert::IsTrue(raid->decideBy == link.LeaveBy(system, raid->actBy.value_or(SimTime::Start())), L"Decided by the link to Marrow");
+    Assert::IsTrue(raid->decideBy < raid->actBy, L"Before the raid acts, by the light to Marrow");
+    std::vector<CommonLogic::BriefingCard> home;
+    std::ranges::copy_if(with, std::back_inserter(home), [&](const CommonLogic::BriefingCard& _card) { return !ofColony(_card); });
+    Assert::AreEqual(without.size(), home.size(), L"The home region's cards are the same");
+    for (std::size_t index = 0; index < home.size(); ++index)
+    {
+      Assert::IsTrue(home[index].group == without[index].group && home[index].kind == without[index].kind &&
+                     home[index].region == without[index].region && home[index].situations == without[index].situations &&
+                     home[index].actBy == without[index].actBy && home[index].decideBy == without[index].decideBy);
+    }
+  }
+
   TEST_METHOD(RequestsAreSaved)
   {
     Game game = MakeGame(Temperament::Steady);

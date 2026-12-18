@@ -179,6 +179,11 @@ private:
 
   /// A recorder for the run in hand, given to its universe.
   void Attach();
+  /// Adds to the brief each colony the seat has heard of (C-43): the first outpost report from a region
+  /// it does not list. It is named for its outpost's body, as the home region is for Cradle, and stands
+  /// by the doctrine and odds of the temperament the seat chartered in the order that founded it. The
+  /// brief is not saved: a restored run learns them again from its view.
+  void LearnColonies();
 
   /// The row of Choices.csv for _request, sent by the seat now as _drafted and prompted by _origin, if
   /// it is a choice: an answer, a standing answer, an operation or a request's answer (SB.12).

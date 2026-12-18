@@ -18,8 +18,8 @@ namespace CommonLogic
 // What a seat knows of its own empire from the start of the run, before any message has reached
 // it: the names of its regions and forces, where its governors and settlements are, which stores
 // each region keeps, and the doctrine and odds the run began with (ADR-016). The client reads it
-// beside the seat's view; nothing in it changes as the run goes on, so it is no reading of the
-// truth.
+// beside the seat's view; nothing in it changes as the run goes on but a colony, added once the seat
+// hears of its outpost (C-43), so it is no reading of the truth.
 
 struct BriefSettlement
 {

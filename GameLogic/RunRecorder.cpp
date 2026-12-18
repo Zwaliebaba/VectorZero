@@ -392,6 +392,14 @@ std::string RunRecorder::RegionName(CommonLogic::PlaceId _region) const
   return found != m_regionNames.end() ? found->second : std::format("region {}", _region.index);
 }
 
+void RunRecorder::NameRegion(CommonLogic::PlaceId _region, std::string _name)
+{
+  if (std::ranges::find(m_regionNames, _region, &std::pair<CommonLogic::PlaceId, std::string>::first) == m_regionNames.end())
+  {
+    m_regionNames.emplace_back(_region, std::move(_name));
+  }
+}
+
 void RunRecorder::ContinueAfter(std::uint64_t _lastId)
 {
   if (m_taken)
