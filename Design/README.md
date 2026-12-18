@@ -20,7 +20,6 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 | [Game/](Game/) | Topic pages: [Story.md](Game/Story.md), [After-Stage-B.md](Game/After-Stage-B.md), [Sound.md](Game/Sound.md), and two moved whole from the documents above and kept under their numbers: [Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.md), `GameDesign.md` 5 to 7, and [System-Map.md](Game/System-Map.md), `Overhaul.md` 2.19. A page moved whole is held to one read, 25,000 tokens, not the 6,000 of a page written new (D292) | Live. A new topic of the stages after B gets its page here (D273) |
 | [UIDesignSystem.md](UIDesignSystem.md) | What the game looks like and how it is handled: tokens, type, motion, the Outpost | Live |
 | [3DPlan.md](3DPlan.md) | The base as a station in 3D, built before the cut: in orbit, dark until the player brings it up, with ships at its dock (D296, D297, D298, D299) | Live. Its decisions stand. Its build is the plan's items C-14 to C-33, each done or built, with the owner's measures on the devices still to come |
-| [UIdesign.md](UIdesign.md) | A brief for interaction and motion: press and selection, panels and lists, confirmations, the camera's travel, reduced motion | Live. Adopted as D331 on 17 December 2026 and built with ADR-083; its timings wait for the owner's runs on the devices |
 | [Interface.md](Interface.md) | The Ruler's Desk, whose screens SA.9 retired (D117) | Record, and not yet free to be archived. `UIDesignSystem.md` still points to its principles, its words and its size classes, D218 and D235 name it as their Home, and the code cites its sections. It is archived once those rules are on a live page (`Plan.md`, A-16) |
 
 ### The decisions and the plan
@@ -28,7 +27,7 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 | Page | What it holds | Status |
 |---|---|---|
 | [DecisionLog.md](DecisionLog.md) | The decision log, one file per hundred rows under [Log/](Log/): that a decision was taken, when, and by which numbers | Live. A row is added with every decision. The files hold what stands; `Log/Retired.md` holds the rest (D300) |
-| [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) | Live. Band N is done. Band C is done or built, but for the owner's runs, C-12, and the cut, C-13. The gates are open, and so is nearly all of the two bands after them |
+| [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) | Live. Band N is done. Band C is done or built, but for C-38, C-40 to C-43, the owner's runs, C-12, and the cut, C-13. The gates are open, and so is nearly all of the two bands after them |
 | [MvpPlan.md](MvpPlan.md) | The record of the stages built and how they were built, and the gates whole in section 15 | Record, with section 15 live: G0 and G1B are judged by it. `Plan.md` is followed for what comes next (D276) |
 
 ### The build, the runs, the pictures and the reviews
@@ -49,6 +48,7 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 |---|---|---|
 | [Archive/Tutorial.md](Archive/Tutorial.md) | The tutorial designed for the Ruler's Desk | Archived. It was retired with those screens (D87). A new tutorial is parked until after G0 (D174), and ADR-027 is reserved for it |
 | [Archive/UIImprovementReview.md](Archive/UIImprovementReview.md) | The UI review of 9 December | Archived. It was decided as D206, D207, D208, D209 and D210. Its rules are in `UIDesignSystem.md`, and what it left is in `Plan.md`, which cites it by line |
+| [Archive/UIdesign.md](Archive/UIdesign.md) | The interaction and motion brief of 17 December | Archived after implementation in PR #237. The current rules are in `UIDesignSystem.md` and `Game/System-Map.md` (D331, ADR-083). Device timing checks remain open. |
 
 ## 2. Which says what the rule is
 

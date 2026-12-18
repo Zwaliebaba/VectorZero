@@ -75,9 +75,21 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 
 **Motion is bounded:**
 - A repeating pulse takes two seconds. One queued order may draw one outward 360 ms stroke beside its arrow (D331). The stroke signals local queuing only. A refusal keeps its report and reason.
-- The interaction timings and easing in [the motion brief](UIdesign.md) apply to presentation. Windows reduced motion settles controls and travel directly and preserves the player's explicit start action. The current arrival direction and cursor zoom rules take precedence where the brief describes an earlier build.
+- Windows reduced motion settles controls and travel directly and preserves the player's explicit start action. [System Map](Game/System-Map.md) governs camera travel and cursor zoom. [The arrival plan](3DPlan.md) governs the approach to the station.
 - Nothing flashes for good.
 - Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, the 60 s after any input, or while a flash or a new mark is fading. At rest the map is drawn again only when its own clock asks: once a minute, or when something moves half a pixel (ADR-043).
+
+**Interaction timing (D331, ADR-083).** Sample one monotonic clock per frame. For elapsed fraction `u` clamped to [0, 1], Respond uses `1 − (1 − u)³`, Settle uses `3u² − 2u³` and Fade uses `u`. Commands, focus, labels and hit targets change immediately. Retarget from the displayed value. Reverse a fold over the elapsed part of its 200 ms duration.
+
+| Feedback | Timing |
+|---|---|
+| Press, release and cancellation | Show the inset outline immediately. Use Respond for the fill over 55 ms, release over 90 ms or cancellation over 65 ms. Cancel if the subject changes. |
+| Selection and controls | Settle tab underlines in 160 ms and switch thumbs in 120 ms. Use Respond for the option bar over 100 ms and the selection accent over 180 ms. |
+| Panels | Settle Operations in 200 ms. Use Respond for popovers over 110 ms, sheets over 170 ms and coach marks over 140 ms. Fade empty popovers in 80 ms and empty sheets in 120 ms. Keep their areas protected until clear. |
+| Live updates | Reveal a new row's leading rule over 160 ms with Respond. Keep NEW for 12 s and the changed-figure highlight for 1.5 s. Emphasise increased urgency for 800 ms. |
+| Order feedback | Keep the caption for 2.4 s. During the single stroke, expand the 0.25 mm outline by 1.2 mm × Respond and use opacity `0.65 × (1 − u)²`. Hold a validation error's edge for 200 ms and fade it over 600 ms. |
+
+The timings are tuning targets. Frame pacing, input latency and native ARM64 touch still need device checks. The [archived interaction brief](Archive/UIdesign.md) records the adopted design and the device review sequence.
 
 ---
 
