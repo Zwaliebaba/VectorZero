@@ -23,13 +23,31 @@
 - **reports and alerts:** a cue when a report arrives, such as an order done or an outpost under assault, and a stronger one for a threat. These play plain too;
 - **world events:** what the 3D views show happening, such as a ship departing or arriving, or weapons. These are placed, heard from the camera as the arrival's engine is.
 
-Which cue each event gets is named as each is built.
+Which cue each event gets is named as each is built. **The interface's, the reports' and the alerts' cues are built (C-38),** each a WAV file of `GameData/Audio` under its name, made by `Tools/Sounds/MakePlaceholderSounds.py` until the owner's own replace it, and each fired by the client from what it already shows, never by the deterministic core (`GameApp/Cues.h`, ADR-082):
+
+| Event | File | Fired by |
+|---|---|---|
+| A control activated by a tap, a click or Enter: a button, a tab, a card, a mark of the world | `UiPress.wav` | `Ui::Activations()`, read by `Client::Redraw` after the system screen's frame |
+| An order sent | `OrderConfirmed.wav` | `SystemScreenResult::queued`, the moment D331's stroke shows |
+| A sheet opened, the Settings page's too | `PanelOpen.wav` | `Ui::SheetsOpened()` |
+| A sheet closed | `PanelClose.wav` | `Ui::SheetsClosed()` |
+| A new card of the log or of what requires attention: news such as an order done, a decision, an offer, a request | `Report.wav` | `SystemScreen::CueCards()`, a card not shown on the frame before |
+| A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
+
+**The owner's choices for the cues, given in C-38's review** (their row of the log comes with the change):
+
+- **Every new card sounds.** A raid to answer, the assault and an output lost play the threat's cue; every other new card of the log or of what requires attention plays the report's, offers and requests included.
+- **A press is every activation,** the world's marks included. A drag, a pan or a pinch is none, and plays nothing.
+
+**As built.** A frame plays one interface cue at most, the most particular: an order sent, then a sheet opened, then one closed, then a press. It plays one cue of what arrived at most, a threat over a report. A launch, a restored run and its catch-up play none for what is already shown. While the player is away nothing plays, and the first frame back plays one cue for everything that arrived meanwhile, a threat if any of it was one.
 
 **Decided (D329). The arrival's thrusters, the cooldown's vents and the docking are placed, as its engine is:** each is heard from its own nozzle, vent or clamp, from the camera, under D328's exception to D193. Placeholders stand in until the owner's files.
 
 **Decided (D329). The player has a music volume, an effects volume and a mute,** one for each bus. They are kept between launches, apart from the run's save, which they never reach.
 
 **Decided (D332). The volumes and the mute live on a Settings page,** by the owner's choice of 17 December 2026: a gear on the top bar of the Outpost and System map screens opens it. It holds sound now, and is where any later setting goes. **Set aside:** a speaker button on the top bar opening a small panel, which keeps the mute nearer and leaves later settings without a home; and keys alone, which give a tablet or a phone no control.
+
+**The owner's choice, given in C-38's review: the page shows only its controls,** the heading SOUND over the music's slider, the effects' slider and the mute, with no line about where they are kept. As built (ADR-082), it is a sheet with its cross and no footer, over all under the bar on a phone, in the rail's place on a tablet and 105 mm wide at the right on a desktop. Escape closes it and nothing under it.
 
 **Decided (D329). The game falls quiet when it loses the player's attention:** minimised, behind another window, or suspended on the tablet. All of its sound fades out over about half a second, and fades back in on its return, with the background where it was.
 
@@ -56,5 +74,5 @@ Which cue each event gets is named as each is built.
 
 ## 3. Open
 
-- The cue for each event, named as each is built.
+- The cue for each world event, named as each is built (C-40).
 - How the Settings page is laid out, which the owner approves from its pictures on each size.

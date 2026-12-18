@@ -117,6 +117,20 @@ constexpr bool STATION_MULTISAMPLE = false;
 }
 
 /// The command line and %LOCALAPPDATA%, read through Windows and handed to ParseLaunchOptions.
+/// %LOCALAPPDATA%: empty when it is not set.
+[[nodiscard]] std::wstring LocalAppDataFolder()
+{
+  std::wstring localAppData;
+  const DWORD needed = GetEnvironmentVariableW(L"LOCALAPPDATA", nullptr, 0);
+  if (needed > 1)
+  {
+    localAppData.resize(needed);
+    const DWORD written = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData.data(), needed);
+    localAppData.resize(written < needed ? written : 0);
+  }
+  return localAppData;
+}
+
 [[nodiscard]] LaunchParse ReadLaunchOptions()
 {
   std::vector<std::wstring> arguments;
@@ -135,15 +149,7 @@ constexpr bool STATION_MULTISAMPLE = false;
   }
   LocalFree(static_cast<HLOCAL>(argv));
 
-  std::wstring localAppData;
-  const DWORD needed = GetEnvironmentVariableW(L"LOCALAPPDATA", nullptr, 0);
-  if (needed > 1)
-  {
-    localAppData.resize(needed);
-    const DWORD written = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData.data(), needed);
-    localAppData.resize(written < needed ? written : 0);
-  }
-  return ParseLaunchOptions(arguments, localAppData);
+  return ParseLaunchOptions(arguments, LocalAppDataFolder());
 }
 
 /// Reads the station's parts from _folder into _outTable: the fault, naming the file, or nothing.
@@ -246,6 +252,20 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   m_startup.Mark(L"launch options");
   // The sounds, from GameData\Audio beside the executable, and the background from now (D328, ADR-082). The device is made
   // and the files read on the engine's own thread, so nothing here waits for them.
+  // The player's settings first, from their own file by the device and never from a run (D329, D332), so that the
+  // background starts at the volume the player left it.
+  if (const std::wstring localAppData = LocalAppDataFolder(); !localAppData.empty())
+  {
+    m_settingsFile = DefaultSettingsFile(localAppData);
+    const SettingsRead read = ReadSettings(m_settingsFile);
+    for (const std::wstring& refusal : read.refusals)
+    {
+      OutputDebugStringW(
+        std::format(L"Vector:Zero settings: {} is refused, {}; the default stands.\n", m_settingsFile.wstring(), refusal).c_str());
+    }
+    m_systemScreen.SetSettings(read.settings);
+  }
+  m_sound.Apply(m_systemScreen.CurrentSettings());
   if (const std::filesystem::path folder = ExecutableFolder(); !folder.empty())
   {
     m_sound.Start(folder / L"GameData" / L"Audio");
@@ -595,6 +615,18 @@ bool Client::Redraw()
   }
   ShowLightFaults();
   m_ui.End();
+  // The interface's and the reports' cues, from what this frame showed and did (D329).
+  if (std::exchange(m_systemShown, false))
+  {
+    CueFrame cues;
+    cues.activations = m_ui.Activations();
+    cues.sheetsOpened = m_ui.SheetsOpened();
+    cues.sheetsClosed = m_ui.SheetsClosed();
+    cues.orderSent = std::exchange(m_orderSent, false);
+    cues.cards = m_systemScreen.CueCards();
+    cues.attending = m_hearing;
+    m_sound.Play(m_cues.Frame(cues));
+  }
   if (const auto due = m_ui.Deadline(); due.has_value())
   {
     const double seconds = static_cast<double>(*due) / 1000.0;
@@ -703,6 +735,9 @@ Moment Client::MomentNow() const noexcept
 
 void Client::ObserveAttention()
 {
+  // The sound falls quiet without the player, asleep too, and comes back with them (D329).
+  m_hearing = m_window.IsFocused() && !m_window.IsMinimized() && !m_window.IsSuspended();
+  m_sound.SetAttending(m_hearing);
   const bool attending = m_window.IsFocused() && !m_window.IsMinimized();
   if (attending == m_attending)
   {
@@ -844,6 +879,7 @@ void Client::ShowDeveloperControls()
       // What the seat was told belongs to the old run; a feed that kept it would refuse the new run's
       // reports, which start again at sim time 0.
       m_systemScreen.ForgetRun();
+      m_cues.Forget();
       m_visits.ForgetLast();
     }
     else
@@ -1028,6 +1064,16 @@ double Client::ShowBase()
   seat.now = m_clock.Now();
   const std::optional<BodyCard> before = m_systemScreen.ShownCard();
   const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, m_ui.Now());
+  m_systemShown = true;
+  m_orderSent = result.queued;
+  if (result.settingsChanged)
+  {
+    m_sound.Apply(m_systemScreen.CurrentSettings());
+  }
+  if (result.settingsKeep && !m_settingsFile.empty() && !WriteSettings(m_settingsFile, m_systemScreen.CurrentSettings()))
+  {
+    OutputDebugStringW(std::format(L"Vector:Zero settings: {} could not be written.\n", m_settingsFile.wstring()).c_str());
+  }
   // The map's use, for MapUse.csv (D225): its tab on screen, and each card opened on it.
   const std::optional<BodyCard>& after = m_systemScreen.ShownCard();
   const bool opened = after.has_value() && (!before.has_value() || !after->SameSubject(*before));

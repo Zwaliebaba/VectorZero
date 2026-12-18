@@ -191,11 +191,15 @@ void Ui::Selection(WidgetId _id, const Rect& _area)
   }
 }
 
-void Ui::Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, std::int64_t _close)
+void Ui::Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, std::int64_t _close, bool _sheet)
 {
   // Only geometry survives a close. A replacement in the same slot takes ownership immediately.
   const auto found = std::ranges::find(m_surfaces, _id, &Surface::id);
-  const Surface current{_id, _area, _color, _corner, _close, std::nullopt, true};
+  const Surface current{_id, _area, _color, _corner, _close, std::nullopt, true, _sheet};
+  if (_sheet && (found == m_surfaces.end() || found->closing.has_value()))
+  {
+    ++m_sheetsOpened;
+  }
   if (found == m_surfaces.end())
   {
     m_surfaces.push_back(current);
@@ -209,7 +213,7 @@ void Ui::Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, s
 
 void Ui::Sheet(WidgetId _id, const Rect& _area, Color _color, float _corner)
 {
-  Backing(_id, _area, _color, _corner, SHEET_CLOSE_MILLISECONDS);
+  Backing(_id, _area, _color, _corner, SHEET_CLOSE_MILLISECONDS, true);
   const float left = 1.0f - Respond(Reveal(ChildId(_id, 94), SHEET_MILLISECONDS));
   if (left > 0.0f)
   {
@@ -316,6 +320,7 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
   m_lists.clear();
   m_pageTurns.clear();
   m_activated.clear();
+  m_sliderSteps.clear();
   m_longPressed.reset();
   m_number.reset();
   m_escape = false;
@@ -373,6 +378,10 @@ void Ui::End()
                   if (!_surface.closing)
                   {
                     _surface.closing = Now();
+                    if (_surface.sheet)
+                    {
+                      ++m_sheetsClosed;
+                    }
                   }
                   const float u = Progress(*_surface.closing, _surface.closeDuration);
                   if (u >= 1.0f)
@@ -426,6 +435,10 @@ void Ui::End()
   m_previousLists.swap(m_lists);
   m_previousSliders.swap(m_sliders);
   m_sliders.clear();
+  m_previousBlocks.swap(m_blocks);
+  m_blocks.clear();
+  m_previousSheetsOpened = std::exchange(m_sheetsOpened, 0);
+  m_previousSheetsClosed = std::exchange(m_sheetsClosed, 0);
   m_previousRemembered.swap(m_remembered);
   m_draw = nullptr;
   m_pageDraw = nullptr;
@@ -454,6 +467,10 @@ bool Ui::Covered(Point _point) const noexcept
 
 bool Ui::Focusable(const HitTarget& _target) const noexcept
 {
+  if (std::ranges::find(m_previousBlocks, _target.id) != m_previousBlocks.end())
+  {
+    return false;
+  }
   if (_target.layer == HitLayer::OverlayCover)
   {
     return false;
@@ -489,6 +506,10 @@ void Ui::Resolve(const InputEvent& _event)
       break;
     }
     const std::optional<WidgetId> tapped = TargetAt(_event.position);
+    if (tapped.has_value() && std::ranges::find(m_previousBlocks, *tapped) != m_previousBlocks.end())
+    {
+      break; // the ground of a page: the touch is taken, and nothing is done with it
+    }
     if (valid && tapped.has_value())
     {
       m_activated.push_back(*tapped);
@@ -581,6 +602,7 @@ void Ui::Resolve(const InputEvent& _event)
       if ((_event.key == Key::Left || _event.key == Key::Right) && KeyboardFocus().has_value() &&
           std::ranges::find(m_previousSliders, *KeyboardFocus()) != m_previousSliders.end())
       {
+        m_sliderSteps.emplace_back(*KeyboardFocus(), _event.key == Key::Right ? 1 : -1);
         break;
       }
       // With no control holding the focus, the arrows are the view's that claimed them (D202).
@@ -1116,16 +1138,16 @@ bool Ui::Slider(WidgetId _id, const Rect& _visual, float& _share, float _step)
         m_sliderDrag.reset();
       }
       break;
-    case InputKind::KeyDown:
-      if ((event.key == Key::Left || event.key == Key::Right) && KeyboardFocus() == _id)
-      {
-        // Stepped from the nearest step, so that the keys land on whole steps.
-        const float steps = std::round(share / _step) + (event.key == Key::Right ? 1.0f : -1.0f);
-        share = std::clamp(steps * _step, 0.0f, 1.0f);
-      }
-      break;
     default:
       break;
+    }
+  }
+  // The keys it kept while it held the focus, each stepped from the nearest step, so that they land on whole steps.
+  for (const auto& [slider, step] : m_sliderSteps)
+  {
+    if (slider == _id)
+    {
+      share = std::clamp((std::round(share / _step) + static_cast<float>(step)) * _step, 0.0f, 1.0f);
     }
   }
   _share = share;
@@ -1146,6 +1168,13 @@ bool Ui::Slider(WidgetId _id, const Rect& _visual, float& _share, float _step)
     m_anotherFrame = true;
   }
   return share != before;
+}
+
+void Ui::Block(const Rect& _area)
+{
+  const WidgetId id = ChildId(MakeId("ui-block"), m_blocks.size());
+  m_blocks.push_back(id);
+  AddTarget(id, _area);
 }
 
 bool Ui::Area(WidgetId _id, const Rect& _visual)

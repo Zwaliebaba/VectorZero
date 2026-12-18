@@ -193,6 +193,7 @@
     <ClInclude Include="BriefingText.h" />
     <ClInclude Include="ChamberlainRail.h" />
     <ClInclude Include="Client.h" />
+    <ClInclude Include="Cues.h" />
     <ClInclude Include="DevControls.h" />
     <ClInclude Include="DevScreen.h" />
     <ClInclude Include="LightBench.h" />
@@ -267,6 +268,7 @@
     <ClCompile Include="BriefingText.cpp" />
     <ClCompile Include="ChamberlainRail.cpp" />
     <ClCompile Include="Client.cpp" />
+    <ClCompile Include="Cues.cpp" />
     <ClCompile Include="DevControls.cpp" />
     <ClCompile Include="DevScreen.cpp" />
     <ClCompile Include="LightBench.cpp" />

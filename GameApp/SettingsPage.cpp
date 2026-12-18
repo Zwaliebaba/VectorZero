@@ -26,6 +26,8 @@ SettingsPageResult SettingsPage::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   SettingsPageResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
   _ui.Sheet(NeuronClient::MakeId("settings-page"), _area, theme.panel, _ui.Pixels(NeuronClient::CORNER_MILLIMETERS));
+  // Its ground takes every touch its controls do not, so that nothing it covers is touched through it.
+  _ui.Block(_area);
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
@@ -77,13 +79,21 @@ SettingsPageResult SettingsPage::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   {
     result.changed = true;
   }
-  y += target + spacing;
-  static_cast<void>(
-    _ui.Label({inner.left, y, inner.right, inner.bottom}, L"Kept on this device, apart from your runs.", _ui.Body(), theme.mutedText));
 
-  if (_ui.CloseButton(SETTINGS_CLOSE, inner) || _ui.EscapePressed())
+  // Escape is the system screen's to take while the page is open, so that it closes this page and no sheet under it.
+  if (_ui.CloseButton(SETTINGS_CLOSE, inner))
   {
     result.close = true;
+  }
+  // A change is written on the first frame that changes nothing more: a drag writes once it stands, not on every step.
+  if (result.changed)
+  {
+    m_unkept = true;
+  }
+  else if (m_unkept)
+  {
+    m_unkept = false;
+    result.keep = true;
   }
   return result;
 }

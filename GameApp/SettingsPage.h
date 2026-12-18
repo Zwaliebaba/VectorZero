@@ -3,6 +3,8 @@
 #include "Settings.h"
 #include "Ui.h"
 
+#include <utility>
+
 namespace GameApp
 {
 
@@ -10,7 +12,8 @@ namespace GameApp
 struct SettingsPageResult
 {
   bool close = false;   // its cross, or Escape
-  bool changed = false; // a setting moved in this frame: it is heard at once, and kept
+  bool changed = false; // a setting moved in this frame: it is heard at once
+  bool keep = false;    // the settings stand still after a change, or the page closed on one: they are written now
 };
 
 /// The volume of the two sliders moves by this share a key press, and the knob lands on it.
@@ -26,9 +29,11 @@ public:
   {
     m_open = true;
   }
-  void Close() noexcept
+  /// Closes the page; true when a change was not yet kept, and is to be written now.
+  bool Close() noexcept
   {
     m_open = false;
+    return std::exchange(m_unkept, false);
   }
   [[nodiscard]] bool IsOpen() const noexcept
   {
@@ -40,6 +45,7 @@ public:
 
 private:
   bool m_open = false;
+  bool m_unkept = false; // a change made and not yet written: a slider still moving writes once it stands
 };
 
 /// The page's controls, for tests to find: the two sliders and the mute.

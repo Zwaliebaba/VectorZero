@@ -104,6 +104,9 @@
     <ClCompile Include="RunFileTests.cpp">
       <Filter>Saving</Filter>
     </ClCompile>
+    <ClCompile Include="SettingsTests.cpp">
+      <Filter>Saving</Filter>
+    </ClCompile>
     <ClCompile Include="SavePolicyTests.cpp">
       <Filter>Saving</Filter>
     </ClCompile>

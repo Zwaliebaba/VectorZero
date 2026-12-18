@@ -4,6 +4,7 @@
 #include "BaseModel.h"
 #include "BaseScreen.h"
 #include "BodyCard.h"
+#include "Cues.h"
 #include "SendSheet.h"
 #include "EventRail.h"
 #include "Framing.h"
@@ -36,6 +37,7 @@ struct SystemScreenResult
   // A glide is under way, or the map eases: the next frame is due this many milliseconds on, whatever the sim time.
   std::optional<std::int64_t> redrawAfterWallMilliseconds;
   double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
+  bool settingsKeep = false;                             // the settings stand after a change: CurrentSettings() is to be written
   bool settingsChanged = false; // a setting moved on the Settings page: CurrentSettings() holds it, to be heard and kept
 };
 
@@ -126,6 +128,12 @@ public:
   [[nodiscard]] bool SettingsOpen() const noexcept
   {
     return m_settingsPage.IsOpen();
+  }
+
+  /// The cards the last frame read that the report and alert cues hear (D329): what the seat was told, as it is shown.
+  [[nodiscard]] const std::vector<CueCard>& CueCards() const noexcept
+  {
+    return m_cueCards;
   }
 
   /// The next frame does what a card of the rail asks, as a tap on the card does.
@@ -266,6 +274,7 @@ private:
   TopBar m_bar;
   SettingsPage m_settingsPage;
   Settings m_settings;
+  std::vector<CueCard> m_cueCards;
   SendSheet m_send; // over the map, opened by the card's "Send a ship here" (D166)
   SystemZoom m_zoom;
   SystemLayout m_layout;

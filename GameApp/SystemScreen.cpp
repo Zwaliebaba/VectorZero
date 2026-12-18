@@ -3,6 +3,7 @@
 #include "SystemScreen.h"
 
 #include "ChamberlainRail.h"
+#include "Cues.h"
 #include "DesignTokens.h"
 #include "EventRail.h"
 #include "FirstReport.h"
@@ -566,6 +567,11 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   SystemScreenResult result;
   m_card.reset();
   m_layout = {};
+  // While the Settings page is open, Escape closes it and nothing under it (D332).
+  if (m_settingsPage.IsOpen() && _ui.TakeEscape())
+  {
+    result.settingsKeep = m_settingsPage.Close();
+  }
   if (!_feed.Ready())
   {
     _ui.Draw().FillRect(_area, _ui.Colors().background);
@@ -898,10 +904,20 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     m_layout.settings = page;
     const SettingsPageResult settings = m_settingsPage.Show(_ui, page, m_settings);
     result.settingsChanged = settings.changed;
-    if (settings.close)
+    result.settingsKeep = settings.keep;
+    if (settings.close && m_settingsPage.Close())
     {
-      m_settingsPage.Close();
+      result.settingsKeep = true;
     }
+  }
+
+  // What the seat now knows that the cues hear (D329): every outpost's cards and the raids', as the map's rail lists them,
+  // and each outpost's full stores, whichever screen is shown.
+  m_cueCards.clear();
+  AddCueCards(m_cueCards, RailOver(nullptr, _feed, start).rail);
+  for (const Pane& pane : m_panes)
+  {
+    AddStoreCueCards(m_cueCards, pane.body.index, pane.snapshot.pool);
   }
 
   // The bar last, so that its tabs read what this frame did. Its stores are the outpost's on screen,
@@ -929,10 +945,10 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   TopBarResult chosen = m_bar.Show(_ui, bar, facts);
   if (chosen.settings)
   {
-    // The gear opens the page, and closes it again, as a tab shown does nothing more.
+    // The gear opens the page, and closes it again.
     if (m_settingsPage.IsOpen())
     {
-      m_settingsPage.Close();
+      result.settingsKeep = m_settingsPage.Close() || result.settingsKeep;
     }
     else
     {
