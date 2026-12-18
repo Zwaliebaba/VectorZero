@@ -1749,7 +1749,7 @@ void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const St
     instance.world = NeuronClient::MeshThen(NeuronClient::MeshThen(NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, heading),
                                                                    NeuronClient::MeshMoved(world[0], world[1], world[2])),
                                             NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, -_turnRadians));
-    // No light of their own (D357): a raider's lamps and windows stay dark, and the star and Hollin light its hull.
+    // No light of their own (D358): a raider's lamps and windows stay dark, and the star and Hollin light its hull.
     instance.lamp = 0.0f;
     instance.flags = NeuronClient::MESH_INSTANCE_MOVES;
     _instances.push_back(instance);

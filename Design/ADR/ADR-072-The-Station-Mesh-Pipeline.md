@@ -351,9 +351,9 @@ The lamps' lights are point and spot lights in the parts' files (D319, ADR-078).
 
 A part's file may carry three images (D320, ADR-079): a base colour that multiplies its material's colour, an emission that adds light to its own face by its part's lamp share, and a normal map in glTF's tangent space. The vertex grows from 28 bytes to 52, with TEXCOORD_0 and a tangent; `MeshVS.hlsl` carries both, and the shadow pass reads position and material alone at the new stride. `MeshPS.hlsl` samples a part's images where its root constants say the face's material takes them, and a part with none binds three neutral textures it never samples, so the untextured station draws as before, bit for bit. The lit pass's root signature gains the part's constants at b2, a table of its three views and a table of its three samplers; the pass's first timestamp now comes before the copies of the first frame, and a fourth after them. The budget counts 52 bytes a vertex.
 
-## Amended, 18 December 2026: an unlit lamp is a dark lens, and the lit rooms behind a switch (D355)
+## Amended, 18 December 2026: an unlit lamp is a dark lens, and the lit rooms behind a switch (D356)
 
-The models review of 18 December 2026 (`Design/Reviews/2026-12-18-Models/`, items B5 and R3 of its backlog) found two faults in what the lit pass shows, and the owner chose what to do about each (D355). Every figure here is from `Tools/ScreenPreview/Render.py`, the software mirror of the pass, on the review's own draw lists. None is from a GPU, and none is a frame time.
+The models review of 18 December 2026 (`Design/Reviews/2026-12-18-Models/`, items B5 and R3 of its backlog) found two faults in what the lit pass shows, and the owner chose what to do about each (D356). Every figure here is from `Tools/ScreenPreview/Render.py`, the software mirror of the pass, on the review's own draw lists. None is from a GPU, and none is a frame time.
 
 **An unlit lamp is a dark lens.** A lamp's face kept its own colour whatever its lamps' share, so the star lit it as it lights a pale wall, and a station with no power showed its lamps. On the dark station of `t-founding-dark` 1,279 pixels were of a lamp's colour, and the wreck of the film's third shot showed 8 to 16 in a frame. `MeshPS.hlsl` now takes a lamp's face from the panel's colour to its own by its lamps' share, before the face is lit: `base = lerp(panel, lamp, share)`. At a share of 1 nothing changes: the first screen's 2,191 lamp-coloured pixels on the tablet and 931 on the phone are the same pixels, and no pixel of either frame moves by 4 levels. At a share of 0 both the dark station and the wreck show none. Between the two a lamp is dimmer than it was, which widens the step the design tells a recovery by (D284): the recovering lamp faces of `t-recovering`, at a quarter share, stand at 0.32 of the lit ones of `t-start` by mean luminance, where they stood at 0.60.
 
@@ -377,9 +377,9 @@ A sunlit face is untouched: the palest is 0.65 in light, and the shoulder moves 
 
 **Provisional.** The look stays behind its switch until the owner has seen it on native captures beside the look as built. A lamp also lights the hull beside it (ADR-078), which no software preview draws, and that may change what level a face wants. Bloom (the review's R4) is not built: the owner takes it if the tablet holds it, and it is the only way a lamp's level shows beyond its face.
 
-## Amended, 18 December 2026: the solids' depth first, behind a switch (D355)
+## Amended, 18 December 2026: the solids' depth first, behind a switch (D356)
 
-The models review of 18 December 2026 (item R2 of its backlog) found that the lit pass pays for pixels it never shows: it has no depth pass before it and draws its parts in the list's order, so a face is lit in full and then covered by a nearer one drawn after it. The owner took R2 with the renderer's first group (D355). The backlog asked for both remedies to be measured, and they were.
+The models review of 18 December 2026 (item R2 of its backlog) found that the lit pass pays for pixels it never shows: it has no depth pass before it and draws its parts in the list's order, so a face is lit in full and then covered by a nearer one drawn after it. The owner took R2 with the renderer's first group (D356). The backlog asked for both remedies to be measured, and they were.
 
 **The count.** Fragments that pass the depth test for each pixel a solid ends on, counted by the leader in a copy of `Tools/ScreenPreview/Render.py`, which draws the pass's triangles in the pass's order, on the review's own draw lists with the files as they were then. It is a count of a software rasterizer's fragments, at one sample a pixel. It is not a GPU's, and none of it is a frame time.
 

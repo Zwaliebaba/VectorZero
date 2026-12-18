@@ -1,4 +1,4 @@
-"""The palette's `truss`, darker, in every part's file (D356).
+"""The palette's `truss`, darker, in every part's file (D357).
 
 `truss` stood at (0.352, 0.353, 0.35), near enough to `hull` and at one luminance with `accent` that a frame read as
 the wall behind it. It goes to (0.24, 0.245, 0.25), the middle value between `hull` and `panel`.

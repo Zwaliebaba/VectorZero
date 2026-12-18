@@ -216,7 +216,7 @@ The states of `Game/Station.md` section 3's table are seen on the station, throu
 |---|---|---|
 | Free | an empty collar, unlit; its mark a dashed circle with a "+" | `Collar`, lamp 0 |
 | Planned, waiting | the collar outlined by the lamps' spill on its struts (a collar has no lamp of its own), and the mark's place pill | `StationState::Planned`, lamp 1 |
-| Building, new | the module at its family's place (D303), dark, inside a frame of struts stretched to its height, the frame's work lamps lit (D356); the progress ring on its mark | `StationState::Rising`, lamp 0, and `BuildFrame` at the plan's lamp share |
+| Building, new | the module at its family's place (D303), dark, inside a frame of struts stretched to its height, the frame's work lamps lit (D357); the progress ring on its mark | `StationState::Rising`, lamp 0, and `BuildFrame` at the plan's lamp share |
 | Building, an upgrade | the module at the level it stands at, lit, inside the frame | `StationState::Upgrading` |
 | Operational | lit, two lights a level, as the parts carry them | lamp 1 |
 | Output lost | a work's point of light on the limb goes out, a faint dot in its place; the mark's edge in `warning`, as before (`UIDesignSystem.md`) | `SurfaceWork::lit` |
@@ -233,15 +233,15 @@ The states of `Game/Station.md` section 3's table are seen on the station, throu
 
 **Previews.** `base-building`, `base-planned`, `base-lost`, `base-siege` (a Shield of level 2, struck at the first frame) and `base-recovering`, at the three size classes as `p-`, `t-` and `d-state-*` in `Shoot.py`; free and operational are `base-start` and `base-week1`.
 
-## Amended, 18 December 2026: the raiders stand 750 m off, dark but for three pale faces (D357)
+## Amended, 18 December 2026: the raiders stand 750 m off, dark but for three pale faces (D358)
 
 By the owner's choice of 18 December 2026, on the models review of that day (`Design/Reviews/2026-12-18-Models`, its backlog's H7), which reopens the 3 km this ADR set under C-17. At 3 km a 50 m hull was a fleck: its box 22 pixels across on the phone and 45 on the tablet, and nothing of it could be read. The owner chose 700 to 800 m and pale faces.
 
 **The distance.** `RAIDER_STANDOFF_METERS` is 750. `StationCamera::WorldAt` carries each raider that far beyond the station's axis along the view, so in the three size classes' draw lists they stand 731 to 781 m from the axis, and 1,234 to 1,365 m from the camera where they stood 3,565 to 3,615. A raider's box is now 61 pixels across on the phone, 129 on the tablet and 158 on the desktop. The camera's far plane is as it was, `distance + max(around, RAIDER_STANDOFF_METERS * 1.25)`, and still reaches past them. They stay at their true scale (D302).
 
-**No light of their own.** `BaseScreen::ShowSiege` draws each with its lamps off, a lamp share of 0 where it was 1, so its lamp faces are dark lenses and its glass unlit by D355's rule, and the eight lamp lights of 344 cd are out of `Raider.glb` with the `KHR_lights_punctual` extension that held them: the files hold 77 lights. The star and Hollin light the hull.
+**No light of their own.** `BaseScreen::ShowSiege` draws each with its lamps off, a lamp share of 0 where it was 1, so its lamp faces are dark lenses and its glass unlit by D356's rule, and the eight lamp lights of 344 cd are out of `Raider.glb` with the `KHR_lights_punctual` extension that held them: the files hold 77 lights. The star and Hollin light the hull.
 
-**Three pale faces.** The front of each nacelle and the front of the pod are `hull`, the palette's pale material, where they were `panel`: 26 triangles, 24.3 m2, 0.68% of the hull's 3,564 m2. They are what the eye finds first at this size. The 308.3 m2 of `accent` are `panel`, since accent is the seat's own colour (D356), and the two triangles that carried the CAUTION stencil are laid plain. No vertex moved: the file's 3,460 triangles are the same triangles by position. `Tools/StationModels/Edits/Raider.py` is the record of the edit.
+**Three pale faces.** The front of each nacelle and the front of the pod are `hull`, the palette's pale material, where they were `panel`: 26 triangles, 24.3 m2, 0.68% of the hull's 3,564 m2. They are what the eye finds first at this size. The 308.3 m2 of `accent` are `panel`, since accent is the seat's own colour (D357), and the two triangles that carried the CAUTION stencil are laid plain. No vertex moved: the file's 3,460 triangles are the same triangles by position. `Tools/StationModels/Edits/Raider.py` is the record of the edit.
 
 **Where they are seen.** `SIEGE_RAIDER_PLACES` is (0.10, 0.08), (0.94, 0.20) and (0.09, 0.90) of the station's box: above the spire to the left, beside Command to the right, and below the keel's arrays to the left. At the old places a hull drawn 2.7 times the size stood against Command's array on the desktop and inside the Shield's coils on every screen.
 
@@ -251,13 +251,13 @@ By the owner's choice of 18 December 2026, on the models review of that day (`De
 
 **How it was measured.** The distances and the boxes are read from the preview driver's draw lists of `base-siege` at the three size classes, and the pictures are the software preview's (`Tools/ScreenPreview`), which is not a GPU capture. The C++ tests were not run where the change was made: they run on Windows in CI.
 
-## Amended, 18 December 2026: the free site's part, and its girth (D356)
+## Amended, 18 December 2026: the free site's part, and its girth (D357)
 
 By the owner's choice of 18 December 2026 on the models review of that day (its backlog's B6): the free site's part was an open ring of struts 16.4 m out from the axis, which read as scaffolding left behind and cost 2,886 vertices a part, three or more of them on every first screen. It is rebuilt (`Tools/StationModels/Edits/Collar.py`) as a length of spine of 6 m radius between two plates of 7 m, with six stub arms 1.2 m square reaching to housings between 11.4 and 12 m from the axis, each holding a lamp strip 0.5 m by 1.5 m. Its `Top` is at 14 m as before, so nothing above it moves. It is 1,056 vertices and 536 triangles, and its accent, one band on the spine, is 2.0% of its surface.
 
 **The girth.** `COLLAR_GIRTH` is {7, 13} where it was {16, 23}: the core is the plates' radius, which is where a callout's hairline ends and what the section's box for the sky's share is taken from, and the reach clears the housings by a metre. A free site always stands between the keel and a module, both wider than it, so its reach sets no frame. The review's sentence was "about {12, 14}"; the core at 12 would end a callout's hairline in the air between two arms, so it is the body's, as the Dock's is. That is the leader's reading.
 
-**The lamps.** A planned site already drew its part with a lamp share of 1 and a free one with 0 (`BaseStation.cpp`), so the six strips light when a site is planned and are dark lenses on a free one (ADR-072, D355), with no change to the code that sets the share.
+**The lamps.** A planned site already drew its part with a lamp share of 1 and a free one with 0 (`BaseStation.cpp`), so the six strips light when a site is planned and are dark lenses on a free one (ADR-072, D356), with no change to the code that sets the share.
 
 **Checked.** `Tools/StationModels/Check.py` reads the file clean. In the software preview the first screen's three free sites read as the spire's own, and a planned site shows its strips lit. `Tests/GameAppTests/StationTable.h` keeps a box for this part of 16.4 m, the old ring's: it is a fixture of its own that reads no file, the tests that use it could not be run where the change was made, and it is left as it was.
 
@@ -383,7 +383,7 @@ The chamberlain builds the survey review from the seat's hint and the existing f
 
 The map reads the original home from the outpost reports because the camera puts the last visited outpost first. Home has its own cyan shape. Champagne strokes decorate the game mark and navigation heading. Steel identifies actions and amber remains available for attention. The shared header equalizes the store columns only after all rates fit at the same width.
 
-## Amended, 18 December 2026: the build frame is four gantries with work lamps (D356)
+## Amended, 18 December 2026: the build frame is four gantries with work lamps (D357)
 
 By the models review of 18 December 2026 (its backlog's B7): the frame was a closed octagonal cage, its faces 31.4 m from the axis, with a ring at the foot, the head and half way up, and arms reaching in to 26.5 m. Stretched as the game stretches it, it passed through its own module at 16 of the 32 levels a family can stand at, by the review's count (`Reviews/2026-12-18-Models/Evidence/Agent4/Challenge.py frame`), and nothing on it said that work was going on.
 
