@@ -94,9 +94,9 @@ Behind it, a first ruler laid a due on everything built under Valen and sent col
 | 1 | Hollin's moons | week 1 | Its ships did not fail: they were opened and stripped | Who stripped them? | about 6 |
 | 2 | Marrow and Splint | weeks 2 to 4 | The raiders killed it, and they still live off its wrecks (D277) | Who are they, and why do they stay? | about 8 |
 | 3 | The raiders' base | the stage after B | They are the enemy of an old war (D344); how it is told is proposed | proposed | about 8 |
-| 4 | Tessaly Reach | the stage after B | a reading (D346), until the owner confirms it | proposed | about 10 |
+| 4 | Tessaly Reach | the stage after B | A door into the Dark stands there (D346); how it is told is proposed | proposed | about 10 |
 
-That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 of the plan, and rings 3 and 4 are S-04, written with whichever aim the owner chooses at G1B's close (D268). The rings, their places and the counts are those first drafted for premise A; the words are the wreck's. The premise's own answer is reached at ring 2. What rings 3 and 4 answer is who the raiders are and why they stay, which D344 decides; how the rings tell it is proposed in `Game/Story-Arc.md`, section 4. Tessaly Reach's part is the leader's reading, D346, so ring 4 stands once the owner confirms it.
+That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 of the plan, and rings 3 and 4 are S-04, written with whichever aim the owner chooses at G1B's close (D268). The rings, their places and the counts are those first drafted for premise A; the words are the wreck's. The premise's own answer is reached at ring 2. What rings 3 and 4 answer is who the raiders are and why they stay, which D344 decides; how the rings tell it is proposed in `Game/Story-Arc.md`, section 4. Tessaly Reach's part is D346's: the door into the Dark stands there.
 
 ## 6. Before the cut
 
@@ -128,9 +128,8 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 | Question | When | Recommended |
 |---|---|---|
 | Whether the working names (D107) are now fixed. Once records use them, a change is a rewrite | before A-05 is written | fixed for Valen |
-| What Tessaly Reach is in the story, which the wreck gives no part | now; the leader's reading is D346, where the door into the Dark stands | confirmed |
 | Whether the chronicle shows how many records a ring holds | G1B's close | shown for a ring once its first record is found |
 | Who writes the records | G1B's close | the leader drafts, the owner edits |
 | A discovery in a shared universe: each ruler's own, or the first finder's | with the stage that adds a second ruler | each ruler's own |
 
-**Answered.** Who the raiders are, and why they stay: D344, on [Story-Arc.md](Story-Arc.md), whose section 10 holds what the answer leaves open.
+**Answered.** Who the raiders are, and why they stay: D344. What Tessaly Reach is in the story: D346, where the door into the Dark stands. Both are on [Story-Arc.md](Story-Arc.md), whose section 10 holds what the answers leave open.

@@ -32,7 +32,7 @@
 
 **What it would be.** Reach: a colony a month's flight away, governed where the light delay is hours. It is also where open question 18 is asked, by a headless run with a governed colony there, the delay on and off (D272, N-09 of the plan). That run's result is part of Tessaly's case.
 
-**Through the wreck.** The premise gives Tessaly Reach no part. Premise A made it the first ruler's colony at the end of the collectors' chain; the wreck, as decided, says nothing about it (`Game/Story.md`, section 9). By the leader's reading of 18 December 2026, D346, the Reach is where a door into the Dark stands, and ring 4 is told there (`Game/Story-Arc.md`, section 2). Until the owner confirms it, no part is decided.
+**Through the wreck.** The premise gives Tessaly Reach no part. Premise A made it the first ruler's colony at the end of the collectors' chain; the wreck, as decided, says nothing about it (`Game/Story.md`, section 9). By D346, the owner's confirmation of 18 December 2026 of the leader's reading, the Reach is where a door into the Dark stands, and ring 4 is told there (`Game/Story-Arc.md`, section 2).
 
 ### What the premise does to the choice
 

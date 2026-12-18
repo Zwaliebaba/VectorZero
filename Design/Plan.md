@@ -177,8 +177,6 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 
 | When | Question | What waits for it |
 |---|---|---|
-| Now | The story's road of doors, the leader's reading D346, and whether word travels faster than a ship (`Game/Story-Arc.md`, section 10) | S-04 |
-| Before the cut | The arrival's two changes of text (`Game/Story-Arc.md`, section 8) | a new item of band C, if they are taken |
 | G0's debrief | Q-12, the hints; and whether the tutorial comes next (D174) | A-13 |
 | G1B's close | Q-13, the aim and its gate | S-01 to S-04, S-07 |
 | G1B's close | Q-14, the figures for D121 and for absence | S-05 |

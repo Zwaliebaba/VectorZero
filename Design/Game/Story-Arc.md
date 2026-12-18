@@ -1,6 +1,6 @@
 # Vector:Zero: The Story Worked Out
 
-**Status.** Three decisions stand on this page, D343, D344 and D345, taken by the owner on 18 December 2026, and one reading, D346, waits for the owner's word. Everything under **Proposed** is the leader's and is no rule until the owner takes it. [Story.md](Story.md) says what form the story takes, what a discovery is and what is told before the cut; this page says what the story is. Nothing here changes a rule, the save or the build.
+**Status.** Seven decisions stand on this page, D343, D344, D345, D346, D347, D348 and D349, taken or confirmed by the owner on 18 December 2026. Everything under **Proposed** is the leader's and is no rule until the owner takes it, and a reading stays a reading until the owner confirms it. [Story.md](Story.md) says what form the story takes, what a discovery is and what is told before the cut; this page says what the story is. Nothing here changes a rule, the save or the build.
 
 ## 1. What is decided
 
@@ -11,10 +11,12 @@
 **A reading, in D343.** Three things the owner's answer did not settle:
 
 - The outpost is the first expedition's post, restored. The station is theirs and dark (D298), and bringing it up is the ruler's first act under the charter.
-- The charter orders the post restored and its company found, and names no raiders. No word of them came back, so StarWatch cannot know of them. That the raiders must be kept from Earth is what the ruler concludes at ring 2, alone, and not what the ruler is told. An order that named them would answer the premise's question (D277) at the first sitting.
+- The charter orders the outpost restored and its company found, and names no raiders. No word of them came back, so StarWatch cannot know of them. That the raiders must be kept from Earth is what the ruler concludes at ring 2, alone, and not what the ruler is told. An order that named them would answer the premise's question (D277) at the first sitting.
 - "Home" stays the word a person uses for Earth, so the arrival's line "never sent word home" stands as built.
 
-**Set aside:** the ruler as an officer under orders from a headquarters. Orders that arrive are a written campaign, which D274 set aside, and no word of StarWatch's reaches Valen in time.
+**Set aside:** orders from a headquarters that arrive in play. They are a written campaign, which D274 set aside, and no word of StarWatch's reaches Valen in time. The charter is the only order.
+
+**Decided (D348). StarWatch stays a working name, and is checked before a public universe opens.** It is the name of the fleet in Vaughn Heppner's *Lost Starship* books, and nothing else here is his. Whether it is a registered mark is checked before a public universe opens (D46). **Set aside:** checking it now; a name of the owner's own before any record is written.
 
 **Decided (D344). The raiders are the enemy of an old war.** They are true outsiders, and not StarWatch's own. Long ago they fought Earth and almost won. StarWatch pushed them back into the Dark. They are not gone: they come back over time, stronger than ever. They are the ones who destroyed the first expedition's post, and the ruler discovers it only after some time. It answers the mystery D277 left open, who the raiders are and why they stay.
 
@@ -35,18 +37,18 @@
 
 ## 2. The road
 
-**A reading (D346), until the owner confirms it.** An enemy that can come back and an Earth that can be lost both need a road, and D343 and D344 name none. The leader reads it so:
+**Decided (D346). A road of doors joins Valen to Earth,** by the owner's confirmation of 18 December 2026 of the leader's reading. An enemy that can come back and an Earth that can be lost both need a road, and D343 and D344 name none.
 
-- **A road of doors joins Valen to Earth.** A door is old and was not made by us. Each joins two stars.
+- **A door is old and was not made by us.** Each joins two stars.
 - **A door passes ships and nothing else,** light included. Word crosses a door only aboard a ship, so no warning travels faster than the ship that carries it.
 - **Valen has two.** The door home is the one the ruler came by. The second stands at Tessaly Reach and leads on into the Dark.
-- **It is story alone.** The universe that is played stays one star system (D1, D99). No ship of the player's passes a door, and no rule, order or report changes. A stage that opened a door to play would reopen D99's set-aside, and is not proposed here.
+- **It is story alone.** The universe that is played stays one star system (D1, D99). No ship of the player's passes a door, and no rule, order or report changes.
 
 **What it trades, and what the trade buys** (D33). A door moves a ship faster than light, against the first statement, and it has no physics, against D193. The story is given this one object and no other: no drive and no signal shares the exception. It buys three things. Earth becomes near enough to lose. Tessaly Reach gets the part in the story that the wreck gave it none of (`Game/Story.md`, section 9). And news that crosses only by ship is the third statement at its plainest: beyond a door every fact is as old as the ship that brought it.
 
-**Not ruled: a way to send word faster than a ship.** The owner raised one on 18 December 2026, a device left by an old intelligence. The leader recommends none. With it nobody is ever out of reach, the first expedition's silence needs another cause, and where the seat stands (D5) decides nothing.
+**Decided (D346). Nothing sends word faster than a ship.** Inside Valen word travels at the speed of light, and through a door only aboard a ship. The owner raised a device left by an old intelligence on 18 December 2026, and chose against it the same day. With it nobody is ever out of reach, the first expedition's silence needs another cause, and where the seat stands (D5) decides nothing.
 
-**Set aside in the reading:** the long way, decades in flight with no road. It was the leader's first recommendation, and the owner's aim of guarding Earth needs a road.
+**Set aside:** a dead relic of such a device, found and never usable; a working device late in the game; doors that a later stage opens to play, which would reopen D99's set-aside; and the long way, decades in flight with no road, which was the leader's first recommendation.
 
 ## 3. The story, told once
 
@@ -81,7 +83,7 @@ After that the story slows. The histories say how to know that the counting is o
 
 **The reveal is a recognition, so its fact is planted early.** A reader who first hears of the old war at ring 3 is told something new. A reader who has known of it since week 1, as dead history, recognises it. So the war is met early and harmlessly: in the charter's heading, and in one record of ring 1 that treats it as a ceremony. The day-3 line is the other half. The ship that answers in a dead ship's name (`Game/Story.md`, section 6) is the war's opening move, and ring 3 is where the ruler learns that it was.
 
-**What stays unsaid for good.** What they call themselves, whether they are human, and who made the doors. The screens keep the word raiders (D277).
+**Decided (D347). What they are is never said.** Neither whether they are human nor what they call themselves is told, at ring 3 or after it. Nobody in the story has seen one, and the screens keep the word raiders (D277). **Set aside:** a name for them in StarWatch's history; human; not human. Proposed with it: who made the doors is never said either.
 
 ## 5. What the built rules mean
 
@@ -101,13 +103,13 @@ After that the story slows. The histories say how to know that the counting is o
 
 **Proposed. Designed with the stage after B** ([After-Stage-B.md](After-Stage-B.md)); D345 decides only that it is a tide.
 
-**What "stronger" means, in order.** The design already stages the opponents the game runs (D47), and the story gives the stages a meaning:
+**What "stronger" means, in order.** The design already builds the opponents the game runs in stages (D47), and the raiders' return takes the same order:
 
 1. **They count.** Raiders with a base, as built: they sack, are paid, and leave.
-2. **They stay.** One day they take a place and do not leave. It is D47's second stage, and D43's line between a raider and an empire.
-3. **They plan.** Rulers that plan war, D47's third stage, not before the first two have been played.
+2. **They stay.** One day they take a place and do not leave. It is D43's line between a raider and an empire, and it needs what D47's second stage builds: an empire that grows and defends on the autopilot.
+3. **They plan.** A ruler that plans war, which is D47's third stage, not before the first two have been played.
 
-**An age is the measure.** The tide rises by ages (D25), never by days. Proposed with it: an age is the time between ships from Earth. The ship that ends an age brings StarWatch's roll, which is where the age's honours are read (D48), and the next company, which raises the next post (D46). So each age Earth sends a little and the Dark sends a little, and the frontier fills from both ends.
+**Decided (D349). An age is the time between ships from Earth.** The ship that ends an age brings StarWatch's roll, which is where the age's honours are read (D48), and the next company, which raises the next post (D46). The tide rises on the same beat (D345), never by days, so each age Earth sends a little and the Dark sends a little, and the frontier fills from both ends. A warning sent home is answered an age later. How long an age lasts stays open (`GameDesign.md`, section 11). **Set aside:** deciding it with the ages; nothing more ever coming from Earth.
 
 **It is seen coming.** What comes from the Reach has 34.8 AU to cross: 16 d 20 h at 1 g and 30 d 19 h at 0.3 g (`Game/Stage-B.md` 2.12, at D144). Whether a post sees it leave is a matter of sight at that range, which open question 9 holds (`GameDesign.md`, section 11).
 
@@ -124,14 +126,18 @@ After that the story slows. The histories say how to know that the counting is o
 **Proposed.** D274 set aside characters with voices. The story still needs people, so they are read and never met: a hand on a record, known by its office and its way of writing. No portrait, no speech, and no name on a screen that is not a record.
 
 - **StarWatch's hand.** The charter, and its history of the war. Cold, short and certain.
-- **The first expedition's hands,** three or four, each an office: the post's warden, the survey officer, the keeper of the duty log. By the fourth record a reader knows a hand before its signature.
+- **The first expedition's hands,** three or four, each an office: the post's commander, the survey officer, the keeper of the duty log. By the fourth record a reader knows a hand before its signature.
 - **Theirs.** None. They never speak in a voice of their own: they answer in ours.
 
-**The ruler's place.** The ruler is the warden of a far post, who holds StarWatch's charter and rules in its name because StarWatch is too far to rule. The ruler's governor at Marrow holds a charter from the ruler in the same way (D90), and the echo is meant. No screen draws the word ruler today, so the title is free.
+**Decided (D348). The ruler is the Commander of the Valen outpost.** The place takes the owner's word for it in the arrival's charter line (section 8). The Commander holds StarWatch's charter and rules in its name, because StarWatch is too far to rule: the title names an office, and no order follows the charter (D343). The ruler's governor at Marrow holds a charter from the ruler in the same way (D90), and the echo is meant. The documents keep "the ruler" as the design's word (D67), and no screen draws either word today. **Set aside:** warden, which the leader recommended; keeper; no title.
+
+**Decided (D347). The trader is of Valen.** It works inside the system and never passes a door, so it carries no word home, and Valen stays the only post that knows. Whose ship it is stays unsaid until ring 3 is written. **Set aside:** a survivor of the first expedition; a ship of the raiders' own; a trader from the road, which would take the warning to Earth.
+
+**Decided (D347). Other rulers hold StarWatch charters of their own,** under no one command, since no order from Earth arrives in time. They can compete and fight. It holds for a human and for an empire the game runs (D19), and it matters from the stage that adds one. **Set aside:** rival powers of Earth; leaving it to that stage.
 
 **Four pages, as drafts.** Each is within the fifty words of a discovery (`Game/Story.md`, section 4).
 
-> *StarWatch, Far Posts. Charter for the Valen watch.* The post at Valen has sent no ship since it was raised. Go there, restore it, and learn what became of its company. You hold Valen in our name. No word of ours can reach you in time. Act as we would.
+> *StarWatch, Far Posts. Charter for the Valen watch.* The outpost at Valen has sent no ship since it was raised. Go there, restore it, and learn what became of its company. You hold Valen in our name. No word of ours can reach you in time. Act as we would.
 
 > *Cradle station, duty log, last page.* Courier Errand left for the door home on day 41 with our report. She is back in our sky on day 60, burning for the outer moons, and does not answer. Something else has her name now.
 
@@ -141,7 +147,7 @@ After that the story slows. The histories say how to know that the counting is o
 
 ## 8. The arrival
 
-**Proposed, for the owner's choice before the cut.** The owner asked on 18 December 2026 whether the film has to change.
+**Taken by the owner on 18 December 2026: the two changes of text below, before the cut.** The owner asked whether the film has to change, took both changes, and gave their build to the arrival's own item, the film's polish, C-44. The rule and its number are recorded with that build, on `Game/Station.md` section 5, and not here.
 
 **Its pictures: nothing.** Every shot of D330 is true to the story as it now stands, and three mean more than they did. The ship's nose points back the way it came, which is the door home. The dark ship crossing Hollin is one whose name something else will answer with on day 3. And the one control is the charter's first order carried out.
 
@@ -150,29 +156,25 @@ After that the story slows. The histories say how to know that the counting is o
 **Its words: one name and one order.** The film never says who sent the ruler, or why the station is brought up, and that is the gap the owner named. Two changes of text, and no more:
 
 - The second line names StarWatch: "StarWatch sent an expedition before you, and it never sent word home."
-- The order stands with the one control, over "Bring the station up": "Your charter: restore the post."
+- The order stands with the one control, over "Bring the station up": "Your charter: restore the outpost." The leader proposed "the post"; the owner chose "the outpost", the word of the tab the film hands over to.
 
-**What taking them means.** They are text only, which D275 allows before the cut. The first amends the premise's words (D277), and the second adds to the three lines of D330. The lines' reading time, the whole premise shown when motion is reduced (D331), and the tests that hold both follow the words. The planted line keeps "the first expedition" and needs no change. Taken after the cut, they wait for G1B's close, and G0 then measures a premise already known to change (`Game/Story.md`, section 7).
+**What they touch.** They are text only, which D275 allows before the cut. The first amends the premise's words (D277), and the second adds to the three lines of D330. The lines' reading time, the whole premise shown when motion is reduced (D331), and the tests that hold both follow the words. The planted line keeps "the first expedition" and needs no change. G0 then measures the premise the story means to keep (`Game/Story.md`, section 7).
 
 ## 9. What it costs, and where it can fail
 
 - **It is the most-told story of its kind.** An old enemy that returns is in a dozen games and as many books. What is this game's own is section 5: the enemy's habits are rules the player has already met, and the story only says later what they meant.
-- **The trader can carry word home.** A trader that calls at Valen and leaves it is a ship that could take a warning down the road, and the story needs Valen to be the only post that knows. Who the trader is was unsaid before (`Game/Story.md`, section 2) and now has to be said.
+- **The trader can carry word home.** A trader that calls at Valen and leaves it is a ship that could take a warning down the road, and the story needs Valen to be the only post that knows. Who the trader is was unsaid before (`Game/Story.md`, section 2). D347 closes the gap: it never passes a door. Whose ship it is stays open.
 - **One word, two charters.** The Governor's charter is an item of research on the screens (D90). StarWatch's charter to the ruler uses the word on purpose. If testers confuse them, StarWatch's takes another word.
-- **StarWatch is another author's name.** It is the fleet of Vaughn Heppner's *Lost Starship* books. Nothing else here is his. Whether the name is a registered mark has not been checked, and it is checked before a public universe opens (D46).
+- **StarWatch is another author's name.** Whether it is a registered mark has not been checked. D348 keeps it as a working name until a public universe is near.
+- **A Commander with no one to answer to.** The title reads as a rank under orders, and D343 gives none. The charter's last line, "Act as we would", carries that, and it has to be read early.
 - **G0 can still overturn the premise** (`Game/Story.md`, section 7). So the spine is decided and no record is written: the sets are still A-05's and S-04's.
-- **Other rulers.** Once a second ruler is under Valen, the story has to say who they are (section 10).
 
 ## 10. Open, for the owner
 
 | Question | When | Recommended |
 |---|---|---|
-| The road of doors, D346: confirmed, or another road named | now; rings 3 and 4 stand on it | confirmed |
-| A way to send word faster than a ship (section 2) | now | none |
-| The arrival's two changes of text (section 8) | before the cut, C-13 | both, before the cut |
-| Whether they are human, and what they call themselves | before ring 3 is written, S-04 | never said |
-| Who the trader is | before ring 3 is written, S-04 | of Valen, a ship that never passes a door; whose it is, no recommendation |
-| The ruler's title | before A-05 is written | warden |
-| Other rulers under Valen | with the stage that adds a second ruler | holders of other StarWatch charters, under no one command |
-| An age as the time between ships from Earth (section 6) | with the ages, open question 12 | taken |
-| The name StarWatch checked as a mark | before a public universe opens | checked then |
+| The readings in D343 and D344 (section 1): the outpost restored, a charter that names no raiders, and the discovery in two steps | when the owner next rules on this page | confirmed |
+| Whose ship the trader is (D347) | before ring 3 is written, S-04 | no recommendation |
+| Who made the doors | before ring 4 is written, S-04 | never said |
+| How long an age lasts (D349) | with the ages, open question 12 | longer than the longest operation |
+| How play pays the tide's promise (section 6) | S-01 | decided with the aim |

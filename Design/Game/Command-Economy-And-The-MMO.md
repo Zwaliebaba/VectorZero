@@ -421,6 +421,8 @@ A persistent universe (D17) in which home endures (D11) has no classic 4X ending
 
 **Later, not decided: great works.** For example, the first alliance to launch a colony ship to a second sun opens that sun for everyone, so that winning grows the universe (`GameDesign.md` 3.1).
 
+**Decided (D349). In the story, an age is the time between ships from Earth.** The ship that ends an age brings the roll where its honours are read, and the next company. See `Game/Story-Arc.md`, section 6.
+
 **Open.** How long an age lasts (longer than the longest operation); the honour categories; the milestones; and whether a ruler declares ambitions at the start of an age.
 
 ### 7.7 Inactivity
