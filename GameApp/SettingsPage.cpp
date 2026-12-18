@@ -73,6 +73,7 @@ SettingsPageResult SettingsPage::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   };
   volume(SETTINGS_MUSIC_SLIDER, L"Music", _settings.musicPercent);
   volume(SETTINGS_EFFECTS_SLIDER, L"Effects", _settings.effectsPercent);
+  volume(SETTINGS_VOICE_SLIDER, L"Voice", _settings.voicePercent);
 
   if (_ui.Toggle(SETTINGS_MUTE, {inner.left, y, inner.right, y + target}, L"Mute all sound", _settings.muted,
                  NeuronClient::ToggleLook::Switch))
