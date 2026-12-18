@@ -52,4 +52,4 @@ A governor goes only from home and only to a colony's own body. A governor canno
 ## Not done here
 
 - The seat's send sheet does not offer the errand, and the seat cannot see a colony's temperament: no report carries it. Both come with the send sheet's pull request; the report changes the saved view.
-- The run log reports the ship's arrival, not the change of governor (SB.12).
+- The run log reports the ship's arrival, not the change of governor (SB.12). *In `Plan.md` as C-42.*

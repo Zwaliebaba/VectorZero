@@ -109,6 +109,9 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-38 | The sounds after the first: interface, report and alert cues played plain; a Settings page, opened by a gear on the top bar, with a music volume, an effects volume and a mute kept between launches; the game quiet when it loses the player's attention | D329, D332; D328 | client, screens | C-37 | open |
 | C-39 | The arrival as a film of about two minutes, in cuts on one true course: Hollin, a dark ship of the first expedition across its face, the station ahead, the core warming close on the bell, the burn, the docking, the ember in the bell, then the lights; the premise as three lines; the wreck in the film alone; the music entering at the lights | D330, D333; D193, D327, D328 | screens, client | C-36, C-37 | open |
 | C-40 | The arrival's thrusters, vents and docking heard from where they are, on the film's course, and the placed world events | D329; D330 | client, screens | C-38, C-39 | open |
+| C-41 | An opportunity taken whose outcome is still pending is counted as a thing in flight, so the first session's "three things in flight" (D50) reads it | ADR-038, "Not done"; D50 | the run's log, tools | | open |
+| C-42 | The run's log says when a colony's governor is replaced, not only that the ship arrived | ADR-064, "Not done here"; SB.12 | the run's log | | open |
+| C-43 | The colony is in the seat's brief: its region has a name in `Choices.csv`, where today only its body names it | ADR-055, "Not done here"; SB.12 | the run's log | | open |
 | C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
@@ -146,6 +149,8 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
 | A-15 | A situation report says why each situation ended: arrived, turned away, identified, lost. A raid whose raider arrived then stays open until its siege or its settlement's report is heard | D293 | the save and the wire, with an ADR | G-04 | open |
 | A-16 | The rules `Interface.md` still holds carried to a live page, and the document then archived. `UIDesignSystem.md` points to its principles, its words and term table, and its size classes and frame; D218 and D235 name it as their Home; the code cites its Briefing, its kit and its model besides. Which of those bind is settled with the owner as the page is written | D326 | documents | | open |
+| A-17 | Escort gated on the Convoy escort research, as D149 has it, once it is settled what an empire with no research record may escort | ADR-057, "Not done here"; D149 | the core | that answer, from the owner | open |
+| A-18 | `--raid-plan <path>` and its parser, so a raid plan written by `FormatRaidPlan` can be run again | ADR-014; ADR-016, "Not done here"; S6.2 | tools | | open |
 
 ## 7. Band S: the stage after B
 
