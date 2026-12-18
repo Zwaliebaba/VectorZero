@@ -981,7 +981,7 @@ public:
     // device. The first hint shows its title and its instruction, and the strip keeps its own height, so that the
     // station keeps its room; the first order sent changes nothing of the strip's height.
     constexpr std::wstring_view PREMISE =
-      L"You are not the first to come to Valen. An expedition came before you and never sent word home. "
+      L"You are not the first to come to Valen. StarWatch sent an expedition before you, and it never sent word home. "
       L"Its ships are still out there, dark, where they stopped.";
     SystemBench bench(SYSTEM_PHONE);
     static_cast<void>(bench.Frame());

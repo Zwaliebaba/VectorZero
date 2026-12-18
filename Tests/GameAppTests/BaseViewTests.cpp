@@ -1459,11 +1459,11 @@ public:
     ice.module = ModuleKind::IceWorks;
     ice.site = 3;
     item = GameApp::HintRailItem(ice, bench.Feed(), RaidBench::START);
-    Assert::AreEqual(std::wstring(L"Raise the Ice works for the charter"), item.title);
+    Assert::AreEqual(std::wstring(L"Raise the Ice works for the governor's charter"), item.title);
     Assert::IsTrue(item.detail.starts_with(L"More propellant"));
     ice.module = ModuleKind::Command;
     item = GameApp::HintRailItem(ice, bench.Feed(), RaidBench::START);
-    Assert::AreEqual(std::wstring(L"The charter needs a higher Command first."), item.detail);
+    Assert::AreEqual(std::wstring(L"The governor's charter needs a higher Command first."), item.detail);
   }
 
   TEST_METHOD(AProjectIsAlteredOnlyOverItsOwnColony)

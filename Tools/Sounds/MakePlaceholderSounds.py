@@ -29,7 +29,14 @@ The world events the base view shows (D329, ADR-082), each mono, 44,100 Hz, 16-b
   BerthClamp.wav      0.6 s, played once: a ship arriving held at its berth.
   ShieldStrike.wav    1 s, played once: a raider's fire on the Shield, a crack and the field's falling ring.
 
-The background, the engine and the four other loops loop without a seam: every tone makes a whole number of cycles in the file, and the noise is folded so that its last
+The core's low flow before the burn (D351, ADR-082), mono, 44,100 Hz, 16-bit, placed at the bell's exit:
+
+  CoreFlow.wav        4 s, looped: the little hydrogen through the warming core, a soft low breath over the turbopumps'
+                      hum at 30 Hz, two thirds of what they turn at for the burn.
+
+It is made last, so that the files before it are the bytes they were.
+
+The background, the engine and the five other loops loop without a seam: every tone makes a whole number of cycles in the file, and the noise is folded so that its last
 samples run into its first. The noise is seeded, so the files are the same bytes at every run. It needs numpy.
 """
 
@@ -282,6 +289,21 @@ def ShieldStrike(_random):
   return rate, Normalized([0.6 * crack + ring], -3.0)
 
 
+def CoreFlow(_random):
+  rate = 44100
+  seconds = 4
+  frames = rate * seconds
+  # The flow: noise under about 600 Hz with its lowest octaves taken off, breathing once a loop.
+  noise = LoopedNoise(frames, rate // 4, _random)
+  breath = LowPass(noise, 0.08, 2) - LowPass(noise, 0.01, 2)
+  breath /= numpy.max(numpy.abs(breath))
+  # The turbopumps turning slowly: 30 Hz and its harmonics up into the band a tablet's speakers give.
+  hum = 0.0
+  for harmonic, level in ((1, 0.5), (2, 0.4), (3, 0.3), (4, 0.25), (6, 0.2), (8, 0.15)):
+    hum = hum + level * Tone(frames, rate, 30 * seconds * harmonic) * (0.85 + 0.15 * Tone(frames, rate, harmonic))
+  return rate, Normalized([breath * (0.8 + 0.2 * Tone(frames, rate, 1)) + 0.45 * hum], -9.0)
+
+
 def main():
   OUT.mkdir(parents=True, exist_ok=True)
   random = numpy.random.default_rng(SEED)
@@ -300,6 +322,8 @@ def main():
                      ('ShieldStrike', ShieldStrike)):
     rate, channels = make(random)
     WriteWav(OUT / f'{name}.wav', rate, channels)
+  rate, channels = CoreFlow(random)
+  WriteWav(OUT / 'CoreFlow.wav', rate, channels)
   return 0
 
 
