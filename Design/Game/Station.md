@@ -2,7 +2,7 @@
 
 **Status.** Sections 2 to 7 and 9 of the plan for the station, `Archive/3DPlan.md`, moved here whole on 18 December 2026 and kept under their numbers (D335), so that the plan's section 5 and section 5 here name the same text. The plan's brief, its section 1 and its order of work, section 8, are a record in `Archive/3DPlan.md`, which says where each section went.
 
-The owner ruled on the plan on 15 December 2026, and four decisions stand from that day: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3; D330 makes the arrival a film of about two minutes, and D333 and D334 settle its warm-up and its wreck, in section 5. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
+The owner ruled on the plan on 15 December 2026, and four decisions stand from that day: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3; D330 makes the arrival a film of about two minutes, D333 and D334 settle its warm-up and its wreck, and D338 confirms how it is looked round and how its wreck is lit, in section 5. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
 
 ## 2. The decisions
 
@@ -117,9 +117,9 @@ A later launch opens on the lit station while the empire is one bound group, and
 - **The music waits for the lights.** The black is silent, the ship's own sounds carry the approach (D328, D329), and the music enters when the station is brought up and plays on as the background (`Game/Sound.md`).
 - **It is built before G0's build is cut,** which amends D275 as D298 did.
 
-**A reading. A drag turns the camera within a shot, and a cut brings it home.** The look round stays (D298), and no shot waits on it.
+**Decided (D338). A drag turns the camera within a shot, and a cut brings it home,** by the owner's confirmation of 18 December 2026 of the leader's reading. The look round stays (D298), and no shot waits on it.
 
-**A reading. The wreck is sunlit, not a silhouette.** Hollin is full because the star is behind whoever looks at it, so a hull seen against Hollin is lit by the same star (D193). What marks it as dead is that it carries no light and turns slowly, with nothing holding it.
+**Decided (D338). The wreck is sunlit, not a silhouette,** by the owner's confirmation of the leader's reading. Hollin is full because the star is behind whoever looks at it, so a hull seen against Hollin is lit by the same star (D193). What marks it as dead is that it carries no light and turns slowly, with nothing holding it.
 
 **Decided (D333). The film's warm-up, and the wreck seen in the film alone.** By the owner's choices of 17 December 2026, on what the storyboard found. The core can warm no faster than it cools, 83 K/s (D327), so the engine cannot light at a stroke: it comes up from dark to white over some 32 s while the ship still coasts, at a flow of hydrogen too small to brake it. Seen from behind Command that is a point of a pixel, so the warm-up has a shot of its own, close on the bell, before the burn is seen from the station. And the base view cannot look round, so the wreck is in the film alone until the story's first discovery gives the player a way to see it. **Set aside:** the warm-up seen from behind Command only; a look round added to the base view; the wreck as a speck in the base view's frame.
 
