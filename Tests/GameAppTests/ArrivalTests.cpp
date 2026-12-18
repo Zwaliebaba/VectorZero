@@ -278,7 +278,7 @@ private:
 
 } // namespace
 
-// The arrival's course (C-19, D298; Design/3DPlan.md section 5).
+// The arrival's course (C-19, D298; Design/Game/Station.md section 5).
 TEST_CLASS(ArrivalTests)
 {
 public:
@@ -1325,7 +1325,7 @@ public:
   }
 };
 
-// The arrival changes no rule (D298, Design/3DPlan.md section 5; ADR-073): nothing of it is saved, logged or sent.
+// The arrival changes no rule (D298, Design/Game/Station.md section 5; ADR-073): nothing of it is saved, logged or sent.
 TEST_CLASS(ArrivalSaveTests)
 {
 public:

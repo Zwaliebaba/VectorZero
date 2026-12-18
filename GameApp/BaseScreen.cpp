@@ -55,7 +55,7 @@ constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upg
 constexpr NeuronClient::WidgetId LIGHT_NOTE = NeuronClient::MakeId("base-light-note");
 constexpr double NOTE_WIDTH_MILLIMETERS = 70.0; // a note's popover, as wide as the kit's (UIDesignSystem 6.5)
 
-// The base as its station (D296, D303, Design/3DPlan.md section 3). The body's limb fills the foot of the area, its
+// The base as its station (D296, D303, Design/Game/Station.md section 3). The body's limb fills the foot of the area, its
 // disc far larger than the area and its centre below it.
 constexpr float LIMB_SHARE = 0.17f;                      // of the area's height, kept under the station for the limb and its works
 constexpr float LIMB_LARGEST_RADIUS_PIXELS = 1.0e6f;     // a limb flatter than this is drawn as this
@@ -2061,7 +2061,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const std::array<float, 3> bearing = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
   StationPlan plan = PlanStation(_base, StationGeometryOf(m_station));
 
-  // The callouts, from the top of the station down, and to one side and the other in turn (Design/3DPlan.md section
+  // The callouts, from the top of the station down, and to one side and the other in turn (Design/Game/Station.md section
   // 3): each site's, at its section, its collar or its work on the surface, and the walls', at the keel. The works on
   // the surface are lowest.
   struct Callout

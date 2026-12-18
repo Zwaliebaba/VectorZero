@@ -1,6 +1,6 @@
 """The hulls: each a ship of its own silhouette, its centre at the origin and its nose toward -Z, +Y up.
 
-Lengths are the working figures of Design/3DPlan.md section 4: 30 to 120 m, in true proportion to the station.
+Lengths are the working figures of Design/Game/Station.md section 4: 30 to 120 m, in true proportion to the station.
 """
 
 from Kit import ACCENT, GLASS, HULL, LAMP, PANEL, TRUSS, Band, Builder, Frame, Octagon, Roll, Scale, Translate

@@ -35,7 +35,7 @@ struct ArrivalLayout
   std::optional<NeuronClient::Point> wreck;     // where the wreck's centre is drawn, while it is in front of the camera
 };
 
-/// The arrival (D298, Design/3DPlan.md section 5; ADR-073): before a new run begins, the player's small ship comes in
+/// The arrival (D298, Design/Game/Station.md section 5; ADR-073): before a new run begins, the player's small ship comes in
 /// to the dark station and docks at Command, and the one control brings the station up. It reads a BaseSnapshot of the
 /// base at the run's start, for the station's shape, and the baked table; it holds no run and sends nothing, so nothing
 /// of it reaches the save, the logs or the wire. The client tells the run to begin when a frame says it was brought up.

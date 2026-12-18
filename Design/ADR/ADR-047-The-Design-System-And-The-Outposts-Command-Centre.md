@@ -180,7 +180,7 @@ The review's own pictures showed the tablet's body running under the stats colum
 
 ## Amended, 15 December 2026: the command centre round a station
 
-A base is now drawn as its station in orbit (D296), each module at its family's place on the spire whichever site it stands on, and a collar for each free site (D303, `3DPlan.md` section 3, C-16). The station is drawn by ADR-072's mesh pipeline from the baked table. The diagram this record built is kept, as callouts round it.
+A base is now drawn as its station in orbit (D296), each module at its family's place on the spire whichever site it stands on, and a collar for each free site (D303, `Game/Station.md` section 3, C-16). The station is drawn by ADR-072's mesh pipeline from the baked table. The diagram this record built is kept, as callouts round it.
 
 **The marks.** Every site keeps its mark, by D209's shapes in the Outpost tab and D201's circles in the developer's base view, drawn by the same code as before (`BaseScreen::DrawSiteMark`, `DrawWallsMark`), at a half-size of 5 mm, never under half a target. They stand in columns beside the station, one side and the other in turn from the top, and each is joined by a hairline to what it names:
 - a module's or a collar's section, where its body meets the side of the callout;
@@ -210,7 +210,7 @@ A base is now drawn as its station in orbit (D296), each module at its family's 
 
 ## Amended, 15 December 2026: the station's states (C-17)
 
-The states of `3DPlan.md` section 3's table are seen on the station, through light and never through colour alone (D207). `PlanStation` gives each section a `StationState`, and `StationInstances` lights its parts by it:
+The states of `Game/Station.md` section 3's table are seen on the station, through light and never through colour alone (D207). `PlanStation` gives each section a `StationState`, and `StationInstances` lights its parts by it:
 
 | State | On the station | In the code |
 |---|---|---|
@@ -235,7 +235,7 @@ The states of `3DPlan.md` section 3's table are seen on the station, through lig
 
 ## Amended, 15 December 2026: the ships at the station (C-18)
 
-`3DPlan.md` section 4 is built. Each ship of the base's that is docked here waits at the station as its own hull from the baked table (the survey ship, the settler, the guard ship and the freighter, `HullOf`), and the trader's while it calls (D125). All of them are at true scale (D302); no hull is enlarged. They replace the docked darts beside the Dock's or Command's callout, which C-16 drew in the meantime.
+`Game/Station.md` section 4 is built. Each ship of the base's that is docked here waits at the station as its own hull from the baked table (the survey ship, the settler, the guard ship and the freighter, `HullOf`), and the trader's while it calls (D125). All of them are at true scale (D302); no hull is enlarged. They replace the docked darts beside the Dock's or Command's callout, which C-16 drew in the meantime.
 
 **Where a ship waits** (`PlaceShips`, `Tools/StationModels/README.md` section 4). With a Dock, a ship's tail is at its arm's berth, 55 m out and 6 m up the arm, and its nose points out along the arm. Each ship has a slot:
 - the first slots are one at each arm, the topmost arm first;

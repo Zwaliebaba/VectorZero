@@ -210,7 +210,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 
   _ui.Draw().FillRect(_area, BLACK);
 
-  // Cradle, straight below, its centre the orbit's height and its radius under the camera (Design/3DPlan.md section 3).
+  // Cradle, straight below, its centre the orbit's height and its radius under the camera (Design/Game/Station.md section 3).
   // Its disc is the circle through its horizon at the middle column and at the frame's farther edge, as the base screen
   // draws its limb: the horizon is a gentle curve from 200 km up.
   const double below = STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS + camera.Eye()[1];
@@ -415,7 +415,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
-  // "Skip", at the top right, while the black, the approach and the climb run (Design/3DPlan.md section 5: it can be
+  // "Skip", at the top right, while the black, the approach and the climb run (Design/Game/Station.md section 5: it can be
   // skipped).
   if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach || phase == ArrivalPhase::Rising)
   {

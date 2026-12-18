@@ -19,7 +19,7 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 | [Overhaul.md](Overhaul.md) | The overhaul's decisions, outpost first with a visual 4X interaction, as they stand | Live, and closed to new sections: it takes none after 2.19 (D273). More rows of the log name it as their Home than any other page |
 | [Game/](Game/) | Topic pages: [Story.md](Game/Story.md), [After-Stage-B.md](Game/After-Stage-B.md), [Sound.md](Game/Sound.md), and two moved whole from the documents above and kept under their numbers: [Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.md), `GameDesign.md` 5 to 7, and [System-Map.md](Game/System-Map.md), `Overhaul.md` 2.19. A page moved whole is held to one read, 25,000 tokens, not the 6,000 of a page written new (D292) | Live. A new topic of the stages after B gets its page here (D273) |
 | [UIDesignSystem.md](UIDesignSystem.md) | What the game looks like and how it is handled: tokens, type, motion, the Outpost | Live |
-| [3DPlan.md](3DPlan.md) | The base as a station in 3D, built before the cut: in orbit, dark until the player brings it up, with ships at its dock (D296, D297, D298, D299) | Live. Its decisions stand. Its build is the plan's items C-14 to C-33, each done or built, with the owner's measures on the devices still to come |
+| [Game/Station.md](Game/Station.md) | The base as a station in 3D, and the arrival as a film: in orbit, dark until the player brings it up, with ships at its dock (D296, D297, D298, D299, D330). Sections 2 to 7 and 9 of the station's plan, moved whole under their numbers (D335) | Live. Its decisions stand. Its build is the plan's items C-14 to C-39, each done or built, with C-40 and the owner's measures on the devices still to come |
 | [Interface.md](Interface.md) | The Ruler's Desk, whose screens SA.9 retired (D117) | Record, and not yet free to be archived. `UIDesignSystem.md` still points to its principles, its words and its size classes, D218 and D235 name it as their Home, and the code cites its sections. It is archived once those rules are on a live page (`Plan.md`, A-16) |
 
 ### The decisions and the plan
@@ -48,6 +48,7 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 |---|---|---|
 | [Archive/Tutorial.md](Archive/Tutorial.md) | The tutorial designed for the Ruler's Desk | Archived. It was retired with those screens (D87). A new tutorial is parked until after G0 (D174), and ADR-027 is reserved for it |
 | [Archive/UIImprovementReview.md](Archive/UIImprovementReview.md) | The UI review of 9 December | Archived. It was decided as D206, D207, D208, D209 and D210. Its rules are in `UIDesignSystem.md`, and what it left is in `Plan.md`, which cites it by line |
+| [Archive/3DPlan.md](Archive/3DPlan.md) | The plan for the station in 3D of 15 December: its brief, what stood in the way, and the order of work | Archived (D335). Its rules are in `Game/Station.md` under their numbers; the build's states are in `Plan.md` |
 | [Archive/UIdesign.md](Archive/UIdesign.md) | The interaction and motion brief of 17 December | Archived after implementation in PR #237. The current rules are in `UIDesignSystem.md` and `Game/System-Map.md` (D331, ADR-083). Device timing checks remain open. |
 
 ## 2. Which says what the rule is
