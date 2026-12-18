@@ -1,12 +1,12 @@
 # Vector:Zero: Words
 
-**Status.** The words of the game's screens: the term table, how the game writes, and what each answer does and risks. They were carried from `Archive/Interface.md` 2.1, 2.2, 5.9 and 5.10 to `UIDesignSystem.md` section 11 and moved here on 18 December 2026 (D341), kept under that number, so that 11.1 of `UIDesignSystem.md`, as cited before, and 11.1 here name the same text; `UIDesignSystem.md` section 11 points here. Where this text cites another section of `UIDesignSystem.md`, it says so.
+**Status.** The words of the game's screens: the term table, how the game writes, and what each answer does and risks. They were carried from `Archive/Interface.md` 2.1, 2.2, 5.9 and 5.10 to `UIDesignSystem.md` section 11 and moved here on 18 December 2026, kept under that number, so that 11.1 of `UIDesignSystem.md`, as cited before, and 11.1 here name the same text; `UIDesignSystem.md` section 11 points here. Where this text cites another section of `UIDesignSystem.md`, it says so.
 
 ## 11. Words
 
 ### 11.1 The term table
 
-The rows the game still draws bind (D341). The owner's decision of 5 December 2026: plain in-game names for the design's terms, in one table, approved as proposed, "scout them" and "meet them outside" included. The glossary of `GameDesign.md` keeps the design's names and gains the in-game names as aliases. The code's identifiers keep the design's names in any case (`Response::StandTo`); only the strings drawn change. These are the rows the game draws; those of the Ruler's Desk's screens are in `Archive/Interface.md`.
+The owner's decision of 5 December 2026: plain in-game names for the design's terms, in one table, approved as proposed, "scout them" and "meet them outside" included. The glossary of `GameDesign.md` keeps the design's names and gains the in-game names as aliases. The code's identifiers keep the design's names in any case (`Response::StandTo`); only the strings drawn change. These are the rows the game draws; those of the Ruler's Desk's screens are in `Archive/Interface.md`.
 
 | Design term | In-game name | One-line explainer |
 |---|---|---|
