@@ -4,6 +4,7 @@
 #include "Soundscape.h"
 
 #include <cstddef>
+#include <optional>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -79,6 +80,53 @@ public:
     const GameApp::ArrivalVoices voices = sound.ArrivalVoicesNow();
     Assert::IsTrue(voices.engine == 0 && voices.thrusters == 0 && voices.vents[0] == 0);
     Assert::AreEqual(std::size_t{0}, voices.clamps);
+  }
+
+  TEST_METHOD(AShipUnderWayIsHeardOnItsThrustersOrItsDriveAndOneArrivingEndsOnTheClamps)
+  {
+    GameApp::Soundscape sound;
+    GameApp::BaseHearing hearing;
+    hearing.moves = {{11, {0.0, 0.0, 0.0}, false, false, {}}, {12, {300.0, 0.0, 0.0}, true, true, {50.0, 0.0, 0.0}}};
+    sound.HearBase(hearing);
+    GameApp::BaseVoices voices = sound.BaseVoicesNow();
+    Assert::AreEqual(std::size_t{2}, voices.moves);
+    Assert::AreEqual(std::size_t{1}, voices.thrusters, L"The one backing off");
+    Assert::AreEqual(std::size_t{1}, voices.drives, L"The one coming in");
+
+    hearing.moves[0].drive = true;  // beyond its back-off
+    hearing.moves[1].drive = false; // its thrusters bring it in
+    sound.HearBase(hearing);
+    voices = sound.BaseVoicesNow();
+    Assert::AreEqual(std::size_t{1}, voices.thrusters);
+    Assert::AreEqual(std::size_t{1}, voices.drives);
+
+    // Both done: the one leaving dies away as the map takes it; the one arriving is held by the clamps, once.
+    hearing.moves.clear();
+    sound.HearBase(hearing);
+    sound.HearBase(hearing);
+    voices = sound.BaseVoicesNow();
+    Assert::AreEqual(std::size_t{0}, voices.moves);
+    Assert::AreEqual(std::size_t{1}, voices.clamps);
+  }
+
+  TEST_METHOD(AStrikeIsHeardOnceAndTheViewGoneEndsWhatPlays)
+  {
+    GameApp::Soundscape sound;
+    GameApp::BaseHearing hearing;
+    hearing.strike = GameApp::HeardStrike{1'000, {100.0, 50.0, 0.0}};
+    sound.HearBase(hearing);
+    sound.HearBase(hearing);
+    Assert::AreEqual(std::size_t{1}, sound.BaseVoicesNow().strikes, L"One strike, however many frames show it");
+    hearing.strike = GameApp::HeardStrike{2'200, {100.0, 80.0, 0.0}};
+    sound.HearBase(hearing);
+    Assert::AreEqual(std::size_t{2}, sound.BaseVoicesNow().strikes);
+
+    hearing.strike.reset();
+    hearing.moves = {{11, {0.0, 0.0, 0.0}, true, false, {}}};
+    sound.HearBase(hearing);
+    sound.HearBase(std::nullopt);
+    Assert::AreEqual(std::size_t{0}, sound.BaseVoicesNow().moves, L"On the map, or away, nothing of the view plays");
+    Assert::AreEqual(std::size_t{0}, sound.BaseVoicesNow().clamps, L"And a ship cut off by it is not clamped");
   }
 };
 

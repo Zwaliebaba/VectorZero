@@ -2,6 +2,7 @@
 
 #include "Arrival.h"
 #include "AudioEngine.h"
+#include "BaseStation.h"
 #include "Cues.h"
 #include "Settings.h"
 
@@ -9,6 +10,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <vector>
 
 namespace GameApp
 {
@@ -55,6 +58,35 @@ inline constexpr float CLAMP_FULL_METERS = 100.0f;
 /// How long a sound of the arrival still heard takes to die away when the arrival ends.
 inline constexpr std::int64_t ARRIVAL_END_MILLISECONDS = 500;
 
+/// The world events the base view shows, placed where they are drawn (D329): a ship leaving its berth or arriving at it,
+/// on its thrusters for its back-off and its drive beyond, and the clamps as one arrives; and a strike on the Shield. The
+/// leaving is shown sped up, so its speed on the screen is no speed a ship has: these are heard without a Doppler shift.
+inline constexpr const wchar_t* SHIP_THRUSTERS_SOUND_FILE = L"ShipThrusters.wav";
+inline constexpr const wchar_t* SHIP_DRIVE_SOUND_FILE = L"ShipDrive.wav";
+inline constexpr const wchar_t* BERTH_CLAMP_SOUND_FILE = L"BerthClamp.wav";
+inline constexpr const wchar_t* SHIELD_STRIKE_SOUND_FILE = L"ShieldStrike.wav";
+inline constexpr float SHIP_THRUSTERS_VOLUME = 0.6f;
+inline constexpr float SHIP_DRIVE_VOLUME = 0.8f;
+inline constexpr float BERTH_CLAMP_VOLUME = 0.8f;
+inline constexpr float SHIELD_STRIKE_VOLUME = 1.0f;
+/// Heard whole out to these distances: the base view stands some way off the 600 m station, and a ship is small at it.
+inline constexpr float SHIP_THRUSTERS_FULL_METERS = 300.0f;
+inline constexpr float SHIP_DRIVE_FULL_METERS = 400.0f;
+inline constexpr float BERTH_CLAMP_FULL_METERS = 300.0f;
+inline constexpr float SHIELD_STRIKE_FULL_METERS = 600.0f;
+inline constexpr std::int64_t SHIP_SOUND_CHANGE_MILLISECONDS = 150; // from the thrusters to the drive, and back
+inline constexpr std::int64_t SHIP_SOUND_STOP_MILLISECONDS = 300;   // as the map takes a ship, or the view goes
+
+/// What of the base view's world events plays at a moment, for tests.
+struct BaseVoices
+{
+  std::size_t moves = 0;     // ships leaving or arriving now heard
+  std::size_t thrusters = 0; // of them, on their thrusters
+  std::size_t drives = 0;    // on their drives
+  std::size_t clamps = 0;    // berth clamps played so far
+  std::size_t strikes = 0;   // Shield strikes played so far
+};
+
 /// The voices of the arrival's sounds at a moment, for tests: 0 where a sound does not play.
 struct ArrivalVoices
 {
@@ -85,6 +117,11 @@ public:
     return m_arrivalVoices;
   }
 
+  /// A frame of the base view: its ear, its ships leaving and arriving, and a strike on its Shield; nothing while no
+  /// outpost's screen is on show, or while the player is away, which ends what plays.
+  void HearBase(const std::optional<BaseHearing>& _hearing);
+  [[nodiscard]] BaseVoices BaseVoicesNow() const noexcept;
+
   /// The player's volumes and mute on the two buses (D329), from the launch and on every change.
   void Apply(const Settings& _settings);
   /// Whether the game has the player's attention: without it, all sound fades out and holds (D329).
@@ -105,7 +142,23 @@ private:
   NeuronClient::SoundId m_vent = 0;
   NeuronClient::SoundId m_clamp = 0;
   ArrivalVoices m_arrivalVoices;
-  bool m_clamped = false;                                  // the clamps have sounded for this arrival's docking
+  bool m_clamped = false; // the clamps have sounded for this arrival's docking
+  struct MoveVoices
+  {
+    std::uint64_t key = 0;
+    NeuronClient::VoiceId thrusters = 0;
+    NeuronClient::VoiceId drive = 0;
+    bool arriving = false;
+    std::array<double, 3> berth = {0.0, 0.0, 0.0};
+  };
+  NeuronClient::SoundId m_shipThrusters = 0;
+  NeuronClient::SoundId m_shipDrive = 0;
+  NeuronClient::SoundId m_berthClamp = 0;
+  NeuronClient::SoundId m_shieldStrike = 0;
+  std::vector<MoveVoices> m_moves;
+  std::optional<std::int64_t> m_lastStrike; // when the last strike heard landed, on the view's clock
+  std::size_t m_berthClamps = 0;
+  std::size_t m_strikes = 0;
   std::array<NeuronClient::SoundId, 4> m_controlCues = {}; // by ControlCue
   std::array<NeuronClient::SoundId, 2> m_alertCues = {};   // by AlertCue
   bool m_backgroundStarted = false;

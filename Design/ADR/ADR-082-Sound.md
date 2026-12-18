@@ -1,6 +1,6 @@
 # ADR-082 — Sound: XAudio2 and X3DAudio, WAV files, a background from launch and the arrival's engine
 
-Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
+Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
 
 ## Context
 
@@ -91,9 +91,9 @@ Each fires from what the client already shows: `Client::Redraw`, after the syste
 
 **Not done here.** Hearing any of it, and the cues' cost on either device. Segoe's width of the phone's tabs, for the owner's run. Sleep, minimise and a window behind another on the tablet. The arrival's thrusters, vents and docking, and the world's placed events, are C-40.
 
-## Amended, 18 December 2026: the arrival's thrusters, vents and clamps (C-40)
+## Amended, 18 December 2026: the arrival's thrusters, vents and clamps, and the world events (C-40)
 
-It records the arrival's half of D329's placed sounds, on the film's course as C-39 built it (ADR-073, "the film"). It was written on Linux. The course's new shares, the hearing and `Soundscape`'s voices were compiled with g++ 13, the hearing and its tests against the screen preview's objects, `Soundscape` against a stand-in for the engine that remembers what is asked, and their tests run there under a stand-in for CppUnitTest. `AudioEngine.cpp` is unchanged. Nobody has heard them.
+It records D329's placed sounds: the arrival's, on the film's course as C-39 built it (ADR-073, "the film"), and the world events the base view shows, on the leader's reading in `Game/Sound.md`. It was written on Linux. The course's new shares, the hearing and `Soundscape`'s voices were compiled with g++ 13, the hearing and its tests against the screen preview's objects, `Soundscape` against a stand-in for the engine that remembers what is asked, and their tests run there under a stand-in for CppUnitTest. `AudioEngine.cpp` is unchanged. Nobody has heard them.
 
 **When**, on the film's clock (`ARRIVAL_SHOTS`), each from the course's own events or figures, never a timer of its own:
 
@@ -102,6 +102,8 @@ It records the arrival's half of D329's placed sounds, on the film's course as C
 | The thrusters, looped | `ThrusterBrake.wav` | the cut-off, 97.2 s | the ship at rest at the lock, 107.2 s, dying away over 300 ms | `Arrival::ThrustShare`: 1 through the turn, 97.2 to 103.2 s (`ARRIVAL_TURN_MILLISECONDS`), firing for the turn as well as the braking; `ARRIVAL_THRUSTERS_BRAKING_SHARE`, 0.6, for the braking alone after it |
 | The cooldown's vents, looped, one voice at each | `VentHiss.wav` | the cut-off, 97.2 s | the core cold, 129.7 s, 2,700 K at 83 K/s after the cut-off | `Arrival::VentShare`: the core's heat (`CoreHeat`) from the cut-off, so the vents fall silent with it, 9.5 s after the draw-back at 120.2 s |
 | The lock's clamps, once | `DockClamp.wav` | the ship at rest at the lock, 107.2 s | its own 1.2 s | `Arrival::DockedOnCourse`, the first frame at or after the thrusters' last moment |
+
+**The vents' level** is the core's temperature as a share of its burn's, `VentShare = T / 2,700 K`, the share `CoreHeat` already gives, in a straight line: half at 1,350 K, 16.3 s after the cut-off. What vents is hydrogen carrying the decay heat away, and the core cools at a steady 83 K/s while it does, so the level is taken from what the course holds of the heat still to go, the core's temperature, and not from what the ember shows. T⁴ is radiation: it is the ember's light (C-36), which falls to nothing far sooner, and the vents, being gas, are not heard by it. A straight line has a second reason: docked, the engine draws the fade itself in a straight line, and a level of T² or T⁴ would leave the voice too loud through the core's last seconds. `ArrivalSoundsTests` holds the half.
 
 The cut-off and the docking are events the course already had (`BurnShare` falling to 0, the thrusters' end); the turn's end and the vents' silence are timed from its figures. A skipped arrival plays none of the three: its ship is put at the lock, not docked, as its engine already dies away at once. Docked, the arrival rests and draws no more frames until the player brings the station up, so the vents are told once, at the lock, to die away over the time left until the core is cold (`ArrivalHearing::ventColdInMilliseconds`, 22.53 s there): the heat falls in a straight line, and so does the fade, so the voice follows the heat to the end without a frame. When the arrival ends, whatever of it is still heard dies away over 500 ms.
 
@@ -119,4 +121,24 @@ The cut-off and the docking are events the course already had (`BurnShare` falli
 
 **Tests.** `ArrivalSoundsTests`: the thrusters from the cut-off to the lock, whole for the turn; the vents with the core's heat until it is cold at 129.73 s; the ship docked on its course at the thrusters' last moment and on through the climb; a skipped arrival hearing none of the three; the sounds from the belly, the side vents and the lock, docked; and the thrusters moving rigidly with the hull through the turn. `SoundscapeArrivalTests`: each voice started and stopped by its share, the vents dying away once docked, the clamps once, all of it ended; and a skipped arrival with no clamps.
 
-**Not done here.** Hearing them. The placed world events of D329's third family wait on the leader's choice of which events they are.
+**The world events** (`BaseScreen::Hearing`, `Soundscape::HearBase`), as the leader read D329's third family: only what the base view already draws, read from its drawing on the frame it draws it, in the world its camera sees, the station turned, the ear its camera.
+
+| Event | File | From | To | Placed |
+|---|---|---|---|---|
+| A ship backing off its berth, or coming into it, on its thrusters | `ShipThrusters.wav`, looped | its move's start on the view's clock (C-18) | its back-off's end, 0.17 s of the screen's clock (`SHIP_BACK_OFF_SCREEN_SECONDS`: 2 s sped up twelvefold), or its move's end coming in | where the ship is drawn |
+| A ship on its drive, leaving or arriving | `ShipDrive.wav`, looped | the back-off's end, or the arrival's start | the move's end, 5 s after its start (`SHIP_LEAVE_SECONDS`), dying away over 300 ms as the map takes a ship leaving | where the ship is drawn |
+| A ship arriving, held at its berth | `BerthClamp.wav`, once | its move's end | — | at its berth |
+| A raider's fire landing on the Shield (C-21) | `ShieldStrike.wav`, once | the strike's moment | — | where it lands on the field |
+
+The change from the thrusters to the drive takes 150 ms. A strike is heard once by its moment, however many frames show its light. The map, a chart at the scale of astronomical units, places nothing, and while it is on show, or the player is away, nothing of the view plays and what played dies away over 300 ms; a ship cut off so is not clamped. The leaving is shown twelve times faster than it happens, so a ship's speed on the screen is no speed it has: these are heard without a Doppler shift.
+
+Measured with the game's code at the base view's rest, D94's base with a Dock and a survey ship, on the three sizes: a berth stands 1,414 m from the camera on the phone, 1,177 m on the tablet and 1,055 m on the desktop. Heard whole to 300 m, the thrusters and the clamps there are −13.5, −11.9 and −10.9 dB at their volumes, 0.6 and 0.8; heard whole to 400 m, the drive −11.0, −9.4 and −8.4 dB at 0.8. A strike on the field, 395, 588 and 390 m off, is whole, heard so to 600 m. The figures are the owner's to tune at G0.
+
+Placeholders, mono 16-bit at 44,100 Hz: `ShipThrusters.wav`, 1 s, puffs of a band of noise five times a second, 88,244 bytes, −6.0 dBFS; `ShipDrive.wav`, 2 s, a low roar with a 70 Hz hum, 176,444 bytes, −4.0 dBFS; `BerthClamp.wav`, 0.6 s, a thump, a ring and a click, 52,964 bytes, −4.0 dBFS; `ShieldStrike.wav`, 1 s, a crack and the field's ring falling from 240 to 90 Hz, 88,244 bytes, −3.0 dBFS. The two loops' seams are 0.013 and 0.010, under their 99th-percentile steps, 0.287 and 0.029. The fifteen files are the same bytes at every run, and the eleven before them unchanged; both projects copy the four.
+
+Tests: `BaseStationScreenTests.AShipLeavingIsHeardOnItsThrustersThenItsDriveAndOneArrivingComesToItsBerth` and `AStrikeOnTheShieldIsHeardWhereItLandsWhileItsLightLasts`; `SoundscapeArrivalTests.AShipUnderWayIsHeardOnItsThrustersOrItsDriveAndOneArrivingEndsOnTheClamps` and `AStrikeIsHeardOnceAndTheViewGoneEndsWhatPlays`; `CueTests.TheOutpostsViewIsHeardOnItsTabAndNothingOfItOnTheMap`.
+
+**Not done here.**
+- Hearing any of it.
+- The ship's sound points are constants standing in for empties `SeatShip.glb` does not have yet: `SEAT_SHIP_THRUSTERS_BELOW_METERS` (5 m below the centre), `SEAT_SHIP_VENT_ACROSS_METERS` (7.4 m either side) and `SEAT_SHIP_VENT_AFT_METERS` (9 m aft), beside `SEAT_SHIP_NOZZLE_EXIT_METERS`. Once the owner's model carries empties for its thrusters and vents, the game reads them as it reads Command's lock.
+- Whether the world events placed are the right ones stays a reading until the owner hears them at G0.

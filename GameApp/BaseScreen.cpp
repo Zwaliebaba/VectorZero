@@ -2054,8 +2054,56 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
   }
 }
 
+void BaseScreen::Hear(const StationPlan& _plan, const StationCamera& _camera, double _turnRadians)
+{
+  // In the world the camera sees: the station's own space, turned as the mesh pass turns it.
+  const NeuronClient::MeshTransform turned = NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, _turnRadians);
+  const auto worldOf = [&](const NeuronClient::MeshTransform& _local)
+  {
+    const NeuronClient::MeshTransform world = NeuronClient::MeshThen(_local, turned);
+    return std::array<double, 3>{world[3], world[7], world[11]};
+  };
+  const auto direction = [](const std::array<float, 4>& _toward) { return std::array<double, 3>{_toward[0], _toward[1], _toward[2]}; };
+  m_hearing.ear = _camera.Eye();
+  m_hearing.earForward = direction(_camera.WorldToward({0.0f, 0.0f, -1.0f}));
+  m_hearing.earUp = direction(_camera.WorldToward({0.0f, 1.0f, 0.0f}));
+  if (!m_clockMilliseconds.has_value())
+  {
+    return;
+  }
+  const std::int64_t now = *m_clockMilliseconds;
+  // The ships leaving and arriving (C-18), where they are drawn: a ship leaving backs off on its thrusters, then its drive
+  // takes it; one arriving does the same backwards, its thrusters bringing it to its berth.
+  for (const ShipMove& move : m_shipMoves)
+  {
+    const double seconds = static_cast<double>(now - move.startMilliseconds) / 1'000.0;
+    const double along = move.arriving ? SHIP_LEAVE_SECONDS - seconds : seconds;
+    HeardShipMove heard;
+    heard.key = NeuronClient::ChildId(NeuronClient::ChildId(move.berth.ship, static_cast<std::uint64_t>(move.startMilliseconds)),
+                                      move.arriving ? 1U : 0U);
+    heard.place = worldOf(LeavingBerth(move.berth, along));
+    heard.drive = along >= SHIP_BACK_OFF_SCREEN_SECONDS;
+    heard.arriving = move.arriving;
+    heard.berth = worldOf(move.berth.world);
+    m_hearing.moves.push_back(heard);
+  }
+  // A strike on the Shield, while its light lasts (C-21).
+  if (m_station != nullptr && m_strike.has_value() && now - m_strike->atMilliseconds >= 0 &&
+      static_cast<double>(now - m_strike->atMilliseconds) < SHIELD_STRIKE_SECONDS * 1'000.0)
+  {
+    const std::array<float, 3> point =
+      ShieldPointAt(ShieldShapeOf(m_station), _plan.heightMeters, m_strike->aroundRadians, m_strike->heightShare);
+    NeuronClient::MeshTransform at = NeuronClient::MESH_IDENTITY;
+    at[3] = point[0];
+    at[7] = point[1];
+    at[11] = point[2];
+    m_hearing.strike = HeardStrike{m_strike->atMilliseconds, worldOf(at)};
+  }
+}
+
 void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect& _area, float _clearRight, const BaseSnapshot& _base)
 {
+  m_hearing = {};
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
   const std::array<float, 3> bearing = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
@@ -2444,6 +2492,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   ShowDockedShips(_ui, _base, plan, berths, camera, turnRadians, instances);
   ShowSiege(_base, spireBox, camera, turnRadians, instances);
   ShowShield(_base, plan, camera, turnRadians, scene, instances);
+  Hear(plan, camera, turnRadians);
   // The lamps' lights (ADR-078), each part lit by those that reach it; the lamp's share is each instance's.
   const StationLights lit = LightStation(*m_station, instances);
   _ui.Draw().DrawMeshes(scene, instances, lit.lights, lit.assignment.indices,

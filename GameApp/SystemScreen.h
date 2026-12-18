@@ -135,6 +135,11 @@ public:
   {
     return m_cueCards;
   }
+  /// What the outpost's screen on show let the player hear on the last frame (D329); nothing on the map.
+  [[nodiscard]] const std::optional<BaseHearing>& BaseHearingNow() const noexcept
+  {
+    return m_baseHearing;
+  }
 
   /// The next frame does what a card of the rail asks, as a tap on the card does.
   void Jump(const RailJump& _jump) noexcept
@@ -275,6 +280,7 @@ private:
   SettingsPage m_settingsPage;
   Settings m_settings;
   std::vector<CueCard> m_cueCards;
+  std::optional<BaseHearing> m_baseHearing;
   SendSheet m_send; // over the map, opened by the card's "Send a ship here" (D166)
   SystemZoom m_zoom;
   SystemLayout m_layout;

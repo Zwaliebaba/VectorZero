@@ -350,6 +350,18 @@
     <CopyFileToFolders Include="..\GameData\Audio\DockClamp.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipThrusters.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipDrive.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\BerthClamp.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShieldStrike.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

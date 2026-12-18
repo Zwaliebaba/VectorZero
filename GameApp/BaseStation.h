@@ -231,6 +231,38 @@ inline constexpr double SHIP_LEAVE_SECONDS = 5.0;
 inline constexpr double SHIP_LEAVE_TIME_SCALE = 12.0;
 /// Where _berth's ship is, on the unturned station, _seconds of the screen's clock after it began to leave.
 [[nodiscard]] NeuronClient::MeshTransform LeavingBerth(const ShipBerth& _berth, double _seconds) noexcept;
+/// How long a ship's back-off on its thrusters lasts on the screen's clock: its true time, sped up as the leaving is.
+inline constexpr double SHIP_BACK_OFF_SCREEN_SECONDS = SHIP_BACK_OFF_SECONDS / SHIP_LEAVE_TIME_SCALE;
+
+/// A ship leaving its berth or arriving at it, as the base view lets the player hear it on a frame (D329): where it is
+/// drawn, whether its drive or its thrusters move it, and its berth.
+struct HeardShipMove
+{
+  std::uint64_t key = 0; // the same move from one frame to the next
+  std::array<double, 3> place = {0.0, 0.0, 0.0};
+  bool drive = false; // beyond its back-off: its drive, else its thrusters
+  bool arriving = false;
+  std::array<double, 3> berth = {0.0, 0.0, 0.0};
+};
+
+/// A strike on the Shield, where it landed and when, on the screen's clock.
+struct HeardStrike
+{
+  std::int64_t atMilliseconds = 0;
+  std::array<double, 3> place = {0.0, 0.0, 0.0};
+};
+
+/// What the base view lets the player hear on a frame (D329, ADR-082), in the world its camera sees, the station turned:
+/// the ear is the camera; the ships leaving and arriving are heard from where they are drawn, and a strike on the Shield
+/// from where it lands. It reads only what the view draws.
+struct BaseHearing
+{
+  std::array<double, 3> ear = {0.0, 0.0, 0.0};
+  std::array<double, 3> earForward = {0.0, 0.0, -1.0};
+  std::array<double, 3> earUp = {0.0, 1.0, 0.0};
+  std::vector<HeardShipMove> moves;
+  std::optional<HeardStrike> strike;
+};
 
 /// What the camera frames at the Dock (C-18, D302): the point on the axis it looks at, and how far the ships and the
 /// section they wait at reach from it across the view and up it, as the camera at the Dock sees them.

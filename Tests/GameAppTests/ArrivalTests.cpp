@@ -1424,6 +1424,8 @@ public:
     Assert::AreEqual(0.0, arrival.VentShare(CUT_OFF - 1), L"Not before the cut-off, while the core warms");
     Assert::AreEqual(1.0, arrival.VentShare(CUT_OFF), 1e-12);
     Assert::AreEqual(1.0 - 830.0 / 2'700.0, arrival.VentShare(DOCKS), 1e-9, L"At 83 K/s, 830 K down at the lock");
+    // The level is the core's temperature as a share of its burn's, in a straight line: half at 1,350 K, 16.265 s on.
+    Assert::AreEqual(0.5, arrival.VentShare(CUT_OFF + 16'265), 1e-4, L"Half its level at half its burn's temperature");
     Assert::AreEqual(arrival.CoreHeat(AT_LOCK + 5'000), arrival.VentShare(AT_LOCK + 5'000), 1e-12, L"On after the draw-back");
     // Cold 2,700 / 83 = 32.53 s after the cut-off: 129.73 s on the film's clock.
     Assert::IsTrue(arrival.VentShare(CUT_OFF + 32'530) > 0.0);

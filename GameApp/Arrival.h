@@ -62,19 +62,22 @@ inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
 /// Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb. The engine's hot face (StationPart::Exhaust), the
 /// core seen through the throat, is placed from there.
 inline constexpr float SEAT_SHIP_NOZZLE_EXIT_METERS = 15.0f;
+/// Where the ship's sounds after the cut-off come from (D329, ADR-082), on its hull, whose nose is its -Z, its roof its +Y
+/// and its beam 14.8 m. Each stands in for an empty SeatShip.glb does not have yet: once the owner's model carries one, the
+/// game reads the point from it, as it reads Command's lock.
+/// The thrusters, heard from the belly's middle, where they push the ship off from the lock as it closes.
+inline constexpr float SEAT_SHIP_THRUSTERS_BELOW_METERS = 5.0f;
+/// The two side vents the core's decay heat is let out through, square to the station and balanced (ADR-073): at the beam's
+/// edges, half of its 14.8 m either side,
+inline constexpr float SEAT_SHIP_VENT_ACROSS_METERS = 7.4f;
+/// and aft of the middle, by the engine.
+inline constexpr float SEAT_SHIP_VENT_AFT_METERS = 9.0f;
 /// The engine's core (C-36): nuclear thermal, burning hydrogen, at 2,700 K at full power (NASA NTRS 20190002787). Its
 /// temperature changes no faster than the fuel's thermal stresses allow, about 83 K/s on NERVA's designs, its startup and
 /// shutdown transients: it is brought up to temperature before the burn, at a flow too low to brake the ship, and down
 /// from the cut-off while the hydrogen carries the decay heat away (D330).
 inline constexpr double ARRIVAL_CORE_KELVIN = 2'700.0;
 inline constexpr double ARRIVAL_CORE_FALL_KELVIN_PER_SECOND = 83.0;
-/// Where the ship's sounds after the cut-off come from (D329, ADR-082), on its hull, whose nose is its -Z, its roof its +Y
-/// and its beam 14.8 m: its thrusters, heard from its belly, where they push it off from the lock as it closes; and the two
-/// side vents the core's decay heat is let out through, square to the station and balanced (ADR-073), at its beam's edges
-/// aft, by the engine. SeatShip.glb names none of them, so they are measured here, as the nozzle's exit is.
-inline constexpr float SEAT_SHIP_THRUSTERS_BELOW_METERS = 5.0f;
-inline constexpr float SEAT_SHIP_VENT_ACROSS_METERS = 7.4f;
-inline constexpr float SEAT_SHIP_VENT_AFT_METERS = 9.0f;
 /// How hard the thrusters are heard: whole while they turn the ship over, firing for the turn as well as the braking, and
 /// at this share for the braking alone after it.
 inline constexpr float ARRIVAL_THRUSTERS_BRAKING_SHARE = 0.6f;

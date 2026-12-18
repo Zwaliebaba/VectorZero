@@ -1066,6 +1066,8 @@ double Client::ShowBase()
   const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, m_ui.Now());
   m_systemShown = true;
   m_orderSent = result.queued;
+  // The world events the outpost's screen shows, placed where they are drawn; none while the player is away (D329).
+  m_sound.HearBase(m_hearing ? m_systemScreen.BaseHearingNow() : std::nullopt);
   if (result.settingsChanged)
   {
     m_sound.Apply(m_systemScreen.CurrentSettings());
