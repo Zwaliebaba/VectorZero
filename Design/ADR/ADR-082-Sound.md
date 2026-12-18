@@ -145,7 +145,7 @@ Tests: `BaseStationScreenTests.AShipLeavingIsHeardOnItsThrustersThenItsDriveAndO
 
 ## Amended, 18 December 2026: the core's flow, and the thrusters' two pushes (C-44)
 
-It records what D343 adds to the arrival's hearing, with the film's polish (ADR-073, amended the same day). It was written on Linux as C-40's was: `Soundscape` compiled with g++ 13 against a stand-in for the engine that remembers what is asked, and its tests run there under a stand-in for CppUnitTest. `AudioEngine.cpp` is unchanged. Nobody has heard it.
+It records what D350 adds to the arrival's hearing, with the film's polish (ADR-073, amended the same day). It was written on Linux as C-40's was: `Soundscape` compiled with g++ 13 against a stand-in for the engine that remembers what is asked, and its tests run there under a stand-in for CppUnitTest. `AudioEngine.cpp` is unchanged. Nobody has heard it.
 
 **The core's low flow** (`CoreFlow.wav`, `Soundscape`'s `flow` voice). C-39 left the film without a sound of the ship's until the burn at 87.2 s. The core is brought up to temperature from 54.7 s at a flow of hydrogen too small to brake the ship (D333), and that flow is the one thing the ship does in those seconds, so it is what is heard: looped, placed at the bell's exit as the engine is, at half the Doppler shift, its level the core's heat, `Arrival::WarmingShare`, which is `CoreHeat` before the burn and nothing once it burns or the arrival is skipped. It comes up over 400 ms, follows the heat frame by frame, and dies away over the 600 ms in which the engine comes up, so the one crosses into the other at the burn. The film's first 54.7 s stay silent, and the music still waits for the lights (D330).
 

@@ -120,7 +120,8 @@ using CommonLogic::ModuleKind;
 }
 
 /// The charter's step (D90, D108, SB.11) in words: the research, the Lab or Shipyard it needs, and
-/// the settler, built and sent to found, or waiting for the goods its founding takes from home.
+/// the settler, built and sent to found, or waiting for the goods its founding takes from home. The words say "the
+/// governor's charter" in full (D351): the ruler holds a charter too, told at the arrival.
 void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
 {
   constexpr std::wstring_view WHY = L"The governor's charter lets a settler found a colony in another group, under a governor of its own.";
@@ -128,13 +129,13 @@ void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& 
   {
   case HintPoint::Module:
     _item.jump = SiteJump(_hint, _feed);
-    if (NeededFirst(_item, _hint, L"the charter"))
+    if (NeededFirst(_item, _hint, L"the governor's charter"))
     {
       break;
     }
     _item.title = _hint.waiting ? std::format(L"The {} is being raised", ModuleLabel(_hint.module))
-                                : std::format(L"Raise the {} for the charter", ModuleLabel(_hint.module));
-    _item.detail = _hint.module == ModuleKind::Lab        ? std::wstring(L"Its next level opens the charter's research.")
+                                : std::format(L"Raise the {} for the governor's charter", ModuleLabel(_hint.module));
+    _item.detail = _hint.module == ModuleKind::Lab        ? std::wstring(L"Its next level opens the research of the governor's charter.")
                    : _hint.module == ModuleKind::IceWorks ? std::wstring(L"More propellant: the settler and its flight take it from home.")
                                                           : std::wstring(L"A settler needs a higher Shipyard to be built.");
     break;
@@ -143,7 +144,7 @@ void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& 
                                 : std::format(L"Research the {}", Lower(CommonLogic::ResearchName(_hint.research)));
     _item.detail = _hint.research == CommonLogic::ResearchItem::GovernorsCharter ? std::wstring(WHY)
                    : _hint.research == CommonLogic::ResearchItem::Freighter
-                     ? std::wstring(L"Next in Reach, before the charter. It carries goods between groups.")
+                     ? std::wstring(L"Next in Reach, before the governor's charter. It carries goods between groups.")
                      : std::wstring(L"It lets the Shipyard build settlers.");
     _item.jump = SiteJump(_hint, _feed);
     break;

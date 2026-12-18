@@ -30,17 +30,19 @@ using NeuronClient::Point;
 using NeuronClient::Rect;
 using NeuronClient::TextStyle;
 
-/// The story's premise (D277; Game/Story.md, section 3), told here on every device as the ship closes on the dark
+/// The story's premise (D277, D351; Game/Story.md, section 3), told here on every device as the ship closes on the dark
 /// station (D309): its three sentences, one to a quiet frame (D330), with how many words each has.
 constexpr std::array<std::wstring_view, 3> PREMISE_LINES = {L"You are not the first to come to Valen.",
-                                                            L"An expedition came before you and never sent word home.",
+                                                            L"StarWatch sent an expedition before you, and it never sent word home.",
                                                             L"Its ships are still out there, dark, where they stopped."};
-constexpr std::array<std::int64_t, 3> PREMISE_LINE_WORDS = {9, 10, 10};
+constexpr std::array<std::int64_t, 3> PREMISE_LINE_WORDS = {9, 12, 10};
 /// The three as one, as it stands at the lock when motion is reduced (D331).
 constexpr std::wstring_view PREMISE =
-  L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+  L"You are not the first to come to Valen. StarWatch sent an expedition before you, and it never sent word home. Its "
   L"ships are still out there, dark, where they stopped.";
 constexpr std::wstring_view BRING_UP = L"Bring the station up";
+/// Why the station is brought up, over the control (D351).
+constexpr std::wstring_view CHARTER = L"Your charter: restore the outpost.";
 constexpr std::wstring_view SKIP = L"Skip";
 
 constexpr NeuronClient::WidgetId SKIP_ID = NeuronClient::MakeId("arrival-skip");
@@ -51,6 +53,11 @@ constexpr double PREMISE_WIDTH_MILLIMETERS = 120.0;
 constexpr float PREMISE_EM_SHARE = 1.15f; // of the body's size
 /// The control is at least this wide.
 constexpr double CONTROL_WIDTH_MILLIMETERS = 52.0;
+/// The charter stands on a plate, as a label laid over the world does on the base screen: the ice is behind it. Its
+/// words are set smaller than the control's, so that the plate is the control's width wherever they fit in it.
+constexpr float CHARTER_EM_SHARE = 0.85f; // of the body's size
+constexpr float CHARTER_PLATE_ALPHA = 0.82f;
+constexpr double CHARTER_PLATE_CORNER_MILLIMETERS = 0.8;
 
 /// How bright Hollin is drawn, as the base screen draws it behind the station.
 constexpr float HOLLIN_SHADE = 0.55f;
@@ -424,7 +431,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   // "Skip", at the top right, while the black, the approach and the climb run (Design/Game/Station.md section 5: it can be
-  // skipped), and through the beat before the control, which it gives way to as that comes up (D343).
+  // skipped), and through the beat before the control, which it gives way to as that comes up (D350).
   if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach || phase == ArrivalPhase::Rising ||
       (phase == ArrivalPhase::Docked && standing < 1.0f))
   {
@@ -482,7 +489,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     _ui.Label(premise, line, style, theme.text.WithAlpha(premiseShare));
   }
 
-  // At the lock, the one control (D298). It comes up once the whole station has stood a moment (D343), and goes as soon
+  // At the lock, the one control (D298). It comes up once the whole station has stood a moment (D350), and goes as soon
   // as it is pressed: while it goes it is drawn and answers nothing.
   const std::optional<std::int64_t> risen = m_arrival.RisingMilliseconds(now);
   const float leaving =
@@ -497,6 +504,19 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const float left = (_area.left + _area.right - width) * 0.5f;
     const Rect control = {left, _area.bottom - spacing * 3.0f - target, left + width, _area.bottom - spacing * 3.0f};
     const NeuronClient::DrawList::Mark mark = _ui.Draw().Here();
+    // Over it, the charter (D351): words alone, which come and go with the control and answer nothing.
+    TextStyle charterStyle = _ui.Body();
+    charterStyle.emPixels *= CHARTER_EM_SHARE;
+    charterStyle.align = NeuronClient::TextAlign::Center;
+    const float charterWidth = std::min(
+      _area.Width() - 2.0f * spacing, std::max(control.Width(), _ui.Measure(CHARTER, charterStyle, _area.Width()).width + 2.0f * spacing));
+    const float charterHeight = _ui.Measure(CHARTER, charterStyle, charterWidth - 2.0f * spacing).height;
+    const float charterLeft = (_area.left + _area.right - charterWidth) * 0.5f;
+    const Rect charter = {charterLeft, control.top - 2.0f * spacing - charterHeight, charterLeft + charterWidth, control.top - spacing};
+    _ui.Draw().FillRect(charter, theme.background.WithAlpha(CHARTER_PLATE_ALPHA), _ui.Pixels(CHARTER_PLATE_CORNER_MILLIMETERS));
+    _ui.Label({charter.left + spacing, charter.top + spacing * 0.5f, charter.right - spacing, charter.bottom - spacing * 0.5f}, CHARTER,
+              charterStyle, theme.text);
+    m_layout.charter = charter;
     const bool pressed = _ui.Button(BRING_UP_ID, control, BRING_UP, NeuronClient::Emphasis::Primary);
     _ui.Draw().FadeSince(mark, shown);
     if (standing > 0.0f)

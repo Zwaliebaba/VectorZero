@@ -29,6 +29,7 @@ struct ArrivalLayout
   std::optional<NeuronClient::Rect> premise;    // the premise's text, while it stands
   std::optional<NeuronClient::Rect> skip;       // "Skip", while the black, the approach and the climb run
   std::optional<NeuronClient::Rect> bringUp;    // "Bring the station up", while the ship waits at the lock
+  std::optional<NeuronClient::Rect> charter;    // the charter's plate over it, while the control is drawn
   std::optional<NeuronClient::Point> ship;      // where the ship's centre is drawn
   std::optional<NeuronClient::Rect> shipBox;    // the box the ship's hull is drawn in, while all of it is in front of the camera
   std::optional<NeuronClient::Rect> stationBox; // the box the station is drawn in, likewise
