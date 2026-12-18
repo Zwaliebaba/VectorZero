@@ -17,7 +17,7 @@ class SaveArchive;
 namespace CommonLogic
 {
 
-/// The kinds of opportunity the world offers (D120, Overhaul.md 3.1), in the order of
+/// The kinds of opportunity the world offers (D120, Game/Outpost-Modules.md 3.1), in the order of
 /// OPPORTUNITY_KINDS. The values are saved, so they are never renumbered.
 enum class OpportunityKind : std::uint8_t
 {

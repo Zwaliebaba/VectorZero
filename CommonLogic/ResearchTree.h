@@ -27,7 +27,7 @@ enum class ResearchBranch : std::uint8_t
 
 inline constexpr std::uint8_t RESEARCH_BRANCH_COUNT = 4;
 
-/// The thirteen items of the tree, branch by branch and each branch in its order (Overhaul.md 3.1).
+/// The thirteen items of the tree, branch by branch and each branch in its order (Game/Outpost-Modules.md 3.1).
 /// Every item is an unlock and never a percentage (D88): what it unlocks is the thing it names. The
 /// values are saved, so they are never renumbered.
 ///
@@ -127,7 +127,7 @@ struct ResearchState
 
 /// The item that must be researched before _level of _kind may be built, if one must: Dug-in
 /// defences for Defences 2 and above (Defences 1 needs none, D133), Deep array for Array 3 and above, and Freighter for
-/// Shipyard 3 and above (Overhaul.md 3.1).
+/// Shipyard 3 and above (Game/Outpost-Modules.md 3.1).
 [[nodiscard]] std::optional<ResearchItem> ResearchNeededFor(ModuleKind _kind, std::int32_t _level) noexcept;
 
 } // namespace CommonLogic

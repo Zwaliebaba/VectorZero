@@ -24,7 +24,7 @@ namespace GameApp
 {
 
 /// The gesture that took the base view out to the system map, for the map to swallow the rest of
-/// (Overhaul 2.19, M31).
+/// (Game/System-Map.md 2.19, M31).
 enum class OutGesture : std::uint8_t
 {
   Pinch,

@@ -27,16 +27,16 @@ The owner answered the review's first eleven questions and three more, and later
 | Decision | The rule | Its home |
 |---|---|---|
 | D263 | G1B's empty visits are read from SB.12's logs. | `MvpPlan.md` section 15 |
-| D264 | The gates' report prints the player's answers to "Did you want this visit?" and who began each order, beside D158's count. Nothing becomes a pass criterion. | `Overhaul.md` 2.12, at D158 |
-| D265 | Offers stay in sight in a group of their own, leave "N need you", and lose the threat's colour. Amends D170. | `Overhaul.md` 2.14, at D170 |
-| D266 | The Lab lists an item only once its rule exists. Claims, and finds met with no research under way, leave the stream after G1B. | `Overhaul.md`, at the research tree and at D120 |
-| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B. | `Overhaul.md` 3.1, "What stays open" |
+| D264 | The gates' report prints the player's answers to "Did you want this visit?" and who began each order, beside D158's count. Nothing becomes a pass criterion. | `Game/Stage-B.md` 2.12, at D158 |
+| D265 | Offers stay in sight in a group of their own, leave "N need you", and lose the threat's colour. Amends D170. | `Game/Stage-A.md` 2.14, at D170 |
+| D266 | The Lab lists an item only once its rule exists. Claims, and finds met with no research under way, leave the stream after G1B. | `Game/Stage-A.md` 2.3, at the research tree, and 2.9, at D120 |
+| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B. | `Game/Outpost-Modules.md` 3.1, "What stays open" |
 | D268 | A run goes on past day 28. A page names two candidate aims, the raiders' base and Tessaly Reach, and the choice is made when G1B closes. | `Game/After-Stage-B.md` |
 | D269 | A topic page says what the rule is; the log says that it was decided, when and by which numbers; an ADR says how the build does it. An amended statement is rewritten to the rule as it stands. | `Design/README.md` |
 | D270 | A leader's reading is a state of its own until the owner confirms it. D247, D255 and D256 are in it. | `Design/README.md`; `GameDesign.md`, "How to read it" |
 | D271 | D40 is provisional until the stage after B builds its first operation; D55 until a headless run of an adversarial raid plan; D54 and D56 on the scripted nights. | `GameDesign.md`, at each |
 | D272 | Open question 18 is asked of Valen by a headless run with a governed colony at Tessaly Reach, the delay on and off. | `GameDesign.md`, open question 18 |
-| D273 | "Operations" in the documents; a review keeps three files; `Overhaul.md` takes no section after 2.19. | `Design/README.md` |
+| D273 | "Operations" in the documents; a review keeps three files; `Archive/Overhaul.md` took no section after 2.19. | `Design/README.md` |
 | D274 | The story is a mystery that play uncovers. | `Game/Story.md` |
 | D275 | Before the cut the story adds a premise, one planted question and a debrief question, as text only. | `Game/Story.md` |
 | D276 | This file is the one live plan. Q-12 to Q-20 are answered at the gates. | here |
@@ -63,7 +63,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
 | N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, D281; `claude/plan-n11-relief-night` |
 | N-12 | `Design/Archive/` for what is obsolete and still cited: the old tutorial's design and the UI review of 9 December moved to it, the System Map's spent redesign prompt removed, and a status for every document in `Design/README.md`'s map | D326 | documents | | done, `claude/amazing-lovelace-t5fukv` |
-| N-13 | `Overhaul.md` carried whole to topic pages under `Game/`, kept under its numbers, its log rows and citations re-pointed, and the rest archived | D335; D326 | documents | | open |
+| N-13 | `Overhaul.md` carried whole to topic pages under `Game/`, kept under its numbers, its log rows and citations re-pointed, and the rest archived | D335; D326 | documents | | done, #249 |
 | N-14 | The station's plan carried: its sections 2 to 7 and 9 whole to `Game/Station.md`, its brief and order of work archived | D335; D326 | documents | | done, `claude/3dplan-archive-lead` |
 
 ## 4. Band C: before G0's build is cut
@@ -155,7 +155,7 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
 | A-15 | A situation report says why each situation ended: arrived, turned away, identified, lost. A raid whose raider arrived then stays open until its siege or its settlement's report is heard | D293 | the save and the wire, with an ADR | G-04 | open |
 | A-16 | The rules `Interface.md` still holds carried to a live page, and the document then archived. `UIDesignSystem.md` points to its principles, its words and term table, and its size classes and frame; D218 and D235 name it as their Home; the code cites its Briefing, its kit and its model besides. Which of those bind is settled with the owner as the page is written | D326 | documents | | begun now, by D335: the rules that still bind are put to the owner |
-| A-17 | Escort gated on the Convoy escort research, as D149 has it, once it is settled what an empire with no research record may escort | ADR-057, "Not done here"; D149 | the core | that answer, from the owner | open |
+| A-17 | Escort gated on the Convoy escort research, as D149 has it, for an empire that keeps a research record; an empire with none escorts freely (D340) | ADR-057, "Not done here"; D149, D340 | the core | | open |
 | A-18 | `--raid-plan <path>` and its parser, so a raid plan written by `FormatRaidPlan` can be run again | ADR-014; ADR-016, "Not done here"; S6.2 | tools | | open |
 
 ## 7. Band S: the stage after B

@@ -11,7 +11,7 @@
 **Set aside:**
 
 - A written campaign of missions in order. It needs the player at a set place at a set hour, which statement 4 refuses (`GameDesign.md:36`), and it ends.
-- Characters with voices. The design set them aside once for their cost (`Overhaul.md:118`), and one developer would write all of it.
+- Characters with voices. The design set them aside once for their cost (`Stage-A.md:110`), and one developer would write all of it.
 
 **Decided (D275). Before G0's build is cut the story adds text only:** a premise at the first sitting, one planted question, and one question in the debrief. The discoveries and the chronicle are designed after G1B, with the aim of the stage after B (D268).
 
@@ -25,13 +25,13 @@
 
 | Fixed | Where |
 |---|---|
-| The star Valen; Hollin, a gas giant; Cradle, where the run starts; Veil, the near moon; Marrow, where B's colony is founded, and Splint beside it; Tessaly Reach, far out. They are working names and can change | D107, D144, D248; `Overhaul.md:220`, `:222` |
+| The star Valen; Hollin, a gas giant; Cradle, where the run starts; Veil, the near moon; Marrow, where B's colony is founded, and Splint beside it; Tessaly Reach, far out. They are working names and can change | D107, D144, D248; `Stage-A.md:214`, `:216` |
 | The player is the ruler. The chamberlain shares the ruler's delay, never knows more than the ruler does, and never decides anything | D67; `GameDesign.md:102`; `Archive/Tutorial.md:289` |
 | Raiders sack and leave. Only an empire captures | `GameDesign.md:594` |
 | They take half of what the store holds above its reserve | `MvpPlan.md:717` |
 | They can be paid: 20 materials the first time in a region, double each time after, and they leave at once | `GameApp/PlainWords.cpp:45` |
 | A base of theirs can be found and struck, and another is seeded farther out when it falls | `GameDesign.md:776` |
-| Their base in Valen is a small captured moon of Hollin, unknown to the seat when the run starts | D193; `Overhaul.md:1092`, `:1212` |
+| Their base in Valen is a small captured moon of Hollin, unknown to the seat when the run starts | D193; `Playtest-8-December.md:278`, `System-Map-Look.md:222` |
 | The world offers derelicts and bodies worth claiming | D120; `GameApp/OpportunityRail.cpp:61`, `:63` |
 | An honour grants nothing. The chronicle records named operations and every last transmission | D48; `GameDesign.md:812`, `:813` |
 
@@ -118,7 +118,7 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 ## 8. What it costs, and where it can fail
 
 - **It runs out.** Thirty-two records are read once. The story gives the first weeks a reason to look outward. It is not what brings a player back in month six: that stays the work of the rules and of D48's honours, and of the measure P-01 asks for.
-- **One writer.** Each system that ships needs a set of its own. Across a universe that is the cost the design refused twice (`Overhaul.md:118`, `:279`). The bound proposed is one set for each system that ships, and none before it does.
+- **One writer.** Each system that ships needs a set of its own. Across a universe that is the cost the design refused twice (`Stage-A.md:110`, `:273`). The bound proposed is one set for each system that ships, and none before it does.
 - **Text is skipped** in a visit of two minutes. Hence fifty words, placed where the player already reads.
 - **It can turn into pressure.** A count of records found, or a lead that lapses, would bring back what statement 4 forbids. Rule 2 of section 4 is there to stop it.
 - **A shared universe.** With more than one ruler under a star, a discovery is either each ruler's own or the first finder's. The first fits D274. The second makes it an honour (D48), and gives late arrivals nothing to find.

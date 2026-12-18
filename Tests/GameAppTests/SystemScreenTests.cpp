@@ -222,7 +222,7 @@ public:
       // first visit's view, so it asks for none either (ADR-043).
       Assert::IsTrue(out.redrawAfterWallMilliseconds.value_or(GameApp::STAR_FRAME_MILLISECONDS) >= GameApp::STAR_FRAME_MILLISECONDS);
 
-      // Overhaul 2.19, M26: the glide out ends on the first visit's composition, the home group seen
+      // Game/System-Map.md 2.19, M26: the glide out ends on the first visit's composition, the home group seen
       // as D203 sees it, exactly.
       Assert::IsTrue(bench.screen.Map().Home() == bench.valen.BodyAt(bench.cradle).group);
       Assert::IsTrue(bench.screen.Map().Opening().has_value(), L"The composition was worked out");
@@ -387,7 +387,7 @@ public:
 
   TEST_METHOD(TheRestOfThePinchThatWentOutIsNotTheMaps)
   {
-    // Overhaul 2.19, M31: fingers that keep closing after the pinch went out to the map leave the map
+    // Game/System-Map.md 2.19, M31: fingers that keep closing after the pinch went out to the map leave the map
     // where it opened, through the glide and after it, until they lift.
     SystemBench bench(SYSTEM_TABLET);
     static_cast<void>(bench.Frame());
@@ -1489,7 +1489,7 @@ public:
 
   TEST_METHOD(ATapOnHollinSelectsItAndMovesNothing)
   {
-    // Overhaul 2.19, M15: a tap on Hollin selects it, and the pose stays bitwise equal; nothing is
+    // Game/System-Map.md 2.19, M15: a tap on Hollin selects it, and the pose stays bitwise equal; nothing is
     // framed for it any more (D219).
     for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
     {
@@ -1737,7 +1737,7 @@ public:
 
   TEST_METHOD(TheMapReturnsExactlyAfterTheBase)
   {
-    // Overhaul 2.19, M27, M29: the map comes back from the base on the pose the player left it on,
+    // Game/System-Map.md 2.19, M27, M29: the map comes back from the base on the pose the player left it on,
     // anchored, so the group it follows is drawn where it was however far it has moved.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
@@ -1929,7 +1929,7 @@ public:
 
   TEST_METHOD(ATapPicksWhatWasDrawn)
   {
-    // Overhaul 2.19, M16: while the view eases, a tap reads the frame the player saw, not the one
+    // Game/System-Map.md 2.19, M16: while the view eases, a tap reads the frame the player saw, not the one
     // drawn after it.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
@@ -1974,7 +1974,7 @@ public:
 
   TEST_METHOD(TheWidestFitsTheKnownSystemOnEveryViewportAtAnyTilt)
   {
-    // Overhaul 2.19, M43: the widest scale holds the farthest orbit × 1.15 across both of the map's
+    // Game/System-Map.md 2.19, M43: the widest scale holds the farthest orbit × 1.15 across both of the map's
     // dimensions at the least tilt, computed from the known system; tilting at the widest never
     // changes it, and centred on the star every body is on the view.
     for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
@@ -2010,7 +2010,7 @@ public:
 
   TEST_METHOD(TheReadoutIsABarOfTheLargestOneTwoFiveDistanceThatFits)
   {
-    // Overhaul 2.19, M48: the distance and its light time in the table's words, a bar 8 to 24 mm long,
+    // Game/System-Map.md 2.19, M48: the distance and its light time in the table's words, a bar 8 to 24 mm long,
     // and never "0".
     const auto at = [](double _meters, double _millimeters) { return GameApp::ReadScaleReadout(_meters / _millimeters, 100); };
     const GameApp::ScaleReadout thousands = at(2.0e8, 20.0);
@@ -2051,7 +2051,7 @@ public:
 
   TEST_METHOD(TheCrumbNamesHollinOnlyWhileItsMoonsStandApart)
   {
-    // Overhaul 2.19, M49, D236: the crumb names the group at the focus once its moons stand apart from
+    // Game/System-Map.md 2.19, M49, D236: the crumb names the group at the focus once its moons stand apart from
     // it, and the system once one is inside its target, read from the same test as Hollin's chips.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
@@ -2069,7 +2069,7 @@ public:
 
   TEST_METHOD(TheFooterTeachesByModeAndByWhatThePlayerHasDone)
   {
-    // Overhaul 2.19, M51: touch at first, touch once the player has zoomed and panned, and the mouse
+    // Game/System-Map.md 2.19, M51: touch at first, touch once the player has zoomed and panned, and the mouse
     // with its keys as chips.
     SystemBench bench(SYSTEM_DESKTOP);
     bench.OnTheMap();
@@ -2088,7 +2088,7 @@ public:
 
   TEST_METHOD(HollinTheStarAndAContactHaveCards)
   {
-    // Overhaul 2.19, M20: Hollin's card says what it is, with no actions; the star's says it is the
+    // Game/System-Map.md 2.19, M20: Hollin's card says what it is, with no actions; the star's says it is the
     // star; a contact's carries its rail card, its decide-by and its answer.
     constexpr CommonLogic::ForceId SCOUT{9};
     SystemBench bench(SYSTEM_TABLET);
@@ -2593,7 +2593,7 @@ public:
 
   TEST_METHOD(TheFiguresAgree)
   {
-    // Overhaul 2.19, "the three figures": at a delay scale of 500, a far place's tag gives the distance
+    // Game/System-Map.md 2.19, "the three figures": at a delay scale of 500, a far place's tag gives the distance
     // from the seat and the light delay at the run's scale, in the words its card gives them.
     SystemBench bench(SYSTEM_DESKTOP);
     bench.delayScaleHundredths = 500;
@@ -2863,7 +2863,7 @@ public:
 
   TEST_METHOD(AFarColonyHeldOpensOnTheMapAtBandN)
   {
-    // D91, D249, ADR-067, Overhaul 2.19's band N: with a colony held on Marrow, the first frame is the map,
+    // D91, D249, ADR-067, Game/System-Map.md 2.19's band N: with a colony held on Marrow, the first frame is the map,
     // not the home base. Marrow is on it, and Cradle is drawn inside Hollin's target, whose tag carries
     // the seat. The Outpost tab still goes to the home base.
     for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
@@ -2965,7 +2965,7 @@ public:
 
   TEST_METHOD(TheScoutIsTaggedFirst)
   {
-    // Overhaul 2.19, the one order and M44: a contact with a decision open is pointed at first while off
+    // Game/System-Map.md 2.19, the one order and M44: a contact with a decision open is pointed at first while off
     // the view and tagged in words and times on it, and Hollin's cluster tag carries it. A raid's words are
     // C-06's: "inbound for Cradle" and the hour it could reach it.
     constexpr CommonLogic::ForceId SCOUT{9};
@@ -2990,7 +2990,7 @@ public:
 
   TEST_METHOD(TheClusterTagCarriesTheSeat)
   {
-    // Overhaul 2.19, M43, M44 and D236: at the widest, Cradle inside Hollin's target, the seat docked
+    // Game/System-Map.md 2.19, M43, M44 and D236: at the widest, Cradle inside Hollin's target, the seat docked
     // there is still on the map: "HOLLIN · YOU".
     SystemBench bench(SYSTEM_DESKTOP);
     bench.OnTheMap();
@@ -3000,7 +3000,7 @@ public:
 
   TEST_METHOD(AnUnsurveyedHomeBodyIsLive)
   {
-    // Overhaul 2.19, M44 and D81: a body of the home group no survey has reached is seen live.
+    // Game/System-Map.md 2.19, M44 and D81: a body of the home group no survey has reached is seen live.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
     Assert::IsTrue(bench.Shows(L"Live · not surveyed"));
@@ -3009,7 +3009,7 @@ public:
 
   TEST_METHOD(PageDownStepsThroughTheOrder)
   {
-    // Overhaul 2.19, M50: the contacts with a decision open, the own ships in flight, the seat's place,
+    // Game/System-Map.md 2.19, M50: the contacts with a decision open, the own ships in flight, the seat's place,
     // then the bodies by light from the seat; PageUp steps back.
     {
       SystemBench bench(SYSTEM_TABLET);
@@ -3049,7 +3049,7 @@ public:
 
   TEST_METHOD(TheSelectionAndTheHomeBaseArePointedAtFirst)
   {
-    // Overhaul 2.19, M50: off the view, the selection and the home base each get a pointer, before the
+    // Game/System-Map.md 2.19, M50: off the view, the selection and the home base each get a pointer, before the
     // far places.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();

@@ -106,7 +106,7 @@ public:
   [[nodiscard]] BaseOrders Orders(const SeatOrders& _orders, CommonLogic::SimTime _now) const;
 
   /// What one level of a module gives, in words: from the rules for what SA.1 built, from
-  /// Overhaul.md 3.1 for what later tasks of stage A give.
+  /// Game/Outpost-Modules.md 3.1 for what later tasks of stage A give.
   [[nodiscard]] static std::vector<std::wstring> Gives(ModuleKind _kind, std::int32_t _level);
 
 private:

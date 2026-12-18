@@ -24,7 +24,7 @@ namespace GameLogic
 class Universe;
 struct TraderGoods;
 
-/// The stream of opportunities of D120 (Overhaul.md 3.1; SA.4, ADR-033). Each arises at its origin:
+/// The stream of opportunities of D120 (Game/Outpost-Modules.md 3.1; SA.4, ADR-033). Each arises at its origin:
 /// the first inside the first session (D262), and the rest about every OPPORTUNITY_EVERY_MINUTES from
 /// the end of the first session. Its light carries it to the seat, where it is offered; it is taken
 /// or declined there, or expires. A taken one is carried out where the seat's answer lands, at the

@@ -12,7 +12,7 @@
 namespace CommonLogic
 {
 
-// The rules of the ships of stage A (Overhaul.md 3.1, D97, D125; SA.3, ADR-032), worked out from
+// The rules of the ships of stage A (Game/Outpost-Modules.md 3.1, D97, D125; SA.3, ADR-032), worked out from
 // the provisional tables of Tuning.h. Both halves read them: the server to build, send and land
 // ships, the client to say what a Shipyard may build and why not.
 

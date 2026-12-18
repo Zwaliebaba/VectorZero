@@ -18,7 +18,7 @@
 namespace GameApp
 {
 
-/// The 3D system view's size rule (D200, Overhaul 2.18): every disc's radius in millimetres is
+/// The 3D system view's size rule (D200, Game/System-Map-Look.md 2.18): every disc's radius in millimetres is
 /// SCENE_SIZE_MILLIMETERS × (R / R_sun)^SCENE_SIZE_EXPONENT × (SCENE_REFERENCE_SCALE / S)^(1/3), and
 /// never less than its true size, with no cap. R is the true radius (D199) and S the scale at the
 /// focus, in metres per millimetre. 0.42 draws each moon a quarter to a sixth of its primary; the cube
@@ -157,7 +157,7 @@ struct SceneRing
   std::vector<std::vector<NeuronClient::Point>> runs; // the parts in front of the camera, each a polyline
 };
 
-/// How soon a tag or a pointer is placed where they compete, first to last (Overhaul 2.19, "one
+/// How soon a tag or a pointer is placed where they compete, first to last (Game/System-Map.md 2.19, "one
 /// priority order"; M44, M50).
 enum class ScenePriority : std::uint8_t
 {
@@ -270,7 +270,7 @@ struct SceneInput
 
 /// Distance and light delay, as the tags read them and the cards give them: "0.60 AU · 5 min light",
 /// "400,000 km · 1.33 s light". The delay is CommonLogic::LightDelay's at _delayScaleHundredths, so a tag
-/// and a card never disagree (Overhaul 2.19, "the three figures").
+/// and a card never disagree (Game/System-Map.md 2.19, "the three figures").
 [[nodiscard]] std::wstring SceneDistanceText(double _meters, std::int32_t _delayScaleHundredths);
 
 /// A light delay as a tag reads it, in the card's words: "1.33 s light", "5 min light", "1 h 12 min light".

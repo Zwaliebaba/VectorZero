@@ -266,7 +266,7 @@ constexpr std::array<ResearchItem, 13> RUSHED = {
 } // namespace
 
 // Research (SA.2, ADR-031): the Lab, its queue and the tree of D108, against the provisional
-// tables of Overhaul.md 3.1.
+// tables of Game/Outpost-Modules.md 3.1.
 TEST_CLASS(ResearchTests)
 {
 public:

@@ -11,7 +11,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [UIDesignSystem.md](UIDesignSystem.md) and the overhaul's pages: [Overhaul.md](Overhaul.md), outpost first with a visual 4X interaction, with its decisions from D78, and [Game/System-Map.md](Game/System-Map.md). [Interface.md](Interface.md), which D58 approved, is the record of the Ruler's Desk, whose screens SA.9 retired (D117); it specifies no screen that exists.
+**The screens** are specified in [UIDesignSystem.md](UIDesignSystem.md) and the overhaul's pages: outpost first with a visual 4X interaction, with its decisions from D78, moved whole from `Archive/Overhaul.md` and kept under its numbers: [Game/Stage-A.md](Game/Stage-A.md), [Game/Stage-B.md](Game/Stage-B.md), [Game/Outpost-Modules.md](Game/Outpost-Modules.md), [Game/Playtest-8-December.md](Game/Playtest-8-December.md), [Game/System-Map-Look.md](Game/System-Map-Look.md) and [Game/System-Map.md](Game/System-Map.md). [Interface.md](Interface.md), which D58 approved, is the record of the Ruler's Desk, whose screens SA.9 retired (D117); it specifies no screen that exists.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Twenty decisions, D33 and the 19 after it, follow from that review, and D53, D54, D55 and D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -81,7 +81,7 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **Provisional** until a first session has been built and played by someone who has not read this document. The first playable starts in month 3 (D31) and does not test it.
 
-**Amended (D78, [Overhaul.md](Overhaul.md)).** The overhaul designs this first session: the run begins as one small outpost, and the outpost-first early game is designed together with the new interaction.
+**Amended (D78, [Game/Stage-A.md](Game/Stage-A.md)).** The overhaul designs this first session: the run begins as one small outpost, and the outpost-first early game is designed together with the new interaction.
 
 **Set aside: slow from the first minute.** With buildings that take hours and a first ship that takes days, a newcomer taps twice, waits and does not return.
 
@@ -117,7 +117,7 @@ The owner answered the tutorial design's questions on 6 December 2026, each as `
 
 **Decided (D74). The tutorial's last chapter pauses the real run at its start.** Chapter 5 is played on the player's own run at Mon 07:00, with its clock paused while the chamberlain speaks, and the clock starts when the player takes the seat. This is not the sped-up tutorial D23 sets aside: nothing in the run moves faster; it only starts later (4.2, where D58 amends D23).
 
-**Amended (D87, [Overhaul.md](Overhaul.md)).** The tutorial of D66 to D74, and G1's play half that waits on it (D68, section 9), are on hold while the overhaul is designed; the tutorial is redesigned for the new interaction once that is decided. The drill is gone since SA.9 (D117).
+**Amended (D87, [Game/Stage-A.md](Game/Stage-A.md)).** The tutorial of D66 to D74, and G1's play half that waits on it (D68, section 9), are on hold while the overhaul is designed; the tutorial is redesigned for the new interaction once that is decided. The drill is gone since SA.9 (D117).
 
 ### 2.3 The empty visit
 
@@ -313,7 +313,7 @@ Points raised in the first review, and where they stand:
 5. **The player's own position is not on the map.** Answered: the seat is marked, and the ladder of regions is scaled in light-time.
 6. **Density.** Answered by "narrow first".
 
-**Amended (D78, D79, D81, [Overhaul.md](Overhaul.md)).** The overhaul moves the game from lists before the map to a visual interaction that opens on the map and the base, with a far place drawn as last reported and its age stamped on it instead of two written clocks. D49, as amended by D58, stands for today's build until the overhaul lands.
+**Amended (D78, D79, D81, [Game/Stage-A.md](Game/Stage-A.md)).** The overhaul moves the game from lists before the map to a visual interaction that opens on the map and the base, with a far place drawn as last reported and its age stamped on it instead of two written clocks. D49, as amended by D58, stands for today's build until the overhaul lands.
 
 **Decided (D58). The seat screens are redesigned for a reader who has never seen them, and a drill teaches them. The specification is [Interface.md](Interface.md).** The owner played the stage 4 build on 5 December 2026 and judged its screens "way too complex and not understandable": no screen said what was happening or what to do, the report of a short window contradicted itself, the two clocks were written out on every row, every control had the same weight, and the design's own words were on screen unexplained. The owner decided four things that day:
 
@@ -493,7 +493,7 @@ Moved to [Game/Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.
 
 **Decided (D30). The first playable is an MVP; the paper playtest and the text-only prototype are skipped.** This replaces D29. The MVP is the smallest build of the real game, drawn and playable by touch, that one person can play for two weeks in real time. Five choices for it were decided by the owner (D31): the game starts in month 3 with the empire built; the seat can move but cannot be lost; text is drawn from a DirectWrite atlas; the owner is the only player; and touch is tested on a Snapdragon X-class tablet.
 
-**Amended (D86, [Overhaul.md](Overhaul.md)).** A new run begins at an outpost. The Arden month-3 start of D31 stays as a test scenario, for G1's sweeps and as a reference for what an empire grows into.
+**Amended (D86, [Game/Stage-A.md](Game/Stage-A.md)).** A new run begins at an outpost. The Arden month-3 start of D31 stays as a test scenario, for G1's sweeps and as a reference for what an empire grows into.
 
 **Decided (D32). The MVP is built to [MvpPlan.md](MvpPlan.md)**, an implementation plan in stages, revised on 4 December 2026 under D36 and D53. It carries over the scenario and the first catalogue of five situations, which were written for the paper playtest. It also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 3.11).
 
@@ -517,7 +517,7 @@ What stands from D35:
 
 **What it costs.** G1's play, and with it real height (MvpPlan S5.5) and the choice of layout or thrust (open question 18), move back by one stage of work.
 
-**Amended (D87).** The tutorial and G1's play half are on hold while the overhaul is designed (2.2, [Overhaul.md](Overhaul.md)).
+**Amended (D87).** The tutorial and G1's play half are on hold while the overhaul is designed (2.2, [Game/Stage-A.md](Game/Stage-A.md)).
 
 Risks, the most dangerous first, each with the cheapest test that would retire it. The list is the design partner's:
 
@@ -563,7 +563,7 @@ In the order the decisions depend on each other.
 10. **Ship classes.** How thrust varies around the 1 g standard; a faster class needs a ceiling on speed. (3.2)
 11. **Economy: details.** The rate of upkeep and the limits, what a hostile fleet does to a region's flow, how convoys are set up, and the propellant cost curve. The goods and the drains are settled (D45). (6.1)
 12. **Ages and honours: details.** The length of an age, the honour categories, the milestones, and declared ambitions. (7.6)
-13. **First day: details.** What there is to do at the outpost itself, the first building times, and what counts as an opportunity. The first session's contract is settled, provisionally (D50). (2.2, 2.3) *Answered for Valen:* the start (D94), the first session step by step (D184, D262), the stream of opportunities (D120), and the first building times, provisional in `Overhaul.md` 3.1 and tuned on G0.
+13. **First day: details.** What there is to do at the outpost itself, the first building times, and what counts as an opportunity. The first session's contract is settled, provisionally (D50). (2.2, 2.3) *Answered for Valen:* the start (D94), the first session step by step (D184, D262), the stream of opportunities (D120), and the first building times, provisional in `Game/Outpost-Modules.md` 3.1 and tuned on G0.
 14. **Exploring and expanding.** What an empire gains from extending itself, and so what draws it outward. (6)
 15. **Beyond one system.** Whether and how the universe grows later. (3.1)
 16. **Launch windows.** Whether the changing distance between moons returns as a decision. (3.4)
@@ -572,7 +572,7 @@ In the order the decisions depend on each other.
 19. **Whether any attack still pays** once every protection and both drains are in. (6.2)
 20. **Who hosts the universe, and for how many.** (7.4)
 21. **Treaties.** Whether a treaty is one shared record between two empires of one neighbourhood. Proposed and not decided. (7.3)
-22. **The overhaul.** What is still open in the outpost-first, visual 4X design: see the Open list of [Overhaul.md](Overhaul.md), section 4.
+22. **The overhaul.** What is still open in the outpost-first, visual 4X design: see section 4 of [Game/Stage-A.md](Game/Stage-A.md), [Game/Stage-B.md](Game/Stage-B.md) and [Game/Outpost-Modules.md](Game/Outpost-Modules.md).
 
 ## 12. Decision log
 

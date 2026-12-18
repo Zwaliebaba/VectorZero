@@ -322,14 +322,14 @@ inline constexpr double MAP_TILT_ELEVATION_DEGREES = 35.0;
 /// share of a hundred less at the far edge of the view (D59).
 inline constexpr std::int64_t MAP_FAR_SIDE_DIM_PERCENT = 30;
 
-// ── The outpost (Overhaul.md 3.1, D94 to D98; SA.1) ────────────────────────────────────────────
+// ── The outpost (Game/Outpost-Modules.md 3.1, D94 to D98; SA.1) ────────────────────────────────────────────
 //
-// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0): chosen by hand to fit
+// Every value in this section is provisional (Game/Outpost-Modules.md 3.1, tuned on G0): chosen by hand to fit
 // the constraint named beside it, and copied from Tools/OverhaulTuning/Tables.py, which plays them.
 // Goods are in whole units here, as the tables give them; a pool holds tenths (Pool.h).
 
 /// One level of a kind of module: the step of D95's curve it is built on, and what it costs in
-/// materials and propellant. Provisional (Overhaul.md 3.1, tuned on G0).
+/// materials and propellant. Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 struct ModuleLevelTuning
 {
   std::int32_t step;
@@ -338,11 +338,11 @@ struct ModuleLevelTuning
 };
 
 /// D95's curve: how long a build on each step takes, step 1 first. Each step is about 2.6 times the
-/// one before it, from 8 minutes to four and a half days. Provisional (Overhaul.md 3.1, tuned on G0).
+/// one before it, from 8 minutes to four and a half days. Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::array<std::int64_t, 8> BUILD_STEP_MINUTES = {8, 21, 54, 140, 365, 950, 2'460, 6'420};
 
 /// Each kind's levels, level 1 first; a kind's highest level is the size of its table (D97).
-/// Provisional (Overhaul.md 3.1, tuned on G0). Only Command, the Lab and the Shipyard cost propellant.
+/// Provisional (Game/Outpost-Modules.md 3.1, tuned on G0). Only Command, the Lab and the Shipyard cost propellant.
 inline constexpr std::array<ModuleLevelTuning, 5> COMMAND_LEVELS = {{{4, 3, 0}, {6, 6, 1}, {7, 9, 2}, {7, 9, 2}, {8, 15, 2}}};
 inline constexpr std::array<ModuleLevelTuning, 8> MINE_LEVELS = {
   {{1, 2, 0}, {2, 2, 0}, {3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 3, 0}, {7, 4, 0}, {8, 8, 0}}};
@@ -357,7 +357,7 @@ inline constexpr std::array<ModuleLevelTuning, 5> DOCK_LEVELS = {{{3, 2, 0}, {4,
 
 /// Command (D85): at each of its levels, level 1 first, the build sites of a body the size of
 /// Cradle, the staff it houses, the builds its queue holds, and how many of them its crews build at
-/// once. Provisional (Overhaul.md 3.1, tuned on G0).
+/// once. Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::array<std::int32_t, 5> COMMAND_SITES = {6, 7, 8, 9, 10};
 inline constexpr std::array<std::int32_t, 5> COMMAND_STAFF = {6, 7, 8, 9, 10};
 inline constexpr std::array<std::int32_t, 5> COMMAND_QUEUE_SLOTS = {2, 3, 4, 4, 5};
@@ -365,37 +365,37 @@ inline constexpr std::array<std::int32_t, 5> COMMAND_CREWS = {1, 1, 2, 2, 2};
 
 /// An outpost a settler founds has this many fewer sites than Cradle at every Command level, and its
 /// Command stops at this level: it is a younger base fed from home, not the seat, whatever the size of
-/// its body (D314). Provisional (Overhaul.md 3.1, tuned on G0).
+/// its body (D314). Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t OUTPOST_FEWER_SITES = 2;
 inline constexpr std::int32_t OUTPOST_COMMAND_HIGHEST_LEVEL = 4;
 
 /// Every other module of a base stands at most this many levels above its Command. Provisional
-/// (Overhaul.md 3.1, tuned on G0).
+/// (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t MODULE_LEVELS_ABOVE_COMMAND = 3;
 
 /// Command 1 allows every kind of module but the Dock, which needs this Command level; Defences 1
-/// needs only Command 1 (D133). Provisional (Overhaul.md 3.1, tuned on G0).
+/// needs only Command 1 (D133). Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t DOCK_COMMAND_LEVEL = 2;
 
 /// Staffing (D98): a staffed module needs one staff for every this many of its levels, rounded up,
 /// so one at levels 1 and 2 and two at levels 3 and 4. Command and Habitat need none. Each level of
-/// Habitat houses this many staff beyond Command's own, level 1 first. Provisional (Overhaul.md 3.1,
+/// Habitat houses this many staff beyond Command's own, level 1 first. Provisional (Game/Outpost-Modules.md 3.1,
 /// tuned on G0).
 inline constexpr std::int32_t MODULE_LEVELS_PER_STAFF = 2;
 inline constexpr std::array<std::int32_t, 6> HABITAT_STAFF = {4, 8, 13, 19, 26, 34};
 
 /// What a Mine and an Ice works add to their region's pool each day, in whole units, level 1 first.
-/// Provisional (Overhaul.md 3.1, tuned on G0). The Mine's is D214's flatter curve, set on SB.1's run
+/// Provisional (Game/Outpost-Modules.md 3.1, tuned on G0). The Mine's is D214's flatter curve, set on SB.1's run
 /// for B's build and the whole game (D153, D242): A's was 12, 14, 16 and 18 from level 5.
 inline constexpr std::array<std::int64_t, 8> MINE_MATERIALS_PER_DAY = {6, 8, 9, 10, 11, 12, 13, 14};
 inline constexpr std::array<std::int64_t, 8> ICE_WORKS_PROPELLANT_PER_DAY = {2, 3, 3, 4, 4, 5, 6, 7};
 
 /// What each settlement with a base uses of its region's propellant each day, for its industry, in
-/// whole units. Provisional (Overhaul.md 3.1, tuned on G0).
+/// whole units. Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int64_t OUTPOST_PROPELLANT_USE_PER_DAY = 1;
 
 /// A store's limit and reserve, in whole units (D45). A region with a base has Command's store once,
-/// and each Depot of the region adds its level's to it. Provisional (Overhaul.md 3.1, tuned on G0).
+/// and each Depot of the region adds its level's to it. Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 struct StoreTuning
 {
   std::int64_t limit;
@@ -408,21 +408,21 @@ inline constexpr std::array<StoreTuning, 6> DEPOT_PROPELLANT_STORE = {{{40, 20},
 
 /// The start (D94): the base on Cradle stands at these levels, and the stores hold about two-thirds
 /// of Command's store, so nothing is lost to a full store in the first hour (D128). Provisional
-/// (Overhaul.md 3.1, tuned on G0).
+/// (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t START_COMMAND_LEVEL = 1;
 inline constexpr std::int32_t START_MINE_LEVEL = 1;
 inline constexpr std::int32_t START_ICE_WORKS_LEVEL = 1;
 inline constexpr std::int64_t START_MATERIALS = 100;
 inline constexpr std::int64_t START_PROPELLANT = 40;
 
-// ── Ships and founding (Overhaul.md 3.1, D97, D125; SA.3) ───────────────────────────────────────
+// ── Ships and founding (Game/Outpost-Modules.md 3.1, D97, D125; SA.3) ───────────────────────────────────────
 //
-// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0), copied from
+// Every value in this section is provisional (Game/Outpost-Modules.md 3.1, tuned on G0), copied from
 // Tools/OverhaulTuning/Tables.py, except where a comment says it is SA.3's own guess.
 
 /// A kind of ship the Shipyard builds: the Shipyard level it needs, what it costs in materials and
 /// propellant, how long it takes, its strength on section 13's scale and its thrust. Provisional
-/// (Overhaul.md 3.1, tuned on G0).
+/// (Game/Outpost-Modules.md 3.1, tuned on G0).
 struct ShipTuning
 {
   std::int32_t shipyardLevel;
@@ -441,17 +441,17 @@ inline constexpr ShipTuning GUARD_SHIP = {2, 30, 0, std::int64_t{12} * 60, 1, 1'
 // convoy's (Tables.py SHIPS['Freighter'], D240).
 inline constexpr ShipTuning FREIGHTER_SHIP = {3, 20, 5, std::int64_t{8} * 60, 0, FREIGHTER_THRUST_MILLI_G};
 
-/// The ships a Shipyard's queue holds; it builds one at a time. Provisional (Overhaul.md 3.1,
+/// The ships a Shipyard's queue holds; it builds one at a time. Provisional (Game/Outpost-Modules.md 3.1,
 /// Tables.py SHIPYARD_QUEUE_SLOTS, tuned on G0).
 inline constexpr std::int32_t SHIPYARD_QUEUE_SLOTS = 2;
 
 /// Berths (D97): a base with Command has this many, and a Dock adds its level's to them, level 1
-/// first. Provisional (Overhaul.md 3.1, tuned on G0).
+/// first. Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t COMMAND_BERTHS = 2;
 inline constexpr std::array<std::int32_t, 5> DOCK_BERTHS = {2, 4, 6, 8, 10};
 
 /// What Defences give a base's guard in a fight at it, in dug-in points, level 1 first (D97).
-/// Level 1 is section 13's one dug-in point (DUG_IN_POINTS). Provisional (Overhaul.md 3.1, tuned
+/// Level 1 is section 13's one dug-in point (DUG_IN_POINTS). Provisional (Game/Outpost-Modules.md 3.1, tuned
 /// on G0).
 inline constexpr std::array<std::int32_t, 5> DEFENSES_DUG_IN_POINTS = {1, 2, 3, 4, 5};
 
@@ -463,13 +463,13 @@ inline constexpr std::int32_t TRADER_SHIP_THRUST_MILLI_G = 1'000;
 /// destroyed one, so it needs one. It fights no one, being of no one's enemies. A guess.
 inline constexpr std::int32_t TRADER_SHIP_STRENGTH_POINTS = 1;
 
-// ── Research (Overhaul.md 3.1, D88, D89, D106, D108, D109; SA.2) ─────────────────────────────────
+// ── Research (Game/Outpost-Modules.md 3.1, D88, D89, D106, D108, D109; SA.2) ─────────────────────────────────
 //
-// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0): chosen by hand, and
+// Every value in this section is provisional (Game/Outpost-Modules.md 3.1, tuned on G0): chosen by hand, and
 // copied from Tools/OverhaulTuning/Tables.py, which plays them. Goods are in whole units.
 
 /// One tier of a branch of the research tree: the Lab level that opens it, what an item of it costs
-/// in materials and propellant, and how long the Lab takes over it. Provisional (Overhaul.md 3.1,
+/// in materials and propellant, and how long the Lab takes over it. Provisional (Game/Outpost-Modules.md 3.1,
 /// tuned on G0).
 struct ResearchTierTuning
 {
@@ -480,15 +480,15 @@ struct ResearchTierTuning
 };
 
 /// The four tiers, tier 1 first: Lab 1 opens tier 1, Lab 2 tier 2, and Lab 3 tiers 3 and 4 (D108).
-/// Provisional (Overhaul.md 3.1, tuned on G0).
+/// Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::array<ResearchTierTuning, 4> RESEARCH_TIERS = {{{1, 3, 2, 12}, {2, 6, 3, 24}, {3, 10, 5, 60}, {3, 10, 5, 60}}};
 
 /// The governor's charter, third in Reach, has a cost and a time of its own, so that a player who
-/// rushes it has it on day 7 (D96). Provisional (Overhaul.md 3.1, tuned on G0).
+/// rushes it has it on day 7 (D96). Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr ResearchTierTuning CHARTER_RESEARCH = {3, 16, 8, 72};
 
 /// The Lab researches one item at a time, and its queue holds this many: the one under way and those
-/// that wait. Provisional (Overhaul.md 3.1, tuned on G0).
+/// that wait. Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t RESEARCH_QUEUE_SLOTS = 2;
 
 /// The day, counted from 1, by whose end a player who rushes the governor's charter has it: the end
@@ -498,16 +498,16 @@ inline constexpr std::int32_t CHARTER_RUSHED_BY_DAY = 7;
 
 /// The levels from which research is needed: Defences from level 2 on Dug-in defences, as Defences 1
 /// needs none (D133); the Array from level 3 on Deep array; and the Shipyard from level 3 on Freighter.
-/// Provisional (Overhaul.md 3.1, tuned on G0), but for D133's Defences 1.
+/// Provisional (Game/Outpost-Modules.md 3.1, tuned on G0), but for D133's Defences 1.
 inline constexpr std::int32_t DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES = 2;
 inline constexpr std::int32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
 inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
 // The freighter is built by the Shipyard level that Freighter opens (D108).
 static_assert(FREIGHTER_SHIP.shipyardLevel == SHIPYARD_LEVEL_NEEDING_FREIGHTER);
 
-// ── The first week's scenario (Overhaul.md 3.1, D94, D107, D120, D122; SA.4, ADR-033) ──────────
+// ── The first week's scenario (Game/Outpost-Modules.md 3.1, D94, D107, D120, D122; SA.4, ADR-033) ──────────
 //
-// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0), chosen by hand and
+// Every value in this section is provisional (Game/Outpost-Modules.md 3.1, tuned on G0), chosen by hand and
 // copied from Tools/OverhaulTuning/Tables.py, which plays them. Where 3.1 fixes none, the choice is
 // ADR-033's and is a guess.
 

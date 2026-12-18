@@ -30,7 +30,7 @@
 #include <string_view>
 #include <vector>
 
-// The system screen's test bench, shared by the suites that drive the screen whole (Overhaul 2.19, PR 2).
+// The system screen's test bench, shared by the suites that drive the screen whole (Game/System-Map.md 2.19, PR 2).
 
 namespace GameAppTests
 {
@@ -200,7 +200,7 @@ public:
   }
 
   /// Frames 16 ms apart for as long as the screen asks for them that often: until the map's ease and
-  /// any glide have ended (Overhaul 2.19, M34), at most ten seconds of them.
+  /// any glide have ended (Game/System-Map.md 2.19, M34), at most ten seconds of them.
   GameApp::SystemScreenResult Settle()
   {
     GameApp::SystemScreenResult result = Frame();
@@ -295,7 +295,7 @@ public:
     static_cast<void>(Frame({up}));
   }
 
-  /// The map zoomed out with − until it is at its widest, and settled there (Overhaul 2.19, M7).
+  /// The map zoomed out with − until it is at its widest, and settled there (Game/System-Map.md 2.19, M7).
   void Widest()
   {
     for (int press = 0; press < 40 && screen.Map().Camera().Target().logScale < std::log(screen.Map().Camera().WidestMetersPerMillimeter());
@@ -381,7 +381,7 @@ public:
   CommonLogic::SeatBrief brief;
   CommonLogic::PlaceView view;
   CommonLogic::SimTime now;
-  std::int32_t delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS; // the run's (Overhaul 2.19, "the three figures")
+  std::int32_t delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS; // the run's (Game/System-Map.md 2.19, "the three figures")
   GameApp::SystemScreen screen;
   bool motion = false;
   bool reduced = false;

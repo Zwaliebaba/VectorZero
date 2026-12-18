@@ -111,7 +111,7 @@ std::vector<std::wstring> BaseFeed::Gives(ModuleKind _kind, std::int32_t _level)
   case ModuleKind::Habitat:
     return {std::format(L"Houses {} staff beyond Command's", CommonLogic::HabitatStaff(_level))};
   // What these give comes with the later tasks of stage A (ADR-029); until then the sheet says what
-  // Overhaul.md 3.1 proposes, in words, and states no figure a rule does not compute.
+  // Game/Outpost-Modules.md 3.1 proposes, in words, and states no figure a rule does not compute.
   case ModuleKind::Lab:
     return {_level == 1 ? L"Opens research, tier 1" : _level == 2 ? L"Opens research, tier 2" : L"Opens research, tiers 3 and 4"};
   case ModuleKind::Shipyard:

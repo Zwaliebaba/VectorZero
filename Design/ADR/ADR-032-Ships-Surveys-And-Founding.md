@@ -6,7 +6,7 @@ Status: accepted, 7 December 2026. Written with SA.3 of stage A (`MvpPlan.md` 2.
 
 ## Context
 
-SA.1 (ADR-029) gave the base its modules and a build queue. Three of the modules then did nothing: the Shipyard, Defences and the Dock. SA.3 gives them their effects (`Overhaul.md` section 3, D90, D97, D125, D126, D127, D130, D131, D135, D136):
+SA.1 (ADR-029) gave the base its modules and a build queue. Three of the modules then did nothing: the Shipyard, Defences and the Dock. SA.3 gives them their effects (`Game/Outpost-Modules.md` section 3, D90, D97, D125, D126, D127, D130, D131, D135, D136):
 
 - the Shipyard builds the survey ship, the settler and the guard ship;
 - the Dock gives berths;
@@ -72,7 +72,7 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
 - **The guard ship is a World force of 1 point** (section 13). It is added with `AddForce` and given a command, and it flies by `World::Dispatch`, so it fights on the existing rules. It stays its own force; it does not merge into others.
 - **Defences** set the dug-in points of their settlement's guard. A level gives `DEFENSES_DUG_IN_POINTS` (1 to 5), and `FightSide` carries them to `EffectivePoints`. They are read from the module level alone, never from a site (D131). Level 1 is section 13's `DUG_IN_POINTS`. An outpost without Defences has none, while Arden's settlements, which have no outpost, keep their one.
 - **The walls (D135).** A base's Defences defend it with their dug-in points even when no ship stands there. When a hostile force arrives at a base whose Defences give dug-in points, and no force of the base's own stood outside its walls, the walls are a defender of their dug-in points, dug in and there first:
-  - the raider decides first, at its accepted odds, by section 13's `Accepts`: at the default 3:2 a 1-point raider fights Defences 1 and refuses Defences 2, as `Overhaul.md`'s model run of D135 has it;
+  - the raider decides first, at its accepted odds, by section 13's `Accepts`: at the default 3:2 a 1-point raider fights Defences 1 and refuses Defences 2, as `Game/Stage-A.md`'s model run of D135 has it;
   - if it accepts, section 13's `Fight` is fought with the walls as the first side, of their dug-in points, and the raider as the second;
   - if the walls hold, the raider takes its losses and withdraws; if they lose, nothing stands outside the walls, and the base is besieged as before;
   - with a guard there, nothing changes: the guard counts its points and the walls' dug-in points together, as above.
@@ -174,7 +174,7 @@ The tests' layout is Arden's, kept in the test file and out of production code, 
 - **What the seat is not told.** The seat gets no position readings of its ships, and no message when a founding ends. The trader's ship is not visible to sensors or seats, although D125 says it is visible on the map; that comes with SA.8 (D140), by the plan above.
 - **What the walls lose (D136).** D136 sets the rule, a level of Defences for each dug-in point the walls lose; what is guessed is how it meets the rest:
   - when a guard and the walls fight together, the losses fall on the guard's ships first and then on the walls;
-  - a Defences build in the queue when the level drops is canceled with D126's refund, not carried on to a lower level. `Overhaul.md`'s model guesses the other way: it lets a build under way carry on and raise the walls one level from where they now stand. The two differ only when a Defences build is under way at a fight. The game's rule stands, and the model is not rerun: its figures for that case are off by the rebuild time, as `Overhaul.md` 3.1 notes;
+  - a Defences build in the queue when the level drops is canceled with D126's refund, not carried on to a lower level. `Game/Outpost-Modules.md`'s model guesses the other way: it lets a build under way carry on and raise the walls one level from where they now stand. The two differ only when a Defences build is under way at a fight. The game's rule stands, and the model is not rerun: its figures for that case are off by the rebuild time, as `Game/Outpost-Modules.md` 3.1 notes;
   - breached walls take no more losses while the siege lasts, and the siege, its fall and a sack take no level.
 
   From D135, unchanged: the walls fight only the force that arrived, and only when no guard of the base's own stood outside them; a guard that went inside the walls rather than fight leaves the walls to fight alone.

@@ -145,7 +145,7 @@ struct Viewer
 
 } // namespace
 
-// D200, Overhaul 2.18, ADR-045: what the 3D system view draws, built from the known system.
+// D200, Game/System-Map-Look.md 2.18, ADR-045: what the 3D system view draws, built from the known system.
 TEST_CLASS(SystemSceneTests)
 {
 public:

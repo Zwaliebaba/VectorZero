@@ -335,7 +335,7 @@ LRESULT CALLBACK Window::WindowProc(HWND _handle, UINT _message, WPARAM _wParam,
   try
   {
     // What this message adds to the input happened now: it is stamped so that the view eases to it
-    // at the time it happened, not the time it is read (Overhaul 2.19, M9).
+    // at the time it happened, not the time it is read (Game/System-Map.md 2.19, M9).
     const std::size_t before = window->m_input.size();
     const LRESULT handled = window->HandleMessage(_message, _wParam, _lParam);
     if (window->m_input.size() > before)

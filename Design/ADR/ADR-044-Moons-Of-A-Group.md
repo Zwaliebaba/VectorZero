@@ -1,6 +1,6 @@
 # ADR-044 — Moons of a group
 
-Status: accepted for review, 8 December 2026. D193 (`Overhaul.md` 2.17): Hollin is a super-Jupiter, and Marrow and the raiders' base are its distant moons.
+Status: accepted for review, 8 December 2026. D193 (`Game/Playtest-8-December.md` 2.17): Hollin is a super-Jupiter, and Marrow and the raiders' base are its distant moons.
 
 ## Context
 
@@ -82,7 +82,7 @@ The save holds the system's kind and rebuilds Valen with `MakeValen`, so Marrow'
 
 ## Amended by D195: moons inside a group
 
-Status: accepted for review, 8 December 2026. D195 (`Overhaul.md` 2.17): Cradle and Veil are real moons of Hollin.
+Status: accepted for review, 8 December 2026. D195 (`Game/Playtest-8-December.md` 2.17): Cradle and Veil are real moons of Hollin.
 
 **A body may be on an orbit round its group's centre.** `Body` gains an optional `Orbit`, which `StarSystem::AddOrbitingBody` sets. `BodyOffsetAt` is that orbit's position, or the fixed offset as before, and `BodyPositionAt` adds the group's centre. Cradle and Veil stay in Hollin's group, so that everything that reads "the home group" reads it unchanged: the live map, the settler's home-group rule, the labels and the framing menu.
 
@@ -108,7 +108,7 @@ The alternative was a group of its own for each moon, a moon of Hollin's group a
 - An old run's flights are re-planned on load against the layout they were planned in, so its pending events still match. A run is never moved from one layout to the other.
 - Measured on a save written by main's build at a251b0c, on day 4 with the scout in flight and a trader just sent: it restores as kind 1 with Cradle fixed, and the client's brief says kind 1. Run on to day 6, the trader docks and trades, and the scout's siege opens at 09:56 on day 5, as it did before. It saves, and restores again.
 
-**What it measures** is `Overhaul.md` 2.17's table for D195. Hollin's pull is 0.025 g at Cradle and 0.018 g at Veil. The fluid Roche limit for an icy moon is about 303,000 km, taking Hollin's radius as 1.1 Jupiter radii. Both moons are inside 0.014 of Hollin's Hill radius.
+**What it measures** is `Game/Playtest-8-December.md` 2.17's table for D195. Hollin's pull is 0.025 g at Cradle and 0.018 g at Veil. The fluid Roche limit for an icy moon is about 303,000 km, taking Hollin's radius as 1.1 Jupiter radii. Both moons are inside 0.014 of Hollin's Hill radius.
 
 ## What it forecloses
 

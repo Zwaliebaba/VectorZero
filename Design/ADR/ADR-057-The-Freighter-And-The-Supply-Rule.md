@@ -59,7 +59,7 @@ In `SupplyTests`' layout, a haul from Halla to Vesper Works at 0.3 g flew 194 ho
 
 ## Not done here
 
-- **Escort (D149)** is not gated or drawn. Convoy escort is ADR-012's Escort aim behind the Convoy escort research, and Arden's convoys escort today without that research. Its gate waits for a decision on what an empire with no research record may escort. *In `Plan.md` as A-17.*
+- **Escort (D149)** is not gated or drawn. Convoy escort is ADR-012's Escort aim behind the Convoy escort research, and Arden's convoys escort today without that research. An empire with no research record escorts freely (D340), so the gate is for an empire that keeps one. *In `Plan.md` as A-17.*
 - **No screen sets home's rule.** SB.9's planet screen sets the colony's plan. A control for a home region's rule has no task yet, so until one has, `SetSupplyRule` is reachable only from code. *Done since: see "Amended, 11 December 2026" below.*
 - **The system map does not draw hauls.** SB.8 draws ships, freighters and convoys. *Done since: SB.8 (ADR-065).*
 - **The return leg's propellant is paid at home** by `SendShip`, as every ship's flight is paid by its base. If home cannot pay it, the freighter waits at the colony, and the colony's next look tries again.

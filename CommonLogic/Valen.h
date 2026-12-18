@@ -20,7 +20,7 @@ inline constexpr double HOLLIN_MASS_JUPITERS = 8.0;
 inline constexpr double HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED =
   HOLLIN_MASS_JUPITERS * JUPITER_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED;
 
-/// The system of the overhaul's first playable (D107, Overhaul.md 3.1): three bound groups, two
+/// The system of the overhaul's first playable (D107, Game/Outpost-Modules.md 3.1): three bound groups, two
 /// round the star Valen and one round Hollin, with the working names of D107.
 ///
 /// - Hollin: the home group, a super-Jupiter at 8.6 AU (D193), with two real moons on prograde

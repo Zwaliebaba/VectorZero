@@ -1,6 +1,6 @@
 # Overhaul tuning model
 
-A deterministic model of the overhaul's first 14 days. A greedy player follows three visit patterns and is played against the provisional tables of `Design/Overhaul.md` 3.1, and the model checks those tables against what D50, D95, D96 and D10 ask for.
+A deterministic model of the overhaul's first 14 days. A greedy player follows three visit patterns and is played against the provisional tables of `Design/Game/Outpost-Modules.md` 3.1, and the model checks those tables against what D50, D95, D96 and D10 ask for.
 
 **Every value it plays is provisional, for the owner's review; tuned on G0.** The model only shows whether the tables hang together. It does not say whether the game is fun, and it never stands in for G0.
 
@@ -15,7 +15,7 @@ This is a development tool under `Tools/`. It never ships and never links into t
 ```sh
 python3 Tools/OverhaulTuning/Model.py                     # the checks, over every pattern and both orders
 python3 Tools/OverhaulTuning/Model.py --visits --pattern normal --order balanced
-python3 Tools/OverhaulTuning/Model.py --tables            # the tables, as the Markdown Overhaul.md 3.1 carries
+python3 Tools/OverhaulTuning/Model.py --tables            # the tables, as the Markdown Game/Outpost-Modules.md 3.1 carries
 python3 Tools/OverhaulTuning/Model.py --no-upkeep         # the same, without upkeep on strength
 python3 Tools/OverhaulTuning/Model.py --stage b           # stage B (SB.1): on to the end of day 28, then the owner's settings
 python3 Tools/OverhaulTuning/Model.py --stage b --tables  # B's chosen figures

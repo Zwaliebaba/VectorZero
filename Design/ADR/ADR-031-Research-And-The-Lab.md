@@ -13,7 +13,7 @@ Stage A needs research: the Lab and the tree of D108, a queue beside the build q
 - research ends when the tree is done (D109);
 - the charter can be researched by the end of week 1 (D96).
 
-The figures are `Overhaul.md` 3.1's, which are provisional and tuned on G0; the model that produced them is `Tools/OverhaulTuning/Model.py`. The rules of ADR-005 and ADR-006 hold, as they do for the outpost (ADR-029): state changes only inside events and is integers, and everything held is saved.
+The figures are `Game/Outpost-Modules.md` 3.1's, which are provisional and tuned on G0; the model that produced them is `Tools/OverhaulTuning/Model.py`. The rules of ADR-005 and ADR-006 hold, as they do for the outpost (ADR-029): state changes only inside events and is integers, and everything held is saved.
 
 ## Decision
 
