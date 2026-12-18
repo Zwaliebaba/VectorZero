@@ -294,6 +294,9 @@
     <CopyFileToFolders Include="..\..\GameData\Audio\ShieldStrike.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\Intro1.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <!-- The parts' models, beside the test DLL as beside the executable, for GltfModelTests to read (ADR-077).

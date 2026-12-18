@@ -1,6 +1,6 @@
 # ADR-082 — Sound: XAudio2 and X3DAudio, WAV files, a background from launch and the arrival's engine
 
-Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
+Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
 
 ## Context
 
@@ -186,3 +186,28 @@ The arrival's camera is operated in every shot (D354; ADR-073, amended the same 
 - **The vents on the ember.** The camera draws back, so each vent is 33.7 m off at 109.2 s, −1.0 dB, 37.2 m at 115.0 s, −1.9 dB, and 40.6 m at the last cut, −2.6 dB, where C-40 has 36.6 m and −1.7 dB throughout. The vents fall with the core as they did, and by 1.6 dB more with the camera.
 
 `ArrivalSoundsTests` and `SoundscapeArrivalTests` pass unchanged. The figures remain the owner's to tune in G0's listening.
+
+
+## Amended, 18 December 2026: the premise spoken (D356)
+
+The owner supplied `Intro1.wav`, a voice reading the premise's first line, to be heard as that line is shown and kept in step with it. It was written on Linux as C-44's was: `Arrival.cpp` and `Soundscape.cpp` compiled with g++ 13, and the new tests run there against a stand-in for the engine and for CppUnitTest. `AudioEngine.cpp` is unchanged. Nobody has heard it.
+
+**The film decides, the sound follows.** `ArrivalPremiseVoiceAt` reads the line of the shot that runs from `ARRIVAL_SHOTS` on the film's clock, the clock the words are drawn on, and gives it from the line's laying in until it begins to fade, `lineUntilMilliseconds` less `ARRIVAL_LINE_FADE_MILLISECONDS`, with whether its voice may still begin: within `ARRIVAL_PREMISE_VOICE_LATE_MILLISECONDS`, 250 ms, of the laying in. `ArrivalHearing` carries it, so the sound reads no clock of its own and cannot drift from the picture by more than a frame and the device's latency.
+
+| Line | Laid in | Begins to fade | Longest voice heard |
+|---|---|---|---|
+| 1, "You are not the first to come to Valen." | 1.2 s | 8.0 s | 6.8 s |
+| 2, "StarWatch sent an expedition before you, and it never sent word home." | 26.7 s | 31.5 s | 4.8 s |
+| 3, "Its ships are still out there, dark, where they stopped." | 41.0 s | 50.0 s | 9.0 s |
+
+**`Soundscape`.** It reads `Intro1.wav`, `Intro2.wav` and `Intro3.wav` at the start (`PREMISE_VOICE_SOUND_FILES`); a file that is not there is named to the debugger and its voice is silent, as every sound's. A line's voice is played once in an arrival, plain on the effects bus at `PREMISE_VOICE_VOLUME`, 1.0, on the first frame its line may begin; it is stopped over the line's fade, 500 ms, on the first frame its line is no longer given, which is the line's fade, a skip or the film's end; and `EndArrival` stops it with the rest. The arrival draws at the display's pace through the black and the lines (`STATION_FRAME_MILLISECONDS`), so the voice begins within one frame of the line. Under reduced motion the arrival is skipped on its first frame, the film stands at its last cut, and no line is given.
+
+**The quiet on losing attention** (D329) holds a voice begun, as it holds every voice, while the film's clock runs on. Back before the line fades, the voice resumes where it was, late by the time away, and still ends with the line; back after, it is ended on the first frame. A line laid in while the player was away is not spoken.
+
+**`Intro1.wav`**, as the owner supplied it: mono 16-bit at 44,100 Hz, 2.59 s, 228,174 bytes, −6.7 dBFS peak and −25.9 dBFS RMS, its speech from 0.14 s to 2.14 s. Both projects copy it, and `GameSoundTests` reads all seventeen. `MakePlaceholderSounds.py` makes no stand-in for it: a placeholder voice would say nothing.
+
+**Untouched.** `AudioEngine`, the buses, the settings, the placed sounds and the music's wait for the lights. The save, the logs and the wire, as the arrival's own.
+
+**Tests.** `ArrivalSoundsTests`: each line given from its laying in until it fades, beginning only in its first 250 ms, and none after a skip. `SoundscapeArrivalTests`: a line spoken once by one voice while it stands, ended as it fades and with the arrival, the next line its own voice, and a line whose moment was missed not spoken.
+
+**Not done here.** Hearing it. Its level against the core's flow and the engine, and whether a third slider is wanted for voice, are the owner's at G0's listening.

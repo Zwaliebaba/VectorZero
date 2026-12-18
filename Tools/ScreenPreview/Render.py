@@ -448,7 +448,7 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba, _window=None):
   return Image.fromarray(pixels)
 
 
-# BackdropPS.hlsl's (D356): empty space, the clouds' colours and shape, the lanes, and the stars' power law and knee.
+# BackdropPS.hlsl's (D357): empty space, the clouds' colours and shape, the lanes, and the stars' power law and knee.
 NEBULA_SCALE = 5.4
 BACKDROP_SKY = np.array([0.007, 0.008, 0.012])
 BACKDROP_VIOLET = np.array([0.22, 0.10, 0.34])
@@ -523,7 +523,7 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
 
 
 def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis=(0, 0)):
-  # The same sky as BackdropPS.hlsl (D200, ADR-045, D356): sparse clouds and a starfield on the look direction,
+  # The same sky as BackdropPS.hlsl (D200, ADR-045, D357): sparse clouds and a starfield on the look direction,
   # about the view's axis, _axis pixels right of and below the viewport's middle (D307).
   # Its parts apart, as MapMetrics.py measures them: the nebula, its violet and teal light, its lanes, the stars
   # as seen through the lanes.
