@@ -409,6 +409,7 @@ std::vector<RailItem> RaidRailItems(const SeatFeed& _feed, SimDuration _startSin
         continue;
       }
       item.section = RailSection::Decision;
+      item.threat = true;
       item.detail = DecisionDetail(card, _feed, _startSinceMonday);
       if (card.group == BriefingGroup::YoursToChange)
       {
@@ -455,6 +456,7 @@ std::vector<RailItem> RaidRailItems(const SeatFeed& _feed, SimDuration _startSin
     RailItem item;
     item.section = RailSection::ComingUp;
     item.title = BodyName(*_feed.system, siege.settlement) + L" under siege";
+    item.threat = true;
     item.detail = SiegeLine(siege.sack, BuyOffPriceMaterials(_feed, siege.settlement), _feed, _startSinceMonday);
     item.at = siege.sack;
     item.jump = {RailJump::Kind::Map, 0};

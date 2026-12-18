@@ -99,6 +99,40 @@ private:
   std::int64_t m_duration = 0;
 };
 
+/// How long the game's sound takes to fall quiet when it loses the player's attention, and to come back (D329).
+inline constexpr std::int64_t ATTENTION_FADE_MILLISECONDS = 500;
+
+/// The quiet on losing the player's attention (D329), on the caller's clock in milliseconds: the whole mix fades out over
+/// ATTENTION_FADE_MILLISECONDS, and once it is out the engine stops, so that every voice holds its place; back, it runs
+/// again from there and fades in. A change midway turns the fade about from where it stands.
+class AttentionFade
+{
+public:
+  void Set(bool _attending, std::int64_t _nowMilliseconds) noexcept;
+  [[nodiscard]] bool Attending() const noexcept
+  {
+    return m_attending;
+  }
+  /// The mix's volume, 0 to 1.
+  [[nodiscard]] float Volume(std::int64_t _nowMilliseconds) const noexcept
+  {
+    return m_ramp.At(_nowMilliseconds);
+  }
+  /// Whether the engine runs: false once the fade out is over, true again the moment attention returns.
+  [[nodiscard]] bool Running(std::int64_t _nowMilliseconds) const noexcept
+  {
+    return m_attending || !m_ramp.Settled(_nowMilliseconds);
+  }
+  [[nodiscard]] bool Settled(std::int64_t _nowMilliseconds) const noexcept
+  {
+    return m_ramp.Settled(_nowMilliseconds);
+  }
+
+private:
+  bool m_attending = true;
+  VolumeRamp m_ramp{1.0f};
+};
+
 /// The engine: the device, the two buses and every voice, on a thread of its own.
 class AudioEngine
 {
@@ -133,6 +167,11 @@ public:
 
   void SetListener(const AudioListener& _listener);
   void SetBusVolume(AudioBus _bus, float _volume);
+  /// Whether the game has the player's attention (D329): without it, every sound fades out and holds where it is.
+  void SetAttending(bool _attending);
+  /// What was last asked of a bus's volume and of the attention, for tests.
+  [[nodiscard]] float BusVolume(AudioBus _bus) const;
+  [[nodiscard]] bool Attending() const;
 
 private:
   struct State;

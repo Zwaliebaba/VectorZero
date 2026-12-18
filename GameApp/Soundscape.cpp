@@ -3,6 +3,7 @@
 #include "Soundscape.h"
 
 #include <array>
+#include <cstddef>
 #include <filesystem>
 
 namespace GameApp
@@ -22,6 +23,9 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
 {
   m_background = m_engine.Load(_audioFolder / BACKGROUND_SOUND_FILE);
   m_shipEngine = m_engine.Load(_audioFolder / SHIP_ENGINE_SOUND_FILE);
+  m_controlCues = {m_engine.Load(_audioFolder / ORDER_SOUND_FILE), m_engine.Load(_audioFolder / PANEL_OPEN_SOUND_FILE),
+                   m_engine.Load(_audioFolder / PANEL_CLOSE_SOUND_FILE), m_engine.Load(_audioFolder / PRESS_SOUND_FILE)};
+  m_alertCues = {m_engine.Load(_audioFolder / REPORT_SOUND_FILE), m_engine.Load(_audioFolder / THREAT_SOUND_FILE)};
   m_engine.Start();
 }
 
@@ -51,6 +55,31 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
     return;
   }
   m_engine.Place(m_shipEngineVoice, source);
+}
+
+void Soundscape::Apply(const Settings& _settings)
+{
+  m_engine.SetBusVolume(NeuronClient::AudioBus::Music, BusVolume(_settings.musicPercent, _settings.muted));
+  m_engine.SetBusVolume(NeuronClient::AudioBus::Effects, BusVolume(_settings.effectsPercent, _settings.muted));
+}
+
+void Soundscape::SetAttending(bool _attending)
+{
+  m_engine.SetAttending(_attending);
+}
+
+void Soundscape::Play(const CuePlay& _cues)
+{
+  if (_cues.control.has_value())
+  {
+    static_cast<void>(
+      m_engine.Play(m_controlCues[static_cast<std::size_t>(*_cues.control)], NeuronClient::AudioBus::Effects, CONTROL_CUE_VOLUME, false));
+  }
+  if (_cues.alert.has_value())
+  {
+    static_cast<void>(
+      m_engine.Play(m_alertCues[static_cast<std::size_t>(*_cues.alert)], NeuronClient::AudioBus::Effects, ALERT_CUE_VOLUME, false));
+  }
 }
 
 void Soundscape::EndArrival()
