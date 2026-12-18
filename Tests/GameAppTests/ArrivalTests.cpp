@@ -186,7 +186,8 @@ public:
     return results;
   }
 
-  /// Frames four a second up to _until, for a test whose subject begins there: the film is a function of the clock alone
+  /// Frames four a second up to _until, the last of them at _until, for a test whose subject is that moment or begins
+  /// there: what the film draws, where it lays its words and what it lets be heard are functions of the clock alone
   /// (TheFilmIsTheSameAtAnyFramePace), so the frames on the way need not be the display's.
   void StallTo(std::int64_t _until)
   {
@@ -682,7 +683,7 @@ public:
     for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
     {
       ArrivalBench bench(size);
-      static_cast<void>(bench.RunTo(START + 500));
+      bench.StallTo(START + 500);
       Assert::IsFalse(bench.ShowsLine(LINES[0]), L"Black first");
       for (std::size_t index = 0; index < GameApp::ARRIVAL_SHOTS.size(); ++index)
       {
@@ -691,7 +692,7 @@ public:
         {
           continue;
         }
-        static_cast<void>(bench.RunTo(START + (shot.lineFromMilliseconds + shot.lineUntilMilliseconds) / 2));
+        bench.StallTo(START + (shot.lineFromMilliseconds + shot.lineUntilMilliseconds) / 2);
         for (std::size_t line = 0; line < LINES.size(); ++line)
         {
           Assert::AreEqual(line + 1 == shot.line, bench.ShowsLine(LINES[line]), L"The shot's own line, and no other");
@@ -701,7 +702,7 @@ public:
         Assert::IsFalse(bench.Shows(L"Bring the station up"), L"No control while the ship flies itself");
         const auto& layout = bench.screen.Layout();
         Assert::IsTrue(layout.premise.has_value() && layout.premise->left >= 0.0f && layout.premise->right <= size.width);
-        static_cast<void>(bench.RunTo(START + shot.lineUntilMilliseconds + FRAME_MILLISECONDS));
+        bench.StallTo(START + shot.lineUntilMilliseconds + FRAME_MILLISECONDS);
         Assert::IsFalse(bench.ShowsLine(LINES[shot.line - 1]), L"Gone before the cut");
       }
     }
@@ -718,7 +719,7 @@ public:
     for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
     {
       ArrivalBench bench(size);
-      static_cast<void>(bench.RunTo(START + (shot.lineFromMilliseconds + shot.lineUntilMilliseconds) / 2));
+      bench.StallTo(START + (shot.lineFromMilliseconds + shot.lineUntilMilliseconds) / 2);
       const auto& texts = bench.Draw().Texts();
       const auto first = std::ranges::find(texts, FIRST, &NeuronClient::TextItem::text);
       const auto second = std::ranges::find(texts, SECOND, &NeuronClient::TextItem::text);
@@ -1143,11 +1144,11 @@ public:
       return found == meshes.end() ? std::nullopt : std::optional<NeuronClient::MeshInstance>(*found);
     };
     const GameApp::Arrival course(START);
-    static_cast<void>(bench.RunTo(BURN - 27'000));
+    bench.StallTo(BURN - 27'000);
     Assert::IsFalse(find(hot).has_value(), L"Under 500 K before the warm-up: not drawn");
     for (const std::int64_t until : {BURN - 10'000, CUT_OFF - 3'000, DOCKS + 1'000, AT_LOCK + 1'000})
     {
-      static_cast<void>(bench.RunTo(until));
+      bench.StallTo(until);
       const std::optional<NeuronClient::MeshInstance> foundCore = find(hot);
       const std::optional<NeuronClient::MeshInstance> foundHull = find(ship);
       Assert::IsTrue(foundCore.has_value() && foundHull.has_value());
@@ -1174,12 +1175,12 @@ public:
       const std::optional<std::size_t> hot = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
       Assert::IsTrue(hot.has_value());
       const std::int64_t cutOff = CUT_OFF;
-      static_cast<void>(bench.RunTo(BURN - 100));
+      bench.StallTo(BURN - 100);
       Assert::AreEqual(0.0f, bench.screen.Hearing().burn, L"Not while the ship coasts and the core warms");
       std::size_t sampled = 0;
       for (std::int64_t until = BURN + 100; until < cutOff; until += 500)
       {
-        static_cast<void>(bench.RunTo(until));
+        bench.StallTo(until);
         const GameApp::ArrivalHearing& hearing = bench.screen.Hearing();
         Assert::AreEqual(1.0f, hearing.burn, L"It burns from the burn's start to the cut-off");
         const auto& meshes = bench.Draw().Meshes();
@@ -1202,9 +1203,9 @@ public:
         ++sampled;
       }
       Assert::AreEqual<std::size_t>(20, sampled);
-      static_cast<void>(bench.RunTo(cutOff + 1));
+      bench.StallTo(cutOff + 1);
       Assert::AreEqual(0.0f, bench.screen.Hearing().burn, L"Cut off");
-      static_cast<void>(bench.RunTo(AT_LOCK + 1'000));
+      bench.StallTo(AT_LOCK + 1'000);
       Assert::AreEqual(0.0f, bench.screen.Hearing().burn, L"Docked");
     }
   }
@@ -1235,7 +1236,7 @@ public:
   {
     // ADR-082: skipped from the black or the approach, the ship is at the lock and its engine has cut off.
     ArrivalBench bench;
-    static_cast<void>(bench.RunTo(BURN + 3'000));
+    bench.StallTo(BURN + 3'000);
     Assert::AreEqual(1.0f, bench.screen.Hearing().burn);
     NeuronClient::InputEvent escape;
     escape.kind = NeuronClient::InputKind::KeyDown;
@@ -1256,7 +1257,7 @@ public:
       std::size_t sampled = 0;
       for (std::int64_t at = FROM + 500; at < AT_LOCK; at += 500)
       {
-        static_cast<void>(bench.RunTo(at));
+        bench.StallTo(at);
         const GameApp::ArrivalLayout& layout = bench.screen.Layout();
         if (!layout.premise.has_value())
         {
@@ -1297,7 +1298,7 @@ public:
       const float margin = size.width * 0.05f;
       for (std::int64_t at = ShotFrom(side); at < ShotUntil(side); at += 250)
       {
-        static_cast<void>(sized.RunTo(at));
+        sized.StallTo(at);
         const std::optional<NeuronClient::Rect>& found = sized.screen.Layout().shipBox;
         Assert::IsTrue(found.has_value(), L"The ship wholly in front of the camera");
         const NeuronClient::Rect ship = found.value_or(NeuronClient::Rect{});
@@ -1382,7 +1383,9 @@ public:
 
   TEST_METHOD(TheOneControlBringsTheStationUpAndTheRunBeginsOnce)
   {
+    // The film to its last second is NoFrameOfTheFilmBeginsTheRunButTheOneControl's; from there, frame by frame.
     ArrivalBench bench;
+    bench.StallTo(AT_LOCK - 1'000);
     std::vector<GameApp::ArrivalResult> results = bench.RunTo(AT_LOCK + GameApp::ARRIVAL_CONTROL_AFTER_MILLISECONDS);
     Assert::IsFalse(bench.Shows(L"Bring the station up"), L"Not at the cut, nor for a beat after it (D351)");
     Assert::IsFalse(bench.screen.Layout().bringUp.has_value());
@@ -1433,7 +1436,7 @@ public:
     const NeuronClient::Point where = {SYSTEM_PHONE.width * 0.5f, SYSTEM_PHONE.height - 100.0f};
     for (const std::int64_t at : {START + 30'000, DOCKS + 500, AT_LOCK - 16, AT_LOCK, AT_LOCK + 700})
     {
-      static_cast<void>(bench.RunTo(at));
+      bench.StallTo(at);
       bench.now += FRAME_MILLISECONDS;
       Assert::IsFalse(bench.Frame({enter}).begun, L"Enter before the control");
       bench.now += FRAME_MILLISECONDS;
@@ -1456,7 +1459,7 @@ public:
   TEST_METHOD(TheControlLeavesAsItIsPressedAndAnswersNothingMore)
   {
     ArrivalBench bench;
-    static_cast<void>(bench.RunTo(CONTROL + 100));
+    bench.StallTo(CONTROL + 100);
     const NeuronClient::Point where = bench.screen.Layout().bringUp.value_or(NeuronClient::Rect{}).Center();
     Assert::IsTrue(bench.TapAt(where).begun);
     bench.now += GameApp::ARRIVAL_CONTROL_LEAVES_MILLISECONDS / 2;
@@ -1501,7 +1504,7 @@ public:
     }
     // Landed by a skip, it stands with the control at once.
     ArrivalBench skipped;
-    static_cast<void>(skipped.RunTo(START + 30'000));
+    skipped.StallTo(START + 30'000);
     Assert::IsFalse(skipped.TapAt(skipped.screen.Layout().skip.value_or(NeuronClient::Rect{}).Center()).begun);
     skipped.now += FRAME_MILLISECONDS;
     static_cast<void>(skipped.Frame());
@@ -1528,19 +1531,39 @@ public:
 
   TEST_METHOD(TheFilmIsTheSameAtAnyFramePace)
   {
-    // Every pose and camera is a function of the clock alone: a display at 240 Hz, one at 60 and one that stalls to four
-    // frames a second draw the same meshes with the same camera at the same moment, and each reaches the control.
-    static constexpr std::array<std::int64_t, 7> MOMENTS = {START + 20'000,  START + 35'000, START + 50'000, START + 80'000,
-                                                            CUT_OFF + 3'000, DOCKS + 1'000,  CONTROL + 500};
-    using Drawn = std::pair<NeuronClient::ClipTransform, std::vector<NeuronClient::MeshInstance>>;
-    // One showing of the film at a pace, with a frame at each of the moments exactly.
-    const auto drawnAt = [](std::int64_t _step)
+    // What the film draws, where it lays its words and what it lets be heard are functions of the clock alone. A display at
+    // 60 Hz, one that stalls to four frames a second, and one that stalls and then runs at 240 Hz for the three seconds
+    // into each moment draw the same meshes with the same camera, the same words in the same places, and sound the same,
+    // at the same moment; and each reaches the control. The moments: each line as it stands, a shot with no line and the
+    // wreck's crossing between them, a second after the cut behind Command, the burn, the turn on the thrusters, the
+    // lock, and the control once it is up. The three seconds into the last hold the last cut, the beat after it and the
+    // control's coming; those into the burn's and the lock's hold the burn's start and the docking. StallTo rests on this.
+    static constexpr std::array<std::int64_t, 10> MOMENTS = {START + 5'000,  START + 20'000, START + 29'000, START + 35'000,
+                                                             START + 50'000, START + 77'000, BURN + 3'000,   CUT_OFF + 3'000,
+                                                             DOCKS + 1'000,  CONTROL + 500};
+    constexpr std::int64_t FAST_FRAME_MILLISECONDS = 4;
+    constexpr std::int64_t RUN_IN_MILLISECONDS = 3'000;
+    struct Drawn
+    {
+      NeuronClient::ClipTransform clip;
+      std::vector<NeuronClient::MeshInstance> meshes;
+      std::vector<NeuronClient::TextItem> texts;
+      GameApp::ArrivalLayout layout;
+      GameApp::ArrivalHearing hearing;
+    };
+    // One showing of the film with a frame at each of the moments exactly: a frame every _step, from _runIn before each
+    // moment where one is given, and four a second until then.
+    const auto drawnAt = [](std::int64_t _step, std::optional<std::int64_t> _runIn = std::nullopt)
     {
       ArrivalBench bench;
       std::vector<Drawn> drawn;
       drawn.reserve(MOMENTS.size());
       for (const std::int64_t at : MOMENTS)
       {
+        if (_runIn.has_value())
+        {
+          bench.StallTo(at - *_runIn);
+        }
         while (bench.now + _step < at)
         {
           bench.now += _step;
@@ -1548,23 +1571,49 @@ public:
         }
         bench.now = at;
         static_cast<void>(bench.Frame());
-        drawn.emplace_back(bench.Draw().MeshPasses().front().scene.clip, bench.Draw().Meshes());
+        drawn.push_back({bench.Draw().MeshPasses().front().scene.clip, bench.Draw().Meshes(), bench.Draw().Texts(), bench.screen.Layout(),
+                         bench.screen.Hearing()});
       }
       return drawn;
     };
     const std::vector<Drawn> reference = drawnAt(FRAME_MILLISECONDS);
-    for (const std::int64_t step : {std::int64_t{4}, STALLED_FRAME_MILLISECONDS})
+    Assert::IsTrue(reference[0].layout.premise.has_value() && reference[2].layout.premise.has_value() &&
+                     reference[4].layout.premise.has_value() && reference.back().layout.charter.has_value() &&
+                     reference[6].hearing.burn == 1.0f && reference[7].hearing.thrust > 0.0f && reference[8].hearing.docked,
+                   L"The three lines, the burn, the thrusters, the lock and the control among the moments");
+    for (const std::vector<Drawn>& other : {drawnAt(STALLED_FRAME_MILLISECONDS), drawnAt(FAST_FRAME_MILLISECONDS, RUN_IN_MILLISECONDS)})
     {
-      const std::vector<Drawn> other = drawnAt(step);
       for (std::size_t moment = 0; moment < MOMENTS.size(); ++moment)
       {
-        Assert::IsTrue(reference[moment].first == other[moment].first, L"The same camera");
-        Assert::AreEqual(reference[moment].second.size(), other[moment].second.size());
-        for (std::size_t mesh = 0; mesh < reference[moment].second.size(); ++mesh)
+        const Drawn& first = reference[moment];
+        const Drawn& second = other[moment];
+        Assert::IsTrue(first.clip == second.clip, L"The same camera");
+        Assert::AreEqual(first.meshes.size(), second.meshes.size());
+        for (std::size_t mesh = 0; mesh < first.meshes.size(); ++mesh)
         {
-          Assert::IsTrue(reference[moment].second[mesh].world == other[moment].second[mesh].world &&
-                         reference[moment].second[mesh].lamp == other[moment].second[mesh].lamp);
+          Assert::IsTrue(first.meshes[mesh].world == second.meshes[mesh].world && first.meshes[mesh].lamp == second.meshes[mesh].lamp);
         }
+        Assert::AreEqual(first.texts.size(), second.texts.size());
+        for (std::size_t text = 0; text < first.texts.size(); ++text)
+        {
+          Assert::IsTrue(first.texts[text].text == second.texts[text].text && first.texts[text].style == second.texts[text].style &&
+                           first.texts[text].bounds == second.texts[text].bounds && first.texts[text].color == second.texts[text].color,
+                         L"The same words, in the same place, as far through their fade");
+        }
+        Assert::IsTrue(first.layout.premise == second.layout.premise && first.layout.skip == second.layout.skip &&
+                         first.layout.bringUp == second.layout.bringUp && first.layout.charter == second.layout.charter &&
+                         first.layout.ship == second.layout.ship && first.layout.shipBox == second.layout.shipBox &&
+                         first.layout.stationBox == second.layout.stationBox && first.layout.wreck == second.layout.wreck,
+                       L"The same places");
+        const GameApp::ArrivalHearing& heard = first.hearing;
+        const GameApp::ArrivalHearing& again = second.hearing;
+        Assert::IsTrue(
+          heard.ear == again.ear && heard.earForward == again.earForward && heard.earUp == again.earUp && heard.engine == again.engine &&
+            heard.engineVelocity == again.engineVelocity && heard.burn == again.burn && heard.warming == again.warming &&
+            heard.thrusters == again.thrusters && heard.thrustersVelocity == again.thrustersVelocity && heard.thrust == again.thrust &&
+            heard.vents == again.vents && heard.ventsVelocity == again.ventsVelocity && heard.vent == again.vent &&
+            heard.ventColdInMilliseconds == again.ventColdInMilliseconds && heard.lock == again.lock && heard.docked == again.docked,
+          L"The same sounds from the same places");
       }
     }
     // At four frames a second the beat is not jumped: a frame falls in it, with no control, before one that has it.
@@ -1585,7 +1634,7 @@ public:
     // D330, D351: a look round held up to the last cut is home on the whole station, as at any cut; and there a drag
     // still turns the camera, eases home, and starts nothing.
     ArrivalBench bench;
-    static_cast<void>(bench.RunTo(AT_LOCK - 400));
+    bench.StallTo(AT_LOCK - 400);
     bench.Drag(600.0f, 120.0f);
     Assert::IsTrue(bench.screen.LookYawRadians() > 0.3);
     static_cast<void>(bench.RunTo(AT_LOCK + FRAME_MILLISECONDS));
@@ -1611,12 +1660,12 @@ public:
     const std::int64_t read = laid + LINE_WORDS[2] * 8'000 / 29;
     {
       ArrivalBench bench(SYSTEM_PHONE);
-      static_cast<void>(bench.RunTo(laid + 600));
+      bench.StallTo(laid + 600);
       bench.Drag(500.0f, 0.0f);
       Assert::IsTrue(bench.ShowsLine(LINES[2]), L"Not before it has been read");
     }
     ArrivalBench bench(SYSTEM_PHONE);
-    static_cast<void>(bench.RunTo(read - GameApp::STATION_HOLD_MILLISECONDS - GameApp::STATION_EASE_MILLISECONDS - 300));
+    bench.StallTo(read - GameApp::STATION_HOLD_MILLISECONDS - GameApp::STATION_EASE_MILLISECONDS - 300);
     bench.Drag(500.0f, 0.0f);
     static_cast<void>(bench.RunTo(read + 100));
     Assert::IsTrue(bench.ShowsLine(LINES[2]), L"Eased home, and read");
@@ -1629,7 +1678,7 @@ public:
     // D330, the leader's reading: a drag turns the camera within a shot, and the next shot opens on its own camera.
     ArrivalBench bench;
     const std::size_t nose = ShotOf(GameApp::ArrivalShotKind::HollinOverNose);
-    static_cast<void>(bench.RunTo(ShotUntil(nose) - 1'000));
+    bench.StallTo(ShotUntil(nose) - 1'000);
     bench.Drag(600.0f, 0.0f);
     Assert::IsTrue(bench.screen.LookYawRadians() > 0.3, L"Looking round");
     static_cast<void>(bench.RunTo(ShotUntil(nose) + FRAME_MILLISECONDS));
@@ -1646,7 +1695,8 @@ public:
       ArrivalBench bench;
       if (skip)
       {
-        static_cast<void>(bench.RunTo(BURN));
+        // The film to the burn is the first showing's, frame by frame; this one is skipped there.
+        bench.StallTo(BURN);
         NeuronClient::InputEvent escape;
         escape.kind = NeuronClient::InputKind::KeyDown;
         escape.key = NeuronClient::Key::Escape;
@@ -1887,7 +1937,8 @@ public:
     // The client's run as Client.cpp drives it, once without the arrival, as a launch was before C-19, and once with it.
     // Both runs begin at the same wall moment: without the arrival that is the launch, where a new WallClock anchors the
     // run; with it, the moment the station is brought up. Each frame the client catches the server up to its clock once
-    // the run has begun; the first save is a minute on. The arrival runs whole between, with a look round, frame by frame.
+    // the run has begun; the first save is a minute on. The arrival runs whole between, with a look round, at four frames
+    // a second: no frame of it reaches the server, whatever the display's pace.
     constexpr std::int64_t BEGINS_WALL = 1'800'000'000'000;
     constexpr std::int64_t SAVED_WALL = BEGINS_WALL + 60'000;
     const auto save = [](const GameApp::ClockAnchor& _anchor, const ServerHalf& _server)
@@ -1913,15 +1964,9 @@ public:
     GameApp::ClockAnchor with = GameApp::RunStartsAt(launchWall); // the clock the client made at launch
     ServerHalf arrived;
     bool begun = false;
-    static_cast<void>(bench.RunTo(START + 6'000));
+    bench.StallTo(START + 6'000);
     bench.Drag(400.0f, -120.0f);
-    static_cast<void>(bench.RunTo(CONTROL + 500));
-    while (bench.now + wallFromMonotonic < BEGINS_WALL)
-    {
-      bench.now += FRAME_MILLISECONDS;
-      static_cast<void>(bench.Frame());
-    }
-    bench.now = BEGINS_WALL - wallFromMonotonic;
+    bench.StallTo(BEGINS_WALL - wallFromMonotonic);
     const GameApp::ArrivalResult pressed = bench.TapAt(bench.screen.Layout().bringUp.value_or(NeuronClient::Rect{}).Center());
     begun = pressed.begun;
     Assert::IsTrue(begun);
