@@ -254,13 +254,14 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 **Decided (D356). The models' corrections.** By the owner's choices of 18 December 2026, on the models review of that day (`Reviews/2026-12-18-Models`), whose backlog names each:
 
 - **The free site** is a length of spine with six stub arms, each ending in a housing with a lamp strip, lit while the site is planned. Built.
+- **The build frame** is four corner gantries and no longer a closed cage: open along X and along Z, where radiators, arms and booms reach out, with plain node blocks and a work-lamp strip up one post of each gantry, lit while the build runs. Built.
 - **Accent is the seat's.** It is kept for the seat's own station and ships: the Trader and the Raider carry none. Built for those two. A stronger blue is chosen by drawing both candidates, and the bands on the seat's own parts are not yet moved.
 - **The radiators go pale.** Provisional: after one test picture of the keel and the seat's ship both ways, which can overturn it.
 - **The seat's ship's hull** is decided on block-outs, in the film's second, fifth and seventh shots and at 23 pixels, before it is rebuilt.
 - **The Shield's coils** wait for a device's frame at four samples. D310 stands until then.
 - **The budget of vertices.** The faces no view can see come out of the files first; the loader's limit is raised after that, if the models still need it.
 
-**A reading, in D356.** `truss` is darker, (0.24, 0.245, 0.25) where it was (0.352, 0.353, 0.35), the middle value between hull and panel: the review's, applied by the leader in every file without a question to the owner. And the Trader's accent became `truss`, where the review left it between `panel` and `truss`.
+**A reading, in D356.** `truss` is darker, (0.24, 0.245, 0.25) where it was (0.352, 0.353, 0.35), the middle value between hull and panel: the review's, applied by the leader in every file without a question to the owner. And the Trader's accent became `truss`, where the review left it between `panel` and `truss`. In the build frame: the gantries stand 2.8 m further out than the old cage's faces, which opens the gates to 30 m; each has two braces that cross, in two layers, where the old face had two that met at a node half way up; and each lamp housing shows a strip on its outer and its inner face, eight lit faces for the review's four strips, so that one is seen from either side. Its lamps burn at the station's share, a quarter while it recovers (D284).
 
 **Open, for the owner:** the lit look on the device, from C-14, in C-12's runs; and with it, D355's three switches: the lit rooms beside the look as built, the frame time at four samples, and what the depth drawn first saves.
 

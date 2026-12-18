@@ -398,6 +398,10 @@ public:
       {
         Assert::AreEqual(0.0f, instance.lamp, L"A rising module is dark");
       }
+      if (part == static_cast<std::uint32_t>(StationPart::BuildFrame))
+      {
+        Assert::AreEqual(1.0f, instance.lamp, L"The frame's work lamps burn while the build runs");
+      }
       if (part == static_cast<std::uint32_t>(StationPart::Collar))
       {
         Assert::AreEqual(1.0f, instance.lamp, L"A planned collar is outlined by the lamps' spill");

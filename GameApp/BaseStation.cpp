@@ -679,7 +679,8 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
     }
     if (section.state == StationState::Rising || section.state == StationState::Upgrading)
     {
-      // A frame of struts round the section going up, stretched from its own Top to the section's height; it has no lamp.
+      // A frame of struts round the section going up, stretched from its own Top to the section's height. Its work lamps
+      // burn at the plan's share while the build runs, round a rising module that is dark and round a lit one alike.
       if (const std::optional<std::size_t> frame = _table.Find(static_cast<std::uint32_t>(StationPart::BuildFrame)); frame.has_value())
       {
         MeshInstance instance;
@@ -688,6 +689,7 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
           NeuronClient::MeshThen(NeuronClient::MeshStretched(1.0f, section.heightMeters / g.buildFrameTop.heightMeters, 1.0f),
                                  NeuronClient::MeshMoved(0.0f, foot, 0.0f));
         instance.world = NeuronClient::MeshThen(stretched, turned);
+        instance.lamp = _plan.lampShare;
         station.push_back(instance);
       }
     }
