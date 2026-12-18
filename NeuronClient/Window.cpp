@@ -466,6 +466,20 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
     m_keysDown.clear();
     break;
 
+  case WM_POWERBROADCAST:
+    // The system is about to sleep, or has woken: the owner falls quiet before it sleeps, and comes back after (D329).
+    if (_wParam == PBT_APMSUSPEND)
+    {
+      m_suspended = true;
+      m_redrawRequested = true;
+    }
+    else if (_wParam == PBT_APMRESUMEAUTOMATIC || _wParam == PBT_APMRESUMESUSPEND)
+    {
+      m_suspended = false;
+      m_redrawRequested = true;
+    }
+    break;
+
   case WM_SIZE:
     m_minimized = (_wParam == SIZE_MINIMIZED);
     OnClientResized();

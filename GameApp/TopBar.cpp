@@ -31,6 +31,10 @@ using NeuronClient::TextStyle;
 
 /// The tabs are this wide at least, so that each is an easy target.
 constexpr double TAB_WIDTH_MILLIMETERS = 30.0;
+/// The gear is drawn in a box this wide where the bar has room, and never narrower than the least: on a phone it takes the
+/// first row's end after the tabs, and its target is a full 9 mm about its middle, as every target is (Layout.h).
+constexpr double GEAR_MOST_MILLIMETERS = 9.0;
+constexpr double GEAR_LEAST_MILLIMETERS = 5.0;
 
 [[nodiscard]] TextStyle Styled(const NeuronClient::Ui& _ui, float _scale, NeuronClient::FontWeight _weight)
 {
@@ -303,7 +307,9 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     x += width + spacing * 2.0f;
   }
 
-  // The tabs: the one shown is underlined in steel and its words are bright (D175).
+  // The tabs: the one shown is underlined in steel and its words are bright (D175). On two rows the gear keeps its least
+  // room at the first row's end.
+  const float tabsRight = _facts.gear && m_layout.twoRows ? firstRow.right - _ui.Pixels(GEAR_LEAST_MILLIMETERS) : firstRow.right;
   const TextStyle tabText = Styled(_ui, 1.0f, NeuronClient::FontWeight::Bold);
   const std::array<std::wstring_view, 2> words = {L"Outpost", L"System map"};
   for (std::size_t index = 0; index < words.size(); ++index)
@@ -312,7 +318,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     const float icon = tabText.emPixels;
     const float wordWidth = _ui.Measure(words[index], tabText, _bar.Width()).width + 2.0f;
     const float width = std::max(_ui.Pixels(TAB_WIDTH_MILLIMETERS) * (roomForName ? 1.0f : 0.8f), icon + spacing * 2.5f + wordWidth);
-    const Rect area = {x, firstRow.top, std::min(x + width, firstRow.right), firstRow.bottom};
+    const Rect area = {x, firstRow.top, std::min(x + width, tabsRight), firstRow.bottom};
     (tab == SystemTab::Outpost ? m_layout.outpostTab : m_layout.mapTab) = area;
     const bool shown = _facts.tab == tab;
     if (shown)
@@ -353,8 +359,35 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     }
   }
 
-  // From the right: the day and the time, then the stores.
+  // The gear (D332): at the first row's end on two rows, in what the tabs leave; on one row at its end, beyond the time.
   float right = secondRow.right;
+  if (_facts.gear)
+  {
+    const float most = _ui.Pixels(GEAR_MOST_MILLIMETERS);
+    const float width = m_layout.twoRows ? std::clamp(firstRow.right - x, _ui.Pixels(GEAR_LEAST_MILLIMETERS), most) : most;
+    const Rect box = {firstRow.right - width, firstRow.top, firstRow.right, firstRow.bottom};
+    m_layout.gear = box;
+    if (_facts.settingsOpen)
+    {
+      draw.FillRect(box, theme.raised.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA));
+      _ui.Underline(NeuronClient::MakeId("top-gear-underline"), {box.left, box.bottom - _ui.Pixels(0.45), box.right, box.bottom});
+    }
+    const float glyph = std::min(width, target) * 0.6f;
+    const NeuronClient::Point gearCenter = box.Center();
+    _ui.DrawGlyph(NeuronClient::Glyph::Gear,
+                  {gearCenter.x - glyph * 0.5f, gearCenter.y - glyph * 0.5f, gearCenter.x + glyph * 0.5f, gearCenter.y + glyph * 0.5f},
+                  _facts.settingsOpen ? theme.text : theme.mutedText);
+    if (_ui.Area(TOP_BAR_GEAR, box))
+    {
+      result.settings = true;
+    }
+    if (!m_layout.twoRows)
+    {
+      right = box.left - spacing;
+    }
+  }
+
+  // From the right: the day and the time, then the stores.
   const TextStyle label = Styled(_ui, 0.7f, NeuronClient::FontWeight::Bold);
   const TextStyle value = Styled(_ui, 1.15f, NeuronClient::FontWeight::Bold);
   const TextStyle limit = Styled(_ui, 0.75f, NeuronClient::FontWeight::Regular);

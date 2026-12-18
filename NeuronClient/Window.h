@@ -112,6 +112,12 @@ public:
   {
     return m_focused;
   }
+  /// True from the system's notice that it is about to sleep until its notice that it has woken (PBT_APMSUSPEND and
+  /// PBT_APMRESUMEAUTOMATIC).
+  [[nodiscard]] bool IsSuspended() const noexcept
+  {
+    return m_suspended;
+  }
   [[nodiscard]] bool IsFullScreen() const noexcept
   {
     return m_fullScreen;
@@ -158,6 +164,7 @@ private:
   bool m_minimized = false;
   bool m_reducedMotion = false;
   bool m_focused = false;
+  bool m_suspended = false;
   bool m_redrawRequested = false;
   bool m_resized = false;
   bool m_monitorChanged = false;
