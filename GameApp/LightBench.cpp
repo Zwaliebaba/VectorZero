@@ -295,7 +295,8 @@ std::string LightBench::Json(const LightBenchDevice& _device) const
   return std::format(
     "{{\n"
     "  \"measure\": \"{}\",\n"
-    "  \"device\": {{\"adapter\": \"{}\", \"widthPixels\": {}, \"heightPixels\": {}, \"multisampled\": {}}},\n"
+    "  \"device\": {{\"adapter\": \"{}\", \"widthPixels\": {}, \"heightPixels\": {}, \"multisampled\": {}, \"depthFirst\": {},\n"
+    "             \"litRooms\": {}}},\n"
     "  \"scene\": {{\"parts\": {}, \"lights\": {}, \"lightsPerPartLimit\": {}, \"mostLightsMeetingAPart\": {}, \"partsMetByMore\": {},\n"
     "            \"shadowSlices\": {}, \"shadowMapBytes\": {}, \"shadowFaults\": {}}},\n"
     "  \"atRest\": {{\"frames\": {}, \"wallMilliseconds\": {}, \"gpuFrameMilliseconds\": {}, \"shadowPassMilliseconds\": {},\n"
@@ -307,10 +308,11 @@ std::string LightBench::Json(const LightBenchDevice& _device) const
     "}}\n",
     m_textures.has_value() ? "the parts' textures, three images on each part (ADR-079, D320)"
                            : "the lamps' lights and their shadows (ADR-078, D319)",
-    Escaped(_device.adapter), _device.widthPixels, _device.heightPixels, _device.multisampled ? "true" : "false", m_instances.size(),
-    m_lit.lights.size(), NeuronClient::MESH_LIGHTS_PER_PART, m_lit.assignment.mostMet, m_lit.assignment.capped, m_latest.shadowSlices,
-    m_latest.shadowBytes, m_latest.shadowFaults, m_wall.size(), Spread(m_wall), Spread(m_gpu), Spread(m_shadow), Spread(m_litPass),
-    m_firstMake, m_changes.size(), m_changeViews, changes, Spread(m_changes), textures, star);
+    Escaped(_device.adapter), _device.widthPixels, _device.heightPixels, _device.multisampled ? "true" : "false",
+    _device.depthFirst ? "true" : "false", _device.litRooms ? "true" : "false", m_instances.size(), m_lit.lights.size(),
+    NeuronClient::MESH_LIGHTS_PER_PART, m_lit.assignment.mostMet, m_lit.assignment.capped, m_latest.shadowSlices, m_latest.shadowBytes,
+    m_latest.shadowFaults, m_wall.size(), Spread(m_wall), Spread(m_gpu), Spread(m_shadow), Spread(m_litPass), m_firstMake, m_changes.size(),
+    m_changeViews, changes, Spread(m_changes), textures, star);
 }
 
 } // namespace GameApp

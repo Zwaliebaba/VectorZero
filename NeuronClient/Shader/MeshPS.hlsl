@@ -11,7 +11,7 @@
 cbuffer Scene : register(b0)
 {
   float4 g_clipRows[4];  // the world to clip space
-  float4 g_starToward;   // a unit vector in the world, toward the star
+  float4 g_starToward;   // a unit vector in the world, toward the star; the fourth, above 0 for the lit rooms
   float4 g_starColor;
   float4 g_fillToward;   // straight down, toward the body's centre; the fourth, the fill's linear term
   float4 g_fillColor;    // the fill on a face looking straight down; the fourth, its square term
@@ -136,13 +136,26 @@ struct MeshVertex
   float4 tangent : TANGENT;
 };
 
+static const uint MATERIAL_PANEL = 1;
 static const uint MATERIAL_GLASS = 2;
 static const uint MATERIAL_LAMP = 3;
 static const uint MATERIAL_LAST = 5;
 
 // A lit lamp is its own colour whatever falls on it, and a lit window shows a share of the lamps' colour. The light they
 // give round them is the lamps' lights' (ADR-078), which took the place of a share of the lamps' colour on every lit face.
+// A lamp that is off is a dark lens: under the light that falls on it, its face is the panel's colour, and its own by its
+// lamps' share (ADR-072).
 static const float GLASS_GLOW_SHARE = 0.55;
+
+// The lit rooms (ADR-072, amended 18 December 2026), where the scene asks for them: lit glass and a part's emission show
+// three times their light, and so does a lamp's face once its lamps are fully lit, by the square of their share, so that
+// a recovering lamp stays as far under a lit one as it was. Nothing sunlit reaches SHOULDER, and what the levels add is
+// bent under the screen's white from there, on the pixel's largest channel with the other two scaled with it: an amber
+// stays amber, where a clip would turn it white.
+static const float LIT_GLASS_LEVEL = 3.0;
+static const float EMISSION_LEVEL = 3.0;
+static const float LAMP_FACE_LEVEL = 3.0;
+static const float SHOULDER = 0.6;
 
 // NeuronClient/MeshLights.h: the most lights a part is lit by, a light with no map, a spot, and the maps' size.
 static const uint MESH_LIGHTS_PER_PART = 8;
@@ -344,6 +357,14 @@ float3 MappedNormal(float3 _face, float4 _tangent, float3 _texel, float _scale)
   return normalize(along * tilt.x + up * tilt.y + _face * tilt.z);
 }
 
+// _light with its largest channel bent under the screen's white above SHOULDER, and its hue kept.
+float3 Shouldered(float3 _light)
+{
+  const float most = max(max(_light.r, max(_light.g, _light.b)), SHOULDER);
+  const float bent = SHOULDER + (1.0 - SHOULDER) * (1.0 - exp((SHOULDER - most) / (1.0 - SHOULDER)));
+  return _light * (bent / most);
+}
+
 float4 main(MeshVertex _vertex) : SV_Target
 {
   const float3 face = normalize(_vertex.normal);
@@ -355,6 +376,10 @@ float4 main(MeshVertex _vertex) : SV_Target
   const PartLook look = g_partLooks[g_part];
   const uint first = material * 3;
   float3 base = g_materials[material].rgb;
+  if (material == MATERIAL_LAMP)
+  {
+    base = lerp(g_materials[MATERIAL_PANEL].rgb, base, g_lamp);
+  }
   if ((look.images & (1u << (first + SLOT_BASE_COLOR))) != 0)
   {
     base *= PartImage(look, first + SLOT_BASE_COLOR, _vertex.uv, uvDx, uvDy);
@@ -381,18 +406,20 @@ float4 main(MeshVertex _vertex) : SV_Target
   }
   const float3 light = g_ambient.rgb + g_starColor.rgb * starFacing + g_fillColor.rgb * fill;
   float3 color = base * (light + LampLight(_vertex.world, normal, face));
+  const bool litRooms = g_starToward.w > 0.0;
   if (material == MATERIAL_LAMP)
   {
-    color = lerp(color, lamp, g_lamp);
+    color = lerp(color, lamp * (litRooms ? lerp(1.0, LAMP_FACE_LEVEL, g_lamp * g_lamp) : 1.0), g_lamp);
   }
   else if (material == MATERIAL_GLASS)
   {
-    color = lerp(color, lamp * GLASS_GLOW_SHARE, g_lamp);
+    color = lerp(color, lamp * (GLASS_GLOW_SHARE * (litRooms ? LIT_GLASS_LEVEL : 1.0)), g_lamp);
   }
   // Emission adds light to its own face by the lamps' share, and lights nothing else.
   if ((look.images & (1u << (first + SLOT_EMISSION))) != 0)
   {
-    color += PartImage(look, first + SLOT_EMISSION, _vertex.uv, uvDx, uvDy) * look.emission[material].rgb * g_lamp;
+    color += PartImage(look, first + SLOT_EMISSION, _vertex.uv, uvDx, uvDy) * look.emission[material].rgb *
+             (g_lamp * (litRooms ? EMISSION_LEVEL : 1.0));
   }
-  return float4(saturate(color), 1.0);
+  return float4(saturate(litRooms ? Shouldered(color) : color), 1.0);
 }

@@ -203,7 +203,13 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
       for (std::size_t index = batch.first; index < batch.first + batch.count; ++index)
       {
         const MeshPass& pass = _draw.MeshPasses()[index];
-        const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> scene = Upload(m_ring, &pass.scene, 1);
+        // The scene as the shaders read it: the look is the renderer's to add, in the star's fourth value.
+        MeshScene shown = pass.scene;
+        if (m_litRooms)
+        {
+          shown.starToward[3] = 1.0f;
+        }
+        const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> scene = Upload(m_ring, &shown, 1);
         if (scene.has_value())
         {
           m_meshes.Record(_frame, *scene, pass.scene.starToward, std::span(_draw.Meshes()).subspan(pass.first, pass.count),

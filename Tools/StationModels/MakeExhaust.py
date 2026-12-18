@@ -110,8 +110,9 @@ def GlbOf(_name, _positions, _normals, _indices):
 
 def Glb(_nozzle):
   throatZ, throatR, exitZ, _, _ = _nozzle
-  # The disc's flats stand inside its corners by cos(pi / n), and the ship's 16-sided throat's by cos(pi / 16): it fits
-  # inside the throat after both.
+  # The disc's flats stand inside its corners by cos(pi / n). Its radius is the throat's by cos(pi / 16): the flats of
+  # the 16-sided throat the ship had when C-46's light was summed for this disc. The throat has 64 sides since (D357),
+  # and the disc stands 0.014 to 0.018 m inside it all round.
   z = throatZ - exitZ + OFFSET_METERS
   radius = throatR * math.cos(math.pi / 16.0)
   positions = [(0.0, 0.0, z)] + [(radius * math.cos(2.0 * math.pi * k / SEGMENTS), radius * math.sin(2.0 * math.pi * k / SEGMENTS), z)
