@@ -49,6 +49,11 @@ inline constexpr float CORE_FLOW_VOLUME = 0.6f;
 inline constexpr float CORE_FLOW_FULL_METERS = 40.0f;
 inline constexpr std::int64_t CORE_FLOW_START_MILLISECONDS = 400;
 
+/// The premise spoken (D356): a voice for each of its three lines, in order, played plain on the effects bus as its line is
+/// laid in, and ended with the line's fade (ArrivalPremiseVoiceAt). A line whose file is not there is only read.
+inline constexpr std::array<const wchar_t*, 3> PREMISE_VOICE_SOUND_FILES = {L"Intro1.wav", L"Intro2.wav", L"Intro3.wav"};
+inline constexpr float PREMISE_VOICE_VOLUME = 1.0f;
+
 /// The ship's sounds after the cut-off (D329), placed as its engine is and shifted by half the Doppler shift: its thrusters,
 /// looped from its belly while they fire; its cooldown vents, looped at its two side vents as hard as the core is still
 /// hot; and the lock's clamps, once, at the lock, as it docks.
@@ -104,8 +109,11 @@ struct ArrivalVoices
   NeuronClient::VoiceId engine = 0;
   NeuronClient::VoiceId thrusters = 0;
   std::array<NeuronClient::VoiceId, 2> vents = {};
-  bool ventsDying = false; // docked: the vents die away on their own as the core cools
-  std::size_t clamps = 0;  // how many times the clamps have sounded in this arrival
+  bool ventsDying = false;                // docked: the vents die away on their own as the core cools
+  std::size_t clamps = 0;                 // how many times the clamps have sounded in this arrival
+  NeuronClient::VoiceId premise = 0;      // the premise's line now spoken (D356)
+  std::uint8_t premiseLine = 0;           // which, 1 to 3
+  std::array<bool, 3> premiseSpoken = {}; // by line: begun in this arrival, so never begun again
 };
 
 /// What the player hears: the engine's thread and the sounds the client plays on it. It reads nothing of the run and
@@ -154,6 +162,7 @@ private:
   NeuronClient::SoundId m_thrusters = 0;
   NeuronClient::SoundId m_vent = 0;
   NeuronClient::SoundId m_clamp = 0;
+  std::array<NeuronClient::SoundId, 3> m_premiseVoices = {}; // by line
   ArrivalVoices m_arrivalVoices;
   bool m_clamped = false; // the clamps have sounded for this arrival's docking
   struct MoveVoices

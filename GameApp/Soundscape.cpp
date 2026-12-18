@@ -29,6 +29,10 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
   m_thrusters = m_engine.Load(_audioFolder / THRUSTERS_SOUND_FILE);
   m_vent = m_engine.Load(_audioFolder / VENT_SOUND_FILE);
   m_clamp = m_engine.Load(_audioFolder / CLAMP_SOUND_FILE);
+  for (std::size_t line = 0; line < m_premiseVoices.size(); ++line)
+  {
+    m_premiseVoices[line] = m_engine.Load(_audioFolder / PREMISE_VOICE_SOUND_FILES[line]);
+  }
   m_shipThrusters = m_engine.Load(_audioFolder / SHIP_THRUSTERS_SOUND_FILE);
   m_shipDrive = m_engine.Load(_audioFolder / SHIP_DRIVE_SOUND_FILE);
   m_berthClamp = m_engine.Load(_audioFolder / BERTH_CLAMP_SOUND_FILE);
@@ -141,6 +145,25 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
     }
   }
   voices.ventsDying = voices.ventsDying || (_hearing.docked && voices.vents[0] != 0);
+
+  // The premise spoken (D356): a line's voice begins as the line is laid in, once, and dies away with the line's fade, or
+  // at once on a skip. One that missed its moment stays silent rather than be heard behind its words.
+  const ArrivalPremiseVoice& premise = _hearing.premise;
+  if (voices.premiseLine != premise.line)
+  {
+    stop(voices.premise, ARRIVAL_LINE_FADE_MILLISECONDS);
+    voices.premiseLine = 0;
+  }
+  if (premise.line >= 1 && premise.line <= m_premiseVoices.size() && premise.mayBegin && voices.premise == 0)
+  {
+    const std::size_t index = premise.line - 1u;
+    if (!voices.premiseSpoken[index])
+    {
+      voices.premiseSpoken[index] = true;
+      voices.premiseLine = premise.line;
+      voices.premise = m_engine.Play(m_premiseVoices[index], NeuronClient::AudioBus::Effects, PREMISE_VOICE_VOLUME, false);
+    }
+  }
 
   // The clamps, once, as the ship docks on its course.
   if (_hearing.docked && !m_clamped)
@@ -280,7 +303,7 @@ void Soundscape::EndArrival()
   {
     m_engine.Stop(voices.engine, SHIP_ENGINE_CUTOFF_MILLISECONDS);
   }
-  for (const NeuronClient::VoiceId voice : {voices.flow, voices.thrusters, voices.vents[0], voices.vents[1]})
+  for (const NeuronClient::VoiceId voice : {voices.flow, voices.thrusters, voices.vents[0], voices.vents[1], voices.premise})
   {
     if (voice != 0)
     {

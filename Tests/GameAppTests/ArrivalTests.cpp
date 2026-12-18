@@ -2494,6 +2494,39 @@ public:
 TEST_CLASS(ArrivalSoundsTests)
 {
 public:
+  TEST_METHOD(EachLineOfThePremiseMayBeSpokenFromItsLayingInUntilItFades)
+  {
+    // D356: line 1 is laid in at 1.2 s and fades from 8.0 s, line 2 from 26.7 s to 31.5 s, line 3 from 41.0 s to 50.0 s.
+    const GameApp::Arrival arrival(START);
+    const auto at = [&](std::int64_t _film) { return GameApp::ArrivalPremiseVoiceAt(arrival, START + _film); };
+    Assert::AreEqual<int>(0, at(0).line, L"Nothing in the black");
+    Assert::AreEqual<int>(0, at(1'199).line);
+    Assert::AreEqual<int>(1, at(1'200).line, L"As the first line is laid in");
+    Assert::IsTrue(at(1'200).mayBegin);
+    Assert::IsTrue(at(1'200 + GameApp::ARRIVAL_PREMISE_VOICE_LATE_MILLISECONDS - 1).mayBegin);
+    Assert::IsFalse(at(1'200 + GameApp::ARRIVAL_PREMISE_VOICE_LATE_MILLISECONDS).mayBegin, L"Too late to begin");
+    Assert::AreEqual<int>(1, at(7'999).line, L"Still heard while the line stands");
+    Assert::AreEqual<int>(0, at(8'000).line, L"Gone as the line fades");
+    Assert::AreEqual<int>(0, at(20'000).line, L"Nothing over Hollin");
+    Assert::AreEqual<int>(2, at(26'700).line);
+    Assert::IsTrue(at(26'700).mayBegin);
+    Assert::AreEqual<int>(2, at(31'499).line);
+    Assert::AreEqual<int>(0, at(31'500).line);
+    Assert::AreEqual<int>(3, at(41'000).line);
+    Assert::AreEqual<int>(3, at(49'999).line);
+    Assert::AreEqual<int>(0, at(50'000).line);
+    Assert::AreEqual<int>(0, at(AT_LOCK - START).line, L"Nothing at the lock");
+  }
+
+  TEST_METHOD(ASkippedArrivalSpeaksNoMoreOfThePremise)
+  {
+    GameApp::Arrival arrival(START);
+    Assert::AreEqual<int>(1, GameApp::ArrivalPremiseVoiceAt(arrival, START + 3'000).line);
+    arrival.Skip(START + 3'000);
+    Assert::AreEqual<int>(0, GameApp::ArrivalPremiseVoiceAt(arrival, START + 3'000).line, L"The skip ends the line's voice");
+    Assert::AreEqual<int>(0, GameApp::ArrivalPremiseVoiceAt(arrival, START + 27'000).line, L"And no later line is spoken");
+  }
+
   TEST_METHOD(TheThrustersFireFromTheCutOffToTheLockWholeForTheTurnsTwoPushes)
   {
     // On the film's clock: the cut-off at 97.2 s, the turn over by 103.2 s, the ship at rest at the lock at 107.2 s. The
