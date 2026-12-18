@@ -1,0 +1,158 @@
+# Assembly.py mated, run 1 (complete; its lamp lines ask every point seen on its part alone)
+t-start.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 56
+   Collar 3 10128 1416 328
+   CommandCore 1 8336 2899 390
+   CommandCap 1 1876 544 46
+  ALL 6 25176 6127 820 hidden alone 24.3% of the solid triangles drawn, more when mated 3.3%
+  lamps in the assembly: 10 lights, 344006 points asked, 302854 dark before, 7 lit after the alone-hidden triangles go
+t-building.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 56
+   Collar 2 6752 944 224
+   ShipyardEnd 2 2976 430 46
+   ShipyardBay 1 2732 468 118
+   BuildFrame 1 3136 464 72
+   CommandCore 1 8336 2899 390
+   CommandCap 1 1876 544 46
+  ALL 9 30644 7017 952 hidden alone 22.9% of the solid triangles drawn, more when mated 3.1%
+  lamps in the assembly: 18 lights, 674997 points asked, 515003 dark before, 264 lit after the alone-hidden triangles go
+d-full-shield.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 64
+   DepotTier 3 3972 624 374
+   DepotTank 6 23952 7512 854
+   ShipyardEnd 2 2976 430 58
+   ShipyardBay 3 8196 1404 372
+   HabitatRing 6 39264 11184 846
+   DockHub 5 11500 4900 906
+   DockArm 5 21880 8895 934
+   CommandCore 1 8336 2899 427
+   CommandDeck 4 13936 6504 188
+   CommandCap 1 1876 544 58
+   LabCore 1 3676 1296 60
+   LabBoom 3 3852 690 62
+   ArrayMast 4 10304 1748 134
+   ArrayTip 1 1336 170 7
+   SeatShip 1 2628 656 56
+   SurveyShip 2 8456 1640 229
+   GuardShip 2 10864 3126 327
+   Settler 1 12868 3133 152
+   Freighter 2 27056 7850 641
+   Trader 1 8472 2347 120
+   ShieldCoil 5 25920 480 0
+  ALL 60 256156 69300 6869 hidden alone 27.1% of the solid triangles drawn, more when mated 2.7%
+  lamps in the assembly: 223 lights, 13188202 points asked, 11864140 dark before, 1505 lit after the alone-hidden triangles go
+t-dock-close.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 64
+   ShipyardEnd 2 2976 430 58
+   ShipyardBay 2 5464 936 245
+   DockHub 2 4600 1960 356
+   DockArm 2 8752 3558 308
+   BuildFrame 1 3136 464 72
+   CommandCore 1 8336 2899 428
+   CommandDeck 1 3484 1626 47
+   CommandCap 1 1876 544 58
+   LabCore 1 3676 1296 52
+   LabBoom 1 1284 230 20
+   ArrayMast 1 2576 437 37
+   ArrayTip 1 1336 170 19
+   SeatShip 1 2628 656 55
+   SurveyShip 1 4228 820 92
+   GuardShip 1 5432 1563 88
+   Settler 1 12868 3133 98
+   Trader 1 8472 2347 130
+  ALL 22 85960 24337 2227 hidden alone 28.3% of the solid triangles drawn, more when mated 2.6%
+  lamps in the assembly: 67 lights, 2718399 points asked, 2245797 dark before, 453 lit after the alone-hidden triangles go
+t-arrival-10-up-7000.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 56
+   Collar 3 10128 1416 328
+   CommandCore 1 8336 2899 420
+   CommandCap 1 1876 544 46
+   SeatShip 1 2628 656 52
+  ALL 7 27804 6783 902 hidden alone 24.4% of the solid triangles drawn, more when mated 3.2%
+  lamps in the assembly: 14 lights, 501518 points asked, 446168 dark before, 7 lit after the alone-hidden triangles go
+
+# Assembly.py mated, run 2 (lamp lines ask only points seen in the assembly, and name the blockers); stopped by the lead's call before the lamp lines of d-full-shield.json: those are unverified
+t-start.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 56
+   Collar 3 10128 1416 328
+   CommandCore 1 8336 2899 390
+   CommandCap 1 1876 544 46
+  ALL 6 25176 6127 820 hidden alone 24.3% of the solid triangles drawn, more when mated 3.3%
+  alone-hidden triangles that were the blockers, distinct by part: {'CommandCore': 4} in all 4
+  lamps in the assembly: 10 lights, 329924 points asked, 288772 dark before, 6 lit after the alone-hidden triangles go (points seen in the assembly only)
+t-building.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 56
+   Collar 2 6752 944 224
+   ShipyardEnd 2 2976 430 46
+   ShipyardBay 1 2732 468 118
+   BuildFrame 1 3136 464 72
+   CommandCore 1 8336 2899 390
+   CommandCap 1 1876 544 46
+  ALL 9 30644 7017 952 hidden alone 22.9% of the solid triangles drawn, more when mated 3.1%
+  alone-hidden triangles that were the blockers, distinct by part: {'ShipyardBay': 5, 'CommandCore': 6, 'ShipyardEnd': 13} in all 24
+  lamps in the assembly: 18 lights, 648556 points asked, 488562 dark before, 259 lit after the alone-hidden triangles go (points seen in the assembly only)
+t-dock-close.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 64
+   ShipyardEnd 2 2976 430 58
+   ShipyardBay 2 5464 936 245
+   DockHub 2 4600 1960 356
+   DockArm 2 8752 3558 308
+   BuildFrame 1 3136 464 72
+   CommandCore 1 8336 2899 428
+   CommandDeck 1 3484 1626 47
+   CommandCap 1 1876 544 58
+   LabCore 1 3676 1296 52
+   LabBoom 1 1284 230 20
+   ArrayMast 1 2576 437 37
+   ArrayTip 1 1336 170 19
+   SeatShip 1 2628 656 55
+   SurveyShip 1 4228 820 92
+   GuardShip 1 5432 1563 88
+   Settler 1 12868 3133 98
+   Trader 1 8472 2347 130
+  ALL 22 85960 24337 2227 hidden alone 28.3% of the solid triangles drawn, more when mated 2.6%
+  alone-hidden triangles that were the blockers, distinct by part: {'DockHub': 10, 'CommandDeck': 3, 'CommandCore': 20, 'DockArm': 13, 'GuardShip': 22, 'Settler': 9, 'Trader': 3, 'ShipyardEnd': 13, 'ShipyardBay': 4, 'SeatShip': 3, 'Keel': 1, 'BuildFrame': 2, 'SurveyShip': 4} in all 107
+  lamps in the assembly: 67 lights, 2599044 points asked, 2126483 dark before, 434 lit after the alone-hidden triangles go (points seen in the assembly only)
+t-arrival-10-up-7000.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 56
+   Collar 3 10128 1416 328
+   CommandCore 1 8336 2899 420
+   CommandCap 1 1876 544 46
+   SeatShip 1 2628 656 52
+  ALL 7 27804 6783 902 hidden alone 24.4% of the solid triangles drawn, more when mated 3.2%
+  alone-hidden triangles that were the blockers, distinct by part: {'CommandCore': 4} in all 4
+  lamps in the assembly: 14 lights, 480303 points asked, 424953 dark before, 6 lit after the alone-hidden triangles go (points seen in the assembly only)
+d-full-shield.json
+  part instances drawnTriangles hiddenAlone moreHiddenWhenMated
+   Keel 1 4836 1268 64
+   DepotTier 3 3972 624 374
+   DepotTank 6 23952 7512 854
+   ShipyardEnd 2 2976 430 58
+   ShipyardBay 3 8196 1404 372
+   HabitatRing 6 39264 11184 846
+   DockHub 5 11500 4900 906
+   DockArm 5 21880 8895 934
+   CommandCore 1 8336 2899 427
+   CommandDeck 4 13936 6504 188
+   CommandCap 1 1876 544 58
+   LabCore 1 3676 1296 60
+   LabBoom 3 3852 690 62
+   ArrayMast 4 10304 1748 134
+   ArrayTip 1 1336 170 7
+   SeatShip 1 2628 656 56
+   SurveyShip 2 8456 1640 229
+   GuardShip 2 10864 3126 327
+   Settler 1 12868 3133 152
+   Freighter 2 27056 7850 641
+   Trader 1 8472 2347 120
+   ShieldCoil 5 25920 480 0
+  ALL 60 256156 69300 6869 hidden alone 27.1% of the solid triangles drawn, more when mated 2.7%

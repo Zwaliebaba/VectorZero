@@ -1,0 +1,36 @@
+1
+1
+1
+OUTPOST
+CRADLE
+LIVE
+Command level
+1
+Build sites
+4 / 6
+Staff assigned
+3 / 6
+Light to Veil
+1.33 s
+SHIPS
+NONE
+CONSTRUCTION
+1 / 2 SLOTS
+Shipyard 1
+8 min
+Construction in progress
+Queue construction
+OPERATIONS
+ALL CLEAR
+›
+ACTIVE
+Construction · 1 job
+next ends 07:08
+LOG
+Outpost founded on Cradle
+Mine 1 and Ice works 1 are running.
+07:00
+NEXT NEWS
+Shipyard 1 ends
+In 8 min.
+07:08

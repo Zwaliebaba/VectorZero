@@ -1,0 +1,3608 @@
+[
+{
+"part": "ArrayMast",
+"material": "hull",
+"area": 705.6,
+"textured": true,
+"meanTexel": [
+0.928,
+0.919,
+0.911
+],
+"meanTexLum": 0.92,
+"sdTexLum": 0.111,
+"effAlbedo": [
+0.64,
+0.6169,
+0.5676
+],
+"tiles": {
+"0": 0.96,
+"5": 0.024
+},
+"reliefShare": 0.01,
+"emitShare": null,
+"texPerM": [
+0.4,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.96
+},
+{
+"part": "ArrayMast",
+"material": "panel",
+"area": 367.0,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.077,
+0.086,
+0.099
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ArrayMast",
+"material": "lamp",
+"area": 22.2,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ArrayMast",
+"material": "truss",
+"area": 419.3,
+"textured": true,
+"meanTexel": [
+0.947,
+0.939,
+0.93
+],
+"meanTexLum": 0.94,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.3335,
+0.3314,
+0.3255
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ArrayMast",
+"material": "accent",
+"area": 45.5,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ArrayTip",
+"material": "hull",
+"area": 83.3,
+"textured": true,
+"meanTexel": [
+0.872,
+0.865,
+0.858
+],
+"meanTexLum": 0.866,
+"sdTexLum": 0.198,
+"effAlbedo": [
+0.6019,
+0.5805,
+0.5345
+],
+"tiles": {
+"0": 0.827,
+"2": 0.027,
+"5": 0.145
+},
+"reliefShare": 0.062,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.827
+},
+{
+"part": "ArrayTip",
+"material": "panel",
+"area": 62.9,
+"textured": true,
+"meanTexel": [
+0.81,
+0.804,
+0.797
+],
+"meanTexLum": 0.804,
+"sdTexLum": 0.269,
+"effAlbedo": [
+0.0624,
+0.0691,
+0.0789
+],
+"tiles": {
+"0": 0.771,
+"7": 0.045,
+"11": 0.025,
+"14": 0.159
+},
+"reliefShare": 0.114,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+298.0
+],
+"lowDensityAreaShare": 0.771
+},
+{
+"part": "ArrayTip",
+"material": "truss",
+"area": 248.1,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ArrayTip",
+"material": "accent",
+"area": 39.1,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "BuildFrame",
+"material": "hull",
+"area": 426.5,
+"textured": true,
+"meanTexel": [
+0.926,
+0.918,
+0.91
+],
+"meanTexLum": 0.919,
+"sdTexLum": 0.087,
+"effAlbedo": [
+0.6386,
+0.6158,
+0.5668
+],
+"tiles": {
+"0": 0.927,
+"11": 0.073
+},
+"reliefShare": 0.018,
+"emitShare": null,
+"texPerM": [
+0.8,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.927
+},
+{
+"part": "BuildFrame",
+"material": "panel",
+"area": 1047.7,
+"textured": true,
+"meanTexel": [
+0.835,
+0.828,
+0.821
+],
+"meanTexLum": 0.829,
+"sdTexLum": 0.263,
+"effAlbedo": [
+0.0643,
+0.0712,
+0.0813
+],
+"tiles": {
+"0": 0.824,
+"2": 0.089,
+"7": 0.088
+},
+"reliefShare": 0.086,
+"emitShare": null,
+"texPerM": [
+0.8,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.824
+},
+{
+"part": "BuildFrame",
+"material": "truss",
+"area": 2921.2,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "BuildFrame",
+"material": "accent",
+"area": 692.6,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Collar",
+"material": "hull",
+"area": 1017.4,
+"textured": true,
+"meanTexel": [
+0.934,
+0.926,
+0.917
+],
+"meanTexLum": 0.927,
+"sdTexLum": 0.075,
+"effAlbedo": [
+0.6444,
+0.6211,
+0.5715
+],
+"tiles": {
+"0": 0.961,
+"11": 0.039
+},
+"reliefShare": 0.009,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.961
+},
+{
+"part": "Collar",
+"material": "panel",
+"area": 803.3,
+"textured": true,
+"meanTexel": [
+0.891,
+0.884,
+0.876
+],
+"meanTexLum": 0.885,
+"sdTexLum": 0.199,
+"effAlbedo": [
+0.0686,
+0.076,
+0.0867
+],
+"tiles": {
+"0": 0.921,
+"7": 0.079
+},
+"reliefShare": 0.023,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.921
+},
+{
+"part": "Collar",
+"material": "truss",
+"area": 890.5,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Collar",
+"material": "accent",
+"area": 450.6,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "CommandCap",
+"material": "hull",
+"area": 3844.7,
+"textured": true,
+"meanTexel": [
+0.918,
+0.909,
+0.901
+],
+"meanTexLum": 0.911,
+"sdTexLum": 0.14,
+"effAlbedo": [
+0.6332,
+0.6103,
+0.5615
+],
+"tiles": {
+"0": 0.65,
+"1": 0.047,
+"2": 0.047,
+"12": 0.255
+},
+"reliefShare": 0.04,
+"emitShare": null,
+"texPerM": [
+0.6,
+1.8,
+32.0
+],
+"lowDensityAreaShare": 0.65
+},
+{
+"part": "CommandCap",
+"material": "panel",
+"area": 929.6,
+"textured": true,
+"meanTexel": [
+0.932,
+0.923,
+0.915
+],
+"meanTexLum": 0.925,
+"sdTexLum": 0.106,
+"effAlbedo": [
+0.0717,
+0.0794,
+0.0906
+],
+"tiles": {
+"0": 0.978,
+"7": 0.022
+},
+"reliefShare": 0.006,
+"emitShare": null,
+"texPerM": [
+0.4,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.978
+},
+{
+"part": "CommandCap",
+"material": "truss",
+"area": 130.0,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "CommandCap",
+"material": "accent",
+"area": 84.7,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "CommandCore",
+"material": "hull",
+"area": 6959.7,
+"textured": true,
+"meanTexel": [
+0.947,
+0.939,
+0.93
+],
+"meanTexLum": 0.94,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.6536,
+0.6299,
+0.5795
+],
+"tiles": {
+"0": 0.48,
+"1": 0.087,
+"12": 0.434
+},
+"reliefShare": 0.009,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+46.9
+],
+"lowDensityAreaShare": 0.48
+},
+{
+"part": "CommandCore",
+"material": "panel",
+"area": 14191.2,
+"textured": true,
+"meanTexel": [
+0.869,
+0.864,
+0.858
+],
+"meanTexLum": 0.864,
+"sdTexLum": 0.218,
+"effAlbedo": [
+0.0669,
+0.0743,
+0.0849
+],
+"tiles": {
+"0": 0.871,
+"3": 0.038,
+"4": 0.029,
+"11": 0.036
+},
+"reliefShare": 0.056,
+"emitShare": 0.0175,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.871
+},
+{
+"part": "CommandCore",
+"material": "lamp",
+"area": 343.8,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "CommandCore",
+"material": "truss",
+"area": 1331.6,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "CommandCore",
+"material": "accent",
+"area": 429.1,
+"textured": true,
+"meanTexel": [
+0.908,
+0.903,
+0.898
+],
+"meanTexLum": 0.903,
+"sdTexLum": 0.141,
+"effAlbedo": [
+0.227,
+0.3521,
+0.4582
+],
+"tiles": {
+"0": 0.932,
+"10": 0.068
+},
+"reliefShare": 0.017,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.7,
+2.3
+],
+"lowDensityAreaShare": 0.932
+},
+{
+"part": "CommandDeck",
+"material": "hull",
+"area": 2982.0,
+"textured": true,
+"meanTexel": [
+0.946,
+0.938,
+0.929
+],
+"meanTexLum": 0.939,
+"sdTexLum": 0.025,
+"effAlbedo": [
+0.6529,
+0.6292,
+0.5789
+],
+"tiles": {
+"0": 0.947,
+"12": 0.053
+},
+"reliefShare": 0.002,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.947
+},
+{
+"part": "CommandDeck",
+"material": "panel",
+"area": 6960.5,
+"textured": true,
+"meanTexel": [
+0.843,
+0.84,
+0.838
+],
+"meanTexLum": 0.841,
+"sdTexLum": 0.242,
+"effAlbedo": [
+0.0649,
+0.0723,
+0.0829
+],
+"tiles": {
+"0": 0.832,
+"3": 0.022,
+"4": 0.08,
+"11": 0.044,
+"15": 0.022
+},
+"reliefShare": 0.094,
+"emitShare": 0.0175,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.832
+},
+{
+"part": "CommandDeck",
+"material": "lamp",
+"area": 225.4,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "CommandDeck",
+"material": "truss",
+"area": 587.2,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "CommandDeck",
+"material": "accent",
+"area": 321.3,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "DepotTank",
+"material": "hull",
+"area": 1195.2,
+"textured": true,
+"meanTexel": [
+0.944,
+0.936,
+0.928
+],
+"meanTexLum": 0.937,
+"sdTexLum": 0.036,
+"effAlbedo": [
+0.6516,
+0.628,
+0.5779
+],
+"tiles": {
+"0": 0.914,
+"12": 0.075
+},
+"reliefShare": 0.004,
+"emitShare": null,
+"texPerM": [
+0.6,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.914
+},
+{
+"part": "DepotTank",
+"material": "panel",
+"area": 483.6,
+"textured": true,
+"meanTexel": [
+0.94,
+0.932,
+0.923
+],
+"meanTexLum": 0.933,
+"sdTexLum": 0.054,
+"effAlbedo": [
+0.0724,
+0.0801,
+0.0914
+],
+"tiles": {
+"0": 0.977,
+"11": 0.023
+},
+"reliefShare": 0.004,
+"emitShare": null,
+"texPerM": [
+0.4,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.977
+},
+{
+"part": "DepotTank",
+"material": "lamp",
+"area": 47.9,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "DepotTank",
+"material": "truss",
+"area": 351.2,
+"textured": true,
+"meanTexel": [
+0.947,
+0.939,
+0.93
+],
+"meanTexLum": 0.94,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.3335,
+0.3314,
+0.3255
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "DepotTank",
+"material": "accent",
+"area": 92.5,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "DepotTier",
+"material": "hull",
+"area": 1215.5,
+"textured": true,
+"meanTexel": [
+0.908,
+0.9,
+0.892
+],
+"meanTexLum": 0.901,
+"sdTexLum": 0.135,
+"effAlbedo": [
+0.6264,
+0.6039,
+0.556
+],
+"tiles": {
+"0": 0.89,
+"5": 0.11
+},
+"reliefShare": 0.044,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.2
+],
+"lowDensityAreaShare": 0.89
+},
+{
+"part": "DepotTier",
+"material": "panel",
+"area": 1150.8,
+"textured": true,
+"meanTexel": [
+0.8,
+0.794,
+0.787
+],
+"meanTexLum": 0.794,
+"sdTexLum": 0.261,
+"effAlbedo": [
+0.0616,
+0.0682,
+0.078
+],
+"tiles": {
+"0": 0.724,
+"2": 0.042,
+"14": 0.222
+},
+"reliefShare": 0.165,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.724
+},
+{
+"part": "DepotTier",
+"material": "truss",
+"area": 358.2,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "DepotTier",
+"material": "accent",
+"area": 265.1,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "DockArm",
+"material": "hull",
+"area": 519.5,
+"textured": true,
+"meanTexel": [
+0.917,
+0.911,
+0.904
+],
+"meanTexLum": 0.911,
+"sdTexLum": 0.111,
+"effAlbedo": [
+0.6325,
+0.611,
+0.5634
+],
+"tiles": {
+"0": 0.444,
+"6": 0.093,
+"12": 0.463
+},
+"reliefShare": 0.014,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+135.8
+],
+"lowDensityAreaShare": 0.444
+},
+{
+"part": "DockArm",
+"material": "panel",
+"area": 1025.5,
+"textured": true,
+"meanTexel": [
+0.918,
+0.91,
+0.902
+],
+"meanTexLum": 0.911,
+"sdTexLum": 0.116,
+"effAlbedo": [
+0.0707,
+0.0783,
+0.0893
+],
+"tiles": {
+"0": 0.929,
+"11": 0.034,
+"14": 0.035
+},
+"reliefShare": 0.024,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.929
+},
+{
+"part": "DockArm",
+"material": "lamp",
+"area": 70.1,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "DockArm",
+"material": "truss",
+"area": 942.8,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "DockArm",
+"material": "accent",
+"area": 286.7,
+"textured": true,
+"meanTexel": [
+0.873,
+0.867,
+0.862
+],
+"meanTexLum": 0.868,
+"sdTexLum": 0.211,
+"effAlbedo": [
+0.2183,
+0.3382,
+0.4396
+],
+"tiles": {
+"0": 0.88,
+"7": 0.079,
+"10": 0.041
+},
+"reliefShare": 0.038,
+"emitShare": null,
+"texPerM": [
+0.6,
+1.7,
+2.3
+],
+"lowDensityAreaShare": 0.88
+},
+{
+"part": "DockHub",
+"material": "hull",
+"area": 1138.3,
+"textured": true,
+"meanTexel": [
+0.93,
+0.922,
+0.914
+],
+"meanTexLum": 0.923,
+"sdTexLum": 0.089,
+"effAlbedo": [
+0.6418,
+0.6187,
+0.5695
+],
+"tiles": {
+"0": 0.805,
+"1": 0.146,
+"5": 0.049
+},
+"reliefShare": 0.02,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.805
+},
+{
+"part": "DockHub",
+"material": "panel",
+"area": 1380.4,
+"textured": true,
+"meanTexel": [
+0.845,
+0.838,
+0.832
+],
+"meanTexLum": 0.839,
+"sdTexLum": 0.258,
+"effAlbedo": [
+0.0651,
+0.0721,
+0.0823
+],
+"tiles": {
+"0": 0.845,
+"3": 0.034,
+"7": 0.049,
+"11": 0.038,
+"15": 0.034
+},
+"reliefShare": 0.052,
+"emitShare": 0.0299,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.845
+},
+{
+"part": "DockHub",
+"material": "accent",
+"area": 108.3,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Freighter",
+"material": "hull",
+"area": 7415.5,
+"textured": true,
+"meanTexel": [
+0.936,
+0.929,
+0.922
+],
+"meanTexLum": 0.93,
+"sdTexLum": 0.068,
+"effAlbedo": [
+0.6456,
+0.6231,
+0.5742
+],
+"tiles": {
+"0": 0.496,
+"1": 0.222,
+"9": 0.137,
+"12": 0.146
+},
+"reliefShare": 0.02,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+52.7
+],
+"lowDensityAreaShare": 0.496
+},
+{
+"part": "Freighter",
+"material": "panel",
+"area": 6953.3,
+"textured": true,
+"meanTexel": [
+0.787,
+0.784,
+0.78
+],
+"meanTexLum": 0.784,
+"sdTexLum": 0.272,
+"effAlbedo": [
+0.0606,
+0.0674,
+0.0773
+],
+"tiles": {
+"0": 0.724,
+"2": 0.032,
+"4": 0.062,
+"7": 0.021,
+"8": 0.112,
+"14": 0.038
+},
+"reliefShare": 0.146,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.724
+},
+{
+"part": "Freighter",
+"material": "glass",
+"area": 67.7,
+"textured": true,
+"meanTexel": [
+0.726,
+0.733,
+0.745
+],
+"meanTexLum": 0.733,
+"sdTexLum": 0.357,
+"effAlbedo": [
+0.0203,
+0.0418,
+0.0678
+],
+"tiles": {
+"0": 0.747,
+"13": 0.253
+},
+"reliefShare": 0.036,
+"emitShare": 0.0,
+"texPerM": [
+0.3,
+1.7,
+2.3
+],
+"lowDensityAreaShare": 0.747
+},
+{
+"part": "Freighter",
+"material": "lamp",
+"area": 15.4,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Freighter",
+"material": "truss",
+"area": 3988.4,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Freighter",
+"material": "accent",
+"area": 1364.6,
+"textured": true,
+"meanTexel": [
+0.929,
+0.923,
+0.916
+],
+"meanTexLum": 0.924,
+"sdTexLum": 0.081,
+"effAlbedo": [
+0.2323,
+0.36,
+0.4673
+],
+"tiles": {
+"0": 0.469,
+"1": 0.234,
+"9": 0.148,
+"12": 0.148
+},
+"reliefShare": 0.028,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.469
+},
+{
+"part": "GuardShip",
+"material": "hull",
+"area": 3207.8,
+"textured": true,
+"meanTexel": [
+0.917,
+0.91,
+0.902
+],
+"meanTexLum": 0.911,
+"sdTexLum": 0.118,
+"effAlbedo": [
+0.6331,
+0.6103,
+0.5618
+],
+"tiles": {
+"0": 0.434,
+"1": 0.194,
+"11": 0.045,
+"12": 0.285
+},
+"reliefShare": 0.028,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+102.8
+],
+"lowDensityAreaShare": 0.434
+},
+{
+"part": "GuardShip",
+"material": "panel",
+"area": 3338.1,
+"textured": true,
+"meanTexel": [
+0.828,
+0.825,
+0.821
+],
+"meanTexLum": 0.825,
+"sdTexLum": 0.247,
+"effAlbedo": [
+0.0638,
+0.0709,
+0.0813
+],
+"tiles": {
+"0": 0.793,
+"2": 0.06,
+"4": 0.066,
+"11": 0.022,
+"14": 0.053
+},
+"reliefShare": 0.15,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.7,
+2.3
+],
+"lowDensityAreaShare": 0.793
+},
+{
+"part": "GuardShip",
+"material": "glass",
+"area": 142.8,
+"textured": true,
+"meanTexel": [
+0.769,
+0.772,
+0.778
+],
+"meanTexLum": 0.772,
+"sdTexLum": 0.335,
+"effAlbedo": [
+0.0215,
+0.044,
+0.0708
+],
+"tiles": {
+"0": 0.797,
+"13": 0.203
+},
+"reliefShare": 0.068,
+"emitShare": 0.0,
+"texPerM": [
+0.2,
+1.7,
+2.1
+],
+"lowDensityAreaShare": 0.797
+},
+{
+"part": "GuardShip",
+"material": "lamp",
+"area": 28.0,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "GuardShip",
+"material": "truss",
+"area": 983.1,
+"textured": true,
+"meanTexel": [
+0.947,
+0.939,
+0.93
+],
+"meanTexLum": 0.94,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.3335,
+0.3314,
+0.3255
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "GuardShip",
+"material": "accent",
+"area": 1613.1,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "HabitatRing",
+"material": "hull",
+"area": 7499.6,
+"textured": true,
+"meanTexel": [
+0.937,
+0.928,
+0.92
+],
+"meanTexLum": 0.929,
+"sdTexLum": 0.071,
+"effAlbedo": [
+0.6462,
+0.6228,
+0.5731
+],
+"tiles": {
+"0": 0.919,
+"12": 0.045
+},
+"reliefShare": 0.008,
+"emitShare": null,
+"texPerM": [
+0.5,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.919
+},
+{
+"part": "HabitatRing",
+"material": "panel",
+"area": 2004.5,
+"textured": true,
+"meanTexel": [
+0.709,
+0.713,
+0.717
+],
+"meanTexLum": 0.712,
+"sdTexLum": 0.331,
+"effAlbedo": [
+0.0546,
+0.0613,
+0.071
+],
+"tiles": {
+"0": 0.645,
+"3": 0.043,
+"4": 0.179,
+"11": 0.034,
+"15": 0.08
+},
+"reliefShare": 0.22,
+"emitShare": 0.0397,
+"texPerM": [
+0.4,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.645
+},
+{
+"part": "HabitatRing",
+"material": "glass",
+"area": 397.9,
+"textured": true,
+"meanTexel": [
+0.594,
+0.612,
+0.638
+],
+"meanTexLum": 0.61,
+"sdTexLum": 0.401,
+"effAlbedo": [
+0.0166,
+0.0349,
+0.0581
+],
+"tiles": {
+"0": 0.594,
+"13": 0.406
+},
+"reliefShare": 0.049,
+"emitShare": 0.0,
+"texPerM": [
+0.5,
+1.7,
+2.3
+],
+"lowDensityAreaShare": 0.594
+},
+{
+"part": "HabitatRing",
+"material": "lamp",
+"area": 131.6,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "HabitatRing",
+"material": "truss",
+"area": 300.7,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "HabitatRing",
+"material": "accent",
+"area": 297.1,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Keel",
+"material": "hull",
+"area": 2857.4,
+"textured": true,
+"meanTexel": [
+0.938,
+0.93,
+0.922
+],
+"meanTexLum": 0.931,
+"sdTexLum": 0.057,
+"effAlbedo": [
+0.6475,
+0.624,
+0.5742
+],
+"tiles": {
+"0": 0.97,
+"11": 0.03
+},
+"reliefShare": 0.007,
+"emitShare": null,
+"texPerM": [
+0.4,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.97
+},
+{
+"part": "Keel",
+"material": "panel",
+"area": 4753.5,
+"textured": true,
+"meanTexel": [
+0.525,
+0.549,
+0.574
+],
+"meanTexLum": 0.546,
+"sdTexLum": 0.321,
+"effAlbedo": [
+0.0404,
+0.0472,
+0.0568
+],
+"tiles": {
+"0": 0.363,
+"2": 0.027,
+"4": 0.542,
+"14": 0.055
+},
+"reliefShare": 0.54,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.363
+},
+{
+"part": "Keel",
+"material": "lamp",
+"area": 58.6,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Keel",
+"material": "truss",
+"area": 2309.7,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Keel",
+"material": "accent",
+"area": 776.2,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "LabBoom",
+"material": "hull",
+"area": 199.9,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.69,
+0.671,
+0.623
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "LabBoom",
+"material": "panel",
+"area": 451.6,
+"textured": true,
+"meanTexel": [
+0.784,
+0.786,
+0.788
+],
+"meanTexLum": 0.786,
+"sdTexLum": 0.266,
+"effAlbedo": [
+0.0604,
+0.0676,
+0.078
+],
+"tiles": {
+"0": 0.708,
+"2": 0.039,
+"4": 0.134,
+"5": 0.021,
+"7": 0.021,
+"11": 0.065
+},
+"reliefShare": 0.175,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+173.3
+],
+"lowDensityAreaShare": 0.708
+},
+{
+"part": "LabBoom",
+"material": "lamp",
+"area": 12.3,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "LabBoom",
+"material": "truss",
+"area": 344.0,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "LabBoom",
+"material": "accent",
+"area": 124.5,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "LabCore",
+"material": "hull",
+"area": 2794.3,
+"textured": true,
+"meanTexel": [
+0.91,
+0.902,
+0.894
+],
+"meanTexLum": 0.903,
+"sdTexLum": 0.15,
+"effAlbedo": [
+0.6279,
+0.6054,
+0.5573
+],
+"tiles": {
+"0": 0.537,
+"1": 0.211,
+"2": 0.033,
+"5": 0.029,
+"12": 0.19
+},
+"reliefShare": 0.041,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+90.6
+],
+"lowDensityAreaShare": 0.537
+},
+{
+"part": "LabCore",
+"material": "panel",
+"area": 2179.7,
+"textured": true,
+"meanTexel": [
+0.885,
+0.878,
+0.871
+],
+"meanTexLum": 0.879,
+"sdTexLum": 0.206,
+"effAlbedo": [
+0.0682,
+0.0755,
+0.0862
+],
+"tiles": {
+"0": 0.905,
+"3": 0.032,
+"11": 0.026,
+"15": 0.032
+},
+"reliefShare": 0.036,
+"emitShare": 0.0237,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.905
+},
+{
+"part": "LabCore",
+"material": "truss",
+"area": 489.4,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "LabCore",
+"material": "accent",
+"area": 137.6,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Raider",
+"material": "hull",
+"area": 67.1,
+"textured": true,
+"meanTexel": [
+0.896,
+0.889,
+0.882
+],
+"meanTexLum": 0.89,
+"sdTexLum": 0.146,
+"effAlbedo": [
+0.6186,
+0.5966,
+0.5493
+],
+"tiles": {
+"0": 0.859,
+"5": 0.141
+},
+"reliefShare": 0.059,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.859
+},
+{
+"part": "Raider",
+"material": "panel",
+"area": 1789.2,
+"textured": true,
+"meanTexel": [
+0.774,
+0.772,
+0.77
+],
+"meanTexLum": 0.772,
+"sdTexLum": 0.275,
+"effAlbedo": [
+0.0596,
+0.0664,
+0.0762
+],
+"tiles": {
+"0": 0.679,
+"2": 0.12,
+"4": 0.072,
+"11": 0.07,
+"14": 0.059
+},
+"reliefShare": 0.198,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.7,
+74.6
+],
+"lowDensityAreaShare": 0.679
+},
+{
+"part": "Raider",
+"material": "glass",
+"area": 68.5,
+"textured": true,
+"meanTexel": [
+0.802,
+0.804,
+0.81
+],
+"meanTexLum": 0.804,
+"sdTexLum": 0.305,
+"effAlbedo": [
+0.0225,
+0.0458,
+0.0737
+],
+"tiles": {
+"0": 0.834,
+"13": 0.166
+},
+"reliefShare": 0.034,
+"emitShare": 0.0,
+"texPerM": [
+0.4,
+1.7,
+2.2
+],
+"lowDensityAreaShare": 0.834
+},
+{
+"part": "Raider",
+"material": "lamp",
+"area": 19.0,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Raider",
+"material": "truss",
+"area": 1311.9,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Raider",
+"material": "accent",
+"area": 308.3,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "SeatShip",
+"material": "hull",
+"area": 447.5,
+"textured": true,
+"meanTexel": [
+0.933,
+0.924,
+0.916
+],
+"meanTexLum": 0.925,
+"sdTexLum": 0.101,
+"effAlbedo": [
+0.6435,
+0.6201,
+0.5705
+],
+"tiles": {
+"0": 0.929,
+"2": 0.027,
+"12": 0.044
+},
+"reliefShare": 0.014,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.7,
+2.2
+],
+"lowDensityAreaShare": 0.929
+},
+{
+"part": "SeatShip",
+"material": "panel",
+"area": 332.8,
+"textured": true,
+"meanTexel": [
+0.623,
+0.631,
+0.639
+],
+"meanTexLum": 0.63,
+"sdTexLum": 0.329,
+"effAlbedo": [
+0.048,
+0.0543,
+0.0633
+],
+"tiles": {
+"0": 0.473,
+"2": 0.14,
+"4": 0.259,
+"5": 0.032,
+"7": 0.031,
+"11": 0.025,
+"14": 0.04
+},
+"reliefShare": 0.381,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+101.6
+],
+"lowDensityAreaShare": 0.473
+},
+{
+"part": "SeatShip",
+"material": "glass",
+"area": 65.8,
+"textured": true,
+"meanTexel": [
+0.771,
+0.777,
+0.788
+],
+"meanTexLum": 0.777,
+"sdTexLum": 0.322,
+"effAlbedo": [
+0.0216,
+0.0443,
+0.0717
+],
+"tiles": {
+"0": 0.794,
+"13": 0.206
+},
+"reliefShare": 0.01,
+"emitShare": 0.0,
+"texPerM": [
+0.6,
+1.7,
+170.6
+],
+"lowDensityAreaShare": 0.794
+},
+{
+"part": "SeatShip",
+"material": "lamp",
+"area": 5.4,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "SeatShip",
+"material": "truss",
+"area": 142.5,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "SeatShip",
+"material": "accent",
+"area": 193.8,
+"textured": true,
+"meanTexel": [
+0.947,
+0.939,
+0.93
+],
+"meanTexLum": 0.94,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.2368,
+0.3661,
+0.4744
+],
+"tiles": {
+"0": 0.911,
+"1": 0.089
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.7,
+2.2
+],
+"lowDensityAreaShare": 0.911
+},
+{
+"part": "Settler",
+"material": "hull",
+"area": 13244.5,
+"textured": true,
+"meanTexel": [
+0.944,
+0.936,
+0.928
+],
+"meanTexLum": 0.937,
+"sdTexLum": 0.035,
+"effAlbedo": [
+0.6517,
+0.6281,
+0.5779
+],
+"tiles": {
+"0": 0.929,
+"1": 0.035,
+"12": 0.027
+},
+"reliefShare": 0.003,
+"emitShare": null,
+"texPerM": [
+0.6,
+1.8,
+2.4
+],
+"lowDensityAreaShare": 0.929
+},
+{
+"part": "Settler",
+"material": "panel",
+"area": 11191.6,
+"textured": true,
+"meanTexel": [
+0.73,
+0.733,
+0.737
+],
+"meanTexLum": 0.733,
+"sdTexLum": 0.314,
+"effAlbedo": [
+0.0562,
+0.0631,
+0.073
+],
+"tiles": {
+"0": 0.668,
+"3": 0.034,
+"4": 0.198,
+"11": 0.024,
+"14": 0.053
+},
+"reliefShare": 0.234,
+"emitShare": 0.0161,
+"texPerM": [
+0.4,
+1.8,
+2.4
+],
+"lowDensityAreaShare": 0.668
+},
+{
+"part": "Settler",
+"material": "lamp",
+"area": 190.1,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Settler",
+"material": "truss",
+"area": 4364.9,
+"textured": true,
+"meanTexel": [
+0.947,
+0.939,
+0.93
+],
+"meanTexLum": 0.94,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.3335,
+0.3314,
+0.3255
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Settler",
+"material": "accent",
+"area": 426.6,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ShieldCoil",
+"material": "panel",
+"area": 3639.1,
+"textured": true,
+"meanTexel": [
+0.842,
+0.835,
+0.828
+],
+"meanTexLum": 0.836,
+"sdTexLum": 0.24,
+"effAlbedo": [
+0.0648,
+0.0718,
+0.082
+],
+"tiles": {
+"0": 0.686,
+"1": 0.125,
+"3": 0.126,
+"11": 0.062
+},
+"reliefShare": 0.087,
+"emitShare": null,
+"texPerM": [
+0.6,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.938
+},
+{
+"part": "ShieldCoil",
+"material": "truss",
+"area": 321.7,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ShipyardBay",
+"material": "hull",
+"area": 1972.9,
+"textured": true,
+"meanTexel": [
+0.905,
+0.898,
+0.89
+],
+"meanTexLum": 0.899,
+"sdTexLum": 0.155,
+"effAlbedo": [
+0.6248,
+0.6024,
+0.5545
+],
+"tiles": {
+"0": 0.904,
+"2": 0.036,
+"5": 0.05
+},
+"reliefShare": 0.038,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.904
+},
+{
+"part": "ShipyardBay",
+"material": "panel",
+"area": 2442.8,
+"textured": true,
+"meanTexel": [
+0.876,
+0.868,
+0.86
+],
+"meanTexLum": 0.869,
+"sdTexLum": 0.22,
+"effAlbedo": [
+0.0674,
+0.0746,
+0.0852
+],
+"tiles": {
+"0": 0.893,
+"7": 0.097
+},
+"reliefShare": 0.033,
+"emitShare": 0.0009,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.893
+},
+{
+"part": "ShipyardBay",
+"material": "lamp",
+"area": 46.1,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ShipyardBay",
+"material": "truss",
+"area": 2831.7,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ShipyardBay",
+"material": "accent",
+"area": 582.2,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ShipyardEnd",
+"material": "hull",
+"area": 1612.6,
+"textured": true,
+"meanTexel": [
+0.77,
+0.765,
+0.759
+],
+"meanTexLum": 0.765,
+"sdTexLum": 0.285,
+"effAlbedo": [
+0.5316,
+0.513,
+0.4726
+],
+"tiles": {
+"0": 0.687,
+"2": 0.046,
+"11": 0.031,
+"14": 0.235
+},
+"reliefShare": 0.172,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+68.4
+],
+"lowDensityAreaShare": 0.687
+},
+{
+"part": "ShipyardEnd",
+"material": "panel",
+"area": 770.3,
+"textured": true,
+"meanTexel": [
+0.829,
+0.822,
+0.815
+],
+"meanTexLum": 0.823,
+"sdTexLum": 0.257,
+"effAlbedo": [
+0.0638,
+0.0707,
+0.0807
+],
+"tiles": {
+"0": 0.787,
+"7": 0.138,
+"11": 0.075
+},
+"reliefShare": 0.066,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+129.4
+],
+"lowDensityAreaShare": 0.787
+},
+{
+"part": "ShipyardEnd",
+"material": "truss",
+"area": 1691.0,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "ShipyardEnd",
+"material": "accent",
+"area": 242.2,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "SurveyShip",
+"material": "hull",
+"area": 1299.7,
+"textured": true,
+"meanTexel": [
+0.935,
+0.927,
+0.918
+],
+"meanTexLum": 0.928,
+"sdTexLum": 0.089,
+"effAlbedo": [
+0.6452,
+0.6217,
+0.5721
+],
+"tiles": {
+"0": 0.92,
+"1": 0.057
+},
+"reliefShare": 0.012,
+"emitShare": null,
+"texPerM": [
+0.5,
+1.7,
+2.2
+],
+"lowDensityAreaShare": 0.92
+},
+{
+"part": "SurveyShip",
+"material": "panel",
+"area": 950.3,
+"textured": true,
+"meanTexel": [
+0.632,
+0.639,
+0.645
+],
+"meanTexLum": 0.638,
+"sdTexLum": 0.34,
+"effAlbedo": [
+0.0487,
+0.0549,
+0.0639
+],
+"tiles": {
+"0": 0.518,
+"2": 0.06,
+"4": 0.226,
+"7": 0.042,
+"14": 0.149
+},
+"reliefShare": 0.336,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.7,
+179.2
+],
+"lowDensityAreaShare": 0.518
+},
+{
+"part": "SurveyShip",
+"material": "glass",
+"area": 87.7,
+"textured": true,
+"meanTexel": [
+0.866,
+0.864,
+0.863
+],
+"meanTexLum": 0.864,
+"sdTexLum": 0.236,
+"effAlbedo": [
+0.0243,
+0.0492,
+0.0785
+],
+"tiles": {
+"0": 0.907,
+"13": 0.093
+},
+"reliefShare": 0.012,
+"emitShare": 0.0,
+"texPerM": [
+0.3,
+1.7,
+2.1
+],
+"lowDensityAreaShare": 0.907
+},
+{
+"part": "SurveyShip",
+"material": "lamp",
+"area": 28.7,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "SurveyShip",
+"material": "truss",
+"area": 546.0,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "SurveyShip",
+"material": "accent",
+"area": 164.0,
+"textured": true,
+"meanTexel": [
+0.943,
+0.934,
+0.926
+],
+"meanTexLum": 0.936,
+"sdTexLum": 0.06,
+"effAlbedo": [
+0.2357,
+0.3644,
+0.4722
+],
+"tiles": {
+"0": 0.994
+},
+"reliefShare": 0.002,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.7,
+2.3
+],
+"lowDensityAreaShare": 0.994
+},
+{
+"part": "Trader",
+"material": "hull",
+"area": 3558.7,
+"textured": true,
+"meanTexel": [
+0.939,
+0.931,
+0.922
+],
+"meanTexLum": 0.932,
+"sdTexLum": 0.069,
+"effAlbedo": [
+0.6479,
+0.6244,
+0.5745
+],
+"tiles": {
+"0": 0.969
+},
+"reliefShare": 0.009,
+"emitShare": null,
+"texPerM": [
+0.4,
+1.7,
+2.3
+],
+"lowDensityAreaShare": 0.969
+},
+{
+"part": "Trader",
+"material": "panel",
+"area": 4060.6,
+"textured": true,
+"meanTexel": [
+0.849,
+0.846,
+0.842
+],
+"meanTexLum": 0.846,
+"sdTexLum": 0.226,
+"effAlbedo": [
+0.0654,
+0.0727,
+0.0833
+],
+"tiles": {
+"0": 0.831,
+"4": 0.064,
+"14": 0.049
+},
+"reliefShare": 0.104,
+"emitShare": null,
+"texPerM": [
+0.3,
+1.8,
+2.3
+],
+"lowDensityAreaShare": 0.831
+},
+{
+"part": "Trader",
+"material": "glass",
+"area": 28.9,
+"textured": true,
+"meanTexel": [
+0.075,
+0.13,
+0.206
+],
+"meanTexLum": 0.124,
+"sdTexLum": 0.047,
+"effAlbedo": [
+0.0021,
+0.0074,
+0.0187
+],
+"tiles": {
+"13": 1.0
+},
+"reliefShare": 0.167,
+"emitShare": 0.0,
+"texPerM": [
+76.9,
+92.4,
+107.8
+],
+"lowDensityAreaShare": 0.0
+},
+{
+"part": "Trader",
+"material": "lamp",
+"area": 24.3,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.88,
+0.652,
+0.363
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Trader",
+"material": "truss",
+"area": 2057.8,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.352,
+0.353,
+0.35
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+},
+{
+"part": "Trader",
+"material": "accent",
+"area": 1465.4,
+"textured": false,
+"meanTexel": [
+1.0,
+1.0,
+1.0
+],
+"meanTexLum": 1.0,
+"sdTexLum": 0.0,
+"effAlbedo": [
+0.25,
+0.39,
+0.51
+],
+"tiles": {
+"0": 1.0
+},
+"reliefShare": 0.0,
+"emitShare": null,
+"texPerM": [
+0.0,
+0.0,
+0.0
+],
+"lowDensityAreaShare": 1.0
+}
+]

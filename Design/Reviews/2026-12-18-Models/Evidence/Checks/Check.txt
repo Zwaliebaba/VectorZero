@@ -1,0 +1,2 @@
+GameData/Models reads clean: 27 parts, 94972 of 100000 vertices, 120568 triangles, 6386672 of 6500000 bytes as a table, 0 triangles dropped, 85 lights, 63 images (3 distinct, held once), 11797948 bytes of files; one colour each for hull, panel, glass, lamp, truss, accent; StationParts.h names the parts and their points; the exhaust is SeatShip.glb's bell's. 1.94 s.
+exit=0

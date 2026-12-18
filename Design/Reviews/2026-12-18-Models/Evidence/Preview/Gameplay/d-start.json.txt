@@ -1,0 +1,42 @@
+1
+Command 1
++ Build
++ Build
++ Build
+Shield · not built
+1
+Mine 1
+1
+Ice works 1
+CRADLE OUTPOST
+Command
+level 1
+Build sites
+3 of 6 used
+Staffing
+2 of 6
+Light to Veil
+1.33 s
+BUILD QUEUE · 0 OF 2 SLOTS
+Empty. Tap a site to build.
+OPERATIONS
+ALL CLEAR
+›
+LOG
+Outpost founded on Cradle
+Mine 1 and Ice works 1 are running.
+07:00
+NEXT NEWS
+Nothing is due
+Queue a build or research, and the rail says when it is done.
+07:00
+day 1
+Cradle
+Home base · moon of Hollin · home group
+100
+/ 150
++6/day
+40
+/ 60
++1/day
+LIVE

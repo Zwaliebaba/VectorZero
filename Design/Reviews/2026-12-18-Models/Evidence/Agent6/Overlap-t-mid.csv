@@ -1,0 +1,5 @@
+frame,a,b,boxOverlapMeters,crossings,crossingExtentMeters,crossingCentre
+t-mid,11:DockArm,24:SurveyShip,1.8x11.6x17.9,0,,
+t-mid,13:DockArm,25:Freighter,3.8x10.8x19.1,0,,
+t-mid,14:CommandCore,23:SeatShip,9.6x30.0x6.1,0,,
+t-mid,14:CommandCore,26:Trader,19.2x22.0x20.3,0,,

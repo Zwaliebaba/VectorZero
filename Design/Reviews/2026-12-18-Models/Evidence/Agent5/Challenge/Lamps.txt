@@ -1,0 +1,18 @@
+part lights hiddenTriangles pointsAsked darkBefore leaksAfter hiddenTrianglesThatBlocked
+Keel 6 1268 53214 48282 0 0
+DepotTank 8 1252 37744 35302 0 0
+ShipyardBay 8 468 52422 28992 3 4
+HabitatRing 8 1864 89410 86858 4 4
+DockArm 2 1779 14798 12297 0 0
+CommandCore 4 2899 46144 42298 7 5
+CommandDeck 4 1626 15582 13736 0 0
+LabBoom 3 230 4450 3607 0 0
+ArrayMast 4 437 25830 19877 0 0
+SeatShip 4 656 19201 16689 0 0
+SurveyShip 4 820 39830 36185 0 0
+GuardShip 4 1563 42336 41868 0 0
+Freighter 4 3925 61616 59525 0 0
+Settler 8 3133 166774 159134 0 0
+Trader 6 2347 78275 74711 0 0
+Raider 8 804 56882 51226 0 0
+ALL 85 804508 730587 14 13

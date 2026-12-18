@@ -1,0 +1,32 @@
+crop,kind,source,box_left_top_right_bottom,enlarged
+t-start-station-native.png,Software preview,Preview/Gameplay/t-start.png,"880,380,1700,1400",no
+p-full-station-native.png,Software preview,Preview/Gameplay/p-full.png,"250,150,610,650",no
+p-full-station-x3.png,Software preview,Preview/Gameplay/p-full.png,"250,150,610,650",x3 nearest
+t-full-station-native.png,Software preview,Preview/Gameplay/t-full.png,"880,320,1640,1400",no
+d-start-CommandCore-native.png,Software preview,Preview/Gameplay/d-start.png,"1130,90,2260,800",no
+d-start-Collars-native.png,Software preview,Preview/Gameplay/d-start.png,"1380,560,1960,1000",no
+d-start-Keel-native.png,Software preview,Preview/Gameplay/d-start.png,"1150,940,2180,1560",no
+t-building-frame-native.png,Software preview,Preview/Gameplay/t-building.png,"800,20,1660,900",no
+t-week1-station-native.png,Software preview,Preview/Gameplay/t-week1.png,"1040,160,1540,1250",no
+d-full-dock-close-Command-Dock-Habitat-native.png,Software preview,Preview/Gameplay/d-full-dock-close.png,"1340,240,1900,1340",no
+d-full-dock-close-Shipyard-Depot-native.png,Software preview,Preview/Gameplay/d-full-dock-close.png,"1380,1260,1860,2000",no
+d-dock-close-Array-Lab-Command-native.png,Software preview,Preview/Gameplay/d-dock-close.png,"1260,140,1900,1000",no
+d-dock-close-Dock-BuildFrame-native.png,Software preview,Preview/Gameplay/d-dock-close.png,"1280,880,1900,1340",no
+t-full-shield-station-native.png,Software preview,Preview/Gameplay/t-full-shield.png,"860,230,1640,1540",no
+t-full-shield-coil-native.png,Software preview,Agent3/t-full-shield-station-native.png,"90,300,560,440",no
+t-full-shield-coil-x3.png,Software preview,Agent3/t-full-shield-station-native.png,"90,300,560,440",x3
+p-full-shield-native.png,Software preview,Preview/Gameplay/p-full-shield.png,"200,120,660,720",no
+p-full-shield-x2.png,Software preview,Preview/Gameplay/p-full-shield.png,"200,120,660,720",x2
+t-founding-dark-station-native.png,Software preview,Preview/Gameplay/t-founding-dark.png,"880,380,1700,1400",no
+t-arrival-07-side-105-CommandCore-native.png,Software preview,Preview/Arrival/t-arrival-07-side-105.png,"590,500,1420,1080",no
+t-arrival-07-side-105-Collars-native.png,Software preview,Preview/Arrival/t-arrival-07-side-105.png,"720,1040,1130,1540",no
+t-arrival-04-station-062-station-native.png,Software preview,Preview/Arrival/t-arrival-04-station-062.png,"1020,520,1540,1240",no
+p-motion-fullturn-strip-native.png,Software preview,"Preview/Motion/p-motion-fullturn-00..03.png, side by side","250,150,610,650 of each",no
+P02-crop-door-native.png,Blender,Agent3/P02-CommandCore-lock-star.png,"480,580,790,900",no
+P02-crop-door-x3.png,Blender,Agent3/P02-CommandCore-lock-star.png,"480,580,790,900",x3 Lanczos
+P05-crop-text-native.png,Blender,Agent3/P05-CommandCore-door-albedo.png,"420,820,780,890",no
+P05-crop-text-x4.png,Blender,Agent3/P05-CommandCore-door-albedo.png,"420,820,780,890",x4 nearest
+p-full-msaa4-station-native.png,Software preview (mesh pass at four samples),Agent3/p-full-msaa4.png,"250,150,610,650",no
+p-full-1x-vs-msaa4-native.png,Software preview,"left Preview/Gameplay/p-full.png, right Agent3/p-full-msaa4.png","250,150,610,650 of each",no
+p-full-1x-vs-msaa4-x2.png,Software preview,"left Preview/Gameplay/p-full.png, right Agent3/p-full-msaa4.png","250,150,610,650 of each",x2 nearest
+t-arrival-08-upbell-109-lock-native.png,Software preview,Preview/Arrival/t-arrival-08-upbell-109.png,"760,960,1800,1706",no

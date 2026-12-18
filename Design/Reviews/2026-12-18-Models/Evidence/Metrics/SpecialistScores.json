@@ -1,0 +1,1530 @@
+{
+ "note": "Scores exactly as each specialist filed them in section 3 of the independent report, before any exchange. \"-\" not this seat's category; \"n/a\" does not apply; \"unverified\" no number given.",
+ "seats": {
+  "1": "Art director",
+  "2": "Spacecraft artist",
+  "3": "Station artist",
+  "4": "Technical artist",
+  "5": "Material and lighting",
+  "6": "Cinematic, gameplay, performance"
+ },
+ "scores": {
+  "SeatShip": {
+   "1": {
+    "C1": "3",
+    "C2": "2",
+    "C3": "2",
+    "C4": "-",
+    "C5": "2",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   },
+   "2": {
+    "C1": "2",
+    "C2": "2",
+    "C3": "2",
+    "C4": "2",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "2",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "high",
+    "verdict": "substantial rework (engine section); polish elsewhere"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "2",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "2",
+    "C7": "unverified",
+    "confidence": "high",
+    "verdict": "substantial rework (the hero)"
+   }
+  },
+  "CommandCore": {
+   "1": {
+    "C1": "4",
+    "C2": "4",
+    "C3": "2",
+    "C4": "-",
+    "C5": "2",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high in play, medium in the film",
+    "verdict": "polish in play; substantial rework of the lock face for the film"
+   },
+   "3": {
+    "C1": "4",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish (hero standard not met)"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "unverified",
+    "confidence": "high",
+    "verdict": "polish"
+   }
+  },
+  "CommandCap": {
+   "1": {
+    "C1": "3",
+    "C2": "4",
+    "C3": "3",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "4",
+    "C2": "4",
+    "C3": "3",
+    "C4": "4",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "4",
+    "confidence": "high",
+    "verdict": "polish"
+   }
+  },
+  "Keel": {
+   "1": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "3",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish, with the radiators reworked"
+   },
+   "3": {
+    "C1": "4",
+    "C2": "4",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "4",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "unverified (passes in use; device owed)"
+   }
+  },
+  "Collar": {
+   "1": {
+    "C1": "2",
+    "C2": "2",
+    "C3": "2",
+    "C4": "-",
+    "C5": "2",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "rebuild"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "2",
+    "C4": "3",
+    "C5": "-",
+    "C6": "2",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "4",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "4",
+    "confidence": "high",
+    "verdict": "polish"
+   }
+  },
+  "DepotTier": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "4",
+    "confidence": "low",
+    "verdict": "polish"
+   }
+  },
+  "DepotTank": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "4",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "ShipyardEnd": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "4",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "ShipyardBay": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "2",
+    "C4": "3",
+    "C5": "-",
+    "C6": "2",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "HabitatRing": {
+   "1": {
+    "C1": "-",
+    "C2": "4",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "4",
+    "C2": "4",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "unverified (passes in use; device owed)"
+   }
+  },
+  "DockHub": {
+   "1": {
+    "C1": "-",
+    "C2": "4",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "4",
+    "confidence": "low",
+    "verdict": "polish"
+   }
+  },
+  "DockArm": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "4",
+    "C3": "4",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "CommandDeck": {
+   "1": {
+    "C1": "-",
+    "C2": "4",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "4",
+    "C2": "4",
+    "C3": "3",
+    "C4": "4",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "unverified (passes in use; device owed)"
+   }
+  },
+  "LabCore": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "4",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "LabBoom": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "3",
+    "C2": "4",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "unverified (passes in use; device owed)"
+   }
+  },
+  "ArrayMast": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "4",
+    "C2": "4",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "3",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "ArrayTip": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "low",
+    "verdict": "unverified in the game"
+   },
+   "3": {
+    "C1": "4",
+    "C2": "4",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "4",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "4",
+    "confidence": "medium",
+    "verdict": "AAA pass on C4 and C7"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "4",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "BuildFrame": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "3": {
+    "C1": "2",
+    "C2": "3",
+    "C3": "2",
+    "C4": "2",
+    "C5": "-",
+    "C6": "2",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "2",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "2",
+    "C7": "4",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   }
+  },
+  "ShieldField": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "low",
+    "verdict": "unverified (motion)"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4 (form only)",
+    "C5": "-",
+    "C6": "-",
+    "C7": "4",
+    "confidence": "low",
+    "verdict": "pass on what applies; unverified on a device"
+   },
+   "5": {
+    "C1": "3",
+    "C2": "4",
+    "C3": "n/a",
+    "C4": "n/a",
+    "C5": "3",
+    "C6": "3",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "polish (65 of 100 on the four scored)"
+   },
+   "6": {
+    "C1": "2",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "substantial rework (of how it is shown; small in code)"
+   }
+  },
+  "ShieldCoil": {
+   "1": {
+    "C1": "-",
+    "C2": "2",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   },
+   "3": {
+    "C1": "2",
+    "C2": "3",
+    "C3": "2",
+    "C4": "3",
+    "C5": "-",
+    "C6": "2",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "substantial rework"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "2",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "substantial rework"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "2",
+    "C7": "3",
+    "confidence": "high",
+    "verdict": "polish"
+   }
+  },
+  "SurveyShip": {
+   "1": {
+    "C1": "-",
+    "C2": "4",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "2": {
+    "C1": "4",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "GuardShip": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "substantial rework of the prow"
+   },
+   "2": {
+    "C1": "4",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "3",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "Freighter": {
+   "1": {
+    "C1": "-",
+    "C2": "4",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "2": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish (the two ends)"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "4",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "unverified (passes in use; device owed)"
+   }
+  },
+  "Settler": {
+   "1": {
+    "C1": "-",
+    "C2": "4",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "polish"
+   },
+   "2": {
+    "C1": "3",
+    "C2": "4",
+    "C3": "4",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "2",
+    "C7": "unverified",
+    "confidence": "high",
+    "verdict": "polish (the fault is the berth spacing, not the hull)"
+   }
+  },
+  "Trader": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "2": {
+    "C1": "3",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "unverified",
+    "confidence": "medium",
+    "verdict": "polish"
+   }
+  },
+  "Raider": {
+   "1": {
+    "C1": "-",
+    "C2": "3",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "polish"
+   },
+   "2": {
+    "C1": "2",
+    "C2": "3",
+    "C3": "3",
+    "C4": "3",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "medium",
+    "verdict": "substantial rework (front and presentation)"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "4",
+    "C5": "-",
+    "C6": "-",
+    "C7": "3",
+    "confidence": "low",
+    "verdict": "polish; unverified above 1.3 px/m"
+   },
+   "5": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "3",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "low",
+    "verdict": "polish"
+   },
+   "6": {
+    "C1": "2",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "unverified",
+    "C7": "unverified",
+    "confidence": "high",
+    "verdict": "substantial rework (of how it is shown)"
+   }
+  },
+  "Exhaust": {
+   "1": {
+    "C1": "-",
+    "C2": "2",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "-",
+    "C7": "-",
+    "confidence": "high",
+    "verdict": "substantial rework"
+   },
+   "4": {
+    "C1": "-",
+    "C2": "-",
+    "C3": "-",
+    "C4": "2 (form only)",
+    "C5": "-",
+    "C6": "-",
+    "C7": "4",
+    "confidence": "high",
+    "verdict": "rebuild, with the bell's throat"
+   },
+   "5": {
+    "C1": "2",
+    "C2": "3",
+    "C3": "n/a",
+    "C4": "n/a",
+    "C5": "1",
+    "C6": "2",
+    "C7": "4",
+    "confidence": "high",
+    "verdict": "substantial rework (46 of 100)"
+   },
+   "6": {
+    "C1": "4",
+    "C2": "-",
+    "C3": "-",
+    "C4": "-",
+    "C5": "-",
+    "C6": "3",
+    "C7": "5",
+    "confidence": "high",
+    "verdict": "polish"
+   }
+  }
+ }
+}

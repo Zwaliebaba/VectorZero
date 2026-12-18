@@ -1,0 +1,34 @@
+Agent 3, challenge round on Agent 1: my own measurements (read-only, Tools/StationModels/GltfModel.ReadGltf). Scripts: scratch challenge.py, challenge2.py.
+
+Material area shares, % of total surface (0 hull, 1 panel, 4 truss, 5 accent, 3 lamp, 2 glass):
+Keel         panel 44.2 hull 26.6 truss 21.5 accent 7.2 lamp 0.5
+DepotTier    hull 40.7 panel 38.5 truss 12.0 accent 8.9
+DepotTank    hull 55.1 panel 22.3 truss 16.2 accent 4.3 lamp 2.2
+ShipyardEnd  truss 39.2 hull 37.4 panel 17.8 accent 5.6
+ShipyardBay  truss 36.0 panel 31.0 hull 25.1 accent 7.4 lamp 0.6
+HabitatRing  hull 70.5 panel 18.9 glass 3.7 truss 2.8 accent 2.8 lamp 1.2
+DockHub      panel 52.5 hull 43.3 accent 4.1
+DockArm      panel 36.0 truss 33.1 hull 18.3 accent 10.1 lamp 2.5
+CommandCore  panel 61.0 hull 29.9 truss 5.7 accent 1.8 lamp 1.5
+CommandDeck  panel 62.8 hull 26.9 truss 5.3 accent 2.9 lamp 2.0
+CommandCap   hull 77.1 panel 18.6 truss 2.6 accent 1.7
+LabCore      hull 49.9 panel 38.9 truss 8.7 accent 2.5
+LabBoom      panel 39.9 truss 30.4 hull 17.7 accent 11.0 lamp 1.1
+ArrayMast    hull 45.2 truss 26.9 panel 23.5 accent 2.9 lamp 1.4
+ArrayTip     truss 57.2 hull 19.2 panel 14.5 accent 9.0
+Collar       hull 32.2 truss 28.2 panel 25.4 accent 14.3
+BuildFrame   truss 57.4 panel 20.6 accent 13.6 hull 8.4
+ShieldCoil   panel 91.9 truss 8.1
+
+Collar: 63 shells, 2,886 vertices. 24 panel node blocks (28 vertices, 2.68 m tall) on 12 posts every 30 degrees at y 2 and 12, each with an accent band (24 shells of 24 vertices); 6 tall hull blocks 1.25 x 7.95 x 1.15 m and 6 truss boxes 2.6 m, every 60 degrees; spine and plates one shell of 98 vertices (spine radius 2.5 m, plates 7.0 m); one dark sleeve of 64; the wire net one shell of 1,164 vertices. Reach 17.37 m. No light, no lamp face, no emission image.
+BuildFrame: 65 shells; no light, no lamp face, no emission image; eight posts 1.20 x 1.39 m in section.
+ShipyardBay: 68 shells; four hull posts 1.19 x 1.25 m and four panel posts 1.55 x 1.55 m, 40 to 41 m long; 8 lights.
+ShieldCoil: 50 shells; two hoops, each tube 0.54 m (axial) by 0.62 m (radial), at y -0.38 and +0.38; 24 clamps of two shells each, 4.41 x 1.89 x 1.51 m.
+Coil heights on the full station at Shield 5 (Assembly.Station): 149.6, 208.8, 268.0, 417.2, 476.4 m. Sections: Shipyard 104-236, Habitat 236-314, Dock 314-374, Command 374-466, Lab 466-490.
+Drum side counts: DockHub 12 (r 10.0), LabCore 12 (r 13.0), DepotTier 12 (r 4.3 to 4.7), Keel 24 and 32 (r 11.0, 13.55), HabitatRing 80 (r 26.2).
+CommandCore lock: outer drum 24 sides at r 4.32 m; three hoops 20 sides at r 3.6 to 3.7 m; five shells, 1,056 vertices. Door disc 6.12 m across (DockArm's 3.90 m).
+ShipyardEnd centre disc: 12 sides, r 7.25 m, first vertex at -180 degrees.
+Radiator boards: Keel 4 of 33.0 x 10.06 x 0.46 m; CommandCore 2 of 28.4 x 14.56 x 0.47; CommandDeck 2 of 20.4 x 10.16 x 0.47; HabitatRing 2 of 10.25 x 9.06 x 0.44.
+LabBoom truss chords 0.48 x 0.75 m.
+Mock socket (C01): 792 flat-shaded vertices a collar, 24 shells, no bevels.
+Code read: GameApp/BaseStation.cpp:67 COLLAR_GIRTH = {16.0, 23.0} (core, reach); :571 a planned collar is placed with lamp 1, a free one 0; :680-690 one BuildFrame instance, stretched by section height / frame Top, lamp left at 0. GameApp/ArrivalScreen.cpp:390-405 the collars' dashed outline is drawn at the section's reach.

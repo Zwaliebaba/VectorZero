@@ -1,0 +1,11 @@
+frame,draws,triangles,vertices,lights,distinctParts
+p-start,6,25176,20259,10,4
+p-week1,14,45524,36525,45,12
+p-building,9,30644,24569,18,7
+p-dock-rest,22,85960,71789,67,18
+t-mid,27,110320,86855,99,19
+p-full,55,230236,181017,223,21
+p-full-shield,61,264220,199451,223,23
+p-siege,12,53988,39989,34,7
+p-arrival-05-bell-072,9,32064,27304,18,7
+p-arrival-07-side-103,9,32064,27304,18,7

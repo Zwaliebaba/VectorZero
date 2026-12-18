@@ -1,0 +1,112 @@
+--- Tools/ScreenPreview/Driver.cpp
++++ ReviewDriver.cpp
+@@ -442,9 +442,13 @@
+   }
+ 
+   // One finger dragged by _delta from the middle, in one step.
++  // Review-only: where a pan starts. The committed driver always starts at the window's middle, which on the phone's
++  // full-station layout lies over a panel, so the drag never reaches the station.
++  std::optional<NeuronClient::Point> m_reviewPanFrom;
++
+   void Pan(NeuronClient::Point _delta)
+   {
+-    const NeuronClient::Point middle = Middle();
++    const NeuronClient::Point middle = m_reviewPanFrom.value_or(Middle());
+     NeuronClient::InputEvent start;
+     start.kind = NeuronClient::InputKind::PanStart;
+     start.position = middle;
+@@ -1451,7 +1455,7 @@
+     }
+   }
+   else if (scenario != "arrival" && scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" &&
+-           !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario) && !IsOtherBase(scenario) &&
++           !scenario.starts_with("review-") && !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario) && !IsOtherBase(scenario) &&
+            scenario != "textured-slab" && scenario != "textured-slab-bare")
+   {
+     Usage();
+@@ -1715,6 +1719,67 @@
+     };
+     screen = base->MakeScreen();
+   }
++  else if (scenario.starts_with("review-"))
++  {
++    // REVIEW ONLY (Design/Reviews/2026-12-18-Models): stations the committed driver has no scenario for, drawn by the
++    // game's own base screen. review-full is LightBench's HighestPlan (every module at its highest) with the Dock full;
++    // review-mid a station half grown. "-shield" adds Shield 5, "-dock" opens the Ships panel (the Dock's glide),
++    // "-dark" is a station being founded there (its lamps out), "-siege" stands raiders off it.
++    base.emplace(GameApp::BaseFixture(GameApp::BaseFixture::Moment::WeekOne));
++    base->screen.OfferSystem(true);
++    const bool full = scenario.starts_with("review-full");
++    const bool dark = scenario.find("-dark") != std::string::npos;
++    const bool siege = scenario.find("-siege") != std::string::npos;
++    if (scenario.find("-dock") != std::string::npos)
++    {
++      base->screen.OpenDock(true);
++    }
++    if (scenario.find("-shield") != std::string::npos)
++    {
++      base->walls = GameApp::SHIELD_TOP_LEVEL;
++    }
++    base->amend = [full, dark, siege](GameApp::BaseSnapshot& _base)
++    {
++      using CommonLogic::ModuleKind;
++      using CommonLogic::ShipKind;
++      const std::array<ModuleKind, 7> families = {ModuleKind::Depot,   ModuleKind::Shipyard, ModuleKind::Habitat, ModuleKind::Dock,
++                                                  ModuleKind::Command, ModuleKind::Lab,      ModuleKind::Array};
++      const std::array<std::int32_t, 7> highest = {6, 3, 6, 5, 5, 3, 4};
++      const std::array<std::int32_t, 7> middle = {2, 1, 3, 2, 3, 1, 2};
++      _base.sites.clear();
++      for (std::size_t family = 0; family < families.size(); ++family)
++      {
++        _base.sites.push_back({families[family], full ? highest[family] : middle[family]});
++      }
++      _base.commandLevel = full ? 5 : 3;
++      _base.queue.clear();
++      _base.ships.clear();
++      const std::vector<ShipKind> kinds = full ? std::vector<ShipKind>{ShipKind::Survey, ShipKind::Guard, ShipKind::Settler, ShipKind::Freighter,
++                                                                       ShipKind::Guard, ShipKind::Survey, ShipKind::Freighter}
++                                               : std::vector<ShipKind>{ShipKind::Survey, ShipKind::Freighter};
++      for (std::size_t index = 0; index < kinds.size(); ++index)
++      {
++        GameApp::BaseShip ship;
++        ship.ship = 50 + static_cast<std::uint32_t>(index);
++        ship.kind = kinds[index];
++        ship.place = _base.place;
++        _base.ships.push_back(ship);
++      }
++      _base.seatDocked = true;
++      _base.traderDocked = _base.now;
++      if (dark)
++      {
++        _base.ships.clear();
++        _base.traderDocked.reset();
++        _base.foundingEnds = _base.now + CommonLogic::SimDuration::Hours(26);
++      }
++      if (siege)
++      {
++        _base.siegeSince = _base.now;
++      }
++    };
++    screen = base->MakeScreen();
++  }
+   else if (IsDockScene(scenario))
+   {
+     // The ships at the Dock (C-18), over the first week, with a Dock of 2 on a free site so that they have arms to wait at,
+@@ -1913,6 +1978,17 @@
+         driver.Wheel(amount, where);
+       }
+     }
++    else if (action.starts_with("from:"))
++    {
++      // Review-only: "from:X,Y" sets where the following pans start.
++      const std::optional<NeuronClient::Point> from = ParsePoint(action.substr(5));
++      if (!from.has_value())
++      {
++        Usage();
++        return 2;
++      }
++      driver.m_reviewPanFrom = from;
++    }
+     else if (action.starts_with("pan:"))
+     {
+       const std::optional<NeuronClient::Point> delta = ParsePoint(action.substr(4));

@@ -1,0 +1,137 @@
+## 1. The seat ship's bell: sides of each ring (distinct angles of the vertices on it)
+  exit, inner wall   z  15.000 m  radius 1.677 to 1.686 m  sides 16
+  exit, outer wall   z  15.000 m  radius 1.938 to 1.949 m  sides 16
+  throat             z  12.095 m  radius 0.756 to 0.760 m  sides 16
+  Exhaust disc       radius 0.741 m, 32 sides
+  a 16-sided throat of circumradius 0.756 m has an inradius of 0.741 m
+## 2. Members: each connected shell's three extents along its own principal axes
+  Collar: 63 shells
+      6 x    2.42 x   2.61 x    2.63 m  truss
+     24 x    0.72 x   2.46 x    2.66 m  accent
+     24 x    2.11 x   2.36 x    2.68 m  panel
+      1 x    4.13 x   5.76 x    5.76 m  panel
+      6 x    1.15 x   1.25 x    7.95 m  hull
+      1 x   14.00 x  14.00 x   14.00 m  hull
+      1 x   12.60 x  32.51 x   32.58 m  truss
+  CommandCap: 41 shells
+      2 x    1.22 x   1.22 x    2.22 m  panel
+      1 x    1.26 x   1.26 x    2.22 m  panel
+      3 x    2.26 x   2.30 x    2.60 m  accent
+      6 x    1.11 x   1.80 x    3.00 m  panel
+      1 x    0.24 x   0.27 x    5.02 m  truss
+      1 x    0.24 x   0.27 x    6.52 m  truss
+     12 x    0.54 x   5.00 x    6.65 m  hull
+      1 x    0.24 x   0.27 x    8.02 m  truss
+      2 x    0.28 x   0.28 x   10.08 m  truss
+      4 x    0.32 x   0.32 x   10.08 m  truss
+      6 x    1.00 x   2.82 x   10.73 m  panel
+      1 x    2.00 x  14.88 x   14.88 m  hull
+      1 x    6.27 x  38.11 x   44.00 m  hull
+  ShieldCoil: 50 shells
+     24 x    1.17 x   1.66 x    2.04 m  truss
+     24 x    1.51 x   1.89 x    4.41 m  panel
+      2 x    0.54 x 250.62 x  250.62 m  panel
+  Keel: 96 shells
+      2 x    0.70 x   0.70 x    3.20 m  truss
+      4 x    0.65 x   1.42 x    3.60 m  truss
+      4 x    3.35 x   3.60 x    4.11 m  panel
+     12 x    0.61 x   2.00 x    4.46 m  hull
+     12 x    0.91 x   2.01 x    4.73 m  accent
+      4 x    1.38 x   1.44 x    5.47 m  accent
+      4 x    1.69 x   1.94 x    6.42 m  hull
+      4 x    1.02 x   1.02 x    6.63 m  truss
+      8 x    1.03 x   1.03 x    6.63 m  truss
+      1 x    0.80 x   6.70 x    6.70 m  hull
+     12 x    1.58 x   4.78 x    8.52 m  panel
+      1 x    6.40 x   6.40 x    9.00 m  accent
+      2 x    0.88 x   0.88 x    9.50 m  truss
+      2 x    1.98 x   2.00 x   11.82 m  truss
+      1 x    1.01 x  14.78 x   14.78 m  accent
+      3 x    1.40 x   7.11 x   15.49 m  truss
+      1 x    1.40 x   7.11 x   15.50 m  truss
+      2 x    1.10 x   1.10 x   18.82 m  panel
+      1 x    0.60 x  22.30 x   22.30 m  hull
+      1 x    0.82 x  22.74 x   22.74 m  truss
+      1 x    1.15 x  23.14 x   23.14 m  panel
+      1 x    1.56 x  29.80 x   29.80 m  truss
+      1 x   22.00 x  22.00 x   32.00 m  hull
+      4 x    0.46 x  10.06 x   33.00 m  panel
+      4 x    0.14 x   0.53 x   33.20 m  truss
+      2 x    0.64 x   0.64 x   36.30 m  truss
+      2 x    1.20 x   1.20 x   37.00 m  truss
+## 3. Lights in the files: colour, candela, and the triangles of lamp material
+  Keel         lights 6  {((1.0, 0.67, 0.26), 1668): 4, ((1.0, 0.67, 0.26), 883): 2}  lamp triangles 72
+  DepotTier    lights 0  {}  lamp triangles 0
+  DepotTank    lights 8  {((1.0, 0.67, 0.26), 954): 8}  lamp triangles 96
+  ShipyardEnd  lights 0  {}  lamp triangles 0
+  ShipyardBay  lights 8  {((1.0, 0.67, 0.26), 917): 8}  lamp triangles 16
+  HabitatRing  lights 8  {((1.0, 0.67, 0.26), 2617): 8}  lamp triangles 160
+  DockHub      lights 0  {}  lamp triangles 0
+  DockArm      lights 2  {((1.0, 0.67, 0.26), 770): 2}  lamp triangles 652
+  CommandCore  lights 4  {((1.0, 0.67, 0.26), 4775): 4}  lamp triangles 180
+  CommandDeck  lights 4  {((1.0, 0.67, 0.26), 3151): 4}  lamp triangles 144
+  CommandCap   lights 0  {}  lamp triangles 0
+  LabCore      lights 0  {}  lamp triangles 0
+  LabBoom      lights 3  {((1.0, 0.67, 0.26), 1432): 1, ((1.0, 0.67, 0.26), 180): 2}  lamp triangles 18
+  ArrayMast    lights 4  {((1.0, 0.67, 0.26), 821): 2, ((1.0, 0.67, 0.26), 223): 2}  lamp triangles 48
+  ArrayTip     lights 0  {}  lamp triangles 0
+  Collar       lights 0  {}  lamp triangles 0
+  BuildFrame   lights 0  {}  lamp triangles 0
+  ShieldField  lights 0  {}  lamp triangles 0
+  ShieldCoil   lights 0  {}  lamp triangles 0
+  SeatShip     lights 4  {((1.0, 0.67, 0.26), 153): 4}  lamp triangles 88
+  SurveyShip   lights 4  {((1.0, 0.67, 0.26), 306): 2, ((1.0, 0.67, 0.26), 1019): 2}  lamp triangles 116
+  GuardShip    lights 4  {((1.0, 0.67, 0.26), 891): 4}  lamp triangles 88
+  Freighter    lights 4  {((1.0, 0.67, 0.26), 573): 4}  lamp triangles 88
+  Settler      lights 8  {((1.0, 0.67, 0.26), 3994): 8}  lamp triangles 128
+  Trader       lights 6  {((1.0, 0.67, 0.26), 306): 4, ((1.0, 0.67, 0.26), 796): 2}  lamp triangles 132
+  Raider       lights 8  {((1.0, 0.67, 0.26), 344): 8}  lamp triangles 96
+  Exhaust      lights 0  {}  lamp triangles 0
+  distinct light colours in all files: {(1.0, 0.67, 0.26): 85}
+## 4. Sides of each station part's foot and head (distinct angles at the largest radius there)
+  Keel         foot y   0.0 m, radius 15.10 m,  8 sides | head y  44.0 m, radius  7.00 m, 24 sides
+  Collar       foot y   0.0 m, radius  7.00 m,  8 sides | head y  14.0 m, radius  7.00 m,  8 sides
+  DepotTier    foot y   0.0 m, radius  7.00 m, 12 sides | head y  20.0 m, radius  7.00 m, 12 sides
+  ShipyardEnd  foot y   0.0 m, radius  7.00 m, 12 sides | head y   3.0 m, radius  7.00 m, 12 sides
+  HabitatRing  foot y   0.0 m, radius  7.00 m, 12 sides | head y  13.0 m, radius  7.00 m, 12 sides
+  DockHub      foot y   0.0 m, radius  7.00 m, 12 sides | head y  12.0 m, radius  7.00 m, 12 sides
+  CommandCore  foot y   0.0 m, radius  7.00 m,  6 sides | head y  36.0 m, radius  6.16 m, 24 sides
+  CommandDeck  foot y   0.0 m, radius 20.00 m,  6 sides | head y  12.0 m, radius 21.40 m,  6 sides
+  CommandCap   foot y   0.0 m, radius 20.00 m,  6 sides | head y  15.2 m, radius 14.66 m,  1 sides
+  LabCore      foot y   0.0 m, radius  7.00 m, 12 sides | head y  24.0 m, radius  7.00 m, 12 sides
+  ArrayMast    foot y   0.0 m, radius  4.00 m, 12 sides | head y  24.2 m, radius  2.40 m,  2 sides
+  BuildFrame   foot y  -0.4 m, radius 34.00 m,  8 sides | head y  20.4 m, radius 34.00 m,  8 sides
+## 5. Share of surface area by material, per cent (from ../Metrics/Topology.csv)
+  part           hull panel glass  lamp truss accent
+  Keel          26.6  44.2   0.0   0.5  21.5   7.2
+  DepotTier     40.7  38.5   0.0   0.0  12.0   8.9
+  DepotTank     55.1  22.3   0.0   2.2  16.2   4.3
+  ShipyardEnd   37.4  17.8   0.0   0.0  39.2   5.6
+  ShipyardBay   25.1  31.0   0.0   0.6  36.0   7.4
+  HabitatRing   70.5  18.9   3.7   1.2   2.8   2.8
+  DockHub       43.3  52.5   0.0   0.0   0.0   4.1
+  DockArm       18.3  36.1   0.0   2.5  33.1  10.1
+  CommandCore   29.9  61.0   0.0   1.5   5.7   1.8
+  CommandDeck   26.9  62.8   0.0   2.0   5.3   2.9
+  CommandCap    77.1  18.6   0.0   0.0   2.6   1.7
+  LabCore       49.9  38.9   0.0   0.0   8.7   2.5
+  LabBoom       17.7  39.9   0.0   1.1  30.4  11.0
+  ArrayMast     45.2  23.5   0.0   1.4  26.9   2.9
+  ArrayTip      19.2  14.5   0.0   0.0  57.2   9.0
+  Collar        32.2  25.4   0.0   0.0  28.2  14.3
+  BuildFrame     8.4  20.6   0.0   0.0  57.4  13.6
+  ShieldCoil     0.0  91.9   0.0   0.0   8.1   0.0
+  SeatShip      37.7  28.0   5.5   0.5  12.0  16.3
+  SurveyShip    42.2  30.9   2.9   0.9  17.7   5.3
+  GuardShip     34.4  35.8   1.5   0.3  10.6  17.3
+  Freighter     37.4  35.1   0.3   0.1  20.1   6.9
+  Settler       45.0  38.0   0.0   0.6  14.8   1.5
+  Trader        31.8  36.3   0.3   0.2  18.4  13.1
+  Raider         1.9  50.2   1.9   0.5  36.8   8.7
+## 6. A lamp against the hull, in d-dock-close-crop-guard-trader-960-900-1860-1400.png (software preview)
+  lamp block at the Dock arm     at (396, 247)  sRGB (241, 211, 162)  relative luminance 0.679
+  lamp block, second             at (770, 326)  sRGB (241, 211, 162)  relative luminance 0.679
+  sunlit hull, trader's sphere   at (520, 170)  sRGB (208, 196, 177)  relative luminance 0.561
+  sunlit hull, Command           at (600, 20)  sRGB (210, 198, 178)  relative luminance 0.573
+  lit window, Command            at (520, 38)  sRGB (178, 139, 94)  relative luminance 0.287
+  dark band beside it            at (560, 38)  sRGB (79, 62, 44)  relative luminance 0.053

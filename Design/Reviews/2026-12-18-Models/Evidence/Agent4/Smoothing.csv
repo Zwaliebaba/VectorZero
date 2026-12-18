@@ -1,0 +1,28 @@
+part,surfaceSquareMeters,roundShellShare,wideFlatShare,wideFlatLeaningOver5degShare,wideFlatLeaningOver15degShare,worst
+Keel,10755.3,0.374,0.386,0.0,0.0,
+DepotTier,2989.7,0.44,0.396,0.189,0.189,"13.8 m2 panel 10.9x1.3 m leaning 45 deg at (-3.4,10.0,-3.8); 13.8 m2 panel 10.9x1.3 m leaning 45 deg at (3.4,10.0,-3.8); 13.8 m2 panel 10.9x1.3 m leaning 45 deg at (-3.4,10.0,3.8); 13.8 m2 panel 10.9x1.3 m leaning 45 deg at (3.4,10.0,3.8)"
+DepotTank,2170.4,0.729,0.117,0.0,0.0,
+ShipyardEnd,4316.2,0.134,0.739,0.0,0.0,
+ShipyardBay,7875.7,0.183,0.366,0.0,0.0,
+HabitatRing,10631.5,0.53,0.273,0.0,0.0,
+DockHub,2627.0,0.443,0.292,0.0,0.0,
+DockArm,2844.6,0.068,0.578,0.0,0.0,
+CommandCore,23255.4,0.043,0.792,0.0,0.0,
+CommandDeck,11076.4,0.011,0.799,0.0,0.0,
+CommandCap,4989.1,0.098,0.756,0.0,0.0,
+LabCore,5601.0,0.447,0.353,0.0,0.0,
+LabBoom,1132.3,0.377,0.348,0.0,0.0,
+ArrayMast,1559.6,0.242,0.328,0.761,0.49,"6.3 m2 hull 3.0x2.5 m leaning 63 deg at (11.8,14.1,-6.5); 6.3 m2 hull 3.0x2.5 m leaning 63 deg at (11.8,14.1,6.5); 6.3 m2 hull 3.0x2.5 m leaning 32 deg at (14.0,11.2,4.7); 6.3 m2 hull 3.0x2.5 m leaning 32 deg at (14.0,11.2,-4.7)"
+ArrayTip,433.5,0.154,0.135,0.0,0.0,
+Collar,3161.8,0.519,0.245,0.0,0.0,
+BuildFrame,5088.1,0.459,0.283,0.0,0.0,
+ShieldField,571428.2,1.0,0.0,0.0,0.0,
+ShieldCoil,3960.8,0.0,0.331,0.745,0.745,"244.2 m2 panel 250.3x250.3 m leaning 30 deg at (0.0,-0.1,-0.0); 244.2 m2 panel 250.3x250.3 m leaning 30 deg at (0.0,-0.6,-0.0); 244.2 m2 panel 250.3x250.3 m leaning 30 deg at (0.0,0.6,-0.0); 244.2 m2 panel 250.3x250.3 m leaning 30 deg at (0.0,0.1,-0.0)"
+SeatShip,1187.8,0.246,0.468,0.0,0.0,
+SurveyShip,3076.5,0.433,0.36,0.0,0.0,
+GuardShip,9312.9,0.049,0.792,0.123,0.094,"24.5 m2 accent 21.0x1.2 m leaning 45 deg at (-13.7,-3.0,9.2); 24.5 m2 accent 21.0x1.2 m leaning 45 deg at (-13.7,3.0,9.2); 24.5 m2 accent 21.0x1.2 m leaning 45 deg at (-11.0,-3.0,9.2); 24.5 m2 accent 21.0x1.2 m leaning 45 deg at (-11.0,3.0,9.2)"
+Freighter,19805.0,0.022,0.61,0.0,0.0,
+Settler,29417.7,0.602,0.269,0.0,0.0,
+Trader,11195.7,0.0,0.736,0.577,0.013,"10.7 m2 hull 8.1x1.3 m leaning 46 deg at (0.0,-9.1,33.3); 10.7 m2 hull 8.1x1.3 m leaning 46 deg at (0.0,-9.1,36.7); 10.7 m2 hull 8.1x1.3 m leaning 46 deg at (0.0,-0.5,33.3); 10.7 m2 hull 8.1x1.3 m leaning 46 deg at (0.0,-0.5,36.7)"
+Raider,3564.0,0.26,0.535,0.0,0.0,
+Exhaust,1.7,1.0,0.0,0.0,0.0,

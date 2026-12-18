@@ -1,0 +1,12 @@
+Settler bounds (-17.700000762939453, -17.700000762939453, -60.0) (17.700000762939453, 17.700000762939453, 60.0)
+  centred shell: dia 14.1 x 14.1 m, z -59.96 to -59.31, 192 tris
+  centred shell: dia 20.7 x 20.7 m, z -56.96 to -56.04, 256 tris
+plate z -56.95500183105469 -56.04499816894531
+nose plate today, 20.7 m: total crossings with neighbours 0; 54:Trader box gap 4.9 m
+nose plate A2-07, 31 m: total crossings with neighbours 0; 54:Trader box gap 3.1 m
+  plate against a SurveyShip berthed parallel on the next same-side arm (24 m): crossings today 0, with the 31 m plate 0; that hull reaches 10.5 m from its axis
+  plate against a GuardShip berthed parallel on the next same-side arm (24 m): crossings today 0, with the 31 m plate 0; that hull reaches 11.5 m from its axis
+  plate against a Freighter berthed parallel on the next same-side arm (24 m): crossings today 0, with the 31 m plate 0; that hull reaches 5.5 m from its axis
+  plate against a Trader berthed parallel on the next same-side arm (24 m): crossings today 0, with the 31 m plate 0; that hull reaches 12.1 m from its axis
+  plate against a Settler berthed parallel on the next same-side arm (24 m): crossings today 0, with the 31 m plate 45; that hull reaches 17.7 m from its axis
+  plate against a SeatShip berthed parallel on the next same-side arm (24 m): crossings today 0, with the 31 m plate 0; that hull reaches 7.4 m from its axis

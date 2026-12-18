@@ -1,0 +1,5 @@
+SHOT StartStation-clay-az20-el12.png mode=clay az=20 el=12 width_m=128.787 m_per_px=0.14310 sun_az=-20 sun_el=30 lamps=lit camera=ortho
+SHOT SeatShip-belly-clay-az25-el-40.png mode=clay az=25 el=-40 width_m=47.086 m_per_px=0.03924 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+SHOT SeatShip-bell-shot5-like-star.png mode=star az=0 el=12 width_m=10.580 m_per_px=0.00827 sun_az=-40 sun_el=30 lamps=lit camera=persp fov 20.0
+SHOT SeatShip-bell-shot5-like-clay.png mode=clay az=0 el=12 width_m=10.580 m_per_px=0.00827 sun_az=-40 sun_el=30 lamps=lit camera=persp fov 20.0
+SHOT StartStation-materials-az20-el12.png mode=materials az=20 el=12 width_m=128.787 m_per_px=0.14310 sun_az=-20 sun_el=30 lamps=lit camera=ortho
