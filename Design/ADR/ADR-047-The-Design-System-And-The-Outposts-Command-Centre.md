@@ -251,6 +251,16 @@ By the owner's choice of 18 December 2026, on the models review of that day (`De
 
 **How it was measured.** The distances and the boxes are read from the preview driver's draw lists of `base-siege` at the three size classes, and the pictures are the software preview's (`Tools/ScreenPreview`), which is not a GPU capture. The C++ tests were not run where the change was made: they run on Windows in CI.
 
+## Amended, 18 December 2026: the free site's part, and its girth (D356)
+
+By the owner's choice of 18 December 2026 on the models review of that day (its backlog's B6): the free site's part was an open ring of struts 16.4 m out from the axis, which read as scaffolding left behind and cost 2,886 vertices a part, three or more of them on every first screen. It is rebuilt (`Tools/StationModels/Edits/Collar.py`) as a length of spine of 6 m radius between two plates of 7 m, with six stub arms 1.2 m square reaching to housings between 11.4 and 12 m from the axis, each holding a lamp strip 0.5 m by 1.5 m. Its `Top` is at 14 m as before, so nothing above it moves. It is 1,056 vertices and 536 triangles, and its accent, one band on the spine, is 2.0% of its surface.
+
+**The girth.** `COLLAR_GIRTH` is {7, 13} where it was {16, 23}: the core is the plates' radius, which is where a callout's hairline ends and what the section's box for the sky's share is taken from, and the reach clears the housings by a metre. A free site always stands between the keel and a module, both wider than it, so its reach sets no frame. The review's sentence was "about {12, 14}"; the core at 12 would end a callout's hairline in the air between two arms, so it is the body's, as the Dock's is. That is the leader's reading.
+
+**The lamps.** A planned site already drew its part with a lamp share of 1 and a free one with 0 (`BaseStation.cpp`), so the six strips light when a site is planned and are dark lenses on a free one (ADR-072, D355), with no change to the code that sets the share.
+
+**Checked.** `Tools/StationModels/Check.py` reads the file clean. In the software preview the first screen's three free sites read as the spire's own, and a planned site shows its strips lit. `Tests/GameAppTests/StationTable.h` keeps a box for this part of 16.4 m, the old ring's: it is a fixture of its own that reads no file, the tests that use it could not be run where the change was made, and it is left as it was.
+
 ## Amended, 15 December 2026: the ships at the station (C-18)
 
 `Game/Station.md` section 4 is built. Each ship of the base's that is docked here waits at the station as its own hull from the baked table (the survey ship, the settler, the guard ship and the freighter, `HullOf`), and the trader's while it calls (D125). All of them are at true scale (D302); no hull is enlarged. They replace the docked darts beside the Dock's or Command's callout, which C-16 drew in the meantime.

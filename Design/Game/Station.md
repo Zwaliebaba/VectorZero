@@ -84,6 +84,12 @@ A built ship waits at the Dock's arms as a small solid of its own: the survey sh
 
 **Set aside:** ships drawn two to three times larger at the Dock.
 
+**Decided (D357). A siege's raiders stand near enough to be read.** By the owner's choice of 18 December 2026, on the models review of that day (`Reviews/2026-12-18-Models`). They hold 700 to 800 m beyond the station, where they held 3 km and were flecks of 22 pixels on the phone. They carry no light of their own, as the wreck carries none, and three pale faces, the fronts of the two engines and of the pod, are what the eye finds on a dark hull. They stay at their true scale (D302). ADR-047 carries it as built: 750 m.
+
+**Decided (D359). Where a ship berths is the view's to say.** By the owner's choice of 18 December 2026. Which berth a ship takes at the Dock is no rule of the game and nothing saved, so the view places ships so that no hull passes through another: a ship takes the first free berth at which it clears the ships two arms above and below it, and the Settler and the Trader do not take Command's berths while there is a Dock. ADR-047 carries the rule as built.
+
+**A reading, in D359.** The visiting Trader takes a free arm that clears, and the line beyond the arms when none does. The review had it on the line.
+
 **The seat's own ship.** The seat is docked at a body or aboard a ship on its flight (`SeatLocation`, D5). When the seat is at home, its ship is the one at Command's lock. It is the small ship of the arrival.
 
 ## 5. The arrival and the switch
@@ -122,6 +128,8 @@ A later launch opens on the lit station while the empire is one bound group, and
 **Decided (D338). The wreck is sunlit, not a silhouette,** by the owner's confirmation of the leader's reading. Hollin is full because the star is behind whoever looks at it, so a hull seen against Hollin is lit by the same star (D193). What marks it as dead is that it carries no light and turns slowly, with nothing holding it.
 
 **Decided (D333). The film's warm-up, and the wreck seen in the film alone.** By the owner's choices of 17 December 2026, on what the storyboard found. The core can warm no faster than it cools, 83 K/s (D327), so the engine cannot light at a stroke: it comes up from dark to white over some 32 s while the ship still coasts, at a flow of hydrogen too small to brake it. Seen from behind Command that is a point of a pixel, so the warm-up has a shot of its own, close on the bell, before the burn is seen from the station. And the base view cannot look round, so the wreck is in the film alone until the story's first discovery gives the player a way to see it. **Set aside:** the warm-up seen from behind Command only; a look round added to the base view; the wreck as a speck in the base view's frame.
+
+**Decided (D358). The core's face lights the bell.** By the owner's choice of 18 December 2026, on the models review of that day. One light at the throat, following the core's temperature, lights the bell's inner wall, so the wall answers the core as it warms and cools. D327 had the bell dark and set the face's light aside until its cost was measured. The plume stays dark and unseen, and the light reaches nothing beyond the bell. It is not built: it comes with the bell's rebuild, the review's B1.
 
 **Decided (D351). The film's polish,** by the owner's confirmation of 18 December 2026 of the leader's readings on the owner's brief of that day, which asked for the film reviewed and refined with its direction, its physics (D193), its story and its rules kept. ADR-073 carries each as built and measured.
 
@@ -191,6 +199,19 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **Decided (D321). The star casts shadows.** Every part and every ship shades whatever lies behind it from the star, on the station and on the ships at it, so a module shades the one below it and a docked ship shades its berth. Valen is the Sun's twin seen from 8.6 AU, a disc of 0.062°, so its shadows are near hard: a caster 100 m off gives an edge about 11 cm wide. The shadow follows the star's direction in the station's own frame, so it moves with a drag or a glide, and its cost is measured on the tablet and the desktop first, by the measure C-30 began (ADR-078). It comes after the textures. **Set aside:** no shadows from the star, which lets the star light faces it cannot reach.
 
+**Decided (D355). The lit look, and what the renderer is opened for.** By the owner's choices of 18 December 2026, on the models review of that day, which found the lit station reading as painted and the pass paying for pixels it never shows. The renderer is opened for three things now, each behind a developer's switch until a device has shown it: four samples a pixel, the depth drawn before the light, and the lit rooms. ADR-072 carries each as built, with its figures.
+
+- **An unlit lamp is a dark lens.** A lamp that is off shows the panel's colour and not its own, so a station without power shows no lamps. This one is the look as built, with no switch.
+- **The lit rooms keep their amber.** Lit glass and the windows show three times their light, bent under the screen's white so that their hue holds; nothing lit turns white. Provisional: it stays behind `--lit-rooms` until the owner has seen it on native captures beside the look as built.
+- **Four samples a pixel** are the tablet's frame time to decide.
+- **The depth first** stays behind `--depth-first` until the tablet's measure says what it saves.
+- **Bloom** is taken if the tablet holds it, and with it a lamp's face stands at three times its light and never four. It is not built.
+- **The ambient** is left as it is until a device shows the look.
+
+**A reading, in D355.** With the lit rooms on, a lit lamp's face shows `lerp(1, 3, share²)` times its colour, where the owner's answer kept the lamp's level as it is without bloom: under the shoulder a face left at its level would stand below the windows beside it.
+
+**Set aside (D355):** windows and lamps that clip to white; and, held as options with their bounds, a highlight, an occlusion term and plating by shader, the review's R5 to R7, which came back small on this set.
+
 **The renderer gains** a depth buffer and one lit pipeline for triangles. The planet, the star and the text stay as they are, and the station is drawn over the body's disc.
 
 **Decided (D307). The station's views have the system map's sky.** Behind the station, on the base screen, in the developer bench and in the arrival, the stars are the system map's, laid on the sky by direction (D223, ADR-052), in place of the base screen's flat field. They stay fixed to the sky, so they move as the camera turns or glides to the Dock (D302) and in the arrival's free look, and never with the screen. They are faint, and dimmer while a sunlit moon or station fills the view, as an eye or a camera sees them at 1.3% of Earth's light (D193). **Set aside:** stars in the bench alone, which leaves the base screen's flat field to slide with the screen once the camera moves; and more or brighter stars, which the light out here does not allow.
@@ -230,6 +251,17 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **Decided (D336). The revised renders are approved.** The owner approved the renders made after D302's corrections: no wings or fins, a fission reactor at the keel, and radiators where heat is made.
 
-**Open, for the owner:** the lit look on the device, from C-14, in C-12's runs.
+**Decided (D356). The models' corrections.** By the owner's choices of 18 December 2026, on the models review of that day (`Reviews/2026-12-18-Models`), whose backlog names each:
+
+- **The free site** is a length of spine with six stub arms, each ending in a housing with a lamp strip, lit while the site is planned. Built.
+- **Accent is the seat's.** It is kept for the seat's own station and ships: the Trader and the Raider carry none. Built for those two. A stronger blue is chosen by drawing both candidates, and the bands on the seat's own parts are not yet moved.
+- **The radiators go pale.** Provisional: after one test picture of the keel and the seat's ship both ways, which can overturn it.
+- **The seat's ship's hull** is decided on block-outs, in the film's second, fifth and seventh shots and at 23 pixels, before it is rebuilt.
+- **The Shield's coils** wait for a device's frame at four samples. D310 stands until then.
+- **The budget of vertices.** The faces no view can see come out of the files first; the loader's limit is raised after that, if the models still need it.
+
+**A reading, in D356.** `truss` is darker, (0.24, 0.245, 0.25) where it was (0.352, 0.353, 0.35), the middle value between hull and panel: the review's, applied by the leader in every file without a question to the owner. And the Trader's accent became `truss`, where the review left it between `panel` and `truss`.
+
+**Open, for the owner:** the lit look on the device, from C-14, in C-12's runs; and with it, D355's three switches: the lit rooms beside the look as built, the frame time at four samples, and what the depth drawn first saves.
 
 **The pages that follow the build.** `Game/System-Map-Look.md` 2.15 and `Game/Playtest-8-December.md` 2.17, `UIDesignSystem.md` 7 and 10 and `Game/Story.md` carry a line for the decisions above and describe today's build until the station replaces it; each is rewritten in the pull request that changes what it describes. ADR-041, ADR-047 and ADR-050 gain their amendments the same way, and the pipeline gets an ADR of its own at C-14.
