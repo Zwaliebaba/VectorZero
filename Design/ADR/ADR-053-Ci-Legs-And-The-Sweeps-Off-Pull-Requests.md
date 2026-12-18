@@ -167,3 +167,8 @@ The logic legs' restore keys begin no other leg's, and on the last two of those 
 **Why not a new key for every leg.** A mark after the id in every key, which no id could hold, would keep the rule without naming it, but every leg would then start with no file. On run 50256172676, on main, the second logic leg ran 282 tests in 1,104 s, and four of them took 187, 146, 145 and 105 s. Packed from its own file its shards ran 277 to 281 s, against a deadline of 360 s. Dealt round-robin, any two of the four on one shard make 250 s or more before that shard's part of the other 521 s, so 380 s if the rest fell evenly. Whether the four fall on four shards when dealt in turn was not measured, and this change does not put it to the test. The client leg dealt round-robin ran 74 to 141 s a shard on #258 and 97 to 184 s on #255.
 
 **What follows the id.** The leg's two artifacts are named by it, so they are `build-log-x64-app` and `test-results-x64-app`; nothing in the tree reads either by name. The job is named from the leg's `name`, which is unchanged, so the check is still "Debug|x64".
+
+**Measured on this change's own runs.** Run 50261196689, the first, on 3fd7fb5:
+
+- The client leg found no file: "Cache not found for input keys: test-durations-Debug-x64-app-50261196689-1, test-durations-Debug-x64-app-". It dealt its 721 tests round-robin, its shards ran 114, 127, 132 and 69 s, all 721 passed, and it saved `test-durations-Debug-x64-app-50261196689-1`.
+- The logic legs restored `test-durations-Debug-x64-logic-1-50256172676-1` and `-2-50256172676-1`, main's, knew 239 of 239 and 280 of 280, and ran 189 to 239 s and 198 to 200 s a shard.
