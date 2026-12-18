@@ -1044,6 +1044,18 @@ constexpr std::int64_t HEARING_HALF_SPAN_MILLISECONDS = 20;
 
 } // namespace
 
+ArrivalPremiseVoice ArrivalPremiseVoiceAt(const Arrival& _arrival, std::int64_t _nowMilliseconds) noexcept
+{
+  const ArrivalShot& shot = ARRIVAL_SHOTS[_arrival.ShotIndex(_nowMilliseconds)];
+  const std::int64_t film = _arrival.FilmMilliseconds(_nowMilliseconds);
+  // From the line's laying in until it begins to fade out.
+  if (shot.line == 0 || film < shot.lineFromMilliseconds || film >= shot.lineUntilMilliseconds - ARRIVAL_LINE_FADE_MILLISECONDS)
+  {
+    return {};
+  }
+  return {shot.line, film < shot.lineFromMilliseconds + ARRIVAL_PREMISE_VOICE_LATE_MILLISECONDS};
+}
+
 ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians, float _lockHeightMeters,
                                 double _aspect, double _lookYawRadians, double _lookPitchRadians, std::int64_t _nowMilliseconds) noexcept
 {
@@ -1087,6 +1099,7 @@ ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _pla
     static_cast<std::int64_t>(std::llround(heat * ARRIVAL_CORE_KELVIN / ARRIVAL_CORE_FALL_KELVIN_PER_SECOND * 1000.0));
   hearing.lock = ArrivalDockPoint(_turnRadians, _lockHeightMeters, _plan.geometry);
   hearing.docked = _arrival.DockedOnCourse(_nowMilliseconds);
+  hearing.premise = ArrivalPremiseVoiceAt(_arrival, _nowMilliseconds);
   return hearing;
 }
 
