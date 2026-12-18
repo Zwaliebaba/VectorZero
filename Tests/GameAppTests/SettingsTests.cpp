@@ -522,6 +522,18 @@ public:
     Assert::IsFalse(veil.front().key == cards.front().key, L"Each outpost's store is its own");
   }
 
+  TEST_METHOD(TheOutpostsViewIsHeardOnItsTabAndNothingOfItOnTheMap)
+  {
+    // C-40 (D329): the world events are the base view's; the map, a chart at the scale of AU, places no sound.
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.BaseHearingNow().has_value(), L"The outpost's screen on show is heard");
+    static_cast<void>(bench.Tap(L"System map"));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.screen.BaseHearingNow().has_value(), L"Nothing on the map");
+  }
+
   TEST_METHOD(ARaidToAnswerReachesTheCuesAsAThreat)
   {
     constexpr CommonLogic::ForceId SCOUT{9};

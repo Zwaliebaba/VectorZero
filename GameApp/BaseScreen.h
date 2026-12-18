@@ -122,6 +122,12 @@ public:
   {
     return m_layout;
   }
+  /// What the last frame let the player hear (D329): its ships leaving and arriving, and a strike on its Shield.
+  [[nodiscard]] const BaseHearing& Hearing() const noexcept
+  {
+    return m_hearing;
+  }
+
   [[nodiscard]] std::optional<std::uint32_t> SheetSite() const noexcept
   {
     return m_sheet.Site();
@@ -320,6 +326,8 @@ private:
   /// A siege's raiders standing off beyond the station, and their fire landing on a built Shield (C-17).
   void ShowSiege(const BaseSnapshot& _base, const NeuronClient::Rect& _box, const StationCamera& _camera, double _turnRadians,
                  std::vector<NeuronClient::MeshInstance>& _instances);
+  /// What this frame lets the player hear (D329): Hearing(), from what ShowDockedShips and ShowShield drew.
+  void Hear(const StationPlan& _plan, const StationCamera& _camera, double _turnRadians);
   void ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
                   NeuronClient::MeshScene& _scene, std::vector<NeuronClient::MeshInstance>& _instances);
   /// The ships waiting at the station of _plan (C-18): the base's docked here and the trader's while it calls, kept in
@@ -420,6 +428,7 @@ private:
     bool arriving = false;
   };
   std::vector<ShipMove> m_shipMoves;
+  BaseHearing m_hearing;                           // what the last frame let the player hear
   std::vector<ShipBerth> m_berths;                 // the berths of the last frame, in their order
   std::vector<std::uint32_t> m_flyingHere;         // the base's ships flying here in the last frame
   std::optional<CommonLogic::SimTime> m_berthsNow; // the game's time of the last frame's berths

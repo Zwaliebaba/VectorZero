@@ -4371,6 +4371,95 @@ public:
     Assert::IsFalse(worldOf(NeuronClient::StationPart::GuardShip).has_value());
   }
 
+  TEST_METHOD(AShipLeavingIsHeardOnItsThrustersThenItsDriveAndOneArrivingComesToItsBerth)
+  {
+    // C-40 (D329): the view lets the player hear what it draws: a ship leaving from where it is drawn, on its thrusters for
+    // its back-off and on its drive beyond; one arriving on its drive and then its thrusters, ending at its berth. The ear
+    // is the view's camera.
+    BaseHarness harness(BASE_TABLET, BaseFixture::Moment::WeekOne);
+    std::vector<GameApp::BaseShip> ships = {ShipOf(7, CommonLogic::ShipKind::Survey),
+                                            ShipOf(9, CommonLogic::ShipKind::Freighter, CommonLogic::ShipStatus::Flying)};
+    ships[1].place = L"Veil";
+    DockWith(harness, ships);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().Hearing().moves.empty(), L"Nothing moves, nothing is heard");
+    const GameApp::BaseHearing& resting = harness.Screen().Hearing();
+    Assert::AreEqual(1.0, std::hypot(resting.earForward[0], resting.earForward[1], resting.earForward[2]), 1e-5);
+    Assert::AreEqual(
+      0.0, resting.earForward[0] * resting.earUp[0] + resting.earForward[1] * resting.earUp[1] + resting.earForward[2] * resting.earUp[2],
+      1e-5, L"Up is square to forward");
+
+    ships[0].status = CommonLogic::ShipStatus::Flying;
+    ships[0].toPlace = L"Veil";
+    ships[1].status = CommonLogic::ShipStatus::Docked;
+    now += 16;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    const std::vector<GameApp::HeardShipMove> first = harness.Screen().Hearing().moves;
+    Assert::AreEqual(std::size_t{2}, first.size());
+    const auto leaving = std::ranges::find(first, false, &GameApp::HeardShipMove::arriving);
+    const auto arriving = std::ranges::find(first, true, &GameApp::HeardShipMove::arriving);
+    Assert::IsTrue(leaving != first.end() && arriving != first.end());
+    Assert::IsFalse(leaving->drive, L"Backing off its berth on its thrusters");
+    Assert::IsTrue(arriving->drive, L"Coming in on its drive");
+    const auto distance = [](const std::array<double, 3>& _a, const std::array<double, 3>& _b)
+    { return std::hypot(_a[0] - _b[0], _a[1] - _b[1], _a[2] - _b[2]); };
+    Assert::IsTrue(distance(leaving->place, leaving->berth) < 1.0, L"Heard from its berth as it starts");
+    Assert::IsTrue(distance(arriving->place, arriving->berth) > 50.0, L"Heard from far off as it comes");
+
+    now += 2'500;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    const std::vector<GameApp::HeardShipMove> midway = harness.Screen().Hearing().moves;
+    Assert::AreEqual(std::size_t{2}, midway.size());
+    for (const GameApp::HeardShipMove& move : midway)
+    {
+      Assert::IsTrue(std::ranges::contains(first, move.key, &GameApp::HeardShipMove::key), L"The same move, frame to frame");
+      Assert::IsTrue(move.drive, L"Midway, each on its drive");
+    }
+
+    // The freighter's last moment: on its thrusters, at its berth.
+    now += 2'500 - 30;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    const std::vector<GameApp::HeardShipMove> last = harness.Screen().Hearing().moves;
+    const auto coming = std::ranges::find(last, true, &GameApp::HeardShipMove::arriving);
+    Assert::IsTrue(coming != last.end());
+    Assert::IsFalse(coming->drive, L"Its thrusters bring it in");
+    Assert::IsTrue(distance(coming->place, coming->berth) < 1.0);
+
+    now += 100;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().Hearing().moves.empty(), L"The map has one, the other is in");
+  }
+
+  TEST_METHOD(AStrikeOnTheShieldIsHeardWhereItLandsWhileItsLightLasts)
+  {
+    BaseHarness harness(BASE_TABLET);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    harness.AmendBase([](GameApp::BaseSnapshot& _base) { _base.walls = 5; });
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().Hearing().strike.has_value());
+    harness.EditScreen().StrikeShield(1.3, 0.5f, now);
+    static_cast<void>(harness.Frame());
+    const std::optional<GameApp::HeardStrike> strike = harness.Screen().Hearing().strike;
+    Assert::IsTrue(strike.has_value() && strike->atMilliseconds == now);
+    const std::array<double, 3> place = strike.value_or(GameApp::HeardStrike{}).place;
+    Assert::IsTrue(std::hypot(place[0], place[2]) > 10.0, L"On the field, out from the spire's axis");
+    now += 900;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().Hearing().strike.has_value(), L"While its light lasts");
+    now += 200;
+    harness.EditScreen().SetClock(now);
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().Hearing().strike.has_value(), L"Not once it is gone");
+  }
+
   TEST_METHOD(AShipsNameAndWhereItIsNeverOverlapInTheShipsPanel)
   {
     // C-18: on the Outpost tab's Ships panel the ship's name is whole and where it is stands apart from it, beside it

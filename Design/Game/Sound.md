@@ -33,6 +33,13 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 | A sheet closed | `PanelClose.wav` | `Ui::SheetsClosed()` |
 | A new card of the log or of what requires attention: news such as an order done, a decision, an offer, a request | `Report.wav` | `SystemScreen::CueCards()`, a card not shown on the frame before |
 | A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
+| The arrival's thrusters, from the cut-off to the lock (C-40) | `ThrusterBrake.wav` | `Arrival::ThrustShare`, placed at the ship's belly |
+| The arrival's cooldown, from the cut-off until the core is cold (C-40) | `VentHiss.wav` | `Arrival::VentShare`, placed at the ship's two side vents |
+| The arrival's docking (C-40) | `DockClamp.wav` | `Arrival::DockedOnCourse`, placed at the lock |
+| A ship backing off its berth, or coming into it (C-40) | `ShipThrusters.wav` | `BaseScreen::Hearing`, placed where the ship is drawn |
+| A ship leaving on its drive, or arriving on it (C-40) | `ShipDrive.wav` | the same |
+| A ship arriving held at its berth (C-40) | `BerthClamp.wav` | the same, as its arrival ends, placed at its berth |
+| The Shield struck (C-40) | `ShieldStrike.wav` | the same, placed where the strike lands |
 
 **Decided (D337). Every new card sounds, and a press is every activation,** by the owner's choice of 18 December 2026 in C-38's review and the owner's confirmation of the leader's reading:
 
@@ -74,7 +81,9 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **A reading. C-38 is built in two parts.** What does not touch the arrival comes first: the Settings page, the two volumes and the mute, the quiet on losing the player's attention, and the interface's, the reports' and the alerts' cues. The arrival's thrusters, vents and docking, and the placed world events, follow the film's course (D330) as C-40. The owner chose the order on 17 December 2026.
 
+**A reading. The world events placed are a ship leaving its berth, a ship arriving at it, and the Shield struck,** the leader's of 18 December 2026 for D329's third family, and only what the base view already draws: a ship leaving backs off on its thrusters and its drive takes it (C-18), heard from where it is drawn, on the frame its move starts, until the map takes it; a ship arriving does the same backwards, and the clamps hold it at its berth as its move ends; and a raider's fire landing on a built Shield (C-21) is heard where it lands, once, at the strike's moment. Each is read from the view's own drawing, never from the run, and none plays on the map, while the player is away, or for a ship at rest. **Left out:** the map's darts and orbits, since the map is a chart at the scale of astronomical units, where a sound placed at a dart would place it nowhere a listener could be; the wreck of the first expedition, which is dead; and the light climbing as a station is brought up, which is not in D329's words and where the music enters (D330). It stays a reading until the owner hears it at G0.
+
 ## 3. Open
 
-- The cue for each world event, named as each is built (C-40).
+- Whether the world events placed are the right ones, for the owner at G0.
 - How the Settings page is laid out, which the owner approves from its pictures on each size.

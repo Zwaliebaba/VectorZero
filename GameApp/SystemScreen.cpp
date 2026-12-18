@@ -567,6 +567,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   SystemScreenResult result;
   m_card.reset();
   m_layout = {};
+  m_baseHearing.reset();
   // While the Settings page is open, Escape closes it and nothing under it (D332).
   if (m_settingsPage.IsOpen() && _ui.TakeEscape())
   {
@@ -827,6 +828,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     shown->screen.SetRailCollapsed(landscape ? m_railCollapsed : m_stripCollapsed);
     shown->screen.SetClock(_wallMilliseconds);
     const BaseScreenResult planet = shown->screen.Show(_ui, {content.left, content.top, content.right, footer.top}, rail, shown->orders);
+    m_baseHearing = shown->screen.Hearing();
     if (landscape)
     {
       m_railCollapsed = shown->screen.RailCollapsed();
