@@ -93,6 +93,21 @@ public:
     Assert::AreEqual(0.0f, NeuronClient::MeshLightReach(0.0f, {1.0f, 1.0f, 1.0f}, std::nullopt, SCALE));
   }
 
+  TEST_METHOD(AGrayBodysLightIsPlancksAgainstTheStar)
+  {
+    // C-36, C-46: Shader/MeshGlowPS.hlsl's GreyBody on the CPU, for a hot face's light on what stands round it. At the
+    // core's 2,700 K a face is 27,963, 16,940 and 6,640 times as bright as a white one under the star, in red, green and
+    // blue; its red passes the white face's at about 1,243 K; and under 500 K it gives none.
+    const std::array<double, 3> burning = NeuronClient::MeshGrayBody(2'700.0);
+    Assert::AreEqual(27'962.6, burning[0], 0.5);
+    Assert::AreEqual(16'940.1, burning[1], 0.5);
+    Assert::AreEqual(6'640.3, burning[2], 0.5);
+    Assert::IsTrue(NeuronClient::MeshGrayBody(1'230.0)[0] < 1.0 && NeuronClient::MeshGrayBody(1'255.0)[0] > 1.0);
+    const std::array<double, 3> cold = NeuronClient::MeshGrayBody(499.0);
+    Assert::AreEqual(0.0, cold[0] + cold[1] + cold[2]);
+    Assert::IsTrue(NeuronClient::MeshGrayBody(500.0)[0] > 0.0);
+  }
+
   TEST_METHOD(LightsStandWithTheirPartsAndGoWithTheirLamps)
   {
     ModelTable table = Boxes(1, 1, 2'000.0f);

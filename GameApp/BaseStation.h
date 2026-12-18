@@ -362,8 +362,10 @@ struct StationLights
   std::vector<NeuronClient::MeshLight> lights;
   NeuronClient::MeshLightAssignment assignment;
 };
-/// The lights of _instances' lit parts at StationLightScale, each instance given its lights in turn.
-[[nodiscard]] StationLights LightStation(const NeuronClient::ModelTable& _table, std::span<NeuronClient::MeshInstance> _instances);
+/// The lights of _instances' lit parts at StationLightScale, and after them _more, lights that are no part's lamp; each
+/// instance given its lights in turn.
+[[nodiscard]] StationLights LightStation(const NeuronClient::ModelTable& _table, std::span<NeuronClient::MeshInstance> _instances,
+                                         std::span<const NeuronClient::MeshLight> _more = {});
 
 /// _display's first three parts decoded from display values to light (NeuronClient::LinearFromDisplay), its fourth kept:
 /// how a colour authored as the screen shows it enters the mesh pass, which lights in light (C-25, ADR-072).

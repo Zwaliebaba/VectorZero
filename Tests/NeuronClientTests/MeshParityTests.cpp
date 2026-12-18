@@ -1,9 +1,11 @@
 #include "pch.h"
 
+#include "EngineGlowScene.h"
 #include "GltfModel.h"
 #include "GraphicsDevice.h"
 #include "MeshPipeline.h"
 #include "Png.h"
+#include "StationParts.h"
 #include "SwapChain.h"
 #include "TexturedSlabScene.h"
 #include "UploadRing.h"
@@ -77,11 +79,30 @@ namespace
   return table;
 }
 
-/// The slab drawn by the game's mesh pass on _device, as the frame's pass draws it (Renderer.cpp): into a target cleared to
-/// black, through its sRGB view, at one sample, and read back as 8-bit RGBA rows; with its lit rooms where _litRooms,
-/// and its depth drawn first where _depthFirst.
-[[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
-                                                 bool _litRooms = false, bool _depthFirst = false)
+/// The engine's two parts of glow (C-46) as the game's files give them, GameData/Models beside the test DLL: the core's
+/// exit face, then its plume.
+[[nodiscard]] NeuronClient::ModelTable GlowTable()
+{
+  static_assert(EngineGlow::WIDTH_PIXELS == TexturedSlab::WIDTH_PIXELS && EngineGlow::HEIGHT_PIXELS == TexturedSlab::HEIGHT_PIXELS,
+                "the pictures are compared at one size");
+  const std::filesystem::path models = FixturesFolder().parent_path() / L"GameData" / L"Models";
+  NeuronClient::ModelTable table;
+  std::size_t dropped = 0;
+  Assert::IsFalse(NeuronClient::AddGltfPart(ReadBytes(models / L"Exhaust.glb"),
+                                            static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust), table, dropped)
+                    .has_value());
+  Assert::IsFalse(NeuronClient::AddGltfPart(ReadBytes(models / L"Plume.glb"), static_cast<std::uint32_t>(NeuronClient::StationPart::Plume),
+                                            table, dropped)
+                    .has_value());
+  return table;
+}
+
+/// One part of _table, _instance, under _sceneValue, drawn by the game's mesh pass on _device as the frame's pass draws it
+/// (Renderer.cpp): into a target cleared to black, through its sRGB view, at one sample, and read back as 8-bit RGBA rows;
+/// with the solids' depth drawn first where _depthFirst.
+[[nodiscard]] std::vector<std::uint8_t> DrawPass(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
+                                                 const NeuronClient::MeshScene& _sceneValue, const NeuronClient::MeshInstance& _instance,
+                                                 bool _depthFirst = false)
 {
   ID3D12Device* device = _device.Device();
   constexpr UINT WIDTH = TexturedSlab::WIDTH_PIXELS;
@@ -140,7 +161,7 @@ namespace
   const NeuronClient::UploadAllocation scene =
     ring.Allocate(sizeof(NeuronClient::MeshScene), CONSTANT_ALIGNMENT).value_or(NeuronClient::UploadAllocation{});
   Assert::IsTrue(scene.cpu != nullptr, L"the frame's upload memory holds the scene");
-  const NeuronClient::MeshScene sceneValue = TexturedSlab::Scene(_table, _litRooms);
+  const NeuronClient::MeshScene sceneValue = _sceneValue;
   std::memcpy(scene.cpu, &sceneValue, sizeof(sceneValue));
 
   frame.commandList = list.Get();
@@ -148,7 +169,7 @@ namespace
   frame.widthPixels = WIDTH;
   frame.heightPixels = HEIGHT;
   pipeline.BeginFrame(0);
-  const std::array<NeuronClient::MeshInstance, 1> instances = {TexturedSlab::Instance()};
+  const std::array<NeuronClient::MeshInstance, 1> instances = {_instance};
   pipeline.Record(frame, scene.gpu, sceneValue.starToward, instances, {}, {}, NeuronClient::MESH_IDENTITY, ring);
 
   // Read back.
@@ -205,8 +226,15 @@ namespace
   return pixels;
 }
 
+/// The slab drawn so; with its lit rooms where _litRooms, and its depth drawn first where _depthFirst.
+[[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
+                                                 bool _litRooms = false, bool _depthFirst = false)
+{
+  return DrawPass(_device, _table, TexturedSlab::Scene(_table, _litRooms), TexturedSlab::Instance(), _depthFirst);
+}
+
 /// The game's picture against the preview's, in 8-bit levels: the mean absolute difference of the three channels over the
-/// pixels either drew the slab on, and that count.
+/// pixels either drew on, and that count.
 struct Difference
 {
   double meanLevels = 0.0;
@@ -335,9 +363,36 @@ public:
     Assert::IsTrue(textured.meanLevels <= TEXTURED_LIMIT_LEVELS, figures.c_str());
   }
 
+  TEST_METHOD(TheGamesPassAndThePreviewDrawTheCoresFaceAndItsPlumeAlike)
+  {
+    // C-46: MeshGlowPS.hlsl as the game compiles it, run on WARP, against Tools/ScreenPreview/Render.py's mirror of it:
+    // the core's exit face, cooler at its rim and its seams, and the plume summed along each line of sight.
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    const NeuronClient::ModelTable table = GlowTable();
+    const auto drawn = [&](EngineGlow::Picture _picture, NeuronClient::StationPart _part, const wchar_t* _preview)
+    {
+      const std::optional<std::size_t> part = table.Find(static_cast<std::uint32_t>(_part));
+      Assert::IsTrue(part.has_value());
+      return Compare(
+        DrawPass(device, table, EngineGlow::Scene(_picture), EngineGlow::Instance(_picture, static_cast<std::uint32_t>(part.value_or(0)))),
+        Preview(_preview));
+    };
+    const Difference face = drawn(EngineGlow::Picture::Face, NeuronClient::StationPart::Exhaust, L"EngineFacePreview.png");
+    const Difference plume = drawn(EngineGlow::Picture::Plume, NeuronClient::StationPart::Plume, L"EnginePlumePreview.png");
+    const std::wstring figures =
+      std::format(L"MeshParity: the core's face {:.3f} levels over {} pixels; its plume {:.3f} levels over {} pixels", face.meanLevels,
+                  face.pixels, plume.meanLevels, plume.pixels);
+    Logger::WriteMessage(figures.c_str());
+    Assert::IsTrue(face.pixels > 10'000 && plume.pixels > 10'000, figures.c_str());
+    Assert::IsTrue(face.meanLevels <= GLOW_LIMIT_LEVELS, figures.c_str());
+    Assert::IsTrue(plume.meanLevels <= GLOW_LIMIT_LEVELS, figures.c_str());
+  }
+
 private:
   static constexpr double BARE_LIMIT_LEVELS = 0.05;
   static constexpr double TEXTURED_LIMIT_LEVELS = 1.0;
+  static constexpr double GLOW_LIMIT_LEVELS = 1.0;
 };
 
 } // namespace NeuronClientTests

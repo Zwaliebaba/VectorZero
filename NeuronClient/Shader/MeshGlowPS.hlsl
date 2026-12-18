@@ -15,10 +15,18 @@
 // the frame as light added (MeshResolvePS.hlsl).
 //
 // The same pass draws a hot face of a ship's engine (C-36), on the instances MESH_INSTANCE_HOT marks: what of a nuclear
-// thermal engine burning hydrogen gives light of its own in vacuum (D193). Not its plume: hydrogen has no dipole, and
-// the Balmer lines' upper level is 2.7e-23 of the gas at the core's 2,700 K. Not its bell: the hydrogen cools it on its
-// way to the core. The core's exit face, seen through the throat, is a grey body at the core's temperature: its light is
-// Planck's law at three wavelengths against a white face under the star the scene is lit by.
+// thermal engine burning hydrogen gives light of its own in vacuum (D193). Not its hydrogen: it has no dipole, and the
+// Balmer lines' upper level is 2.7e-23 of the gas at the core's 2,700 K. Not its bell: the hydrogen cools it on its way
+// to the core. The core's exit face, seen through the throat, is a grey body at the core's temperature: its light is
+// Planck's law at three wavelengths against a white face under the star the scene is lit by. The face is not one
+// temperature (C-46): it is hottest in its middle and cooler toward the reflector round it, and it is the ends of the
+// fuel's assemblies, each cooler where it meets the cooled structure between it and the next.
+//
+// And it draws the engine's plume (C-46, D355), on the instances MESH_INSTANCE_PLUME marks. By the owner's choice the
+// burn is seen from the side, which the hydrogen alone would not let it be. What is drawn is the nearest true thing: the
+// core's own fuel, shed as grains too coarse to cool with the gas, each a grey body that leaves the bell as hot as the
+// core and cools by its own light as it flies. Its colour, its cooling and its thinness are physics. Its amount is not:
+// an engine of this kind sheds its fuel mostly as gas, which is dark, and the amount is chosen for the eye (D355).
 
 cbuffer Scene : register(b0)
 {
@@ -38,7 +46,7 @@ cbuffer Scene : register(b0)
 cbuffer Instance : register(b1)
 {
   float4 g_worldRows[3]; // where the part stands
-  float g_lamp;          // a hot face's temperature against CORE_KELVIN; the Shield's none
+  float g_lamp;          // a hot face's temperature against CORE_KELVIN; a plume's strength; the Shield's none
   uint g_part;
   uint g_lightFirst;
   uint g_lightCount; // the high 16 bits: the instance's flags
@@ -49,6 +57,7 @@ struct GlowVertex
   float4 position : SV_Position;
   float3 world : WORLD;
   float3 normal : NORMAL;
+  float3 local : LOCAL; // the point in the part's own frame
 };
 
 static const float PI = 3.14159265;
@@ -127,8 +136,9 @@ float3 LinearFromDisplay(float3 _display)
   return lerp(pow((display + 0.055) / 1.055, 2.4), display / 12.92, step(display, 0.04045));
 }
 
-// MESH_INSTANCE_HOT (MeshView.h), in the high half of g_lightCount.
+// MESH_INSTANCE_HOT and MESH_INSTANCE_PLUME (MeshView.h), in the high half of g_lightCount.
 static const uint HOT = 2u;
+static const uint PLUME = 4u;
 // The core of a nuclear thermal engine at full power, and the hydrogen leaving it: 2,700 K (NASA NTRS 20190002787). The
 // instance's lamp share is the face's temperature against it, which falls after the burn as the core's power comes down.
 static const float CORE_KELVIN = 2700.0;
@@ -153,11 +163,200 @@ float3 GreyBody(float _kelvin)
   return EMISSIVITY * STAR_RATIO * (exp(C2_OVER_WAVELENGTH / STAR_KELVIN) - 1.0) / (exp(C2_OVER_WAVELENGTH / _kelvin) - 1.0);
 }
 
+// The core's exit face (C-46), in the frame of Tools/StationModels/MakeExhaust.py's disc: its axis through the origin.
+// The throat's radius, which MakeExhaust.py measures and Tools/StationModels/Check.py holds this to; how much cooler the
+// face is at that radius than in its middle; the fuel's assemblies, hexagons seven across the throat; and how much
+// cooler an assembly is at its edge than in its middle.
+static const float CORE_FACE_METERS = 0.756;
+static const float CORE_RIM_COOLER = 0.15;
+static const float CORE_ASSEMBLY_METERS = 0.216;
+static const float CORE_SEAM_COOLER = 0.12;
+
+/// How hot the core's exit face is at _at, in metres from its axis, against its middle: falling as the square of the
+/// radius toward the rim, and across each assembly as the sixth power of the way from its middle to its edge, so that
+/// an assembly is even across its middle and the seams are narrow.
+float FaceShare(float2 _at)
+{
+  // The assemblies' middles: two lattices of a pitch across the flats, one half a cell from the other.
+  const float2 LATTICE = float2(1.0, 1.7320508);
+  const float2 scaled = _at / CORE_ASSEMBLY_METERS;
+  const float2 first = scaled - LATTICE * floor(scaled / LATTICE + 0.5);
+  const float2 moved = scaled - 0.5 * LATTICE;
+  const float2 second = moved - LATTICE * floor(moved / LATTICE + 0.5);
+  const float2 from = abs(dot(first, first) < dot(second, second) ? first : second);
+  // 0 at the assembly's middle, 1 on its edge: the farthest of the three ways across its flats.
+  const float edge = 2.0 * max(from.x, 0.5 * from.x + 0.8660254 * from.y);
+  const float edge2 = edge * edge;
+  const float rim = dot(_at, _at) / (CORE_FACE_METERS * CORE_FACE_METERS);
+  return (1.0 - CORE_RIM_COOLER * rim) * (1.0 - CORE_SEAM_COOLER * edge2 * edge2 * edge2);
+}
+
+// The plume (C-46, D355), in the frame of MakeExhaust.py's Plume.glb: its origin the middle of the bell's exit, +Z
+// downstream. The grains leave along the bell's wall, so they fill the cone its last length points along: the exit's
+// radius and how much wider the cone grows a metre, which MakeExhaust.py measures and Check.py holds these to, and how
+// far the plume is drawn, where its light is under a level of the frame.
+static const float PLUME_EXIT_METERS = 1.686;
+static const float PLUME_SPREAD = 0.27;
+static const float PLUME_METERS = 60.0;
+// A grain of radius r, density rho and heat capacity c, at speed v, cools by its own light alone, so that 1 / T^3 grows
+// evenly along its way: T = T0 / (1 + z / L)^(1/3), with L = v rho c r / (9 e sigma T0^3). For graphite, rho c =
+// 4.0e6 J/m3 K, in grains 0.1 mm across leaving at 1 km/s, as hot as the core and as black as its face: 23.4 m.
+static const float PLUME_COOLS_METERS = 23.4;
+// How much of a line of sight across the plume's middle at the exit the grains cover: its optical depth there. This is
+// the one figure chosen for the eye (D355): 2.6 g of such grains a second.
+static const float PLUME_DEPTH = 1.0e-5;
+// The steps the light is summed in along each half of the line of sight's way through the plume.
+static const uint PLUME_STEPS = 8u;
+
+/// The plume's light from a metre of a line of sight at _at, as GreyBody gives it: the grains' share of that metre times
+/// their light. They thin as the cone widens, as the square of its radius, and across it from twice the mean on the
+/// axis to none at its edge; a line across the exit's middle then meets PLUME_DEPTH of them.
+float3 PlumeLight(float3 _at)
+{
+  const float radius = PLUME_EXIT_METERS + PLUME_SPREAD * _at.z;
+  const float across = dot(_at.xy, _at.xy) / (radius * radius);
+  if (_at.z < 0.0 || _at.z > PLUME_METERS || across >= 1.0)
+  {
+    return float3(0.0, 0.0, 0.0);
+  }
+  const float thin = PLUME_EXIT_METERS / radius;
+  const float grains = 0.75 * PLUME_DEPTH / PLUME_EXIT_METERS * thin * thin * (1.0 - across);
+  return grains * GreyBody(CORE_KELVIN * exp(log(1.0 + _at.z / PLUME_COOLS_METERS) / -3.0));
+}
+
+/// Where the line from _from along _toward, a unit vector, is inside the plume's cone, as metres along it: x where it
+/// enters and y where it leaves, y under x when it is never inside.
+float2 PlumeWay(float3 _from, float3 _toward)
+{
+  float enters = -1.0e6;
+  float leaves = 1.0e6;
+  // Between the exit's plane and the plume's end.
+  if (abs(_toward.z) < 1.0e-6)
+  {
+    if (_from.z < 0.0 || _from.z > PLUME_METERS)
+    {
+      return float2(0.0, -1.0);
+    }
+  }
+  else
+  {
+    const float exit = -_from.z / _toward.z;
+    const float end = (PLUME_METERS - _from.z) / _toward.z;
+    enters = max(enters, min(exit, end));
+    leaves = min(leaves, max(exit, end));
+  }
+  // Inside the cone x^2 + y^2 <= (R + k z)^2: a t^2 + b t + c <= 0 along the line.
+  const float radius = PLUME_EXIT_METERS + PLUME_SPREAD * _from.z;
+  const float a = dot(_toward.xy, _toward.xy) - PLUME_SPREAD * PLUME_SPREAD * _toward.z * _toward.z;
+  const float b = 2.0 * (dot(_from.xy, _toward.xy) - PLUME_SPREAD * radius * _toward.z);
+  const float c = dot(_from.xy, _from.xy) - radius * radius;
+  if (abs(a) < 1.0e-6)
+  {
+    // Along the cone's own slope: one crossing, or none.
+    if (abs(b) < 1.0e-9)
+    {
+      if (c > 0.0)
+      {
+        return float2(0.0, -1.0);
+      }
+    }
+    else if (b > 0.0)
+    {
+      leaves = min(leaves, -c / b);
+    }
+    else
+    {
+      enters = max(enters, -c / b);
+    }
+  }
+  else
+  {
+    const float inside = b * b - 4.0 * a * c;
+    if (inside > 0.0)
+    {
+      const float root = sqrt(inside);
+      const float one = (-b - root) / (2.0 * a);
+      const float other = (-b + root) / (2.0 * a);
+      if (a > 0.0)
+      {
+        // Shallower than the cone: inside between the two crossings.
+        enters = max(enters, one);
+        leaves = min(leaves, other);
+      }
+      else if (_toward.z > 0.0)
+      {
+        // Steeper than the cone, and going downstream: inside from the later crossing on. The other is the cone's
+        // mirror upstream of its point, which the exit's plane has already left out.
+        enters = max(enters, max(one, other));
+      }
+      else
+      {
+        leaves = min(leaves, min(one, other));
+      }
+    }
+    else if (a > 0.0)
+    {
+      return float2(0.0, -1.0);
+    }
+  }
+  return float2(enters, leaves);
+}
+
+/// The inverse of the part's place, a turn and a move with no stretch, on _world.
+float3 InPartsFrame(float3 _world)
+{
+  const float3 from = _world - float3(g_worldRows[0].w, g_worldRows[1].w, g_worldRows[2].w);
+  return from.x * g_worldRows[0].xyz + from.y * g_worldRows[1].xyz + from.z * g_worldRows[2].xyz;
+}
+
+/// The plume's light along the line of sight through _local, a point of its room's face (Plume.glb). The room has a
+/// face in front of the plume and one behind it on every line through it, and each is drawn: the one nearer the eye
+/// than the middle of the line's way through the plume gives the near half of that way, and the other the far half, so
+/// the two together give it once. A solid standing in the plume hides the far face and so the far half. With the eye in
+/// the plume there is no near face, and the far one gives all of it from the eye on.
+float3 PlumeSeen(float3 _local)
+{
+  const float3 eye = InPartsFrame(g_eye.xyz);
+  const float3 fromEye = _local - eye;
+  const float eyeMeters = length(fromEye);
+  const float3 toward = fromEye / max(eyeMeters, 1.0e-4);
+  const float2 way = PlumeWay(_local, toward);
+  const float enters = max(way.x, -eyeMeters);
+  if (way.y <= enters)
+  {
+    return float3(0.0, 0.0, 0.0);
+  }
+  const float middle = 0.5 * (enters + way.y);
+  float first = middle;
+  float last = way.y;
+  if (middle > 0.0)
+  {
+    first = enters;
+    last = middle;
+  }
+  else if (way.x <= -eyeMeters)
+  {
+    first = enters;
+  }
+  const float stride = (last - first) / float(PLUME_STEPS);
+  float3 sum = float3(0.0, 0.0, 0.0);
+  for (uint at = 0u; at < PLUME_STEPS; ++at)
+  {
+    sum += PlumeLight(_local + toward * (first + (float(at) + 0.5) * stride));
+  }
+  return sum * stride;
+}
+
 float4 main(GlowVertex _vertex) : SV_Target
 {
-  if (((g_lightCount >> 16u) & HOT) != 0u)
+  const uint flags = g_lightCount >> 16u;
+  if ((flags & PLUME) != 0u)
   {
-    return float4(g_starColor.rgb * GreyBody(CORE_KELVIN * g_lamp), 0.0);
+    return float4(g_starColor.rgb * PlumeSeen(_vertex.local) * g_lamp, 0.0);
+  }
+  if ((flags & HOT) != 0u)
+  {
+    return float4(g_starColor.rgb * GreyBody(CORE_KELVIN * g_lamp * FaceShare(_vertex.local.xy)), 0.0);
   }
   const float3 normal = normalize(_vertex.normal);
   const float3 toEye = normalize(g_eye.xyz - _vertex.world);

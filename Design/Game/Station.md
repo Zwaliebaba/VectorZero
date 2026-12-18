@@ -171,6 +171,16 @@ Each shot's move is the leader's reading of that choice, for the owner to see on
 - **From the side,** the camera closes on the docking and goes 9 degrees round it, so that Command turns against the stars, and it leans toward the incoming ship and follows it in. It comes to rest just after the ship does.
 - **The last cut** is to a camera that does not move, as D351 has it.
 
+**Decided (D355). The engine is seen: its core's face has a middle and a rim, its light falls on the bell, and the burn has a plume,** by the owner's choices of 18 December 2026, on seeing the film run on Windows: the engine was one plain colour, with no light round it and nothing to tell it by from the side.
+
+- **The core's face** is hotter in its middle than at its rim, and it shows its fuel assemblies, hexagons seven across the throat, each a little cooler at its edge. That is true to a nuclear thermal core (D193). It is seen while the core warms and while it cools. Through the burn the whole face is far brighter than the frame can show, and it is white.
+- **The face lights the bell.** Its light falls on the inside of the bell, orange while the core warms and white at the burn. The bell's wall shades the rest of the ship, so the tail takes none. The leader's question to the owner said the light would fall on the tail too, which was wrong.
+- **The burn has a plume.** This is the second stated exception to D193; sound is the first (D328). Hydrogen gives no light (D327), so what is drawn is the nearest true thing: the core's own fuel, shed as grains that leave as hot as the core and cool by their own light. It is faint, orange at the bell and red within some 20 m, and it is drawn only while the engine burns, 10 s, starting and stopping with the burn.
+
+What the film shows of it: the face's middle, rim and assemblies and the bell's light close on the bell, in shots 5 and 8; from behind Command the bell white, with the plume a small smear round it, since the camera looks almost up the plume; and the plume from the side for the burn's last 1.7 s, since shot 7 opens 1.7 s before the cut-off.
+
+The leader's readings, for the owner to see on a GPU: the rim 15 % cooler than the middle, and an assembly's edge 12 % cooler than its own middle; the light drawn on the bell alone, which stops short of the station; and how much fuel the plume carries, which is the one figure chosen for the eye and not taken from an engine. ADR-073 carries each as built and measured.
+
 The ship is never eased, sped up or slowed for the picture; the lenses' jobs, the words, the sounds' sources and the last cut are as they were. With reduced motion no shot is played (D331), so no move is.
 
 **Set aside (D352):** "the post", which the leader proposed; another word than charter over the control; and the hints left as they were, for testers to find the two charters confused (`Game/Story-Arc.md`, section 9).
@@ -178,6 +188,8 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 **Set aside (D353):** rows of even width, which part "before" from "you" on the tablet and the desktop; the wrap left as it fell; the charter's line confirmed as drawn before a real display has shown it, or drawn without its plate at the label's size; and, for the short window, the line's type stepped down until it clears, or a smallest window, which would be every screen's and a decision of its own.
 
 **Set aside (D354):** the engine felt on the ship, as a tremor through the burn and a jolt at the cut-off, and a shorter coast, neither of which the owner chose; pictures that move, made before the build; the ship eased or its pace changed for the picture, which D193 rules out; a shake laid on the camera; and a move on the last frame, where the player takes over (D351).
+
+**Set aside (D355):** the core's light on the station, which D327 set aside until its cost is measured and which stands set aside: at the burn it would light a face on its axis, in red, about two thirds as brightly as the star does from 100 m, and seven times as brightly from 30 m; a plume through the cool-down; and a plume of glowing hydrogen, which is not true.
 
 **Set aside (D351):** an authored pull-back from the ember to the whole station, which must travel 450 m and turn 97 degrees, so it is either a move of some seven seconds that delays the control or the whip it replaces, and D330 has no move carry the camera from one job to the next; a clamp seen closing at the lock, since the parts are the owner's files (D316) and carry no moving clamp, and one half a metre long would be 2 px on the phone from the side shot's 230 m; and a sound for the lights, where the music enters (D330).
 

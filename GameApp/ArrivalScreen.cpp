@@ -294,6 +294,8 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const std::array<float, 4> ambient = LinearFromDisplay(STATION_AMBIENT);
     scene.ambient = {ambient[0] * climbed, ambient[1] * climbed, ambient[2] * climbed, 0.0f};
     scene.materials = m_table->palette;
+    // Where the camera stands, which the plume's light is summed from (C-46).
+    scene.eye = {static_cast<float>(camera.Eye()[0]), static_cast<float>(camera.Eye()[1]), static_cast<float>(camera.Eye()[2]), 0.0f};
     std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_table, plan, turn);
     const float span = std::max(commandFoot, plan.heightMeters - commandFoot);
     for (NeuronClient::MeshInstance& instance : instances)
@@ -302,6 +304,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       instance.lamp = instance.lamp > 0.0f ? m_arrival.LampAt(instance.world[7], commandFoot, span, now) : 0.0f;
     }
     // The seat's own ship (D302), its running lights lit.
+    bool shipMoves = false;
     if (const std::optional<std::size_t> ship = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SeatShip));
         ship.has_value())
     {
@@ -311,7 +314,8 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       hull.lamp = 1.0f;
       // While it comes in it moves against the station: its running lights' maps are made every frame, and it casts no
       // shadow from the station's lamps (ADR-078). Docked, it is part of the station.
-      if (!(ArrivalShipPose(m_arrival, turn, lockHeight, plan.geometry, now + 1) == hull.world))
+      shipMoves = !(ArrivalShipPose(m_arrival, turn, lockHeight, plan.geometry, now + 1) == hull.world);
+      if (shipMoves)
       {
         hull.flags = NeuronClient::MESH_INSTANCE_MOVES;
       }
@@ -342,21 +346,42 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       instances.push_back(hull);
       m_layout.wreck = camera.ScreenAt({hull.world[3], hull.world[7], hull.world[11]});
     }
-    // Its engine (C-36, D193): a nuclear thermal engine burning hydrogen, whose plume is dark and whose bell the hydrogen
-    // cools. What gives light of its own is the core's exit face seen through the throat, at the core's temperature until
-    // the cut-off, then cooling as the core's power is brought down. Its light on the station is not drawn (ADR-073).
+    // Its engine (C-36, D193): a nuclear thermal engine burning hydrogen, whose hydrogen is dark and whose bell the
+    // hydrogen cools. What gives light of its own is the core's exit face seen through the throat, at the core's
+    // temperature until the cut-off, then cooling as the core's power is brought down; and that light falls on the bell
+    // round it (C-46). Its light on the station beyond the bell is not drawn (ADR-073).
+    const NeuronClient::MeshTransform exhaust = ArrivalExhaustPose(m_arrival, turn, lockHeight, plan.geometry, now);
+    std::vector<NeuronClient::MeshLight> coreLights;
     if (const std::optional<std::size_t> hot = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
         hot.has_value() && m_arrival.CoreHeat(now) * ARRIVAL_CORE_KELVIN >= CORE_DARK_KELVIN)
     {
       NeuronClient::MeshInstance core;
       core.part = static_cast<std::uint32_t>(*hot);
-      core.world = ArrivalExhaustPose(m_arrival, turn, lockHeight, plan.geometry, now);
+      core.world = exhaust;
       core.lamp = static_cast<float>(m_arrival.CoreHeat(now));
       core.flags = NeuronClient::MESH_INSTANCE_HOT;
       instances.push_back(core);
+      if (const std::optional<NeuronClient::MeshLight> light =
+            ArrivalCoreLight(exhaust, m_table->parts[*hot], m_arrival.CoreHeat(now) * ARRIVAL_CORE_KELVIN, scene.starColor, shipMoves);
+          light.has_value())
+      {
+        coreLights.push_back(*light);
+      }
     }
-    // The lamps' lights (ADR-078), each going up with its part's lamps as the light climbs.
-    const StationLights lit = LightStation(*m_table, instances);
+    // Its plume (C-46, D355), while the engine burns: by the owner's choice the burn is seen, as the core's own fuel
+    // shed in grains that glow as they cool. The glow's pass sums it along each line of sight from the eye.
+    if (const std::optional<std::size_t> plume = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Plume));
+        plume.has_value() && m_arrival.BurnShare(now) > 0.0f)
+    {
+      NeuronClient::MeshInstance dust;
+      dust.part = static_cast<std::uint32_t>(*plume);
+      dust.world = exhaust;
+      dust.lamp = m_arrival.BurnShare(now);
+      dust.flags = NeuronClient::MESH_INSTANCE_PLUME;
+      instances.push_back(dust);
+    }
+    // The lamps' lights (ADR-078), each going up with its part's lamps as the light climbs, and the core's.
+    const StationLights lit = LightStation(*m_table, instances, coreLights);
     _ui.Draw().DrawMeshes(scene, instances, lit.lights, lit.assignment.indices);
   }
 

@@ -19,6 +19,7 @@
 #include "GltfModel.h"
 #include "MeshStarShadow.h"
 #include "TextureMips.h"
+#include "../../Tests/NeuronClientTests/EngineGlowScene.h"
 #include "../../Tests/NeuronClientTests/TexturedSlabScene.h"
 #include "Message.h"
 #include "PlaceView.h"
@@ -573,7 +574,23 @@ public:
                 << ",\"w\":[";
             // In the world: the pass gives its parts in the station's own space, which its frame puts there (ADR-078).
             numbers(NeuronClient::MeshThen(instance.world, pass.frame));
+            // Which of the pass's lights light it (AssignMeshLights).
+            out << "],\"n\":[";
+            for (std::size_t at = 0; at < instance.lightCount; ++at)
+            {
+              out << (at == 0 ? "" : ",") << m_draw.MeshLightIndices()[pass.firstLightIndex + instance.lightFirst + at];
+            }
             out << "]}";
+          }
+          // The pass's lights in the world (ADR-078): place and reach, light at 1 m, axis, the cone's two terms, flags.
+          out << "],\"lights\":[";
+          for (std::size_t i = 0; i < pass.lightCount; ++i)
+          {
+            const NeuronClient::MeshLight light = NeuronClient::MeshLightAt(m_draw.MeshLights()[pass.firstLight + i], pass.frame);
+            out << (i == 0 ? "[" : ",[") << light.position[0] << "," << light.position[1] << "," << light.position[2] << ","
+                << light.reachMeters << "," << light.color[0] << "," << light.color[1] << "," << light.color[2] << "," << light.direction[0]
+                << "," << light.direction[1] << "," << light.direction[2] << "," << light.coneScale << "," << light.coneOffset << ","
+                << light.flags << "]";
           }
           out << "]}}";
         }
@@ -969,7 +986,7 @@ void Usage()
     "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
     "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival|textured-slab|"
-    "textured-slab-bare|textured-slab-lit-rooms> "
+    "textured-slab-bare|textured-slab-lit-rooms|engine-face|engine-plume> "
     "<phone|tablet|desktop> [action...]\n"
     "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
     "   or: Driver --star-parity out.json   (a known case of the star's shadow, for StarParity.py; D321)\n"
@@ -1452,7 +1469,8 @@ int Run(int _argc, char** _argv)
   }
   else if (scenario != "arrival" && scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" &&
            !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario) && !IsOtherBase(scenario) &&
-           scenario != "textured-slab" && scenario != "textured-slab-bare" && scenario != "textured-slab-lit-rooms")
+           scenario != "textured-slab" && scenario != "textured-slab-bare" && scenario != "textured-slab-lit-rooms" &&
+           scenario != "engine-face" && scenario != "engine-plume")
   {
     Usage();
     return 2;
@@ -1802,6 +1820,27 @@ int Run(int _argc, char** _argv)
       _ui.Draw().FillRect(_ui.Bounds(), NeuronClient::Color{0.0f, 0.0f, 0.0f, 1.0f});
       const std::array<NeuronClient::MeshInstance, 1> instances = {TexturedSlab::Instance()};
       _ui.Draw().DrawMeshes(TexturedSlab::Scene(*slab, litRooms), instances);
+    };
+  }
+  else if (scenario == "engine-face" || scenario == "engine-plume")
+  {
+    // C-46: the core's exit face or its plume alone, from the station's table, as MeshParityTests draws it on WARP
+    // (EngineGlowScene.h).
+    const EngineGlow::Picture picture = scenario == "engine-face" ? EngineGlow::Picture::Face : EngineGlow::Picture::Plume;
+    const NeuronClient::ModelTable* table = StationTable();
+    const std::optional<std::size_t> part =
+      table == nullptr ? std::nullopt
+                       : table->Find(static_cast<std::uint32_t>(picture == EngineGlow::Picture::Face ? NeuronClient::StationPart::Exhaust
+                                                                                                     : NeuronClient::StationPart::Plume));
+    if (!part.has_value())
+    {
+      return 1;
+    }
+    screen.show = [picture, part = static_cast<std::uint32_t>(*part)](NeuronClient::Ui& _ui)
+    {
+      _ui.Draw().FillRect(_ui.Bounds(), NeuronClient::Color{0.0f, 0.0f, 0.0f, 1.0f});
+      const std::array<NeuronClient::MeshInstance, 1> instances = {EngineGlow::Instance(picture, part)};
+      _ui.Draw().DrawMeshes(EngineGlow::Scene(picture), instances);
     };
   }
   else if (scenario.starts_with("base-"))

@@ -205,6 +205,7 @@
   <ItemGroup>
     <ClInclude Include="pch.h" />
     <ClInclude Include="PngCorpus.h" />
+    <ClInclude Include="EngineGlowScene.h" />
     <ClInclude Include="TexturedSlabScene.h" />
   </ItemGroup>
   <ItemGroup>
@@ -352,6 +353,9 @@
     <CopyFileToFolders Include="..\..\GameData\Models\LabCore.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\Plume.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="..\..\GameData\Models\Raider.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
@@ -380,6 +384,12 @@
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
     <!-- The textured slab and the preview's pictures of it, for MeshParityTests (ADR-079). -->
+    <CopyFileToFolders Include="Fixtures\EngineFacePreview.png">
+      <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="Fixtures\EnginePlumePreview.png">
+      <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\TexturedSlab.glb">
       <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
     </CopyFileToFolders>

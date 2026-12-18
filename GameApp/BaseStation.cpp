@@ -321,10 +321,12 @@ NeuronClient::MeshLightScale StationLightScale() noexcept
   return {luminance / lux, NeuronClient::MESH_LIGHT_REACH_SHARE * lux};
 }
 
-StationLights LightStation(const NeuronClient::ModelTable& _table, std::span<NeuronClient::MeshInstance> _instances)
+StationLights LightStation(const NeuronClient::ModelTable& _table, std::span<NeuronClient::MeshInstance> _instances,
+                           std::span<const NeuronClient::MeshLight> _more)
 {
   StationLights lit;
   lit.lights = NeuronClient::MeshLightsOf(_table, _instances, StationLightScale());
+  lit.lights.insert(lit.lights.end(), _more.begin(), _more.end());
   lit.assignment = NeuronClient::AssignMeshLights(_table, _instances, lit.lights);
   return lit;
 }
