@@ -12,8 +12,9 @@ It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
     Top and socket on the spire's axis;
   - the parts together are within the budget, 100,000 vertices and 6.5 MB as a table of 52-byte vertices (images apart);
   - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's;
-  - Exhaust.glb is what MakeExhaust.py writes from SeatShip.glb's bell, and GameApp/Arrival.h places it at the exit
-    MakeExhaust.py measures (C-36).
+  - Exhaust.glb and Plume.glb are what MakeExhaust.py writes from SeatShip.glb's bell, GameApp/Arrival.h places them at
+    the exit MakeExhaust.py measures (C-36), the glow's shader and the preview's mirror of it hold the bell's figures
+    MakeExhaust.py measures, and the face's two coolers are the same in the shader, the mirror and Arrival.h (C-46).
 It needs no Blender and no package: Python 3.11 or later.
 """
 
@@ -110,19 +111,43 @@ def CheckAll(_folder):
   return wrong, parts
 
 
-def CheckExhaust():
-  """What is wrong with the exhaust (C-36): its file against what MakeExhaust.py writes, and its place on the ship."""
-  from MakeExhaust import OUT, Measured  # noqa: E402: it reads SeatShip.glb, which ReadParts has already found readable
+# Where the bell's measured figures are written a second time, and under which names (C-46): the glow's pixel shader,
+# which draws the core's face and its plume by them, and the preview's mirror of that shader.
+BELL_FIGURE_FILES = (('NeuronClient/Shader/MeshGlowPS.hlsl', r'^static const float {} = (-?[0-9.]+);'), ('Tools/ScreenPreview/Render.py', r'^{} = (-?[0-9.]+)$'))
 
-  nozzle, data = Measured()
-  exitZ = nozzle[2]
+
+def CheckExhaust():
+  """What is wrong with the engine's glow (C-36, C-46): its files against what MakeExhaust.py writes, its place on the
+  ship, and the bell's figures wherever they are written again."""
+  from MakeExhaust import OUT, PLUME_METERS, PLUME_OUT, Measured  # noqa: E402: it reads SeatShip.glb, which ReadParts has already found readable
+
+  nozzle, data, plume = Measured()
+  _, throatR, exitZ, exitR, spread = nozzle
   wrong = []
   if not OUT.is_file() or OUT.read_bytes() != data:
     wrong.append('Exhaust.glb is not what MakeExhaust.py writes from SeatShip.glb: run it again')
+  if not PLUME_OUT.is_file() or PLUME_OUT.read_bytes() != plume:
+    wrong.append('Plume.glb is not what MakeExhaust.py writes from SeatShip.glb: run it again')
   arrival = ROOT / 'GameApp' / 'Arrival.h'
   found = re.search(r'\bSEAT_SHIP_NOZZLE_EXIT_METERS = (-?[0-9.]+)f;$', arrival.read_text(encoding='utf-8'), re.MULTILINE)
   if found is None or abs(float(found.group(1)) - exitZ) > 5e-4:
     wrong.append(f'GameApp/Arrival.h\'s SEAT_SHIP_NOZZLE_EXIT_METERS is not {exitZ:.3f}, where MakeExhaust.py measures SeatShip.glb\'s bell\'s exit')
+  figures = (('CORE_FACE_METERS', throatR, 'throat\'s radius'), ('PLUME_EXIT_METERS', exitR, 'exit\'s radius'), ('PLUME_SPREAD', spread, 'last wall\'s spread'), ('PLUME_METERS', PLUME_METERS, 'plume\'s drawn length'))
+  # How much cooler the face is at its rim and an assembly at its edge: the shader's figures, which the preview draws
+  # the face by and GameApp/Arrival.h sums the face's light by.
+  coolers = {}
+  for name, pattern in BELL_FIGURE_FILES + (('GameApp/Arrival.h', r'^inline constexpr double ARRIVAL_{} = (-?[0-9.]+);'),):
+    text = (ROOT / name).read_text(encoding='utf-8')
+    for figure, measured, what in figures if not name.endswith('.h') else ():
+      found = re.search(pattern.format(figure), text, re.MULTILINE)
+      if found is None or abs(float(found.group(1)) - measured) > 5e-4:
+        wrong.append(f'{name}\'s {figure} is not {measured:.3f}, MakeExhaust.py\'s figure for the bell\'s {what}')
+    for figure in ('CORE_RIM_COOLER', 'CORE_SEAM_COOLER'):
+      found = re.search(pattern.format(figure), text, re.MULTILINE)
+      coolers.setdefault(figure, set()).add(found.group(1) if found else f'missing from {name}')
+  for figure, values in coolers.items():
+    if len(values) != 1:
+      wrong.append(f'{figure} is not the same in MeshGlowPS.hlsl, Render.py and Arrival.h: {sorted(values)}')
   return wrong
 
 

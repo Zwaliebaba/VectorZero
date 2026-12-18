@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <ranges>
 #include <string_view>
@@ -1163,6 +1164,258 @@ public:
     bench.now = AT_LOCK + 20'000;
     static_cast<void>(bench.Frame());
     Assert::IsFalse(find(hot).has_value(), L"Under 500 K 26.5 s after the cut-off: not drawn");
+  }
+
+  TEST_METHOD(TheCoresFaceLightsTheBellFromItsMiddleAlongTheEnginesAxis)
+  {
+    // C-46, D355: the core's face lights the bell round it by one light at the face's middle, along the engine's axis,
+    // as strong as a disc of the face's size and mean light is from far off, with six shadow views, which are made
+    // every frame only while the ship moves. It lights the ship it stands on. None while the face gives no light a face
+    // would show.
+    ArrivalBench bench;
+    const std::optional<std::size_t> hot = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
+    const std::optional<std::size_t> ship = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SeatShip));
+    Assert::IsTrue(hot.has_value() && ship.has_value());
+    const NeuronClient::ModelPart& face = StationTable().parts[hot.value_or(0)];
+    const std::array<float, 3> middle = {0.5f * (face.boundsMin[0] + face.boundsMax[0]), 0.5f * (face.boundsMin[1] + face.boundsMax[1]),
+                                         0.5f * (face.boundsMin[2] + face.boundsMax[2])};
+    const double radius = 0.5 * (static_cast<double>(face.boundsMax[0]) - static_cast<double>(face.boundsMin[0]));
+    const auto find = [&](std::optional<std::size_t> _part) -> std::optional<NeuronClient::MeshInstance>
+    {
+      const auto& meshes = bench.Draw().Meshes();
+      const auto found = std::ranges::find_if(meshes, [&](const NeuronClient::MeshInstance& _mesh) { return _mesh.part == *_part; });
+      return found == meshes.end() ? std::nullopt : std::optional<NeuronClient::MeshInstance>(*found);
+    };
+    // The core's light is the one light with a cone that is not a spot; with it, its place among the pass's lights.
+    const auto coreLight = [&]() -> std::optional<std::pair<NeuronClient::MeshLight, std::uint32_t>>
+    {
+      const auto& lights = bench.Draw().MeshLights();
+      for (std::size_t at = 0; at < lights.size(); ++at)
+      {
+        if ((lights[at].flags & NeuronClient::MESH_LIGHT_SPOT) == 0 && lights[at].coneScale > 0.0f)
+        {
+          return std::pair{lights[at], static_cast<std::uint32_t>(at)};
+        }
+      }
+      return std::nullopt;
+    };
+    const GameApp::Arrival course(START);
+    bench.StallTo(BURN - 27'000);
+    Assert::IsFalse(coreLight().has_value(), L"A cold core lights nothing");
+    bench.StallTo(BURN - 25'000);
+    Assert::IsTrue(find(hot).has_value(), L"At 625 K the face is drawn");
+    Assert::IsFalse(coreLight().has_value(), L"and gives no light a face would show");
+    for (const std::int64_t until : {BURN - 10'000, CUT_OFF - 3'000, DOCKS + 1'000})
+    {
+      bench.StallTo(until);
+      const std::optional<NeuronClient::MeshInstance> foundCore = find(hot);
+      const std::optional<NeuronClient::MeshInstance> foundHull = find(ship);
+      const auto foundLight = coreLight();
+      Assert::IsTrue(foundCore.has_value() && foundHull.has_value() && foundLight.has_value());
+      const NeuronClient::MeshInstance core = foundCore.value_or(NeuronClient::MeshInstance{});
+      const NeuronClient::MeshInstance hull = foundHull.value_or(NeuronClient::MeshInstance{});
+      const auto [light, index] = foundLight.value_or(std::pair{NeuronClient::MeshLight{}, std::uint32_t{0}});
+      const std::array<float, 3> place = NeuronClient::MeshPointAt(core.world, middle);
+      const std::array<float, 3> downstream = {core.world[2], core.world[6], core.world[10]};
+      for (std::size_t axis = 0; axis < 3; ++axis)
+      {
+        Assert::AreEqual(place[axis], light.position[axis], 1e-3f, L"At the face's middle");
+        Assert::AreEqual(downstream[axis], light.direction[axis], 1e-6f, L"Along the engine's axis, downstream");
+      }
+      Assert::AreEqual(GameApp::ARRIVAL_CORE_LIGHT_REACH_METERS, light.reachMeters);
+      Assert::AreEqual(0.5f, light.coneScale, L"((1 + cos) / 2)^2 round the axis");
+      Assert::AreEqual(0.5f, light.coneOffset, L"and nothing straight back");
+      Assert::AreEqual(until < DOCKS ? NeuronClient::MESH_LIGHT_MOVES : 0u, light.flags,
+                       L"Its maps are made every frame while the ship moves");
+      const std::array<double, 3> whole = GameApp::ArrivalCoreFaceLight(course.CoreHeat(until) * GameApp::ARRIVAL_CORE_KELVIN);
+      const std::array<float, 4> star = GameApp::LinearFromDisplay(GameApp::STATION_STAR_COLOR);
+      for (std::size_t channel = 0; channel < 3; ++channel)
+      {
+        const double expected = static_cast<double>(star[channel]) * whole[channel] * radius * radius;
+        Assert::AreEqual(expected, static_cast<double>(light.color[channel]), expected * 1e-5,
+                         L"A disc's light from far off: L a^2 at 1 m");
+      }
+      // The ship is lit by it.
+      const NeuronClient::MeshPass& pass = bench.Draw().MeshPasses().front();
+      const auto& indices = bench.Draw().MeshLightIndices();
+      bool lit = false;
+      for (std::uint32_t at = 0; at < hull.lightCount; ++at)
+      {
+        lit = lit || indices[pass.firstLightIndex + hull.lightFirst + at] == index;
+      }
+      Assert::IsTrue(lit, L"The ship is lit by its own core");
+    }
+    bench.now = AT_LOCK + 20'000;
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(coreLight().has_value(), L"None once the core is cold");
+  }
+
+  TEST_METHOD(TheCoresLightIsTheMeanOfAFaceCoolerAtItsRimAndItsSeams)
+  {
+    // C-46: the face is cooler toward its rim and toward each assembly's edge, and Planck's law is steep, so the whole
+    // face gives much less than its middle's light would: 0.41 of it in the red at the burn's 2,700 K, and less the
+    // cooler it is. The 16 x 16 sum is held to one sixteen times as fine.
+    const auto fine = [](double _kelvin)
+    {
+      constexpr int STEPS = 256;
+      std::array<double, 3> sum = {};
+      for (int rim = 0; rim < STEPS; ++rim)
+      {
+        for (int seam = 0; seam < STEPS; ++seam)
+        {
+          const double share = (seam + 0.5) / STEPS;
+          const double kelvin = _kelvin * (1.0 - GameApp::ARRIVAL_CORE_RIM_COOLER * (rim + 0.5) / STEPS) *
+                                (1.0 - GameApp::ARRIVAL_CORE_SEAM_COOLER * share * share * share);
+          const std::array<double, 3> body = kelvin < 500.0 ? std::array<double, 3>{} : GrayBody(kelvin);
+          for (std::size_t channel = 0; channel < sum.size(); ++channel)
+          {
+            sum[channel] += body[channel] / (STEPS * STEPS);
+          }
+        }
+      }
+      return sum;
+    };
+    double redShareBefore = 0.0;
+    for (const double kelvin : {900.0, 1'300.0, 1'800.0, 2'700.0})
+    {
+      const std::array<double, 3> whole = GameApp::ArrivalCoreFaceLight(kelvin);
+      const std::array<double, 3> expected = fine(kelvin);
+      const std::array<double, 3> middle = GrayBody(kelvin);
+      for (std::size_t channel = 0; channel < whole.size(); ++channel)
+      {
+        Assert::AreEqual(expected[channel], whole[channel], expected[channel] * 5e-3);
+        Assert::IsTrue(whole[channel] < middle[channel], L"Less than its middle's light");
+      }
+      Assert::IsTrue(whole[0] / middle[0] > redShareBefore, L"A hotter face is more even");
+      redShareBefore = whole[0] / middle[0];
+    }
+    Assert::AreEqual(0.415, redShareBefore, 0.005, L"Two fifths of its middle's red at 2,700 K");
+    const std::array<double, 3> cold = GameApp::ArrivalCoreFaceLight(499.0);
+    Assert::AreEqual(0.0, cold[0] + cold[1] + cold[2], L"No light under 500 K");
+  }
+
+  TEST_METHOD(TheCoresLightOnTheBellsWallIsADiscsToWithinTwoFifths)
+  {
+    // C-46: what one light can do for a disc. The bell's inner wall is MakeExhaust.py's measure of SeatShip.glb, two
+    // cones from the throat, and the face stands 4 cm down it. Along the wall, MeshPS.hlsl's LampLight for a light of
+    // ArrivalCoreLight's strength and fall is held to what a disc of the face's radius and even light gives, summed
+    // over the disc: between 0.9 and 1.4 of it from 20 cm down the wall to the lip. Nearer the throat the face's edge
+    // is a hand away and no one light stands for a disc: there this one gives 0.86 to 1.72 of it (ADR-073).
+    constexpr double FACE_RADIUS = 0.7415;
+    constexpr double FACE_DOWN = 0.04;
+    constexpr double PI = 3.14159265358979323846;
+    struct WallPoint
+    {
+      double radius = 0.0;
+      double along = 0.0;   // from the face's plane, downstream
+      double inward = 0.0;  // the wall's normal: toward the axis,
+      double forward = 0.0; // and downstream
+    };
+    const auto wallAt = [](double _fromThroat)
+    {
+      constexpr double THROAT = 0.756, KNEE_AT = 2.4, KNEE = 1.545, LIP_AT = 2.905, LIP = 1.686;
+      const bool first = _fromThroat <= KNEE_AT;
+      const double slope = first ? (KNEE - THROAT) / KNEE_AT : (LIP - KNEE) / (LIP_AT - KNEE_AT);
+      const double length = std::sqrt(1.0 + slope * slope);
+      return WallPoint{first ? THROAT + slope * _fromThroat : KNEE + slope * (_fromThroat - KNEE_AT), _fromThroat - FACE_DOWN, 1.0 / length,
+                       slope / length};
+    };
+    // A face at _point as white as paper under an even disc of light 1: the sum over the disc of the two cosines over
+    // pi d^2.
+    const auto disc = [&](const WallPoint& _point)
+    {
+      constexpr int RINGS = 96, SPOKES = 192;
+      double sum = 0.0;
+      for (int ring = 0; ring < RINGS; ++ring)
+      {
+        const double from = FACE_RADIUS * (ring + 0.5) / RINGS;
+        for (int spoke = 0; spoke < SPOKES; ++spoke)
+        {
+          const double turn = 2.0 * PI * (spoke + 0.5) / SPOKES;
+          const double x = _point.radius - from * std::cos(turn);
+          const double y = -from * std::sin(turn);
+          const double squared = x * x + y * y + _point.along * _point.along;
+          const double leaves = _point.along / std::sqrt(squared);
+          const double meets = (x * _point.inward - _point.along * _point.forward) / std::sqrt(squared);
+          if (leaves > 0.0 && meets > 0.0)
+          {
+            sum += leaves * meets / (PI * squared) * from * (FACE_RADIUS / RINGS) * (2.0 * PI / SPOKES);
+          }
+        }
+      }
+      return sum;
+    };
+    // MeshPS.hlsl's LampLight for the one light at the disc's middle, of light a^2 at 1 m.
+    const auto light = [&](const WallPoint& _point)
+    {
+      const double squared = _point.radius * _point.radius + _point.along * _point.along;
+      const double meters = std::sqrt(squared);
+      const double facing = (_point.radius * _point.inward - _point.along * _point.forward) / meters;
+      const double share = meters / GameApp::ARRIVAL_CORE_LIGHT_REACH_METERS;
+      const double window = 1.0 - share * share * share * share;
+      const double cone = 0.5 * (_point.along / meters) + 0.5;
+      return FACE_RADIUS * FACE_RADIUS * window * window * cone * cone * facing / squared;
+    };
+    double least = 10.0;
+    double most = 0.0;
+    for (double fromThroat = 0.2; fromThroat <= 2.9; fromThroat += 0.1)
+    {
+      const WallPoint point = wallAt(fromThroat);
+      const double share = light(point) / disc(point);
+      least = std::min(least, share);
+      most = std::max(most, share);
+    }
+    Assert::IsTrue(least > 0.9 && most < 1.4,
+                   std::format(L"The light against the disc along the wall: {:.3f} to {:.3f}", least, most).c_str());
+  }
+
+  TEST_METHOD(TheBurnIsSeenAsAPlumeFromTheBellsExitAndOnlyWhileTheEngineBurns)
+  {
+    // C-46, D355: by the owner's choice the burn is seen, the second stated exception to D193. The plume is drawn in
+    // the frame of the bell's exit, where the core's face is, at full strength from the burn's first frame to its last
+    // and never before or after; and the pass is told where the camera stands, which the plume's light is summed from.
+    ArrivalBench bench;
+    const std::optional<std::size_t> dust = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Plume));
+    const std::optional<std::size_t> hot = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
+    Assert::IsTrue(dust.has_value() && hot.has_value());
+    const auto find = [&](std::optional<std::size_t> _part) -> std::optional<NeuronClient::MeshInstance>
+    {
+      const auto& meshes = bench.Draw().Meshes();
+      const auto found = std::ranges::find_if(meshes, [&](const NeuronClient::MeshInstance& _mesh) { return _mesh.part == *_part; });
+      return found == meshes.end() ? std::nullopt : std::optional<NeuronClient::MeshInstance>(*found);
+    };
+    const StartStation station;
+    const GameApp::Arrival course(START);
+    for (const std::int64_t before : {BURN - 10'000, BURN - 1})
+    {
+      bench.StallTo(before);
+      Assert::IsFalse(find(dust).has_value(), L"No plume before the burn");
+    }
+    for (const std::int64_t until : {BURN, BURN + 5'000, CUT_OFF - 1})
+    {
+      bench.StallTo(until);
+      const std::optional<NeuronClient::MeshInstance> foundPlume = find(dust);
+      const std::optional<NeuronClient::MeshInstance> foundCore = find(hot);
+      Assert::IsTrue(foundPlume.has_value() && foundCore.has_value(), L"A plume while the engine burns");
+      const NeuronClient::MeshInstance plume = foundPlume.value_or(NeuronClient::MeshInstance{});
+      Assert::IsTrue(plume.world == foundCore.value_or(NeuronClient::MeshInstance{}).world, L"In the frame of the bell's exit");
+      Assert::AreEqual(1.0f, plume.lamp);
+      Assert::IsTrue((plume.flags & NeuronClient::MESH_INSTANCE_PLUME) != 0);
+      const NeuronClient::Size size = SYSTEM_TABLET;
+      const GameApp::ArrivalView view =
+        GameApp::ArrivalViewAt(course, station.plan, GameApp::STATION_REST_RADIANS,
+                               static_cast<double>(size.width) / static_cast<double>(size.height), 0.0, 0.0, until);
+      const NeuronClient::MeshScene& scene = bench.Draw().MeshPasses().front().scene;
+      for (std::size_t axis = 0; axis < 3; ++axis)
+      {
+        Assert::AreEqual(static_cast<float>(view.eye[axis]), scene.eye[axis], L"The pass is told where the camera stands");
+      }
+    }
+    for (const std::int64_t after : {CUT_OFF, CUT_OFF + 5'000, AT_LOCK + 1'000})
+    {
+      bench.StallTo(after);
+      Assert::IsFalse(find(dust).has_value(), L"None from the cut-off");
+    }
   }
 
   TEST_METHOD(TheEngineIsHeardFromTheBellsExitWhileItBurnsAndFromAheadOfTheEar)

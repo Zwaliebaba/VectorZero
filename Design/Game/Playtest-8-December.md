@@ -76,7 +76,7 @@ The guard ship is the second item because a newcomer at Lab 1 can afford any tie
 
 The first works. On the system map, a body's label whose four places (right, left, above, below) are all taken now tries above, then below, once more, each moved on past the marks it would cover. On the tablet Marrow's label stands above its mark, clear of Hollin's planet and of the Tessaly pointer's box and leader line. The margin stays at a quarter. The Desk's map and the other users of the placer are unchanged. The phone stays as it was: on its narrow map Marrow's label is left off and its mark keeps its target.
 
-**Decided: everything the game shows follows the right physics.** This is the owner's principle, given with D193, and a decision in its own right. **Amended (D328):** sound is the one exception. The arrival's engine is heard from where it is, though in vacuum nothing would carry it (`Game/Sound.md`).
+**Decided: everything the game shows follows the right physics.** This is the owner's principle, given with D193, and a decision in its own right. **Amended (D328):** sound is an exception. The arrival's engine is heard from where it is, though in vacuum nothing would carry it (`Game/Sound.md`). **Amended (D355):** the arrival's burn is seen as a plume, the second exception (`Game/Station.md` section 5).
 
 **Decided (D192). The survey ship goes on to Marrow.** After the survey at Veil, the next step sends the survey ship on from Veil to Marrow, for D50's "something next week", as `Outpost-Modules.md` 3.1's model has it. It does not hold up the first session: the standing answer and the three things in flight come before the Veil survey is heard.
 

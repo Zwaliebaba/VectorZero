@@ -3,7 +3,9 @@
 #include "BaseStation.h"
 #include "DrawList.h"
 #include "Geometry.h"
+#include "MeshLights.h"
 #include "MeshView.h"
+#include "ModelTable.h"
 
 #include <array>
 #include <cstdint>
@@ -354,6 +356,33 @@ private:
 [[nodiscard]] NeuronClient::MeshTransform ArrivalExhaustPose(const Arrival& _arrival, double _turnRadians, float _lockHeightMeters,
                                                              const StationGeometry& _geometry, std::int64_t _nowMilliseconds) noexcept;
 
+/// How far the core's light is drawn (C-46): the bell, 3.4 m from the face's middle to its lip, and no farther than
+/// 6 m, which is short of the station through the whole approach: as the ship turns over, the face comes within 7.4 m of
+/// Command. The core's light on the station is not drawn (ADR-073).
+inline constexpr float ARRIVAL_CORE_LIGHT_REACH_METERS = 6.0f;
+/// The least light the core's light is drawn for: what moves a white face a metre off by a level of the frame.
+inline constexpr float ARRIVAL_CORE_LIGHT_LEAST = 1.0f / (255.0f * 12.92f);
+
+/// The core's exit face as Shader/MeshGlowPS.hlsl draws it (C-46): how much cooler it is at its rim than in its middle,
+/// and a fuel assembly at its edge than in its own middle. Tools/StationModels/Check.py holds the two to the shader's.
+inline constexpr double ARRIVAL_CORE_RIM_COOLER = 0.15;
+inline constexpr double ARRIVAL_CORE_SEAM_COOLER = 0.12;
+
+/// The light of the whole of the core's exit face, its middle at _kelvin, against a white face under the star: the
+/// mean over the face of NeuronClient::MeshGrayBody, the face cooler toward its rim as the square of the radius and each
+/// assembly toward its edge as the sixth power of the way there, as the shader draws it (FaceShare).
+[[nodiscard]] std::array<double, 3> ArrivalCoreFaceLight(double _kelvin) noexcept;
+
+/// The light the core's exit face gives the bell round it (C-46, D355, ADR-078): one light at the middle of _face, the
+/// disc of StationPart::Exhaust, which stands at _exhaust, its middle at _kelvin under a star of _starColor. A disc of
+/// radius a and mean radiance L lights a face far off on its axis as a point of L a² at 1 m does, which is this light's
+/// strength; and it gives nothing behind it, so the light falls off round the axis as ((1 + cos) / 2)², the widest
+/// fall the mesh pass has that gives nothing straight back. It has six shadow views, as a point light has, and while
+/// the ship moves (_moves) its maps are made every frame. Nothing while it would not be seen (ARRIVAL_CORE_LIGHT_LEAST).
+[[nodiscard]] std::optional<NeuronClient::MeshLight> ArrivalCoreLight(const NeuronClient::MeshTransform& _exhaust,
+                                                                      const NeuronClient::ModelPart& _face, double _kelvin,
+                                                                      const std::array<float, 4>& _starColor, bool _moves) noexcept;
+
 /// The point the ship's centre docks at: Command's lock, out from its face by the ship's belly (README section 4).
 [[nodiscard]] std::array<double, 3> ArrivalDockPoint(double _turnRadians, float _lockHeightMeters,
                                                      const StationGeometry& _geometry) noexcept;
@@ -371,7 +400,7 @@ private:
 /// What the arrival lets the player hear at a moment (ADR-082): the ear is the camera, where it stands and which way it
 /// looks; the ship's main engine is heard from its bell's exit, as hard as it burns, and its velocity, metres a second,
 /// shifts its pitch. The camera is a point of view and not a body, so its moves shift nothing.
-/// Sound is the one exception to D193 (D328): in vacuum nothing would carry the engine to the camera.
+/// Sound is an exception to D193 (D328): in vacuum nothing would carry the engine to the camera.
 struct ArrivalHearing
 {
   std::array<double, 3> ear = {0.0, 0.0, 0.0};

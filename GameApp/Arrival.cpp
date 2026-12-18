@@ -701,6 +701,57 @@ MeshTransform ArrivalExhaustPose(const Arrival& _arrival, double _turnRadians, f
                                 ArrivalShipPose(_arrival, _turnRadians, _lockHeightMeters, _geometry, _nowMilliseconds));
 }
 
+std::array<double, 3> ArrivalCoreFaceLight(double _kelvin) noexcept
+{
+  // The midpoint rule over two shares of the face's area, each even from 0 to 1: the square of the radius against the
+  // rim's, and the square of the way from an assembly's middle to its edge, whose cube is that way's sixth power.
+  constexpr int STEPS = 16;
+  std::array<double, 3> sum = {};
+  for (int rim = 0; rim < STEPS; ++rim)
+  {
+    const double toRim = 1.0 - ARRIVAL_CORE_RIM_COOLER * (rim + 0.5) / STEPS;
+    for (int seam = 0; seam < STEPS; ++seam)
+    {
+      const double share = (seam + 0.5) / STEPS;
+      const std::array<double, 3> body =
+        NeuronClient::MeshGrayBody(_kelvin * toRim * (1.0 - ARRIVAL_CORE_SEAM_COOLER * share * share * share));
+      for (std::size_t channel = 0; channel < sum.size(); ++channel)
+      {
+        sum[channel] += body[channel] / (STEPS * STEPS);
+      }
+    }
+  }
+  return sum;
+}
+
+std::optional<NeuronClient::MeshLight> ArrivalCoreLight(const MeshTransform& _exhaust, const NeuronClient::ModelPart& _face, double _kelvin,
+                                                        const std::array<float, 4>& _starColor, bool _moves) noexcept
+{
+  const std::array<float, 3> middle = {0.5f * (_face.boundsMin[0] + _face.boundsMax[0]), 0.5f * (_face.boundsMin[1] + _face.boundsMax[1]),
+                                       0.5f * (_face.boundsMin[2] + _face.boundsMax[2])};
+  const double radius = 0.5 * (static_cast<double>(_face.boundsMax[0]) - static_cast<double>(_face.boundsMin[0]));
+  const std::array<double, 3> body = ArrivalCoreFaceLight(_kelvin);
+  NeuronClient::MeshLight light;
+  light.position = NeuronClient::MeshPointAt(_exhaust, middle);
+  // The exhaust's +Z, downstream, in the world: its rows' third column.
+  light.direction = {_exhaust[2], _exhaust[6], _exhaust[10]};
+  light.reachMeters = ARRIVAL_CORE_LIGHT_REACH_METERS;
+  float brightest = 0.0f;
+  for (std::size_t channel = 0; channel < light.color.size(); ++channel)
+  {
+    light.color[channel] = static_cast<float>(static_cast<double>(_starColor[channel]) * body[channel] * radius * radius);
+    brightest = std::max(brightest, light.color[channel]);
+  }
+  if (brightest < ARRIVAL_CORE_LIGHT_LEAST)
+  {
+    return std::nullopt;
+  }
+  light.coneScale = 0.5f;
+  light.coneOffset = 0.5f;
+  light.flags = _moves ? NeuronClient::MESH_LIGHT_MOVES : 0u;
+  return light;
+}
+
 namespace
 {
 
