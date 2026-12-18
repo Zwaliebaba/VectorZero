@@ -120,7 +120,7 @@ The owner answered what PR 4 left open on the same day, with the captures beside
 - Overlays in colours of their own. A new overlay colour is a theme token first.
 - Rings under the bodies, and point marks among them.
 - A second clock-driven fade. D228's tag fade is the one; every other opacity on the map stays a function of the pose.
-- A sky brighter or busier than AC-1, AC-4 and AC-6 allow. They held it to the approved mockups (D226) until D357 made it darker and emptier than the mockups; see the amendment of 18 December 2026.
+- A sky brighter or busier than AC-1, AC-4 and AC-6 allow. They held it to the approved mockups (D226) until D361 made it darker and emptier than the mockups; see the amendment of 18 December 2026.
 
 ## Amended, 15 December 2026: the sky behind the station (D307, C-22)
 
@@ -146,7 +146,7 @@ The owner answered what PR 4 left open on the same day, with the captures beside
 
 ## System Map dust and stars
 
-*Replaced by D357: the dust layer and this star distribution are gone; see the amendment of 18 December 2026.*
+*Replaced by D361: the dust layer and this star distribution are gone; see the amendment of 18 December 2026.*
 
 The same directional cloud warp now displaces the finer dust layer. The dim end of the star distribution falls to 0.34 and the spread rises to 0.46, keeping the maximum and the cross threshold. Star positions, physical density, edge light and station exposure are unchanged.
 
@@ -154,7 +154,7 @@ The same directional cloud warp now displaces the finer dust layer. The dim end 
 
 The home ring fades as its moon approaches the primary's shared tap target. The diagram and its labels fade together on the existing map leg of the handoff. Their opacity follows the same pose on the way back. A direct glide between stations has no intervening chart annotations. This uses the draw list's existing fade and adds no animation clock, stored pose or input state.
 
-## Amended, 18 December 2026: deep space (D357)
+## Amended, 18 December 2026: deep space (D361)
 
 **Why.** The owner saw the arrival's opening shot, which is sky alone, as noisy and not like space. Measured on that shot through `Render.py`, at half its size:
 - A single octave of dust at eight times the clouds' scale multiplied the whole sky by 0.64 to 1.30, the empty sky included. Where neither colour stood, 15% of the shot, the sky sat at 7.3/255 and varied by 1.37/255; without the dust it varied by a tenth of that.

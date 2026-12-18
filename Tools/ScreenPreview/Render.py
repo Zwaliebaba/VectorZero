@@ -448,7 +448,7 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba, _window=None):
   return Image.fromarray(pixels)
 
 
-# BackdropPS.hlsl's (D357): empty space, the clouds' colours and shape, the lanes, and the stars' power law and knee.
+# BackdropPS.hlsl's (D361): empty space, the clouds' colours and shape, the lanes, and the stars' power law and knee.
 NEBULA_SCALE = 5.4
 BACKDROP_SKY = np.array([0.007, 0.008, 0.012])
 BACKDROP_VIOLET = np.array([0.22, 0.10, 0.34])
@@ -477,7 +477,7 @@ OCTAVE_TURN = np.array([[0.00, 0.80, 0.60], [-0.80, 0.36, -0.48], [-0.60, -0.48,
 
 def BackdropHash(_point):
   # BackdropPS.hlsl's Hash in float32, as the GPU computes it. Its last product reaches some 10^4, where float32's step
-  # moved the nebula by half a level of 255 against float64 on CI's WARP (D357).
+  # moved the nebula by half a level of 255 against float64 on CI's WARP (D361).
   p = np.asarray(_point, dtype=np.float32) * np.float32(0.1031)
   p = p - np.floor(p)
   p = (p + np.sum(p * (np.roll(p, -1, axis=-1) + np.float32(33.33)), axis=-1, dtype=np.float32)[..., None]).astype(np.float32)
@@ -555,7 +555,7 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
 
 
 def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis=(0, 0)):
-  # The same sky as BackdropPS.hlsl (D200, ADR-045, D357): sparse clouds and a starfield on the look direction,
+  # The same sky as BackdropPS.hlsl (D200, ADR-045, D361): sparse clouds and a starfield on the look direction,
   # about the view's axis, _axis pixels right of and below the viewport's middle (D307).
   # Its parts apart, as MapMetrics.py measures them: the nebula, its violet and teal light, its lanes, the stars
   # as seen through the lanes.

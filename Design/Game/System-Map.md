@@ -587,7 +587,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 ### The art checklist, for the owner's approval
 
 **The target.**
-- The target is the approved mockups [Design/Mockups/D200/1-full-system-desktop.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/1-full-system-desktop.png) to `4-hollin-group-phone.png`, not `slice4/`. Slice 4 is today's map (D223). The sky is the exception: since D357 it reads as deep space, darker and emptier than the mockups', and AC-3, AC-4 and AC-6 say so.
+- The target is the approved mockups [Design/Mockups/D200/1-full-system-desktop.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/1-full-system-desktop.png) to `4-hollin-group-phone.png`, not `slice4/`. Slice 4 is today's map (D223). The sky is the exception: since D361 it reads as deep space, darker and emptier than the mockups', and AC-3, AC-4 and AC-6 say so.
 - Each item is judged on the day-2 08:26 fixture, on the desktop, the tablet and the phone, at the widest, mid and near poses.
 - "Preview" means a metric script on the software render or on the draw list. Items marked *hardware* are confirmed on WARP or the device, because the preview's lines are aliased.
 
@@ -595,10 +595,10 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 |---|---|---|
 | AC-1 | Stars sit on the sphere they are seen along. Today a placement bug in `BackdropPS` leaves 7 stars where the formula gives about 838 | At least 0.4 stars brighter than 0.12 per 100 mm² of map on the desktop (the mockup has 0.58; today 0.007), and at least 2.0 brighter than 0.03 (mockup 1 has 2.6; D226). No star is brighter than half a point mark's ring |
 | AC-2 | Star density is the same per millimetre of screen on every device (D223) | Per 100 mm², the phone and the tablet within 1.5× of the desktop |
-| AC-3 | A few bright stars carry a small cross | Stars ten times AC-1's cap or more, before the cap's soft knee, have four arms of 1.5 mm or less. At least 3 on the desktop's widest view (D357) |
-| AC-4 | The sky is mostly empty space, its clouds in both colours (D357) | A cloud's light above 0.05, about 2/255 over the dark, on 15–40% of map pixels on the desktop and the tablet and 15–50% on the phone, whose view holds fewer, larger clouds; teal and violet each on at least 5%, in every view |
+| AC-3 | A few bright stars carry a small cross | Stars ten times AC-1's cap or more, before the cap's soft knee, have four arms of 1.5 mm or less. At least 3 on the desktop's widest view (D361) |
+| AC-4 | The sky is mostly empty space, its clouds in both colours (D361) | A cloud's light above 0.05, about 2/255 over the dark, on 15–40% of map pixels on the desktop and the tablet and 15–50% on the phone, whose view holds fewer, larger clouds; teal and violet each on at least 5%, in every view |
 | AC-5 | The nebula has finer structure | At least 4 base noise cells across the desktop map (the mockup has 5.3; today 1.6) |
-| AC-6 | The sky stays dim, and its empty space is dark and smooth | The backdrop alone has a mean map luminance of 25/255 or less on every device (today the phone is at 40.7). Its clouds' luminance at the 98th percentile is 28/255 or less, and their chroma at the 90th 27/255 or less (mockup 1: 24.7 and 24.0; D226). Where a cloud's light is under 0.01, the sky's luminance has a median of 4/255 or less and a standard deviation of 0.5/255 or less (D357) |
+| AC-6 | The sky stays dim, and its empty space is dark and smooth | The backdrop alone has a mean map luminance of 25/255 or less on every device (today the phone is at 40.7). Its clouds' luminance at the 98th percentile is 28/255 or less, and their chroma at the 90th 27/255 or less (mockup 1: 24.7 and 24.0; D226). Where a cloud's light is under 0.01, the sky's luminance has a median of 4/255 or less and a standard deviation of 0.5/255 or less (D361) |
 | AC-7 | Rings are continuous (M41) | Along a ring, the line's peak luminance varies by 10% or less (today +51% every 15.4 px). On the draw list: blended opacity at Marrow's ring at the widest is within ±15% of the asked value. *Hardware* |
 | AC-8 | Rings are hairlines in `mutedText` | 0.15 mm wide or less, at M41's fade. *Hardware* |
 | AC-9 | No body is a hole | Each drawn disc's mean luminance is at least 1.3× its sky ring at 1.5 to 3 radii (Marrow at mid is 0.84× today). "As last reported" dimming stays, above this floor |

@@ -164,7 +164,7 @@ def Backdrop(_shot, _results):
   enough = crosses >= 3 or not _shot.name.endswith('widest') or _shot.name[0] != 'd'
   _shot.Check('AC-3', enough and longest <= 1.5 * _shot.ppm,
               f'{crosses} crosses, the longest arm {longest / _shot.ppm:.2f} mm')
-  # Mostly empty space, its clouds in both colours (D357): a cloud's light above 0.05 is about 2/255 over the dark.
+  # Mostly empty space, its clouds in both colours (D361): a cloud's light above 0.05 is about 2/255 over the dark.
   light = layers['violet'] + layers['teal']
   cover = float((light > 0.05).mean())
   teal = float((layers['teal'] > 0.05).mean())
@@ -182,7 +182,7 @@ def Backdrop(_shot, _results):
   top = float(np.percentile(Luma(cloud), 98) * 255)
   chroma = float(np.percentile(cloud.max(-1) - cloud.min(-1), 90) * 255)
   _shot.Check('AC-6', top <= 28 and chroma <= 27, f'clouds at {top:.1f}/255 (98th), chroma {chroma:.1f}/255 (90th)')
-  # And the empty sky between them near black and smooth (D357): no mottle where no cloud lies.
+  # And the empty sky between them near black and smooth (D361): no mottle where no cloud lies.
   empty = nebula[light < 0.01] * 255
   dark = float(np.median(empty)) if empty.size else 0.0
   spread = float(empty.std()) if empty.size else 0.0
