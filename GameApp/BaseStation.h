@@ -94,7 +94,8 @@ struct StationGeometry
   StationMark keelTop = {44.0f, 0.0};
   StationMark collarTop = {14.0f, 0.0};
   StationMark buildFrameTop = {20.0f, 0.0}; // the frame as made, stretched to the section it stands round
-  StationMark depotTierTop = {20.0f, 60.0};
+  // No turn since D357, where the seed had 60 degrees: a Depot's tanks stand in two columns.
+  StationMark depotTierTop = {20.0f, 0.0};
   std::array<StationMark, 2> depotTanks = {{{0.0f, 0.0}, {0.0f, 180.0}}}; // a tier's first and second tank
   StationMark shipyardEndTop = {3.0f, 0.0};
   StationMark shipyardBayTop = {42.0f, 0.0};
