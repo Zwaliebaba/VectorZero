@@ -176,6 +176,8 @@ A later launch opens on the lit station while the empire is one bound group, and
 
 **Decided (D302). The shapes' direction.** From C-15's first renders, the owner approved the stacked spire, its order from the mast to the keel (Array, Lab, Command, Dock, Habitat, Shipyard, Depot, the keel), and levels shown as a count of tanks, rings, dishes and arms. Under D193 the leader returned three corrections the same day: no wings or fins on a hull, a fission reactor at the keel in place of solar arrays, which would gather 18 W/m² out here, and radiators where heat is made.
 
-**Open, for the owner:** the revised renders, and the lit look on the device, from C-14.
+**Decided (D336). The revised renders are approved.** The owner approved the renders made after D302's corrections: no wings or fins, a fission reactor at the keel, and radiators where heat is made.
+
+**Open, for the owner:** the lit look on the device, from C-14, in C-12's runs.
 
 **The pages that follow the build.** `Overhaul.md` 2.15 and 2.17, `UIDesignSystem.md` 7 and 10 and `Game/Story.md` carry a line for the decisions above and describe today's build until the station replaces it; each is rewritten in the pull request that changes what it describes. ADR-041, ADR-047 and ADR-050 gain their amendments the same way, and the pipeline gets an ADR of its own at C-14.
