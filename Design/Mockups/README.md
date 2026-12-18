@@ -30,7 +30,7 @@ The map uses the opening camera at 55 degrees. The survey example explicitly sen
 | Tablet | 2560 × 1706 | 274 mm wide |
 | Desktop | 3200 × 2000 | 192 dpi at 200% |
 
-The System Map images were rendered for the redesign at a8023e2. Its drawing code is identical at the revision above. Arrival and Outpost were regenerated at that revision. Outpost, and the System Map's phone, tablet and desktop, were regenerated again for C-38, with the top bar's gear (D332). The wider desktop view and the survey recommendation predate the gear. Local rendering used a font path override, tiled sky evaluation and accelerated noise verified against the Python implementation.
+The System Map images were rendered for the redesign at a8023e2. Its drawing code is identical at the revision above. Arrival and Outpost were regenerated at that revision. Outpost and every System Map image were regenerated again for C-38, with the top bar's gear (D332). Local rendering used a font path override, tiled sky evaluation and accelerated noise verified against the Python implementation.
 
 ## Historical artwork
 
