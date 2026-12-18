@@ -35,7 +35,9 @@ struct MeshInput
 
 struct MeshVertex
 {
-  float4 position : SV_Position;
+  // Precise: with the depth drawn first (ADR-072) this shader runs in two pipelines, one with no pixel shader, and the
+  // lit one draws only where its depth is the first's, so the two must compute one position the same way.
+  precise float4 position : SV_Position;
   float3 world : WORLD;
   float3 normal : NORMAL;
   nointerpolation uint material : MATERIAL;

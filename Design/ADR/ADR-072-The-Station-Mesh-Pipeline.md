@@ -376,3 +376,30 @@ A sunlit face is untouched: the palest is 0.65 in light, and the shoulder moves 
 **The mirrors and the tests.** `Render.py` draws the look where a pass's star carries the fourth value or `SCREEN_PREVIEW_LIT_ROOMS=1` is set. `NeuronClient::MeshSurfaceColor` states the rule with `MeshShouldered`, and `TexturesTests` holds it: a lamp that is off is the panel lit, a lit one its own colour, the lit rooms keep an amber's ratios, and a recovering lamp is not lifted. `MeshParityTests` draws the textured slab with the look on WARP against a third preview picture, `TexturedSlabLitRoomsPreview.png`, which `SlabGolden.py` writes, and holds the game's picture to it where the look shows: on the 967 pixels the look moves by 16 levels or more. `LaunchOptionsTests` holds the switch. The slab's two older pictures came out of `SlabGolden.py` byte for byte as they were.
 
 **Provisional.** The look stays behind its switch until the owner has seen it on native captures beside the look as built. A lamp also lights the hull beside it (ADR-078), which no software preview draws, and that may change what level a face wants. Bloom (the review's R4) is not built: the owner takes it if the tablet holds it, and it is the only way a lamp's level shows beyond its face.
+
+## Amended, 18 December 2026: the solids' depth first, behind a switch (D354)
+
+The models review of 18 December 2026 (item R2 of its backlog) found that the lit pass pays for pixels it never shows: it has no depth pass before it and draws its parts in the list's order, so a face is lit in full and then covered by a nearer one drawn after it. The owner took R2 with the renderer's first group (D354). The backlog asked for both remedies to be measured, and they were.
+
+**The count.** Fragments that pass the depth test for each pixel a solid ends on, counted by the leader in a copy of `Tools/ScreenPreview/Render.py`, which draws the pass's triangles in the pass's order, on the review's own draw lists with the files as they were then. It is a count of a software rasterizer's fragments, at one sample a pixel. It is not a GPU's, and none of it is a frame time.
+
+| Frame | Pixels a solid ends on | As built | Parts sorted by their nearest corner | Sorted by the mean of their box | Depth first |
+|---|---|---|---|---|---|
+| `t-start`, a new station | 226,990 | 1.575 | 1.532 | 1.473 | 1.000 |
+| `t-full`, a full one | 91,581 | 1.832 | 1.614 | 1.578 | 1.000 |
+| The arrival's fifth shot, frame 72 | 765,284 | 1.439 | 1.439 | 1.439 | 1.000 |
+| The arrival's seventh shot, frame 103 | 390,959 | 1.715 | 1.711 | 1.715 | 1.000 |
+
+**The sort is dropped.** Drawing the parts front to back costs nothing and returns little: at best 14% of the lit fragments, on the full station, and nothing in the arrival, where one hull fills the frame and what it hides is its own. The depth drawn first returns 31% to 45% of them, all there is.
+
+**What is built.** Where it is asked for, `MeshPipeline::Record` draws every solid once with the lit pass's own vertex shader and no pixel shader or target (`m_depthPipeline`), which leaves each pixel its nearest depth, and then the lit pass through a second pipeline that draws only where a fragment's depth equals it and writes none (`m_shadedOncePipeline`). The glow follows as before, tested against the same depth. `MeshPS.hlsl` neither discards nor writes depth, so nothing but the nearest surface is lit. The vertex's position in `MeshVS.hlsl` is now `precise`, which is what HLSL gives for matching depth between passes: one shader runs in two pipelines, and a driver may otherwise build the one without a pixel shader differently. That one word is in the pass as built too: its positions may differ from before in their last bit.
+
+**The picture is the same,** but where two faces lie at one depth on one pixel: there the last drawn shows, where the first did. The count found 7 such pixels on the full station and none on the other three frames. `MeshParityTests` holds the textured slab drawn both ways on WARP to the same bytes.
+
+**What it costs** is every solid's vertices carried twice and its triangles drawn twice to depth, twice the draws, and two more pipelines, made only when it is asked for. Whether that is less than the lit fragments it saves is the tablet's to say, and it has not been measured: its GPU bins a frame's triangles into tiles, and the saving on such a GPU is not the saving on a desktop's.
+
+**The switch.** It is off, and the pass as built draws as it did but for the one word above. `--depth-first`, which needs `--dev`, asks for it: `Renderer::SetDepthFirst` before the pipeline is made. The lamps' lights' measure (`--measure-lights`, ADR-078) times the lit pass with the depth pass inside it, and its record's `device` now says which switches it ran under, `depthFirst` and `litRooms`, so two runs on the tablet, with and without, are the measure.
+
+**Not built.** The sort, for the count above. The pass's targets sized to the station's region of the frame, R2's second item, which waits on the measure of this one. The review's H11 and H15, which are the files' and the lights'.
+
+**Tests.** `MeshParityTests`: the slab's picture with the depth drawn first is the picture without, byte for byte. `LaunchOptionsTests`: the switch is explicit and needs `--dev`. `LightBenchTests`: the record carries the switches. None was run where the change was made, and neither shader was compiled there: they build and run on Windows in CI.

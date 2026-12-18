@@ -48,6 +48,21 @@ public:
   {
     m_litRooms = _lit;
   }
+  [[nodiscard]] bool LitRooms() const noexcept
+  {
+    return m_litRooms;
+  }
+
+  /// Whether the solids' depth is drawn before they are lit (MeshPipeline::SetDepthFirst): asked before CreateMeshes,
+  /// and off until it is asked for.
+  void SetDepthFirst(bool _depthFirst) noexcept
+  {
+    m_meshes.SetDepthFirst(_depthFirst);
+  }
+  [[nodiscard]] bool MeshesDepthFirst() const noexcept
+  {
+    return m_meshes.DepthFirst();
+  }
 
   /// Records _draw into the open frame. False when the frame's upload memory could not be had, in
   /// which case nothing was recorded.

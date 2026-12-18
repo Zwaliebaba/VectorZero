@@ -78,15 +78,18 @@ namespace
 }
 
 /// The slab drawn by the game's mesh pass on _device, as the frame's pass draws it (Renderer.cpp): into a target cleared to
-/// black, through its sRGB view, at one sample, and read back as 8-bit RGBA rows; with its lit rooms where _litRooms.
+/// black, through its sRGB view, at one sample, and read back as 8-bit RGBA rows; with its lit rooms where _litRooms,
+/// and its depth drawn first where _depthFirst.
 [[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
-                                                 bool _litRooms = false)
+                                                 bool _litRooms = false, bool _depthFirst = false)
 {
   ID3D12Device* device = _device.Device();
   constexpr UINT WIDTH = TexturedSlab::WIDTH_PIXELS;
   constexpr UINT HEIGHT = TexturedSlab::HEIGHT_PIXELS;
   NeuronClient::MeshPipeline pipeline;
+  pipeline.SetDepthFirst(_depthFirst);
   Assert::IsTrue(pipeline.Create(_device, _table, false), L"the mesh pipeline is made on WARP");
+  Assert::IsTrue(pipeline.DepthFirst() == _depthFirst, L"the depth is drawn first where it was asked for, and only there");
 
   // A target whose views are the back buffer's: the display values, and the sRGB view the pass writes light through.
   const D3D12_HEAP_PROPERTIES defaultHeap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
@@ -298,6 +301,24 @@ public:
     Assert::IsTrue(whole.pixels > 10'000 && shown.pixels > 500, figures.c_str());
     Assert::IsTrue(whole.meanLevels <= TEXTURED_LIMIT_LEVELS, figures.c_str());
     Assert::IsTrue(2.0 * shown.meanLevels < shownAsBuilt.meanLevels, figures.c_str());
+  }
+
+  TEST_METHOD(TheDepthDrawnFirstLeavesThePictureAsItWas)
+  {
+    // ADR-072, amended 18 December 2026: with the solids' depth drawn first, the lit pass shades each pixel's nearest
+    // surface and no other. It is the surface the pass showed before, so on one device the picture is the same bytes.
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    const NeuronClient::ModelTable table = SlabTable(false);
+    const std::vector<std::uint8_t> asBuilt = DrawSlab(device, table);
+    const std::vector<std::uint8_t> depthFirst = DrawSlab(device, table, false, true);
+    Assert::AreEqual(asBuilt.size(), depthFirst.size());
+    std::size_t differing = 0;
+    for (std::size_t at = 0; at < asBuilt.size(); ++at)
+    {
+      differing += asBuilt[at] != depthFirst[at] ? std::size_t{1} : std::size_t{0};
+    }
+    Assert::AreEqual(std::size_t{0}, differing, L"bytes of the picture that the depth drawn first changed");
   }
 
   TEST_METHOD(TheGamesPassAndThePreviewDrawTheTexturedSlabAsAlikeAsTheBareOne)
