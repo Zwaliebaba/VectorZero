@@ -269,6 +269,15 @@
     <CopyFileToFolders Include="..\..\GameData\Audio\Threat.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\ThrusterBrake.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\VentHiss.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\DockClamp.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <!-- The parts' models, beside the test DLL as beside the executable, for GltfModelTests to read (ADR-077).

@@ -1398,4 +1398,115 @@ public:
   }
 };
 
+// C-40 (D329): the ship's sounds after the cut-off, on the film's course and from where they are.
+TEST_CLASS(ArrivalSoundsTests)
+{
+public:
+  TEST_METHOD(TheThrustersFireFromTheCutOffToTheLockWholeForTheTurn)
+  {
+    // On the film's clock: the cut-off at 97.2 s, the turn over by 103.2 s, the ship at rest at the lock at 107.2 s.
+    Assert::AreEqual<std::int64_t>(97'200, CUT_OFF - START);
+    Assert::AreEqual<std::int64_t>(107'200, DOCKS - START);
+    const GameApp::Arrival arrival(START);
+    Assert::AreEqual(0.0f, arrival.ThrustShare(CUT_OFF - 1), L"Not while the engine burns");
+    Assert::AreEqual(1.0f, arrival.ThrustShare(CUT_OFF), L"From the cut-off");
+    Assert::AreEqual(1.0f, arrival.ThrustShare(CUT_OFF + GameApp::ARRIVAL_TURN_MILLISECONDS - 1), L"Whole through the turn");
+    Assert::AreEqual(GameApp::ARRIVAL_THRUSTERS_BRAKING_SHARE, arrival.ThrustShare(CUT_OFF + GameApp::ARRIVAL_TURN_MILLISECONDS),
+                     L"Then the braking alone");
+    Assert::AreEqual(GameApp::ARRIVAL_THRUSTERS_BRAKING_SHARE, arrival.ThrustShare(DOCKS - 1));
+    Assert::AreEqual(0.0f, arrival.ThrustShare(DOCKS), L"At rest at the lock");
+    Assert::AreEqual(0.0f, arrival.ThrustShare(START + 100), L"Nor in the black");
+  }
+
+  TEST_METHOD(TheVentsFollowTheCoresHeatFromTheCutOffUntilItIsCold)
+  {
+    const GameApp::Arrival arrival(START);
+    Assert::AreEqual(0.0, arrival.VentShare(CUT_OFF - 1), L"Not before the cut-off, while the core warms");
+    Assert::AreEqual(1.0, arrival.VentShare(CUT_OFF), 1e-12);
+    Assert::AreEqual(1.0 - 830.0 / 2'700.0, arrival.VentShare(DOCKS), 1e-9, L"At 83 K/s, 830 K down at the lock");
+    Assert::AreEqual(arrival.CoreHeat(AT_LOCK + 5'000), arrival.VentShare(AT_LOCK + 5'000), 1e-12, L"On after the draw-back");
+    // Cold 2,700 / 83 = 32.53 s after the cut-off: 129.73 s on the film's clock.
+    Assert::IsTrue(arrival.VentShare(CUT_OFF + 32'530) > 0.0);
+    Assert::AreEqual(0.0, arrival.VentShare(CUT_OFF + 32'531), L"Silent once the core is cold");
+  }
+
+  TEST_METHOD(TheShipDocksOnItsCourseAtTheThrustersLastMoment)
+  {
+    GameApp::Arrival arrival(START);
+    Assert::IsFalse(arrival.DockedOnCourse(DOCKS - 1));
+    Assert::IsTrue(arrival.DockedOnCourse(DOCKS), L"At rest at the lock, before the ember and the draw-back");
+    Assert::IsTrue(arrival.DockedOnCourse(DRAWN_BACK + 60'000));
+    Assert::IsTrue(arrival.BringUp(DRAWN_BACK + 60'000));
+    Assert::IsTrue(arrival.DockedOnCourse(DRAWN_BACK + 61'000), L"And on as the light climbs");
+  }
+
+  TEST_METHOD(ASkippedArrivalHearsNoThrustersNoVentsAndNoClamps)
+  {
+    GameApp::Arrival arrival(START);
+    arrival.Skip(CUT_OFF + 2'000);
+    for (const std::int64_t at : {CUT_OFF + 2'000, DOCKS, AT_LOCK, DRAWN_BACK + 1'000})
+    {
+      Assert::AreEqual(0.0f, arrival.ThrustShare(at));
+      Assert::AreEqual(0.0, arrival.VentShare(at));
+      Assert::IsFalse(arrival.DockedOnCourse(at), L"The ship was put at the lock, not docked: no clamps");
+    }
+  }
+
+  TEST_METHOD(TheyAreHeardFromTheBellyTheSideVentsAndTheLock)
+  {
+    // Docked, the ship's centre is the dock point, its nose up the spire and its belly to the lock: the thrusters are 5 m
+    // nearer the spire's axis than the lock, the vents 9 m down the spire and 7.4 m either side, square to the station.
+    ArrivalBench bench;
+    bench.now = AT_LOCK - 1'000;
+    static_cast<void>(bench.Frame());
+    const GameApp::ArrivalHearing& hearing = bench.screen.Hearing();
+    Assert::IsTrue(hearing.docked);
+    Assert::AreEqual(0.0f, hearing.thrust);
+    const auto distance = [](const std::array<double, 3>& _a, const std::array<double, 3>& _b)
+    { return std::hypot(_a[0] - _b[0], _a[1] - _b[1], _a[2] - _b[2]); };
+    const auto fromAxis = [](const std::array<double, 3>& _p) { return std::hypot(_p[0], _p[2]); };
+    Assert::AreEqual(5.0, distance(hearing.thrusters, hearing.lock), 1e-3);
+    Assert::AreEqual(fromAxis(hearing.lock) - 5.0, fromAxis(hearing.thrusters), 1e-3, L"On the belly, toward the lock");
+    Assert::AreEqual(hearing.lock[1], hearing.thrusters[1], 1e-3);
+    Assert::AreEqual(14.8, distance(hearing.vents[0], hearing.vents[1]), 1e-3, L"Across the beam");
+    for (const std::array<double, 3>& vent : hearing.vents)
+    {
+      Assert::AreEqual(hearing.lock[1] - 9.0, vent[1], 1e-3, L"Aft, down the spire");
+      Assert::AreEqual(std::hypot(fromAxis(hearing.lock), 7.4), fromAxis(vent), 1e-3, L"Square to the station, either side");
+    }
+    Assert::AreEqual(0.0, std::hypot(hearing.ventsVelocity[0], hearing.ventsVelocity[1], hearing.ventsVelocity[2]), 1e-6, L"At rest");
+    // How long until the core is cold, 1 s before the draw-back: 32.53 s from the cut-off.
+    Assert::AreEqual<std::int64_t>(32'530 - (AT_LOCK - 1'000 - CUT_OFF), hearing.ventColdInMilliseconds);
+  }
+
+  TEST_METHOD(TheThrustersMoveWithTheShipThroughTheTurn)
+  {
+    // In the turn the belly swings from away from the spire to toward it: the thrusters, 5 m off the centre, go with it.
+    ArrivalBench bench;
+    bench.now = CUT_OFF + 1;
+    static_cast<void>(bench.Frame());
+    const GameApp::ArrivalHearing atCutOff = bench.screen.Hearing();
+    bench.now = DOCKS - 1;
+    static_cast<void>(bench.Frame());
+    const GameApp::ArrivalHearing nearLock = bench.screen.Hearing();
+    Assert::AreEqual(1.0f, atCutOff.thrust);
+    Assert::AreEqual(GameApp::ARRIVAL_THRUSTERS_BRAKING_SHARE, nearLock.thrust);
+    // Rigidly on the hull: from the thrusters to between the vents is always 5 m down and 9 m aft, 10.3 m.
+    for (const GameApp::ArrivalHearing& hearing : {atCutOff, nearLock})
+    {
+      const std::array<double, 3> between = {(hearing.vents[0][0] + hearing.vents[1][0]) * 0.5,
+                                             (hearing.vents[0][1] + hearing.vents[1][1]) * 0.5,
+                                             (hearing.vents[0][2] + hearing.vents[1][2]) * 0.5};
+      Assert::AreEqual(std::hypot(5.0, 9.0),
+                       std::hypot(hearing.thrusters[0] - between[0], hearing.thrusters[1] - between[1], hearing.thrusters[2] - between[2]),
+                       1e-3);
+    }
+    const auto fromAxis = [](const std::array<double, 3>& _p) { return std::hypot(_p[0], _p[2]); };
+    Assert::IsTrue(fromAxis(atCutOff.thrusters) > fromAxis(atCutOff.lock) + 20.0, L"25.6 m out at the cut-off");
+    Assert::IsTrue(fromAxis(nearLock.thrusters) < fromAxis(nearLock.lock) - 4.9, L"Belly first at the lock");
+    const double speed = std::hypot(nearLock.thrustersVelocity[0], nearLock.thrustersVelocity[1], nearLock.thrustersVelocity[2]);
+    Assert::IsTrue(speed < 0.1, L"All but at rest as it touches");
+  }
+};
+
 } // namespace GameAppTests

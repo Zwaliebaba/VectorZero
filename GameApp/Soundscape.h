@@ -6,6 +6,7 @@
 #include "Settings.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 
@@ -35,6 +36,35 @@ inline constexpr float SHIP_ENGINE_DOPPLER_SCALE = 0.5f;
 inline constexpr std::int64_t SHIP_ENGINE_START_MILLISECONDS = 600;
 inline constexpr std::int64_t SHIP_ENGINE_CUTOFF_MILLISECONDS = 800;
 
+/// The ship's sounds after the cut-off (D329), placed as its engine is and shifted by half the Doppler shift: its thrusters,
+/// looped from its belly while they fire; its cooldown vents, looped at its two side vents as hard as the core is still
+/// hot; and the lock's clamps, once, at the lock, as it docks.
+inline constexpr const wchar_t* THRUSTERS_SOUND_FILE = L"ThrusterBrake.wav";
+inline constexpr const wchar_t* VENT_SOUND_FILE = L"VentHiss.wav";
+inline constexpr const wchar_t* CLAMP_SOUND_FILE = L"DockClamp.wav";
+inline constexpr float THRUSTERS_VOLUME = 0.7f;
+inline constexpr float THRUSTERS_FULL_METERS = 60.0f;
+inline constexpr std::int64_t THRUSTERS_START_MILLISECONDS = 150;
+inline constexpr std::int64_t THRUSTERS_CHANGE_MILLISECONDS = 200; // from the turn's firing to the braking's
+inline constexpr std::int64_t THRUSTERS_STOP_MILLISECONDS = 300;
+inline constexpr float VENT_VOLUME = 0.5f;
+inline constexpr float VENT_FULL_METERS = 30.0f;
+inline constexpr std::int64_t VENT_START_MILLISECONDS = 400;
+inline constexpr float CLAMP_VOLUME = 1.0f;
+inline constexpr float CLAMP_FULL_METERS = 100.0f;
+/// How long a sound of the arrival still heard takes to die away when the arrival ends.
+inline constexpr std::int64_t ARRIVAL_END_MILLISECONDS = 500;
+
+/// The voices of the arrival's sounds at a moment, for tests: 0 where a sound does not play.
+struct ArrivalVoices
+{
+  NeuronClient::VoiceId engine = 0;
+  NeuronClient::VoiceId thrusters = 0;
+  std::array<NeuronClient::VoiceId, 2> vents = {};
+  bool ventsDying = false; // docked: the vents die away on their own as the core cools
+  std::size_t clamps = 0;  // how many times the clamps have sounded in this arrival
+};
+
 /// What the player hears: the engine's thread and the sounds the client plays on it. It reads nothing of the run and
 /// holds no order, so nothing of it reaches the save, the logs or the wire.
 class Soundscape
@@ -48,8 +78,12 @@ public:
 
   /// A frame of the arrival: the ear at its camera, and the ship's engine where it burns, faded out at the cut-off.
   void HearArrival(const ArrivalHearing& _hearing);
-  /// The arrival is over or set aside: its engine dies away if it still burns.
+  /// The arrival is over or set aside: what of it is still heard dies away.
   void EndArrival();
+  [[nodiscard]] const ArrivalVoices& ArrivalVoicesNow() const noexcept
+  {
+    return m_arrivalVoices;
+  }
 
   /// The player's volumes and mute on the two buses (D329), from the launch and on every change.
   void Apply(const Settings& _settings);
@@ -67,7 +101,11 @@ private:
   NeuronClient::AudioEngine m_engine;
   NeuronClient::SoundId m_background = 0;
   NeuronClient::SoundId m_shipEngine = 0;
-  NeuronClient::VoiceId m_shipEngineVoice = 0;
+  NeuronClient::SoundId m_thrusters = 0;
+  NeuronClient::SoundId m_vent = 0;
+  NeuronClient::SoundId m_clamp = 0;
+  ArrivalVoices m_arrivalVoices;
+  bool m_clamped = false;                                  // the clamps have sounded for this arrival's docking
   std::array<NeuronClient::SoundId, 4> m_controlCues = {}; // by ControlCue
   std::array<NeuronClient::SoundId, 2> m_alertCues = {};   // by AlertCue
   bool m_backgroundStarted = false;

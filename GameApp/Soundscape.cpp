@@ -23,6 +23,9 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
 {
   m_background = m_engine.Load(_audioFolder / BACKGROUND_SOUND_FILE);
   m_shipEngine = m_engine.Load(_audioFolder / SHIP_ENGINE_SOUND_FILE);
+  m_thrusters = m_engine.Load(_audioFolder / THRUSTERS_SOUND_FILE);
+  m_vent = m_engine.Load(_audioFolder / VENT_SOUND_FILE);
+  m_clamp = m_engine.Load(_audioFolder / CLAMP_SOUND_FILE);
   m_controlCues = {m_engine.Load(_audioFolder / ORDER_SOUND_FILE), m_engine.Load(_audioFolder / PANEL_OPEN_SOUND_FILE),
                    m_engine.Load(_audioFolder / PANEL_CLOSE_SOUND_FILE), m_engine.Load(_audioFolder / PRESS_SOUND_FILE)};
   m_alertCues = {m_engine.Load(_audioFolder / REPORT_SOUND_FILE), m_engine.Load(_audioFolder / THREAT_SOUND_FILE)};
@@ -42,19 +45,86 @@ void Soundscape::StartBackground()
 void Soundscape::HearArrival(const ArrivalHearing& _hearing)
 {
   m_engine.SetListener({Single(_hearing.ear), Single(_hearing.earForward), Single(_hearing.earUp), {0.0f, 0.0f, 0.0f}});
+  ArrivalVoices& voices = m_arrivalVoices;
+  const auto stop = [this](NeuronClient::VoiceId& _voice, std::int64_t _fadeMilliseconds)
+  {
+    if (_voice != 0)
+    {
+      m_engine.Stop(_voice, _fadeMilliseconds);
+      _voice = 0;
+    }
+  };
+
+  // The main engine, while it burns.
+  const NeuronClient::AudioSource engine = {Single(_hearing.engine), Single(_hearing.engineVelocity), SHIP_ENGINE_FULL_METERS,
+                                            SHIP_ENGINE_DOPPLER_SCALE};
   if (_hearing.burn <= 0.0f)
   {
-    EndArrival();
-    return;
+    stop(voices.engine, SHIP_ENGINE_CUTOFF_MILLISECONDS);
   }
-  const NeuronClient::AudioSource source = {Single(_hearing.engine), Single(_hearing.engineVelocity), SHIP_ENGINE_FULL_METERS,
-                                            SHIP_ENGINE_DOPPLER_SCALE};
-  if (m_shipEngineVoice == 0)
+  else if (voices.engine == 0)
   {
-    m_shipEngineVoice = m_engine.PlayAt(m_shipEngine, source, SHIP_ENGINE_VOLUME * _hearing.burn, true, SHIP_ENGINE_START_MILLISECONDS);
-    return;
+    voices.engine = m_engine.PlayAt(m_shipEngine, engine, SHIP_ENGINE_VOLUME * _hearing.burn, true, SHIP_ENGINE_START_MILLISECONDS);
   }
-  m_engine.Place(m_shipEngineVoice, source);
+  else
+  {
+    m_engine.Place(voices.engine, engine);
+  }
+
+  // The thrusters, from the cut-off to the lock: whole for the turn, less for the braking after it.
+  const NeuronClient::AudioSource thrusters = {Single(_hearing.thrusters), Single(_hearing.thrustersVelocity), THRUSTERS_FULL_METERS,
+                                               SHIP_ENGINE_DOPPLER_SCALE};
+  if (_hearing.thrust <= 0.0f)
+  {
+    stop(voices.thrusters, THRUSTERS_STOP_MILLISECONDS);
+  }
+  else if (voices.thrusters == 0)
+  {
+    voices.thrusters = m_engine.PlayAt(m_thrusters, thrusters, THRUSTERS_VOLUME * _hearing.thrust, true, THRUSTERS_START_MILLISECONDS);
+  }
+  else
+  {
+    m_engine.Place(voices.thrusters, thrusters);
+    m_engine.SetVolume(voices.thrusters, THRUSTERS_VOLUME * _hearing.thrust, THRUSTERS_CHANGE_MILLISECONDS);
+  }
+
+  // The vents, from the cut-off as hard as the core is hot. Docked, the screen rests and draws no more frames, so the
+  // vents are told once to die away over the time the core takes to go cold: the heat falls in a straight line, as the fade.
+  for (std::size_t side = 0; side < voices.vents.size(); ++side)
+  {
+    NeuronClient::VoiceId& vent = voices.vents[side];
+    const NeuronClient::AudioSource source = {Single(_hearing.vents[side]), Single(_hearing.ventsVelocity), VENT_FULL_METERS,
+                                              SHIP_ENGINE_DOPPLER_SCALE};
+    if (_hearing.vent <= 0.0f)
+    {
+      stop(vent, ARRIVAL_END_MILLISECONDS);
+    }
+    else if (vent == 0)
+    {
+      vent = m_engine.PlayAt(m_vent, source, VENT_VOLUME * _hearing.vent, true, VENT_START_MILLISECONDS);
+    }
+    else
+    {
+      m_engine.Place(vent, source);
+      if (!_hearing.docked)
+      {
+        m_engine.SetVolume(vent, VENT_VOLUME * _hearing.vent);
+      }
+      else if (!voices.ventsDying)
+      {
+        m_engine.Stop(vent, _hearing.ventColdInMilliseconds);
+      }
+    }
+  }
+  voices.ventsDying = voices.ventsDying || (_hearing.docked && voices.vents[0] != 0);
+
+  // The clamps, once, as the ship docks on its course.
+  if (_hearing.docked && !m_clamped)
+  {
+    static_cast<void>(m_engine.PlayAt(m_clamp, {Single(_hearing.lock), {0.0f, 0.0f, 0.0f}, CLAMP_FULL_METERS, 0.0f}, CLAMP_VOLUME, false));
+    ++voices.clamps;
+  }
+  m_clamped = _hearing.docked;
 }
 
 void Soundscape::Apply(const Settings& _settings)
@@ -84,11 +154,20 @@ void Soundscape::Play(const CuePlay& _cues)
 
 void Soundscape::EndArrival()
 {
-  if (m_shipEngineVoice != 0)
+  ArrivalVoices& voices = m_arrivalVoices;
+  if (voices.engine != 0)
   {
-    m_engine.Stop(m_shipEngineVoice, SHIP_ENGINE_CUTOFF_MILLISECONDS);
-    m_shipEngineVoice = 0;
+    m_engine.Stop(voices.engine, SHIP_ENGINE_CUTOFF_MILLISECONDS);
   }
+  for (const NeuronClient::VoiceId voice : {voices.thrusters, voices.vents[0], voices.vents[1]})
+  {
+    if (voice != 0)
+    {
+      m_engine.Stop(voice, ARRIVAL_END_MILLISECONDS);
+    }
+  }
+  voices = ArrivalVoices{};
+  m_clamped = false;
 }
 
 } // namespace GameApp

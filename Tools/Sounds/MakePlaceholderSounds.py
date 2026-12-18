@@ -16,7 +16,13 @@ The interface's, the reports' and the alerts' cues (D329, GameApp/Cues.h), each 
   Report.wav          450 ms: a soft bell on G5 and C6, a card arrived.
   Threat.wav          900 ms: a low two-tone pulse, three times, a raid, an assault or a store losing its output.
 
-The background and the engine loop without a seam: every tone makes a whole number of cycles in the file, and the noise is folded so that its last
+The arrival's sounds after the cut-off (D329, ADR-082), each mono, 44,100 Hz, 16-bit, placed at the ship or the lock:
+
+  ThrusterBrake.wav   2 s, looped: the thrusters' hiss, fluttering as they pulse, while they turn the ship and brake it.
+  VentHiss.wav        3 s, looped: the cooldown's hydrogen let out through the side vents, a thin steady hiss.
+  DockClamp.wav       1.2 s, played once: the hull meeting the lock, and the clamps latching after it.
+
+The background, the engine and the two arrival loops loop without a seam: every tone makes a whole number of cycles in the file, and the noise is folded so that its last
 samples run into its first. The noise is seeded, so the files are the same bytes at every run. It needs numpy.
 """
 
@@ -182,6 +188,48 @@ def Threat(_random):
   return rate, Normalized([numpy.concatenate(pulses)], -3.0)
 
 
+def ThrusterBrake(_random):
+  rate = 44100
+  seconds = 2
+  frames = rate * seconds
+  # Noise between the two low-passes' corners, a band about 1 to 5 kHz, pulsing at 6 a second, 12 to a loop.
+  noise = LoopedNoise(frames, rate // 8, _random)
+  band = LowPass(noise, 0.5, 1) - LowPass(noise, 0.12, 1)
+  band /= numpy.max(numpy.abs(band))
+  flutter = 0.65 + 0.35 * Tone(frames, rate, 12)
+  rumble = LowPass(LoopedNoise(frames, rate // 8, _random), 0.02, 2)
+  rumble /= numpy.max(numpy.abs(rumble))
+  return rate, Normalized([band * flutter + 0.3 * rumble], -6.0)
+
+
+def VentHiss(_random):
+  rate = 44100
+  seconds = 3
+  frames = rate * seconds
+  noise = LoopedNoise(frames, rate // 4, _random)
+  hiss = LowPass(noise, 0.8, 1) - LowPass(noise, 0.25, 1)
+  hiss /= numpy.max(numpy.abs(hiss))
+  # A slow swell of one cycle a loop, as the flow through the vents breathes.
+  return rate, Normalized([hiss * (0.85 + 0.15 * Tone(frames, rate, 1))], -9.0)
+
+
+def DockClamp(_random):
+  rate = 44100
+  frames = int(rate * 1.2)
+  # The hull meeting the lock: a low thump and a short burst of noise, then the hull's inharmonic ring.
+  thump = Sine(frames, rate, 58.0) * Envelope(frames, rate, 0.002, 0.09)
+  burst = LowPass(_random.standard_normal(frames), 0.3, 1) * Envelope(frames, rate, 0.001, 0.02)
+  ring = sum(level * Sine(frames, rate, hertz) for hertz, level in ((410.0, 0.5), (1130.0, 0.3), (2210.0, 0.15)))
+  ring = ring * Envelope(frames, rate, 0.002, 0.25)
+  # The clamps latching, 180 ms after it: two sharp clicks of metal.
+  clicks = numpy.zeros(frames)
+  for at in (0.18, 0.215):
+    start = int(rate * at)
+    length = frames - start
+    clicks[start:] += (Sine(length, rate, 3100.0) + 0.5 * Sine(length, rate, 4700.0)) * Envelope(length, rate, 0.0005, 0.012)
+  return rate, Normalized([thump + 0.4 * burst + 0.35 * ring + 0.5 * clicks], -3.0)
+
+
 def main():
   OUT.mkdir(parents=True, exist_ok=True)
   random = numpy.random.default_rng(SEED)
@@ -191,6 +239,9 @@ def main():
   WriteWav(OUT / 'ShipEngine.wav', rate, channels)
   for name, make in (('UiPress', UiPress), ('OrderConfirmed', OrderConfirmed), ('PanelOpen', lambda _r: Swish(_r, 0.15, True)),
                      ('PanelClose', lambda _r: Swish(_r, 0.12, False)), ('Report', Report), ('Threat', Threat)):
+    rate, channels = make(random)
+    WriteWav(OUT / f'{name}.wav', rate, channels)
+  for name, make in (('ThrusterBrake', ThrusterBrake), ('VentHiss', VentHiss), ('DockClamp', DockClamp)):
     rate, channels = make(random)
     WriteWav(OUT / f'{name}.wav', rate, channels)
   return 0
