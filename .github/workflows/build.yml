@@ -171,10 +171,12 @@ jobs:
             workflow_dispatch:ARM64) platforms='ARM64' ;;
             *) platforms='x64 ARM64' ;;
           esac
+          # A leg's id names its test durations in the cache, and the cache is restored by what the key
+          # begins with: no id may be the start of another's (ADR-053).
           legs=()
           for platform in $platforms; do
             if [ "$platform" = x64 ]; then
-              legs+=('{"id":"x64","name":"x64","platform":"x64","leg":"app","part":""}')
+              legs+=('{"id":"x64-app","name":"x64","platform":"x64","leg":"app","part":""}')
               legs+=('{"id":"x64-logic-1","name":"x64 logic 1/2","platform":"x64","leg":"logic","part":"1/2"}')
               legs+=('{"id":"x64-logic-2","name":"x64 logic 2/2","platform":"x64","leg":"logic","part":"2/2"}')
             else
@@ -344,9 +346,9 @@ jobs:
       #
       # PACKED BY LAST RUN'S DURATIONS. The shards are only as fast as the slowest, so the tests are
       # packed longest-first from the durations an earlier run measured, kept in the Actions cache
-      # (a pull request reads main's), one per leg, falling back to any leg's. The file only decides
-      # which shard a test lands in, never whether it runs or which leg runs it; with no cache the
-      # script deals round-robin and the run is merely slower.
+      # (a pull request reads main's), one per leg, and a leg reads no other's (ADR-053). The file only
+      # decides which shard a test lands in, never whether it runs or which leg runs it; with no cache
+      # the script deals round-robin and the run is merely slower.
       #
       # A HUNG TEST NAMES ITSELF. Each shard's output streams into this log as it comes, a test per
       # line as it finishes, and a shard that runs past --shard-timeout-minutes is killed and fails
@@ -362,7 +364,6 @@ jobs:
           key: test-durations-${{ env.CONFIGURATION }}-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             test-durations-${{ env.CONFIGURATION }}-${{ matrix.id }}-
-            test-durations-${{ env.CONFIGURATION }}-
 
       - name: Run the tests
         if: matrix.platform == 'x64'

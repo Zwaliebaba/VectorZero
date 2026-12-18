@@ -24,12 +24,14 @@ suite and one class, so vstest's /Parallel -- which runs whole DLLs side by side
 almost everything. Instead every suite's tests are listed, packed into one shard per processor, and each shard runs in
 its own vstest process with a filter naming its tests exactly.
 
-How they are packed. With --durations naming a file from an earlier run, longest first onto the least-loaded shard;
-a test the file does not know counts as the median of those it does. Without one, round-robin, which at least spreads
-tests that sit next to each other, which is where the long ones are. After the run the file is rewritten: what this
-run measured replaces what it held, the durations of tests this run did not run are kept, and those of a test that a
-listed suite no longer has are dropped. The file only decides which shard a test lands in -- it never decides whether a
-test runs.
+How they are packed. With --durations naming a file from an earlier run, longest first onto the least-loaded shard; a
+test the file does not know counts as the median of those it does. Without one, round-robin, which at least spreads
+tests that sit next to each other, which is where the long ones are. A file that knows fewer than nine in ten of the
+listed tests is taken for none: it is another leg's or an old one, what it does know is as old, and the many tests it
+does not know would all go to one shard at the median of the few it does. After the run the file is rewritten: what
+this run measured replaces what it held, the durations of tests this run did not run are kept, and those of a test that
+a listed suite no longer has are dropped. The file only decides which shard a test lands in -- it never decides whether
+a test runs.
 
 Nothing else is filtered out. The shards partition the part's tests, and after they run the results are checked
 against them: every one must have exactly one result, every result must be a pass, and a suite that lists no tests is
@@ -69,6 +71,7 @@ TRX = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
 FILTER_SPECIALS = set('()&|=!~\\')
 COMMAND_LINE_LIMIT = 30000  # CreateProcess takes 32767 characters; leave room for the rest of the line.
 SHARD_TIMEOUT_MINUTES = 10  # CI passes its own, under the job's limit (ADR-020, ADR-053).
+TRUSTED_KNOWN_SHARE = 0.9  # A durations file that knows a smaller share of the listed tests packs nothing (ADR-020).
 # vstest's console logger, at normal verbosity, reports each test as it finishes: "  Passed Name [12 ms]".
 REPORTED = re.compile(r'^\s*(Passed|Failed|Skipped|NotFound|NotExecuted)\s+(\S+)')
 PRINTING = threading.Lock()
@@ -275,9 +278,10 @@ def ParsePart(text):
 
 def Plan(tests, shardCount, durations):
   """Splits the tests into shards: longest first onto the lightest shard when durations are known, else round-robin."""
-  if not durations:
-    return [tests[index::shardCount] for index in range(shardCount)], 'round-robin (no durations)'
   known = [durations[Key(dll, name)] for dll, name in tests if Key(dll, name) in durations]
+  if not durations or len(known) < TRUSTED_KNOWN_SHARE * len(tests):
+    why = f'the durations know {len(known)} of {len(tests)}' if durations else 'no durations'
+    return [tests[index::shardCount] for index in range(shardCount)], f'round-robin ({why})'
   fallback = statistics.median(known) if known else 1.0
   expected = {test: durations.get(Key(*test), fallback) for test in tests}
   shards = [[] for _ in range(shardCount)]

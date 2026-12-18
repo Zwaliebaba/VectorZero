@@ -142,3 +142,37 @@ The other legs: Debug\|x64 308 s, Debug\|ARM64 330 s, and clang-tidy 227 s and 1
   - The client's test suites are built by Debug\|x64.
   - A project that no target reaches, and that is not a test suite, would be built on x64 by nothing. Today there is none, because every library is reached by `VectorZero`. The ARM64 leg on main still builds the whole solution.
 - **Eight jobs instead of five on a push to main, and seven instead of four on a pull request.** The two logic legs and the second clang-tidy half each pay a runner's start-up and their own package restore: about 30–60 s each, alongside the others rather than on the critical path.
+
+## Amended: a leg reads only its own durations (18 December 2026)
+
+The owner's choice of 18 December 2026, after the failed run that ADR-020's amendment of that day records.
+
+**What was wrong.** The client leg's id was `x64`, so its restore key, `test-durations-Debug-x64-`, was also the start of both logic legs' keys, `test-durations-Debug-x64-logic-1-` and `-2-`. The cache answers a restore key with the newest entry that begins with it, so the client leg read the file of whichever x64 leg had saved last. Of its four runs before this change, three read a logic leg's file:
+
+| Run | On | The file the client leg restored | What came of it |
+|---|---|---|---|
+| 50252257662 | #255, 6954b52 | `test-durations-Debug-x64-logic-2-50252257662-1` | packed 30, 623, 34 and 33 tests; the second shard killed at the deadline |
+| 50254865534 | #255, b849076 | `test-durations-Debug-x64-logic-1-50252257662-1` | round-robin, 372 of 720 known; 175, 184, 97 and 136 s |
+| 50256172676 | main, 369c1b0 | `test-durations-Debug-x64-50223492823-1`, its own | packed, 702 of 720 known; 88, 102, 108 and 132 s |
+| 50259693239 | #258, 7176754 | `test-durations-Debug-x64-logic-2-50256172676-1` | round-robin, 372 of 721 known; 122, 135, 141 and 74 s |
+
+The logic legs' restore keys begin no other leg's, and on the last two of those runs each restored its own file and knew every test it ran.
+
+**The change.**
+
+- The client leg's id is `x64-app`, so its key is `test-durations-Debug-x64-app-<run>-<attempt>`. No leg's id is now the start of another's, and a comment where the workflow lists the legs says that none may be.
+- The second restore key, which took any leg's file, is gone. A leg with no file of its own deals round-robin (ADR-020). Since the amendment of ADR-020 another leg's file was taken for none in any case, unless it knew nine in ten of the leg's tests, and then what it knew was as old as its last visit to that leg.
+- The logic legs' ids and keys are as they were, so their files carry on. Only the client leg starts over, once.
+
+**Why not a new key for every leg.** A mark after the id in every key, which no id could hold, would keep the rule without naming it, but every leg would then start with no file. On run 50256172676, on main, the second logic leg ran 282 tests in 1,104 s, and four of them took 187, 146, 145 and 105 s. Packed from its own file its shards ran 277 to 281 s, against a deadline of 360 s. Dealt round-robin, any two of the four on one shard make 250 s or more before that shard's part of the other 521 s, so 380 s if the rest fell evenly. Whether the four fall on four shards when dealt in turn was not measured, and this change does not put it to the test. The client leg dealt round-robin ran 74 to 141 s a shard on #258 and 97 to 184 s on #255.
+
+**What follows the id.** The leg's two artifacts are named by it, so they are `build-log-x64-app` and `test-results-x64-app`; nothing in the tree reads either by name. The job is named from the leg's `name`, which is unchanged, so the check is still "Debug|x64".
+
+**Measured on this change's own runs.** Run 50261196689, the first, on 3fd7fb5:
+
+- The client leg found no file: "Cache not found for input keys: test-durations-Debug-x64-app-50261196689-1, test-durations-Debug-x64-app-". It dealt its 721 tests round-robin, its shards ran 114, 127, 132 and 69 s, all 721 passed, and it saved `test-durations-Debug-x64-app-50261196689-1`.
+- The logic legs restored `test-durations-Debug-x64-logic-1-50256172676-1` and `-2-50256172676-1`, main's, knew 239 of 239 and 280 of 280, and ran 189 to 239 s and 198 to 200 s a shard.
+
+Run 50262942047, the second, on 4c38def: the client leg restored `test-durations-Debug-x64-app-50261196689-1`, the file its first run saved, knew 721 of 721, packed for 108 s a shard and ran 108, 100, 100 and 110 s. The logic legs restored the files their own first runs saved.
+
+**Not done here.** A leg with no file deals round-robin, and for the second logic leg on main that may pass the deadline, as above. That is how a leg starts once GitHub has dropped a cache unused for seven days. A run that fails saves no file, because the step that saves it is skipped once a step has failed, so the next run would deal the same way. Nothing has shown this happen, and nothing here guards against it.

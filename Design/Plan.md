@@ -114,6 +114,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-41 | An opportunity taken whose outcome is still pending is counted as a thing in flight, so the first session's "three things in flight" (D50) reads it | ADR-038, "Not done"; D50 | the run's log, tools | | done, #253 (ADR-038): a derelict taken whose answer is on its way and a trader's ship flying are things in flight in `Milestones.csv`'s first session |
 | C-42 | The run's log says when a colony's governor is replaced, not only that the ship arrived | ADR-064, "Not done here"; SB.12 | the run's log | | done, #253 (ADR-064): `Events.log` writes `governor-replaced` after the ship's arrival; the save unchanged with or without the recorder |
 | C-43 | The colony is in the seat's brief: its region has a name in `Choices.csv`, where today only its body names it | ADR-055, "Not done here"; SB.12 | the run's log | | done, #253 (ADR-055): the colony enters the seat's brief once its outpost is heard, named by its body, with the chartered temperament's preset; `Choices.csv`, the cards and the system screen read its name; nothing saved |
+| C-44 | The arrival film's polish, on the owner's brief: the film ends on a cut to the whole station in place of the draw-back; the cut behind Command keeps the eye; the station ahead seen past the ship; the wreck larger and alone; the thrusters' two pushes; the core's flow heard as it warms; the station waking in order. With it the owner's words: StarWatch named in the premise's second line, and the charter's line over the one control | D351, D352, D353; D330, D333, D193 | screens, client | C-39, C-40 | done, #255 and #258 (ADR-073 and ADR-082 amended): the last cut at 121.7 s and the control whole at 123.8 s, the camera still from the cut on; a 9° lens at the cut behind Command, 36° before the burn; the chase camera 320 to 460 m behind the ship; the wreck 101 × 87 px on the phone, its line gone 0.65 s before it reaches the disc; `CoreFlow.wav`, a placeholder, from 54.7 s; the waking in 6.5 s; the premise 31 words, its second line broken at its comma (D353, #258), and "Your charter: restore the outpost." on a plate of the control's width; the hints say "the governor's charter"; the readings confirmed by the owner (D351), and the look, the sound and how the charter's line is drawn (D353) wait on G0's day 0 (D339) |
 | C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | all of band C's code; G0's day 0 and its fixes, then a newcomer found (D339) | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
@@ -165,10 +166,10 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 
 | Item | What | From | Needs | State |
 |---|---|---|---|---|
-| S-01 | The aim, and the gate that tests it | Q-13; D268 | G-04, N-09 | open |
+| S-01 | The aim, and the gate that tests it. The aim pays the story's promise that the raiders come back stronger (`Game/Story-Arc.md`, section 6) | Q-13; D268, D345 | G-04, N-09 | open |
 | S-02 | The first operation a player drafts: an aim, a force and thrust, an end, dated expectations | D40, D271 | S-01 | open |
 | S-03 | A row on the send sheet for each thrust researched; the Drive branch returns to the Lab with its rule | P-11; Q-19; D266 | S-01 | open |
-| S-04 | The story's further rings: the raiders' base and Tessaly Reach | D274 | S-01, A-05 | open |
+| S-04 | The story's further rings: the raiders' base and Tessaly Reach, as `Game/Story-Arc.md` section 4 proposes them | D274, D344, D346 | S-01, A-05 | open |
 | S-05 | A figure for "attendance does not pay" and for absence, printed by the model | Q-14 | N-08 | open |
 | S-06 | Quiet hours, and then whether the game may send one notice | P-22; Q-20 | | open |
 | S-07 | What stage B left out by decision, weighed again: several colonies (D143), upkeep (D161), the escort (D149) | F2-14 | S-01 | open |
@@ -183,7 +184,7 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 | G1B's close | Q-15, the record beside the save | A-02 to A-05 |
 | G1B's close | Q-16, Cradle's day; Q-17, a contact on the Outpost; Q-18, the phone's Outpost | A-07, A-08, A-09 |
 | G1B's close | Whether the hollow offers leave the stream or become leads | A-06 |
-| G1B's close | The story's open points (`Game/Story.md`, section 9) | A-05, S-04 |
+| G1B's close | The story's open points (`Game/Story.md`, section 9; `Game/Story-Arc.md`, section 10) | A-05, S-04 |
 | The stage after B | Q-19, thrust; Q-20, a notice | S-03, S-06 |
 
 The questions are set out, with their options, in [Reviews/2026-12-14/OwnerDecisionBacklog.md](Reviews/2026-12-14/OwnerDecisionBacklog.md).

@@ -39,6 +39,16 @@ inline constexpr float SHIP_ENGINE_DOPPLER_SCALE = 0.5f;
 inline constexpr std::int64_t SHIP_ENGINE_START_MILLISECONDS = 600;
 inline constexpr std::int64_t SHIP_ENGINE_CUTOFF_MILLISECONDS = 800;
 
+/// The core's low flow before the burn (D351): the little hydrogen that carries its heat off while it warms, looped at
+/// the bell's exit as the engine is and as loud as the core is hot. It is the film's first sound, from 54.7 s in: under
+/// -32 dB of its volume from behind the ship, some 420 to 475 m off; whole from the warm-up's shot, 30 m off the bell,
+/// where it rises from -10.8 to -3.7 dB as the core warms; and -37 dB as the shot behind Command opens 1,905 m off,
+/// rising to -25 dB before the engine lights at -14: near silence again before the burn.
+inline constexpr const wchar_t* CORE_FLOW_SOUND_FILE = L"CoreFlow.wav";
+inline constexpr float CORE_FLOW_VOLUME = 0.6f;
+inline constexpr float CORE_FLOW_FULL_METERS = 40.0f;
+inline constexpr std::int64_t CORE_FLOW_START_MILLISECONDS = 400;
+
 /// The ship's sounds after the cut-off (D329), placed as its engine is and shifted by half the Doppler shift: its thrusters,
 /// looped from its belly while they fire; its cooldown vents, looped at its two side vents as hard as the core is still
 /// hot; and the lock's clamps, once, at the lock, as it docks.
@@ -90,6 +100,7 @@ struct BaseVoices
 /// The voices of the arrival's sounds at a moment, for tests: 0 where a sound does not play.
 struct ArrivalVoices
 {
+  NeuronClient::VoiceId flow = 0; // the core's low flow, while it warms
   NeuronClient::VoiceId engine = 0;
   NeuronClient::VoiceId thrusters = 0;
   std::array<NeuronClient::VoiceId, 2> vents = {};
@@ -108,7 +119,8 @@ public:
   /// The run has begun: the background starts, once.
   void StartBackground();
 
-  /// A frame of the arrival: the ear at its camera, and the ship's engine where it burns, faded out at the cut-off.
+  /// A frame of the arrival: the ear at its camera, the core's flow while it warms, and the ship's engine where it burns,
+  /// faded out at the cut-off.
   void HearArrival(const ArrivalHearing& _hearing);
   /// The arrival is over or set aside: what of it is still heard dies away.
   void EndArrival();
@@ -137,6 +149,7 @@ public:
 private:
   NeuronClient::AudioEngine m_engine;
   NeuronClient::SoundId m_background = 0;
+  NeuronClient::SoundId m_coreFlow = 0;
   NeuronClient::SoundId m_shipEngine = 0;
   NeuronClient::SoundId m_thrusters = 0;
   NeuronClient::SoundId m_vent = 0;

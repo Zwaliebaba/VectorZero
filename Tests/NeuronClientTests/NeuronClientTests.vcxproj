@@ -248,6 +248,9 @@
     <CopyFileToFolders Include="..\..\GameData\Audio\Background.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Audio\CoreFlow.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="..\..\GameData\Audio\ShipEngine.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>

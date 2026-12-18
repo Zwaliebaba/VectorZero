@@ -30,17 +30,21 @@ using NeuronClient::Point;
 using NeuronClient::Rect;
 using NeuronClient::TextStyle;
 
-/// The story's premise (D277; Game/Story.md, section 3), told here on every device as the ship closes on the dark
+/// The story's premise (D277, D352; Game/Story.md, section 3), told here on every device as the ship closes on the dark
 /// station (D309): its three sentences, one to a quiet frame (D330), with how many words each has.
 constexpr std::array<std::wstring_view, 3> PREMISE_LINES = {L"You are not the first to come to Valen.",
-                                                            L"An expedition came before you and never sent word home.",
+                                                            L"StarWatch sent an expedition before you,\nand it never sent word home.",
                                                             L"Its ships are still out there, dark, where they stopped."};
-constexpr std::array<std::int64_t, 3> PREMISE_LINE_WORDS = {9, 10, 10};
+/// Where a line breaks before it wraps: where its sense does, not where its width runs out (D353). It is never drawn.
+constexpr wchar_t PREMISE_BREAK = L'\n';
+constexpr std::array<std::int64_t, 3> PREMISE_LINE_WORDS = {9, 12, 10};
 /// The three as one, as it stands at the lock when motion is reduced (D331).
 constexpr std::wstring_view PREMISE =
-  L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+  L"You are not the first to come to Valen. StarWatch sent an expedition before you, and it never sent word home. Its "
   L"ships are still out there, dark, where they stopped.";
 constexpr std::wstring_view BRING_UP = L"Bring the station up";
+/// Why the station is brought up, over the control (D352).
+constexpr std::wstring_view CHARTER = L"Your charter: restore the outpost.";
 constexpr std::wstring_view SKIP = L"Skip";
 
 constexpr NeuronClient::WidgetId SKIP_ID = NeuronClient::MakeId("arrival-skip");
@@ -51,6 +55,11 @@ constexpr double PREMISE_WIDTH_MILLIMETERS = 120.0;
 constexpr float PREMISE_EM_SHARE = 1.15f; // of the body's size
 /// The control is at least this wide.
 constexpr double CONTROL_WIDTH_MILLIMETERS = 52.0;
+/// The charter stands on a plate, as a label laid over the world does on the base screen: the ice is behind it. Its
+/// words are set smaller than the control's, so that the plate is the control's width wherever they fit in it.
+constexpr float CHARTER_EM_SHARE = 0.85f; // of the body's size
+constexpr float CHARTER_PLATE_ALPHA = 0.82f;
+constexpr double CHARTER_PLATE_CORNER_MILLIMETERS = 0.8;
 
 /// How bright Hollin is drawn, as the base screen draws it behind the station.
 constexpr float HOLLIN_SHADE = 0.55f;
@@ -163,16 +172,19 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   // The frame shows the phase it began in: a frame whose Escape skips the climb still draws the "Skip" it answered, and
   // the base screen takes over on the next.
   ArrivalPhase phase = m_arrival.Phase(_nowMilliseconds);
+  float standing = m_arrival.ControlShare(_nowMilliseconds);
   ReadInput(_ui, _area, _nowMilliseconds, result);
   // Read the old controls first. Landing at the lock never counts as choosing to start.
   if (_ui.ReducedMotion())
   {
-    m_arrival.Settle(_nowMilliseconds);
+    m_arrival.Skip(_nowMilliseconds);
     // The frame accepting Enter still presents the docked view, just as a tap does. The next
-    // frame belongs to the lit station. Never submit an empty intermediate arrival frame.
-    if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)
+    // frame belongs to the lit station. Never submit an empty intermediate arrival frame. A frame that lands at the
+    // lock, from the film or from the moment before the control, shows the control it landed with.
+    if (m_arrival.Phase(_nowMilliseconds) == ArrivalPhase::Docked)
     {
-      phase = m_arrival.Phase(_nowMilliseconds);
+      phase = ArrivalPhase::Docked;
+      standing = m_arrival.ControlShare(_nowMilliseconds);
     }
     if (!m_looking)
     {
@@ -192,11 +204,13 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   m_layout = {};
 
   const StationPlan plan = PlanStation(_base, StationGeometryOf(m_table));
+  float commandFoot = 0.0f;
   float lockHeight = 0.0f;
   for (const StationSection& section : plan.sections)
   {
     if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
     {
+      commandFoot = section.footMeters;
       lockHeight = section.footMeters + plan.geometry.lock[1];
     }
   }
@@ -267,8 +281,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   // 18 W/m² the limb is drawn in, and the fill the ice below gives back. No lamp and no ambient: a shape that hides
   // stars, lit at its edges from behind. Brought up, its lamps come on as the light climbs from Command both ways, and the
   // light it spills fills its shadows.
-  const std::optional<std::int64_t> rising = m_arrival.RisingMilliseconds(now);
-  const float climbed = rising.has_value() ? Clamp01(static_cast<float>(*rising) / static_cast<float>(ARRIVAL_CLIMB_MILLISECONDS)) : 0.0f;
+  const float climbed = m_arrival.ClimbShare(now);
   if (m_table != nullptr)
   {
     NeuronClient::MeshScene scene;
@@ -282,11 +295,11 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     scene.ambient = {ambient[0] * climbed, ambient[1] * climbed, ambient[2] * climbed, 0.0f};
     scene.materials = m_table->palette;
     std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_table, plan, turn);
-    const float span = std::max(lockHeight, plan.heightMeters - lockHeight);
+    const float span = std::max(commandFoot, plan.heightMeters - commandFoot);
     for (NeuronClient::MeshInstance& instance : instances)
     {
       // The part's foot is the fourth column of its second row: its height up the spire.
-      instance.lamp = instance.lamp > 0.0f ? m_arrival.LampAt(instance.world[7], lockHeight, span, now) : 0.0f;
+      instance.lamp = instance.lamp > 0.0f ? m_arrival.LampAt(instance.world[7], commandFoot, span, now) : 0.0f;
     }
     // The seat's own ship (D302), its running lights lit.
     if (const std::optional<std::size_t> ship = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SeatShip));
@@ -363,13 +376,17 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_layout.stationBox = BoxOf(camera, corners);
   }
 
-  // The two works on the ice come on below (D296), and the free collars show their outlines.
-  const float works = m_arrival.WorksShare(now);
+  // The two works on the ice come on below (D296), one after the other, and the free collars show their outlines.
   const std::optional<Point> axis = camera.ScreenAt({0.0, 0.0, 0.0});
-  if (works > 0.0f && axis.has_value() && limbCenter.has_value())
+  if (axis.has_value() && limbCenter.has_value())
   {
     for (std::size_t work = 0; work < plan.works.size(); ++work)
     {
+      const float works = m_arrival.WorkShare(work, now);
+      if (works <= 0.0f)
+      {
+        continue;
+      }
       const float side = work % 2 == 0 ? -1.0f : 1.0f;
       const std::size_t pair = work / 2; // the third work and on stand farther out, a pair at a time
       const float x = axis->x + side * _area.Width() * WORK_SHARE * (1.0f + static_cast<float>(pair));
@@ -416,18 +433,21 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   // "Skip", at the top right, while the black, the approach and the climb run (Design/Game/Station.md section 5: it can be
-  // skipped).
-  if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach || phase == ArrivalPhase::Rising)
+  // skipped), and through the beat before the control, which it gives way to as that comes up (D351).
+  if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach || phase == ArrivalPhase::Rising ||
+      (phase == ArrivalPhase::Docked && standing < 1.0f))
   {
     TextStyle style = _ui.Body();
     style.singleLine = true;
     const float width = std::max(target * 1.6f, _ui.Measure(SKIP, style, _area.Width()).width + 2.0f * spacing);
     const Rect skip = {_area.right - spacing - width, _area.top + spacing, _area.right - spacing, _area.top + spacing + target};
     m_layout.skip = skip;
+    const NeuronClient::DrawList::Mark mark = _ui.Draw().Here();
     if (_ui.Button(SKIP_ID, skip, SKIP, NeuronClient::Emphasis::Quiet))
     {
       m_arrival.Skip(now);
     }
+    _ui.Draw().FadeSince(mark, 1.0f - standing);
   }
 
   // The premise (D277, D309, D330): the shot's line, at the top under Skip, in the sky above what the shot shows. It fades
@@ -463,16 +483,27 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     style.align = NeuronClient::TextAlign::Center;
     const float gutter = std::max(spacing * 2.0f, _ui.Pixels(4.0));
     const float width = std::min(_area.Width() - 2.0f * gutter, _ui.Pixels(PREMISE_WIDTH_MILLIMETERS));
-    const float height = _ui.Measure(line, style, width).height;
     const float left = (_area.left + _area.right - width) * 0.5f;
     const float top = _area.top + spacing * 2.0f + target;
-    const Rect premise = {left, top, left + width, top + height};
-    m_layout.premise = premise;
-    _ui.Label(premise, line, style, theme.text.WithAlpha(premiseShare));
+    // A line is laid out in its parts, each under the last and wrapping as it must (D353).
+    float bottom = top;
+    for (std::wstring_view rest = line; !rest.empty();)
+    {
+      const std::wstring_view part = rest.substr(0, rest.find(PREMISE_BREAK));
+      const float height = _ui.Measure(part, style, width).height;
+      _ui.Label({left, bottom, left + width, bottom + height}, part, style, theme.text.WithAlpha(premiseShare));
+      bottom += height;
+      rest.remove_prefix(std::min(part.size() + 1, rest.size()));
+    }
+    m_layout.premise = Rect{left, top, left + width, bottom};
   }
 
-  // At the lock, the one control (D298).
-  if (phase == ArrivalPhase::Docked)
+  // At the lock, the one control (D298). It comes up once the whole station has stood a moment (D351), and goes as soon
+  // as it is pressed: while it goes it is drawn and answers nothing.
+  const std::optional<std::int64_t> risen = m_arrival.RisingMilliseconds(now);
+  const float leaving =
+    risen.has_value() ? 1.0f - Clamp01(static_cast<float>(*risen) / static_cast<float>(ARRIVAL_CONTROL_LEAVES_MILLISECONDS)) : 0.0f;
+  if (const float shown = std::max(standing, leaving); shown > 0.0f)
   {
     TextStyle style = _ui.Body();
     style.singleLine = true;
@@ -481,16 +512,35 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
                std::max(_ui.Pixels(CONTROL_WIDTH_MILLIMETERS), _ui.Measure(BRING_UP, style, _area.Width()).width + 4.0f * spacing));
     const float left = (_area.left + _area.right - width) * 0.5f;
     const Rect control = {left, _area.bottom - spacing * 3.0f - target, left + width, _area.bottom - spacing * 3.0f};
-    m_layout.bringUp = control;
-    if (_ui.Button(BRING_UP_ID, control, BRING_UP, NeuronClient::Emphasis::Primary) && m_arrival.BringUp(now))
+    const NeuronClient::DrawList::Mark mark = _ui.Draw().Here();
+    // Over it, the charter (D352): words alone, which come and go with the control and answer nothing.
+    TextStyle charterStyle = _ui.Body();
+    charterStyle.emPixels *= CHARTER_EM_SHARE;
+    charterStyle.align = NeuronClient::TextAlign::Center;
+    const float charterWidth = std::min(
+      _area.Width() - 2.0f * spacing, std::max(control.Width(), _ui.Measure(CHARTER, charterStyle, _area.Width()).width + 2.0f * spacing));
+    const float charterHeight = _ui.Measure(CHARTER, charterStyle, charterWidth - 2.0f * spacing).height;
+    const float charterLeft = (_area.left + _area.right - charterWidth) * 0.5f;
+    const Rect charter = {charterLeft, control.top - 2.0f * spacing - charterHeight, charterLeft + charterWidth, control.top - spacing};
+    _ui.Draw().FillRect(charter, theme.background.WithAlpha(CHARTER_PLATE_ALPHA), _ui.Pixels(CHARTER_PLATE_CORNER_MILLIMETERS));
+    _ui.Label({charter.left + spacing, charter.top + spacing * 0.5f, charter.right - spacing, charter.bottom - spacing * 0.5f}, CHARTER,
+              charterStyle, theme.text);
+    m_layout.charter = charter;
+    const bool pressed = _ui.Button(BRING_UP_ID, control, BRING_UP, NeuronClient::Emphasis::Primary);
+    _ui.Draw().FadeSince(mark, shown);
+    if (standing > 0.0f)
     {
-      result.begun = true;
+      m_layout.bringUp = control;
+      if (pressed && m_arrival.BringUp(now))
+      {
+        result.begun = true;
+      }
     }
   }
 
   if (_ui.ReducedMotion())
   {
-    m_arrival.Settle(now);
+    m_arrival.Skip(now);
     if (!Covers(now))
     {
       result.redrawAfterMilliseconds = 0;
