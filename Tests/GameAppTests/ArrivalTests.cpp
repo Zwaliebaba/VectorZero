@@ -1358,9 +1358,9 @@ public:
     };
     double least = 10.0;
     double most = 0.0;
-    for (double fromThroat = 0.2; fromThroat <= 2.9; fromThroat += 0.1)
+    for (int tenths = 2; tenths <= 29; ++tenths)
     {
-      const WallPoint point = wallAt(fromThroat);
+      const WallPoint point = wallAt(0.1 * tenths);
       const double share = light(point) / disc(point);
       least = std::min(least, share);
       most = std::max(most, share);
