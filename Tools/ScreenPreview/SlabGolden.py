@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the preview's pictures that MeshParityTests compares the game's WARP passes with: the textured slab (ADR-079),
-the engine's glow, the core's exit face and its plume (C-46), and the sky (D363).
+the engine's glow, the core's exit face and its plume (C-46), and the sky (D364).
 
 usage: python3 Tools/ScreenPreview/SlabGolden.py
 
