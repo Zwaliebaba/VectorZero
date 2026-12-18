@@ -265,6 +265,7 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 - **The free site** is a length of spine with six stub arms, each ending in a housing with a lamp strip, lit while the site is planned. Built.
 - **The build frame** is four corner gantries and no longer a closed cage: open along X and along Z, where radiators, arms and booms reach out, with plain node blocks and a work-lamp strip up one post of each gantry, lit while the build runs. Built.
+- **The seat's ship's bell** has 64 sides, a thin lip and three hoops, and its two side tanks 32, on the figures the arrival's engine is drawn by, which do not move (ADR-073). Built. The bell's inner wall dark and ribbed, and a chamber behind its throat, are not: each takes from the light D355 put on the bell, so each is the owner's to choose from a picture.
 - **Accent is the seat's.** It is kept for the seat's own station and ships: the Trader and the Raider carry none. Built for those two. A stronger blue is chosen by drawing both candidates, and the bands on the seat's own parts are not yet moved.
 - **The radiators go pale.** Provisional: after one test picture of the keel and the seat's ship both ways, which can overturn it.
 - **The seat's ship's hull** is decided on block-outs, in the film's second, fifth and seventh shots and at 23 pixels, before it is rebuilt.
