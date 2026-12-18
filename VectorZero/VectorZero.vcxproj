@@ -368,6 +368,9 @@
     <CopyFileToFolders Include="..\GameData\Audio\ShieldStrike.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Intro1.wav">
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

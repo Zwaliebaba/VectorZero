@@ -138,6 +138,52 @@ public:
     Assert::AreEqual(std::size_t{0}, voices.clamps);
   }
 
+  TEST_METHOD(EachLineOfThePremiseIsSpokenOnceAndEndsWithItsLine)
+  {
+    // D356: a line's voice begins as the line is laid in, is the same voice while it stands, and ends as it fades.
+    GameApp::Soundscape sound;
+    GameApp::ArrivalHearing hearing;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Silence in the black");
+    hearing.premise = {1, true};
+    sound.HearArrival(hearing);
+    const NeuronClient::VoiceId first = sound.ArrivalVoicesNow().premise;
+    Assert::IsTrue(first != 0 && sound.Engine().Playing(first), L"The first line spoken as it is laid in");
+    Assert::AreEqual<int>(1, sound.ArrivalVoicesNow().premiseLine);
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == first, L"Not begun again on the next frame");
+    hearing.premise = {1, false};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == first, L"Heard on while the line stands");
+
+    hearing.premise = {};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Ended as the line fades");
+    hearing.premise = {1, true};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"A line is spoken once");
+
+    hearing.premise = {2, true};
+    sound.HearArrival(hearing);
+    const NeuronClient::VoiceId second = sound.ArrivalVoicesNow().premise;
+    Assert::IsTrue(second != 0 && second != first, L"The second line its own voice");
+    sound.EndArrival();
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Ended with the arrival");
+  }
+
+  TEST_METHOD(ALineWhoseMomentWasMissedIsNotSpoken)
+  {
+    // Back at the game after its line was laid in, the player hears no voice behind the words (D356).
+    GameApp::Soundscape sound;
+    GameApp::ArrivalHearing hearing;
+    hearing.premise = {3, false};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0);
+    hearing.premise = {};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0);
+  }
+
   TEST_METHOD(AShipUnderWayIsHeardOnItsThrustersOrItsDriveAndOneArrivingEndsOnTheClamps)
   {
     GameApp::Soundscape sound;
