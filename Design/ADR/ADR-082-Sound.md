@@ -142,3 +142,47 @@ Tests: `BaseStationScreenTests.AShipLeavingIsHeardOnItsThrustersThenItsDriveAndO
 - Hearing any of it.
 - The ship's sound points are constants standing in for empties `SeatShip.glb` does not have yet: `SEAT_SHIP_THRUSTERS_BELOW_METERS` (5 m below the centre), `SEAT_SHIP_VENT_ACROSS_METERS` (7.4 m either side) and `SEAT_SHIP_VENT_AFT_METERS` (9 m aft), beside `SEAT_SHIP_NOZZLE_EXIT_METERS`. Once the owner's model carries empties for its thrusters and vents, the game reads them as it reads Command's lock.
 - Whether the world events placed are the right ones stays a reading until the owner hears them at G0.
+
+## Amended, 18 December 2026: the core's flow, and the thrusters' two pushes (C-44)
+
+It records what D351 adds to the arrival's hearing, with the film's polish (ADR-073, amended the same day). It was written on Linux as C-40's was: `Soundscape` compiled with g++ 13 against a stand-in for the engine that remembers what is asked, and its tests run there under a stand-in for CppUnitTest. `AudioEngine.cpp` is unchanged. Nobody has heard it.
+
+**The core's low flow** (`CoreFlow.wav`, `Soundscape`'s `flow` voice). C-39 left the film without a sound of the ship's until the burn at 87.2 s. The core is brought up to temperature from 54.7 s at a flow of hydrogen too small to brake the ship (D333), and that flow is the one thing the ship does in those seconds, so it is what is heard: looped, placed at the bell's exit as the engine is, at half the Doppler shift, its level the core's heat, `Arrival::WarmingShare`, which is `CoreHeat` before the burn and nothing once it burns or the arrival is skipped. It comes up over 400 ms, follows the heat frame by frame, and dies away over the 600 ms in which the engine comes up, so the one crosses into the other at the burn. The film's first 54.7 s stay silent, and the music still waits for the lights (D330).
+
+**How loud**, measured with the game's code at the tablet's frame: the voice is whole out to 40 m (`CORE_FLOW_FULL_METERS`) and falls as one over the distance beyond. The level below is the heat times that fall; the flow's own volume, 0.6 (`CORE_FLOW_VOLUME`), takes 4.4 dB more off it.
+
+| Film time | Shot | Ear to the bell | Heat | Level |
+|---|---|---|---|---|
+| 55.7 s | 4, behind the ship | 426.9 m | 0.032 | −50.6 dB |
+| 64.0 s, before the cut | 4 | 475.3 m | 0.287 | −32.3 dB |
+| 64.0 s, after it | 5, close on the bell | 30.0 m | 0.287 | −10.8 dB |
+| 70.0 s | 5 | 30.0 m | 0.471 | −6.5 dB |
+| 76.0 s, before the cut | 5 | 30.0 m | 0.656 | −3.7 dB |
+| 76.0 s, after it | 6, behind Command | 1,904.5 m | 0.656 | −37.2 dB |
+| 87.2 s, before the burn | 6 | 731.7 m | 1.000 | −25.2 dB |
+| 87.2 s, the burn | 6 | 731.6 m | the engine | −13.8 dB |
+
+So the flow is next to nothing from behind the ship, present and rising through the warm-up's shot, and next to nothing again from behind Command, where the engine then lights 16 dB over it at their volumes. The levels step at the cuts as the camera does, as every placed sound's do (D329). The figures are the owner's to tune in G0's listening.
+
+**The thrusters' two pushes.** `Arrival::ThrustShare` is 1 while the thrusters push the ship into its turn and out of it, 97.2 to 98.7 s and 101.7 to 103.2 s (`ARRIVAL_TURN_BURST_MILLISECONDS`), and `ARRIVAL_THRUSTERS_BRAKING_SHARE`, 0.6, for the rest of the way to the lock, where C-40 had 1 through the whole turn. The voice's level follows over 200 ms (`THRUSTERS_CHANGE_MILLISECONDS`), as it did at the turn's end, so no step is heard as a click.
+
+**The docking.** The side shot now runs to 109.2 s (ADR-073), so the clamps' 1.2 s at the lock, from 107.2 s, are heard out from the camera that saw the ship dock, where C-39 cut to the bell 0.8 s into them. The vents fall silent 8.0 s after the film's last cut at 121.7 s, with the core, as before.
+
+**The placeholder** (`MakePlaceholderSounds.py`), mono 16-bit at 44,100 Hz: `CoreFlow.wav`, 4 s, noise under about 600 Hz with its lowest octaves taken off, breathing once a loop, over the turbopumps' hum at 30 Hz and its harmonics to 240 Hz, two thirds of the 45 Hz they turn at in `ShipEngine.wav`; 352,844 bytes, −9.0 dBFS peak and −20.6 dBFS RMS, 55 per cent of its power under 100 Hz and 25 per cent over 200 Hz, where a tablet's speakers give it. Its seam is a step of 0.002 against a largest step of 0.024 within the file. It is made last, so the fifteen files before it are the bytes they were, and the script writes the same bytes at every run. Both projects copy it, and `GameSoundTests` reads all sixteen.
+
+**Untouched.** `AudioEngine`, the buses, the settings and the quiet on losing attention. The save, the logs and the wire, as the arrival's own.
+
+**Tests.** `ArrivalSoundsTests`: the flow's share while the core warms and none once it burns; the thrusters whole for the turn's two pushes. `SoundscapeArrivalTests`: the flow as the film's first voice, one voice growing with the heat, gone under the engine, and ended with the arrival; and muted, or with the music off, the arrival's voices still following the film.
+
+**Not done here.** Hearing any of it. Whether the flow should be heard at all from behind Command, and its level against the engine's, are for the owner's first listen at G0's day 0 (D339).
+
+
+## Amended, 18 December 2026: the ear moves with the operated camera (C-45)
+
+The arrival's camera is operated in every shot (D354; ADR-073, amended the same day), and the ear is the camera, so each placed sound is heard from where the camera now stands. No sound, source, volume or moment changes, and the camera still gives no velocity, so its moves shift no pitch. The figures are the game's code's at the tablet's frame, measured on Linux; the phone's and the desktop's agree to 0.1 dB. Nobody has heard it.
+
+- **The core's flow.** In shot 4 the camera falls back from rest to rest, so the ear is 448.0 m from the bell at 55.7 s, −51.0 dB, where C-44's table has 426.9 m and −50.6 dB; at the cut it is the 475.3 m it was. In shot 5 it closes from 34.0 m at 64.0 s to 30.0 m at 70.0 s and 27.0 m from 75.0 s, all inside the 40 m the flow is whole to (`CORE_FLOW_FULL_METERS`), so the table's three levels there stand.
+- **The thrusters, the vents and the clamps from the side.** The camera closes from 240 m to 205 m and goes 9° round the docking, where it stood still some 230 m off. The thrusters are 238.3 m off at the cut-off, −12.0 dB, and 205.1 m off at the lock, −10.7 dB, where C-40 has −11.7 dB throughout. The two vents are no longer at one distance, since the camera is not square to the station: 230.9 and 245.7 m at the cut-off, −17.7 and −18.3 dB, and 198.4 and 213.1 m at the lock, −16.4 and −17.0 dB, where C-40 has 223 m and −17.4 dB. The clamps, at the lock, are 205.4 m off as they close, −6.3 dB, where C-40 has −7.2 dB.
+- **The vents on the ember.** The camera draws back, so each vent is 33.7 m off at 109.2 s, −1.0 dB, 37.2 m at 115.0 s, −1.9 dB, and 40.6 m at the last cut, −2.6 dB, where C-40 has 36.6 m and −1.7 dB throughout. The vents fall with the core as they did, and by 1.6 dB more with the camera.
+
+`ArrivalSoundsTests` and `SoundscapeArrivalTests` pass unchanged. The figures remain the owner's to tune in G0's listening.

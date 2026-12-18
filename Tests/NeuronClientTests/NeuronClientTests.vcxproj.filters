@@ -33,6 +33,9 @@
     <ClInclude Include="PngCorpus.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="EngineGlowScene.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="TexturedSlabScene.h">
       <Filter>Rendering</Filter>
     </ClInclude>

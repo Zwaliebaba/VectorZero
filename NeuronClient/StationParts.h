@@ -38,16 +38,18 @@ enum class StationPart : std::uint32_t
   Settler = 23,     // the settler, 120 m
   Trader = 24,      // the trader's ship, 80 m
   Raider = 25,      // a raider, 50 m
-  Exhaust = 26      // the seat's ship's burning engine, all of glow: its hot bell and its plume (C-36)
+  Exhaust = 26,     // the seat's ship's engine's core, all of glow: its hot face, seen through the throat (C-36)
+  Plume = 27        // the room its plume is drawn in while it burns, all of glow (C-46)
 };
 
-inline constexpr std::uint32_t STATION_PART_COUNT = 27;
+inline constexpr std::uint32_t STATION_PART_COUNT = 28;
 
 /// Each part's file, GameData/Models/<name>.glb, in the order of the parts' numbers.
 inline constexpr std::array<std::string_view, STATION_PART_COUNT> STATION_PART_NAMES = {
-  "Keel",        "DepotTier",  "DepotTank",  "ShipyardEnd", "ShipyardBay", "HabitatRing", "DockHub", "DockArm",    "CommandCore",
-  "CommandDeck", "CommandCap", "LabCore",    "LabBoom",     "ArrayMast",   "ArrayTip",    "Collar",  "BuildFrame", "ShieldField",
-  "ShieldCoil",  "SeatShip",   "SurveyShip", "GuardShip",   "Freighter",   "Settler",     "Trader",  "Raider",     "Exhaust",
+  "Keel",      "DepotTier",   "DepotTank",   "ShipyardEnd", "ShipyardBay", "HabitatRing", "DockHub",
+  "DockArm",   "CommandCore", "CommandDeck", "CommandCap",  "LabCore",     "LabBoom",     "ArrayMast",
+  "ArrayTip",  "Collar",      "BuildFrame",  "ShieldField", "ShieldCoil",  "SeatShip",    "SurveyShip",
+  "GuardShip", "Freighter",   "Settler",     "Trader",      "Raider",      "Exhaust",     "Plume",
 };
 
 /// A named point of a part that the game places by (ADR-077): an empty node of that name in the part's file. A part

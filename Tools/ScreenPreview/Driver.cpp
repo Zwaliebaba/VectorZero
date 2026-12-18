@@ -12,6 +12,7 @@
 #include "ResponseBudget.h"
 #include "SeatText.h"
 #include "BaseScreen.h"
+#include "ChamberlainHint.h"
 #include "DrawList.h"
 #include "FirstWeek.h"
 #include "HostedRun.h"
@@ -19,6 +20,7 @@
 #include "GltfModel.h"
 #include "MeshStarShadow.h"
 #include "TextureMips.h"
+#include "../../Tests/NeuronClientTests/EngineGlowScene.h"
 #include "../../Tests/NeuronClientTests/TexturedSlabScene.h"
 #include "Message.h"
 #include "PlaceView.h"
@@ -376,6 +378,12 @@ public:
     return false;
   }
 
+  // Whether a drawn text starts with _prefix.
+  [[nodiscard]] bool Draws(const std::wstring& _prefix) const
+  {
+    return std::ranges::any_of(m_draw.Texts(), [&_prefix](const auto& _item) { return _item.text.starts_with(_prefix); });
+  }
+
   void Key(std::uint8_t _number)
   {
     NeuronClient::InputEvent key;
@@ -573,7 +581,23 @@ public:
                 << ",\"w\":[";
             // In the world: the pass gives its parts in the station's own space, which its frame puts there (ADR-078).
             numbers(NeuronClient::MeshThen(instance.world, pass.frame));
+            // Which of the pass's lights light it (AssignMeshLights).
+            out << "],\"n\":[";
+            for (std::size_t at = 0; at < instance.lightCount; ++at)
+            {
+              out << (at == 0 ? "" : ",") << m_draw.MeshLightIndices()[pass.firstLightIndex + instance.lightFirst + at];
+            }
             out << "]}";
+          }
+          // The pass's lights in the world (ADR-078): place and reach, light at 1 m, axis, the cone's two terms, flags.
+          out << "],\"lights\":[";
+          for (std::size_t i = 0; i < pass.lightCount; ++i)
+          {
+            const NeuronClient::MeshLight light = NeuronClient::MeshLightAt(m_draw.MeshLights()[pass.firstLight + i], pass.frame);
+            out << (i == 0 ? "[" : ",[") << light.position[0] << "," << light.position[1] << "," << light.position[2] << ","
+                << light.reachMeters << "," << light.color[0] << "," << light.color[1] << "," << light.color[2] << "," << light.direction[0]
+                << "," << light.direction[1] << "," << light.direction[2] << "," << light.coneScale << "," << light.coneOffset << ","
+                << light.flags << "]";
           }
           out << "]}}";
         }
@@ -920,6 +944,167 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   return held;
 }
 
+// The scenes of the charter's hint, each named by its step: PlayToCharterStep.
+constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
+
+/// The name a scene asks for a step of the charter's hint by, "system-run-charter-<step>": what the hint points at, and
+/// "-wait" where there is nothing to do there but wait.
+[[nodiscard]] std::string CharterStepName(const CommonLogic::ChamberlainHint& _hint)
+{
+  using CommonLogic::HintPoint;
+  using CommonLogic::ModuleKind;
+  std::string name;
+  switch (_hint.point)
+  {
+  case HintPoint::Module:
+    name = _hint.module == ModuleKind::Lab        ? "lab"
+           : _hint.module == ModuleKind::Shipyard ? "shipyard"
+           : _hint.module == ModuleKind::IceWorks ? "ice-works"
+           : _hint.module == ModuleKind::Habitat  ? "habitat"
+                                                  : "command";
+    break;
+  case HintPoint::Research:
+    name = _hint.research == CommonLogic::ResearchItem::GovernorsCharter ? "research"
+           : _hint.research == CommonLogic::ResearchItem::Freighter      ? "freighter"
+                                                                         : "settler-ship";
+    break;
+  case HintPoint::Ship:
+    name = "settler";
+    break;
+  case HintPoint::ShipQueue:
+    return "building";
+  case HintPoint::Send:
+    return _hint.waiting ? "goods" : "found";
+  default:
+    return {};
+  }
+  return _hint.waiting ? name + "-wait" : name;
+}
+
+/// The first week and on, begun in _run and played by a newcomer who does what each shown hint points at and nothing
+/// else, at 08:00, 13:00 and 20:00 each day, as GameLogicTests' NewcomerBench plays it
+/// (ANewcomerOnTheHintsFoundsAColonyByDayTwentyEight), until the charter's hint (D90, D108) is shown at _step. The
+/// moment of that visit, before the newcomer acts on it; nothing when the run cannot begin, refuses an order a hint
+/// pointed at, or shows no such step in its 28 days, and then the steps it did show are named.
+[[nodiscard]] std::optional<CommonLogic::SimTime> PlayToCharterStep(GameLogic::HostedRun& _run, std::string_view _step)
+{
+  using CommonLogic::ChamberlainHint;
+  using CommonLogic::HintPoint;
+  if (!_run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+  {
+    return std::nullopt;
+  }
+  const CommonLogic::PlaceId region = _run.Brief().regions.front().region;
+  std::vector<std::string> shown;
+  enum class Look : std::uint8_t
+  {
+    Sent,    // what each shown hint points at, sent as a tap on its card and the sheet it opens would send it
+    Reached, // the charter's hint is at _step: nothing sent
+    Refused  // the run refused an order a hint pointed at
+  };
+  const auto look = [&]()
+  {
+    const CommonLogic::StarSystem system = CommonLogic::MakeSystem(_run.Brief().system);
+    const std::vector<ChamberlainHint> hints = CommonLogic::ChamberlainHintsAt(_run.View(), system, _run.Now());
+    for (const ChamberlainHint& hint : hints)
+    {
+      if (hint.kind != CommonLogic::HintKind::Charter)
+      {
+        continue;
+      }
+      const std::string name = CharterStepName(hint);
+      if (name == _step)
+      {
+        return Look::Reached;
+      }
+      if (std::ranges::find(shown, name) == shown.end())
+      {
+        shown.push_back(name);
+      }
+    }
+    for (const ChamberlainHint& hint : hints)
+    {
+      if (hint.waiting)
+      {
+        continue;
+      }
+      CommonLogic::OrderRequest request;
+      request.recipient = region;
+      switch (hint.point)
+      {
+      case HintPoint::Module:
+        request.kind = CommonLogic::OrderKind::Build;
+        request.module = hint.module;
+        request.outpostSite = hint.site;
+        break;
+      case HintPoint::Ship:
+        request.kind = CommonLogic::OrderKind::BuildShip;
+        request.shipKind = hint.shipKind;
+        break;
+      case HintPoint::Send:
+        request.kind = CommonLogic::OrderKind::SendShip;
+        request.ship = hint.ship;
+        request.site = hint.to;
+        request.errand = hint.errand;
+        break;
+      case HintPoint::Standing:
+        request.kind = CommonLogic::OrderKind::SetStandingAnswer;
+        request.recipient = hint.region;
+        request.premise = {hint.situationKind, 0};
+        request.response = CommonLogic::Response::StandTo;
+        break;
+      case HintPoint::Research:
+        request.kind = CommonLogic::OrderKind::StartResearch;
+        request.research = hint.research;
+        break;
+      default:
+        // Nothing to send: it waits, or looks, or decides on a sheet the newcomer does not open.
+        continue;
+      }
+      if (!_run.Submit(request).has_value())
+      {
+        return Look::Refused;
+      }
+    }
+    return Look::Sent;
+  };
+  constexpr std::int64_t LAST_DAY = 28; // stage B's last (D212)
+  for (std::int64_t day = 1; day <= LAST_DAY; ++day)
+  {
+    for (const std::int64_t hour : {8, 13, 20})
+    {
+      const CommonLogic::SimTime start = GameLogic::FirstWeekTime(day, hour);
+      if (start < CommonLogic::SimTime::Start())
+      {
+        continue;
+      }
+      // Twice a visit, five minutes apart, as the bench looks: what the first look's orders open is sent at the second.
+      for (const CommonLogic::SimTime at : {start, start + CommonLogic::SimDuration::Minutes(5)})
+      {
+        _run.CatchUp(at);
+        const Look looked = look();
+        if (looked == Look::Reached)
+        {
+          return at;
+        }
+        if (looked == Look::Refused)
+        {
+          std::fprintf(stderr, "the run refused an order a hint pointed at, on day %lld\n", static_cast<long long>(day));
+          return std::nullopt;
+        }
+      }
+    }
+  }
+  std::string steps;
+  for (const std::string& name : shown)
+  {
+    steps += " " + name;
+  }
+  std::fprintf(stderr, "the newcomer's run shows no charter step \"%.*s\"; it shows:%s\n", static_cast<int>(_step.size()), _step.data(),
+               steps.c_str());
+  return std::nullopt;
+}
+
 // The arrival (C-19, D298) before the first week's run begins, and the system screen it hands over to: the run as the
 // default launch begins it, its sim time held at the start, and the screen's monotonic clock moved only by wait:N, so
 // each moment of the arrival can be caught.
@@ -966,16 +1151,17 @@ void Usage()
     "usage: Driver "
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
     "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|system-run-frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
+    "system-run-offers|system-run-colony|system-run-day14|system-run-charter-<step>|base-run-requests|topbar-stores|"
+    "base-shield-1..5|base-shield-struck|"
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
     "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival|textured-slab|"
-    "textured-slab-bare> "
+    "textured-slab-bare|engine-face|engine-plume> "
     "<phone|tablet|desktop> [action...]\n"
     "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
     "   or: Driver --star-parity out.json   (a known case of the star's shadow, for StarParity.py; D321)\n"
-    "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  motion  reduced  wait:Milliseconds  body:Name  pinch:Share  "
-    "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
-    "dump:path.json\n");
+    "actions: tap:Text  line:TextPrefix  seek:TextPrefix  at:X,Y  key:N  advance:Minutes  motion  reduced  wait:Milliseconds  body:Name  "
+    "pinch:Share  twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  "
+    "frame  dump:path.json\n");
 }
 
 /// Writes the table StationTable() read to _path, for Render.py to draw from (ADR-079): the game's own vertices, with
@@ -1234,6 +1420,16 @@ int Run(int _argc, char** _argv)
     now = GameLogic::FirstWeekTime(14, 19);
     run.CatchUp(now);
   }
+  else if (scenario.starts_with(CHARTER_SCENE))
+  {
+    // The run a newcomer on the hints plays, stopped where the charter's hint first shows the step asked for (D352).
+    const std::optional<CommonLogic::SimTime> reached = PlayToCharterStep(run, std::string_view(scenario).substr(CHARTER_SCENE.size()));
+    if (!reached.has_value())
+    {
+      return 1;
+    }
+    now = *reached;
+  }
   else if (scenario == "base-run" || scenario == "base-run-scout" || scenario == "base-run-assault" || scenario == "system-run" ||
            scenario == "system-run-scout")
   {
@@ -1452,7 +1648,7 @@ int Run(int _argc, char** _argv)
   }
   else if (scenario != "arrival" && scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" &&
            !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario) && !IsOtherBase(scenario) &&
-           scenario != "textured-slab" && scenario != "textured-slab-bare")
+           scenario != "textured-slab" && scenario != "textured-slab-bare" && scenario != "engine-face" && scenario != "engine-plume")
   {
     Usage();
     return 2;
@@ -1803,6 +1999,27 @@ int Run(int _argc, char** _argv)
       _ui.Draw().DrawMeshes(TexturedSlab::Scene(*slab), instances);
     };
   }
+  else if (scenario == "engine-face" || scenario == "engine-plume")
+  {
+    // C-46: the core's exit face or its plume alone, from the station's table, as MeshParityTests draws it on WARP
+    // (EngineGlowScene.h).
+    const EngineGlow::Picture picture = scenario == "engine-face" ? EngineGlow::Picture::Face : EngineGlow::Picture::Plume;
+    const NeuronClient::ModelTable* table = StationTable();
+    const std::optional<std::size_t> part =
+      table == nullptr ? std::nullopt
+                       : table->Find(static_cast<std::uint32_t>(picture == EngineGlow::Picture::Face ? NeuronClient::StationPart::Exhaust
+                                                                                                     : NeuronClient::StationPart::Plume));
+    if (!part.has_value())
+    {
+      return 1;
+    }
+    screen.show = [picture, part = static_cast<std::uint32_t>(*part)](NeuronClient::Ui& _ui)
+    {
+      _ui.Draw().FillRect(_ui.Bounds(), NeuronClient::Color{0.0f, 0.0f, 0.0f, 1.0f});
+      const std::array<NeuronClient::MeshInstance, 1> instances = {EngineGlow::Instance(picture, part)};
+      _ui.Draw().DrawMeshes(EngineGlow::Scene(picture), instances);
+    };
+  }
   else if (scenario.starts_with("base-"))
   {
     base.emplace(
@@ -1824,6 +2041,25 @@ int Run(int _argc, char** _argv)
     else if (action.starts_with("line:"))
     {
       failures += driver.TapText(Wide(action.substr(5)), true) ? 0 : 1;
+    }
+    else if (action.starts_with("seek:"))
+    {
+      // Pages the rail on until a drawn text starts with the prefix: by its › where it is a strip, which its ▾ says, and
+      // by its ▼ where it is a column. The cards before a hint's are as many as the run has offers open.
+      constexpr int MOST_PAGES = 16;
+      const std::wstring prefix = Wide(action.substr(5));
+      for (int page = 0; page < MOST_PAGES && !driver.Draws(prefix); ++page)
+      {
+        if (!driver.TapText(driver.Draws(L"▾") ? L"›" : L"▼", false, true))
+        {
+          break;
+        }
+      }
+      if (!driver.Draws(prefix))
+      {
+        std::fprintf(stderr, "::error::Driver: no text \"%s\" on any page of the rail\n", action.substr(5).c_str());
+        ++failures;
+      }
     }
     else if (action.starts_with("at:"))
     {

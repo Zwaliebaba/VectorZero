@@ -618,6 +618,20 @@ public:
     const GameApp::StationLights dim = GameApp::LightStation(table, std::span(&instance, 1));
     Assert::AreEqual(lit.lights[0].color[1] * GameApp::RECOVERY_LAMP_SHARE, dim.lights[0].color[1], 1e-6f);
     Assert::AreEqual(lit.lights[0].reachMeters, dim.lights[0].reachMeters);
+    // A light that is no part's lamp (C-46: the core's face) is given with the instances: it follows the lamps' lights
+    // and is assigned as they are, to the parts its reach meets.
+    NeuronClient::MeshLight more;
+    more.position = {0.0f, 10.0f, 0.0f};
+    more.reachMeters = 5.0f;
+    more.color = {4.0f, 2.0f, 1.0f};
+    instance.lamp = 1.0f;
+    const GameApp::StationLights both = GameApp::LightStation(table, std::span(&instance, 1), std::span(&more, 1));
+    Assert::AreEqual(std::size_t{2}, both.lights.size());
+    Assert::IsTrue(both.lights[1].position == more.position && both.lights[1].color == more.color);
+    Assert::AreEqual(std::uint16_t{2}, instance.lightCount);
+    more.position = {0.0f, 500.0f, 0.0f};
+    static_cast<void>(GameApp::LightStation(table, std::span(&instance, 1), std::span(&more, 1)));
+    Assert::AreEqual(std::uint16_t{1}, instance.lightCount, L"Out of its reach, it lights nothing");
   }
 
   TEST_METHOD(TheStackIsTheTopsTheTableNames)

@@ -54,6 +54,8 @@ Four concurrent shards do not get four times the throughput. Summed over the sha
 
 The seven at the top are 199 s of the 256 s the suites took that run. Every other test took under 4 s, and the five suites besides GameLogicTests took under 0.1 s together. The longest test is the floor under the test step: no shard can finish before it does, and under four-way contention it took 62–139 s on the runs measured here.
 
+*Amended, 18 December 2026:* the arrival's tests, which came after that decision, are restructured by the owner's choice of that day: "Amended: the arrival's tests step the film as each needs it", below. The decision stands for every other test.
+
 ## Amended: a hung test names itself (8 December 2026)
 
 CI run 48020055179 hung in the test step until the job's 30-minute limit cancelled it. `RunTests.py` printed nothing per test and wrote no `.trx`, so nothing said which test had hung. The same code passed on the next run, so it was most likely the runner, but nothing in the log could show it.
@@ -72,6 +74,49 @@ The Windows run, with the real vstest and its console logger's own wording, is C
 ## Amended by ADR-053 (10 December 2026)
 
 The tests now run in three x64 legs, each a job of its own: the client's suites on one, and the logic suites split between two by a hash of each test's name. Each leg packs its own part into shards as above, from a durations file of its own. A pull request leaves out `SweepTests`, and main runs them. That is the one exception to "the slow tests stay as they are", and it is the owner's decision of 10 December 2026. clang-tidy is two jobs, each linting half of the files.
+
+## Amended: a durations file that knows too few tests packs nothing (18 December 2026)
+
+CI run 50252257662, on pull request 255, failed in the client leg's test step with no test failing: the leg's second shard was killed at the 6-minute deadline with 48 of its tests not yet run. The leg had restored `test-durations-Debug-x64-logic-2-50252257662-1`, the file the second logic leg of the same run had just saved. Its restore key, `test-durations-Debug-x64-`, is also how the logic legs' keys begin, and the newest cache that matches wins. That file knew 372 of the leg's 720 tests. With the 348 it did not know counted at the median of those, the 720 were expected to take 44 s in all, so the shards were packed 30, 623, 34 and 33 tests. The second held all 61 tests of the arrival, which took 295 s as that run measured them, and it ran 361 s. Run 50246676238 of the same pull request restored the leg's own file, which knew 702 of 719, and its shards ran 194, 117, 136 and 74 s.
+
+- **A file that knows fewer than nine in ten of the listed tests is taken for none** (`TRUSTED_KNOWN_SHARE`), and the tests are dealt round-robin, as with no file. Such a file is another leg's or an old one, and what it does know is as old.
+- **The rest is unchanged.** A file that knows nine in ten or more packs as before, with a test it does not know at the median.
+
+Checked on Linux by calling `Plan` on 720 names beside the `Plan` it replaces. With every test known, and with 702 known, the two give the same shards. With 648 known it still packs, and with 647 it deals round-robin. With 372 known, three of them long and the rest slight, it deals 180 to a shard where the old one gave 1, 1, 1 and 717. By the failed run's own durations, the arrival's 61 tests dealt in turn in their file's order hold 52, 64, 71 and 107 s.
+
+**Not done here.** The client leg's restore key still matches the logic legs' caches, so it will read one of theirs whenever theirs is the newer, and then run round-robin where its own file would have packed it. A key that no other leg's begins with would end that; it changes the workflow and is left for a change of its own. The Windows run is CI's.
+
+**Done since.** The client leg's key is now its own, and no leg reads another's file: ADR-053, amended on the same day.
+
+## Amended: the arrival's tests step the film as each needs it (18 December 2026)
+
+On 18 December 2026 the owner chose to cut the arrival's tests' time in CI, restructuring the heaviest without dropping what they hold. That sets "The slow tests stay as they are" aside for `ArrivalTests.cpp` alone.
+
+**Before.** CI run 50264233284, on main's code as it then stood, ran the client leg's 721 tests in four packed shards of 125, 121, 123 and 123 s. The 62 arrival tests are 374 s of those 492 s as their own durations sum, and seven of them are 242 s: `TheFilmIsTheSameAtAnyFramePace` 67 s, `ThePremiseNeverCoversTheStationTheShipOrTheWreckWhileItStands` 40 s, `TheEngineIsHeardFromTheBellsExitWhileItBurnsAndFromAheadOfTheEar` 39 s, `FromTheSideTheShipDocksSmallWithCommandsLockInTheFrameOnEverySize` 35 s, `NoFrameOfTheFilmBeginsTheRunButTheOneControl` 26 s, `TheRunsFirstSaveAfterTheArrivalIsTheSaveWithoutItByteForByte` 19 s and `ThePremiseIsToldInThreeLinesOneToAShotOnEveryDevice` 16 s.
+
+**Where the time went.** Each of those tests showed the film frame by frame at 60 Hz to reach the moment it is about, some 7,800 frames a showing, and several showed it on three sizes. And a frame's cost, unoptimised, was mostly one function's: `GameApp::LitShare`, which samples 4,096 pixels of the view for the sky's dimming (D193), asked `NearBodyFacing` for each, and `NearBodyFacing` worked out again for every pixel what only the body and the camera change, the light's direction in the view among it. gprof, on the tests built with g++ at `-O0`, counted 31.7 million calls of it in one showing of the film.
+
+**What changed.**
+
+- **`LitShare` works out the body's part once a call** (`GameApp/BaseArt.cpp`, `NearBodyFrame`), and a sample already at 1 is not put to the body. This is the game's code, the base screen's as well as the arrival's. Each pixel's arithmetic is the old one's, in the same order. A harness that holds the old functions beside the new ones gave the same bits for 240,000 pixels, 56,248 of which meet the body, and for 12,000 views, 9,774 with something lit, built with g++ at `-O0` and at `-O2` on x86-64.
+- **A test whose subject is a moment reaches it at four frames a second** (`ArrivalBench::StallTo`), and one whose subject is the frames themselves still draws every one: that no frame begins the run but the one control, that the arrival draws at the display's pace and stops when it rests, that every frame carries text, and the eases of the free look after a drag.
+- **`TheFilmIsTheSameAtAnyFramePace` is what lets them.** It held the camera and every mesh's pose and lamp at seven moments, the same on a display at 60 Hz, one at 240 Hz and one stalled to four frames a second, each shown the whole film. It now holds those and every word drawn with its style, place and colour, every field of `ArrivalLayout` and every field of `ArrivalHearing`, at ten moments: each of the three lines as it stands, a shot with no line, the wreck's crossing, a second after the cut behind Command, the burn, the turn on the thrusters, the lock, and the control. The 60 Hz showing is still the whole film. Against it stand a showing stalled throughout and one that is stalled and then runs at 240 Hz for the three seconds into each moment.
+
+**What is held less.** The 240 Hz showing was the whole film, 31,075 frames, and is now 7,500, the three seconds before each of the ten moments. Something that gathered from frame to frame over more than three seconds at 240 Hz, and came out the same at 60 Hz as at four frames a second, would now pass where it failed before. Between frames the arrival's screen keeps only what the player did, a skip, the press or a look round, and the shot it last drew; this test does none of the three.
+
+**Measured.** On Linux, the preview's sources and the test file built with g++ 13 at `-O0` with the library's assertions on, one process, the 62 tests one after another, twice over:
+
+| | First pass | Second pass |
+|---|---|---|
+| As it was | 137.4 s | 125.0 s |
+| `LitShare` changed, the tests as they were | 91.0 s | 85.5 s |
+| `LitShare` changed and the tests restepped | 22.5 s | 21.6 s |
+
+That build stands in for MSVC's Debug and is not it. CI's own figures are from run 50269625433, this change's first: the 62 arrival tests are 35.3 s as their durations sum, where they were 374.2 s, `TheFilmIsTheSameAtAnyFramePace` 10 s where it was 67 s, and none of the other six named above over 6 s. The leg's test step took 37.1 s where it took 131.8 s, all 721 tests passing. Its shards ran 34, 19, 20 and 30 s: they were packed by the durations of the run before, which expected 107 s of each, and the next run packs by these.
+
+**Tried and left out.** The pixel loop written out for a build that does not optimise: the spans indexed by hand, comparisons in place of `std::max` and `std::clamp`, and a `bool` with an out parameter in place of the `std::optional`. Together they took the last row from 27.1 and 26.7 s to 23.2 and 23.9 s, on the same machine in the same minutes. The game's code is not written for that build.
+
+**Not done here.** `SystemScreenTests`, the leg's other slow suite, is untouched: its 100 tests took 20.4 s in the same Linux build before and after, since its time is not `LitShare`'s.
 
 ## What this forecloses
 

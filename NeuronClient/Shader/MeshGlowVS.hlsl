@@ -1,5 +1,6 @@
 // The glow's pass of the mesh pipeline (C-21, ADR-072): the parts of the glow material, after the solids. As
-// MeshVS.hlsl, but it hands the pixel shader the point in the world as well, for the field's coordinates there.
+// MeshVS.hlsl, but it hands the pixel shader the point in the world as well, for the field's coordinates there, and the
+// point in the part's own frame, for an engine's face and its plume (C-46).
 
 cbuffer Scene : register(b0)
 {
@@ -25,6 +26,7 @@ struct GlowVertex
   float4 position : SV_Position;
   float3 world : WORLD;
   float3 normal : NORMAL;
+  float3 local : LOCAL;
 };
 
 GlowVertex main(MeshInput _input)
@@ -35,6 +37,7 @@ GlowVertex main(MeshInput _input)
   GlowVertex vertex;
   vertex.position = float4(dot(g_clipRows[0], world), dot(g_clipRows[1], world), dot(g_clipRows[2], world), dot(g_clipRows[3], world));
   vertex.world = world.xyz;
+  vertex.local = _input.position;
   // The normal by the inverse transpose, as MeshVS.hlsl carries it: the shell is stretched along the spire.
   const float3 across = cross(g_worldRows[1].xyz, g_worldRows[2].xyz);
   const float3 upward = cross(g_worldRows[2].xyz, g_worldRows[0].xyz);

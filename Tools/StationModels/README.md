@@ -8,7 +8,7 @@ The station and the ships are models the owner edits by hand in Blender: one glT
 - **`Render.py`**, which draws the pictures in the output directory chosen with `--out` for the owner's approval from the files, with Blender;
 - **`TexturedPart.py`**, which makes a textured part in Blender as section 8 says, exports it, and checks what comes through, with Blender;
 - **`MakeTextureMeasure.py`**, which writes the textured parts the measure of textures draws (section 8); **`MakeTexturedSlab.py`**, which writes the slab `MeshParityTests` draws on WARP against the preview (`Tests/NeuronClientTests/Fixtures/TexturedSlab.glb`); and **`MakePngCorpus.py`**, which writes the PNG decoder's test corpus (`Tests/NeuronClientTests/PngCorpus.h`); neither needs Blender;
-- **`MakeExhaust.py`**, which measures the bell of the seat's ship from `SeatShip.glb` and writes `Exhaust.glb`, the hot face of its engine (C-36): run it again after reshaping the ship's engine; `Check.py` fails until the two agree. It needs no Blender;
+- **`MakeExhaust.py`**, which measures the bell of the seat's ship from `SeatShip.glb` and writes `Exhaust.glb`, the hot face of its engine (C-36), and `Plume.glb`, the room its plume is drawn in (C-46): run it again after reshaping the ship's engine; `Check.py` fails until they agree, and until the glow's shader and the preview's mirror of it hold the bell's figures it measures. It needs no Blender;
 - **`Seed/`**, the scripts that built the parts in code and wrote the first files. They are retired: `Seed/README.md` says what running them again would do.
 
 It is a development tool under `Tools/`: it never ships and never links, so R14 does not bind it. The game's loader and its JSON reader are our own code (R14).
@@ -169,6 +169,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | 24 | `Trader` | `Hulls.py` | 80 m: three cargo spheres on a keel beam, two radiators aft |
 | 25 | `Raider` | `Hulls.py` | 50 m: two long prongs ahead of a pod, an engine out on a boom to either side |
 | 26 | `Exhaust` | `MakeExhaust.py`, not in `Seed/` | the seat's ship's nuclear thermal engine's core, seen through the throat: a disc of glow across the throat, in the frame of the bell's exit (C-36, ADR-073) |
+| 27 | `Plume` | `MakeExhaust.py`, not in `Seed/` | the room the engine's plume is drawn in while it burns: a cone of glow from the bell's exit along its last wall's slope, 60 m long, in the frame of the bell's exit (C-46, ADR-073) |
 
 **A part's number is for good.** It is its value in `enum class StationPart` and its `partId` in the table. A new part takes the next free number in `PartNames.py`, and a number is never given to another part.
 
@@ -285,7 +286,7 @@ python3 Tools/StationModels/Render.py Textured --out /tmp/VectorZeroStationModel
 The game measures the textures as it measures the lamps' lights (section 7): the same full station, frames and changes, over parts that each carry three images of 1,024 x 1,024, made by `MakeTextureMeasure.py` and kept out of `GameData`. Their budget is set from these figures. CI's runner has no real GPU, so they are the owner's to take.
 
 1. **Build Release** for the machine, as in section 7.
-2. **Make the textured parts**, on any machine with Python 3.11 or later: `python Tools\StationModels\MakeTextureMeasure.py C:\VZ\TextureMeasure`. It writes the 27 parts with 75 images (the Shield and the exhaust, which are glow, take none), about 105 MB, in some 25 seconds. If you made them on another machine, copy the folder to the tablet. Never write it into `GameData`.
+2. **Make the textured parts**, on any machine with Python 3.11 or later: `python Tools\StationModels\MakeTextureMeasure.py C:\VZ\TextureMeasure`. It writes the 28 parts with 75 images (the Shield, the exhaust and the plume, which are glow, take none), about 105 MB, in some 25 seconds. If you made them on another machine, copy the folder to the tablet. Never write it into `GameData`.
 3. **Plug the tablet in** and set Windows' power mode to Best performance on both machines; close other programs. Leave the display at its own resolution and refresh rate.
 4. **Start the measure:** run `VectorZero.exe --measure-textures C:\VZ\TextureMeasure` from a terminal in the build's folder (`x64\Release` or `ARM64\Release`). The game reads the station's own parts, then the textured ones, which takes some seconds before the first frame; then it opens full screen. Touch nothing.
 5. **Wait** about 830 frames, some 14 seconds at 60 Hz.
