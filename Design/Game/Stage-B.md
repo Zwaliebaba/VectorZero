@@ -93,6 +93,10 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 
 **Why.** It reuses the escort already built, and B's threat is the raid on the colony (D150).
 
+**Decided (D340). An empire with no research record escorts freely,** by the owner's choice of 18 December 2026 on what D149 left open. The research gates the Escort aim only for an empire that keeps a research record; the raiders, and any other empire with none, escort as they do today.
+
+**Why.** As recommended to the owner: today's escorts for the raiders and the colonies stay as they are. **Set aside:** an empire with no research record never escorting, which would change how raids and colony convoys play; and deciding after G1B's results.
+
 **Set aside:**
 
 - A scripted raid on a convoy at the colony's dock in week 3.

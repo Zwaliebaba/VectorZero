@@ -235,10 +235,12 @@ public:
       NeuronClient::WavSound sound;
       const std::optional<std::string> fault = NeuronClient::DecodeWav(bytes, std::size_t{512} << 20, sound);
       Assert::IsFalse(fault.has_value(), (entry.path().filename().wstring() + L": " + Wide(fault.value_or(std::string{}))).c_str());
-      Assert::IsTrue(sound.Seconds() > 0.5, entry.path().filename().c_str());
+      // The two loops run for seconds; a cue of the interface may be a tick of some milliseconds (D329).
+      const bool loop = entry.path().filename() == L"Background.wav" || entry.path().filename() == L"ShipEngine.wav";
+      Assert::IsTrue(sound.Seconds() > (loop ? 0.5 : 0.02), entry.path().filename().c_str());
       ++read;
     }
-    Assert::IsTrue(read >= 2, L"The background and the ship's engine at least");
+    Assert::IsTrue(read >= 8, L"The background, the ship's engine and the six cues at least");
   }
 };
 

@@ -293,6 +293,7 @@ struct RailItem
   RailJump jump;
   bool surveyReady = false; // A survey hint with a planned flight to review.
   std::optional<std::uint64_t> orderId;
+  bool threat = false; // raiders: a raid to answer, an assault, a siege; its arrival plays the stronger cue (D329)
 };
 
 /// A governed colony's plan as the seat knows it (D101, SB.5, SB.9): from the seat's own records of its
