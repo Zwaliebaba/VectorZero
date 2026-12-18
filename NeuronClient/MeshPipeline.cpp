@@ -484,6 +484,28 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   commandList->IASetVertexBuffers(0, 1, &m_vertexView);
   commandList->IASetIndexBuffer(&m_indexView);
+  // Depth first, where it was asked for: every solid's depth, and then the lit pass shades a pixel's nearest surface
+  // alone. Without it a surface is lit in full and then covered by a nearer one drawn after it.
+  if (m_depthPipeline != nullptr)
+  {
+    const GpuScope depthEvent(commandList, "Mesh Depth");
+    commandList->SetPipelineState(m_depthPipeline.Get());
+    commandList->OMSetRenderTargets(0, nullptr, FALSE, &depth);
+    for (const MeshInstance& instance : _instances)
+    {
+      if (instance.part >= m_parts.size() || m_parts[instance.part].glow)
+      {
+        continue;
+      }
+      const ModelPart& part = m_parts[instance.part];
+      MeshInstance placed = instance;
+      placed.world = MeshThen(instance.world, _stationFrame);
+      commandList->SetGraphicsRoot32BitConstants(ROOT_INSTANCE, INSTANCE_CONSTANT_COUNT, &placed, 0);
+      commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, part.baseVertex, 0);
+    }
+    commandList->OMSetRenderTargets(1, &target, FALSE, &depth);
+    commandList->SetPipelineState(m_shadedOncePipeline.Get());
+  }
   // The solids first, then the glow over them: it is tested against their depth and is light added, so it is drawn
   // once every solid has written its depth.
   bool glowing = false;
@@ -771,6 +793,26 @@ bool MeshPipeline::CreatePipelines() noexcept
   if (FAILED(m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&m_pipeline))))
   {
     return false;
+  }
+  // Depth first (ADR-072): the solids once with the lit pass's own vertex shader and no pixel shader or target, which
+  // leaves each pixel its nearest depth; then the lit pass where a fragment's depth is that depth, writing none. The
+  // two give one depth to one fragment, since they run one vertex shader on one vertex.
+  m_depthPipeline.Reset();
+  m_shadedOncePipeline.Reset();
+  if (m_depthFirst)
+  {
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC depthOnly = desc;
+    depthOnly.PS = {nullptr, 0};
+    depthOnly.NumRenderTargets = 0;
+    depthOnly.RTVFormats[0] = DXGI_FORMAT_UNKNOWN;
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC shadedOnce = desc;
+    shadedOnce.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+    shadedOnce.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_EQUAL;
+    if (FAILED(m_device->CreateGraphicsPipelineState(&depthOnly, IID_PPV_ARGS(&m_depthPipeline))) ||
+        FAILED(m_device->CreateGraphicsPipelineState(&shadedOnce, IID_PPV_ARGS(&m_shadedOncePipeline))))
+    {
+      return false;
+    }
   }
   D3D12_GRAPHICS_PIPELINE_STATE_DESC glow = desc;
   glow.VS = {g_MeshGlowVS, sizeof(g_MeshGlowVS)};

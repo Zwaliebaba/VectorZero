@@ -398,6 +398,10 @@ public:
       {
         Assert::AreEqual(0.0f, instance.lamp, L"A rising module is dark");
       }
+      if (part == static_cast<std::uint32_t>(StationPart::BuildFrame))
+      {
+        Assert::AreEqual(1.0f, instance.lamp, L"The frame's work lamps burn while the build runs");
+      }
       if (part == static_cast<std::uint32_t>(StationPart::Collar))
       {
         Assert::AreEqual(1.0f, instance.lamp, L"A planned collar is outlined by the lamps' spill");
@@ -513,6 +517,65 @@ public:
       Assert::IsTrue(berth.nose == berth.away, L"It backs off along its nose, out from its arm");
       Assert::AreEqual(1.0f, std::abs(berth.nose[0]), 1e-6f);
     }
+  }
+
+  TEST_METHOD(AShipTakesTheFirstBerthNoHullCrosses)
+  {
+    // B8 of the models' review of 18 December 2026: two arms on one side of the Dock stand two hubs apart, 24 m, and a
+    // Settler is 35.4 m across, so beside anything but a Freighter it passed through its neighbour.
+    using CommonLogic::ShipKind;
+    const StationPlan plan =
+      GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {ModuleKind::Dock, 5}}), GameApp::StationGeometryOf(&StationTable()));
+    std::vector<GameApp::StationShip> waiting;
+    const auto come = [&](ShipKind _kind)
+    {
+      const std::uint32_t slot = GameApp::BerthSlotFor(plan, waiting, _kind);
+      waiting.push_back({static_cast<std::uint32_t>(waiting.size()), _kind, slot});
+      return slot;
+    };
+    // An empty Dock: each takes the first arm free, and a Settler beside a Survey ship's arm takes the next side's.
+    Assert::AreEqual(0u, come(ShipKind::Survey));
+    Assert::AreEqual(1u, come(ShipKind::Settler));
+    Assert::AreEqual(2u, come(ShipKind::Freighter), L"A Freighter clears a Survey ship");
+    Assert::AreEqual(4u, come(ShipKind::Guard), L"Not arm 3, beside the Settler: the next arm on the other side");
+    Assert::AreEqual(3u, come(ShipKind::Freighter), L"A Freighter is the one hull a Settler clears");
+    // The arms are full: Command's two berths take a small hull, and neither a Settler nor the Trader.
+    Assert::AreEqual(5u, come(ShipKind::Survey));
+    Assert::AreEqual(7u, come(ShipKind::Trader), L"In line beyond the first arm, not at Command's face");
+    Assert::AreEqual(8u, come(ShipKind::Settler), L"In line beyond the second arm");
+    Assert::AreEqual(11u, come(ShipKind::Settler), L"Not beside the Trader or the Settler: beyond the fifth arm");
+    Assert::AreEqual(6u, come(ShipKind::Guard), L"Command's second berth");
+    // Whatever the order, no two ships that stand beside each other are taller together than the arms are apart.
+    const float apart = 2.0f * plan.geometry.dockHubTop.heightMeters;
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, waiting);
+    const auto tail = [&](const GameApp::ShipBerth& _berth)
+    { return NeuronClient::MeshPointAt(_berth.world, {0.0f, 0.0f, 0.5f * GameApp::HullSizeOf(_berth.hull).lengthMeters}); };
+    std::size_t pairs = 0;
+    for (const GameApp::ShipBerth& one : berths)
+    {
+      for (const GameApp::ShipBerth& other : berths)
+      {
+        // Beside each other: at arms of one side, as far out in line, one arm of that side apart.
+        const bool beside = one.ship != other.ship && one.nose == other.nose && one.away == one.nose && other.away == other.nose &&
+                            std::abs(tail(one)[0] - tail(other)[0]) < 1.0f && std::abs(tail(one)[1] - tail(other)[1]) < apart + 1.0f;
+        pairs += beside ? 1 : 0;
+        if (beside)
+        {
+          Assert::IsTrue(GameApp::HullSizeOf(one.hull).halfHeightMeters + GameApp::HullSizeOf(other.hull).halfHeightMeters < apart,
+                         L"Two hulls beside each other clear each other");
+        }
+      }
+    }
+    Assert::IsTrue(pairs >= 6, L"The Dock's arms hold ships beside each other");
+    // A ship keeps its slot, so one that leaves frees its own: the next Settler takes arm 1 again, not the line.
+    std::erase_if(waiting, [](const GameApp::StationShip& _ship) { return _ship.slot == 1; });
+    Assert::AreEqual(1u, GameApp::BerthSlotFor(plan, waiting, ShipKind::Settler));
+    // Without a Dock Command's face is the only berth, the Trader's too.
+    const StationPlan bare =
+      GameApp::PlanStation(BaseOf({{ModuleKind::Command, 1}, {std::nullopt, 0}}), GameApp::StationGeometryOf(&StationTable()));
+    const std::array<GameApp::StationShip, 1> first = {{{7, ShipKind::Settler, 0}}};
+    Assert::AreEqual(1u, GameApp::BerthSlotFor(bare, first, ShipKind::Trader));
+    Assert::AreEqual(0u, GameApp::BerthSlotFor(bare, {}, ShipKind::Settler));
   }
 
   TEST_METHOD(WithoutADockShipsWaitAtCommandBesideTheSeatsShip)

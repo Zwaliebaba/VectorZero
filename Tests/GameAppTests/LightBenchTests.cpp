@@ -108,8 +108,10 @@ public:
     Assert::AreEqual(GameApp::LIGHT_BENCH_CHANGES, invalidations, L"one forced re-render a change of station");
     Assert::AreEqual(GameApp::LIGHT_BENCH_DRAG_FRAMES, turned, L"the station turns on the drag's frames alone");
     Assert::IsTrue(bench.Finished());
-    const std::string json = bench.Json({"Adapter \"X\"", 2560, 1600, true});
+    const std::string json = bench.Json({"Adapter \"X\"", 2560, 1600, true, true, false});
     Assert::IsTrue(json.find(R"("adapter": "Adapter \"X\"")") != std::string::npos);
+    Assert::IsTrue(json.find(R"("multisampled": true, "depthFirst": true,)") != std::string::npos);
+    Assert::IsTrue(json.find(R"("litRooms": false})") != std::string::npos);
     Assert::IsTrue(json.find(R"("firstShadowMakeMilliseconds": 5.0000)") != std::string::npos);
     Assert::IsTrue(json.find(R"("frames": 600)") != std::string::npos);
     Assert::IsTrue(json.find(R"("litPassMilliseconds": {"median":3.0000,"p95":3.0000,"count":600})") != std::string::npos);

@@ -216,7 +216,7 @@ The states of `Game/Station.md` section 3's table are seen on the station, throu
 |---|---|---|
 | Free | an empty collar, unlit; its mark a dashed circle with a "+" | `Collar`, lamp 0 |
 | Planned, waiting | the collar outlined by the lamps' spill on its struts (a collar has no lamp of its own), and the mark's place pill | `StationState::Planned`, lamp 1 |
-| Building, new | the module at its family's place (D303), dark, inside a frame of struts stretched to its height; the progress ring on its mark | `StationState::Rising`, lamp 0, and `BuildFrame` |
+| Building, new | the module at its family's place (D303), dark, inside a frame of struts stretched to its height, the frame's work lamps lit (D357); the progress ring on its mark | `StationState::Rising`, lamp 0, and `BuildFrame` at the plan's lamp share |
 | Building, an upgrade | the module at the level it stands at, lit, inside the frame | `StationState::Upgrading` |
 | Operational | lit, two lights a level, as the parts carry them | lamp 1 |
 | Output lost | a work's point of light on the limb goes out, a faint dot in its place; the mark's edge in `warning`, as before (`UIDesignSystem.md`) | `SurfaceWork::lit` |
@@ -232,6 +232,34 @@ The states of `Game/Station.md` section 3's table are seen on the station, throu
 **Tests.** `BaseStationTests`: a queued module outlines its collar and one under way rises in its frame; an upgrade stays lit in its frame; a work's lights go out while its output is lost; a recovering base's lights stand at a share until output returns. `BaseStationScreenTests`: a siege stands its raiders off and its fire lands on the Shield at the pace above, and they do not turn with a drag; a siege without a Shield strikes nothing and rests; a build under way is framed.
 
 **Previews.** `base-building`, `base-planned`, `base-lost`, `base-siege` (a Shield of level 2, struck at the first frame) and `base-recovering`, at the three size classes as `p-`, `t-` and `d-state-*` in `Shoot.py`; free and operational are `base-start` and `base-week1`.
+
+## Amended, 18 December 2026: the raiders stand 750 m off, dark but for three pale faces (D358)
+
+By the owner's choice of 18 December 2026, on the models review of that day (`Design/Reviews/2026-12-18-Models`, its backlog's H7), which reopens the 3 km this ADR set under C-17. At 3 km a 50 m hull was a fleck: its box 22 pixels across on the phone and 45 on the tablet, and nothing of it could be read. The owner chose 700 to 800 m and pale faces.
+
+**The distance.** `RAIDER_STANDOFF_METERS` is 750. `StationCamera::WorldAt` carries each raider that far beyond the station's axis along the view, so in the three size classes' draw lists they stand 731 to 781 m from the axis, and 1,234 to 1,365 m from the camera where they stood 3,565 to 3,615. A raider's box is now 61 pixels across on the phone, 129 on the tablet and 158 on the desktop. The camera's far plane is as it was, `distance + max(around, RAIDER_STANDOFF_METERS * 1.25)`, and still reaches past them. They stay at their true scale (D302).
+
+**No light of their own.** `BaseScreen::ShowSiege` draws each with its lamps off, a lamp share of 0 where it was 1, so its lamp faces are dark lenses and its glass unlit by D360's rule, and the eight lamp lights of 344 cd are out of `Raider.glb` with the `KHR_lights_punctual` extension that held them: the files hold 77 lights. The star and Hollin light the hull.
+
+**Three pale faces.** The front of each nacelle and the front of the pod are `hull`, the palette's pale material, where they were `panel`: 26 triangles, 24.3 m2, 0.68% of the hull's 3,564 m2. They are what the eye finds first at this size. The 308.3 m2 of `accent` are `panel`, since accent is the seat's own colour (D357), and the two triangles that carried the CAUTION stencil are laid plain. No vertex moved: the file's 3,460 triangles are the same triangles by position. `Tools/StationModels/Edits/Raider.py` is the record of the edit.
+
+**Where they are seen.** `SIEGE_RAIDER_PLACES` is (0.10, 0.08), (0.94, 0.20) and (0.09, 0.90) of the station's box: above the spire to the left, beside Command to the right, and below the keel's arrays to the left. At the old places a hull drawn 2.7 times the size stood against Command's array on the desktop and inside the Shield's coils on every screen.
+
+**A reading, the leader's.** The backlog's sentence makes the raider's lamp and glass faces `panel` in the file. Built, they stay lamp and glass in the file and the game draws them dark, which gives the same picture and leaves the owner the choice of lighting a raider again by one number.
+
+**Tests.** `BaseStationScreenTests`: the siege's raiders stand between 500 and 1,200 m from the axis, where the test held them to more than a kilometre, and each is drawn with a lamp share of 0. `Tools/StationModels/Check.py` reads the edited file clean.
+
+**How it was measured.** The distances and the boxes are read from the preview driver's draw lists of `base-siege` at the three size classes, and the pictures are the software preview's (`Tools/ScreenPreview`), which is not a GPU capture. The C++ tests were not run where the change was made: they run on Windows in CI.
+
+## Amended, 18 December 2026: the free site's part, and its girth (D357)
+
+By the owner's choice of 18 December 2026 on the models review of that day (its backlog's B6): the free site's part was an open ring of struts 16.4 m out from the axis, which read as scaffolding left behind and cost 2,886 vertices a part, three or more of them on every first screen. It is rebuilt (`Tools/StationModels/Edits/Collar.py`) as a length of spine of 6 m radius between two plates of 7 m, with six stub arms 1.2 m square reaching to housings between 11.4 and 12 m from the axis, each holding a lamp strip 0.5 m by 1.5 m. Its `Top` is at 14 m as before, so nothing above it moves. It is 1,056 vertices and 536 triangles, and its accent, one band on the spine, is 2.0% of its surface.
+
+**The girth.** `COLLAR_GIRTH` is {7, 13} where it was {16, 23}: the core is the plates' radius, which is where a callout's hairline ends and what the section's box for the sky's share is taken from, and the reach clears the housings by a metre. A free site always stands between the keel and a module, both wider than it, so its reach sets no frame. The review's sentence was "about {12, 14}"; the core at 12 would end a callout's hairline in the air between two arms, so it is the body's, as the Dock's is. That is the leader's reading.
+
+**The lamps.** A planned site already drew its part with a lamp share of 1 and a free one with 0 (`BaseStation.cpp`), so the six strips light when a site is planned and are dark lenses on a free one (ADR-072, D360), with no change to the code that sets the share.
+
+**Checked.** `Tools/StationModels/Check.py` reads the file clean. In the software preview the first screen's three free sites read as the spire's own, and a planned site shows its strips lit. `Tests/GameAppTests/StationTable.h` keeps a box for this part of 16.4 m, the old ring's: it is a fixture of its own that reads no file, the tests that use it could not be run where the change was made, and it is left as it was.
 
 ## Amended, 15 December 2026: the ships at the station (C-18)
 
@@ -292,6 +320,23 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 
 In `Shoot.py` they are `t-dock-rest`, `p-`, `t-` and `d-dock`, `t-dock-survey`, `t-dock-settler`, `t-dock-guard`, `t-dock-freighter` and `t-dock-depart`.
 
+## Amended, 18 December 2026: a ship takes the first berth no hull crosses (D359)
+
+The models review of 18 December 2026 found hulls crossing on a full Dock (`Design/Reviews/2026-12-18-Models/`, item B8 of its backlog). Two arms on one side of the Dock stand two hubs apart, 24 m by the hub's `Top`, and a Settler is 35.4 m through: beside anything but a Freighter it stands in the other hull. The Trader at Command's face was lost against Command's wall. The owner ruled that which berth a ship has is the view's to choose (D359): the simulation holds how many berths there are and how many are used (`BerthsOf`, `BerthsUsed`) and never which ship is at which, so the rule touches no save, no order and no report.
+
+**The rule** is `BerthSlotFor`, which `BaseScreen::ReadBerths` asks for each ship as it comes. `PlaceShips` and its order of slots are as they were, and a ship still keeps its slot while it waits, so nobody moves. A ship that comes takes the first slot free, in that order, that no hull crosses:
+
+- At an arm, or in line beyond one, a place is clear when the two hulls' half-heights together are under the two hubs between them (`HullSizeOf`, the geometry's `dockHubTop`). The ship beside a place is the one on the next arm of its side, two arms up or two down, as far out in line. The arms of the other side are across the spire and cross nothing.
+- By the half-heights as built (Freighter 5.5 m, Survey 10.5, Guard 11.5, Trader 12.1, Settler 17.7), a Settler clears a Freighter and nothing else, a Trader clears everything but a Settler and another Trader, and the other three clear each other. A Settler with no clear arm waits in line beyond the arms, where the same test holds.
+- A Settler and the Trader take neither of Command's berths while there is a Dock.
+- Without a Dock, Command's face is the only berth, and the first slot free is taken, as before.
+
+**The Trader at an arm is a reading.** The backlog's sentence gives the visiting Trader "the first free place on the line that passes the pair test". Built, it takes the first free arm that passes, and the line beyond the arms when none does: a caller standing off beyond an empty arm would read as not docked. It is the leader's reading until the owner rules on it, and it is one condition in `BerthSlotFor` either way.
+
+**Tests.** `BaseStationTests::AShipTakesTheFirstBerthNoHullCrosses`: ten ships come to a Dock of five arms in an order that fills it, each takes the slot the rule gives, every pair that stands beside another clears it, a Settler that comes when a slot has been left takes that slot again, and a station without a Dock gives the first slot free. The rule's arithmetic was run on Linux against the same cases before it was committed. No test of the screen's that docks a Settler or the Trader holds a ship to a place the rule moves: read, not run, as those run on Windows.
+
+**Not done.** The review's own test, its overlap script over a full station and every pair of hulls, edge against triangle, is the review's tool and is not in the build.
+
 ## Amended, 15 December 2026: the other bases' framing (C-20)
 
 **The horizon stands on one line in each box** (`StationPitchOnLine`). Until C-20 the camera looked down by the horizon's depression less half its field, so the horizon lay on the foot of the camera's own view. Framing the station in its box then put the horizon wherever the station's shape left it. A shorter spire, or a body with a shallower horizon, could push the limb nearly off the screen: an outpost on Veil drew its horizon 30 px above the foot of a tablet's 1,706.
@@ -337,3 +382,15 @@ How far a station moves depends on how its box binds it. In that sample box a gr
 The chamberlain builds the survey review from the seat's hint and the existing flight planner. The rail carries readiness explicitly so it never infers an action from words or promotes a settler. One ready survey moves above offers only when there are no decisions or store losses. Its changing arrival time cannot restart the new-item marker. The whole card remains one focus target. Its ship jump opens the existing send sheet with the suggested destination first. The sheet owns submission.
 
 The map reads the original home from the outpost reports because the camera puts the last visited outpost first. Home has its own cyan shape. Champagne strokes decorate the game mark and navigation heading. Steel identifies actions and amber remains available for attention. The shared header equalizes the store columns only after all rates fit at the same width.
+
+## Amended, 18 December 2026: the build frame is four gantries with work lamps (D357)
+
+By the models review of 18 December 2026 (its backlog's B7): the frame was a closed octagonal cage, its faces 31.4 m from the axis, with a ring at the foot, the head and half way up, and arms reaching in to 26.5 m. Stretched as the game stretches it, it passed through its own module at 16 of the 32 levels a family can stand at, by the review's count (`Reviews/2026-12-18-Models/Evidence/Agent4/Challenge.py frame`), and nothing on it said that work was going on.
+
+**The part.** `Tools/StationModels/Edits/BuildFrame.py` keeps the eight post sleeves and the sixteen node blocks as they were and moves each 2.8 m out along its diagonal. The faces that look along X and along Z are open, 30 m wide where the cage's faces were 26 m: a Habitat's and Command's radiators, a Dock's arm and a Lab's booms reach out through them. The four faces that remain are gantries: two posts, a beam between the node blocks at the foot and at the head, and two braces 0.7 m wide that cross in two layers. The mid-height ring, its arms and pads, and the accent bands round the node blocks are gone. The nearest any member comes to the axis is 33.7 m, against the 32.94 m the Shipyard's corner blocks reach; the farthest vertex is 38.2 m, where it was 36.0 m. The file is 1,472 vertices and 1,472 triangles, where it was 2,848 and 3,136, in `panel`, `truss` and `lamp` alone.
+
+**The lamps.** One post of each gantry carries a dark housing between its node blocks, with a strip of `lamp` 1 m wide up its outer face and up its inner face: 86.7 m2 of lit face, 2.6% of the part. They are faces that glow and no light of the scene's, so they cost no shadow map. Every strip runs up its post, so a frame stretched to its section's height, 0.6 to 6.8 times, has longer strips and no other change to them. `StationInstances` draws the frame at the plan's lamp share where it drew it at 0: lit while a build runs, round a rising module that is dark and round a lit one alike, and at a quarter while the station recovers (D284).
+
+**The leader's readings.** Four housings with two lit faces each, where the review's seats asked for four strips, eight, or one on every post: a strip on one face of a post is hidden from half the views. Braces that cross where the old face had two that met at a node half way up: the node went with the ring. And the tiling the review holds back (drawing copies of a 12 m frame, to keep the stretch near 1) is not built: a node block is still 0.6 to 6.8 times its own height.
+
+**Checked.** The review's count on the new file reports no module triangle crossed at any of the 32 levels. `Tools/StationModels/Check.py` reads the file clean, and `Render.py --backfaces` shows no face of it from behind. In the software preview's `base-building` frames, which are not a GPU capture, the strips are 418 pixels on the phone and 2,575 on the tablet at a luminance of 214 of 255, above the 199 that 99.9% of the section's other pixels stay under; of the section's 200 brightest pixels they are 96% on the phone and 93% on the tablet. Round the Shipyard, which is itself a lattice with banded nodes, the frame is still read mostly by its lamps and its dark posts: that module's own look is the review's A1-12 and is not part of this change. `BaseStationTests` asks that the frame of a rising module is drawn with a lamp share of 1; it was not run where the change was made.

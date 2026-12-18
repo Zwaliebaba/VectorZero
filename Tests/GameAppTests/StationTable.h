@@ -69,7 +69,7 @@ inline constexpr std::array<Box, 28> PART_BOXES = {{
   table.attaches = {at(StationPart::Keel, "Top", 44.0f, NONE),
                     at(StationPart::Collar, "Top", 14.0f, NONE),
                     at(StationPart::BuildFrame, "Top", 20.0f, NONE),
-                    at(StationPart::DepotTier, "Top", 20.0f, {-0.8660254f, 0.0f, -0.5f}), // 60 degrees on
+                    at(StationPart::DepotTier, "Top", 20.0f, NONE), // no turn since D357, where the seed had 60 degrees
                     at(StationPart::DepotTier, "Tank1", 0.0f, NONE),
                     at(StationPart::DepotTier, "Tank2", 0.0f, HALF),
                     at(StationPart::ShipyardEnd, "Top", 3.0f, NONE),

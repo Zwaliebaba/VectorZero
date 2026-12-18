@@ -754,6 +754,12 @@ def Footprint(_uv, _levels, _across):
 
 
 GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
+# The lit rooms, as MeshPS.hlsl: a pass draws them where its star's fourth value is above 0, as the game's renderer sets it
+# for --lit-rooms, or wherever SCREEN_PREVIEW_LIT_ROOMS is 1, which is that switch here.
+LIT_GLASS_LEVEL = 3.0
+EMISSION_LEVEL = 3.0
+LAMP_FACE_LEVEL = 3.0
+SHOULDER = 0.6
 GLOW = 6  # the glow material (C-21), drawn as MeshGlowPS.hlsl draws it, after the solids
 # As MeshGlowPS.hlsl.
 SHELL_THICKNESS_SHARE = 10.0 / 140.0
@@ -1341,8 +1347,15 @@ def LampShadows(_pass, _lights, _parts, _positions, _materials, _indices):
   return ShadowOf
 
 
+def Shouldered(_light):
+  # MeshPS.hlsl's Shouldered: the largest channel bent under the screen's white above SHOULDER, the other two scaled with it.
+  most = np.max(_light, axis=-1, keepdims=True)
+  bent = SHOULDER + (1.0 - SHOULDER) * (1.0 - np.exp((SHOULDER - np.maximum(most, SHOULDER)) / (1.0 - SHOULDER)))
+  return np.where(most <= SHOULDER, _light, _light * bent / np.maximum(most, 1e-9))
+
+
 def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _along, _side, _across, _pass, _base, _lampColor, _lamp,
-                  _starSeen=1.0, _lampLight=None):
+                  _panelColor, _starSeen=1.0, _litRooms=False, _lampLight=None):
   # MeshPS.hlsl for a part with images (ADR-079), over a face's pixels: its base colour image multiplies the material's
   # colour; its normal map, in glTF's tangent space and scaled, turns the normal the star and the fill meet, though a star
   # behind the face gives nothing; its emission adds the image times the factor times the lamp share, and lights nothing.
@@ -1368,6 +1381,9 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
     return texel
 
   base = _base * np.ones(_face.shape)
+  if _material == 3:
+    # A lamp that is off is a dark lens: the panel's colour, and its own by its lamps' share (MeshPS.hlsl).
+    base = _panelColor + (base - _panelColor) * _lamp
   baseTexel = Texel(0)
   if baseTexel is not None:
     base = base * baseTexel
@@ -1396,13 +1412,13 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
     light = light + _lampLight(normal)
   color = base * light
   if _material == 3:
-    color = color + (_lampColor - color) * _lamp
+    color = color + (_lampColor * (1.0 + (LAMP_FACE_LEVEL - 1.0) * _lamp * _lamp if _litRooms else 1.0) - color) * _lamp
   elif _material == 2:
-    color = color + (_lampColor * GLASS_GLOW_SHARE - color) * _lamp
+    color = color + (_lampColor * GLASS_GLOW_SHARE * (LIT_GLASS_LEVEL if _litRooms else 1.0) - color) * _lamp
   emissionTexel = Texel(1)
   if emissionTexel is not None:
-    color = color + emissionTexel * _look['materials'][_material]['emission'] * _lamp
-  return color
+    color = color + emissionTexel * _look['materials'][_material]['emission'] * (_lamp * (EMISSION_LEVEL if _litRooms else 1.0))
+  return Shouldered(color) if _litRooms else color
 
 
 def DrawMeshes(_image, _pass):
@@ -1437,6 +1453,7 @@ def DrawMeshes(_image, _pass):
   ambient = np.array(_pass['ambient'][:3])
   palette = np.array([m[:3] for m in _pass['materials']], dtype=float)
   lampColor = palette[3]
+  litRooms = (len(_pass['star']) > 3 and _pass['star'][3] > 0) or os.environ.get('SCREEN_PREVIEW_LIT_ROOMS') == '1'
   glowing = 'glowColor' in _pass
   starMap, starView = StarShadowOf(_pass, parts, positions, materials, indices, lambda _part: (looks[_part]['low'], looks[_part]['high']))
   lamps = [LampOf(light) for light in _pass.get('lights', [])] if os.environ.get('SCREEN_PREVIEW_LIGHTS') == '1' else []
@@ -1543,7 +1560,7 @@ def DrawMeshes(_image, _pass):
 
         if textured:
           color = TexturedColor(look, textures, m, n, inside, (pa, pb, pc, weights), uv[t], along[t], side[t], across, _pass, palette[m],
-                                lampColor, lamp, starSeen, LampsOn if partLamps else None)
+                                lampColor, lamp, palette[1], starSeen, litRooms, LampsOn if partLamps else None)
           region[inside, :3] = np.clip(color[inside], 0, 1)
           region[inside, 3] = 1.0
           depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
@@ -1555,9 +1572,13 @@ def DrawMeshes(_image, _pass):
           light = light + LampsOn(n)
         color = palette[m] * light
         if m == 3:
-          color = color + (lampColor - color) * lamp
+          # A lamp that is off is a dark lens: the panel's colour, and its own by its lamps' share (MeshPS.hlsl).
+          color = (palette[1] + (palette[m] - palette[1]) * lamp) * light
+          color = color + (lampColor * (1.0 + (LAMP_FACE_LEVEL - 1.0) * lamp * lamp if litRooms else 1.0) - color) * lamp
         elif m == 2:
-          color = color + (lampColor * GLASS_GLOW_SHARE - color) * lamp
+          color = color + (lampColor * GLASS_GLOW_SHARE * (LIT_GLASS_LEVEL if litRooms else 1.0) - color) * lamp
+        if litRooms:
+          color = Shouldered(color)
         region[inside, :3] = np.clip(color[inside], 0, 1)
         region[inside, 3] = 1.0
         depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])

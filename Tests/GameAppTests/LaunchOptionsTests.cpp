@@ -88,6 +88,32 @@ public:
     Assert::IsTrue(Held(ParseLaunchOptions(alone, {}).options).frameLog);
   }
 
+  TEST_METHOD(TheLitRoomsAreExplicitAndRequireDeveloperMode)
+  {
+    // ADR-072, amended 18 December 2026: the look is the owner's to judge on a device before it is the look.
+    const std::vector<std::wstring> normal = {L"--dev", L"--run", L"review"};
+    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).litRooms);
+    const std::vector<std::wstring> lit = {L"--lit-rooms", L"--run", L"review", L"--dev"};
+    Assert::IsTrue(Held(ParseLaunchOptions(lit, {}).options).litRooms);
+    const std::vector<std::wstring> refused = {L"--lit-rooms", L"--run", L"review"};
+    const LaunchParse parse = ParseLaunchOptions(refused, {});
+    Assert::IsFalse(parse.options.has_value());
+    Assert::IsTrue(parse.error.find(L"--lit-rooms") != std::wstring::npos);
+  }
+
+  TEST_METHOD(TheDepthFirstIsExplicitAndRequiresDeveloperMode)
+  {
+    // ADR-072, amended 18 December 2026: what the depth drawn first saves is measured on a device before it is the pass.
+    const std::vector<std::wstring> normal = {L"--dev", L"--run", L"review"};
+    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).depthFirst);
+    const std::vector<std::wstring> first = {L"--depth-first", L"--run", L"review", L"--dev"};
+    Assert::IsTrue(Held(ParseLaunchOptions(first, {}).options).depthFirst);
+    const std::vector<std::wstring> refused = {L"--depth-first", L"--run", L"review"};
+    const LaunchParse parse = ParseLaunchOptions(refused, {});
+    Assert::IsFalse(parse.options.has_value());
+    Assert::IsTrue(parse.error.find(L"--depth-first") != std::wstring::npos);
+  }
+
   TEST_METHOD(AwayMovesAResumedRunsClockOnOnlyForADeveloper)
   {
     // ADR-081: --away <days>, with --dev alone, from 1 to 365 days, for the smoke's measure of a resumed launch.

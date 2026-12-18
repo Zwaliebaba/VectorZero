@@ -4,13 +4,13 @@ the engine's glow, the core's exit face and its plume (C-46), and the sky (D361)
 
 usage: python3 Tools/ScreenPreview/SlabGolden.py
 
-It builds the driver, runs its textured-slab and textured-slab-bare scenarios at TexturedSlabScene.h's size and its
-engine-face and engine-plume scenarios at EngineGlowScene.h's, and draws each with Render.py, without the notice strip,
-as Tests/NeuronClientTests/Fixtures/TexturedSlabPreview.png, TexturedSlabBarePreview.png, EngineFacePreview.png and
-EnginePlumePreview.png. The sky needs no driver: it is Render.py's BackdropImage on MeshParityTests.cpp's camera, as
-BackdropPreview.png. Run it again after changing the slab (Tools/StationModels/MakeTexturedSlab.py), the engine's parts
-(Tools/StationModels/MakeExhaust.py), a scene, MeshPS.hlsl, MeshGlowPS.hlsl, BackdropPS.hlsl or the preview's
-rasterizer, and commit what it writes.
+It builds the driver, runs its textured-slab, textured-slab-bare and textured-slab-lit-rooms scenarios at
+TexturedSlabScene.h's size and its engine-face and engine-plume scenarios at EngineGlowScene.h's, and draws each with
+Render.py, without the notice strip, as Tests/NeuronClientTests/Fixtures/TexturedSlabPreview.png,
+TexturedSlabBarePreview.png, TexturedSlabLitRoomsPreview.png, EngineFacePreview.png and EnginePlumePreview.png. The sky
+needs no driver: it is Render.py's BackdropImage on MeshParityTests.cpp's camera, as BackdropPreview.png. Run it again
+after changing the slab (Tools/StationModels/MakeTexturedSlab.py), the engine's parts (Tools/StationModels/MakeExhaust.py),
+a scene, MeshPS.hlsl, MeshGlowPS.hlsl, BackdropPS.hlsl or the preview's rasterizer, and commit what it writes.
 """
 
 import subprocess
@@ -32,7 +32,8 @@ SKY_AXIS = (24.0, -12.0)
 SKY_FOCAL_PIXELS = 400.0
 SKY_CELL_PIXELS = 18.9
 SCENARIOS = (('textured-slab', 'TexturedSlabPreview.png'), ('textured-slab-bare', 'TexturedSlabBarePreview.png'),
-             ('engine-face', 'EngineFacePreview.png'), ('engine-plume', 'EnginePlumePreview.png'))
+             ('textured-slab-lit-rooms', 'TexturedSlabLitRoomsPreview.png'), ('engine-face', 'EngineFacePreview.png'),
+             ('engine-plume', 'EnginePlumePreview.png'))
 
 
 def Main():

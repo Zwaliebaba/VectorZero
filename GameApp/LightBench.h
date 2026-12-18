@@ -85,6 +85,8 @@ struct LightBenchDevice
   std::uint32_t widthPixels = 0;
   std::uint32_t heightPixels = 0;
   bool multisampled = false;
+  bool depthFirst = false; // the developer's switches the measure ran under (ADR-072)
+  bool litRooms = false;
 };
 
 /// What a frame of the measure asks of the client.

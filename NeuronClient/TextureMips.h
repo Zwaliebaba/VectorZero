@@ -72,16 +72,30 @@ struct MeshSurface
   std::array<float, 3> material = {};                       // the palette's colour of the face's material, linear
   std::array<float, 3> light = {};                          // the star, the fill, the ambient and the lamps' lights on it
   std::array<float, 3> lampColor = {};                      // the palette's lamp colour
+  std::array<float, 3> panelColor = {};                     // the palette's panel colour: what a lamp's face is while it is off
   std::uint32_t materialNumber = 0;                         // 0 to 5
   float lamp = 0.0f;                                        // how far its part's lamps are lit
   std::optional<std::array<float, 3>> baseTexel;            // the base colour image, linear, where the part's slot takes it
   std::optional<std::array<float, 3>> emissionTexel;        // the emission image, linear, where the part's slot takes it
   std::array<float, 3> emissionFactor = {1.0f, 1.0f, 1.0f}; // the part's emission factor times its strength
+  bool litRooms = false;                                    // the look: lit glass, emission and a lit lamp above the screen's white
 };
 
+/// Where the lit rooms' shoulder begins, in light, and how many times their light lit glass, a part's emission and a
+/// fully lit lamp's face show under it (Shader/MeshPS.hlsl).
+inline constexpr float MESH_SHOULDER = 0.6f;
+inline constexpr float MESH_LIT_ROOMS_LEVEL = 3.0f;
+
+/// _light with its largest channel bent under the screen's white above MESH_SHOULDER, and its hue kept: the other two
+/// channels are scaled with it (Shader/MeshPS.hlsl, Shouldered).
+[[nodiscard]] std::array<float, 3> MeshShouldered(const std::array<float, 3>& _light) noexcept;
+
 /// The colour a face shows (Shader/MeshPS.hlsl): its material's colour times its base colour texel, lit; a lit lamp its
-/// own colour and a lit window 55 per cent of it, by the lamp's share; and its emission texel times the emission's factor
-/// times the lamp's share, added, which lights nothing else. A face whose part has no image is as it was before images.
+/// own colour and a lit window 55 per cent of it, by the lamp's share, a lamp that is off the panel's colour, lit; and
+/// its emission texel times the emission's factor times the lamp's share, added, which lights nothing else. A face
+/// whose part has no image is as it was before images. With the lit rooms, lit glass and the emission show
+/// MESH_LIT_ROOMS_LEVEL times their light, a lamp's face as much by the square of its lamps' share, and what that adds is
+/// bent under the screen's white (MeshShouldered).
 [[nodiscard]] std::array<float, 3> MeshSurfaceColor(const MeshSurface& _surface) noexcept;
 
 } // namespace NeuronClient

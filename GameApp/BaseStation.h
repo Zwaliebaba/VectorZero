@@ -31,7 +31,7 @@ namespace GameApp
 enum class StationSectionKind : std::uint8_t
 {
   Keel,   // the lifter's berth and the reactor: always there, and no site's
-  Collar, // a free site: an open ring where the station grows
+  Collar, // a free site: a length of spine with six stub arms, where the station grows
   Module  // a built module, at its level
 };
 
@@ -94,7 +94,8 @@ struct StationGeometry
   StationMark keelTop = {44.0f, 0.0};
   StationMark collarTop = {14.0f, 0.0};
   StationMark buildFrameTop = {20.0f, 0.0}; // the frame as made, stretched to the section it stands round
-  StationMark depotTierTop = {20.0f, 60.0};
+  // No turn since D357, where the seed had 60 degrees: a Depot's tanks stand in two columns.
+  StationMark depotTierTop = {20.0f, 0.0};
   std::array<StationMark, 2> depotTanks = {{{0.0f, 0.0}, {0.0f, 180.0}}}; // a tier's first and second tank
   StationMark shipyardEndTop = {3.0f, 0.0};
   StationMark shipyardBayTop = {42.0f, 0.0};
@@ -201,6 +202,15 @@ struct HullSize
 inline constexpr float SHIP_LINE_PITCH_METERS = 130.0f;
 [[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships);
 
+/// The slot a ship of _kind takes as it comes to the station of _plan, where _waiting keep theirs: the first one free, in
+/// PlaceShips' order, that no hull crosses. Two arms on one side of the Dock stand two hubs apart, so a ship clears the
+/// ship beside it, on the next arm of its side and as far out in line, only where their two half-heights together are
+/// under that: a Settler beside nothing but a Freighter, and so it waits in line where no arm is clear. Command's berths
+/// take neither a Settler nor the Trader while there is a Dock: the one is as long as two of Command's faces, the other is
+/// lost against Command's wall. Without a Dock Command's face is the only berth, and the first slot free is taken. It is
+/// the view's rule: the simulation holds how many berths there are and not which ship is at which (D97).
+[[nodiscard]] std::uint32_t BerthSlotFor(const StationPlan& _plan, std::span<const StationShip> _waiting, CommonLogic::ShipKind _kind);
+
 /// What the Dock's shot frames of its ships (C-18): every arm's first place and Command's two, each as the longest hull,
 /// so that the view at the Dock does not move as ships come and go; and any of _ships waiting beyond them, in line.
 [[nodiscard]] std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships);
@@ -290,9 +300,10 @@ struct StationGlide
   NeuronClient::Rect room; // what of the frame the shot may fill: wider than the station's box, since its ships reach out
 };
 
-/// How far beyond the station a siege's raiders hold, in metres (C-17): past the reach of a station's guns and of the
-/// Shield's field, close enough to strike it, at their true scale (D302).
-inline constexpr double RAIDER_STANDOFF_METERS = 3'000.0;
+/// How far beyond the station a siege's raiders hold, in metres (C-17), at their true scale (D302): beyond the Shield's
+/// field, and near enough for each hull to be read as a ship beside the spire, by the owner's choice of 18 December
+/// 2026 (D358).
+inline constexpr double RAIDER_STANDOFF_METERS = 750.0;
 /// The camera's field from the top of its own view to the bottom.
 inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
 /// How high the star stands over the ground under the station, at the moment of its orbit its views are drawn at: the
