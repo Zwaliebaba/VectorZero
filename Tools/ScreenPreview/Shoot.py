@@ -141,6 +141,14 @@ SHOTS = {
   't-day14-outpost': ('system-run-day14', 'tablet', []),
   'p-day14-outpost': ('system-run-day14', 'phone', []),
   't-day14-map': ('system-run-day14', 'tablet', ['tap:System map', 'settle']),
+  # The chamberlain's charter hint (D90, D352) in the run a newcomer on the hints plays, its card paged to: its longer
+  # title on each size, the detail a phone's strip cuts, the card a tablet has on its second page, and the longest.
+  'p-charter-lab': ('system-run-charter-lab', 'phone', ['seek:Raise the Lab for']),
+  't-charter-lab': ('system-run-charter-lab', 'tablet', ['seek:Raise the Lab for']),
+  'd-charter-lab': ('system-run-charter-lab', 'desktop', ['seek:Raise the Lab for']),
+  'p-charter-research': ('system-run-charter-research', 'phone', ['seek:Research the governor']),
+  't-charter-freighter': ('system-run-charter-freighter', 'tablet', ['seek:Research the freighter']),
+  't-charter-settler': ('system-run-charter-settler', 'tablet', ['seek:Build a settler']),
   'd-system-marrow': ('system-run', 'desktop', ['tap:System map', 'settle', 'body:Marrow']),
   't-system-marrow': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Marrow']),
   'p-system-marrow': ('system-run', 'phone', ['tap:System map', 'settle', 'body:Marrow']),
