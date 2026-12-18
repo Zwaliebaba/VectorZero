@@ -314,3 +314,28 @@ By the models review of 18 December 2026 (its backlog's B1): every ring of the b
 **What D357's darker `truss` did to C-46's pictures.** `truss` went from (0.352, 0.353, 0.35) to (0.24, 0.245, 0.25) in every file, the bell's wall with it. The wall gives back 0.68 of the core's light that C-46's pictures were drawn with. No figure of C-46's section depends on it: the light is given there at a metre, and the wall is white through the burn either way.
 
 **Checked.** `Check.py` reads the 28 parts clean, with 94,704 vertices and 119,076 triangles, 6,354,880 bytes as a table: `SeatShip` is 5,963 vertices and 5,544 triangles, from 2,812 and 2,628. `MakeExhaust.py --check` finds nothing to write. `Render.py Hulls --backfaces` shows no face of the ship from behind. The frames are the software preview's on the tablet at 64, 70, 72 and 74 s, with the lamps' lights mirror from 70 s, which no test holds to the game's pass. Neither script was run through Blender, and no C++ changed.
+
+## Amended, 18 December 2026: the bell's inner wall dark and ribbed (D362)
+
+The amendment above left the bell's inner wall as the owner's to choose from two pictures. The owner was sent them, three frames of each wall one above the other, and on 18 December 2026, having seen the game on Windows with the wall in `truss`, said of the dark ribbed one that the game should look like it. That is the leader's reading of the choice (D362). Nothing of this amendment has run on a GPU; its pictures and its levels are the software preview's.
+
+**The wall.** `Tools/StationModels/Edits/SeatShipBellWall.py` takes the wall's two bands out of `SeatShip.glb`, 128 triangles of `truss` from the throat to the knee and 128 of plain `panel` over its last length, and lays the same wall again in `panel` on the sheet's ribbed tile, the third of its fourth row. It is laid in four gores, each across the tile's eight ribs, so 32 ribs run from the throat to the exit and the tile's two straps run round. Its normals are smooth over the knee, and each vertex carries the tangent the sheet's relief is read by. No vertex of the wall moves, so `MakeExhaust.py` measures the throat, the exit and the spread as it did, and `Exhaust.glb` and `Plume.glb` are unchanged. Of C-36's and C-46's sections nothing moves but the wall's own level under the core's light, which follows. The plate across the throat, the lip and the hoops are as the amendment above left them.
+
+**What the wall gives back, measured.** The frame's colour was read at 128 points round the wall at 15, 50 and 85 % of its length from the throat's edge to the lip, and the mean taken, in the preview's tablet frames. Both walls were drawn on the same day from the same draw lists, the wall in `truss` from the file as it stood before this edit. The frames from 70 s on have the preview's mirror of the lamps' lights (`SCREEN_PREVIEW_LIGHTS=1`); those at 64 s do not, and the core gives no light then.
+
+| Into the film | The wall in `truss`, at 15, 50 and 85 % | The dark ribbed wall, at 15, 50 and 85 % |
+|---|---|---|
+| 64 s, the core dark | (78, 75, 70), (78, 75, 70), (40, 40, 39) | (24, 24, 24), (24, 24, 23), (24, 24, 24) |
+| 70 s | (87, 77, 70), (81, 75, 70), (41, 40, 39) | (27, 24, 23), (25, 24, 24), (24, 24, 24) |
+| 72 s | (135, 93, 71), (96, 80, 70), (45, 41, 39) | (47, 32, 24), (31, 26, 24), (26, 25, 24) |
+| 74 s | (253, 156, 83), (148, 102, 73), (60, 47, 40) | (99, 59, 29), (53, 36, 25), (35, 28, 24) |
+
+So the light D355 asked for round the core is far less on this wall while the core warms. At 72 s it shows near the throat alone, and at 74 s the wall there stands at (99, 59, 29) where the wall in `truss` stood at (253, 156, 83). The owner chose it from pictures that showed this.
+
+**Through the burn.** The film's shots of the burn stand 208 m and more from the bell, so the wall under the burn's light was drawn as a test, which is no frame of the film: the camera of 74 s with the core's heat and light as the film has them at 90 s, where the light is (6,377, 3,253, 958) at a metre against (10.4, 2.7, 0.23) at 74 s. The dark wall is (255, 255, 255) at 15 and 50 % of its length and (254, 253, 223) at 85 %, where the red falls to 176 in the grooves. So the bell's inside is still white at the burn, but for the grooves toward the lip.
+
+**A cold core.** With the wall dark, the plate across the throat is the lightest thing in a cold bell: (72, 72, 71) at 64 s, as it was, against the wall's (24, 24, 24). It is a plain grey disc from the shot's first frame until the face shows, and wherever else the film shows the bell cold. The face's middle stands at (255, 161, 79) at 70 s, (255, 255, 146) at 72 s and (255, 255, 255) at 74 s, on this wall as on the other.
+
+**Not built.** The chamber behind the throat stays the owner's to choose, with the figures the amendment above gives.
+
+**Checked.** `Check.py` reads the 28 parts clean: 88,969 vertices of the 100,000, where they were 89,025, 104,511 triangles as before, and 5,881,880 bytes as a table. `SeatShip.glb` has its 4,927 triangles, and 5,451 vertices in the file where it had 5,439. `TestCheck.py` passes every case and `MakeExhaust.py --check` finds nothing to write. `Edits/Enclosed.py`, run to count, finds on the ship the 75 triangles it found before this edit, so the new wall adds nothing it would take. The script refuses a second run. The frames are the software preview's on the tablet at 64, 70, 72 and 74 s, from draw lists written by the driver as built from main on the day; no test holds the lights' mirror to the game's pass. No C++ changed, and `MeshParityTests` draw no part of the ship.
