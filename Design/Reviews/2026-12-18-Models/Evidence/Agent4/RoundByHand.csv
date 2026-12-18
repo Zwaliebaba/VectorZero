@@ -1,0 +1,12 @@
+part,shell,triangles,materials,sizeX,sizeY,sizeZ,axis,segmentsAround,largestRadiusMeters,sagittaMeters,cornerDegrees
+ShieldCoil,48,1536,panel,250.62,0.54,250.62,Y,128,125.311,0.0377,2.81
+ShieldCoil,49,1536,panel,250.62,0.54,250.62,Y,128,125.311,0.0377,2.81
+Trader,54,316,panel truss,4.5,4.34,3.29,Z,16,2.252,0.0433,22.5
+Trader,97,576,hull,20.86,20.09,22.07,Z,24,10.432,0.0892,15.0
+Trader,98,576,accent,20.86,20.09,22.07,Z,24,10.432,0.0892,15.0
+Trader,99,576,hull,20.86,20.09,22.07,Z,24,10.432,0.0892,15.0
+Trader,103,316,panel truss,4.5,4.34,3.29,Z,16,2.252,0.0433,22.5
+ArrayMast,15,72,hull lamp,8.3,0.6,8.3,Y,12,4.15,0.1414,30.0
+SurveyShip,67,636,hull,19.86,19.75,3.3,Z,32,9.93,0.0478,11.25
+ArrayMast,52,160,panel,10.97,12.4,16.18,tilted (-0.75 -0.66 0.00),20,8.09,0.0996,18.0
+ArrayMast,55,240,hull,10.76,12.18,16.0,tilted (-0.75 -0.66 -0.00),20,8.001,0.0985,18.0

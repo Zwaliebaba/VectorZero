@@ -1,0 +1,134 @@
+| Frame | Term | Station pixels | Changed by 4 or more | by 16 or more | Clipping before | after | Changed outside the station |
+|---|---|---|---|---|---|---|---|
+| `p-start` | L1a | 53,078 | 87.7% | 35.8% | 0.00% | 0.03% | 0 px |
+| `p-start` | L1b | 53,078 | 66.1% | 17.0% | 0.00% | 0.03% | 0 px |
+| `p-start` | L2 | 53,078 | 20.2% | 4.8% | 0.00% | 0.00% | 0 px |
+| `p-start` | L4 | 53,078 | 2.6% | 0.0% | 0.00% | 0.00% | 0 px |
+| `p-start` | L5 | 53,078 | 74.8% | 24.6% | 0.00% | 0.89% | 1,109 px |
+| `p-start` | L5x4 | 53,078 | 79.0% | 30.9% | 0.00% | 1.15% | 1,888 px |
+| `p-start` | x4 | 53,078 | 26.0% | 12.9% | 0.00% | 0.00% | 1,251 px |
+| `t-arrival-02-hollin-020` | L1b | 135,100 | 47.1% | 22.2% | 0.00% | 0.00% | 0 px |
+| `t-arrival-02-hollin-020` | L4 | 135,100 | 10.7% | 1.8% | 0.00% | 0.00% | 0 px |
+| `t-arrival-02-hollin-020` | L5 | 135,100 | 58.7% | 20.1% | 0.00% | 0.43% | 3,326 px |
+| `t-arrival-05-bell-072` | L1b | 765,284 | 62.8% | 36.9% | 4.79% | 4.79% | 0 px |
+| `t-arrival-05-bell-072` | L3a | 765,284 | 9.5% | 3.8% | 4.79% | 4.79% | 0 px |
+| `t-arrival-05-bell-072` | L3b | 765,284 | 9.5% | 3.8% | 4.79% | 4.79% | 0 px |
+| `t-arrival-05-bell-072` | L5 | 765,284 | 67.3% | 40.8% | 4.79% | 4.79% | 0 px |
+| `t-arrival-08-upbell-109` | L5 | 1,715,002 | 74.6% | 42.7% | 2.14% | 2.85% | 14,341 px |
+| `p-full-shield` | L1b | 20,253 | 59.1% | 15.6% | 0.00% | 0.03% | 0 px |
+| `p-full-shield` | L5x4 | 20,253 | 85.6% | 50.0% | 0.00% | 2.19% | 5,277 px |
+| `p-full-shield` | x4 | 20,253 | 68.2% | 42.8% | 0.00% | 0.00% | 2,304 px |
+| `t-full-dock-close` | L2 | 192,176 | 15.2% | 2.8% | 0.00% | 0.00% | 0 px |
+| `t-full-dock-close` | L4 | 192,176 | 2.4% | 0.1% | 0.00% | 0.00% | 0 px |
+| `t-full-dock-close` | L5 | 192,176 | 69.5% | 28.3% | 0.00% | 3.07% | 36,871 px |
+| `p-start` | L1c | 53,078 | 63.4% | 4.2% | 0.00% | 0.00% | 0 px |
+| `p-start` | L3a | 53,078 | 0.8% | 0.0% | 0.00% | 0.00% | 0 px |
+| `p-start` | L3b | 53,078 | 13.4% | 4.7% | 0.00% | 0.87% | 1,103 px |
+| `t-arrival-02-hollin-020` | L1c | 135,100 | 46.7% | 7.6% | 0.00% | 0.00% | 0 px |
+| `t-arrival-05-bell-072` | L1c | 765,284 | 61.5% | 5.9% | 4.79% | 4.79% | 0 px |
+| `t-full-dock-close` | L1b | 192,176 | 55.3% | 15.2% | 0.00% | 0.23% | 0 px |
+| `t-full-dock-close` | L1c | 192,176 | 53.4% | 4.0% | 0.00% | 0.00% | 0 px |
+
+| Frame | Term | hull | panel | glass | lamp | truss | accent |
+|---|---|---|---|---|---|---|---|
+| `p-start` | L1a | 92% / 43% | 83% / 14% | none | 0% / 0% | 96% / 88% | 96% / 53% |
+| `p-start` | L1b | 11% / 0% | 95% / 7% | none | 0% / 0% | 100% / 90% | 18% / 1% |
+| `p-start` | L2 | 35% / 11% | 9% / 0% | none | 0% / 0% | 27% / 8% | 31% / 5% |
+| `p-start` | L4 | 9% / 0% | 0% / 0% | none | 0% / 0% | 0% / 0% | 0% / 0% |
+| `p-start` | L5 | 40% / 7% | 93% / 17% | none | 100% / 100% | 97% / 87% | 39% / 7% |
+| `p-start` | L5x4 | 51% / 18% | 92% / 21% | none | 100% / 99% | 97% / 87% | 62% / 26% |
+| `p-start` | x4 | 23% / 12% | 19% / 8% | none | 50% / 50% | 48% / 27% | 42% / 20% |
+| `t-arrival-02-hollin-020` | L1b | 5% / 0% | 100% / 24% | none | 0% / 0% | 100% / 98% | 9% / 0% |
+| `t-arrival-02-hollin-020` | L4 | 22% / 4% | 0% / 0% | none | 0% / 0% | 0% / 0% | 0% / 0% |
+| `t-arrival-02-hollin-020` | L5 | 28% / 4% | 98% / 8% | none | 100% / 100% | 100% / 98% | 20% / 1% |
+| `t-arrival-05-bell-072` | L1b | 22% / 0% | 90% / 7% | none | none | 98% / 93% | 37% / 0% |
+| `t-arrival-05-bell-072` | L3a | 0% / 0% | 4% / 0% | none | none | 23% / 10% | 0% / 0% |
+| `t-arrival-05-bell-072` | L3b | 0% / 0% | 4% / 0% | none | none | 23% / 10% | 0% / 0% |
+| `t-arrival-05-bell-072` | L5 | 35% / 5% | 83% / 3% | none | none | 100% / 99% | 36% / 3% |
+| `t-arrival-08-upbell-109` | L5 | 91% / 66% | 50% / 3% | 100% / 100% | 100% / 99% | 81% / 53% | 43% / 5% |
+| `p-full-shield` | L1b | 14% / 0% | 89% / 9% | 0% / 0% | 0% / 0% | 97% / 85% | 17% / 2% |
+| `p-full-shield` | L5x4 | 74% / 44% | 91% / 44% | 98% / 96% | 100% / 81% | 96% / 79% | 81% / 51% |
+| `p-full-shield` | x4 | 63% / 38% | 65% / 38% | 69% / 55% | 93% / 91% | 88% / 62% | 74% / 46% |
+| `t-full-dock-close` | L2 | 22% / 6% | 7% / 0% | 0% / 0% | 0% / 0% | 20% / 2% | 16% / 3% |
+| `t-full-dock-close` | L4 | 6% / 0% | 0% / 0% | 0% / 0% | 0% / 0% | 0% / 0% | 0% / 0% |
+| `t-full-dock-close` | L5 | 41% / 6% | 92% / 28% | 100% / 100% | 100% / 100% | 96% / 86% | 31% / 7% |
+| `p-start` | L1c | 11% / 0% | 95% / 7% | none | 0% / 0% | 81% / 5% | 18% / 1% |
+| `p-start` | L3a | 0% / 0% | 0% / 0% | none | 100% / 0% | 0% / 0% | 0% / 0% |
+| `p-start` | L3b | 5% / 0% | 21% / 7% | none | 100% / 100% | 4% / 0% | 8% / 2% |
+| `t-arrival-02-hollin-020` | L1c | 5% / 0% | 100% / 24% | none | 0% / 0% | 97% / 3% | 9% / 0% |
+| `t-arrival-05-bell-072` | L1c | 22% / 0% | 90% / 7% | none | none | 95% / 13% | 37% / 0% |
+| `t-full-dock-close` | L1b | 16% / 0% | 91% / 7% | 0% / 0% | 1% / 0% | 96% / 88% | 13% / 2% |
+| `t-full-dock-close` | L1c | 16% / 0% | 91% / 7% | 0% / 0% | 1% / 0% | 83% / 9% | 13% / 2% |
+
+| Frame | Term | hull | panel | glass | lamp | truss | accent |
+|---|---|---|---|---|---|---|---|
+| `p-start` | L1a | 0.282 to 0.233 | 0.025 to 0.019 | none | 0.679 to 0.682 | 0.148 to 0.059 | 0.137 to 0.099 |
+| `p-start` | L1b | 0.282 to 0.291 | 0.025 to 0.034 | none | 0.679 to 0.680 | 0.148 to 0.038 | 0.137 to 0.142 |
+| `p-start` | L2 | 0.282 to 0.272 | 0.025 to 0.024 | none | 0.679 to 0.679 | 0.148 to 0.144 | 0.137 to 0.132 |
+| `p-start` | L4 | 0.282 to 0.280 | 0.025 to 0.025 | none | 0.679 to 0.679 | 0.148 to 0.148 | 0.137 to 0.137 |
+| `p-start` | L5 | 0.282 to 0.279 | 0.025 to 0.042 | none | 0.679 to 0.997 | 0.148 to 0.037 | 0.137 to 0.138 |
+| `p-start` | L5x4 | 0.282 to 0.273 | 0.025 to 0.050 | none | 0.679 to 0.972 | 0.148 to 0.044 | 0.137 to 0.134 |
+| `p-start` | x4 | 0.282 to 0.277 | 0.025 to 0.031 | none | 0.679 to 0.553 | 0.148 to 0.144 | 0.137 to 0.134 |
+| `t-arrival-02-hollin-020` | L1b | 0.279 to 0.285 | 0.023 to 0.032 | none | 0.679 to 0.683 | 0.198 to 0.024 | 0.196 to 0.203 |
+| `t-arrival-02-hollin-020` | L4 | 0.279 to 0.272 | 0.023 to 0.023 | none | 0.679 to 0.679 | 0.198 to 0.198 | 0.196 to 0.196 |
+| `t-arrival-02-hollin-020` | L5 | 0.279 to 0.273 | 0.023 to 0.030 | none | 0.679 to 0.997 | 0.198 to 0.016 | 0.196 to 0.195 |
+| `t-arrival-05-bell-072` | L1b | 0.326 to 0.335 | 0.040 to 0.051 | none | none | 0.286 to 0.145 | 0.157 to 0.164 |
+| `t-arrival-05-bell-072` | L3a | 0.326 to 0.326 | 0.040 to 0.040 | none | none | 0.286 to 0.292 | 0.157 to 0.157 |
+| `t-arrival-05-bell-072` | L3b | 0.326 to 0.326 | 0.040 to 0.040 | none | none | 0.286 to 0.292 | 0.157 to 0.157 |
+| `t-arrival-05-bell-072` | L5 | 0.326 to 0.318 | 0.040 to 0.050 | none | none | 0.286 to 0.147 | 0.157 to 0.156 |
+| `t-arrival-08-upbell-109` | L5 | 0.071 to 0.044 | 0.010 to 0.010 | 0.372 to 0.949 | 0.065 to 0.022 | 0.104 to 0.097 | 0.024 to 0.021 |
+| `p-full-shield` | L1b | 0.232 to 0.238 | 0.032 to 0.040 | 0.378 to 0.378 | 0.681 to 0.682 | 0.125 to 0.042 | 0.127 to 0.131 |
+| `p-full-shield` | L5x4 | 0.232 to 0.237 | 0.032 to 0.083 | 0.378 to 0.792 | 0.681 to 0.633 | 0.125 to 0.068 | 0.127 to 0.137 |
+| `p-full-shield` | x4 | 0.232 to 0.217 | 0.032 to 0.056 | 0.378 to 0.298 | 0.681 to 0.317 | 0.125 to 0.107 | 0.127 to 0.123 |
+| `t-full-dock-close` | L2 | 0.285 to 0.278 | 0.030 to 0.030 | 0.374 to 0.374 | 0.674 to 0.674 | 0.143 to 0.139 | 0.158 to 0.154 |
+| `t-full-dock-close` | L4 | 0.285 to 0.283 | 0.030 to 0.030 | 0.374 to 0.374 | 0.674 to 0.674 | 0.143 to 0.143 | 0.158 to 0.158 |
+| `t-full-dock-close` | L5 | 0.285 to 0.288 | 0.030 to 0.058 | 0.374 to 0.948 | 0.674 to 0.991 | 0.143 to 0.041 | 0.158 to 0.162 |
+| `p-start` | L1c | 0.282 to 0.291 | 0.025 to 0.034 | none | 0.679 to 0.680 | 0.148 to 0.131 | 0.137 to 0.142 |
+| `p-start` | L3a | 0.282 to 0.282 | 0.025 to 0.025 | none | 0.679 to 0.662 | 0.148 to 0.148 | 0.137 to 0.137 |
+| `p-start` | L3b | 0.282 to 0.284 | 0.025 to 0.035 | none | 0.679 to 0.997 | 0.148 to 0.149 | 0.137 to 0.138 |
+| `t-arrival-02-hollin-020` | L1c | 0.279 to 0.285 | 0.023 to 0.032 | none | 0.679 to 0.683 | 0.198 to 0.163 | 0.196 to 0.203 |
+| `t-arrival-05-bell-072` | L1c | 0.326 to 0.335 | 0.040 to 0.051 | none | none | 0.286 to 0.262 | 0.157 to 0.164 |
+| `t-full-dock-close` | L1b | 0.285 to 0.293 | 0.030 to 0.039 | 0.374 to 0.374 | 0.674 to 0.677 | 0.143 to 0.041 | 0.158 to 0.163 |
+| `t-full-dock-close` | L1c | 0.285 to 0.293 | 0.030 to 0.039 | 0.374 to 0.374 | 0.674 to 0.677 | 0.143 to 0.128 | 0.158 to 0.163 |
+
+The Shield coils in p-full-shield: 1,998 pixels of the one-sample draw
+| Term | mean light on those pixels | median level | 95th percentile level | changed by 4 or more | by 16 or more |
+|---|---|---|---|---|---|
+| base | 0.0360 | 40 | 98 | 0.0% | 0.0% |
+| L1b | 0.0373 | 49 | 83 | 85.6% | 26.1% |
+| x4 | 0.0307 | 34 | 94 | 88.7% | 48.6% |
+| L5x4 | 0.0304 | 40 | 74 | 90.2% | 49.1% |
+
+Steps between neighbouring pixels of one material
+| Frame | Term | material | pairs 8 levels or more apart | 24 or more | mean step in levels |
+|---|---|---|---|---|---|
+| `p-start` | base | hull | 17.4% | 11.1% | 9.03 |
+| `p-start` | base | truss | 29.8% | 22.4% | 15.79 |
+| `p-start` | L1a | hull | 17.1% | 10.6% | 8.33 |
+| `p-start` | L1a | truss | 28.9% | 19.8% | 13.05 |
+| `p-start` | L1b | hull | 17.5% | 11.1% | 9.09 |
+| `p-start` | L1b | truss | 26.0% | 18.2% | 14.52 |
+| `p-start` | L1c | hull | 17.5% | 11.1% | 9.09 |
+| `p-start` | L1c | truss | 29.7% | 22.6% | 15.40 |
+| `t-arrival-02-hollin-020` | base | hull | 3.1% | 1.8% | 1.38 |
+| `t-arrival-02-hollin-020` | base | truss | 5.5% | 3.0% | 2.49 |
+| `t-arrival-02-hollin-020` | L1b | hull | 2.8% | 1.8% | 1.33 |
+| `t-arrival-02-hollin-020` | L1b | truss | 4.2% | 2.5% | 1.82 |
+| `t-arrival-02-hollin-020` | L1c | hull | 2.8% | 1.8% | 1.33 |
+| `t-arrival-02-hollin-020` | L1c | truss | 5.2% | 2.4% | 2.16 |
+| `t-arrival-05-bell-072` | base | hull | 1.2% | 0.9% | 0.90 |
+| `t-arrival-05-bell-072` | base | truss | 1.1% | 0.6% | 0.70 |
+| `t-arrival-05-bell-072` | L1b | hull | 1.2% | 0.9% | 0.92 |
+| `t-arrival-05-bell-072` | L1b | truss | 0.8% | 0.4% | 0.65 |
+| `t-arrival-05-bell-072` | L1c | hull | 1.2% | 0.9% | 0.92 |
+| `t-arrival-05-bell-072` | L1c | truss | 0.7% | 0.6% | 0.70 |
+| `p-full-shield` | base | hull | 49.5% | 30.5% | 23.68 |
+| `p-full-shield` | base | truss | 54.0% | 35.0% | 24.46 |
+| `p-full-shield` | L1b | hull | 50.3% | 30.6% | 24.02 |
+| `p-full-shield` | L1b | truss | 39.1% | 23.7% | 18.70 |
+| `t-full-dock-close` | base | hull | 27.7% | 15.6% | 11.21 |
+| `t-full-dock-close` | base | truss | 35.7% | 22.4% | 13.61 |
+| `t-full-dock-close` | L1b | hull | 28.1% | 15.6% | 11.32 |
+| `t-full-dock-close` | L1b | truss | 25.3% | 17.3% | 13.30 |
+| `t-full-dock-close` | L1c | hull | 28.1% | 15.6% | 11.32 |
+| `t-full-dock-close` | L1c | truss | 35.9% | 18.3% | 12.48 |

@@ -1,0 +1,10 @@
+part, glass triangles, m2, share of area in tile 13, share under 8 texels a metre (one flat texel), texels a metre of the rest (median), emission image bound
+HabitatRing, 880, 397.9, 0.41, 0.59, 166, True
+SeatShip, 58, 65.8, 0.21, 0.79, 174, True
+SurveyShip, 130, 87.7, 0.09, 0.91, 169, True
+GuardShip, 42, 142.8, 0.20, 0.80, 88, True
+Freighter, 134, 67.7, 0.25, 0.75, 182, True
+Trader, 2, 28.9, 1.00, 0.00, 92, True
+Raider, 42, 68.5, 0.17, 0.83, 142, True
+base colour, tile 13: 69 colours; the commonest (69, 101, 135) 10%; (31, 31, 31) 5%; (59, 84, 109) 1%; (50, 75, 100) 1%; linear luminance mean 0.126, least 0.014, most 0.232
+emission image, tile 13: 0.748% of texels are not black

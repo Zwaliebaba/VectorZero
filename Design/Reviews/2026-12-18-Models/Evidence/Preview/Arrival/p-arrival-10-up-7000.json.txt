@@ -1,0 +1,28 @@
+1
+1
+1
+Cradle · Command 1 · sites 3/6
+SHIPS
+NONE
+CONSTRUCTION
+0 / 2
+Queue construction
+Standing orders
+Raise the alert ›
+OPERATIONS
+ALL CLEAR
+▾
+Your first build: a Shipyard
+On a free site. It builds ships, starting with a survey ship.
+›
+Tap a site to build
+Outpost
+System map
+DAY 1
+19:00
+PROPELLANT
+40
+ / 60
+MATERIALS
+100
+ / 150

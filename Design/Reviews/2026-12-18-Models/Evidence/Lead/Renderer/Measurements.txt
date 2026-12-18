@@ -1,0 +1,172 @@
+The lead's variants of seat 5's L3. Software preview, review prototype: terms the game does not have.
+
+p-start: 53078 station pixels; hull 15732, panel 26141, glass 0, lamp 399, truss 7912, accent 2894
+  as built
+    lamp   mean level [241, 211, 162], luminance 0.679, red over blue in light 2.43
+    panel  mean level [34, 35, 35], luminance 0.025, red over blue in light 1.08
+    hull   mean level [139, 130, 117], luminance 0.282, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.31 to 1. Within 3 px of a lamp pixel (2858 pixels): luminance 0.116
+  seat 5's L3b: each channel, 4 times, bloom
+    lamp   mean level [255, 255, 250], luminance 0.997, red over blue in light 1.05
+    panel  mean level [39, 38, 37], luminance 0.035, red over blue in light 1.41
+    hull   mean level [139, 131, 117], luminance 0.284, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 3.27 to 1. Within 3 px of a lamp pixel (2858 pixels): luminance 0.132
+    station pixels changed by 4: 13.36%, by 16: 4.67%. By material: hull 4.6% / 0.4%, panel 20.8% / 7.4%, lamp 100.0% / 100.0%, truss 3.7% / 0.2%, accent 8.1% / 2.1%
+    sky pixels changed by 4: 1103, by 16: 31. Of those, within 4 px of the station 74% and 100%; within 8 px of the station 97% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+  hue kept, 3 times, no bloom
+    lamp   mean level [255, 223, 172], luminance 0.770, red over blue in light 2.42
+    panel  mean level [36, 36, 36], luminance 0.030, red over blue in light 1.32
+    hull   mean level [139, 130, 117], luminance 0.282, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.62 to 1. Within 3 px of a lamp pixel (2858 pixels): luminance 0.117
+    station pixels changed by 4: 2.56%, by 16: 1.63%. By material: hull 0.0% / 0.0%, panel 3.7% / 3.3%, lamp 100.0% / 0.0%, truss 0.0% / 0.0%, accent 0.0% / 0.0%
+    sky pixels changed by 4: 0
+  hue kept, 3 times, bloom
+    lamp   mean level [255, 223, 171], luminance 0.770, red over blue in light 2.45
+    panel  mean level [38, 37, 36], luminance 0.031, red over blue in light 1.37
+    hull   mean level [139, 131, 117], luminance 0.283, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.57 to 1. Within 3 px of a lamp pixel (2858 pixels): luminance 0.125
+    station pixels changed by 4: 10.08%, by 16: 2.47%. By material: hull 2.3% / 0.1%, panel 16.3% / 4.8%, lamp 100.0% / 0.0%, truss 1.9% / 0.0%, accent 5.9% / 1.5%
+    sky pixels changed by 4: 475, by 16: 26. Of those, within 4 px of the station 93% and 100%; within 8 px of the station 100% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+  hue kept, 4 times, bloom
+    lamp   mean level [255, 223, 172], luminance 0.770, red over blue in light 2.43
+    panel  mean level [39, 38, 36], luminance 0.034, red over blue in light 1.45
+    hull   mean level [139, 131, 117], luminance 0.284, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.53 to 1. Within 3 px of a lamp pixel (2858 pixels): luminance 0.131
+    station pixels changed by 4: 13.36%, by 16: 3.92%. By material: hull 4.6% / 0.4%, panel 20.8% / 7.4%, lamp 100.0% / 0.0%, truss 3.7% / 0.2%, accent 8.1% / 2.1%
+    sky pixels changed by 4: 1103, by 16: 31. Of those, within 4 px of the station 74% and 100%; within 8 px of the station 97% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+  half way to white, 3 times, bloom
+    lamp   mean level [255, 239, 210], luminance 0.876, red over blue in light 1.55
+    panel  mean level [38, 37, 36], luminance 0.032, red over blue in light 1.36
+    hull   mean level [139, 131, 117], luminance 0.283, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.92 to 1. Within 3 px of a lamp pixel (2858 pixels): luminance 0.126
+    station pixels changed by 4: 10.08%, by 16: 3.22%. By material: hull 2.3% / 0.1%, panel 16.3% / 4.8%, lamp 100.0% / 100.0%, truss 1.9% / 0.0%, accent 5.9% / 1.5%
+    sky pixels changed by 4: 475, by 16: 26. Of those, within 4 px of the station 93% and 100%; within 8 px of the station 100% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+
+t-full-dock-close: 192176 station pixels; hull 76662, panel 73459, glass 2063, lamp 3338, truss 27111, accent 9543
+  as built
+    lamp   mean level [239, 210, 161], luminance 0.674, red over blue in light 2.43
+    glass  mean level [185, 161, 123], luminance 0.374, red over blue in light 2.44
+    panel  mean level [41, 41, 40], luminance 0.030, red over blue in light 1.20
+    hull   mean level [140, 131, 118], luminance 0.285, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.00 to 1. Within 3 px of a lamp pixel (26993 pixels): luminance 0.158
+  seat 5's L3b: each channel, 4 times, bloom
+    lamp   mean level [253, 253, 248], luminance 0.990, red over blue in light 1.05
+    glass  mean level [254, 250, 226], luminance 0.948, red over blue in light 1.30
+    panel  mean level [51, 48, 44], luminance 0.048, red over blue in light 1.71
+    hull   mean level [142, 133, 119], luminance 0.289, red over blue in light 1.46
+    lamp against the hull within 6 px of it: 2.85 to 1. Within 3 px of a lamp pixel (26993 pixels): luminance 0.190
+    station pixels changed by 4: 27.65%, by 16: 10.20%. By material: hull 19.3% / 2.2%, panel 38.4% / 15.8%, glass 100.0% / 100.0%, lamp 99.3% / 99.3%, truss 12.2% / 2.2%, accent 15.1% / 3.2%
+    sky pixels changed by 4: 33007, by 16: 3972. Of those, within 4 px of the station 55% and 95%; within 8 px of the station 84% and 100%; within 16 px of the station 98% and 100%; within 32 px of the station 100% and 100%
+  hue kept, 3 times, no bloom
+    lamp   mean level [254, 222, 171], luminance 0.766, red over blue in light 2.42
+    glass  mean level [250, 219, 168], luminance 0.738, red over blue in light 2.43
+    panel  mean level [46, 45, 43], luminance 0.042, red over blue in light 1.49
+    hull   mean level [140, 132, 118], luminance 0.285, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.27 to 1. Within 3 px of a lamp pixel (26993 pixels): luminance 0.169
+    station pixels changed by 4: 6.14%, by 16: 4.08%. By material: hull 0.1% / 0.1%, panel 8.4% / 7.6%, glass 100.0% / 100.0%, lamp 99.6% / 0.3%, truss 0.5% / 0.5%, accent 0.3% / 0.3%
+    sky pixels changed by 4: 0
+  hue kept, 3 times, bloom
+    lamp   mean level [253, 222, 170], luminance 0.765, red over blue in light 2.45
+    glass  mean level [250, 218, 168], luminance 0.734, red over blue in light 2.44
+    panel  mean level [49, 46, 43], luminance 0.043, red over blue in light 1.60
+    hull   mean level [141, 132, 118], luminance 0.287, red over blue in light 1.45
+    lamp against the hull within 6 px of it: 2.23 to 1. Within 3 px of a lamp pixel (26993 pixels): luminance 0.177
+    station pixels changed by 4: 19.37%, by 16: 6.45%. By material: hull 7.8% / 1.5%, panel 31.0% / 11.5%, glass 100.0% / 100.0%, lamp 99.4% / 0.1%, truss 7.3% / 2.0%, accent 11.2% / 2.0%
+    sky pixels changed by 4: 18470, by 16: 2238. Of those, within 4 px of the station 68% and 97%; within 8 px of the station 93% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+  hue kept, 4 times, bloom
+    lamp   mean level [253, 222, 171], luminance 0.765, red over blue in light 2.43
+    glass  mean level [254, 222, 170], luminance 0.761, red over blue in light 2.46
+    panel  mean level [52, 48, 44], luminance 0.048, red over blue in light 1.72
+    hull   mean level [142, 133, 119], luminance 0.289, red over blue in light 1.46
+    lamp against the hull within 6 px of it: 2.20 to 1. Within 3 px of a lamp pixel (26993 pixels): luminance 0.187
+    station pixels changed by 4: 27.89%, by 16: 8.71%. By material: hull 19.3% / 2.3%, panel 38.7% / 16.1%, glass 100.0% / 100.0%, lamp 99.4% / 0.1%, truss 12.8% / 2.7%, accent 15.3% / 3.4%
+    sky pixels changed by 4: 33007, by 16: 3972. Of those, within 4 px of the station 55% and 95%; within 8 px of the station 84% and 100%; within 16 px of the station 98% and 100%; within 32 px of the station 100% and 100%
+  half way to white, 3 times, bloom
+    lamp   mean level [254, 238, 209], luminance 0.872, red over blue in light 1.55
+    glass  mean level [250, 230, 187], luminance 0.806, red over blue in light 1.92
+    panel  mean level [49, 46, 43], luminance 0.043, red over blue in light 1.59
+    hull   mean level [141, 132, 118], luminance 0.287, red over blue in light 1.45
+    lamp against the hull within 6 px of it: 2.54 to 1. Within 3 px of a lamp pixel (26993 pixels): luminance 0.178
+    station pixels changed by 4: 19.37%, by 16: 8.18%. By material: hull 7.8% / 1.5%, panel 31.0% / 11.5%, glass 100.0% / 100.0%, lamp 99.5% / 99.5%, truss 7.3% / 2.0%, accent 11.4% / 2.1%
+    sky pixels changed by 4: 18470, by 16: 2238. Of those, within 4 px of the station 68% and 97%; within 8 px of the station 93% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+
+t-start: 226990 station pixels; hull 67048, panel 111746, glass 0, lamp 1748, truss 33951, accent 12497
+  as built
+    lamp   mean level [241, 211, 162], luminance 0.679, red over blue in light 2.43
+    panel  mean level [33, 33, 33], luminance 0.023, red over blue in light 1.10
+    hull   mean level [138, 129, 116], luminance 0.279, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.20 to 1. Within 3 px of a lamp pixel (5791 pixels): luminance 0.101
+  hue kept, 3 times, no bloom
+    lamp   mean level [255, 223, 172], luminance 0.770, red over blue in light 2.42
+    panel  mean level [34, 35, 34], luminance 0.027, red over blue in light 1.34
+    hull   mean level [138, 129, 116], luminance 0.279, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.50 to 1. Within 3 px of a lamp pixel (5791 pixels): luminance 0.101
+    station pixels changed by 4: 2.22%, by 16: 1.38%. By material: hull 0.0% / 0.0%, panel 2.9% / 2.8%, lamp 100.0% / 0.0%, truss 0.0% / 0.0%, accent 0.0% / 0.0%
+    sky pixels changed by 4: 0
+  hue kept, 3 times, bloom
+    lamp   mean level [255, 223, 171], luminance 0.770, red over blue in light 2.46
+    panel  mean level [36, 36, 34], luminance 0.028, red over blue in light 1.40
+    hull   mean level [138, 130, 116], luminance 0.280, red over blue in light 1.45
+    lamp against the hull within 6 px of it: 2.40 to 1. Within 3 px of a lamp pixel (5791 pixels): luminance 0.117
+    station pixels changed by 4: 8.73%, by 16: 2.79%. By material: hull 2.5% / 0.3%, panel 13.7% / 5.3%, lamp 100.0% / 0.0%, truss 1.6% / 0.0%, accent 4.4% / 1.4%
+    sky pixels changed by 4: 343, by 16: 116. Of those, within 4 px of the station 100% and 100%; within 8 px of the station 100% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+  hue kept, 4 times, bloom
+    lamp   mean level [255, 223, 171], luminance 0.770, red over blue in light 2.45
+    panel  mean level [37, 36, 35], luminance 0.031, red over blue in light 1.49
+    hull   mean level [138, 130, 116], luminance 0.281, red over blue in light 1.45
+    lamp against the hull within 6 px of it: 2.34 to 1. Within 3 px of a lamp pixel (5791 pixels): luminance 0.127
+    station pixels changed by 4: 11.12%, by 16: 4.06%. By material: hull 3.6% / 0.7%, panel 17.3% / 7.6%, lamp 100.0% / 0.0%, truss 2.9% / 0.1%, accent 6.0% / 1.9%
+    sky pixels changed by 4: 624, by 16: 138. Of those, within 4 px of the station 96% and 100%; within 8 px of the station 100% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+
+t-recovering: 189940 station pixels; hull 61548, panel 80860, glass 838, lamp 2140, truss 36834, accent 7720
+  as built
+    lamp   mean level [188, 160, 117], luminance 0.407, red over blue in light 2.84
+    glass  mean level [7, 13, 19], luminance 0.005, red over blue in light 0.31
+    panel  mean level [34, 35, 35], luminance 0.023, red over blue in light 1.00
+    hull   mean level [132, 124, 111], luminance 0.258, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 1.45 to 1. Within 3 px of a lamp pixel (10212 pixels): luminance 0.100
+  hue kept, 3 times, no bloom
+    lamp   mean level [218, 187, 140], luminance 0.564, red over blue in light 2.67
+    glass  mean level [7, 13, 19], luminance 0.005, red over blue in light 0.31
+    panel  mean level [35, 36, 35], luminance 0.025, red over blue in light 1.09
+    hull   mean level [132, 124, 111], luminance 0.258, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.02 to 1. Within 3 px of a lamp pixel (10212 pixels): luminance 0.100
+    station pixels changed by 4: 2.52%, by 16: 1.96%. By material: hull 0.0% / 0.0%, panel 3.7% / 3.2%, glass 0.0% / 0.0%, lamp 84.9% / 53.5%, truss 0.0% / 0.0%, accent 0.0% / 0.0%
+    sky pixels changed by 4: 0
+  hue kept, 3 times, bloom
+    lamp   mean level [218, 187, 140], luminance 0.564, red over blue in light 2.67
+    glass  mean level [7, 13, 19], luminance 0.005, red over blue in light 0.31
+    panel  mean level [35, 36, 35], luminance 0.025, red over blue in light 1.10
+    hull   mean level [132, 124, 111], luminance 0.258, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.01 to 1. Within 3 px of a lamp pixel (10212 pixels): luminance 0.100
+    station pixels changed by 4: 2.55%, by 16: 1.96%. By material: hull 0.0% / 0.0%, panel 3.7% / 3.2%, glass 0.0% / 0.0%, lamp 84.9% / 53.5%, truss 0.0% / 0.0%, accent 0.0% / 0.0%
+    sky pixels changed by 4: 294, by 16: 9. Of those, within 4 px of the station 91% and 100%; within 8 px of the station 100% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+  hue kept, 4 times, bloom
+    lamp   mean level [225, 193, 145], luminance 0.605, red over blue in light 2.64
+    glass  mean level [7, 13, 19], luminance 0.005, red over blue in light 0.32
+    panel  mean level [36, 36, 35], luminance 0.026, red over blue in light 1.14
+    hull   mean level [132, 124, 111], luminance 0.258, red over blue in light 1.44
+    lamp against the hull within 6 px of it: 2.16 to 1. Within 3 px of a lamp pixel (10212 pixels): luminance 0.101
+    station pixels changed by 4: 2.82%, by 16: 2.11%. By material: hull 0.0% / 0.0%, panel 4.3% / 3.4%, glass 0.0% / 0.0%, lamp 84.9% / 58.8%, truss 0.0% / 0.0%, accent 0.3% / 0.0%
+    sky pixels changed by 4: 1078, by 16: 105. Of those, within 4 px of the station 85% and 100%; within 8 px of the station 100% and 100%; within 16 px of the station 100% and 100%; within 32 px of the station 100% and 100%
+
+The step between a recovering lamp (a quarter share, t-recovering) and a lit one (t-start), by the lamp faces' mean luminance on the screen, and the halo:
+  as built                         recovering over lit 0.60; within 3 px of a lamp: lit 0.101 (1.00 of as built), recovering 0.100 (1.00)
+  hue kept, 3 times, no bloom      recovering over lit 0.73; within 3 px of a lamp: lit 0.101 (1.00 of as built), recovering 0.100 (1.00)
+  hue kept, 3 times, bloom         recovering over lit 0.73; within 3 px of a lamp: lit 0.117 (1.16 of as built), recovering 0.100 (1.00)
+  hue kept, 4 times, bloom         recovering over lit 0.79; within 3 px of a lamp: lit 0.127 (1.26 of as built), recovering 0.101 (1.01)
+
+Computed from the curve, not measured on a frame: a lamp face in shadow at a share of its light, the palette's lamp (0.88, 0.652, 0.363) times the share times the level.
+  as built, the clip     1.0 times  0.1: [84, 72, 54]  0.25: [129, 112, 85]  0.5: [177, 155, 118]  1.0: [241, 211, 162]  quarter over full, luminance 0.25; red above 1.0 at a quarter 0.00, at full 0.00
+  curve on each channel  1.5 times  0.1: [102, 88, 66]  0.25: [155, 136, 103]  0.5: [212, 186, 142]  1.0: [247, 237, 195]  quarter over full, luminance 0.30; red above 1.0 at a quarter 0.00, at full 0.32
+  curve on each channel  2.5 times  0.1: [129, 112, 85]  0.25: [196, 171, 131]  0.5: [242, 227, 180]  1.0: [254, 252, 233]  quarter over full, luminance 0.44; red above 1.0 at a quarter 0.00, at full 1.20
+  curve on each channel  3.0 times  0.1: [140, 122, 93]  0.25: [212, 186, 142]  0.5: [247, 237, 195]  1.0: [255, 253, 241]  quarter over full, luminance 0.52; red above 1.0 at a quarter 0.00, at full 1.64
+  curve on each channel  4.0 times  0.1: [160, 140, 106]  0.25: [231, 211, 162]  0.5: [253, 247, 219]  1.0: [255, 255, 250]  quarter over full, luminance 0.66; red above 1.0 at a quarter 0.00, at full 2.52
+  hue kept               1.5 times  0.1: [102, 88, 66]  0.25: [155, 136, 103]  0.5: [212, 185, 142]  1.0: [247, 217, 167]  quarter over full, luminance 0.35; red above 1.0 at a quarter 0.00, at full 0.32
+  hue kept               2.5 times  0.1: [129, 112, 85]  0.25: [196, 171, 131]  0.5: [242, 212, 163]  1.0: [254, 223, 171]  quarter over full, luminance 0.55; red above 1.0 at a quarter 0.00, at full 1.20
+  hue kept               3.0 times  0.1: [140, 122, 93]  0.25: [212, 185, 142]  0.5: [247, 217, 167]  1.0: [255, 223, 172]  quarter over full, luminance 0.66; red above 1.0 at a quarter 0.00, at full 1.64
+  hue kept               4.0 times  0.1: [160, 140, 106]  0.25: [231, 202, 156]  0.5: [253, 221, 170]  1.0: [255, 223, 172]  quarter over full, luminance 0.80; red above 1.0 at a quarter 0.00, at full 2.52
+  half way to white      1.5 times  0.1: [102, 88, 66]  0.25: [155, 136, 103]  0.5: [212, 185, 142]  1.0: [247, 227, 181]  quarter over full, luminance 0.33; red above 1.0 at a quarter 0.00, at full 0.32
+  half way to white      2.5 times  0.1: [129, 112, 85]  0.25: [196, 171, 131]  0.5: [242, 219, 171]  1.0: [254, 238, 205]  quarter over full, luminance 0.49; red above 1.0 at a quarter 0.00, at full 1.20
+  half way to white      3.0 times  0.1: [140, 122, 93]  0.25: [212, 185, 142]  0.5: [247, 227, 181]  1.0: [255, 239, 210]  quarter over full, luminance 0.58; red above 1.0 at a quarter 0.00, at full 1.64
+  half way to white      4.0 times  0.1: [160, 140, 106]  0.25: [231, 207, 159]  0.5: [253, 235, 197]  1.0: [255, 240, 215]  quarter over full, luminance 0.72; red above 1.0 at a quarter 0.00, at full 2.52

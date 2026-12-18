@@ -1,0 +1,52 @@
+Keel         | radiator fins                      |  35.62 m along U |  10.69 m along V | panel  | 16 triangles
+DepotTier    | CAUTION / PRESSURE SEAL hatch      |   7.05 m along U |   5.61 m along V | hull   | 8 triangles
+DepotTank    | VZ // CRADLE / ORBITAL plate       |   3.26 m along U |   2.32 m along V | hull   | 4 triangles
+ShipyardBay  | windows (four panes across)        |   6.52 m along U |   1.26 m along V | panel  | 2 triangles
+ShipyardBay  | CAUTION / PRESSURE SEAL hatch      |   3.55 m along U |   5.87 m along V | hull   | 8 triangles
+ShipyardBay  | CAUTION / PRESSURE SEAL hatch      |   8.28 m along U |   4.10 m along V | hull   | 2 triangles
+ShipyardBay  | VZ // CRADLE / ORBITAL plate       |   8.28 m along U |   2.80 m along V | hull   | 2 triangles
+HabitatRing  | windows (four panes across)        |   7.71 m along U |   1.90 m along V | panel  | 14 triangles
+HabitatRing  | radiator fins                      |  10.95 m along U |   9.66 m along V | panel  | 8 triangles
+HabitatRing  | CAUTION / PRESSURE SEAL hatch      |   5.84 m along U |   4.23 m along V | hull   | 8 triangles
+HabitatRing  | windows (three panes and a blank)  |   7.71 m along U |   1.90 m along V | panel  | 26 triangles
+DockHub      | windows (four panes across)        |   5.08 m along U |   1.83 m along V | panel  | 12 triangles
+DockHub      | CAUTION / PRESSURE SEAL hatch      |   4.72 m along U |   4.62 m along V | hull   | 6 triangles
+DockHub      | windows (three panes and a blank)  |   5.08 m along U |   1.83 m along V | panel  | 12 triangles
+DockArm      | VZ // CRADLE / ORBITAL plate       |   5.78 m along U |   2.46 m along V | hull   | 8 triangles
+DockArm      | AIR LOCK door                      |   4.24 m along U |   4.24 m along V | accent | 22 triangles
+CommandCore  | windows (four panes across)        |   6.19 m along U |   4.18 m along V | panel  | 10 triangles
+CommandCore  | windows (four panes across)        |  25.84 m along U |   3.30 m along V | panel  | 12 triangles
+CommandCore  | radiator fins                      |  12.79 m along U |   4.75 m along V | panel  | 16 triangles
+CommandCore  | CAUTION / PRESSURE SEAL hatch      |  10.07 m along U |   4.09 m along V | panel  | 6 triangles
+CommandCore  | AIR LOCK door                      |   6.65 m along U |   6.65 m along V | accent | 22 triangles
+CommandCore  | windows (three panes and a blank)  |   6.19 m along U |   4.18 m along V | panel  | 10 triangles
+CommandDeck  | windows (four panes across)        |  17.13 m along U |   3.48 m along V | panel  | 6 triangles
+CommandDeck  | radiator fins                      |  21.49 m along U |   3.85 m along V | panel  | 16 triangles
+CommandDeck  | windows (three panes and a blank)  |  17.13 m along U |   3.48 m along V | panel  | 6 triangles
+LabCore      | windows (four panes across)        |   6.77 m along U |   2.00 m along V | panel  | 12 triangles
+LabCore      | CAUTION / PRESSURE SEAL hatch      |   6.41 m along U |   4.99 m along V | hull   | 6 triangles
+LabCore      | windows (three panes and a blank)  |   6.77 m along U |   2.00 m along V | panel  | 12 triangles
+LabBoom      | radiator fins                      |   9.61 m along U |   7.44 m along V | panel  | 2 triangles
+LabBoom      | CAUTION / PRESSURE SEAL hatch      |   2.85 m along U |   1.96 m along V | panel  | 4 triangles
+ArrayMast    | CAUTION / PRESSURE SEAL hatch      |   2.60 m along U |   3.80 m along V | hull   | 4 triangles
+ArrayTip     | CAUTION / PRESSURE SEAL hatch      |   1.34 m along U |   3.57 m along V | hull   | 6 triangles
+SeatShip     | radiator fins                      |   5.73 m along U |   4.43 m along V | panel  | 8 triangles
+SeatShip     | CAUTION / PRESSURE SEAL hatch      |   4.02 m along U |   4.04 m along V | panel  | 14 triangles
+SurveyShip   | radiator fins                      |   6.20 m along U |  10.26 m along V | panel  | 8 triangles
+SurveyShip   | CAUTION / PRESSURE SEAL hatch      |   2.33 m along U |   3.83 m along V | hull   | 4 triangles
+GuardShip    | radiator fins                      |   5.12 m along U |   6.37 m along V | panel  | 16 triangles
+GuardShip    | CAUTION / PRESSURE SEAL hatch      |   4.27 m along U |   3.68 m along V | hull   | 6 triangles
+GuardShip    | VZ // CRADLE / ORBITAL plate       |   2.70 m along U |  11.32 m along V | hull   | 2 triangles
+GuardShip    | VZ // CRADLE / ORBITAL plate       |   2.83 m along U |  11.32 m along V | hull   | 2 triangles
+Freighter    | radiator fins                      |  12.76 m along U |   9.93 m along V | panel  | 8 triangles
+Freighter    | CAUTION / PRESSURE SEAL hatch      |   8.54 m along U |   6.90 m along V | panel  | 2 triangles
+Freighter    | AIR LOCK door                      |   2.65 m along U |   2.66 m along V | panel  | 20 triangles
+Settler      | windows (four panes across)        |   6.26 m along U |   4.01 m along V | panel  | 36 triangles
+Settler      | radiator fins                      |  13.74 m along U |  23.76 m along V | panel  | 16 triangles
+Settler      | VZ // CRADLE / ORBITAL plate       |   5.98 m along U |   7.83 m along V | hull   | 6 triangles
+Settler      | windows (three panes and a blank)  |   6.26 m along U |   4.01 m along V | panel  | 12 triangles
+Trader       | radiator fins                      |   9.53 m along U |   8.05 m along V | panel  | 8 triangles
+Trader       | CAUTION / PRESSURE SEAL hatch      |   4.13 m along U |   4.39 m along V | panel  | 8 triangles
+Trader       | VZ // CRADLE / ORBITAL plate       |   4.13 m along U |   4.39 m along V | panel  | 4 triangles
+Raider       | radiator fins                      |   4.62 m along U |   8.19 m along V | panel  | 8 triangles
+Raider       | CAUTION / PRESSURE SEAL hatch      |   1.11 m along U |  10.09 m along V | hull   | 2 triangles

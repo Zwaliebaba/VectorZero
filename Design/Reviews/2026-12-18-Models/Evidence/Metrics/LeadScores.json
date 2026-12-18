@@ -1,0 +1,202 @@
+{
+  "preamble": "Model review of 18 December 2026, revision `34d49ca7`. Every model in `GameData/Models/`, each seat's score as filed before any exchange, and the lead's score after the challenge round. The same table as data: [`AssetScorecard.csv`](AssetScorecard.csv). Both are written by [`Evidence/Tools/BuildScorecard.py`](Evidence/Tools/BuildScorecard.py) from the seats' filed scores and the lead's calls in [`Evidence/Metrics/LeadScores.json`](Evidence/Metrics/LeadScores.json).\n\n**No model passes.** The bar is 90 of 100 with no category under 4, no open major defect, and evidence fit for the model's use. The highest score here is 70. No picture in the review is a native GPU capture, so no model could be approved today even at 90: every verdict below is provisional until device check 9 of the [technical report](TechnicalReport.md).\n\n**Categories and weights.** C1 silhouette, orientation and readability, 20. C2 art direction, identity and family, 15. C3 construction, scale and mechanical credibility, 15. C4 geometry, shading and edge finish, 15. C5 material and response to light, 15. C6 assembly, close-ups and motion in use, 10. C7 technical integrity and performance, 10. A score of 5 is exemplary at the intended viewing distances, 4 release-ready, 3 visible polish gaps, 2 needs substantial rework, 1 placeholder quality.\n\n**How the lead scored.** Each seat scored only its own categories. The lead's score for a category is the lowest that any seat filed, because each seat tests a different necessary condition: a bell that passes the technical seat's pixel test at play distance and fails the artist's eye at film distance has failed. Where the lead departs from the lowest score, or where the challenge round moved a score, the reason is in section 3 under the model and in [`Challenge/Reconciliation.md`](Challenge/Reconciliation.md).\n\n**Verdicts.** *Polish*: the form stands, and the model's faults are met by the shared changes and local fixes of the [production backlog](ProductionBacklog.md). *Substantial rework*: a category scores 2 for a fault in the file, and a named part of the model must be designed again. *Rebuild*: targeted corrections cannot solve it. Polish does not mean near the bar: no model is within 20 points of it.\n\n**Confidence.** *Medium*: the judgment rests on form, outline, assembly or texture, which the software preview draws as the game does. *Low*: it rests on what the preview leaves out or on motion that was barely seen (lamp lights, the glow pass, a siege) and waits for a device. No model has high confidence, because none was seen in a native capture.",
+  "afterTable": "**Why the scores bunch at 60.** Most parts fail in the same three ways, and none of the three is in the part's own form. C5 is 3 or less on every model: the palette puts four of seven materials at one value, a lit lamp stands 1.2 to 1 against a sunlit hull, and an unlit lamp looks lit. C7 is 3 on most: a quarter to a third of the set's triangles are buried inside other shells, and no device figure exists. C4 and C6 are held at 3 by members under a pixel wide at one sample a pixel and by a decal sheet with no fixed size. That is why the backlog's shared items come before most model work: they move twenty models at once.\n\n**Four scores of 2 are not faults of the file.** The Settler's C6 (berths 24 m apart for a hull 35.4 m across: backlog B8), the Raider's C1 (three hulls of 50 m shown at 3,000 m: H7), the Shield glow's C1 (a resting level the design chose: H8) and the `Exhaust`'s C5 (a bell wall that does not answer the hot face: B1, on `SeatShip`). Their verdict is polish and their fault is in the backlog under the item named.\n\n**The table is ordered by score, and the score is not the order of work.** The weakest scores belong to the models the player meets first and the film looks at longest: the seat's ship, the Collar, the build scaffold.",
+  "afterCoverage": "Every model was scored by its primary reviewer and by at least one secondary reviewer. Seat 1 scored C2 on every model, and C1, C3 and C5 on the five models of the first screen and the film. Seat 4 scored C4 and C7 on every model, seat 5 scored C5 on every model, and seat 6 scored C1, C6 and C7 on every model. The two glow effects have four seats each; every solid has five.",
+  "models": {
+    "SeatShip": {
+      "C1": {
+        "score": 2,
+        "why": "Seats 1 and 6 filed 3 for the docked tablet view; in the challenge round seat 6 moved to 2 and seat 2 held 2: on the phone at home the hull is named by size alone and its nose reads low."
+      },
+      "verdict": "substantial rework",
+      "confidence": "medium",
+      "defects": "Blockers: a 16-sided bell and a flat throat that the film holds on for about 24 s (B1); a hull that is a blank loft at 900 px, with a 9.25 m canopy that makes the ship look a quarter of its size (B2). Major: not found at home without the draw list (H6); radiators that read as solar arrays (H1); inside the station's cast shadow at the burn's peak (H12). The weakest score in the set, on the film's subject."
+    },
+    "CommandCore": {
+      "C2": {
+        "score": 4,
+        "why": "The art director's score stands: the six-sided mass and its one dark band are the family's reference. Seat 3's objection is to the lock and the decal sizes, which the lead counts under C3 and C6."
+      },
+      "C6": {
+        "score": 2,
+        "why": "Seat 3 moved from 3 to 2 in the challenge round: in shot 8, the film's last image, the lock is a plain drum with faceted hoops on a wall of one value."
+      },
+      "verdict": "substantial rework",
+      "confidence": "medium",
+      "defects": "Blocker: the lock face at film distance (B3). Major: one window tile at 6.19 x 4.18 m and at 25.84 x 3.30 m on the same part (H4); radiators (H1). The rework is of one face. In play this is the strongest thing in the set."
+    },
+    "CommandCap": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: a bare 16-sided disc about 260 px across in the foreground of shot 6 for 19.5 s (B3 step 5); whips of 0.24 to 0.32 m, under half a pixel at the full station (B4). No lamp and no light of its own."
+    },
+    "Keel": {
+      "C1": {
+        "score": 4,
+        "why": "Seat 1's 3 is for the radiator boards, which the lead counts once, under C2. The outline itself is a clear foot for the tower at every size, as seats 3 and 6 scored it."
+      },
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: six dark boards on a 1.2 m spar read as a solar array on the first screen (H1); a 24-sided head on the spine (H3); a 12-sided accent ring 2.6 px out of round on the first screen. Seat 3 lowered its C2 from 4 to 3 in the challenge round."
+    },
+    "Collar": {
+      "verdict": "rebuild",
+      "confidence": "medium",
+      "defects": "Blocker: three identical cages are half of the first station and the busiest thing in the first frame (B6). 14.3% accent to say that nothing is built; no lamp face on a part that is meant to light up while a build waits. Two seats asked for a rebuild and nobody defended the cage. Seat 3 lowered its C1 and C2 from 3 to 2 in the challenge round."
+    },
+    "DepotTier": {
+      "C4": {
+        "score": 4,
+        "why": "Seat 3's 3 is from a Blender sheet closer than any game camera. Seat 4 held 4 in the challenge round by measurement: at the part's closest view, 4.09 px a metre, a bevel on its struts would be 0.2 px wide."
+      },
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: none of its own. Hidden by its tanks at 20 px on the phone; the 60 degree turn a tier spirals the tanks behind each other, so the level cannot be counted (H9); bare 14 m end discs. Shared: B5, H2, H11."
+    },
+    "DepotTank": {
+      "C4": {
+        "score": 4,
+        "why": "Seat 3's 3 is for facets seen in a Blender close-up. Seat 4 held 4 in the challenge round by measurement: at the tank's closest view the facets stand 0.27 px off the curve."
+      },
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: none of its own. Lamp bands as wide as the tank (H5); a faceted equator in outline; eight lights where two can show (H15); a tank cluster, not six tanks, on the phone (H9)."
+    },
+    "ShipyardEnd": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: none of its own. Reads only as the line that closes a bay; its diagonals change their dash pattern from frame to frame under a drag (B4); flat cream lamp squares (H5). Follows H13."
+    },
+    "ShipyardBay": {
+      "verdict": "substantial rework",
+      "confidence": "medium",
+      "defects": "Major: 132 m of members one to two pixels wide that break into dots, and that cannot be told from the build scaffold (B4, H13). A tenth of its member area is under 0.27 m thick; seat 4 moved its C4 from 4 to 3 on that in the challenge round. It runs 0.276 m past its origin and its `Top`, into both end caps (O5)."
+    },
+    "HabitatRing": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: six identical radiator pairs line up into one dark wall on a full station (H1). A bare hub under a bare disc; lit glass that is flat beige (H16); eight lights where four can show (H15)."
+    },
+    "DockHub": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: none of its own. `LabCore` at half height (O4); panes about 0.55 m wide, an eighth of Command's above it (H4); its flange 15 degrees out of phase with the Habitat's (H3); 43 to 52% of its triangles buried, by two seats' counts (H11)."
+    },
+    "DockArm": {
+      "C4": {
+        "score": 4,
+        "why": "Seat 3's 3 is for the upside-down lettering alone. Seat 4 confirmed the fault in the challenge round as a UV fault and counts it under C7, where this part has 3; in form, shading and edge width the arm holds at every size the game shows (rings under 0.2 px, bevels 1.1 px)."
+      },
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: two arms on one side stand 24 m apart, which lets berthed hulls cross (B8). An empty arm is a hairline on the phone (B4); lamp slabs half as wide as the lock ring (H5); \"AIR LOCK\" upside-down on the door (B3); 41 to 53% of its triangles buried, by two seats' counts (H11)."
+    },
+    "CommandDeck": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "The highest score in the set. Every deck carries the same window strip in the same phase, so a dark pane runs up four decks as one column (O4); stacked decks shade each other to black; 47 to 59% of its triangles buried, by two seats' counts (H11)."
+    },
+    "LabCore": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: none of its own. `DockHub`'s twin at twice the height, with the sheet's tiles spread evenly over all twelve faces: nothing says laboratory (O4, H4). Flange phase (H3)."
+    },
+    "LabBoom": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: three booms 5.5 m apart are broken dashes on the phone: members of 0.39 m at the median are 0.7 px on the tablet's full station (B4, H9). A lamp at the tip that is a white square several times the boom's thickness (H5)."
+    },
+    "ArrayMast": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: a 0.25 m lattice is 0.4 px on the tablet's full station and merges with the sky (B4). The feed is a bare white box and the base ring one more large lamp (H5); the lattice turns 90 degrees a mast, so longerons do not meet; four dishes are three or four blobs on the phone (H9)."
+    },
+    "ArrayTip": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: no element has the thickness to hold a pixel: 0.35 m members are 0.6 px on the tablet's full station, and the 0.20 m whip breaks into dashes (B4). The technical seat first passed it on C4 and C7, then applied its own thin-member test in the challenge round and moved C4 to 3."
+    },
+    "BuildFrame": {
+      "C4": {
+        "score": 2,
+        "why": "Seat 4 moved from 3 to 2 in the challenge round and joined seat 3: measured, the frame stretches 0.60 to 6.8 times and passes through its own module at 16 of 32 family levels."
+      },
+      "verdict": "substantial rework",
+      "confidence": "medium",
+      "defects": "Blocker: the scaffold and the module inside it are one tangle of the same grey members. It passes through its module at 16 of 32 family levels; its ring stands 26.5 to 36 m out and radiators, arms and booms reach 38 to 55 m; one mesh is stretched 0.60 to 6.8 times; it has no lamp, so nothing says work is going on (B7). Building is the game's most frequent event."
+    },
+    "ShieldField": {
+      "C4": {
+        "score": null,
+        "why": "Not applicable: a glow shell has no shading and no edge finish. The technical seat's 4 is for the shell's roundness alone (112 segments, 0.15 px)."
+      },
+      "verdict": "polish",
+      "confidence": "low",
+      "defects": "At rest the glow adds 2 levels of 255 inside the shell and 5 to 6 at the limb, as the design asks (D305, D310): seat 5 conceded seat 6's C1 of 2. Major: a strike clips to one flat teal spot that is gone in 0.4 s (H8). Never seen on a GPU; the pass covers up to 878 x 1,764 px and holds the screen at 15 frames a second (device check 6). Motion barely seen."
+    },
+    "ShieldCoil": {
+      "verdict": "substantial rework",
+      "confidence": "medium",
+      "defects": "Major: two 0.54 m tubes 250 m across draw as broken hairlines, dimmer than the callout lines, and they carry the Shield's presence and its level (H8, B4). The cure, one flat winding 2.0 m thick, reopens D310, which asked for thinner coils."
+    },
+    "SurveyShip": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "The hull the blind panel named with most confidence. Major: as the wreck, which the design says shows no light, it carries 8 to 15 amber lamp pixels (B5). 0.16 m feed struts draw as dashes in its only close-up (H10); at the Dock the Settler passes through it (B8); the same 8 m canopy as two other hulls."
+    },
+    "GuardShip": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Read by its wedge and its turrets. Major: 705 edge crossings with the Settler on the arm above (B8). A 142.8 m2 window on the armoured ship, which lights as beige paint (H10, H16); 17.3% accent (H2). The wedge stays: seat 2 drew the flat bow that seat 1 proposed, and it is a slab at 46 px."
+    },
+    "Freighter": {
+      "C6": {
+        "score": 3,
+        "why": "Seat 6 filed 4 because the hull can be found. Seat 2 showed that at its largest, 490 x 205 px, the cab is a van's with a back-facing strip under the windscreen, and seat 6's own mirror test puts its two ends 0.86 to 0.95 alike."
+      },
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: its ends are near twins, so nose and tail cannot be told, and cold the spacecraft seat called it the Trader on both sheets (H10). A van's cab makes 110 m read as a road train; \"AIR LOCK\" upside-down on both doors (B3). The best material rhythm of the hulls."
+    },
+    "Settler": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: 35.4 m across on arms 24 m apart, so it crosses every neighbour but a Freighter; the fault is the berth's (B8). Cold and from the side, no reader of the blind panel could give its nose (0 of 3); four bells cut 0.29 m into each other (H10). Seat 6 lowered its C1 from 4 to 3 in the challenge round."
+    },
+    "Trader": {
+      "verdict": "polish",
+      "confidence": "medium",
+      "defects": "Major: a ship that is never the player's wears the seat's accent on 13.1% and the VZ plate on both flanks (H2). At Command's berth its spheres read as part of the station, and it crosses a Settler on the next arm (B8). 144 of its 166 shells are the two shared boxes."
+    },
+    "Raider": {
+      "verdict": "polish",
+      "confidence": "low",
+      "defects": "Fails in use and not as a file. Major: in its only scene it is three flecks about 22 px long on the phone, nose-on at 3,000 m (H7; the distance reopens ADR-047). It wears the seat's amber lamps, accent and CAUTION stencil (H2). Eight moving lights a ship for a pool 1.7 to 3.5 px wide (H15). No frame is large enough to judge C6, and no siege motion was drawn."
+    },
+    "Exhaust": {
+      "C1": {
+        "score": 4,
+        "why": "Seat 5 filed 2 and moved to 4 in the challenge round: the face is found and read in every shot that shows it. What fails round it is the bell, which is scored on `SeatShip`."
+      },
+      "C2": {
+        "score": 3,
+        "why": "Seat 1's 2 is for a flat disc of one colour that lights nothing. The challenge round found the flat disc right for a hot solid core (D327) and put the fault in the response to light, which the lead counts once, under C5."
+      },
+      "C4": {
+        "score": null,
+        "why": "Not applicable: a glow has no shading and no edge finish. The technical seat's 2 is for the disc as form; its outline is the bell's and is scored there."
+      },
+      "C5": {
+        "score": 2,
+        "why": "Seat 5 filed 1 and moved to 2 in the challenge round: the face is one colour across 216 px for 24.2 s, 4.5 s of it clipped and 14.5 s flat, and the bell's wall beside it stays (47, 44, 39) while the core goes from red to white."
+      },
+      "C6": {
+        "score": 3,
+        "why": "Seat 5 moved from 2 to 3 in the challenge round: the nine-second rise is smooth; then nothing moves. The cooling was not seen."
+      },
+      "verdict": "polish",
+      "confidence": "low",
+      "defects": "Major, and not in this file: one flat colour across 216 px of the tablet for the 24 s the film holds on it, lighting nothing. The face is 5,226 times over the clip at full power, so nothing can be drawn inside it; the rework is the bell's, in `SeatShip` (B1): a chamber, a lip, a wall that answers the core and, if the owner allows it, one light on that wall (D327). This file is 33 vertices made by a script: two constants and a rerun, as seats 4 and 5 both said. A glow pass never seen on a GPU."
+    }
+  }
+}

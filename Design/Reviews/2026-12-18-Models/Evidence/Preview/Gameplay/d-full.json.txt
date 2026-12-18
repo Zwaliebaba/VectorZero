@@ -1,0 +1,50 @@
+Array  LV 4
+Lab  LV 3
+Command  LV 5
+Dock  LV 5
+Habitat  LV 6
+Shipyard  LV 3
+Depot  LV 6
+Shield · not built
+OUTPOST
+CRADLE
+LIVE
+Command level
+5
+Build sites
+7 / 7
+Staff assigned
+6 / 7
+Light to Veil
+1.33 s
+SHIPS
+7 / 7 DOCKED
+Survey ship
+Docked at Cradle · tap to send
+Guard ship
+Docked at Cradle · tap to send
+CONSTRUCTION
+0 / 3 SLOTS
+Queue construction
+RESEARCH
+0 / 2 SLOTS
+Queue research
+OPERATIONS
+1 NEEDS YOU
+›
+REQUIRES ATTENTION
+Raider scout inbound
+Burning hard towards Hollin. Earliest at Cradle Fri 10:30.
+Decide by Day 5 10:30
+Seen 3 min ago
+LOG
+Command 2 finished
+Seven build sites, and the Dock is allowed.
+Day 2 13:55
+Survey ship at Veil
+Veil is surveyed: two fewer sites than Cradle.
+Day 1 14:32
+Seen 2 days 4 h ago
+NEXT NEWS
+Nothing is due
+Queue a build or research, and the rail says when it is done.

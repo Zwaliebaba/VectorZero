@@ -1,0 +1,4 @@
+frame,a,b,boxOverlapMeters,crossings,crossingExtentMeters,crossingCentre
+t-dock-freighter,6:DockArm,18:Freighter,3.8x10.8x19.1,0,,
+t-dock-freighter,9:BuildFrame,17:SeatShip,9.6x0.5x6.9,0,,
+t-dock-freighter,10:CommandCore,17:SeatShip,9.6x30.0x6.1,0,,

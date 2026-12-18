@@ -1,0 +1,21 @@
+Thickness behind each visible face: the distance from a triangle's centre, against its normal, to the next face of the part.
+Members: faces whose thickness is under 1.5 m. px = thickness x px a metre: closest view of the part, tablet full station (1.7), phone full station (0.74).
+part, closest px a metre, member area m2, thickness m at the 10th / 50th / 90th percentile of member area, share of member area under 1 px: closest, tablet full, phone full
+Keel, 10.5, 6013, 0.22 / 0.46 / 0.81, 0.02, 0.72, 1.00
+DepotTier, 4.09, 763, 0.13 / 0.48 / 1.26, 0.22, 0.57, 0.95
+DepotTank, 4.1, 1030, 0.11 / 0.37 / 0.67, 0.42, 0.82, 0.98
+ShipyardEnd, 7.79, 2815, 0.43 / 0.91 / 1.14, 0.01, 0.25, 0.92
+ShipyardBay, 7.79, 3946, 0.27 / 0.85 / 1.15, 0.02, 0.28, 0.95
+HabitatRing, 4.35, 4265, 0.03 / 0.31 / 1.20, 0.41, 0.74, 0.98
+DockHub, 6.0, 489, 0.27 / 0.30 / 0.78, 0.02, 0.82, 1.00
+DockArm, 6.1, 1170, 0.08 / 0.38 / 0.94, 0.19, 0.68, 1.00
+CommandCore, 11.64, 6783, 0.04 / 0.23 / 0.84, 0.40, 0.84, 1.00
+CommandDeck, 6.28, 3440, 0.04 / 0.26 / 0.80, 0.42, 0.87, 1.00
+CommandCap, 11.15, 803, 0.17 / 0.34 / 0.68, 0.03, 0.86, 1.00
+LabCore, 6.2, 1192, 0.25 / 0.30 / 0.51, 0.02, 0.95, 0.99
+LabBoom, 6.22, 820, 0.12 / 0.39 / 0.85, 0.12, 0.69, 0.99
+ArrayMast, 6.2, 1273, 0.19 / 0.25 / 0.92, 0.08, 0.81, 0.99
+ArrayTip, 6.2, 356, 0.20 / 0.35 / 0.92, 0.09, 0.78, 0.99
+Collar, 10.55, 2412, 0.24 / 0.66 / 1.21, 0.02, 0.50, 0.97
+BuildFrame, 7.79, 4105, 0.20 / 0.57 / 1.20, 0.07, 0.65, 0.98
+ShieldCoil, 8.88, 3400, 0.33 / 0.54 / 0.54, 0.05, 1.00, 1.00

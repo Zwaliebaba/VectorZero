@@ -1,0 +1,9 @@
+frame,a,b,boxOverlapMeters,crossings,crossingExtentMeters,crossingCentre
+p-dock-rest,6:DockArm,18:SurveyShip,1.8x11.6x17.9,0,,
+p-dock-rest,6:DockArm,20:Settler,28.2x2.5x0.8,0,,
+p-dock-rest,8:DockArm,19:GuardShip,4.3x11.6x12.3,0,,
+p-dock-rest,9:BuildFrame,17:SeatShip,9.6x0.5x6.9,0,,
+p-dock-rest,9:BuildFrame,20:Settler,11.6x3.2x37.7,0,,
+p-dock-rest,10:CommandCore,17:SeatShip,9.6x30.0x6.1,0,,
+p-dock-rest,10:CommandCore,20:Settler,17.2x32.7x36.9,0,,
+p-dock-rest,17:SeatShip,21:Trader,5.0x22.0x4.8,0,,

@@ -1,0 +1,96 @@
+The star lobe at the mirror angle, face 45 degrees from star and eye, and the turn that takes it below 0.05
+| Set | Material | metal | roughness | F0 (mean) | adds at the mirror angle | turn to fall below 0.05 |
+|---|---|---|---|---|---|---|
+| L1a | hull | 0.22 | 0.36 | 0.177 | 3.73 | 26.7 |
+| L1a | panel | 0.55 | 0.41 | 0.066 | 0.84 | 20.8 |
+| L1a | glass | 0.31 | 0.13 | 0.046 | 59.22 | 5.8 |
+| L1a | lamp | 0.05 | 0.27 | 0.070 | 4.75 | 13.6 |
+| L1a | truss | 0.79 | 0.325 | 0.286 | 9.07 | 28.3 |
+| L1a | accent | 0.34 | 0.33 | 0.157 | 4.70 | 22.4 |
+| L1b | hull | 0 | 0.55 | 0.040 | 0.16 | 20.8 |
+| L1b | panel | 0 | 0.7 | 0.040 | 0.06 | 15.7 |
+| L1b | glass | 0 | 0.08 | 0.040 | 363.12 | 3.5 |
+| L1b | lamp | 0 | 0.3 | 0.040 | 1.83 | 12.8 |
+| L1b | truss | 1 | 0.35 | 0.352 | 8.26 | 44.0 |
+| L1b | accent | 0 | 0.45 | 0.040 | 0.36 | 18.4 |
+| L1c | truss | 0.25 | 0.45 | 0.118 | 1.01 | 31.4 |
+
+L2: what a texel of the fill's maps covers (the map straight down; the tilted four are within a few percent)
+| Frame | the map over the parts that stand | a texel | a moving part's own map, a texel | the star map's texel (2,048) |
+|---|---|---|---|---|
+| `p-start` | 92 m across | 0.090 m | none moves | 0.047 m |
+| `t-arrival-02-hollin-020` | 92 m across | 0.090 m | 0.033 m, 0.035 m | 0.053 m |
+| `t-arrival-05-bell-072` | 92 m across | 0.090 m | 0.033 m, 0.045 m | 0.053 m |
+| `t-arrival-08-upbell-109` | 92 m across | 0.090 m | 0.049 m | 0.053 m |
+| `p-full-shield` | 325 m across | 0.317 m | none moves | 0.163 m |
+| `t-full-dock-close` | 218 m across | 0.213 m | none moves | 0.101 m |
+
+L3: the light the bloom adds (strengths 0.08, 0.04 and 0.015 at widths of 0.2%, 0.8% and 3% of the frame's height)
+| Frame | Term | pixels above 1.0 | their mean light above 1.0 (r, g, b) | added 1 pixel away | 6 pixels away | 12 pixels away | pixels given 0.002 or more | 0.01 or more |
+|---|---|---|---|---|---|---|---|---|
+| `p-start` | L3a | 0 | none | none | none | none | 0 | 0 |
+| `p-start` | L3b | 580 | 1.85, 1.12, 0.31 | 0.0239 | 0.0069 | 0.0021 | 12,962 | 3,942 |
+| `t-arrival-02-hollin-020` | L3b | 584 | 2.52, 1.61, 0.45 | 0.1056 | 0.0336 | 0.0131 | 5,523 | 2,315 |
+| `t-arrival-05-bell-072` | L3a | 36,644 | 12.46, 2.43, 0.00 | 0.7443 | 0.3076 | 0.1664 | 148,224 | 102,934 |
+| `t-full-dock-close` | L3b | 6,054 | 1.75, 1.04, 0.25 | 0.0258 | 0.0082 | 0.0022 | 101,937 | 46,242 |
+
+A lamp face by its part's lamp share (the red, green and blue levels of 255 on the screen; the unlit face taken as black)
+| Lamp share | as built | L3a, the curve alone | L3b, emitting 4 times |
+|---|---|---|---|
+| 0.1 | 84, 72, 54 | 84, 72, 54 | 160, 140, 106 |
+| 0.25 | 129, 112, 85 | 129, 112, 85 | 231, 211, 162 |
+| 0.5 | 177, 155, 118 | 177, 155, 118 | 253, 247, 219 |
+| 0.75 | 212, 186, 142 | 212, 186, 142 | 255, 253, 241 |
+| 1 | 241, 211, 162 | 231, 211, 162 | 255, 255, 250 |
+
+L4: what a hull pixel covers of its part (metres, 10th percentile, median, 90th), and the hull pixels where the grooves and the plate values keep more than half their strength
+| Frame | hull share of station pixels | metres a pixel | grooves above half | plate values above half |
+|---|---|---|---|---|
+| `p-start` | 30% | 0.329, 0.439, 1.774 | 0% | 71% |
+| `t-arrival-02-hollin-020` | 49% | 0.039, 0.070, 0.098 | 99% | 100% |
+| `t-arrival-05-bell-072` | 38% | 0.007, 0.026, 0.108 | 99% | 99% |
+| `t-arrival-08-upbell-109` | 34% | 0.008, 0.012, 0.036 | 100% | 100% |
+| `p-full-shield` | 34% | 1.470, 1.949, 4.467 | 0% | 0% |
+| `t-full-dock-close` | 40% | 0.432, 0.631, 1.140 | 0% | 49% |
+
+L2: the share of the ice a station pixel sees through the five maps
+| Frame | mean | mean on faces that look down | pixels below half | pixels below 0.05 |
+|---|---|---|---|---|
+| `p-start` | 0.69 | 0.62 | 23.3% | 0.1% |
+| `t-arrival-02-hollin-020` | 0.75 | 0.62 | 20.3% | 5.0% |
+| `t-arrival-05-bell-072` | 0.64 | 0.42 | 34.9% | 14.2% |
+| `t-arrival-08-upbell-109` | 0.63 | 0.66 | 30.2% | 0.0% |
+| `p-full-shield` | 0.76 | 0.74 | 17.8% | 0.9% |
+| `t-full-dock-close` | 0.74 | 0.67 | 20.8% | 1.4% |
+
+L3: station pixels above 0.6 in light before any term, which the curve alone moves
+| Frame | pixels above 0.6 |
+|---|---|
+| `p-start` | 4.6% |
+| `t-arrival-02-hollin-020` | 1.2% |
+| `t-arrival-05-bell-072` | 1.8% |
+| `t-arrival-08-upbell-109` | 0.0% |
+| `p-full-shield` | 4.3% |
+| `t-full-dock-close` | 6.4% |
+
+L1: by material, the pixels where the star lobe and the ground together add more than 0.05 and more than 0.25 of light, the pixels the whole sum takes above 1.0, and the most they add
+| Frame | Set | hull | panel | glass | lamp | truss | accent |
+|---|---|---|---|---|---|---|---|
+| `p-start` | L1a | 8% / 0.0% / 0.04% / 2.48 | 0% / 0.1% / 0.00% / 0.55 | none | 0% / 0.0% / 0.00% / 0.01 | 21% / 0.5% / 0.11% / 4.13 | 2% / 0.0% / 0.00% / 0.23 |
+| `p-start` | L1b | 0% / 0.0% / 0.00% / 0.12 | 0% / 0.0% / 0.00% / 0.04 | none | 0% / 0.0% / 0.00% / 0.00 | 25% / 0.8% / 0.16% / 4.24 | 0% / 0.0% / 0.00% / 0.08 |
+| `p-start` | L1c | 0% / 0.0% / 0.00% / 0.12 | 0% / 0.0% / 0.00% / 0.04 | none | 0% / 0.0% / 0.00% / 0.00 | 13% / 0.3% / 0.00% / 0.66 | 0% / 0.0% / 0.00% / 0.08 |
+| `t-arrival-02-hollin-020` | L1a | 2% / 0.4% / 0.30% / 2.38 | 0% / 0.0% / 0.00% / 0.12 | none | 0% / 0.0% / 0.00% / 0.03 | 10% / 0.0% / 0.00% / 0.13 | 8% / 0.0% / 0.00% / 0.54 |
+| `t-arrival-02-hollin-020` | L1b | 1% / 0.0% / 0.00% / 0.11 | 0% / 0.0% / 0.00% / 0.04 | none | 0% / 0.0% / 0.00% / 0.02 | 14% / 0.0% / 0.00% / 0.13 | 0% / 0.0% / 0.00% / 0.13 |
+| `t-arrival-02-hollin-020` | L1c | 1% / 0.0% / 0.00% / 0.11 | 0% / 0.0% / 0.00% / 0.04 | none | 0% / 0.0% / 0.00% / 0.02 | 3% / 0.0% / 0.00% / 0.08 | 0% / 0.0% / 0.00% / 0.13 |
+| `t-arrival-05-bell-072` | L1a | 13% / 0.3% / 0.25% / 1.91 | 2% / 0.0% / 0.00% / 0.43 | none | none | 18% / 0.0% / 0.00% / 0.24 | 2% / 0.0% / 0.01% / 2.54 |
+| `t-arrival-05-bell-072` | L1b | 0% / 0.0% / 0.00% / 0.11 | 0% / 0.0% / 0.00% / 0.04 | none | none | 48% / 0.5% / 0.00% / 0.35 | 0% / 0.0% / 0.00% / 0.24 |
+| `t-arrival-05-bell-072` | L1c | 0% / 0.0% / 0.00% / 0.11 | 0% / 0.0% / 0.00% / 0.04 | none | none | 15% / 0.0% / 0.00% / 0.17 | 0% / 0.0% / 0.00% / 0.24 |
+| `t-arrival-08-upbell-109` | L1a | 0% / 0.0% / 0.00% / 0.04 | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.02 | 48% / 0.0% / 0.00% / 0.06 | 0% / 0.0% / 0.00% / 0.03 |
+| `t-arrival-08-upbell-109` | L1b | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.01 | 48% / 0.0% / 0.00% / 0.08 | 0% / 0.0% / 0.00% / 0.01 |
+| `t-arrival-08-upbell-109` | L1c | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.01 | 0% / 0.0% / 0.00% / 0.03 | 0% / 0.0% / 0.00% / 0.01 |
+| `p-full-shield` | L1a | 4% / 0.5% / 0.26% / 2.57 | 2% / 0.1% / 0.00% / 0.54 | 0% / 0.0% / 0.00% / 0.00 | 0% / 0.0% / 0.00% / 0.04 | 14% / 1.9% / 0.18% / 5.13 | 2% / 0.4% / 0.10% / 3.06 |
+| `p-full-shield` | L1b | 1% / 0.0% / 0.00% / 0.12 | 0% / 0.0% / 0.00% / 0.04 | 0% / 0.0% / 0.00% / 0.00 | 0% / 0.0% / 0.00% / 0.03 | 19% / 2.1% / 0.18% / 4.92 | 1% / 0.0% / 0.00% / 0.25 |
+| `p-full-shield` | L1c | 1% / 0.0% / 0.00% / 0.12 | 0% / 0.0% / 0.00% / 0.04 | 0% / 0.0% / 0.00% / 0.00 | 0% / 0.0% / 0.00% / 0.03 | 6% / 1.0% / 0.00% / 0.66 | 1% / 0.0% / 0.00% / 0.25 |
+| `t-full-dock-close` | L1a | 7% / 0.7% / 0.28% / 2.60 | 1% / 0.0% / 0.00% / 0.43 | 0% / 0.0% / 0.00% / 0.04 | 0% / 0.0% / 0.00% / 0.10 | 17% / 2.1% / 1.55% / 6.51 | 3% / 0.4% / 0.18% / 2.78 |
+| `t-full-dock-close` | L1b | 1% / 0.0% / 0.00% / 0.11 | 0% / 0.0% / 0.00% / 0.04 | 0% / 0.0% / 0.00% / 0.04 | 0% / 0.0% / 0.00% / 0.09 | 24% / 2.4% / 1.62% / 5.95 | 1% / 0.0% / 0.00% / 0.23 |
+| `t-full-dock-close` | L1c | 1% / 0.0% / 0.00% / 0.11 | 0% / 0.0% / 0.00% / 0.04 | 0% / 0.0% / 0.00% / 0.04 | 0% / 0.0% / 0.00% / 0.09 | 10% / 1.7% / 0.00% / 0.73 | 1% / 0.0% / 0.00% / 0.23 |

@@ -1,0 +1,16 @@
+Mirror test: silhouette against itself flipped end for end (1.00 = the two ends are the same outline). Ends = the first and last fifth of the length only.
+hull         view  px/m  size px     whole  ends   | px/m size px    whole ends
+SeatShip    side   0.85  26x13    0.40  0.42  |  2.70  81x40    0.41  0.34  |
+SeatShip    top    0.85  26x9     0.79  0.62  |  2.70  81x27    0.77  0.63  |
+SurveyShip  side   0.85  39x18    0.44  0.34  |  2.70 122x57    0.44  0.24  |
+SurveyShip  top    0.85  39x36    0.36  0.24  |  2.70 122x112   0.37  0.24  |
+GuardShip   side   0.85  51x20    0.63  0.36  |  2.70 162x63    0.63  0.36  |
+GuardShip   top    0.85  51x25    0.64  0.40  |  2.70 162x78    0.63  0.39  |
+Freighter   side   0.85  94x10    0.95  0.86  |  2.70 297x30    0.93  0.82  |
+Freighter   top    0.85  94x33    0.76  0.48  |  2.70 297x103   0.81  0.53  |
+Settler     side   0.85 102x31    0.79  0.80  |  2.70 324x96    0.79  0.75  |
+Settler     top    0.85 102x31    0.79  0.80  |  2.70 324x96    0.79  0.75  |
+Trader      side   0.85  68x19    0.66  0.51  |  2.70 216x60    0.64  0.49  |
+Trader      top    0.85  68x26    0.52  0.38  |  2.70 216x81    0.52  0.39  |
+Raider      side   0.85  43x16    0.32  0.15  |  2.70 135x49    0.30  0.13  |
+Raider      top    0.85  43x30    0.26  0.00  |  2.70 135x94    0.27  0.00  |

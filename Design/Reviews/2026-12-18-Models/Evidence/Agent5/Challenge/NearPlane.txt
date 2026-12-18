@@ -1,0 +1,39 @@
+t-arrival-02-hollin-012.json 2560x1706: solid pixels about 135888, of them on hidden triangles about 32 {'SeatShip': 32}
+t-arrival-02-hollin-020.json 2560x1706: solid pixels about 135184, of them on hidden triangles about 48 {'SeatShip': 48}
+t-arrival-03-wreck-031.json 2560x1706: solid pixels about 2960, of them on hidden triangles about 0 {}
+t-arrival-03-wreck-033.json 2560x1706: solid pixels about 2688, of them on hidden triangles about 0 {}
+t-arrival-03-wreck-035.json 2560x1706: solid pixels about 2384, of them on hidden triangles about 0 {}
+t-arrival-04-station-042.json 2560x1706: solid pixels about 48176, of them on hidden triangles about 0 {}
+t-arrival-04-station-062.json 2560x1706: solid pixels about 132720, of them on hidden triangles about 16 {'CommandCore': 16}
+t-arrival-05-bell-066.json 2560x1706: solid pixels about 764080, of them on hidden triangles about 112 {'SeatShip': 112}
+t-arrival-05-bell-069.json 2560x1706: solid pixels about 764304, of them on hidden triangles about 96 {'SeatShip': 96}
+t-arrival-05-bell-072.json 2560x1706: solid pixels about 765248, of them on hidden triangles about 112 {'SeatShip': 112}
+t-arrival-05-bell-075.json 2560x1706: solid pixels about 764240, of them on hidden triangles about 96 {'SeatShip': 96}
+t-arrival-06-behind-078.json 2560x1706: solid pixels about 170704, of them on hidden triangles about 0 {}
+t-arrival-06-behind-090.json 2560x1706: solid pixels about 603040, of them on hidden triangles about 112 {'CommandCore': 112}
+t-arrival-06-behind-095.json 2560x1706: solid pixels about 984848, of them on hidden triangles about 208 {'SeatShip': 16, 'CommandCore': 192}
+t-arrival-07-side-096.json 2560x1706: solid pixels about 390656, of them on hidden triangles about 0 {}
+t-arrival-07-side-099.json 2560x1706: solid pixels about 390624, of them on hidden triangles about 0 {}
+t-arrival-07-side-101.json 2560x1706: solid pixels about 390816, of them on hidden triangles about 16 {'SeatShip': 16}
+t-arrival-07-side-103.json 2560x1706: solid pixels about 390496, of them on hidden triangles about 32 {'SeatShip': 32}
+t-arrival-07-side-105.json 2560x1706: solid pixels about 390512, of them on hidden triangles about 0 {}
+t-arrival-07-side-107.json 2560x1706: solid pixels about 389872, of them on hidden triangles about 16 {'SeatShip': 16}
+t-arrival-08-upbell-109.json 2560x1706: solid pixels about 1711968, of them on hidden triangles about 336 {'SeatShip': 192, 'CommandCore': 144}
+t-arrival-08-upbell-114.json 2560x1706: solid pixels about 1711968, of them on hidden triangles about 336 {'SeatShip': 192, 'CommandCore': 144}
+t-arrival-09-control-124.json 2560x1706: solid pixels about 376160, of them on hidden triangles about 48 {'CommandCore': 48}
+t-arrival-10-up-1500.json 2560x1706: solid pixels about 376160, of them on hidden triangles about 48 {'CommandCore': 48}
+t-arrival-10-up-2600.json 2560x1706: solid pixels about 376160, of them on hidden triangles about 48 {'CommandCore': 48}
+t-arrival-10-up-7000.json 2560x1706: solid pixels about 333968, of them on hidden triangles about 64 {'CommandCore': 64}
+t-start.json 2560x1706: solid pixels about 226880, of them on hidden triangles about 64 {'CommandCap': 16, 'CommandCore': 48}
+t-building.json 2560x1706: solid pixels about 409776, of them on hidden triangles about 144 {'CommandCap': 16, 'CommandCore': 48, 'ShipyardEnd': 48, 'ShipyardBay': 32}
+t-dock-close.json 2560x1706: solid pixels about 187248, of them on hidden triangles about 80 {'Settler': 16, 'ShipyardEnd': 64}
+t-dock-freighter.json 2560x1706: solid pixels about 151008, of them on hidden triangles about 112 {'DockHub': 32, 'ShipyardBay': 16, 'ShipyardEnd': 64}
+t-full.json 2560x1706: solid pixels about 91520, of them on hidden triangles about 0 {}
+t-full-dock-close.json 2560x1706: solid pixels about 191920, of them on hidden triangles about 64 {'Freighter': 16, 'ShipyardEnd': 48}
+t-full-turned-1800.json 2560x1706: solid pixels about 71728, of them on hidden triangles about 0 {}
+t-week1.json 2560x1706: solid pixels about 164352, of them on hidden triangles about 80 {'CommandDeck': 32, 'CommandCore': 16, 'ShipyardBay': 16, 'ShipyardEnd': 16}
+t-mid.json 2560x1706: solid pixels about 116880, of them on hidden triangles about 16 {'DockArm': 16}
+t-dock-rest.json 2560x1706: solid pixels about 142816, of them on hidden triangles about 0 {}
+t-command4.json 2560x1706: solid pixels about 317824, of them on hidden triangles about 208 {'CommandDeck': 160, 'CommandCore': 48}
+t-siege.json 2560x1706: solid pixels about 364704, of them on hidden triangles about 96 {'CommandCap': 16, 'CommandCore': 64, 'ShieldCoil': 16}
+distinct hidden triangles met by a camera: {'SeatShip': 13, 'CommandCore': 18, 'CommandCap': 3, 'ShipyardEnd': 4, 'ShipyardBay': 3, 'Settler': 1, 'DockHub': 2, 'Freighter': 1, 'CommandDeck': 5, 'DockArm': 1, 'ShieldCoil': 1} in all 52

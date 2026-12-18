@@ -1,0 +1,218 @@
+part,shell,materials,axis,segments,largestRadiusMeters,sagittaMeters,cornerDegrees,smoothMeridianShare,triangles
+Keel,4,panel,Y,8,0.55,0.04187,45.0,1.0,28
+Keel,8,truss,Y,8,1.2137,0.09239,45.0,1.0,44
+Keel,46,accent,Y,12,3.1998,0.10903,30.0,1.0,60
+Keel,50,hull lamp,Y,12,3.3499,0.11414,30.0,1.0,72
+Keel,59,accent,Y,12,7.39,0.25181,30.0,1.0,96
+Keel,81,hull lamp,Y,24,11.1499,0.09539,15.0,1.0,144
+Keel,82,truss,Y,24,11.37,0.09727,15.0,1.0,192
+Keel,83,panel,Y,24,11.57,0.09898,15.0,1.0,192
+Keel,84,hull,Y,24,10.9998,0.0941,15.0,1.0,240
+Keel,87,truss,Y,8,1.2137,0.09239,45.0,1.0,44
+Keel,90,panel,Y,8,0.55,0.04187,45.0,1.0,28
+Keel,93,truss,Y,24,14.9,0.12747,15.0,1.0,288
+DepotTier,6,truss,Y,8,0.53,0.04034,45.0,1.0,28
+DepotTier,7,truss,Y,8,0.53,0.04034,45.0,1.0,28
+DepotTier,16,truss,Y,8,0.53,0.04034,45.0,1.0,28
+DepotTier,17,truss,Y,8,0.53,0.04034,45.0,1.0,28
+DepotTier,18,panel,Y,12,4.7,0.16015,30.0,1.0,96
+DepotTier,19,panel,Y,12,4.7,0.16015,30.0,1.0,96
+DepotTier,24,hull,Y,12,7.0,0.23852,30.0,1.0,140
+DepotTank,18,truss,Y,16,2.13,0.04093,22.5,1.0,60
+DepotTank,32,truss,Y,16,2.13,0.04093,22.5,1.0,60
+DepotTank,34,panel,Y,24,4.92,0.04209,15.0,1.0,192
+DepotTank,35,panel,Y,24,4.92,0.04209,15.0,1.0,192
+DepotTank,47,truss,Y,24,7.16,0.06125,15.0,1.0,192
+DepotTank,48,truss,Y,24,7.16,0.06125,15.0,1.0,192
+DepotTank,52,hull lamp,Y,24,7.6498,0.06544,15.0,1.0,144
+DepotTank,53,hull lamp,Y,24,7.6498,0.06544,15.0,1.0,144
+DepotTank,55,panel,Y,24,7.78,0.06656,15.0,1.0,192
+DepotTank,57,hull,Y,24,7.4997,0.06416,15.0,1.0,480
+ShipyardEnd,16,hull,Y,12,6.9999,0.23852,30.0,1.0,48
+ShipyardEnd,17,panel,Y,12,7.25,0.24704,30.0,1.0,96
+ShipyardBay,6,panel,Y,8,0.9417,0.07168,45.0,1.0,44
+ShipyardBay,7,hull,Z,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,8,hull,Z,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,10,panel,Y,8,0.9417,0.07168,45.0,1.0,44
+ShipyardBay,13,hull,X,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,14,hull,X,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,15,hull,X,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,16,hull,X,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,20,hull,Z,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,21,hull,Z,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,44,hull,Z,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,45,hull,Z,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,49,hull,X,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,50,hull,X,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,51,hull,X,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,52,hull,X,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,54,panel,Y,8,0.9417,0.07168,45.0,1.0,44
+ShipyardBay,57,hull,Z,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,58,hull,Z,8,0.5883,0.04478,45.0,1.0,44
+ShipyardBay,61,panel,Y,8,0.9417,0.07168,45.0,1.0,44
+HabitatRing,77,hull,Y,12,6.9999,0.23852,30.0,1.0,144
+HabitatRing,103,hull,Y,40,24.96,0.07694,9.0,1.0,320
+HabitatRing,105,hull lamp,Y,40,26.1999,0.08077,9.0,1.0,880
+DockHub,35,hull panel,Y,12,10.0,0.34074,30.0,0.0,188
+DockArm,56,hull,X,20,2.2151,0.02727,18.0,1.0,76
+DockArm,62,truss,X,20,2.3733,0.02922,18.0,1.0,160
+DockArm,63,panel,X,20,2.2854,0.02814,18.0,1.0,160
+DockArm,64,truss,X,20,2.3206,0.02857,18.0,1.0,160
+DockArm,65,panel truss,X,24,2.7542,0.02356,15.0,0.82,480
+DockArm,78,accent,X,24,1.9484,0.01667,15.0,1.0,92
+CommandCore,4,panel,Y,8,0.55,0.04187,45.0,1.0,28
+CommandCore,8,truss,Y,8,1.2137,0.09239,45.0,1.0,44
+CommandCore,96,accent,Z,24,3.059,0.02617,15.0,1.0,92
+CommandCore,98,truss,Z,20,3.726,0.04587,18.0,1.0,160
+CommandCore,99,truss,Z,20,3.6432,0.04485,18.0,1.0,160
+CommandCore,100,hull,Z,20,3.4776,0.04282,18.0,1.0,76
+CommandCore,101,panel,Z,20,3.588,0.04417,18.0,1.0,160
+CommandCore,102,panel truss,Z,24,4.324,0.03699,15.0,0.71,480
+CommandCore,110,panel truss,Y,24,6.16,0.0527,15.0,1.0,284
+CommandCore,112,panel,Y,24,6.7,0.05732,15.0,1.0,192
+CommandCore,179,truss,Y,8,1.2137,0.09239,45.0,1.0,44
+CommandCore,182,panel,Y,8,0.55,0.04187,45.0,1.0,28
+CommandDeck,4,panel,Y,8,0.55,0.04187,45.0,1.0,28
+CommandDeck,8,truss,Y,8,1.2137,0.09239,45.0,1.0,44
+CommandDeck,83,truss,Y,8,1.2137,0.09239,45.0,1.0,44
+CommandDeck,86,panel,Y,8,0.55,0.04187,45.0,1.0,28
+CommandCap,1,panel,Y,8,0.63,0.04796,45.0,1.0,28
+CommandCap,20,panel,Y,8,0.63,0.04796,45.0,1.0,28
+CommandCap,21,accent,Z,8,1.3985,0.10646,45.0,1.0,44
+CommandCap,26,hull panel truss,Y,16,7.44,0.14296,22.5,1.0,188
+CommandCap,38,panel,Y,8,0.63,0.04796,45.0,1.0,28
+LabCore,50,accent hull panel,Y,12,13.0,0.44296,30.0,0.0,332
+LabBoom,0,panel,X,12,4.62,0.15742,30.0,1.0,96
+LabBoom,2,hull truss,X,12,4.4999,0.15333,30.0,1.0,160
+LabBoom,3,truss,X,10,1.42,0.0695,36.0,1.0,36
+ArrayMast,12,panel,Y,12,2.88,0.09813,30.0,1.0,44
+ArrayMast,13,panel,Y,12,2.88,0.09813,30.0,1.0,44
+ArrayMast,14,panel,Y,12,2.88,0.09813,30.0,1.0,44
+ArrayMast,15,hull lamp,Y,12,4.15,0.14141,30.0,1.0,72
+ArrayMast,16,hull,Y,12,3.9999,0.13629,30.0,1.0,48
+ArrayMast,39,truss,Z,12,1.27,0.04327,30.0,1.0,44
+ArrayTip,1,panel,Y,8,0.5825,0.04434,45.0,1.0,44
+ArrayTip,15,accent,Y,8,0.56,0.04263,45.0,1.0,28
+ArrayTip,16,accent,Y,8,0.56,0.04263,45.0,1.0,28
+ArrayTip,17,accent,Y,8,0.56,0.04263,45.0,1.0,28
+ArrayTip,18,accent,Y,8,0.56,0.04263,45.0,1.0,28
+ArrayTip,19,accent,Y,8,0.56,0.04263,45.0,1.0,28
+ArrayTip,23,truss,Y,8,1.21,0.09211,45.0,1.0,28
+ArrayTip,31,panel,Y,8,0.5825,0.04434,45.0,1.0,44
+Collar,36,panel,Y,8,2.88,0.21923,45.0,1.0,64
+Collar,41,hull,Y,8,7.0002,0.53286,45.0,1.0,96
+Collar,62,truss,Y,8,16.3269,1.24281,45.0,,576
+BuildFrame,42,truss,Y,8,34.3699,2.61625,45.0,,704
+ShieldField,0,glow,Y,112,140.0,0.05507,3.21,1.0,8064
+SeatShip,2,hull panel,Z,12,1.3356,0.04551,30.0,0.87,308
+SeatShip,6,panel,Y,16,1.8545,0.03563,22.5,1.0,60
+SeatShip,20,truss,Y,8,0.2568,0.01955,45.0,1.0,44
+SeatShip,25,truss,Y,8,0.2568,0.01955,45.0,1.0,44
+SeatShip,35,panel truss,Z,16,1.9435,0.03734,22.5,1.0,316
+SeatShip,38,truss,Z,16,1.5548,0.02988,22.5,1.0,128
+SeatShip,44,truss,Y,16,2.0638,0.03966,22.5,1.0,128
+SeatShip,50,hull panel,Z,12,1.3356,0.04551,30.0,0.87,308
+SurveyShip,1,panel,Z,12,0.9209,0.03138,30.0,1.0,44
+SurveyShip,2,glass,Z,12,0.5842,0.01991,30.0,1.0,44
+SurveyShip,10,panel,Y,10,0.7773,0.03804,36.0,1.0,36
+SurveyShip,34,accent,Z,8,0.5349,0.04072,45.0,1.0,44
+SurveyShip,36,truss,Y,8,0.2792,0.02125,45.0,1.0,44
+SurveyShip,45,truss,Y,8,0.2792,0.02125,45.0,1.0,44
+SurveyShip,47,truss,Z,8,0.2772,0.0211,45.0,1.0,28
+SurveyShip,48,accent,Z,8,0.5349,0.04072,45.0,1.0,44
+SurveyShip,52,lamp,Z,8,0.7723,0.05879,45.0,1.0,28
+SurveyShip,53,panel,Z,10,0.703,0.03441,36.0,1.0,36
+SurveyShip,54,accent,Z,8,0.8984,0.06839,45.0,1.0,44
+SurveyShip,57,truss,Z,12,1.2476,0.04251,30.0,1.0,44
+SurveyShip,61,panel truss,Z,16,2.624,0.05042,22.5,1.0,316
+SurveyShip,65,truss,Z,16,2.0992,0.04034,22.5,1.0,128
+SurveyShip,67,hull,Z,32,9.9018,0.04768,11.25,1.0,636
+SurveyShip,70,panel,Z,16,2.6933,0.05175,22.5,1.0,60
+SurveyShip,86,panel,Y,10,0.7773,0.03804,36.0,1.0,36
+SurveyShip,87,panel,Z,32,9.981,0.04806,11.25,1.0,256
+SurveyShip,88,truss,Z,32,9.882,0.04758,11.25,1.0,256
+SurveyShip,92,panel,Z,12,0.9209,0.03138,30.0,1.0,44
+SurveyShip,93,glass,Z,12,0.5842,0.01991,30.0,1.0,44
+GuardShip,23,truss,Y,8,0.2806,0.02136,45.0,1.0,44
+GuardShip,26,truss,Y,8,0.2806,0.02136,45.0,1.0,44
+GuardShip,30,panel,Y,16,3.3853,0.06505,22.5,1.0,60
+GuardShip,31,truss,Y,16,3.5556,0.06832,22.5,1.0,128
+GuardShip,78,truss,Y,16,3.5556,0.06832,22.5,1.0,128
+GuardShip,79,truss,Y,16,3.5556,0.06832,22.5,1.0,128
+GuardShip,80,panel,Y,16,3.3853,0.06505,22.5,1.0,60
+GuardShip,81,panel,Y,16,3.3853,0.06505,22.5,1.0,60
+GuardShip,84,truss,Y,8,0.2806,0.02136,45.0,1.0,44
+GuardShip,87,truss,Y,8,0.2806,0.02136,45.0,1.0,44
+Freighter,63,truss,Z,8,0.3239,0.02466,45.0,1.0,44
+Freighter,64,truss,Z,8,0.3239,0.02466,45.0,1.0,44
+Freighter,66,truss,X,8,0.4526,0.03445,45.0,1.0,44
+Freighter,69,panel,X,12,1.2211,0.04161,30.0,1.0,44
+Freighter,71,truss,X,12,1.4613,0.04979,30.0,1.0,44
+Freighter,158,panel truss,Z,16,2.8957,0.05564,22.5,0.91,316
+Freighter,160,truss,Z,16,2.3165,0.04451,22.5,1.0,128
+Freighter,233,panel truss,Z,16,2.8957,0.05564,22.5,0.91,316
+Freighter,235,truss,Z,16,2.3165,0.04451,22.5,1.0,128
+Freighter,236,truss,X,12,1.4613,0.04979,30.0,1.0,44
+Freighter,252,panel,X,12,1.2211,0.04161,30.0,1.0,44
+Freighter,253,truss,X,8,0.4526,0.03445,45.0,1.0,44
+Freighter,258,truss,Z,8,0.3239,0.02466,45.0,1.0,44
+Freighter,259,truss,Z,8,0.3239,0.02466,45.0,1.0,44
+Settler,2,truss,Z,16,6.1256,0.1177,22.5,1.0,128
+Settler,3,truss,Z,16,6.1256,0.1177,22.5,1.0,128
+Settler,20,hull,Z,16,5.87,0.11279,22.5,1.0,256
+Settler,28,accent hull panel,Z,12,4.393,0.14969,30.0,0.77,116
+Settler,30,panel,Z,12,3.6735,0.12517,30.0,1.0,96
+Settler,31,panel,Z,12,3.6735,0.12517,30.0,1.0,96
+Settler,37,truss,Z,12,1.7515,0.05968,30.0,1.0,44
+Settler,41,accent hull panel,Z,12,4.393,0.14969,30.0,0.77,116
+Settler,43,truss,Z,12,1.7515,0.05968,30.0,1.0,44
+Settler,52,panel truss,Z,16,4.1658,0.08005,22.5,0.89,316
+Settler,54,truss,Z,16,3.3327,0.06404,22.5,1.0,128
+Settler,55,truss,Z,16,3.3327,0.06404,22.5,1.0,128
+Settler,61,panel truss,Z,16,4.1658,0.08005,22.5,0.89,316
+Settler,62,accent,Z,8,0.5115,0.03893,45.0,1.0,44
+Settler,64,accent,Z,8,0.5115,0.03893,45.0,1.0,44
+Settler,89,truss,Z,16,6.1256,0.1177,22.5,1.0,128
+Settler,90,truss,Z,16,6.1256,0.1177,22.5,1.0,128
+Settler,91,hull,Z,16,5.87,0.11279,22.5,1.0,256
+Settler,92,hull,Z,16,5.87,0.11279,22.5,1.0,256
+Settler,93,truss,Z,16,6.1256,0.1177,22.5,1.0,128
+Settler,94,truss,Z,16,6.1256,0.1177,22.5,1.0,128
+Settler,101,truss,Z,16,1.2876,0.02474,22.5,1.0,60
+Settler,110,panel,Z,16,2.5374,0.04875,22.5,1.0,60
+Settler,121,accent,Z,8,0.5115,0.03893,45.0,1.0,44
+Settler,123,accent,Z,8,0.5115,0.03893,45.0,1.0,44
+Settler,124,panel truss,Z,16,4.1658,0.08005,22.5,0.89,316
+Settler,130,truss,Z,16,3.3327,0.06404,22.5,1.0,128
+Settler,131,truss,Z,16,3.3327,0.06404,22.5,1.0,128
+Settler,133,panel truss,Z,16,4.1658,0.08005,22.5,0.89,316
+Settler,136,panel,Z,24,7.0346,0.06018,15.0,1.0,192
+Settler,143,truss,Z,12,1.7515,0.05968,30.0,1.0,44
+Settler,145,accent hull panel,Z,12,4.393,0.14969,30.0,0.77,116
+Settler,149,truss,Z,12,1.7515,0.05968,30.0,1.0,44
+Settler,152,hull lamp panel truss,Z,32,15.1484,0.07294,11.25,1.0,1084
+Settler,156,panel,Z,12,3.6735,0.12517,30.0,1.0,96
+Settler,157,panel,Z,12,3.6735,0.12517,30.0,1.0,96
+Settler,159,truss,Z,32,10.3388,0.04978,11.25,1.0,256
+Settler,160,accent hull panel,Z,12,4.393,0.14969,30.0,0.77,116
+Settler,162,panel,Z,24,11.7116,0.10019,15.0,1.0,192
+Settler,169,hull,Z,16,5.87,0.11279,22.5,1.0,256
+Settler,181,panel,Z,32,15.3757,0.07404,11.25,1.0,256
+Settler,182,truss,Z,32,15.4514,0.0744,11.25,1.0,256
+Settler,188,truss,Z,16,6.1256,0.1177,22.5,1.0,128
+Settler,189,truss,Z,16,6.1256,0.1177,22.5,1.0,128
+Raider,10,panel truss,Z,16,2.3873,0.04587,22.5,0.67,316
+Raider,12,accent lamp panel truss,Z,12,2.4666,0.08405,30.0,0.76,188
+Raider,13,truss,Z,16,1.9098,0.0367,22.5,1.0,128
+Raider,14,truss,Z,12,2.3972,0.08168,30.0,1.0,96
+Raider,26,hull,Z,8,1.0473,0.07972,45.0,1.0,44
+Raider,27,truss,Z,8,0.5934,0.04517,45.0,1.0,44
+Raider,28,accent,Z,8,0.5351,0.04074,45.0,1.0,44
+Raider,30,truss,Y,8,0.2784,0.02119,45.0,1.0,44
+Raider,33,truss,Y,8,0.2784,0.02119,45.0,1.0,44
+Raider,35,accent,Z,8,0.5351,0.04074,45.0,1.0,44
+Raider,61,panel truss,Z,16,2.3873,0.04587,22.5,0.67,316
+Raider,63,lamp panel truss,Z,12,2.4666,0.08405,30.0,0.76,188
+Raider,64,truss,Z,16,1.9098,0.0367,22.5,1.0,128
+Raider,65,truss,Z,12,2.3972,0.08168,30.0,1.0,96
+Exhaust,0,glow,Z,32,0.7415,0.00357,11.25,,32
