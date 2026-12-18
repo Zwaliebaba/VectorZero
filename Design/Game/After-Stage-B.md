@@ -24,7 +24,7 @@
 
 **What it would be.** The first operation a player drafts (D40, S-02 of the plan): an aim, a force and thrust, an end, dated expectations. The player risks only what they chose to send (D11). It reopens D150's set-aside, "a raiders' base that can be found and struck, as Arden's is" (`Stage-B.md:108`).
 
-**Through the wreck.** The raiders killed the first expedition and still live off its wrecks (D277). Their base is where they live, so it is where the question the premise leaves open is asked: who the raiders are, and why they stay (`Game/Story.md`, ring 3).
+**Through the wreck.** The raiders killed the first expedition and still live off its wrecks (D277). Their base is where they live, so it is where the question the premise left open is answered: who the raiders are, and why they stay. D344 decides the answer, the enemy of an old war, and ring 3 is proposed as where the ruler learns it (`Game/Story-Arc.md`, section 4).
 
 ### Tessaly Reach
 
@@ -32,11 +32,11 @@
 
 **What it would be.** Reach: a colony a month's flight away, governed where the light delay is hours. It is also where open question 18 is asked, by a headless run with a governed colony there, the delay on and off (D272, N-09 of the plan). That run's result is part of Tessaly's case.
 
-**Through the wreck.** The premise gives Tessaly Reach no part. Premise A made it the first ruler's colony at the end of the collectors' chain; the wreck, as decided, says nothing about it (`Game/Story.md`, section 9).
+**Through the wreck.** The premise gives Tessaly Reach no part. Premise A made it the first ruler's colony at the end of the collectors' chain; the wreck, as decided, says nothing about it (`Game/Story.md`, section 9). By the leader's reading of 18 December 2026, D346, the Reach is where a door into the Dark stands, and ring 4 is told there (`Game/Story-Arc.md`, section 2). Until the owner confirms it, no part is decided.
 
 ### What the premise does to the choice
 
-**Proposed, as a reading for the owner.** Under the wreck the two aims no longer weigh the same. The base carries the story's open question; Tessaly carries none. A player who follows the story is drawn to the base, so the story leans the choice there before G1B has given its answers. That is a bias in the evidence, not a reason: the three answers below are read as they come, and a player who names Tessaly unprompted counts for more because nothing in the story sent them there. If the owner wants Tessaly to carry the story too, it needs a part in it, and that is an open point of the story's (`Game/Story.md`, section 9), not of this page.
+**Proposed, as a reading for the owner.** Under the wreck the two aims no longer weigh the same. The base carries the story's open question; Tessaly carries none. A player who follows the story is drawn to the base, so the story leans the choice there before G1B has given its answers. That is a bias in the evidence, not a reason: the three answers below are read as they come, and a player who names Tessaly unprompted counts for more because nothing in the story sent them there. If the owner wants Tessaly to carry the story too, it needs a part in it, and that is an open point of the story's (`Game/Story.md`, section 9), not of this page. As worked out on 18 December 2026 the story gives both a part, in an order: the base says who the raiders are, and the Reach where they come from (`Game/Story-Arc.md`, section 4). None of it is in the build G1B is played on, so the three answers stay unprompted.
 
 ## 3. The three answers G1B is made to give
 
@@ -50,7 +50,7 @@
 
 ## 4. Set aside for this stage's opening
 
-**Raids that recur on a schedule.** D120's set-aside of recurring raider pressure stands. The one loss stage B has falls on absence: a colony is lost by two days away (review of 14 December, F2-15). More raids would multiply that loss. P-14's advocate conceded them: a run to day 56 "shows the tables run out; it does not show raiders are what should fill them".
+**Raids that recur on a schedule.** D120's set-aside of recurring raider pressure stands. The one loss stage B has falls on absence: a colony is lost by two days away (review of 14 December, F2-15). More raids would multiply that loss. P-14's advocate conceded them: a run to day 56 "shows the tables run out; it does not show raiders are what should fill them". D345's tide does not reopen it: the return is paced by ages and designed with this stage, and what it must not become is on `Game/Story-Arc.md`, section 6.
 
 ## 5. What the stage needs, in the plan
 
