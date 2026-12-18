@@ -127,7 +127,8 @@ enum class Glyph : std::uint8_t
   Envelope,
   Ship,
   Vector,
-  DiamondOutline // ◇
+  DiamondOutline, // ◇
+  Gear            // ⚙: settings
 };
 
 /// One row of an option group: a bold label, up to three lines of detail, and an optional badge.
@@ -323,6 +324,15 @@ public:
   /// True in the frame it is activated.
   bool Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emphasis _emphasis = Emphasis::Secondary);
 
+  /// A slider: a track across _visual with a knob at _share, from 0 at the left to 1 at the right. A touch or a click on it
+  /// puts the knob there and a drag moves it; with the keyboard focus on it, Left and Right move it by _step, while Up,
+  /// Down and Tab move the focus on. _share is clamped to 0 to 1. True in each frame it changes _share.
+  bool Slider(WidgetId _id, const Rect& _visual, float& _share, float _step);
+
+  /// Takes every touch on _area that no control drawn after it takes, and does nothing with it: the ground of a page laid
+  /// over targets it hides. It is never focused and never activated.
+  void Block(const Rect& _area);
+
   /// Flips _on when activated, and returns true then.
   bool Toggle(WidgetId _id, const Rect& _visual, std::wstring_view _label, bool& _on, ToggleLook _look = ToggleLook::Box);
 
@@ -454,6 +464,28 @@ public:
   {
     return m_escape;
   }
+  /// Escape for the one surface that answers it, which no later reader of EscapePressed sees in this frame: a page open
+  /// over a screen whose own sheets also close on Escape. True when it was pressed.
+  bool TakeEscape() noexcept
+  {
+    return std::exchange(m_escape, false);
+  }
+
+  // ── What the interface's cues read (D329) ────────────────────────────────────────────────────
+  /// How many targets were activated in this frame, by a tap, a click or Enter: a drag, a pan or a pinch is none.
+  [[nodiscard]] std::size_t Activations() const noexcept
+  {
+    return m_activated.size();
+  }
+  /// How many sheets opened in the last frame drawn, and how many began to close.
+  [[nodiscard]] std::size_t SheetsOpened() const noexcept
+  {
+    return m_previousSheetsOpened;
+  }
+  [[nodiscard]] std::size_t SheetsClosed() const noexcept
+  {
+    return m_previousSheetsClosed;
+  }
 
 private:
   struct ListArea
@@ -523,6 +555,7 @@ private:
     std::int64_t closeDuration;
     std::optional<std::int64_t> closing;
     bool visible;
+    bool sheet = false; // a sheet, whose opening and closing the cues hear; not a popover's panel
   };
   std::vector<Motion> m_motion;
   std::vector<Surface> m_surfaces;
@@ -539,7 +572,7 @@ private:
   float m_releaseStrength = 0.0f;
   void Release(std::optional<WidgetId> _id, bool _valid) noexcept;
   void PressFeedback(WidgetId _id, const Rect& _visual, float _opacity = 0.0f);
-  void Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, std::int64_t _close);
+  void Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, std::int64_t _close, bool _sheet = false);
 
   TextMeasure m_measure;
   Theme m_theme;
@@ -576,6 +609,16 @@ private:
   bool m_arrowsHeld = false;    // claimed in the frame before: this frame's arrows are the view's
   bool m_escape = false;
   bool m_anotherFrame = false;
+  std::optional<WidgetId> m_sliderDrag; // the slider a pointer went down on, while it is held
+  std::vector<WidgetId> m_sliders;      // this frame's sliders, which keep Left and Right
+  std::vector<WidgetId> m_previousSliders;
+  std::vector<std::pair<WidgetId, int>> m_sliderSteps; // Left and Right kept by the slider with the focus, in this frame
+  std::vector<WidgetId> m_blocks;
+  std::vector<WidgetId> m_previousBlocks;
+  std::size_t m_sheetsOpened = 0;
+  std::size_t m_sheetsClosed = 0;
+  std::size_t m_previousSheetsOpened = 0;
+  std::size_t m_previousSheetsClosed = 0;
 };
 
 } // namespace NeuronClient

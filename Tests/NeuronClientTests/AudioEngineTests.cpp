@@ -161,6 +161,65 @@ public:
 };
 
 // ADR-082: the engine takes every call whether or not it has a device. CI's runners may have none.
+// D329: the game falls quiet when it loses the player's attention, on an injected clock in milliseconds.
+TEST_CLASS(AttentionFadeTests)
+{
+public:
+  TEST_METHOD(LosingAttentionFadesOutOverHalfASecondAndThenStops)
+  {
+    NeuronClient::AttentionFade fade;
+    Assert::AreEqual(1.0f, fade.Volume(0));
+    fade.Set(false, 1'000);
+    Assert::AreEqual(1.0f, fade.Volume(1'000));
+    Assert::AreEqual(0.5f, fade.Volume(1'250), 1e-4f);
+    Assert::IsTrue(fade.Running(1'499), L"It runs while it fades, so that the fade is heard");
+    Assert::AreEqual(0.0f, fade.Volume(1'500));
+    Assert::IsFalse(fade.Running(1'500), L"Out, the engine stops and every voice holds its place");
+    Assert::IsFalse(fade.Running(60'000));
+  }
+
+  TEST_METHOD(ComingBackRunsAtOnceAndFadesIn)
+  {
+    NeuronClient::AttentionFade fade;
+    fade.Set(false, 0);
+    fade.Set(true, 10'000);
+    Assert::IsTrue(fade.Running(10'000));
+    Assert::AreEqual(0.0f, fade.Volume(10'000));
+    Assert::AreEqual(0.5f, fade.Volume(10'250), 1e-4f);
+    Assert::AreEqual(1.0f, fade.Volume(10'500));
+    Assert::IsTrue(fade.Settled(10'500));
+  }
+
+  TEST_METHOD(AReturnMidwayTurnsTheFadeAboutFromWhereItStands)
+  {
+    NeuronClient::AttentionFade fade;
+    fade.Set(false, 0);
+    fade.Set(true, 100); // at 0.8
+    Assert::AreEqual(0.8f, fade.Volume(100), 1e-4f);
+    Assert::AreEqual(1.0f, fade.Volume(200), 1e-4f, L"A fifth of the way back takes a fifth of the time");
+    Assert::IsTrue(fade.Running(150));
+  }
+
+  TEST_METHOD(TheSameAttentionTwiceChangesNothing)
+  {
+    NeuronClient::AttentionFade fade;
+    fade.Set(false, 0);
+    fade.Set(false, 400);
+    Assert::AreEqual(0.0f, fade.Volume(500), L"The fade began at 0, not again at 400");
+  }
+
+  TEST_METHOD(TheEngineTakesTheAttentionAndTheBusesBeforeItStarts)
+  {
+    NeuronClient::AudioEngine engine;
+    Assert::IsTrue(engine.Attending());
+    engine.SetAttending(false);
+    Assert::IsFalse(engine.Attending());
+    engine.SetBusVolume(NeuronClient::AudioBus::Music, 0.36f);
+    Assert::AreEqual(0.36f, engine.BusVolume(NeuronClient::AudioBus::Music));
+    Assert::AreEqual(1.0f, engine.BusVolume(NeuronClient::AudioBus::Effects));
+  }
+};
+
 TEST_CLASS(AudioEngineTests)
 {
 public:

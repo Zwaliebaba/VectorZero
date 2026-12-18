@@ -39,13 +39,19 @@ struct TopBarFacts
   std::optional<double> wallSeconds; // the wall clock while the screen is awake, for a changed figure's flash
   CommonLogic::SimTime now;
   CommonLogic::SimDuration startSinceMonday;
+  bool gear = false;         // the gear that opens the Settings page (D332), on the Outpost and System map screens
+  bool settingsOpen = false; // the page is open: the gear is lit as a tab shown is
 };
 
 /// What the top bar asks for on one frame.
 struct TopBarResult
 {
   std::optional<SystemTab> chosen; // a tab tapped, or its key pressed: 1 for the outpost, 2 for the map
+  bool settings = false;           // the gear tapped
 };
+
+/// The gear's target on the top bar, for tests to touch.
+inline constexpr NeuronClient::WidgetId TOP_BAR_GEAR = NeuronClient::MakeId("top-gear");
 
 /// How much of each store the top bar shows (D201): a store never leaves the bar. Where both do not fit,
 /// the limit ("/ 150") goes first, or else the word over the amount, which the sign already says, then
@@ -114,6 +120,7 @@ struct TopBarLayout
   NeuronClient::Rect outpostTab;
   NeuronClient::Rect mapTab;
   bool twoRows = false;
+  std::optional<NeuronClient::Rect> gear;      // what the gear is drawn in; its target is a full 9 mm about its middle
   StoreDetail storeDetail = StoreDetail::Full; // how much of the stores fitted (D201)
   std::vector<NeuronClient::Rect> stores;      // each store's block, materials first, then propellant
   std::optional<NeuronClient::Rect> staff;     // the staff's block, where it fitted

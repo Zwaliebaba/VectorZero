@@ -701,4 +701,155 @@ public:
   }
 };
 
+// C-38 (D332): the kit's slider, the ground a page lays over what it hides, and what the interface's cues read (D329).
+TEST_CLASS(SliderTests)
+{
+public:
+  // The track runs 100 to 500 px across, between the knob's half widths: 5 mm a knob at 10 px a millimetre.
+  static constexpr Rect TRACK = {75, 100, 525, 190};
+
+  TEST_METHOD(ATapPutsTheKnobWhereItLands)
+  {
+    Harness harness;
+    float share = 1.0f;
+    bool changed = false;
+    const auto build = [&](NeuronClient::Ui& _ui) { changed = _ui.Slider(SLIDER, TRACK, share, 0.05f); };
+    harness.Frame({}, build);
+    Assert::IsFalse(changed);
+    harness.Frame({Event(InputKind::Press, {200, 140}), Event(InputKind::Tap, {200, 140})}, build);
+    Assert::IsTrue(changed);
+    Assert::AreEqual(0.25f, share, 1e-4f);
+    harness.Frame({}, build);
+    Assert::IsFalse(changed, L"Nothing more moves it");
+  }
+
+  TEST_METHOD(ADragMovesTheKnobAndPlaysNoActivation)
+  {
+    Harness harness;
+    float share = 0.0f;
+    std::size_t activations = 0;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      static_cast<void>(_ui.Slider(SLIDER, TRACK, share, 0.05f));
+      activations += _ui.Activations();
+    };
+    harness.Frame({}, build);
+    InputEvent pan = Event(InputKind::Pan, {400, 300});
+    harness.Frame({Event(InputKind::Press, {100, 140}), Event(InputKind::PanStart, {100, 140}), pan}, build);
+    Assert::AreEqual(0.75f, share, 1e-4f, L"It follows the pointer across, wherever it is held up or down");
+    harness.Frame({Event(InputKind::Pan, {900, 140})}, build);
+    Assert::AreEqual(1.0f, share, 1e-4f, L"Clamped at its end");
+    harness.Frame({Event(InputKind::PanEnd, {900, 140})}, build);
+    harness.Frame({Event(InputKind::Pan, {100, 140})}, build);
+    Assert::AreEqual(1.0f, share, 1e-4f, L"Let go, it no longer follows");
+    Assert::AreEqual(std::size_t{0}, activations, L"A drag is no activation");
+  }
+
+  TEST_METHOD(WithTheFocusLeftAndRightStepItAndUpAndDownMoveOn)
+  {
+    Harness harness;
+    float share = 0.52f;
+    bool buttonFocused = false;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      static_cast<void>(_ui.Slider(SLIDER, TRACK, share, 0.05f));
+      static_cast<void>(_ui.Button(BUTTON, {75, 300, 525, 390}, L"Next"));
+      buttonFocused = _ui.KeyboardFocus() == BUTTON;
+    };
+    harness.Frame({}, build);
+    harness.Frame({KeyPress(NeuronClient::Key::Tab)}, build);
+    harness.Frame({KeyPress(NeuronClient::Key::Right)}, build);
+    Assert::AreEqual(0.55f, share, 1e-4f, L"From the nearest step, one step up");
+    harness.Frame({KeyPress(NeuronClient::Key::Left), KeyPress(NeuronClient::Key::Left)}, build);
+    Assert::AreEqual(0.45f, share, 1e-4f);
+    Assert::IsFalse(buttonFocused, L"Left and Right stay with the slider");
+    harness.Frame({KeyPress(NeuronClient::Key::Down)}, build);
+    harness.Frame({}, build);
+    Assert::IsTrue(buttonFocused, L"Down moves the focus on");
+    harness.Frame({KeyPress(NeuronClient::Key::Right)}, build);
+    Assert::AreEqual(0.45f, share, 1e-4f, L"Without the focus the keys leave it be");
+  }
+
+  TEST_METHOD(ABlockTakesATapAndActivatesNothing)
+  {
+    Harness harness;
+    bool under = false;
+    bool over = false;
+    std::size_t activations = 0;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      under = _ui.Button(BUTTON, {100, 100, 700, 700}, L"Under");
+      _ui.Block({200, 200, 800, 800});
+      over = _ui.Button(OVER, {300, 300, 400, 390}, L"Over");
+      activations = _ui.Activations();
+    };
+    harness.Frame({}, build);
+    harness.Frame({Event(InputKind::Tap, {600, 600})}, build);
+    Assert::IsFalse(under, L"What the page covers takes no touch through it");
+    Assert::AreEqual(std::size_t{0}, activations);
+    harness.Frame({Event(InputKind::Tap, {350, 345})}, build);
+    Assert::IsTrue(over, L"What is drawn on the page takes its touch");
+    Assert::AreEqual(std::size_t{1}, activations);
+    harness.Frame({Event(InputKind::Tap, {150, 150})}, build);
+    Assert::IsTrue(under, L"Outside the page, what is under is touched as ever");
+  }
+
+  TEST_METHOD(ASheetOpeningAndClosingIsCountedOnceAndAPopoverNot)
+  {
+    Harness harness;
+    bool sheet = true;
+    bool popover = false;
+    std::size_t opened = 0;
+    std::size_t closed = 0;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      opened = _ui.SheetsOpened();
+      closed = _ui.SheetsClosed();
+      if (sheet)
+      {
+        _ui.Sheet(SHEET, {100, 100, 600, 900}, _ui.Colors().panel);
+      }
+      if (popover)
+      {
+        _ui.OpenPopover(POPOVER);
+        static_cast<void>(_ui.Popover(POPOVER, {700, 100, 800, 160}, {200, 100}, [](NeuronClient::Ui&, const Rect&) {}));
+      }
+    };
+    harness.Frame({}, build);
+    harness.Frame({}, build);
+    Assert::AreEqual(std::size_t{1}, opened, L"The frame before opened it");
+    harness.Frame({}, build);
+    Assert::AreEqual(std::size_t{0}, opened, L"Shown again, it is not opened again");
+    sheet = false;
+    harness.Frame({}, build);
+    harness.Frame({}, build);
+    Assert::AreEqual(std::size_t{1}, closed);
+    popover = true;
+    harness.Frame({}, build);
+    harness.Frame({}, build);
+    Assert::AreEqual(std::size_t{0}, opened, L"A popover is a press, not a panel");
+  }
+
+  TEST_METHOD(EscapeTakenIsSeenByNoOneAfter)
+  {
+    Harness harness;
+    bool taken = false;
+    bool seen = true;
+    harness.Frame({KeyPress(NeuronClient::Key::Escape)},
+                  [&](NeuronClient::Ui& _ui)
+                  {
+                    taken = _ui.TakeEscape();
+                    seen = _ui.EscapePressed();
+                  });
+    Assert::IsTrue(taken);
+    Assert::IsFalse(seen);
+  }
+
+private:
+  static constexpr NeuronClient::WidgetId SLIDER = NeuronClient::MakeId("slider");
+  static constexpr NeuronClient::WidgetId OVER = NeuronClient::MakeId("over");
+  static constexpr NeuronClient::WidgetId SHEET = NeuronClient::MakeId("sheet");
+  static constexpr NeuronClient::WidgetId POPOVER = NeuronClient::MakeId("popover");
+};
+
 } // namespace NeuronClientTests

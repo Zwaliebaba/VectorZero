@@ -7,7 +7,16 @@ usage: python3 Tools/Sounds/MakePlaceholderSounds.py
   ShipEngine.wav   4 s, mono, 44,100 Hz, 16-bit: a rumble and a roar with the hum and the whine of the turbopumps,
                    with enough above 200 Hz to be heard on a tablet's speakers.
 
-Both loop without a seam: every tone makes a whole number of cycles in the file, and the noise is folded so that its last
+The interface's, the reports' and the alerts' cues (D329, GameApp/Cues.h), each mono, 44,100 Hz, 16-bit, played once:
+
+  UiPress.wav         40 ms: a soft tick, a control activated.
+  OrderConfirmed.wav  220 ms: two notes rising a fourth, E5 to A5, an order sent.
+  PanelOpen.wav       150 ms: a breath of noise rising, a sheet opened.
+  PanelClose.wav      120 ms: the same falling, a sheet closed.
+  Report.wav          450 ms: a soft bell on G5 and C6, a card arrived.
+  Threat.wav          900 ms: a low two-tone pulse, three times, a raid, an assault or a store losing its output.
+
+The background and the engine loop without a seam: every tone makes a whole number of cycles in the file, and the noise is folded so that its last
 samples run into its first. The noise is seeded, so the files are the same bytes at every run. It needs numpy.
 """
 
@@ -109,6 +118,70 @@ def ShipEngine(_random):
   return rate, Normalized([engine], -3.0)
 
 
+def Envelope(_frames, _rate, _attackSeconds, _decaySeconds):
+  """A quick rise and an exponential fall, so that a cue starts and ends at silence without a click."""
+  time = numpy.arange(_frames) / _rate
+  attack = numpy.clip(time / _attackSeconds, 0.0, 1.0)
+  release = numpy.clip((_frames / _rate - time) / 0.004, 0.0, 1.0)
+  return attack * numpy.exp(-time / _decaySeconds) * release
+
+
+def Sine(_frames, _rate, _hertz):
+  return numpy.sin(2.0 * numpy.pi * _hertz * numpy.arange(_frames) / _rate)
+
+
+def UiPress(_random):
+  rate = 44100
+  frames = int(rate * 0.04)
+  tick = 0.7 * Sine(frames, rate, 1800.0) + 0.3 * LowPass(_random.standard_normal(frames), 0.5, 1)
+  return rate, Normalized([tick * Envelope(frames, rate, 0.001, 0.008)], -9.0)
+
+
+def OrderConfirmed(_random):
+  rate = 44100
+  note = int(rate * 0.11)
+  first = (Sine(note, rate, 659.25) + 0.3 * Sine(note, rate, 1318.5)) * Envelope(note, rate, 0.003, 0.05)
+  second = (Sine(note, rate, 880.0) + 0.3 * Sine(note, rate, 1760.0)) * Envelope(note, rate, 0.003, 0.06)
+  return rate, Normalized([numpy.concatenate([first, second])], -6.0)
+
+
+def Swish(_random, _seconds, _rising):
+  rate = 44100
+  frames = int(rate * _seconds)
+  noise = _random.standard_normal(frames)
+  # A one-pole low-pass whose corner sweeps up, or down, across the cue.
+  sweep = numpy.linspace(0.05, 0.4, frames) if _rising else numpy.linspace(0.4, 0.05, frames)
+  out = numpy.empty(frames)
+  state = 0.0
+  for index in range(frames):
+    state += sweep[index] * (noise[index] - state)
+    out[index] = state
+  shape = numpy.sin(numpy.pi * numpy.arange(frames) / frames)
+  return rate, Normalized([out * shape], -9.0)
+
+
+def Report(_random):
+  rate = 44100
+  frames = int(rate * 0.45)
+  bell = Sine(frames, rate, 783.99) * Envelope(frames, rate, 0.004, 0.16)
+  later = int(rate * 0.12)
+  upper = numpy.zeros(frames)
+  upper[later:] = Sine(frames - later, rate, 1046.5) * Envelope(frames - later, rate, 0.004, 0.14)
+  return rate, Normalized([bell + 0.8 * upper], -6.0)
+
+
+def Threat(_random):
+  rate = 44100
+  pulse = int(rate * 0.3)
+  pulses = []
+  for hertz in (440.0, 349.23, 440.0):
+    tone = Sine(pulse, rate, hertz)
+    # A square's odd harmonics, softened, so that it carries on small speakers.
+    tone = tone + 0.33 * Sine(pulse, rate, hertz * 3.0) + 0.2 * Sine(pulse, rate, hertz * 5.0)
+    pulses.append(tone * Envelope(pulse, rate, 0.006, 0.12))
+  return rate, Normalized([numpy.concatenate(pulses)], -3.0)
+
+
 def main():
   OUT.mkdir(parents=True, exist_ok=True)
   random = numpy.random.default_rng(SEED)
@@ -116,6 +189,10 @@ def main():
   WriteWav(OUT / 'Background.wav', rate, channels)
   rate, channels = ShipEngine(random)
   WriteWav(OUT / 'ShipEngine.wav', rate, channels)
+  for name, make in (('UiPress', UiPress), ('OrderConfirmed', OrderConfirmed), ('PanelOpen', lambda _r: Swish(_r, 0.15, True)),
+                     ('PanelClose', lambda _r: Swish(_r, 0.12, False)), ('Report', Report), ('Threat', Threat)):
+    rate, channels = make(random)
+    WriteWav(OUT / f'{name}.wav', rate, channels)
   return 0
 
 
