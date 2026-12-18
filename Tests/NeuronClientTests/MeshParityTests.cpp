@@ -237,7 +237,7 @@ template <typename Record> [[nodiscard]] std::vector<std::uint8_t> DrawOnWarp(Ne
                     });
 }
 
-/// The sky that MeshParityTests compares (D362): BackdropPS.hlsl over the whole target, on a camera turned and tilted, whose
+/// The sky that MeshParityTests compares (D363): BackdropPS.hlsl over the whole target, on a camera turned and tilted, whose
 /// axis is off the middle. Tools/ScreenPreview/SlabGolden.py draws the preview's picture of it with the same figures.
 constexpr float SKY_FOCAL_PIXELS = 400.0f;
 constexpr float SKY_CELL_PIXELS = 18.9f; // 2.5 mm at the desktop's 7.56 px/mm
@@ -346,7 +346,7 @@ struct Difference
 
 // ADR-079: the game's mesh pass, on WARP, and Tools/ScreenPreview draw the textured slab alike, as they draw it bare: the
 // preview's pictures (Tools/ScreenPreview/SlabGolden.py) against the pass read back from the GPU. The engine's glow (C-46)
-// and the sky (D362) are held the same way.
+// and the sky (D363) are held the same way.
 TEST_CLASS(MeshParityTests)
 {
 public:
@@ -433,7 +433,7 @@ public:
 
   TEST_METHOD(TheGamesBackdropAndThePreviewDrawTheSkyAlike)
   {
-    // D362: BackdropPS.hlsl as the game compiles it, run on WARP, against Tools/ScreenPreview/Render.py's mirror of it, which
+    // D363: BackdropPS.hlsl as the game compiles it, run on WARP, against Tools/ScreenPreview/Render.py's mirror of it, which
     // MapMetrics.py measures: the clouds, their lanes, the stars and their crosses, and the dither.
     NeuronClient::GraphicsDevice device;
     Assert::IsTrue(device.Create(true), L"a WARP device");
