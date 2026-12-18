@@ -22,8 +22,17 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
 {
   m_background = m_engine.Load(_audioFolder / BACKGROUND_SOUND_FILE);
   m_shipEngine = m_engine.Load(_audioFolder / SHIP_ENGINE_SOUND_FILE);
-  static_cast<void>(m_engine.Play(m_background, NeuronClient::AudioBus::Music, BACKGROUND_VOLUME, true, BACKGROUND_FADE_IN_MILLISECONDS));
   m_engine.Start();
+}
+
+void Soundscape::StartBackground()
+{
+  if (m_backgroundStarted)
+  {
+    return;
+  }
+  m_backgroundStarted = true;
+  static_cast<void>(m_engine.Play(m_background, NeuronClient::AudioBus::Music, BACKGROUND_VOLUME, true, BACKGROUND_FADE_IN_MILLISECONDS));
 }
 
 void Soundscape::HearArrival(const ArrivalHearing& _hearing)

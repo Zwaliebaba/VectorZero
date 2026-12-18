@@ -119,7 +119,7 @@ A later launch opens on the lit station while the empire is one bound group, and
   2. Hollin, full, over the ship's nose, which points back the way it came since it flies tail first; then down to Cradle's limb.
   3. A ship of the first expedition crosses Hollin's face with no light of its own, and the second line.
   4. The station ahead, a shape that hides stars, and the third line.
-  5. Close on the bell, from ahead of the ship and riding with it: the core warms from dark through red and orange to white, the ember of shot 7 in reverse (D333).
+  5. Close on the bell, from ahead of the ship and riding with it: the core warms to white in the star's light, which falls into the bell: grey, then salmon, then pale yellow, then white, where the ember of shot 8, in shade, goes white, orange, red and out (D333, D334).
   6. From behind Command: the white point of its throat, and the burn.
   7. From the side, wide: the turn-over and the docking, the ship small against Command.
   8. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The station is then wholly dark.

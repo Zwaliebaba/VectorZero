@@ -31,7 +31,12 @@ using NeuronClient::Rect;
 using NeuronClient::TextStyle;
 
 /// The story's premise (D277; Game/Story.md, section 3), told here on every device as the ship closes on the dark
-/// station (D309).
+/// station (D309): its three sentences, one to a quiet frame (D330), with how many words each has.
+constexpr std::array<std::wstring_view, 3> PREMISE_LINES = {L"You are not the first to come to Valen.",
+                                                            L"An expedition came before you and never sent word home.",
+                                                            L"Its ships are still out there, dark, where they stopped."};
+constexpr std::array<std::int64_t, 3> PREMISE_LINE_WORDS = {9, 10, 10};
+/// The three as one, as it stands at the lock when motion is reduced (D331).
 constexpr std::wstring_view PREMISE =
   L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
   L"ships are still out there, dark, where they stopped.";
@@ -70,10 +75,6 @@ constexpr double CORE_DARK_KELVIN = 500.0;
 {
   return std::clamp(_value, 0.0f, 1.0f);
 }
-
-/// How long the premise takes to fade as the camera begins to come round to the lock (C-36), where the station fills the
-/// frame behind the ship.
-constexpr std::int64_t PREMISE_FADE_MILLISECONDS = 1'000;
 
 /// The box the corners _corners are drawn in, if every one is in front of the camera.
 [[nodiscard]] std::optional<Rect> BoxOf(const ArrivalCamera& _camera, std::span<const std::array<double, 3>> _corners)
@@ -178,6 +179,13 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       m_yaw = {};
       m_pitch = {};
     }
+  }
+  // A cut brings the free look home (D330): each shot opens on its own camera.
+  if (const std::size_t shown = m_arrival.ShotIndex(_nowMilliseconds); shown != m_shot)
+  {
+    m_shot = shown;
+    m_yaw = {};
+    m_pitch = {};
   }
   const NeuronClient::Theme& theme = _ui.Colors();
   const std::int64_t now = _nowMilliseconds;
@@ -308,6 +316,19 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
       m_layout.shipBox = BoxOf(camera, corners);
     }
+    // The wreck of a ship of the first expedition (D330): a survey ship, its lamps dark, in one slow tumble where it
+    // stopped, lit by the star as Hollin behind it is.
+    if (const std::optional<std::size_t> wreck = m_table->Find(static_cast<std::uint32_t>(NeuronClient::StationPart::SurveyShip));
+        wreck.has_value())
+    {
+      NeuronClient::MeshInstance hull;
+      hull.part = static_cast<std::uint32_t>(*wreck);
+      hull.world = ArrivalWreckPose(turn, lockHeight, plan.geometry, now);
+      hull.lamp = 0.0f;
+      hull.flags = NeuronClient::MESH_INSTANCE_MOVES;
+      instances.push_back(hull);
+      m_layout.wreck = camera.ScreenAt({hull.world[3], hull.world[7], hull.world[11]});
+    }
     // Its engine (C-36, D193): a nuclear thermal engine burning hydrogen, whose plume is dark and whose bell the hydrogen
     // cools. What gives light of its own is the core's exit face seen through the throat, at the core's temperature until
     // the cut-off, then cooling as the core's power is brought down. Its light on the station is not drawn (ADR-073).
@@ -409,38 +430,45 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
   }
 
-  // The premise (D277, D309, D327), at the top under Skip, above the ship and the station it closes on, as the stars
-  // come up. Once it has stood for its reading time it fades as the camera comes round, and a look round fades it aside
-  // sooner, so that it hides nothing the player turns to find, Hollin among them.
-  float premiseShare = std::min(skyShare, 1.0f - m_arrival.DrawBackShare(now));
-  if (m_arrival.ApproachMilliseconds(now) >= ARRIVAL_PREMISE_READING_MILLISECONDS)
+  // The premise (D277, D309, D330): the shot's line, at the top under Skip, in the sky above what the shot shows. It fades
+  // in and out within its time, and the first comes up out of the black with the stars. Once it has stood as long as its
+  // words take to read, a look round fades it aside, so that it hides nothing the player turns to find.
+  const ArrivalShot& shot = ARRIVAL_SHOTS[m_arrival.ShotIndex(now)];
+  const std::int64_t film = m_arrival.FilmMilliseconds(now);
+  float premiseShare = 0.0f;
+  if (shot.line >= 1 && shot.line <= PREMISE_LINES.size() && film >= shot.lineFromMilliseconds && film < shot.lineUntilMilliseconds)
   {
-    const double looked = std::max(std::abs(m_yaw.Radians()), std::abs(LookPitchRadians())) / ARRIVAL_PREMISE_ASIDE_RADIANS;
-    premiseShare *= 1.0f - Clamp01(static_cast<float>(looked));
-    // Read, it fades as the camera comes round to the lock, where the station fills the frame behind the ship (C-36).
-    const std::int64_t since = m_arrival.ApproachMilliseconds(now) - ARRIVAL_PREMISE_READING_MILLISECONDS;
-    premiseShare *= 1.0f - Clamp01(static_cast<float>(since) / static_cast<float>(PREMISE_FADE_MILLISECONDS));
+    const std::int64_t in = film - shot.lineFromMilliseconds;
+    const std::int64_t left = shot.lineUntilMilliseconds - film;
+    premiseShare = Clamp01(static_cast<float>(std::min(in, left)) / static_cast<float>(ARRIVAL_LINE_FADE_MILLISECONDS));
+    if (shot.line == 1)
+    {
+      premiseShare = std::min(premiseShare, skyShare);
+    }
+    const std::int64_t reading = PREMISE_LINE_WORDS[shot.line - 1] * ARRIVAL_PREMISE_READING_MILLISECONDS / ARRIVAL_PREMISE_WORDS;
+    if (in >= reading)
+    {
+      const double looked = std::max(std::abs(m_yaw.Radians()), std::abs(LookPitchRadians())) / ARRIVAL_PREMISE_ASIDE_RADIANS;
+      premiseShare *= 1.0f - Clamp01(static_cast<float>(looked));
+    }
   }
-  if (_ui.ReducedMotion() && phase == ArrivalPhase::Docked)
+  // With reduced motion the arrival lands at once at the lock, and the premise stands there whole (D331).
+  const bool whole = _ui.ReducedMotion() && phase == ArrivalPhase::Docked;
+  if (whole || (premiseShare > 0.0f && (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)))
   {
-    premiseShare = 1.0f;
-  }
-  if (premiseShare > 0.0f && phase != ArrivalPhase::Rising && phase != ArrivalPhase::Done)
-  {
+    const std::wstring_view line = whole ? PREMISE : PREMISE_LINES[shot.line - 1];
+    premiseShare = whole ? 1.0f : premiseShare;
     TextStyle style = _ui.Body();
     style.emPixels *= PREMISE_EM_SHARE;
     style.align = NeuronClient::TextAlign::Center;
     const float gutter = std::max(spacing * 2.0f, _ui.Pixels(4.0));
     const float width = std::min(_area.Width() - 2.0f * gutter, _ui.Pixels(PREMISE_WIDTH_MILLIMETERS));
-    const float height = _ui.Measure(PREMISE, style, width).height;
+    const float height = _ui.Measure(line, style, width).height;
     const float left = (_area.left + _area.right - width) * 0.5f;
-    // Low in the frame above the limb; on a frame taller than wide, near its top under "Skip", in the sky above the ship,
-    // since the station stands below the ship there (C-36).
     const float top = _area.top + spacing * 2.0f + target;
-    const float bottom = top + height;
-    const Rect premise = {left, bottom - height, left + width, bottom};
+    const Rect premise = {left, top, left + width, top + height};
     m_layout.premise = premise;
-    _ui.Label(premise, PREMISE, style, theme.text.WithAlpha(premiseShare));
+    _ui.Label(premise, line, style, theme.text.WithAlpha(premiseShare));
   }
 
   // At the lock, the one control (D298).

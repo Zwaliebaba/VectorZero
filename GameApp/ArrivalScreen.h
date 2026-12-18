@@ -32,6 +32,7 @@ struct ArrivalLayout
   std::optional<NeuronClient::Point> ship;      // where the ship's centre is drawn
   std::optional<NeuronClient::Rect> shipBox;    // the box the ship's hull is drawn in, while all of it is in front of the camera
   std::optional<NeuronClient::Rect> stationBox; // the box the station is drawn in, likewise
+  std::optional<NeuronClient::Point> wreck;     // where the wreck's centre is drawn, while it is in front of the camera
 };
 
 /// The arrival (D298, Design/3DPlan.md section 5; ADR-073): before a new run begins, the player's small ship comes in
@@ -95,6 +96,7 @@ private:
   StationTurn m_yaw;   // the free look about the vertical, eased back after a drag as the station's turn is
   StationTurn m_pitch; // and down from the level
   bool m_looking = false;
+  std::size_t m_shot = 0; // the shot the last frame showed: a cut brings the free look home
   ArrivalLayout m_layout;
   ArrivalHearing m_hearing;
 };
