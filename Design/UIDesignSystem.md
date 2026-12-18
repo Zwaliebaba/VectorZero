@@ -22,7 +22,7 @@ Where another page holds a rule, this document does not repeat it; it points. `G
 8. **One primary action per screen.** It is the only filled, bright button on screen. Everything else is quieter: secondary, quiet or a link (6.6).
 9. **Calm when calm.** "All quiet" is good news and is said as loudly as bad news. A screen with nothing to do says so and says when there will be. On the Operations panel that is ALL CLEAR and the next news (6.2).
 10. **Every figure is the rules'.** No probability, no risk percentage, no estimate the rules do not compute (D49). A figure that is an earliest bound says "from" or "could". Rounding a computed figure for display is allowed and is stated where it matters ("1.5 million km"). Nothing on screen estimates who would win a fight or what would be lost: the rules decide a fight by dice (MvpPlan 13).
-11. **A wider screen shows more at once, never more words per item** (D49).
+11. **A wider screen shows more at once, never more words per item** (D49, D341).
 
 ---
 
