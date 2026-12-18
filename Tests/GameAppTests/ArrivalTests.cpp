@@ -912,9 +912,10 @@ public:
         Assert::IsTrue(now >= last - 1e-9, L"It only widens");
         fastest = std::max(fastest, std::log(now / last) / (static_cast<double>(FRAME_MILLISECONDS) / 1000.0));
         last = now;
-        // Held within 8 degrees of the left edge, as the camera's yaw has it, and in the frame.
+        // Held within 8 degrees of the left edge, as the camera's yaw has it, and in the frame: but for what the camera's
+        // lag lets it slip (D354), under a fiftieth of the frame's width.
         const NeuronClient::Point ship = shipAt(size, at);
-        Assert::IsTrue(ship.x > 0.0f && ship.x <= size.width * 0.5f + 1.0f && ship.y > 0.0f && ship.y <= size.height * 0.5f + 1.0f,
+        Assert::IsTrue(ship.x > 0.0f && ship.x <= size.width * 0.52f && ship.y > 0.0f && ship.y <= size.height * 0.5f + 1.0f,
                        L"The ship in the frame, in its upper left quarter or its middle");
       }
       // The longer lens of a frame wider than 16:9 has farther to widen in the same time.
@@ -1343,6 +1344,246 @@ public:
         Assert::IsTrue(offAxisDegrees(aspect, at) < (at <= BURN + 4'500 ? 17.8 : 40.1), L"The core's face whole far out, then some of it");
       }
       Assert::IsTrue(offAxisDegrees(aspect, CUT_OFF + GameApp::ARRIVAL_TURN_MILLISECONDS / 2) > 40.1, L"None of it as the ship turns over");
+    }
+  }
+
+  TEST_METHOD(EveryShotsCameraIsOperatedFromRestToRest)
+  {
+    // D354: no shot of the film is a still, and none moves at a steady rate. Each shot's camera does one thing over its
+    // shot, measured here by one figure a shot: it pans across the stars, closes on the nose, closes its lens on Hollin,
+    // falls back from the ship, closes on the bell, closes on the docking, and draws back from the ember. It is at rest
+    // for the shot's first half second and its last second, it only goes one way, and its rate comes up from nothing
+    // and goes down to nothing without a jump. Shot 6's camera stands on the station and follows the ship: it has a
+    // test of its own.
+    const StartStation station;
+    const Arrival arrival(START);
+    using Kind = GameApp::ArrivalShotKind;
+    const std::array<double, 3> dock = GameApp::ArrivalDockPoint(GameApp::STATION_REST_RADIANS, station.lock, station.plan.geometry);
+    const std::array<double, 3> face = {std::sin(GameApp::STATION_REST_RADIANS), 0.0, std::cos(GameApp::STATION_REST_RADIANS)};
+    const auto figure = [&](Kind _kind, double _aspect, std::int64_t _at)
+    {
+      const GameApp::ArrivalView view =
+        GameApp::ArrivalViewAt(arrival, station.plan, GameApp::STATION_REST_RADIANS, _aspect, 0.0, 0.0, _at);
+      const auto away = [&](const std::array<double, 3>& _from)
+      { return std::hypot(view.eye[0] - _from[0], view.eye[1] - _from[1], view.eye[2] - _from[2]); };
+      // The ship's middle on its course, and its nose, 15 m outward of it while it flies tail first.
+      const double out = arrival.ShipOutMeters(_at);
+      const NeuronClient::MeshTransform exit =
+        GameApp::ArrivalExhaustPose(arrival, GameApp::STATION_REST_RADIANS, station.lock, station.plan.geometry, _at);
+      switch (_kind)
+      {
+      case Kind::Stars:
+        return view.yawRadians * 180.0 / 3.14159265358979; // the pan, in degrees
+      case Kind::HollinOverNose:
+        return away({dock[0] + face[0] * (out + 15.0), dock[1], dock[2] + face[2] * (out + 15.0)}); // from the nose
+      case Kind::HollinCrossing:
+        return std::tan(view.fieldOfViewRadians * 0.5); // the lens
+      case Kind::IntoTheBell:
+      case Kind::UpTheBell:
+        return away({exit[3], exit[7], exit[11]}); // from the bell's exit
+      case Kind::Side:
+        return away(dock); // from where the ship docks
+      default:
+        return away({dock[0] + face[0] * out, dock[1], dock[2] + face[2] * out}); // from the ship
+      }
+    };
+    struct Move
+    {
+      Kind kind;
+      double from;  // the figure as the shot opens
+      double until; // and as it ends
+      double within;
+    };
+    // In metres. The camera falls back from 320 to 460 m behind the ship while it draws 14 to 18 m aside or 22 to 28 m
+    // above, and stands 240 and then 205 m from the point it looks at, 3.4 m and 5 m from where the ship docks.
+    constexpr std::array<Move, 5> MOVES = {{{Kind::HollinOverNose, 330.0, 270.0, 1e-6},
+                                            {Kind::StationAhead, 320.5, 460.6, 0.3},
+                                            {Kind::IntoTheBell, 34.0, 27.0, 1e-6},
+                                            {Kind::Side, 239.72, 205.27, 0.01},
+                                            {Kind::UpTheBell, 27.0, 34.0, 1e-6}}};
+    for (const NeuronClient::Size size : FRAMES)
+    {
+      const double aspect = static_cast<double>(size.width) / static_cast<double>(size.height);
+      for (std::size_t shot = 0; shot < GameApp::ARRIVAL_FILM_SHOTS; ++shot)
+      {
+        const Kind kind = GameApp::ARRIVAL_SHOTS[shot].kind;
+        if (kind == Kind::BehindCommand)
+        {
+          continue;
+        }
+        const std::int64_t from = ShotFrom(shot);
+        const std::int64_t until = ShotUntil(shot);
+        const double opens = figure(kind, aspect, from);
+        const double ends = figure(kind, aspect, until - 1);
+        Assert::AreEqual(opens, figure(kind, aspect, from + 500), 1e-6, L"At rest for half a second after the cut");
+        Assert::AreEqual(ends, figure(kind, aspect, until - 1'000), 1e-6, L"And for a second before the next");
+        if (kind == Kind::Stars)
+        {
+          Assert::AreEqual(9.0, std::abs(ends - opens), 1e-9, L"A pan of 9 degrees");
+        }
+        if (kind == Kind::HollinCrossing)
+        {
+          Assert::AreEqual(1.18, opens / ends, 1e-9, L"The lens closes from 1.18 of the shot's own");
+        }
+        for (const Move& move : MOVES)
+        {
+          if (move.kind == kind)
+          {
+            Assert::AreEqual(move.from, opens, move.within);
+            Assert::AreEqual(move.until, ends, move.within);
+          }
+        }
+        const double way = ends > opens ? 1.0 : -1.0;
+        std::vector<double> steps;
+        double was = opens;
+        for (std::int64_t at = from + FRAME_MILLISECONDS; at < until; at += FRAME_MILLISECONDS)
+        {
+          const double now = figure(kind, aspect, at);
+          steps.push_back((now - was) * way);
+          was = now;
+        }
+        const double peak = *std::ranges::max_element(steps);
+        Assert::IsTrue(peak > 0.0, L"No shot is a still");
+        for (std::size_t step = 0; step < steps.size(); ++step)
+        {
+          Assert::IsTrue(steps[step] > -peak * 1e-6, L"It only goes one way");
+          Assert::IsTrue(step == 0 || std::abs(steps[step] - steps[step - 1]) < peak * 0.05, L"Its rate never jumps");
+        }
+        // A steady move's greatest step is its mean one; an eased move's is well over it, and it starts and stops at
+        // next to nothing.
+        const double mean = std::abs(ends - opens) / static_cast<double>(steps.size());
+        Assert::IsTrue(peak > mean * 1.3, L"Not at a steady rate");
+        const std::size_t first = static_cast<std::size_t>(500 / FRAME_MILLISECONDS) + 2;
+        const std::size_t last = steps.size() - static_cast<std::size_t>(1'000 / FRAME_MILLISECONDS) - 2;
+        Assert::IsTrue(steps[first] < peak * 0.02 && steps[last] < peak * 0.02, L"From rest, to rest");
+      }
+    }
+  }
+
+  TEST_METHOD(TheBellsShotsGoRoundTheThroatAsTheyCloseAndDrawBack)
+  {
+    // D354: closing on the bell as the core warms, the camera goes from 9 degrees off the engine's axis to 14, so that the
+    // bell's wall turns against the throat; drawing back from the ember it returns the same way. Both stay within the
+    // 17.8 degrees from which the whole throat shows (TheThroatIsSeenWholeAndUnhiddenUpTheBellBeforeTheBurnAndDocked).
+    const StartStation station;
+    const Arrival arrival(START);
+    const auto offAxisDegrees = [&](std::int64_t _at)
+    {
+      const GameApp::ArrivalView view = GameApp::ArrivalViewAt(arrival, station.plan, GameApp::STATION_REST_RADIANS, 1.6, 0.0, 0.0, _at);
+      const NeuronClient::MeshTransform exit =
+        GameApp::ArrivalExhaustPose(arrival, GameApp::STATION_REST_RADIANS, station.lock, station.plan.geometry, _at);
+      const std::array<float, 3> downstream = NeuronClient::MeshPointAt(exit, {0.0f, 0.0f, 1.0f});
+      const std::array<double, 3> axis = {downstream[0] - exit[3], downstream[1] - exit[7], downstream[2] - exit[11]};
+      const std::array<double, 3> toEye = {view.eye[0] - exit[3], view.eye[1] - exit[7], view.eye[2] - exit[11]};
+      return std::acos((axis[0] * toEye[0] + axis[1] * toEye[1] + axis[2] * toEye[2]) / std::hypot(toEye[0], toEye[1], toEye[2])) * 180.0 /
+             3.14159265358979;
+    };
+    const std::size_t warming = ShotOf(GameApp::ArrivalShotKind::IntoTheBell);
+    const std::size_t ember = ShotOf(GameApp::ArrivalShotKind::UpTheBell);
+    // To a twentieth of a degree: the axis is taken from two points of the part's pose, a metre apart, in floats.
+    Assert::AreEqual(9.0, offAxisDegrees(ShotFrom(warming)), 0.05);
+    Assert::AreEqual(14.0, offAxisDegrees(ShotUntil(warming) - 1), 0.05);
+    Assert::AreEqual(14.0, offAxisDegrees(ShotFrom(ember)), 0.05);
+    Assert::AreEqual(9.0, offAxisDegrees(ShotUntil(ember) - 1), 0.05);
+  }
+
+  TEST_METHOD(BehindCommandTheCameraFollowsTheShipAMomentBehind)
+  {
+    // D354: shot 6's camera stands still on the station and turns to follow the ship as a hand does. Once its lens is
+    // wide it looks, by a turn and a tilt that do not change, at where the ship was 250 ms before; so the ship itself
+    // slips from there as it sweeps faster across the view through the burn, by a little, and never out of its part of
+    // the frame (TheCutFromTheBellFindsTheShipWhereTheEyeWasThenTheLensWidensAndIsStillForTheBurn).
+    const StartStation station;
+    const Arrival arrival(START);
+    const std::size_t behind = ShotOf(GameApp::ArrivalShotKind::BehindCommand);
+    const std::array<double, 3> dock = GameApp::ArrivalDockPoint(GameApp::STATION_REST_RADIANS, station.lock, station.plan.geometry);
+    const std::array<double, 3> face = {std::sin(GameApp::STATION_REST_RADIANS), 0.0, std::cos(GameApp::STATION_REST_RADIANS)};
+    const auto shipAt = [&](std::int64_t _at)
+    {
+      const double out = arrival.ShipOutMeters(_at);
+      return std::array<double, 3>{dock[0] + face[0] * out, dock[1], dock[2] + face[2] * out};
+    };
+    for (const NeuronClient::Size size : FRAMES)
+    {
+      const double aspect = static_cast<double>(size.width) / static_cast<double>(size.height);
+      const auto view = [&](std::int64_t _at)
+      { return GameApp::ArrivalViewAt(arrival, station.plan, GameApp::STATION_REST_RADIANS, aspect, 0.0, 0.0, _at); };
+      // The view's turn and tilt from the line to where the ship was 250 ms before.
+      const auto offsets = [&](std::int64_t _at)
+      {
+        const GameApp::ArrivalView now = view(_at);
+        const std::array<double, 3> was = shipAt(_at - 250);
+        const std::array<double, 3> to = {was[0] - now.eye[0], was[1] - now.eye[1], was[2] - now.eye[2]};
+        return std::pair<double, double>{now.yawRadians - std::atan2(-to[0], -to[2]),
+                                         now.pitchRadians - std::atan2(-to[1], std::hypot(to[0], to[2]))};
+      };
+      const auto slip = [&](std::int64_t _at)
+      {
+        const GameApp::ArrivalCamera camera = CameraAt(arrival, station, size, _at);
+        const NeuronClient::Point is = camera.ScreenAt(shipAt(_at)).value_or(NeuronClient::Point{});
+        const NeuronClient::Point was = camera.ScreenAt(shipAt(_at - 250)).value_or(NeuronClient::Point{});
+        return std::hypot(is.x - was.x, is.y - was.y);
+      };
+      const std::array<double, 3> stands = view(ShotFrom(behind)).eye;
+      const std::int64_t wide = ShotFrom(behind) + 10'200;
+      const std::pair<double, double> held = offsets(wide);
+      float most = 0.0f;
+      for (std::int64_t at = ShotFrom(behind); at < ShotUntil(behind); at += FRAME_MILLISECONDS)
+      {
+        Assert::IsTrue(view(at).eye == stands, L"It stands where it stood");
+        if (at >= wide)
+        {
+          const std::pair<double, double> now = offsets(at);
+          Assert::AreEqual(held.first, now.first, 1e-9, L"Its turn from where the ship was does not change");
+          Assert::AreEqual(held.second, now.second, 1e-9, L"Nor its tilt");
+          most = std::max(most, slip(at));
+        }
+      }
+      Assert::IsTrue(slip(BURN + 5'000) > slip(BURN - 1'000) * 2.0f, L"The slip grows as the ship sweeps faster");
+      Assert::IsTrue(most > size.height * 0.004f && most < size.height * 0.03f, L"A little: 0.4 to 3 percent of the frame's height");
+    }
+  }
+
+  TEST_METHOD(FromTheSideTheCameraGoesRoundTheDockingAndComesToRestWithTheShip)
+  {
+    // D354: the side shot's camera closes on the lock and goes round it, from 6 degrees outward of square to the course
+    // to 3 degrees inward, while it leans toward the ship by a quarter of how far out the ship was a moment before. It
+    // has come to rest 0.8 s after the ship docks, looking at the point between Command and the ship, and is still to
+    // the cut.
+    const StartStation station;
+    const Arrival arrival(START);
+    const std::size_t side = ShotOf(GameApp::ArrivalShotKind::Side);
+    const std::array<double, 3> dock = GameApp::ArrivalDockPoint(GameApp::STATION_REST_RADIANS, station.lock, station.plan.geometry);
+    const std::array<double, 3> face = {std::sin(GameApp::STATION_REST_RADIANS), 0.0, std::cos(GameApp::STATION_REST_RADIANS)};
+    const std::array<double, 3> aim = {dock[0] - face[0] * 3.4, dock[1] + 5.0, dock[2] - face[2] * 3.4};
+    const auto bearingDegrees = [&](std::int64_t _at)
+    {
+      const GameApp::ArrivalView view = GameApp::ArrivalViewAt(arrival, station.plan, GameApp::STATION_REST_RADIANS, 1.6, 0.0, 0.0, _at);
+      const std::array<double, 3> from = {view.eye[0] - aim[0], 0.0, view.eye[2] - aim[2]};
+      const double outward = from[0] * face[0] + from[2] * face[2];
+      return std::asin(outward / std::hypot(from[0], from[2])) * 180.0 / 3.14159265358979;
+    };
+    Assert::AreEqual(6.0, bearingDegrees(ShotFrom(side)), 1e-6, L"Outward of square as the shot opens");
+    Assert::AreEqual(-3.0, bearingDegrees(ShotUntil(side) - 1), 1e-6, L"Inward as it ends");
+    for (const NeuronClient::Size size : FRAMES)
+    {
+      const double aspect = static_cast<double>(size.width) / static_cast<double>(size.height);
+      const auto view = [&](std::int64_t _at)
+      { return GameApp::ArrivalViewAt(arrival, station.plan, GameApp::STATION_REST_RADIANS, aspect, 0.0, 0.0, _at); };
+      const auto aimed = [&](std::int64_t _at)
+      { return CameraAt(arrival, station, size, _at).ScreenAt(aim).value_or(NeuronClient::Point{}); };
+      // Leaning toward the ship as the shot opens: the point is off the frame's middle, toward Command's side.
+      Assert::IsTrue(std::abs(aimed(ShotFrom(side)).x - size.width * 0.5f) > size.width * 0.01f, L"It leans toward the ship");
+      const GameApp::ArrivalView rests = view(DOCKS + 800);
+      const NeuronClient::Point settled = aimed(DOCKS + 800);
+      Assert::AreEqual(size.width * 0.5f, settled.x, 1.0f, L"At rest on the point between Command and the ship");
+      Assert::AreEqual(size.height * 0.5f, settled.y, 1.0f);
+      for (std::int64_t at = DOCKS + 800; at < ShotUntil(side); at += FRAME_MILLISECONDS)
+      {
+        const GameApp::ArrivalView now = view(at);
+        Assert::IsTrue(now.eye == rests.eye && now.yawRadians == rests.yawRadians && now.pitchRadians == rests.pitchRadians,
+                       L"Still from 0.8 s after the docking to the cut");
+      }
     }
   }
 

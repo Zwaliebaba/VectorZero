@@ -100,18 +100,18 @@ A later launch opens on the lit station while the empire is one bound group, and
 **Decided (D315). A run a developer begins opens on its arrival too.** The developer page's new run plays the arrival, as a new run's first launch does, so that the arrival can be seen again without emptying a run folder. The run begins when the station is brought up, as any new run does; the page closes so that the arrival is seen. A player still sees the arrival once, at a run's first launch. **Set aside:** a launch option that replays the arrival over a restored run, which would show a start that run never had.
 **Decided (D330). The arrival is a film of about two minutes.** By the owner's choices of 17 December 2026, on the leader's review of the arrival as a film. It was about twenty seconds in one camera move, which had to establish the place, show the burn and cover the docking at once.
 
-- **It is told in cuts.** Still frames and slow moves, with a long lens or a wide one as the shot needs; no move has to carry the camera from one job to the next. The lens is the camera's, so D193 holds.
+- **It is told in cuts.** Each shot's camera is operated (D354, below), with a long lens or a wide one as the shot needs; no move has to carry the camera from one job to the next. The lens is the camera's, so D193 holds.
 - **One true course, in real time.** The ship coasts in at the speed its burn begins at, then brakes, turns over and docks as D327 has it. No cut skips time.
 - **The premise is three lines, one to a quiet frame,** and no longer one block over the action.
 - **The shots, in order:**
-  1. Black, then the stars, and the first line.
-  2. Hollin, full, over the ship's nose, which points back the way it came since it flies tail first; then down to Cradle's limb.
-  3. A ship of the first expedition crosses Hollin's face with no light of its own, and the second line.
-  4. The station ahead, a shape that hides stars, seen past the ship from a camera that flies behind it: the lit ship closes on the dark station (D351). The third line.
-  5. Close on the bell, from ahead of the ship and riding with it: the core warms to white in the star's light, which falls into the bell: grey, then salmon, then pale yellow, then white, where the ember of shot 8, in shade, goes white, orange, red and out (D333, D334).
-  6. From behind Command: the cut finds the ship, on a long lens, where the white core was; the lens widens to the shot's own and is still before the burn (D351). Then the burn.
-  7. From the side, wide: the turn-over, which the thrusters push the ship into and out of, and the docking, the ship small against Command. The shot holds two seconds on the docked ship (D351).
-  8. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The shot holds on the dark core a little over two seconds (D351). The station is then wholly dark.
+  1. Black, then the stars, which the camera pans slowly across, and the first line.
+  2. Hollin, full, over the ship's nose, which points back the way it came since it flies tail first; the camera closes on the ship and tilts down to Cradle's limb.
+  3. A ship of the first expedition crosses Hollin's face with no light of its own, while the lens closes a little on the two, and the second line.
+  4. The station ahead, a shape that hides stars, seen past the ship from a camera that flies behind it and falls back: the lit ship closes on the dark station (D351). The third line.
+  5. Close on the bell, from ahead of the ship and riding with it, pushing in and going a little round the throat: the core warms to white in the star's light, which falls into the bell: grey, then salmon, then pale yellow, then white, where the ember of shot 8, in shade, goes white, orange, red and out (D333, D334).
+  6. From behind Command: the cut finds the ship, on a long lens, where the white core was; the lens widens to the shot's own and is still before the burn (D351). Then the burn, the camera following the ship a moment late (D354).
+  7. From the side, wide, the camera closing and going a little round as the ship comes in: the turn-over, which the thrusters push the ship into and out of, and the docking, the ship small against Command. The camera comes to rest as the ship does, and the shot holds two seconds on the docked ship (D351, D354).
+  8. Docked: the ember. Seen up the bell, the core's face fades from white through orange to nothing, at its true pace, which leaves it white for about 14 s after the cut-off and gone by about 21 s. The camera draws back as it fades, the way shot 5 pushed in. The shot holds on the dark core a little over two seconds (D351). The station is then wholly dark.
   9. A last cut to the whole station, dark, on the camera the base screen rests at. The one control comes up a moment later, and the light climbs by the player's hand (D351).
 - **The wreck is seen, and not yet reachable.** It is a fixed object in orbit near the station, seen in the film alone for now (D333): the base view cannot look round, and the wreck lies behind its camera. It shows no light of its own and stands too far off for its state to be read, since showing it opened and stripped would give away the story's first answer (`Game/Story.md` section 5). It adds no rule and nothing to the save. The story's first discovery, A-05, makes it the first place a ship is sent.
 - **The music waits for the lights.** The black is silent, the ship's own sounds carry the approach (D328, D329), the first of them the core's low flow as it warms, some 55 s in (D351), and the music enters when the station is brought up and plays on as the background (`Game/Sound.md`).
@@ -127,7 +127,7 @@ A later launch opens on the lit station while the empire is one bound group, and
 
 - **The film ends on a cut, not a draw-back.** The draw-back lost the ship and the station from the frame while the control already stood, and a press during it snapped the camera. The ember's shot now holds until the core is dark, and the film's last cut is to the whole station, dark, on the camera the base screen rests at. Nothing moves there. The control comes up a second and a half after the cut, and no press, skip or setting moves the camera. A skipped arrival, and one landed by reduced motion, stand there with the control at once.
 - **The cut behind Command keeps the eye.** The warm-up's shot ends on the white core in the middle of the frame. The next shot opens on a long lens with the ship in the middle too, large enough to be seen for a ship, then widens slowly to its own lens and is still a second before the burn. The lens is the camera's, so the ship is never drawn larger than the place makes it (D193).
-- **The station ahead is seen past the ship.** The camera flies a straight course of its own behind the ship, a little slower and a little aside, so the ship shrinks ahead of it while the station grows: depth and a closing, with nothing moved but by flying.
+- **The station ahead is seen past the ship.** The camera flies a course of its own behind the ship, a little slower and a little aside, so the ship shrinks ahead of it while the station grows: depth and a closing, with nothing moved but by flying. It falls back from rest to rest, as every shot's camera moves (D354).
 - **The wreck is seen larger, and alone.** Shot 3's lens is longer, the second line has gone before the wreck reaches Hollin's disc, and the wreck turns once a minute, so that its tumble is seen in the time it takes to cross.
 - **The thrusters turn the ship by two pushes.** A push starts the turn, the ship turns at a steady rate, and a push against it stops the turn. The turn takes the six seconds it took, and the bell comes no nearer Command. The thrusters are heard whole for the two pushes.
 - **The core's low flow is heard while it warms.** It is the film's first sound, placed at the bell as the engine is (D328): near silence from behind the ship, present close on the bell, near silence again from behind Command, and gone under the engine as that lights. The film's first 55 seconds stay silent, and the music still waits for the lights (D330).
@@ -151,9 +151,27 @@ No shot, time or sound changes, and the film says nothing of the war, the enemy,
 
 **Left as it is (D353).** A window wider than tall and under some 89 mm tall at the tablet's density brings the second line down to Hollin's lit edge (ADR-073). By the owner's choice of 18 December 2026 nothing is done about it: the film plays once, at a run's first launch, and the line stands some five seconds.
 
+**Decided (D354). Every shot's camera is operated,** by the owner's choice of 18 December 2026, on seeing the film run on Windows: it read as an old-fashioned cartoon, the ships at a steady pace before a camera that stood still. The camera rode with the ship or stood still for about half of the film. The ship's steady pace is its coast, which is its true course in real time (D193, D330), so the course, the cuts and the shots' order stand, and the camera is what changes: each shot has one authored move, with eased starts and stops, and where the camera follows the ship it follows a little late.
+
+Each shot's move is the leader's reading of that choice, for the owner to see on a GPU. ADR-073 carries each as built and measured.
+
+- **A move starts from rest and comes to rest.** It begins half a second after the cut, its rate eases up and then down, and it is at rest a second before the next cut. Where the camera follows the ship, behind Command and from the side, it follows from the cut.
+- **The stars** are panned across, 9 degrees.
+- **Over the nose,** the camera closes on the ship while it tilts down to the limb, so the ship grows against Hollin.
+- **The wreck's shot** opens a little wider than its lens and closes to it, Hollin and the wreck growing together.
+- **The station ahead:** the camera falls back from the ship as it did (D351), from rest to rest and no longer at one pace.
+- **The bell's two shots** push in and draw back. Warming, the camera closes on the bell and goes a little round the throat, so that the bell's wall turns against it; on the ember it draws back the same way.
+- **Behind Command,** the camera stays where it is and its lens is still for the burn (D351). It follows the ship a quarter of a second late once the lens is wide, so the ship runs a little ahead of where it is held, by two to three hundredths of the frame's height at the most.
+- **From the side,** the camera closes on the docking and goes 9 degrees round it, so that Command turns against the stars, and it leans toward the incoming ship and follows it in. It comes to rest just after the ship does.
+- **The last cut** is to a camera that does not move, as D351 has it.
+
+The ship is never eased, sped up or slowed for the picture; the lenses' jobs, the words, the sounds' sources and the last cut are as they were. With reduced motion no shot is played (D331), so no move is.
+
 **Set aside (D352):** "the post", which the leader proposed; another word than charter over the control; and the hints left as they were, for testers to find the two charters confused (`Game/Story-Arc.md`, section 9).
 
 **Set aside (D353):** rows of even width, which part "before" from "you" on the tablet and the desktop; the wrap left as it fell; the charter's line confirmed as drawn before a real display has shown it, or drawn without its plate at the label's size; and, for the short window, the line's type stepped down until it clears, or a smallest window, which would be every screen's and a decision of its own.
+
+**Set aside (D354):** the engine felt on the ship, as a tremor through the burn and a jolt at the cut-off, and a shorter coast, neither of which the owner chose; pictures that move, made before the build; the ship eased or its pace changed for the picture, which D193 rules out; a shake laid on the camera; and a move on the last frame, where the player takes over (D351).
 
 **Set aside (D351):** an authored pull-back from the ember to the whole station, which must travel 450 m and turn 97 degrees, so it is either a move of some seven seconds that delays the control or the whip it replaces, and D330 has no move carry the camera from one job to the next; a clamp seen closing at the lock, since the parts are the owner's files (D316) and carry no moving clamp, and one half a metre long would be 2 px on the phone from the side shot's 230 m; and a sound for the lights, where the music enters (D330).
 

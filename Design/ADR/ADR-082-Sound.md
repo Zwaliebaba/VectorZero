@@ -175,3 +175,14 @@ So the flow is next to nothing from behind the ship, present and rising through 
 **Tests.** `ArrivalSoundsTests`: the flow's share while the core warms and none once it burns; the thrusters whole for the turn's two pushes. `SoundscapeArrivalTests`: the flow as the film's first voice, one voice growing with the heat, gone under the engine, and ended with the arrival; and muted, or with the music off, the arrival's voices still following the film.
 
 **Not done here.** Hearing any of it. Whether the flow should be heard at all from behind Command, and its level against the engine's, are for the owner's first listen at G0's day 0 (D339).
+
+
+## Amended, 18 December 2026: the ear moves with the operated camera (C-45)
+
+The arrival's camera is operated in every shot (D354; ADR-073, amended the same day), and the ear is the camera, so each placed sound is heard from where the camera now stands. No sound, source, volume or moment changes, and the camera still gives no velocity, so its moves shift no pitch. The figures are the game's code's at the tablet's frame, measured on Linux; the phone's and the desktop's agree to 0.1 dB. Nobody has heard it.
+
+- **The core's flow.** In shot 4 the camera falls back from rest to rest, so the ear is 448.0 m from the bell at 55.7 s, −51.0 dB, where C-44's table has 426.9 m and −50.6 dB; at the cut it is the 475.3 m it was. In shot 5 it closes from 34.0 m at 64.0 s to 30.0 m at 70.0 s and 27.0 m from 75.0 s, all inside the 40 m the flow is whole to (`CORE_FLOW_FULL_METERS`), so the table's three levels there stand.
+- **The thrusters, the vents and the clamps from the side.** The camera closes from 240 m to 205 m and goes 9° round the docking, where it stood still some 230 m off. The thrusters are 238.3 m off at the cut-off, −12.0 dB, and 205.1 m off at the lock, −10.7 dB, where C-40 has −11.7 dB throughout. The two vents are no longer at one distance, since the camera is not square to the station: 230.9 and 245.7 m at the cut-off, −17.7 and −18.3 dB, and 198.4 and 213.1 m at the lock, −16.4 and −17.0 dB, where C-40 has 223 m and −17.4 dB. The clamps, at the lock, are 205.4 m off as they close, −6.3 dB, where C-40 has −7.2 dB.
+- **The vents on the ember.** The camera draws back, so each vent is 33.7 m off at 109.2 s, −1.0 dB, 37.2 m at 115.0 s, −1.9 dB, and 40.6 m at the last cut, −2.6 dB, where C-40 has 36.6 m and −1.7 dB throughout. The vents fall with the core as they did, and by 1.6 dB more with the camera.
+
+`ArrivalSoundsTests` and `SoundscapeArrivalTests` pass unchanged. The figures remain the owner's to tune in G0's listening.
