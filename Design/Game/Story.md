@@ -45,7 +45,7 @@
 
 > You are not the first to come to Valen. StarWatch sent an expedition before you, and it never sent word home. Its ships are still out there, dark, where they stopped.
 
-**Amended (D352).** The second line is the owner's of 18 December 2026, and names who sent the expedition and the ruler (D343). It first read "An expedition came before you and never sent word home."
+**Amended (D352).** The second line is the owner's of 18 December 2026, and names who sent the expedition and the ruler (D343). It first read "An expedition came before you and never sent word home." The film breaks it at its comma (D353; `Game/Station.md`, section 5).
 
 **The question it plants.** What killed the first expedition?
 

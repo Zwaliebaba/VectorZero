@@ -2,7 +2,7 @@
 
 **Status.** Sections 2 to 7 and 9 of the plan for the station, `Archive/3DPlan.md`, moved here whole on 18 December 2026 and kept under their numbers (D335), so that the plan's section 5 and section 5 here name the same text. The plan's brief, its section 1 and its order of work, section 8, are a record in `Archive/3DPlan.md`, which says where each section went.
 
-The owner ruled on the plan on 15 December 2026, and four decisions stand from that day: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3; D330 makes the arrival a film of about two minutes, D333 and D334 settle its warm-up and its wreck, D338 confirms how it is looked round and how its wreck is lit, D351 confirms its polish, and D352 gives it the owner's words for who sent the ruler and why the station is brought up, in section 5. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
+The owner ruled on the plan on 15 December 2026, and four decisions stand from that day: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3; D330 makes the arrival a film of about two minutes, D333 and D334 settle its warm-up and its wreck, D338 confirms how it is looked round and how its wreck is lit, D351 confirms its polish, D352 gives it the owner's words for who sent the ruler and why the station is brought up, and D353 breaks the second of its lines at its comma, in section 5. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
 
 ## 2. The decisions
 
@@ -137,15 +137,23 @@ The shot each line stands on (D330) is unchanged; only the lines' moments within
 
 **Decided (D352). The arrival's words say who sent the ruler, and why the station is brought up,** by the owner's choices of 18 December 2026. The film never said either, which is the gap the owner named once the story was worked out (`Game/Story-Arc.md`, section 8). Two changes of text, and no more:
 
-- **The second line names StarWatch:** "StarWatch sent an expedition before you, and it never sent word home." The premise is then 31 words, read at the pace it was (D309), and "home" stays the word for Earth (D343).
+- **The second line names StarWatch:** "StarWatch sent an expedition before you, and it never sent word home." The premise is then 31 words, read at the pace it was (D309), and "home" stays the word for Earth (D343). In the film it breaks at its comma (D353, below).
 - **The order stands over the one control:** "Your charter: restore the outpost." It comes and goes with the control and answers nothing, so the control is still the only one (D298). The owner chose "the outpost", the word of the tab the film hands over to, over "the post".
 - **A governor's charter is named as one.** The chamberlain's hints said "the charter" for the Governor's charter (D90). They now say "the governor's charter" in full, by the owner's choice, so that the word alone is StarWatch's charter to the ruler (D348).
 
 No shot, time or sound changes, and the film says nothing of the war, the enemy, the Dark or the doors (D344).
 
-**A reading, in D352.** How the order is drawn is the leader's: smaller than the control's label, on a plate of the control's width so that it is read over a lit hull, and no part of the film, so that a skipped arrival and one landed by reduced motion show it with the control. ADR-073 carries it as built and measured.
+**A reading, in D352.** How the order is drawn is the leader's: smaller than the control's label, on a plate of the control's width so that it is read over a lit hull, and no part of the film, so that a skipped arrival and one landed by reduced motion show it with the control. ADR-073 carries it as built and measured. It stays a reading until the owner rules on it at G0's day 0, with the film's look (D339), by the owner's choice of 18 December 2026 (D353): whether the plate holds the words over Cradle's lit limb is a question for a real display, which no picture made here answers.
+
+**Decided (D353). The second line breaks at its comma,** by the owner's choice of 18 December 2026. In the film the line is two parts, "StarWatch sent an expedition before you," and under it "and it never sent word home.", on every size, and each part wraps as its width needs: two rows on the tablet and the desktop, three on the phone, where "before you," is a row of its own. The line breaks where its sense does. Left to its width it broke where the width ran out, with "word home." alone on the last row. The words, their count and their time are D352's; the line takes the room it took, to the pixel, so it clears Hollin as it did.
+
+**A reading, in D353.** The break is the film's line's: the whole premise, shown with reduced motion, stays one paragraph without it. Each part is drawn as a text of its own, so no line break is handed to the text system. ADR-073 carries it as built and measured.
+
+**Left as it is (D353).** A window wider than tall and under some 89 mm tall at the tablet's density brings the second line down to Hollin's lit edge (ADR-073). By the owner's choice of 18 December 2026 nothing is done about it: the film plays once, at a run's first launch, and the line stands some five seconds.
 
 **Set aside (D352):** "the post", which the leader proposed; another word than charter over the control; and the hints left as they were, for testers to find the two charters confused (`Game/Story-Arc.md`, section 9).
+
+**Set aside (D353):** rows of even width, which part "before" from "you" on the tablet and the desktop; the wrap left as it fell; the charter's line confirmed as drawn before a real display has shown it, or drawn without its plate at the label's size; and, for the short window, the line's type stepped down until it clears, or a smallest window, which would be every screen's and a decision of its own.
 
 **Set aside (D351):** an authored pull-back from the ember to the whole station, which must travel 450 m and turn 97 degrees, so it is either a move of some seven seconds that delays the control or the whip it replaces, and D330 has no move carry the camera from one job to the next; a clamp seen closing at the lock, since the parts are the owner's files (D316) and carry no moving clamp, and one half a metre long would be 2 px on the phone from the side shot's 230 m; and a sound for the lights, where the music enters (D330).
 

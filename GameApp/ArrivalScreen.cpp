@@ -33,8 +33,10 @@ using NeuronClient::TextStyle;
 /// The story's premise (D277, D352; Game/Story.md, section 3), told here on every device as the ship closes on the dark
 /// station (D309): its three sentences, one to a quiet frame (D330), with how many words each has.
 constexpr std::array<std::wstring_view, 3> PREMISE_LINES = {L"You are not the first to come to Valen.",
-                                                            L"StarWatch sent an expedition before you, and it never sent word home.",
+                                                            L"StarWatch sent an expedition before you,\nand it never sent word home.",
                                                             L"Its ships are still out there, dark, where they stopped."};
+/// Where a line breaks before it wraps: where its sense does, not where its width runs out (D353). It is never drawn.
+constexpr wchar_t PREMISE_BREAK = L'\n';
 constexpr std::array<std::int64_t, 3> PREMISE_LINE_WORDS = {9, 12, 10};
 /// The three as one, as it stands at the lock when motion is reduced (D331).
 constexpr std::wstring_view PREMISE =
@@ -481,12 +483,19 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     style.align = NeuronClient::TextAlign::Center;
     const float gutter = std::max(spacing * 2.0f, _ui.Pixels(4.0));
     const float width = std::min(_area.Width() - 2.0f * gutter, _ui.Pixels(PREMISE_WIDTH_MILLIMETERS));
-    const float height = _ui.Measure(line, style, width).height;
     const float left = (_area.left + _area.right - width) * 0.5f;
     const float top = _area.top + spacing * 2.0f + target;
-    const Rect premise = {left, top, left + width, top + height};
-    m_layout.premise = premise;
-    _ui.Label(premise, line, style, theme.text.WithAlpha(premiseShare));
+    // A line is laid out in its parts, each under the last and wrapping as it must (D353).
+    float bottom = top;
+    for (std::wstring_view rest = line; !rest.empty();)
+    {
+      const std::wstring_view part = rest.substr(0, rest.find(PREMISE_BREAK));
+      const float height = _ui.Measure(part, style, width).height;
+      _ui.Label({left, bottom, left + width, bottom + height}, part, style, theme.text.WithAlpha(premiseShare));
+      bottom += height;
+      rest.remove_prefix(std::min(part.size() + 1, rest.size()));
+    }
+    m_layout.premise = Rect{left, top, left + width, bottom};
   }
 
   // At the lock, the one control (D298). It comes up once the whole station has stood a moment (D351), and goes as soon
