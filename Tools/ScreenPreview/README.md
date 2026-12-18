@@ -67,6 +67,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `system-run-colony` | The same with a far colony held: Marrow founded on day 7 by a settler sent on day 1, seen half a day later, its outpost reporting across its light delay (D90, D250). Its stores are topped up on the universe for the settler's cargo and flight, as the trader's scenario calls its trader there (P-21) |
 | `system-run-frame` | The owner's review of the base screen (D313): the first week with Lab 1 built, the settler ship and the guard ship researched, then Mine 2 under way and Command 2 queued behind it, which fills Command 1's two slots |
 | `system-run-day14` | The same run left alone to day 14 at 19:00, past the week-2 raid (P-21) |
+| `system-run-charter-<step>` | The run a newcomer on the hints plays, as `GameLogicTests`' `NewcomerBench` plays it: three visits a day, each sending what the shown hints point at and nothing else. It stops at the first visit where the chamberlain's charter hint (D90, D108, D352) is at `<step>`, before that visit acts on it. A step is named by what the hint points at, with `-wait` where there is nothing to do there but wait. This run shows fourteen, from day 8 at 20:00 to day 16 at 20:00: `lab`, `ice-works`, `freighter`, `command`, `habitat`, `lab-wait`, `research`, `research-wait`, `shipyard`, `shipyard-wait`, `settler`, `building`, `goods` and `found`. For a name the run does not show, the driver lists those it does and exits. The hint's card stands after every open offer: `seek:` pages the rail to it |
 | `arrival` | A new run's first launch before it begins (C-19, ADR-073): the arrival over the first week's run, not stepped until the station is brought up and then stepped by the screen's clock, as the client does, and the system screen it hands over to. Nothing moves but by `wait:N`, the screen's clock: the black, the approach, the lock, then `tap:Bring the station up`, the climb and the first hint. `Design/Mockups/Arrival/` holds its shots |
 
 **Sizes:**
@@ -83,6 +84,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 |---|---|
 | `tap:Text` | Taps the first drawn text that is exactly `Text` |
 | `line:Prefix` | Taps the first drawn text that starts with `Prefix` |
+| `seek:Prefix` | Pages the rail on, by its `›` where it is a phone's strip and by its `▼` where it is a column, until a drawn text starts with `Prefix`. The shot fails when no page draws one |
 | `at:X,Y` | Taps a point, in pixels |
 | `site:N` | Taps site N's mark where the base view put it, or the Shield's with `site:walls`: a tablet draws its marks without labels (D304) |
 | `key:N` | Presses number key N; 1 to 4 are the tabs and the map |
