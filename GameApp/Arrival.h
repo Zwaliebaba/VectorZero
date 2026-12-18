@@ -397,6 +397,22 @@ inline constexpr double ARRIVAL_CORE_SEAM_COOLER = 0.12;
 [[nodiscard]] NeuronClient::MeshTransform ArrivalWreckPose(double _turnRadians, float _lockHeightMeters, const StationGeometry& _geometry,
                                                            std::int64_t _milliseconds) noexcept;
 
+/// The premise spoken (D356): a voice for each of its three lines, begun as the line is laid in, and heard only until the
+/// line begins to fade, so that the two go together. A voice not begun within this of its line's laying in, as when the
+/// player comes back to the game midway, does not begin: it is never heard behind its words.
+inline constexpr std::int64_t ARRIVAL_PREMISE_VOICE_LATE_MILLISECONDS = 250;
+
+/// Which line of the premise may be spoken at a moment.
+struct ArrivalPremiseVoice
+{
+  std::uint8_t line = 0; // 1 to 3 from that line's laying in until it begins to fade, or 0 for none
+  bool mayBegin = false; // its voice may still begin
+};
+
+/// The line of the premise that may be spoken at _nowMilliseconds, from ARRIVAL_SHOTS on the film's clock: none from a
+/// skip, since the film is then held at its last cut.
+[[nodiscard]] ArrivalPremiseVoice ArrivalPremiseVoiceAt(const Arrival& _arrival, std::int64_t _nowMilliseconds) noexcept;
+
 /// What the arrival lets the player hear at a moment (ADR-082): the ear is the camera, where it stands and which way it
 /// looks; the ship's main engine is heard from its bell's exit, as hard as it burns, and its velocity, metres a second,
 /// shifts its pitch. The camera is a point of view and not a body, so its moves shift nothing.
@@ -422,6 +438,8 @@ struct ArrivalHearing
   std::int64_t ventColdInMilliseconds = 0; // how long until the core is cold and the vents fall silent
   std::array<double, 3> lock = {0.0, 0.0, 0.0};
   bool docked = false; // Arrival::DockedOnCourse
+  // The premise spoken (D356), plain, not placed.
+  ArrivalPremiseVoice premise;
 };
 
 /// What the arrival lets the player hear at _nowMilliseconds, with the camera of ArrivalViewAt for the same arguments.

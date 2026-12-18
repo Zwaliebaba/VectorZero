@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** Six decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, and D337 and D351, taken or confirmed on 18 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** Seven decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, and D337, D351 and D356, taken or confirmed on 18 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -8,7 +8,7 @@
 
 **Why.** In the owner's words on 17 December 2026: "add XAudio2 and 3D audio to the game code and support event sounds and background music using wav files as source", with a background for the start and an engine for the ship that arrives as its test.
 
-**Decided (D328, as D330 amends it). The background plays from the launch of a restored run,** from the moment the device is ready. **On a new run the music waits for the lights (D330):** the arrival's black is silent, the ship's own sounds carry the approach, and the music enters when the station is brought up and plays on as the background. A skipped arrival is quiet until then too. **Set aside (D330):** the loop under the whole arrival, as first built; and two pieces, one for the approach and one from the lights.
+**Decided (D328, as D330 amends it). The background plays from the launch of a restored run,** from the moment the device is ready. **On a new run the music waits for the lights (D330):** the arrival's black is silent, the premise is spoken as its lines are laid in (D356), the ship's own sounds carry the approach, and the music enters when the station is brought up and plays on as the background. A skipped arrival is quiet until then too. **Set aside (D330):** the loop under the whole arrival, as first built; and two pieces, one for the approach and one from the lights.
 
 **Decided (D328). The arrival's engine is heard from where it is while it burns,** panned, quietened with distance and shifted in pitch by the ship's speed. **Sound is an exception to D193:** in vacuum nothing would carry the engine to the camera, and the owner chose to hear it. It was the one exception until D355 made the burn's plume the second.
 
@@ -34,6 +34,7 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 | A new card of the log or of what requires attention: news such as an order done, a decision, an offer, a request | `Report.wav` | `SystemScreen::CueCards()`, a card not shown on the frame before |
 | A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
 | The core's low flow while it warms, before the burn (C-44, D351) | `CoreFlow.wav` | `Arrival::WarmingShare`, placed at the bell's exit |
+| The premise's three lines spoken, each as it is laid in (D356) | `Intro1.wav`, `Intro2.wav`, `Intro3.wav` | `ArrivalPremiseVoiceAt`, plain on the effects bus |
 | The arrival's thrusters, from the cut-off to the lock (C-40) | `ThrusterBrake.wav` | `Arrival::ThrustShare`, placed at the ship's belly |
 | The arrival's cooldown, from the cut-off until the core is cold (C-40) | `VentHiss.wav` | `Arrival::VentShare`, placed at the ship's two side vents |
 | The arrival's docking (C-40) | `DockClamp.wav` | `Arrival::DockedOnCourse`, placed at the lock |
@@ -84,7 +85,17 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **A reading. The world events placed are a ship leaving its berth, a ship arriving at it, and the Shield struck,** the leader's of 18 December 2026 for D329's third family, and only what the base view already draws: a ship leaving backs off on its thrusters and its drive takes it (C-18), heard from where it is drawn, on the frame its move starts, until the map takes it; a ship arriving does the same backwards, and the clamps hold it at its berth as its move ends; and a raider's fire landing on a built Shield (C-21) is heard where it lands, once, at the strike's moment. Each is read from the view's own drawing, never from the run, and none plays on the map, while the player is away, or for a ship at rest. **Left out:** the map's darts and orbits, since the map is a chart at the scale of astronomical units, where a sound placed at a dart would place it nowhere a listener could be; the wreck of the first expedition, which is dead; and the light climbing as a station is brought up, which is not in D329's words and where the music enters (D330). It stays a reading until the owner hears it at G0.
 
-**Decided (D351). The core's low flow is heard while it warms,** by the owner's confirmation of 18 December 2026 of the leader's reading on the owner's brief for the film's polish, which asked what physically sourced sound could carry the 87 s before the burn with the opening left silent. The core is brought up from 54.7 s at a flow of hydrogen too small to brake the ship (D333): that flow is heard, placed at the bell as the engine is (D328), as loud as the core is hot, and it gives way to the engine as the burn starts. It is next to nothing from behind the ship and from behind Command and present close on the bell, so the film's first 55 s are silent, and the music still waits for the lights (D330). **Left out:** an ambience under the coast, which no source in the picture makes; and the wreck, which is dead. How loud it stands against the engine is the owner's to hear at G0 (D339).
+**Decided (D351). The core's low flow is heard while it warms,** by the owner's confirmation of 18 December 2026 of the leader's reading on the owner's brief for the film's polish, which asked what physically sourced sound could carry the 87 s before the burn with the opening left silent. The core is brought up from 54.7 s at a flow of hydrogen too small to brake the ship (D333): that flow is heard, placed at the bell as the engine is (D328), as loud as the core is hot, and it gives way to the engine as the burn starts. It is next to nothing from behind the ship and from behind Command and present close on the bell, so the film's first 55 s hear nothing of the ship, only the premise spoken (D356), and the music still waits for the lights (D330). **Left out:** an ambience under the coast, which no source in the picture makes; and the wreck, which is dead. How loud it stands against the engine is the owner's to hear at G0 (D339).
+
+**Decided (D356). The premise is spoken,** by the owner's request of 18 December 2026, with the first line's voice, `Intro1.wav`, as its test, and the owner's condition that it keep in step with the words. Each of the premise's three lines has a voice of its own, begun as the line is laid in and heard only until the line begins to fade, so that voice and words come and go together. The first is the film's first sound, at 1.2 s, as the black lifts. D351's opening is silent no longer: until the core's flow, some 55 s in, only the premise is heard.
+
+**A reading (D356). The voice plays plain on the effects bus, at its whole volume.** It is not placed, since it is nobody's in the world, and not on the music's bus, so that a player who turns the music off for their own still hears the story told. **Set aside:** a bus of its own with a third slider, until the owner asks for one.
+
+**A reading (D356). A voice never starts late.** One not begun within a quarter of a second of its line's laying in is not begun at all: back from another window after a line was laid in, the player reads it unspoken rather than hears it behind its words. A voice already begun is held by the quiet on losing attention (D329) as every sound is, resumes where it was, and still ends with its line.
+
+**A reading (D356). A skipped arrival speaks nothing more,** and one landed by reduced motion speaks nothing: the premise stands whole at the lock as text (D331).
+
+**A reading (D356). The second and third lines are `Intro2.wav` and `Intro3.wav`,** read if they are there and silent until then. A voice longer than its line is cut with the line's fade: line 1 gives a voice 6.8 s, line 2 4.8 s and line 3 9.0 s. `Intro1.wav` is 2.59 s, its speech from 0.14 s to 2.14 s.
 
 ## 3. Open
 
