@@ -11,7 +11,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [UIDesignSystem.md](UIDesignSystem.md) and the overhaul's pages: outpost first with a visual 4X interaction, with its decisions from D78, moved whole from `Archive/Overhaul.md` and kept under its numbers: [Game/Stage-A.md](Game/Stage-A.md), [Game/Stage-B.md](Game/Stage-B.md), [Game/Outpost-Modules.md](Game/Outpost-Modules.md), [Game/Playtest-8-December.md](Game/Playtest-8-December.md), [Game/System-Map-Look.md](Game/System-Map-Look.md) and [Game/System-Map.md](Game/System-Map.md). [Interface.md](Interface.md), which D58 approved, is the record of the Ruler's Desk, whose screens SA.9 retired (D117); it specifies no screen that exists.
+**The screens** are specified in [UIDesignSystem.md](UIDesignSystem.md) and the overhaul's pages: outpost first with a visual 4X interaction, with its decisions from D78, moved whole from `Archive/Overhaul.md` and kept under its numbers: [Game/Stage-A.md](Game/Stage-A.md), [Game/Stage-B.md](Game/Stage-B.md), [Game/Outpost-Modules.md](Game/Outpost-Modules.md), [Game/Playtest-8-December.md](Game/Playtest-8-December.md), [Game/System-Map-Look.md](Game/System-Map-Look.md) and [Game/System-Map.md](Game/System-Map.md). [Archive/Interface.md](Archive/Interface.md), which D58 approved, is the record of the Ruler's Desk, whose screens SA.9 retired (D117); it specifies no screen that exists.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Twenty decisions, D33 and the 19 after it, follow from that review, and D53, D54, D55 and D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -278,7 +278,7 @@ What can be observed, and from how far, is still thin (4.1). Where the player ob
 
 ### 4.2 The screen
 
-How the screens look and read, word for word, and the drill that teaches them, are specified in [Interface.md](Interface.md) (D58, below).
+How the screens look and read, word for word, and the drill that teaches them, were specified in [Archive/Interface.md](Archive/Interface.md) (D58, below), the record of the Ruler's Desk; what still binds of it is in [UIDesignSystem.md](UIDesignSystem.md).
 
 **Decided (D49). The mockup is direction for the look; the screen is built from lists and two clocks.** The owner supplied a mockup of the main screen as visual direction: [Mockups/VECTOR_ZERO Command Console.webp](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/VECTOR_ZERO%20Command%20Console.webp). It replaced an earlier image. It is direction for the look, not a specification, and not the acceptance target of any build. Where it differs from this document or from `MvpPlan.md`, they are right. Known differences: it shows one resource bar with no region and no age (against D21); it names a contact "hostile" (against D27); it shows probabilities, a confidence range and a risk percentage that no rule computes; it shows a tab for contingencies that nothing here defines; and its figures for an order's execution and earliest confirmation do not follow from its own inputs.
 
@@ -315,14 +315,14 @@ Points raised in the first review, and where they stand:
 
 **Amended (D78, D79, D81, [Game/Stage-A.md](Game/Stage-A.md)).** The overhaul moves the game from lists before the map to a visual interaction that opens on the map and the base, with a far place drawn as last reported and its age stamped on it instead of two written clocks. D49, as amended by D58, stands for today's build until the overhaul lands.
 
-**Decided (D58). The seat screens are redesigned for a reader who has never seen them, and a drill teaches them. The specification is [Interface.md](Interface.md).** The owner played the stage 4 build on 5 December 2026 and judged its screens "way too complex and not understandable": no screen said what was happening or what to do, the report of a short window contradicted itself, the two clocks were written out on every row, every control had the same weight, and the design's own words were on screen unexplained. The owner decided four things that day:
+**Retired (D58). The seat screens are redesigned for a reader who has never seen them, and a drill teaches them. The specification is [Archive/Interface.md](Archive/Interface.md).** The owner played the stage 4 build on 5 December 2026 and judged its screens "way too complex and not understandable": no screen said what was happening or what to do, the report of a short window contradicted itself, the two clocks were written out on every row, every control had the same weight, and the design's own words were on screen unexplained. The owner decided four things that day:
 
-- **Plain names.** The screens use plain in-game names for the design's terms ("standing orders" for doctrine, "raise the alert" for stand to), in one table (Interface.md 2.1). This document and the code's identifiers keep the design's terms; the glossary gains the in-game names as aliases.
+- **Plain names.** The screens use plain in-game names for the design's terms ("standing orders" for doctrine, "raise the alert" for stand to), in one table (Game/Words.md 11.1). This document and the code's identifiers keep the design's terms; the glossary gains the in-game names as aliases.
 - **Consequences in words.** A decision says in words what each answer does and what it risks. The figures, the ledger's rows among them, are one tap away under "Compare outcomes", and every figure shown is one the rules compute.
 - **A drill, now.** A guided war game, framed in the fiction as a drill and clearly not the real game, played on the real screens on the one-raid scenario, with the clock paused while each step is explained. Later, hints over the real first day at its real pace (D50). Once the tutorial of D66 (2.2) lands, it replaces the drill.
 - **The order of work.** The redesign starts at once, alongside the engine's other work. The device run of S4.8 is made on the redesigned screens, and the timeline strips of S5.3 become part of one "What's coming" screen instead of standing at the foot of every screen.
 
-**The specification was approved by the owner on 5 December 2026,** with these decisions on what it left open (Interface.md 18):
+**The specification was approved by the owner on 5 December 2026,** with these decisions on what it left open (`Archive/Interface.md` 18):
 
 - The term table is approved as proposed, "scout them" and "meet them outside" included.
 - On the phone a decision card is compact: each answer shows its name and one line, Does and Risk open only for the chosen answer, the reason standing orders have it and "what you have there" fold under one link, and the card fits about one and a half screens. No label on the delay bar collides, at any size class.
@@ -347,7 +347,7 @@ Points raised in the first review, and where they stand:
 
 **Set aside: a manual or a help page alone.** It is read before play, if at all, and not in the minute when a raid is on screen.
 
-**Decided; provisional** only until the first-time test of Interface.md section 17 has been run by people who have never seen the game.
+**Retired (D58)** with the screens it redesigned, which SA.9 retired on 8 December 2026, and its drill was replaced (`Log/Retired.md`). It was provisional until the first-time test of `Archive/Interface.md` section 17, a test of those screens, which is a record there.
 
 **Decided (D59). The map is drawn tilted, as a system seen from above and to one side; Flat shows it as a plan. After G1 the system gains real height.** The owner judged the map of S5.1 too flat on 5 December 2026: it read as a diagram, not as a place. The owner decided:
 

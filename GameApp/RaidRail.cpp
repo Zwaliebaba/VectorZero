@@ -218,7 +218,7 @@ using CommonLogic::SimTime;
   return lost == 25 ? std::wstring(L"a quarter") : lost == 50 ? std::wstring(L"half") : std::format(L"{}%", lost);
 }
 
-/// An answer's words on the sheet (Interface.md 5.4, 5.9, C-09): its one line, or the rules' "Now"
+/// An answer's words on the sheet (UIDesignSystem.md 6.7, Game/Words.md 11.3, C-09): its one line, or the rules' "Now"
 /// line, and its Does and Risk, with the figures the comparison gives. Raise the alert says what
 /// output it costs; Pay them to leave says its price, the one the siege's card states (C-06).
 void FillChoice(AnswerChoice& _choice, const CommonLogic::AnswerComparison& _compared, const CommonLogic::CompareInputs& _inputs,
@@ -247,7 +247,7 @@ void FillChoice(AnswerChoice& _choice, const CommonLogic::AnswerComparison& _com
   }
 }
 
-/// What the threatened place has, as the seat last heard it (Interface.md 5.4 item 3, C-09): its
+/// What the threatened place has, as the seat last heard it (UIDesignSystem.md 6.7 item 3, C-09): its
 /// Shield, where its base has reported, and its guard. It says what stands there, never how a fight
 /// would go.
 [[nodiscard]] std::wstring HaveLine(const SeatFeed& _feed, CommonLogic::BodyId _place, std::optional<std::int32_t> _guardPoints)

@@ -29,7 +29,7 @@ LabelPlacement PlaceLabels(std::span<const Rect> _marks, std::span<const MapLabe
 {
   LabelPlacement placement;
   placement.rects.reserve(_labels.size());
-  // Quadratic in the labels: tens on the map, a handful on the delay bar (Interface.md 12.6).
+  // Quadratic in the labels: tens on the map, a handful on the delay bar (UIDesignSystem.md 7).
   const auto free = [&](const Rect& _candidate)
   {
     if (_within.has_value() && !Within(_candidate, *_within))

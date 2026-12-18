@@ -155,7 +155,7 @@ public:
     AssertAt(At(60), Held(visits.Asking()).start);
   }
 
-  // "Since {last visit}" is the start of the last visit to end (Interface.md 5.2): during the
+  // "Since {last visit}" is the start of the last visit to end (Archive/Interface.md 5.2): during the
   // second visit, the first's start; after it, the second's; none in a new run.
   TEST_METHOD(TheLastVisitsStartIsKeptUntilANewRun)
   {

@@ -396,7 +396,7 @@ void Ui::End()
 #if defined(_DEBUG)
   if (m_primaries > 1)
   {
-    OutputDebugStringW(L"Ui: more than one Primary button on the page in one frame (Interface.md 3.3).\n");
+    OutputDebugStringW(L"Ui: more than one Primary button on the page in one frame (UIDesignSystem.md 6.6).\n");
   }
 #endif
   m_previousPrimaries = m_primaries;
@@ -1307,7 +1307,7 @@ std::optional<std::size_t> Ui::PagedList(WidgetId _id, const Rect& _area, std::s
   return activatedRow;
 }
 
-// ── Options (Interface.md 12.2) ──────────────────────────────────────────────────────────────────
+// ── Options (UIDesignSystem.md 6.6) ──────────────────────────────────────────────────────────────────
 
 Ui::OptionMetrics Ui::MeasureOption(const OptionDesc& _option, float _widthPixels) const
 {
@@ -1433,7 +1433,7 @@ float Ui::OptionGroupHeight(std::span<const OptionDesc> _options, float _widthPi
   return height;
 }
 
-// ── The bottom tab bar, tags, chips and the footer (Interface.md 12.7) ───────────────────────────
+// ── The bottom tab bar, tags, chips and the footer (UIDesignSystem.md 6.2, 6.6; Archive/Interface.md 12.7) ───
 
 float Ui::BottomTabsHeight() const noexcept
 {

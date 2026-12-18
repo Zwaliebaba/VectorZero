@@ -369,7 +369,7 @@ public:
   }
 };
 
-// Interface.md 12: the kit's additions of the redesign (MvpPlan S4.12).
+// ADR-022: the kit's additions of the redesign (MvpPlan S4.12).
 TEST_CLASS(UiKitTests)
 {
 public:
@@ -444,8 +444,8 @@ public:
     Assert::IsTrue(under);
   }
 
-  // A popover told to keep clear of the frame's Primary buttons takes another side (Interface.md
-  // 10.2: a hint never covers a primary button); told nothing, it goes below, over the button.
+  // A popover told to keep clear of the frame's Primary buttons takes another side (UIDesignSystem.md
+  // 6.5: a hint never covers a primary button); told nothing, it goes below, over the button.
   TEST_METHOD(APopoverCanKeepClearOfThePrimaryButtons)
   {
     const NeuronClient::WidgetId popover = NeuronClient::MakeId("popover");
@@ -473,7 +473,7 @@ public:
   }
 
   // A popover kept clear of its own anchor, where the anchor leaves no side with room, goes to the
-  // nearest clear place and never over it (Interface.md 12.3, 10.2).
+  // nearest clear place and never over it (UIDesignSystem.md 6.5).
   TEST_METHOD(APopoverKeptClearOfALargeAnchorIsNotOverIt)
   {
     const NeuronClient::WidgetId popover = NeuronClient::MakeId("popover");

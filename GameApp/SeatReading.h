@@ -53,7 +53,7 @@ struct KnownDoctrine
 
 [[nodiscard]] KnownDoctrine KnownDoctrineOf(const CommonLogic::BriefRegion& _region, const CommonLogic::PlaceView& _view);
 
-/// The Briefing as the seat has it now (Interface.md 5, 13), read as the desk is.
+/// The Briefing as the seat has it now (UIDesignSystem.md 6.2), read as the desk is.
 [[nodiscard]] CommonLogic::Briefing ReadSeatBriefing(const SeatFeed& _feed);
 
 /// How many decisions the seat sent from _from to _upTo, both included: every order it sent but a

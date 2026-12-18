@@ -75,17 +75,11 @@
     <ClInclude Include="ChamberlainHint.h">
       <Filter>Hints</Filter>
     </ClInclude>
-    <ClInclude Include="DelayBar.h">
-      <Filter>Desk</Filter>
-    </ClInclude>
     <ClInclude Include="Desk.h">
       <Filter>Desk</Filter>
     </ClInclude>
     <ClInclude Include="Doctrine.h">
       <Filter>Doctrine</Filter>
-    </ClInclude>
-    <ClInclude Include="Drill.h">
-      <Filter>Desk</Filter>
     </ClInclude>
     <ClInclude Include="Fight.h">
       <Filter>Conflict</Filter>
@@ -156,9 +150,6 @@
     <ClInclude Include="StarSystem.h">
       <Filter>Space</Filter>
     </ClInclude>
-    <ClInclude Include="Timeline.h">
-      <Filter>Timeline</Filter>
-    </ClInclude>
     <ClInclude Include="Track.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
@@ -200,17 +191,11 @@
     <ClCompile Include="Briefing.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
-    <ClCompile Include="DelayBar.cpp">
-      <Filter>Desk</Filter>
-    </ClCompile>
     <ClCompile Include="Desk.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
     <ClCompile Include="Doctrine.cpp">
       <Filter>Doctrine</Filter>
-    </ClCompile>
-    <ClCompile Include="Drill.cpp">
-      <Filter>Desk</Filter>
     </ClCompile>
     <ClCompile Include="Fight.cpp">
       <Filter>Conflict</Filter>
@@ -295,9 +280,6 @@
     </ClCompile>
     <ClCompile Include="StarSystem.cpp">
       <Filter>Space</Filter>
-    </ClCompile>
-    <ClCompile Include="Timeline.cpp">
-      <Filter>Timeline</Filter>
     </ClCompile>
     <ClCompile Include="Track.cpp">
       <Filter>Knowledge</Filter>

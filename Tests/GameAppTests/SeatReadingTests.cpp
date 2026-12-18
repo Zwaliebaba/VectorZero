@@ -28,7 +28,6 @@
 #include "Situation.h"
 #include "TemperamentPreset.h"
 #include "StarSystem.h"
-#include "Timeline.h"
 #include "Tuning.h"
 #include "Ui.h"
 #include "Units.h"

@@ -10,7 +10,7 @@
 namespace GameApp
 {
 
-/// Every addition the redesign makes to the interface kit (Interface.md 12, MvpPlan S4.12), on one
+/// Every addition the redesign makes to the interface kit (ADR-022, MvpPlan S4.12), on one
 /// card, to be tried by touch and by mouse at the three size classes: the button emphases, tags and
 /// a time chip, an option group and the switch, a popover, coach marks, the pinned footer, the
 /// bottom tab bar, and labels placed clear of marks. The tab bar chooses the section shown; from two

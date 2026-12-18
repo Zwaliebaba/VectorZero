@@ -1,10 +1,10 @@
 # ADR-024 — The Briefing screen, the delay bar's layout and the hints file
 
-Status: accepted, 5 December 2026. Task: MvpPlan S4.14. Design: `Interface.md` 3, 5 and 10, D58.
+Status: accepted, 5 December 2026. Task: MvpPlan S4.14. Design: `Archive/Interface.md` 3, 5 and 10, D58.
 
 ## Context
 
-S4.14 replaces `DeskScreen` with the Briefing of `Interface.md` 5, on the model of S4.13 (`CommonLogic::ReadBriefing`, `DelayBarModel`, `CompareAnswers`), and puts the top bar, the "⋯" menu, the tabs, the explainers, the first-encounter hints and the glossary round it. Most of that is the interface the design specifies word for word. Four things it leaves to the code: how a card taller than the screen is read when the draw list cannot clip; how the delay bar is laid out where its labels do not fit beside their marks; where the hints are remembered; and what the delay bar's code is called.
+S4.14 replaces `DeskScreen` with the Briefing of `Archive/Interface.md` 5, on the model of S4.13 (`CommonLogic::ReadBriefing`, `DelayBarModel`, `CompareAnswers`), and puts the top bar, the "⋯" menu, the tabs, the explainers, the first-encounter hints and the glossary round it. Most of that is the interface the design specifies word for word. Four things it leaves to the code: how a card taller than the screen is read when the draw list cannot clip; how the delay bar is laid out where its labels do not fit beside their marks; where the hints are remembered; and what the delay bar's code is called.
 
 ## Decision
 
@@ -26,7 +26,7 @@ S4.14 replaces `DeskScreen` with the Briefing of `Interface.md` 5, on the model 
 
 ## Amendment, 5 December 2026: the S4.14 follow-ups
 
-The six follow-ups S4.14 left in `Interface.md` (5.1, 5.2, 5.4, 7, 10.2) are built. Five engineering choices came with them:
+The six follow-ups S4.14 left in `Archive/Interface.md` (5.1, 5.2, 5.4, 7, 10.2) are built. Five engineering choices came with them:
 
 - **The seat's ship is in its brief.** `SeatBrief::aboard` names the force the seat rides with, from the seat's place at the start of the run (`Place::aboard`), as the rest of the brief is. A run in which the seat changes ships would need the brief to change, and nothing in the MVP does that.
 - **"Since {last visit}" is the start of the last visit to end**, as `VisitTracker::LastStart` keeps it; the client passes it in `SeatFeed::lastVisit` and forgets it when a new run begins. Before any visit has ended, the sentence keeps S4.14's "Lately:".

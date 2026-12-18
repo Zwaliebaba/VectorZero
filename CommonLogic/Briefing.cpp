@@ -74,7 +74,7 @@ void SortByDecideBy(std::vector<BriefingCard>& _cards)
 
 /// Folds the open "unknown contact inbound" cards of one region and one contact into one raid card,
 /// which takes in the region's "settlement threatened" situations about the same places raised at
-/// the same moment (Interface.md 5.4, 13.1). Cards it takes in are removed from _cards and _handled.
+/// the same moment (UIDesignSystem.md 6.7 and 6.2). Cards it takes in are removed from _cards and _handled.
 void FoldRaids(const PlaceView& _view, std::vector<BriefingCard>& _cards, std::vector<BriefingCard>& _handled)
 {
   const std::span<const SituationReading> readings = _view.Situations();
@@ -173,7 +173,7 @@ void FoldRaids(const PlaceView& _view, std::vector<BriefingCard>& _cards, std::v
   _cards.insert(_cards.end(), std::make_move_iterator(raids.begin()), std::make_move_iterator(raids.end()));
 }
 
-/// Folds the "Handled for you" cards of each raid that is over into one card (Interface.md 5.7). A
+/// Folds the "Handled for you" cards of each raid that is over into one card (UIDesignSystem.md 6.2). A
 /// raid is one story (D163): once every inbound situation of its contact has ended, a siege it laid at
 /// one of its places carries it on. The siege's card stands for the raid, and names its contact; the
 /// raid's ended arrivals are held back, and it is over only when the siege ends.
@@ -455,7 +455,7 @@ Briefing ReadBriefing(const PlaceView& _view, const StarSystem& _system, const D
         if (report.kind == RegionReportKind::ShortWindow && governor.has_value())
         {
           // Too short to wait for the player, and still the player's to change while a change sent
-          // now lands before standing orders act (Interface.md 13.2).
+          // now lands before standing orders act (UIDesignSystem.md 6.2).
           const Situation& situation = readings[report.reading].report.situation;
           const std::optional<ActBy> actBy = ActByOf(_view, situation, _system);
           const SeatLink link{_inputs.seat, *governor, _inputs.delayScaleHundredths};

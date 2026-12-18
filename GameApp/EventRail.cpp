@@ -43,7 +43,7 @@ constexpr float SWIPE_MILLIMETERS = 8.0f;
 constexpr SimTime NEVER = SimTime::Milliseconds(std::numeric_limits<std::int64_t>::max());
 constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int64_t>::min());
 
-/// The shape and colour of a section: amber with a diamond for what needs the player (Interface.md 4),
+/// The shape and colour of a section: amber with a diamond for what needs the player (UIDesignSystem.md 2),
 /// the accent with a ring for news, motion with an arrow for what is under way, muted with a clock
 /// for what is due.
 [[nodiscard]] NeuronClient::Glyph GlyphOf(RailHeading _heading) noexcept

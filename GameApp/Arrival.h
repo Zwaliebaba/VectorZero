@@ -62,12 +62,25 @@ inline constexpr std::int64_t ARRIVAL_TURN_MILLISECONDS = 6'000;
 /// Tools/StationModels/MakeExhaust.py measures it from SeatShip.glb. The engine's hot face (StationPart::Exhaust), the
 /// core seen through the throat, is placed from there.
 inline constexpr float SEAT_SHIP_NOZZLE_EXIT_METERS = 15.0f;
+/// Where the ship's sounds after the cut-off come from (D329, ADR-082), on its hull, whose nose is its -Z, its roof its +Y
+/// and its beam 14.8 m. Each stands in for an empty SeatShip.glb does not have yet: once the owner's model carries one, the
+/// game reads the point from it, as it reads Command's lock.
+/// The thrusters, heard from the belly's middle, where they push the ship off from the lock as it closes.
+inline constexpr float SEAT_SHIP_THRUSTERS_BELOW_METERS = 5.0f;
+/// The two side vents the core's decay heat is let out through, square to the station and balanced (ADR-073): at the beam's
+/// edges, half of its 14.8 m either side,
+inline constexpr float SEAT_SHIP_VENT_ACROSS_METERS = 7.4f;
+/// and aft of the middle, by the engine.
+inline constexpr float SEAT_SHIP_VENT_AFT_METERS = 9.0f;
 /// The engine's core (C-36): nuclear thermal, burning hydrogen, at 2,700 K at full power (NASA NTRS 20190002787). Its
 /// temperature changes no faster than the fuel's thermal stresses allow, about 83 K/s on NERVA's designs, its startup and
 /// shutdown transients: it is brought up to temperature before the burn, at a flow too low to brake the ship, and down
 /// from the cut-off while the hydrogen carries the decay heat away (D330).
 inline constexpr double ARRIVAL_CORE_KELVIN = 2'700.0;
 inline constexpr double ARRIVAL_CORE_FALL_KELVIN_PER_SECOND = 83.0;
+/// How hard the thrusters are heard: whole while they turn the ship over, firing for the turn as well as the braking, and
+/// at this share for the braking alone after it.
+inline constexpr float ARRIVAL_THRUSTERS_BRAKING_SHARE = 0.6f;
 
 /// What a shot of the arrival shows, and so where its camera stands and what it looks at (D330, Design/Game/Station.md section 5).
 enum class ArrivalShotKind : std::uint8_t
@@ -192,6 +205,19 @@ public:
   /// The core's exit temperature against ARRIVAL_CORE_KELVIN (C-36): 1 until the cut-off, then falling at
   /// ARRIVAL_CORE_FALL_KELVIN_PER_SECOND, through the turn and on at the lock, to nothing.
   [[nodiscard]] double CoreHeat(std::int64_t _nowMilliseconds) const noexcept;
+  /// How hard the thrusters fire (D329): 1 while they turn the ship over after the cut-off, ARRIVAL_THRUSTERS_BRAKING_SHARE
+  /// while they brake it alone to the lock, 0 before the cut-off, once docked, and in a skipped arrival.
+  [[nodiscard]] float ThrustShare(std::int64_t _nowMilliseconds) const noexcept;
+  /// How hard the cooldown vents (D329): the core's heat from the cut-off on, as the hydrogen carries it away, so that they
+  /// fall silent as the core goes cold; 0 before the cut-off and in a skipped arrival.
+  [[nodiscard]] double VentShare(std::int64_t _nowMilliseconds) const noexcept;
+  /// Whether the ship has come to rest at the lock on its course: never in a skipped arrival, whose ship is put there.
+  [[nodiscard]] bool DockedOnCourse(std::int64_t _nowMilliseconds) const noexcept;
+  /// Whether the player skipped the approach.
+  [[nodiscard]] bool Skipped() const noexcept
+  {
+    return m_skippedAt.has_value();
+  }
 
   /// How far a lamp _heightMeters up the spire is lit, 0 to 1, when the light started at _fromMeters, Command's lock,
   /// and climbs both ways at the pace that takes it over _spanMeters in ARRIVAL_CLIMB_MILLISECONDS. Dark before the
@@ -324,6 +350,17 @@ struct ArrivalHearing
   std::array<double, 3> engine = {0.0, 0.0, 0.0};
   std::array<double, 3> engineVelocity = {0.0, 0.0, 0.0};
   float burn = 0.0f; // Arrival::BurnShare: 1 while the main engine burns
+  // After the cut-off (D329): the thrusters, heard from the ship's belly as hard as they fire; the two vents, as hard as
+  // the core still is hot, with how long until it is cold; and the lock's clamps, once the ship has docked on its course.
+  std::array<double, 3> thrusters = {0.0, 0.0, 0.0};
+  std::array<double, 3> thrustersVelocity = {0.0, 0.0, 0.0};
+  float thrust = 0.0f; // Arrival::ThrustShare
+  std::array<std::array<double, 3>, 2> vents = {};
+  std::array<double, 3> ventsVelocity = {0.0, 0.0, 0.0};
+  float vent = 0.0f;                       // Arrival::VentShare
+  std::int64_t ventColdInMilliseconds = 0; // how long until the core is cold and the vents fall silent
+  std::array<double, 3> lock = {0.0, 0.0, 0.0};
+  bool docked = false; // Arrival::DockedOnCourse
 };
 
 /// What the arrival lets the player hear at _nowMilliseconds, with the camera of ArrivalViewAt for the same arguments.

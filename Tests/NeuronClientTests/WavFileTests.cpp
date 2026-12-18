@@ -240,7 +240,7 @@ public:
       Assert::IsTrue(sound.Seconds() > (loop ? 0.5 : 0.02), entry.path().filename().c_str());
       ++read;
     }
-    Assert::IsTrue(read >= 8, L"The background, the ship's engine and the six cues at least");
+    Assert::IsTrue(read >= 15, L"The background, the ship's engine, the six cues, the arrival's three and the world's four at least");
   }
 };
 
