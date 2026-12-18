@@ -233,15 +233,15 @@ The states of `Game/Station.md` section 3's table are seen on the station, throu
 
 **Previews.** `base-building`, `base-planned`, `base-lost`, `base-siege` (a Shield of level 2, struck at the first frame) and `base-recovering`, at the three size classes as `p-`, `t-` and `d-state-*` in `Shoot.py`; free and operational are `base-start` and `base-week1`.
 
-## Amended, 18 December 2026: the raiders stand 750 m off, dark but for three pale faces (D356)
+## Amended, 18 December 2026: the raiders stand 750 m off, dark but for three pale faces (D357)
 
 By the owner's choice of 18 December 2026, on the models review of that day (`Design/Reviews/2026-12-18-Models`, its backlog's H7), which reopens the 3 km this ADR set under C-17. At 3 km a 50 m hull was a fleck: its box 22 pixels across on the phone and 45 on the tablet, and nothing of it could be read. The owner chose 700 to 800 m and pale faces.
 
 **The distance.** `RAIDER_STANDOFF_METERS` is 750. `StationCamera::WorldAt` carries each raider that far beyond the station's axis along the view, so in the three size classes' draw lists they stand 731 to 781 m from the axis, and 1,234 to 1,365 m from the camera where they stood 3,565 to 3,615. A raider's box is now 61 pixels across on the phone, 129 on the tablet and 158 on the desktop. The camera's far plane is as it was, `distance + max(around, RAIDER_STANDOFF_METERS * 1.25)`, and still reaches past them. They stay at their true scale (D302).
 
-**No light of their own.** `BaseScreen::ShowSiege` draws each with its lamps off, a lamp share of 0 where it was 1, so its lamp faces are dark lenses and its glass unlit by D354's rule, and the eight lamp lights of 344 cd are out of `Raider.glb` with the `KHR_lights_punctual` extension that held them: the files hold 77 lights. The star and Hollin light the hull.
+**No light of their own.** `BaseScreen::ShowSiege` draws each with its lamps off, a lamp share of 0 where it was 1, so its lamp faces are dark lenses and its glass unlit by D355's rule, and the eight lamp lights of 344 cd are out of `Raider.glb` with the `KHR_lights_punctual` extension that held them: the files hold 77 lights. The star and Hollin light the hull.
 
-**Three pale faces.** The front of each nacelle and the front of the pod are `hull`, the palette's pale material, where they were `panel`: 26 triangles, 24.3 m2, 0.68% of the hull's 3,564 m2. They are what the eye finds first at this size. The 308.3 m2 of `accent` are `panel`, since accent is the seat's own colour (D355), and the two triangles that carried the CAUTION stencil are laid plain. No vertex moved: the file's 3,460 triangles are the same triangles by position. `Tools/StationModels/Edits/Raider.py` is the record of the edit.
+**Three pale faces.** The front of each nacelle and the front of the pod are `hull`, the palette's pale material, where they were `panel`: 26 triangles, 24.3 m2, 0.68% of the hull's 3,564 m2. They are what the eye finds first at this size. The 308.3 m2 of `accent` are `panel`, since accent is the seat's own colour (D356), and the two triangles that carried the CAUTION stencil are laid plain. No vertex moved: the file's 3,460 triangles are the same triangles by position. `Tools/StationModels/Edits/Raider.py` is the record of the edit.
 
 **Where they are seen.** `SIEGE_RAIDER_PLACES` is (0.10, 0.08), (0.94, 0.20) and (0.09, 0.90) of the station's box: above the spire to the left, beside Command to the right, and below the keel's arrays to the left. At the old places a hull drawn 2.7 times the size stood against Command's array on the desktop and inside the Shield's coils on every screen.
 
@@ -310,9 +310,9 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 
 In `Shoot.py` they are `t-dock-rest`, `p-`, `t-` and `d-dock`, `t-dock-survey`, `t-dock-settler`, `t-dock-guard`, `t-dock-freighter` and `t-dock-depart`.
 
-## Amended, 18 December 2026: a ship takes the first berth no hull crosses (D358)
+## Amended, 18 December 2026: a ship takes the first berth no hull crosses (D359)
 
-The models review of 18 December 2026 found hulls crossing on a full Dock (`Design/Reviews/2026-12-18-Models/`, item B8 of its backlog). Two arms on one side of the Dock stand two hubs apart, 24 m by the hub's `Top`, and a Settler is 35.4 m through: beside anything but a Freighter it stands in the other hull. The Trader at Command's face was lost against Command's wall. The owner ruled that which berth a ship has is the view's to choose (D358): the simulation holds how many berths there are and how many are used (`BerthsOf`, `BerthsUsed`) and never which ship is at which, so the rule touches no save, no order and no report.
+The models review of 18 December 2026 found hulls crossing on a full Dock (`Design/Reviews/2026-12-18-Models/`, item B8 of its backlog). Two arms on one side of the Dock stand two hubs apart, 24 m by the hub's `Top`, and a Settler is 35.4 m through: beside anything but a Freighter it stands in the other hull. The Trader at Command's face was lost against Command's wall. The owner ruled that which berth a ship has is the view's to choose (D359): the simulation holds how many berths there are and how many are used (`BerthsOf`, `BerthsUsed`) and never which ship is at which, so the rule touches no save, no order and no report.
 
 **The rule** is `BerthSlotFor`, which `BaseScreen::ReadBerths` asks for each ship as it comes. `PlaceShips` and its order of slots are as they were, and a ship still keeps its slot while it waits, so nobody moves. A ship that comes takes the first slot free, in that order, that no hull crosses:
 

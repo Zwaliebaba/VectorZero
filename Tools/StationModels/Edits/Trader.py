@@ -5,7 +5,7 @@ usage: python3 Tools/StationModels/Edits/Trader.py --write
 
 A record of one edit and not a generator. It moves faces between the materials of GameData/Models/Trader.glb and
 leaves every vertex where the owner put it:
-- every face of the accent material becomes truss: accent is the seat's own colour (D355), and truss is the palette's
+- every face of the accent material becomes truss: accent is the seat's own colour (D356), and truss is the palette's
   middle value, which keeps the hold's band a third value between the pale hull and the dark panel;
 - the panel faces that carried the plate "VZ // CRADLE / ORBITAL" are laid on the sheet's plain tile: a caller from
   elsewhere does not wear Cradle's plate.

@@ -301,7 +301,7 @@ struct StationGlide
 
 /// How far beyond the station a siege's raiders hold, in metres (C-17), at their true scale (D302): beyond the Shield's
 /// field, and near enough for each hull to be read as a ship beside the spire, by the owner's choice of 18 December
-/// 2026 (D356).
+/// 2026 (D357).
 inline constexpr double RAIDER_STANDOFF_METERS = 750.0;
 /// The camera's field from the top of its own view to the bottom.
 inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
