@@ -50,6 +50,7 @@ constexpr std::int64_t DOCKS = CUT_OFF + GameApp::ARRIVAL_THRUSTERS_MILLISECONDS
 constexpr std::int64_t AT_LOCK = START + GameApp::ARRIVAL_DARK_MILLISECONDS + GameApp::ARRIVAL_APPROACH_MILLISECONDS;
 constexpr std::int64_t CONTROL = AT_LOCK + GameApp::ARRIVAL_CONTROL_AFTER_MILLISECONDS + GameApp::ARRIVAL_CONTROL_FADE_MILLISECONDS;
 constexpr std::int64_t FRAME_MILLISECONDS = 16;
+constexpr std::int64_t STALLED_FRAME_MILLISECONDS = 250;
 
 constexpr std::wstring_view PREMISE =
   L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
@@ -180,6 +181,17 @@ public:
       results.push_back(Frame());
     }
     return results;
+  }
+
+  /// Frames four a second up to _until, for a test whose subject begins there: the film is a function of the clock alone
+  /// (TheFilmIsTheSameAtAnyFramePace), so the frames on the way need not be the display's.
+  void StallTo(std::int64_t _until)
+  {
+    while (now < _until)
+    {
+      now = std::min(_until, now + STALLED_FRAME_MILLISECONDS);
+      static_cast<void>(Frame());
+    }
   }
 
   GameApp::ArrivalResult TapAt(NeuronClient::Point _point)
@@ -956,7 +968,7 @@ public:
       float gapWas = 1.0e9f;
       for (std::int64_t at = ShotFrom(ahead) + 100; at < ShotUntil(ahead); at += 1'000)
       {
-        static_cast<void>(bench.RunTo(at));
+        bench.StallTo(at);
         const GameApp::ArrivalLayout& layout = bench.screen.Layout();
         Assert::IsTrue(layout.shipBox.has_value() && layout.stationBox.has_value());
         const NeuronClient::Rect ship = layout.shipBox.value_or(NeuronClient::Rect{});
@@ -1417,6 +1429,7 @@ public:
     for (std::size_t shot = 0; shot < GameApp::ARRIVAL_SHOTS.size(); ++shot)
     {
       ArrivalBench bench(SYSTEM_PHONE);
+      bench.StallTo(ShotFrom(shot));
       static_cast<void>(bench.RunTo(ShotFrom(shot) + 400));
       bench.reducedMotion = true;
       bench.now += FRAME_MILLISECONDS;
@@ -1432,31 +1445,40 @@ public:
   {
     // Every pose and camera is a function of the clock alone: a display at 240 Hz, one at 60 and one that stalls to four
     // frames a second draw the same meshes with the same camera at the same moment, and each reaches the control.
-    const auto drawnAt = [](std::int64_t _step, std::int64_t _at)
+    static constexpr std::array<std::int64_t, 7> MOMENTS = {START + 20'000,  START + 35'000, START + 50'000, START + 80'000,
+                                                            CUT_OFF + 3'000, DOCKS + 1'000,  CONTROL + 500};
+    using Drawn = std::pair<NeuronClient::ClipTransform, std::vector<NeuronClient::MeshInstance>>;
+    // One showing of the film at a pace, with a frame at each of the moments exactly.
+    const auto drawnAt = [](std::int64_t _step)
     {
       ArrivalBench bench;
-      while (bench.now + _step < _at)
+      std::vector<Drawn> drawn;
+      drawn.reserve(MOMENTS.size());
+      for (const std::int64_t at : MOMENTS)
       {
-        bench.now += _step;
-        static_cast<void>(bench.Frame());
-      }
-      bench.now = _at;
-      static_cast<void>(bench.Frame());
-      return std::pair{bench.Draw().MeshPasses().front().scene.clip, bench.Draw().Meshes()};
-    };
-    for (const std::int64_t at :
-         {START + 20'000, START + 35'000, START + 50'000, START + 80'000, CUT_OFF + 3'000, DOCKS + 1'000, CONTROL + 500})
-    {
-      const auto reference = drawnAt(16, at);
-      for (const std::int64_t step : {4, 250})
-      {
-        const auto other = drawnAt(step, at);
-        Assert::IsTrue(reference.first == other.first, L"The same camera");
-        Assert::AreEqual(reference.second.size(), other.second.size());
-        for (std::size_t mesh = 0; mesh < reference.second.size(); ++mesh)
+        while (bench.now + _step < at)
         {
-          Assert::IsTrue(reference.second[mesh].world == other.second[mesh].world &&
-                         reference.second[mesh].lamp == other.second[mesh].lamp);
+          bench.now += _step;
+          static_cast<void>(bench.Frame());
+        }
+        bench.now = at;
+        static_cast<void>(bench.Frame());
+        drawn.emplace_back(bench.Draw().MeshPasses().front().scene.clip, bench.Draw().Meshes());
+      }
+      return drawn;
+    };
+    const std::vector<Drawn> reference = drawnAt(FRAME_MILLISECONDS);
+    for (const std::int64_t step : {std::int64_t{4}, STALLED_FRAME_MILLISECONDS})
+    {
+      const std::vector<Drawn> other = drawnAt(step);
+      for (std::size_t moment = 0; moment < MOMENTS.size(); ++moment)
+      {
+        Assert::IsTrue(reference[moment].first == other[moment].first, L"The same camera");
+        Assert::AreEqual(reference[moment].second.size(), other[moment].second.size());
+        for (std::size_t mesh = 0; mesh < reference[moment].second.size(); ++mesh)
+        {
+          Assert::IsTrue(reference[moment].second[mesh].world == other[moment].second[mesh].world &&
+                         reference[moment].second[mesh].lamp == other[moment].second[mesh].lamp);
         }
       }
     }
@@ -1609,6 +1631,7 @@ public:
       for (const bool byKey : {false, true})
       {
         ArrivalBench bench(byKey ? SYSTEM_DESKTOP : SYSTEM_PHONE);
+        bench.StallTo(ShotFrom(shot));
         static_cast<void>(bench.RunTo(ShotFrom(shot) + 400));
         if (byKey)
         {
