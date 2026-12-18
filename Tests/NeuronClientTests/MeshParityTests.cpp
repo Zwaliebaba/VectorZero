@@ -310,14 +310,16 @@ public:
                   face.pixels, plume.meanLevels, plume.pixels);
     Logger::WriteMessage(figures.c_str());
     Assert::IsTrue(face.pixels > 10'000 && plume.pixels > 10'000, figures.c_str());
-    Assert::IsTrue(face.meanLevels <= GLOW_LIMIT_LEVELS, figures.c_str());
-    Assert::IsTrue(plume.meanLevels <= GLOW_LIMIT_LEVELS, figures.c_str());
+    Assert::IsTrue(face.meanLevels <= FACE_LIMIT_LEVELS, figures.c_str());
+    Assert::IsTrue(plume.meanLevels <= PLUME_LIMIT_LEVELS, figures.c_str());
   }
 
 private:
   static constexpr double BARE_LIMIT_LEVELS = 0.05;
   static constexpr double TEXTURED_LIMIT_LEVELS = 1.0;
-  static constexpr double GLOW_LIMIT_LEVELS = 1.0;
+  // CI's WARP gave 0.047 levels for the face and 0.315 for the plume (run 50302549535).
+  static constexpr double FACE_LIMIT_LEVELS = 0.1;
+  static constexpr double PLUME_LIMIT_LEVELS = 0.5;
 };
 
 } // namespace NeuronClientTests
