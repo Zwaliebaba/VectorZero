@@ -1902,27 +1902,22 @@ std::vector<ShipBerth> BaseScreen::ReadBerths(const BaseSnapshot& _base, const S
     ships.push_back({TRADER_SHIP, CommonLogic::ShipKind::Trader});
   }
   // The ships that were here keep their slots, so none moves to another berth when one leaves; a new one takes the
-  // first slot free.
-  std::vector<std::uint32_t> taken;
+  // first slot free that no hull crosses (BerthSlotFor).
+  std::vector<StationShip> waiting;
   for (StationShip& ship : ships)
   {
     if (const auto found = std::ranges::find(m_berths, ship.ship, &ShipBerth::ship); found != m_berths.end())
     {
       ship.slot = found->slot;
-      taken.push_back(ship.slot);
+      waiting.push_back(ship);
     }
   }
   for (StationShip& ship : ships)
   {
     if (!std::ranges::contains(m_berths, ship.ship, &ShipBerth::ship))
     {
-      std::uint32_t slot = 0;
-      while (std::ranges::contains(taken, slot))
-      {
-        ++slot;
-      }
-      ship.slot = slot;
-      taken.push_back(slot);
+      ship.slot = BerthSlotFor(_plan, waiting, ship.kind);
+      waiting.push_back(ship);
     }
   }
   std::vector<ShipBerth> berths = PlaceShips(_plan, ships);

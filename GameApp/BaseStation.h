@@ -201,6 +201,15 @@ struct HullSize
 inline constexpr float SHIP_LINE_PITCH_METERS = 130.0f;
 [[nodiscard]] std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const StationShip> _ships);
 
+/// The slot a ship of _kind takes as it comes to the station of _plan, where _waiting keep theirs: the first one free, in
+/// PlaceShips' order, that no hull crosses. Two arms on one side of the Dock stand two hubs apart, so a ship clears the
+/// ship beside it, on the next arm of its side and as far out in line, only where their two half-heights together are
+/// under that: a Settler beside nothing but a Freighter, and so it waits in line where no arm is clear. Command's berths
+/// take neither a Settler nor the Trader while there is a Dock: the one is as long as two of Command's faces, the other is
+/// lost against Command's wall. Without a Dock Command's face is the only berth, and the first slot free is taken. It is
+/// the view's rule: the simulation holds how many berths there are and not which ship is at which (D97).
+[[nodiscard]] std::uint32_t BerthSlotFor(const StationPlan& _plan, std::span<const StationShip> _waiting, CommonLogic::ShipKind _kind);
+
 /// What the Dock's shot frames of its ships (C-18): every arm's first place and Command's two, each as the longest hull,
 /// so that the view at the Dock does not move as ships come and go; and any of _ships waiting beyond them, in line.
 [[nodiscard]] std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships);

@@ -931,6 +931,73 @@ std::vector<ShipBerth> PlaceShips(const StationPlan& _plan, std::span<const Stat
   return berths;
 }
 
+std::uint32_t BerthSlotFor(const StationPlan& _plan, std::span<const StationShip> _waiting, CommonLogic::ShipKind _kind)
+{
+  std::uint32_t arms = 0;
+  bool command = false;
+  for (const StationSection& section : _plan.sections)
+  {
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Dock)
+    {
+      arms = static_cast<std::uint32_t>(std::max(section.level, 0));
+    }
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Command)
+    {
+      command = true;
+    }
+  }
+  const auto taken = [&](std::uint32_t _slot) { return std::ranges::contains(_waiting, _slot, &StationShip::slot); };
+  const std::uint32_t commandSlots = arms != 0 && command ? COMMAND_PLACES : 0;
+  // A slot's place among the arms' lines, as PlaceShips counts it: nothing for one of Command's.
+  const auto placeOf = [&](std::uint32_t _slot) -> std::optional<std::uint32_t>
+  {
+    if (_slot < arms)
+    {
+      return _slot;
+    }
+    return _slot < arms + commandSlots ? std::nullopt : std::optional{_slot - commandSlots};
+  };
+  // The arms stand to one side and the other in turn, so the places beside one are two arms up and two down, as far out
+  // in line, two hubs away.
+  const float apartMeters = 2.0f * _plan.geometry.dockHubTop.heightMeters;
+  const float halfHeight = HullSizeOf(HullOf(_kind)).halfHeightMeters;
+  const auto clear = [&](std::uint32_t _place)
+  {
+    return std::ranges::none_of(_waiting,
+                                [&](const StationShip& _other)
+                                {
+                                  const std::optional<std::uint32_t> other = placeOf(_other.slot);
+                                  if (!other.has_value() || *other / arms != _place / arms)
+                                  {
+                                    return false;
+                                  }
+                                  const std::uint32_t arm = _place % arms;
+                                  const std::uint32_t otherArm = *other % arms;
+                                  return (arm + 2 == otherArm || otherArm + 2 == arm) &&
+                                         halfHeight + HullSizeOf(HullOf(_other.kind)).halfHeightMeters >= apartMeters;
+                                });
+  };
+  const bool atArmsOnly = _kind == CommonLogic::ShipKind::Settler || _kind == CommonLogic::ShipKind::Trader;
+  std::uint32_t slot = 0;
+  for (;; ++slot)
+  {
+    if (taken(slot))
+    {
+      continue;
+    }
+    if (arms == 0)
+    {
+      break;
+    }
+    const std::optional<std::uint32_t> place = placeOf(slot);
+    if (place.has_value() ? clear(*place) : !atArmsOnly)
+    {
+      break;
+    }
+  }
+  return slot;
+}
+
 std::vector<ShipBerth> FramedBerths(const StationPlan& _plan, std::span<const ShipBerth> _ships)
 {
   std::uint32_t fixed = 0;

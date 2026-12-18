@@ -292,6 +292,23 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 
 In `Shoot.py` they are `t-dock-rest`, `p-`, `t-` and `d-dock`, `t-dock-survey`, `t-dock-settler`, `t-dock-guard`, `t-dock-freighter` and `t-dock-depart`.
 
+## Amended, 18 December 2026: a ship takes the first berth no hull crosses (D358)
+
+The models review of 18 December 2026 found hulls crossing on a full Dock (`Design/Reviews/2026-12-18-Models/`, item B8 of its backlog). Two arms on one side of the Dock stand two hubs apart, 24 m by the hub's `Top`, and a Settler is 35.4 m through: beside anything but a Freighter it stands in the other hull. The Trader at Command's face was lost against Command's wall. The owner ruled that which berth a ship has is the view's to choose (D358): the simulation holds how many berths there are and how many are used (`BerthsOf`, `BerthsUsed`) and never which ship is at which, so the rule touches no save, no order and no report.
+
+**The rule** is `BerthSlotFor`, which `BaseScreen::ReadBerths` asks for each ship as it comes. `PlaceShips` and its order of slots are as they were, and a ship still keeps its slot while it waits, so nobody moves. A ship that comes takes the first slot free, in that order, that no hull crosses:
+
+- At an arm, or in line beyond one, a place is clear when the two hulls' half-heights together are under the two hubs between them (`HullSizeOf`, the geometry's `dockHubTop`). The ship beside a place is the one on the next arm of its side, two arms up or two down, as far out in line. The arms of the other side are across the spire and cross nothing.
+- By the half-heights as built (Freighter 5.5 m, Survey 10.5, Guard 11.5, Trader 12.1, Settler 17.7), a Settler clears a Freighter and nothing else, a Trader clears everything but a Settler and another Trader, and the other three clear each other. A Settler with no clear arm waits in line beyond the arms, where the same test holds.
+- A Settler and the Trader take neither of Command's berths while there is a Dock.
+- Without a Dock, Command's face is the only berth, and the first slot free is taken, as before.
+
+**The Trader at an arm is a reading.** The backlog's sentence gives the visiting Trader "the first free place on the line that passes the pair test". Built, it takes the first free arm that passes, and the line beyond the arms when none does: a caller standing off beyond an empty arm would read as not docked. It is the leader's reading until the owner rules on it, and it is one condition in `BerthSlotFor` either way.
+
+**Tests.** `BaseStationTests::AShipTakesTheFirstBerthNoHullCrosses`: ten ships come to a Dock of five arms in an order that fills it, each takes the slot the rule gives, every pair that stands beside another clears it, a Settler that comes when a slot has been left takes that slot again, and a station without a Dock gives the first slot free. The rule's arithmetic was run on Linux against the same cases before it was committed. No test of the screen's that docks a Settler or the Trader holds a ship to a place the rule moves: read, not run, as those run on Windows.
+
+**Not done.** The review's own test, its overlap script over a full station and every pair of hulls, edge against triangle, is the review's tool and is not in the build.
+
 ## Amended, 15 December 2026: the other bases' framing (C-20)
 
 **The horizon stands on one line in each box** (`StationPitchOnLine`). Until C-20 the camera looked down by the horizon's depression less half its field, so the horizon lay on the foot of the camera's own view. Framing the station in its box then put the horizon wherever the station's shape left it. A shorter spire, or a body with a shallower horizon, could push the limb nearly off the screen: an outpost on Veil drew its horizon 30 px above the foot of a tablet's 1,706.
