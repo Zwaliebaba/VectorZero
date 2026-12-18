@@ -43,6 +43,12 @@ public:
   /// device can. Until it is called the renderer has no depth buffer and draws a list's mesh passes as nothing.
   [[nodiscard]] bool CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips = nullptr);
 
+  /// Whether every mesh pass is drawn with its lit rooms (MeshScene, Shader/MeshPS.hlsl): off until it is asked for.
+  void SetLitRooms(bool _lit) noexcept
+  {
+    m_litRooms = _lit;
+  }
+
   /// Records _draw into the open frame. False when the frame's upload memory could not be had, in
   /// which case nothing was recorded.
   [[nodiscard]] bool Record(const FrameTarget& _frame, const DrawList& _draw, TextSystem& _text);
@@ -179,6 +185,7 @@ private:
   D3D12_RESOURCE_STATES m_atlasState = D3D12_RESOURCE_STATE_COPY_DEST;
   UploadRing m_ring;
   MeshPipeline m_meshes; // made by CreateMeshes alone (ADR-072)
+  bool m_litRooms = false;
   std::vector<GlyphInstance> m_glyphs;
   std::vector<std::size_t> m_firstGlyph;
 };

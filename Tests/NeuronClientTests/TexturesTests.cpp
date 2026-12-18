@@ -113,10 +113,12 @@ public:
   TEST_METHOD(AFaceWithNoImageShowsTheColorItShowedBeforeImages)
   {
     // The rule before C-31, for every material and lamp share: the material's colour lit, a lamp its own colour by the
-    // lamp's share, a window 55 per cent of it.
+    // lamp's share, a window 55 per cent of it. A lamp's face is the panel's colour while it is off, and its own by the
+    // lamp's share.
     const std::array<float, 3> material = {0.15f, 0.18f, 0.21f};
     const std::array<float, 3> light = {0.6f, 0.5f, 0.4f};
     const std::array<float, 3> lampColor = {0.66f, 0.45f, 0.17f};
+    const std::array<float, 3> panelColor = {0.08f, 0.09f, 0.1f};
     for (std::uint32_t number = 0; number < 6; ++number)
     {
       for (const float lamp : {0.0f, 0.25f, 1.0f})
@@ -125,6 +127,7 @@ public:
         surface.material = material;
         surface.light = light;
         surface.lampColor = lampColor;
+        surface.panelColor = panelColor;
         surface.materialNumber = number;
         surface.lamp = lamp;
         const std::array<float, 3> shown = NeuronClient::MeshSurfaceColor(surface);
@@ -133,6 +136,7 @@ public:
           float before = material[channel] * light[channel];
           if (number == 3)
           {
+            before = (panelColor[channel] + (material[channel] - panelColor[channel]) * lamp) * light[channel];
             before = before + (lampColor[channel] - before) * lamp;
           }
           else if (number == 2)
@@ -156,6 +160,64 @@ public:
     Assert::IsTrue(NeuronClient::MeshSurfaceColor(neutral) == NeuronClient::MeshSurfaceColor(none));
     Assert::AreEqual(1.0f, NeuronClient::LinearFromSrgb8(255), L"white decodes to exactly 1");
     Assert::AreEqual(0.0f, NeuronClient::LinearFromSrgb8(0));
+  }
+
+  TEST_METHOD(ALampThatIsOffIsADarkLens)
+  {
+    // In full light an unlit lamp shows the panel's colour and nothing of its own, a lit one its own colour whatever
+    // falls on it, and a recovering one lies between and is darker than the lit one.
+    NeuronClient::MeshSurface surface;
+    surface.material = {0.88f, 0.65f, 0.36f};
+    surface.lampColor = surface.material;
+    surface.panelColor = {0.08f, 0.09f, 0.1f};
+    surface.light = {1.0f, 0.9f, 0.8f};
+    surface.materialNumber = 3;
+    const std::array<float, 3> off = NeuronClient::MeshSurfaceColor(surface);
+    surface.lamp = 0.25f;
+    const std::array<float, 3> recovering = NeuronClient::MeshSurfaceColor(surface);
+    surface.lamp = 1.0f;
+    const std::array<float, 3> lit = NeuronClient::MeshSurfaceColor(surface);
+    for (std::size_t channel = 0; channel < 3; ++channel)
+    {
+      Assert::AreEqual(surface.panelColor[channel] * surface.light[channel], off[channel], L"off: the panel, lit");
+      Assert::AreEqual(surface.lampColor[channel], lit[channel], 1e-6f, L"lit: its own colour");
+      Assert::IsTrue(off[channel] < recovering[channel] && recovering[channel] < lit[channel], L"recovering lies between");
+    }
+  }
+
+  TEST_METHOD(TheLitRoomsShowAboveTheScreensWhiteAndKeepTheirAmber)
+  {
+    // ADR-072, amended 18 December 2026. What is under the shoulder is as it was; above it the largest channel is bent
+    // under 1 and the other two keep their share of it.
+    const std::array<float, 3> sunlit = {0.6f, 0.55f, 0.47f};
+    Assert::IsTrue(NeuronClient::MeshShouldered(sunlit) == sunlit, L"nothing sunlit is changed");
+    const std::array<float, 3> amber = {2.64f, 1.956f, 1.089f};
+    const std::array<float, 3> bent = NeuronClient::MeshShouldered(amber);
+    Assert::IsTrue(bent[0] > 0.99f && bent[0] < 1.0f, L"under the screen's white");
+    Assert::AreEqual(amber[1] / amber[0], bent[1] / bent[0], 1e-6f, L"the hue is kept");
+    Assert::AreEqual(amber[2] / amber[0], bent[2] / bent[0], 1e-6f);
+    // A lit window, glass in the dark: 55 per cent of the lamps' colour as built, three times that with the lit rooms,
+    // which is at least 1.8 times as bright on the screen's scale and as amber.
+    NeuronClient::MeshSurface glass;
+    glass.lampColor = {0.88f, 0.652f, 0.363f};
+    glass.panelColor = {0.077f, 0.086f, 0.099f};
+    glass.materialNumber = 2;
+    glass.lamp = 1.0f;
+    const std::array<float, 3> built = NeuronClient::MeshSurfaceColor(glass);
+    glass.litRooms = true;
+    const std::array<float, 3> lit = NeuronClient::MeshSurfaceColor(glass);
+    Assert::IsTrue(lit[0] >= 1.8f * built[0] && lit[0] < 1.0f, L"the level, under the shoulder");
+    Assert::AreEqual(built[2] / built[0], lit[2] / lit[0], 1e-5f, L"as amber as it was");
+    // A lamp's face: at the screen's ceiling when fully lit, and when it recovers no brighter than a twentieth more than
+    // it was, so that the two states stay apart.
+    NeuronClient::MeshSurface lamp = glass;
+    lamp.material = lamp.lampColor;
+    lamp.materialNumber = 3;
+    Assert::IsTrue(NeuronClient::MeshSurfaceColor(lamp)[0] > 0.99f);
+    lamp.lamp = 0.25f;
+    const float recovering = NeuronClient::MeshSurfaceColor(lamp)[0];
+    lamp.litRooms = false;
+    Assert::IsTrue(recovering <= 1.15f * NeuronClient::MeshSurfaceColor(lamp)[0] && recovering < 0.3f);
   }
 
   TEST_METHOD(TheBaseImageMultipliesTheFactorAndTheEmissionGoesWithTheLamps)

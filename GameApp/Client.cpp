@@ -241,6 +241,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   }
   m_options = *launch.options;
   m_dev = DevControls(m_options.dev);
+  m_renderer.SetLitRooms(m_options.litRooms);
   std::error_code folderError;
   std::filesystem::create_directories(m_options.runFolder, folderError);
   if (folderError)

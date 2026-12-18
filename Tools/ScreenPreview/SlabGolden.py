@@ -3,10 +3,11 @@
 
 usage: python3 Tools/ScreenPreview/SlabGolden.py
 
-It builds the driver, runs its textured-slab and textured-slab-bare scenarios at TexturedSlabScene.h's size, and draws
-each with Render.py, without the notice strip, as Tests/NeuronClientTests/Fixtures/TexturedSlabPreview.png and
-TexturedSlabBarePreview.png. Run it again after changing the slab (Tools/StationModels/MakeTexturedSlab.py), its scene,
-MeshPS.hlsl or the preview's rasterizer, and commit what it writes.
+It builds the driver, runs its textured-slab, textured-slab-bare and textured-slab-lit-rooms scenarios at
+TexturedSlabScene.h's size, and draws each with Render.py, without the notice strip, as
+Tests/NeuronClientTests/Fixtures/TexturedSlabPreview.png, TexturedSlabBarePreview.png and
+TexturedSlabLitRoomsPreview.png. Run it again after changing the slab (Tools/StationModels/MakeTexturedSlab.py), its
+scene, MeshPS.hlsl or the preview's rasterizer, and commit what it writes.
 """
 
 import subprocess
@@ -28,7 +29,8 @@ def Main():
   if subprocess.run([sys.executable, str(HERE / 'Build.py')]).returncode != 0:
     return 1
   with tempfile.TemporaryDirectory() as directory:
-    for scenario, name in (('textured-slab', 'TexturedSlabPreview.png'), ('textured-slab-bare', 'TexturedSlabBarePreview.png')):
+    for scenario, name in (('textured-slab', 'TexturedSlabPreview.png'), ('textured-slab-bare', 'TexturedSlabBarePreview.png'),
+                           ('textured-slab-lit-rooms', 'TexturedSlabLitRoomsPreview.png')):
       dump = Path(directory) / f'{scenario}.json'
       if subprocess.run([str(Build.DRIVER), scenario, 'tablet', f'resize:{SIZE}', f'dump:{dump}']).returncode != 0:
         return 1

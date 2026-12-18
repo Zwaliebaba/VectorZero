@@ -386,6 +386,9 @@
     <CopyFileToFolders Include="Fixtures\TexturedSlabBarePreview.png">
       <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="Fixtures\TexturedSlabLitRoomsPreview.png">
+      <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\TexturedSlabPreview.png">
       <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
     </CopyFileToFolders>

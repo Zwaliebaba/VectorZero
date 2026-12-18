@@ -13,7 +13,7 @@
 // scenario draws in the preview, so that the two are compared on the same numbers: the slab of
 // Tools/StationModels/MakeTexturedSlab.py at the origin, its lamps lit, seen from 32 degrees round and 24 up, under the
 // low star of Design/Mockups/Station/Textured.png, 70 degrees round and 14 up, with a little light on every face and no
-// fill. Without Windows.
+// fill; with its lit rooms where that is asked for, so that the look is compared too (ADR-072). Without Windows.
 namespace TexturedSlab
 {
 
@@ -28,7 +28,7 @@ inline constexpr std::uint32_t HEIGHT_PIXELS = 300;
   return {std::sin(azimuth) * std::cos(elevation), std::sin(elevation), std::cos(azimuth) * std::cos(elevation)};
 }
 
-[[nodiscard]] inline NeuronClient::MeshScene Scene(const NeuronClient::ModelTable& _table) noexcept
+[[nodiscard]] inline NeuronClient::MeshScene Scene(const NeuronClient::ModelTable& _table, bool _litRooms = false) noexcept
 {
   constexpr double DISTANCE_METERS = 34.0;
   const std::array<double, 3> look = Toward(32.0, 24.0);
@@ -37,7 +37,7 @@ inline constexpr std::uint32_t HEIGHT_PIXELS = 300;
                                         {0.0, 1.0, 0.0}, 40.0 * std::numbers::pi / 180.0,
                                         static_cast<double>(WIDTH_PIXELS) / static_cast<double>(HEIGHT_PIXELS), 20.0, 80.0);
   const std::array<double, 3> star = Toward(70.0, 14.0);
-  scene.starToward = {static_cast<float>(star[0]), static_cast<float>(star[1]), static_cast<float>(star[2]), 0.0f};
+  scene.starToward = {static_cast<float>(star[0]), static_cast<float>(star[1]), static_cast<float>(star[2]), _litRooms ? 1.0f : 0.0f};
   scene.starColor = {1.0f, 0.9114f, 0.7874f, 0.0f};
   scene.fillToward = {0.0f, -1.0f, 0.0f, 0.0f};
   scene.ambient = {0.012f, 0.012f, 0.012f, 0.0f};
