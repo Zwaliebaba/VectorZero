@@ -73,3 +73,11 @@ The star now casts shadows (D321), by a map of its own that ADR-080 records; thi
 - **The camera's turn.** A lamp's maps are kept in the station's space and a drag remakes none of them. The star stands still in the world while a drag turns the station under it, so the star's map is made again on each frame of a drag; a glide, which moves the camera alone, makes neither again.
 - **The edge.** The lamps' 3 x 3 PCF is the floor of the star's filter, which widens to the disc's penumbra where that is wider.
 - **The measure.** `--measure-lights` gains a drag of 120 frames after the changes of the station, a fifth timestamp for the star's pass, and a `starShadow` section; the shadows' bytes include the star's map, 8,388,608 bytes.
+
+## Amended, 18 December 2026: a light a screen adds, with a lobe (C-46, ADR-073)
+
+The arrival adds one light that is in no part's file: the core's face lighting the engine's bell (D355, ADR-073). Two things follow here.
+- **`BaseStation::LightStation` takes further lights** and assigns them with the station's own, by each part's box within the light's reach, as before.
+- **A light of six views may fall off round an axis.** `MeshPS.hlsl` has always applied a light's cone whatever its kind; a point light's is 1 everywhere. The core's light has six shadow views and a cone of scale and offset 0.5, which is cos⁴ of half the angle from its axis. No shader changed for it, and `MeshLight`'s 64 bytes are as they were.
+
+It is marked as moving while its ship moves, so its maps are made each frame then; what that costs on a GPU is not measured (ADR-073).

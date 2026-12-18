@@ -54,14 +54,21 @@ struct MeshLight
   float reachMeters = 0.0f;                             // where it ends: the far plane of its shadow map
   std::array<float, 3> color = {};                      // its light at 1 m in the scene's units: colour x candela x lamp x the scale
   float rangeMeters = 0.0f;                             // glTF's range, which fades it out smoothly; 0 for none
-  std::array<float, 3> direction = {0.0f, 0.0f, -1.0f}; // a spot's axis
+  std::array<float, 3> direction = {0.0f, 0.0f, -1.0f}; // the axis of its cone
   float coneScale = 0.0f;                               // a spot's cone: 1 / (cos inner - cos outer); 0 for a point
   float coneOffset = 1.0f;                              // -cos outer x coneScale; 1 for a point, whose cone term is then 1
+                                                        // A light of six views may fall off round its axis too (C-46):
+                                                        // the shader's cone term is the same for both.
   std::uint32_t shadowSlice = MESH_NO_SHADOW;           // the first slice of its map in the shadow array
   std::uint32_t shadowView = 0;                         // the first of its views among the pass's
   std::uint32_t flags = 0;                              // MESH_LIGHT_SPOT, MESH_LIGHT_MOVES
 };
 static_assert(sizeof(MeshLight) == 64, "MeshLight is read by Shader/MeshPS.hlsl as a 64-byte structure");
+
+/// The light of a grey body at _kelvin against a white face under the star, red, green and blue, in the scene's linear
+/// units: Shader/MeshGlowPS.hlsl's GreyBody, to the letter (C-36). Under 500 K, none. A hot face's light on what stands
+/// round it is this times the star's colour, as the face itself is drawn.
+[[nodiscard]] std::array<double, 3> MeshGrayBody(double _kelvin) noexcept;
 
 /// Where _transform puts the box from _low to _high: the box round the eight corners it puts.
 struct MeshBox

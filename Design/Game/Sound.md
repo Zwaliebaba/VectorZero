@@ -10,7 +10,7 @@
 
 **Decided (D328, as D330 amends it). The background plays from the launch of a restored run,** from the moment the device is ready. **On a new run the music waits for the lights (D330):** the arrival's black is silent, the ship's own sounds carry the approach, and the music enters when the station is brought up and plays on as the background. A skipped arrival is quiet until then too. **Set aside (D330):** the loop under the whole arrival, as first built; and two pieces, one for the approach and one from the lights.
 
-**Decided (D328). The arrival's engine is heard from where it is while it burns,** panned, quietened with distance and shifted in pitch by the ship's speed. **Sound is the one exception to D193:** in vacuum nothing would carry the engine to the camera, and the owner chose to hear it.
+**Decided (D328). The arrival's engine is heard from where it is while it burns,** panned, quietened with distance and shifted in pitch by the ship's speed. **Sound is an exception to D193:** in vacuum nothing would carry the engine to the camera, and the owner chose to hear it. It was the one exception until D355 made the burn's plume the second.
 
 **Set aside:**
 

@@ -140,6 +140,27 @@ bool MeshBallMeetsBox(const std::array<float, 3>& _center, float _radius, const 
   return DistanceSquared(_center, _box) <= _radius * _radius;
 }
 
+std::array<double, 3> MeshGrayBody(double _kelvin) noexcept
+{
+  // Shader/MeshGlowPS.hlsl: the fuel's emissivity; the star's radiance against a white face under it; the star's
+  // temperature; and the second radiation constant over 610, 550 and 465 nm.
+  constexpr double EMISSIVITY = 0.85;
+  constexpr double STAR_RATIO = 3'496'588.0;
+  constexpr double STAR_KELVIN = 5'772.0;
+  constexpr std::array<double, 3> C2_OVER_WAVELENGTH = {23'586.5, 26'159.6, 30'941.4};
+  std::array<double, 3> light = {};
+  if (_kelvin < 500.0)
+  {
+    return light;
+  }
+  for (std::size_t channel = 0; channel < light.size(); ++channel)
+  {
+    light[channel] =
+      EMISSIVITY * STAR_RATIO * std::expm1(C2_OVER_WAVELENGTH[channel] / STAR_KELVIN) / std::expm1(C2_OVER_WAVELENGTH[channel] / _kelvin);
+  }
+  return light;
+}
+
 float MeshLightReach(float _intensityCandela, const std::array<float, 3>& _color, const std::optional<float>& _rangeMeters,
                      const MeshLightScale& _scale) noexcept
 {

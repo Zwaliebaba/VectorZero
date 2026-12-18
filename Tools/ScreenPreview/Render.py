@@ -797,19 +797,126 @@ def GlowLight(_pass, _world, _normal, _pixel):
 
 
 # A hot face of a ship's engine (C-36), as MeshGlowPS.hlsl draws it on the instances MESH_INSTANCE_HOT marks: a grey body
-# at its lamp share of the core's temperature, by Planck's law at three wavelengths against a white face under the star.
+# at its lamp share of the core's temperature, by Planck's law at three wavelengths against a white face under the star;
+# hottest in its middle, cooler toward its rim and at the seams between the fuel's assemblies (C-46). And its plume, on
+# the instances MESH_INSTANCE_PLUME marks (C-46, D355): the light of the core's own fuel shed as grains, summed along
+# each line of sight through the cone they fill. Every figure here is MeshGlowPS.hlsl's, and Tools/StationModels/Check.py
+# holds those of the bell to what MakeExhaust.py measures.
 MESH_INSTANCE_HOT = 2
+MESH_INSTANCE_PLUME = 4
 CORE_KELVIN = 2700.0
 EMISSIVITY = 0.85
 STAR_KELVIN = 5772.0
 STAR_RATIO = 3496588.0
 C2_OVER_WAVELENGTH = np.array([23586.5, 26159.6, 30941.4])
+CORE_FACE_METERS = 0.756
+CORE_RIM_COOLER = 0.15
+CORE_ASSEMBLY_METERS = 0.216
+CORE_SEAM_COOLER = 0.12
+PLUME_EXIT_METERS = 1.686
+PLUME_SPREAD = 0.27
+PLUME_METERS = 60.0
+PLUME_COOLS_METERS = 23.4
+PLUME_DEPTH = 1.0e-5
+PLUME_STEPS = 8
 
 
 def GreyBody(_kelvin):
-  if _kelvin < 500.0:
-    return np.zeros(3)
-  return EMISSIVITY * STAR_RATIO * (np.exp(C2_OVER_WAVELENGTH / STAR_KELVIN) - 1.0) / (np.exp(C2_OVER_WAVELENGTH / _kelvin) - 1.0)
+  # Over many temperatures at once: three channels for each. Under 500 K, none.
+  kelvin = np.asarray(_kelvin, dtype=float)
+  warm = np.maximum(kelvin, 500.0)[..., None]
+  light = EMISSIVITY * STAR_RATIO * (np.exp(C2_OVER_WAVELENGTH / STAR_KELVIN) - 1.0) / (np.exp(C2_OVER_WAVELENGTH / warm) - 1.0)
+  return np.where((kelvin < 500.0)[..., None], 0.0, light)
+
+
+def FaceShare(_at):
+  # MeshGlowPS.hlsl's FaceShare, over many points of the face at once, each in metres from its axis.
+  lattice = np.array([1.0, 1.7320508])
+  scaled = _at / CORE_ASSEMBLY_METERS
+  first = scaled - lattice * np.floor(scaled / lattice + 0.5)
+  moved = scaled - 0.5 * lattice
+  second = moved - lattice * np.floor(moved / lattice + 0.5)
+  nearer = (first * first).sum(axis=-1) < (second * second).sum(axis=-1)
+  away = np.abs(np.where(nearer[..., None], first, second))
+  edge = 2.0 * np.maximum(away[..., 0], 0.5 * away[..., 0] + 0.8660254 * away[..., 1])
+  rim = (_at * _at).sum(axis=-1) / (CORE_FACE_METERS * CORE_FACE_METERS)
+  return (1.0 - CORE_RIM_COOLER * rim) * (1.0 - CORE_SEAM_COOLER * edge ** 6)
+
+
+def PlumeLight(_at):
+  # MeshGlowPS.hlsl's PlumeLight, over many points at once, each in the plume's frame.
+  radius = PLUME_EXIT_METERS + PLUME_SPREAD * _at[..., 2]
+  across = (_at[..., :2] * _at[..., :2]).sum(axis=-1) / (radius * radius)
+  outside = (_at[..., 2] < 0.0) | (_at[..., 2] > PLUME_METERS) | (across >= 1.0)
+  thin = PLUME_EXIT_METERS / np.where(outside, 1.0, radius)
+  grains = 0.75 * PLUME_DEPTH / PLUME_EXIT_METERS * thin * thin * (1.0 - across)
+  kelvin = CORE_KELVIN * np.exp(np.log(1.0 + np.clip(_at[..., 2], 0.0, PLUME_METERS) / PLUME_COOLS_METERS) / -3.0)
+  return np.where(outside[..., None], 0.0, grains[..., None] * GreyBody(kelvin))
+
+
+def PlumeWay(_from, _toward):
+  # MeshGlowPS.hlsl's PlumeWay, over many lines at once: where each enters the plume's cone and where it leaves, the
+  # second under the first when it is never inside.
+  enters = np.full(_from.shape[:-1], -1.0e6)
+  leaves = np.full(_from.shape[:-1], 1.0e6)
+  none = np.zeros(_from.shape[:-1], dtype=bool)
+  level = np.abs(_toward[..., 2]) < 1.0e-6
+  none |= level & ((_from[..., 2] < 0.0) | (_from[..., 2] > PLUME_METERS))
+  along = np.where(level, 1.0, _toward[..., 2])
+  atExit = -_from[..., 2] / along
+  atEnd = (PLUME_METERS - _from[..., 2]) / along
+  enters = np.where(level, enters, np.maximum(enters, np.minimum(atExit, atEnd)))
+  leaves = np.where(level, leaves, np.minimum(leaves, np.maximum(atExit, atEnd)))
+  radius = PLUME_EXIT_METERS + PLUME_SPREAD * _from[..., 2]
+  a = (_toward[..., :2] * _toward[..., :2]).sum(axis=-1) - PLUME_SPREAD * PLUME_SPREAD * _toward[..., 2] * _toward[..., 2]
+  b = 2.0 * ((_from[..., :2] * _toward[..., :2]).sum(axis=-1) - PLUME_SPREAD * radius * _toward[..., 2])
+  c = (_from[..., :2] * _from[..., :2]).sum(axis=-1) - radius * radius
+  straight = np.abs(a) < 1.0e-6
+  flat = straight & (np.abs(b) < 1.0e-9)
+  none |= flat & (c > 0.0)
+  crossing = -c / np.where(np.abs(b) < 1.0e-9, 1.0, b)
+  leaves = np.where(straight & ~flat & (b > 0.0), np.minimum(leaves, crossing), leaves)
+  enters = np.where(straight & ~flat & (b <= 0.0), np.maximum(enters, crossing), enters)
+  inside = b * b - 4.0 * a * c
+  curved = ~straight & (inside > 0.0)
+  root = np.sqrt(np.maximum(inside, 0.0))
+  over = 2.0 * np.where(straight, 1.0, a)
+  one = (-b - root) / over
+  other = (-b + root) / over
+  shallow = curved & (a > 0.0)
+  enters = np.where(shallow, np.maximum(enters, one), enters)
+  leaves = np.where(shallow, np.minimum(leaves, other), leaves)
+  steep = curved & (a <= 0.0)
+  enters = np.where(steep & (_toward[..., 2] > 0.0), np.maximum(enters, np.maximum(one, other)), enters)
+  leaves = np.where(steep & (_toward[..., 2] <= 0.0), np.minimum(leaves, np.minimum(one, other)), leaves)
+  none |= ~straight & (inside <= 0.0) & (a > 0.0)
+  return np.where(none, 0.0, enters), np.where(none, -1.0, leaves)
+
+
+def PlumeSeen(_local, _eye):
+  # MeshGlowPS.hlsl's PlumeSeen: the plume's light along the line of sight through each of _local, points of its room's
+  # faces in its own frame, from _eye in that frame. The face nearer the eye than the middle of the line's way through
+  # the plume gives the near half of it, the other the far half; with the eye in the plume the far face gives it all.
+  fromEye = _local - _eye
+  eyeMeters = np.linalg.norm(fromEye, axis=-1)
+  toward = fromEye / np.maximum(eyeMeters, 1.0e-4)[..., None]
+  wayIn, wayOut = PlumeWay(_local, toward)
+  enters = np.maximum(wayIn, -eyeMeters)
+  none = wayOut <= enters
+  middle = 0.5 * (enters + wayOut)
+  nearHalf = middle > 0.0
+  first = np.where(nearHalf | (wayIn <= -eyeMeters), enters, middle)
+  last = np.where(nearHalf, middle, wayOut)
+  stride = (last - first) / PLUME_STEPS
+  total = np.zeros(_local.shape[:-1] + (3,))
+  for at in range(PLUME_STEPS):
+    total += PlumeLight(_local + toward * (first + (at + 0.5) * stride)[..., None])
+  return np.where(none[..., None], 0.0, total * stride[..., None])
+
+
+def InPartsFrame(_rows, _world):
+  # The inverse of a part's place, a turn and a move with no stretch, on points of the world.
+  return (_world - _rows[:, 3]) @ _rows[:, :3]
 
 
 # The star's shadow (D321), as NeuronClient/MeshStarShadow.h and Shader/MeshPS.hlsl make and read it: one orthographic map
@@ -979,11 +1086,194 @@ def StarShadowOf(_pass, _parts, _positions, _materials, _indices, _boundsOf):
   return shadow
 
 
+# The lamps' lights (ADR-078), as NeuronClient/MeshLights.h and MeshPS.hlsl have them. They are drawn only with
+# SCREEN_PREVIEW_LIGHTS=1: each light's map is made here as MeshPipeline makes it, a triangle at a time, which is slow.
+MESH_LIGHT_SPOT = 1
+MESH_LIGHT_MOVES = 2
+MESH_SHADOW_SIZE = 256
+MESH_SHADOW_NEAR_METERS = 0.25
+SHADOW_GUARD_TEXELS = 3.0
+SHADOW_FACE_TANGENT = 1.0 / (1.0 - 2.0 * SHADOW_GUARD_TEXELS / MESH_SHADOW_SIZE)
+SHADOW_NORMAL_OFFSET_TEXELS = 1.5
+SHADOW_BIAS_METERS = 0.03
+LIGHT_NEAREST_METERS = 0.25
+LAMP = 3  # the lamp material, whose faces cast no shadow from a lamp's light (MeshShadowVS.hlsl)
+POINT_AXES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+POINT_UPS = ((0, 1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (0, 1, 0), (0, 1, 0))
+
+
+def LampOf(_numbers):
+  # A light of the driver's dump: its place, its reach, its light at 1 m, its axis, its cone's two terms, its flags.
+  return (np.array(_numbers[0:3], dtype=float), float(_numbers[3]), np.array(_numbers[4:7], dtype=float), np.array(_numbers[7:10], dtype=float),
+          float(_numbers[10]), float(_numbers[11]), int(_numbers[12]))
+
+
+def LampViews(_light):
+  # MeshShadowView: a spot's one view along its axis, or the six faces of a cube about a point light, each as its
+  # forward, right and above (MeshLookAt) and the tangent of half its field. The cube's faces lie along the world's axes
+  # here; the game's lie along the station's, which a turned station carries with it.
+  _, _, _, direction, coneScale, coneOffset, flags = _light
+  if flags & MESH_LIGHT_SPOT:
+    up = (1.0, 0.0, 0.0) if abs(direction[1]) > 0.9 else (0.0, 1.0, 0.0)
+    outer = -coneOffset / coneScale if coneScale > 0 else 0.0
+    cone = min(max(math.acos(min(max(outer, -1.0), 1.0)), 0.01), math.pi / 2 - 0.01)
+    faces = [(direction, up, math.tan(cone))]
+  else:
+    faces = [(axis, up, SHADOW_FACE_TANGENT) for axis, up in zip(POINT_AXES, POINT_UPS)]
+  views = []
+  for axis, up, half in faces:
+    forward = _Unit(np.array(axis, dtype=float))
+    right = _Unit(np.cross(forward, np.array(up, dtype=float)))
+    views.append((forward, right, np.cross(right, forward), half))
+  return views
+
+
+def LampMaps(_light, _triangles):
+  # The maps MeshPipeline draws for a light (MeshShadowVS.hlsl, MeshShadowPS.hlsl): over each of its views the solids'
+  # triangles, both sides, cut at the near plane, the nearest kept; a texel holds the distance from the light over its
+  # reach, in 16 bits. _triangles are the casters' corners in the world.
+  position, reach = _light[0], _light[1]
+  size = MESH_SHADOW_SIZE
+  away = _triangles - position
+  maps = []
+  for forward, right, above, half in LampViews(_light):
+    depth = np.ones((size, size))
+    ahead = away @ forward
+    across = away @ right
+    upward = away @ above
+    edge = ahead * half
+    # Left out before the loop: a triangle wholly behind the near plane, or wholly beyond one side of the view.
+    kept = (ahead > MESH_SHADOW_NEAR_METERS).any(axis=1)
+    kept &= ~((across > edge).all(axis=1) | (across < -edge).all(axis=1) | (upward > edge).all(axis=1) | (upward < -edge).all(axis=1))
+    for t in np.nonzero(kept)[0]:
+      cut = []
+      for corner in range(3):
+        a, b = away[t, corner], away[t, (corner + 1) % 3]
+        aheadA, aheadB = ahead[t, corner], ahead[t, (corner + 1) % 3]
+        if aheadA >= MESH_SHADOW_NEAR_METERS:
+          cut.append(a)
+        if (aheadA >= MESH_SHADOW_NEAR_METERS) != (aheadB >= MESH_SHADOW_NEAR_METERS):
+          cut.append(a + (b - a) * ((MESH_SHADOW_NEAR_METERS - aheadA) / (aheadB - aheadA)))
+      for fan in range(1, len(cut) - 1):
+        corners = np.array([cut[0], cut[fan], cut[fan + 1]])
+        w = corners @ forward
+        sx = (corners @ right / (w * half) + 1.0) * 0.5 * size
+        sy = (1.0 - corners @ above / (w * half)) * 0.5 * size
+        x0, x1 = max(0, int(math.floor(sx.min()))), min(size, int(math.ceil(sx.max())) + 1)
+        y0, y1 = max(0, int(math.floor(sy.min()))), min(size, int(math.ceil(sy.max())) + 1)
+        if x1 <= x0 or y1 <= y0:
+          continue
+        total = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0])
+        if abs(total) < 1e-12:
+          continue
+        py, px = np.mgrid[y0:y1, x0:x1].astype(float) + 0.5
+        wa = ((sx[1] - px) * (sy[2] - py) - (sx[2] - px) * (sy[1] - py)) / total
+        wb = ((sx[2] - px) * (sy[0] - py) - (sx[0] - px) * (sy[2] - py)) / total
+        wc = 1.0 - wa - wb
+        inside = (wa >= 0) & (wb >= 0) & (wc >= 0)
+        if not inside.any():
+          continue
+        # The point in the world under each texel, carried across the face as the rasterizer carries it.
+        pa, pb, pc = wa[inside] / w[0], wb[inside] / w[1], wc[inside] / w[2]
+        at = (pa[:, None] * corners[0] + pb[:, None] * corners[1] + pc[:, None] * corners[2]) / (pa + pb + pc)[:, None]
+        region = depth[y0:y1, x0:x1]
+        region[inside] = np.minimum(region[inside], np.linalg.norm(at, axis=-1) / reach)
+    maps.append(np.round(np.clip(depth, 0.0, 1.0) * 65535.0).astype(np.uint16))
+  return maps
+
+
+def LampShadow(_light, _maps, _world, _face):
+  # MeshPS.hlsl's Shadow over many points: how much of the light reaches each, by 3 x 3 filtered comparisons.
+  position, reach, _, _, _, _, flags = _light
+  views = LampViews(_light)
+  size = float(MESH_SHADOW_SIZE)
+  meters = np.linalg.norm(_world - position, axis=-1)
+  texel = 2.0 * meters * SHADOW_FACE_TANGENT / size
+  away = _world + _face * (texel * SHADOW_NORMAL_OFFSET_TEXELS)[:, None] - position
+  ahead = np.stack([away @ view[0] for view in views], axis=-1)
+  # A point light's face is the one whose view puts the point farthest ahead, the first of them between two as far.
+  chosen = ahead.argmax(axis=-1)
+  reference = np.clip((np.linalg.norm(away, axis=-1) - SHADOW_BIAS_METERS) / reach, 0.0, 1.0).astype(np.float32)
+  lit = np.zeros(len(_world))
+  for index, (_, right, above, half) in enumerate(views):
+    used = chosen == index
+    if not used.any():
+      continue
+    w = ahead[used, index]
+    inFront = w > 0
+    span = np.where(inFront, w, 1.0) * half
+    x = (away[used] @ right) / span
+    y = (away[used] @ above) / span
+    within = inFront & (np.abs(x) <= 1.0) & (np.abs(y) <= 1.0)
+    u = x * 0.5 + 0.5
+    v = 0.5 - y * 0.5
+    total = np.zeros(len(w))
+    for dy in (-1, 0, 1):
+      for dx in (-1, 0, 1):
+        total += _StarCompare(_maps[index], u + dx / size, v + dy / size, reference[used])
+    lit[used] = np.where(within, total / 9.0, 0.0)
+  return lit
+
+
+def LampLight(_lights, _shadowOf, _world, _normal, _face):
+  # MeshPS.hlsl's LampLight over many points: each light by the inverse square, faded to nothing at its reach, by its
+  # cone, by the angle it meets _normal at, and by its map, _shadowOf(light, points, faces).
+  total = np.zeros((len(_world), 3))
+  for light in _lights:
+    position, reach, color, direction, coneScale, coneOffset, _ = light
+    toward = position - _world
+    squared = (toward * toward).sum(axis=-1)
+    meters = np.sqrt(squared)
+    unit = toward / np.maximum(meters, 1.0e-4)[:, None]
+    facing = np.clip((_normal * unit).sum(axis=-1), 0.0, 1.0)
+    share = meters / reach
+    window = np.clip(1.0 - share * share * share * share, 0.0, 1.0)
+    cone = np.clip(-(unit @ direction) * coneScale + coneOffset, 0.0, 1.0)
+    strength = window * window * cone * cone * facing / np.maximum(squared, LIGHT_NEAREST_METERS * LIGHT_NEAREST_METERS)
+    met = (meters < reach) & (facing > 0.0) & ((_face * unit).sum(axis=-1) > 0.0) & (strength > 0.0)
+    if not met.any():
+      continue
+    seen = np.zeros(len(_world))
+    seen[met] = _shadowOf(light, _world[met], _face[met])
+    total += color * (strength * seen)[:, None]
+  return total
+
+
+def LampShadows(_pass, _lights, _parts, _positions, _materials, _indices):
+  # What gives each light's share at many points: its maps, made the first time a face it lights is drawn, of the solids
+  # its reach meets, as MeshShadowKey holds them: never a glow, and a part that moves only for a light that moves.
+  solids = []
+  for part in _pass['parts']:
+    _, first, count, base = _parts[part['p']]
+    corner = _indices[first:first + count] + base
+    if count == 0 or _materials[corner[0]] == GLOW:
+      continue
+    rows = np.array(part['w'], dtype=float).reshape(3, 4)
+    world = (_positions[corner] @ rows[:, :3].T + rows[:, 3]).reshape(-1, 3, 3)
+    solids.append((part.get('f', 0) & MESH_INSTANCE_MOVES, world[_materials[corner].reshape(-1, 3)[:, 0] != LAMP]))
+  made = {}
+
+  def ShadowOf(_light, _world, _face):
+    key = id(_light)
+    if key not in made:
+      position, reach, flags = _light[0], _light[1], _light[6]
+      casters = [world for moves, world in solids if (flags & MESH_LIGHT_MOVES) or not moves]
+      triangles = np.concatenate(casters) if casters else np.zeros((0, 3, 3))
+      # Those its reach can meet: by the ball round each triangle.
+      middle = triangles.mean(axis=1)
+      around = np.linalg.norm(triangles - middle[:, None, :], axis=-1).max(axis=1)
+      made[key] = LampMaps(_light, triangles[np.linalg.norm(middle - position, axis=-1) - around <= reach])
+    return LampShadow(_light, made[key], _world, _face)
+
+  return ShadowOf
+
+
 def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _along, _side, _across, _pass, _base, _lampColor, _lamp,
-                  _starSeen=1.0):
+                  _starSeen=1.0, _lampLight=None):
   # MeshPS.hlsl for a part with images (ADR-079), over a face's pixels: its base colour image multiplies the material's
   # colour; its normal map, in glTF's tangent space and scaled, turns the normal the star and the fill meet, though a star
   # behind the face gives nothing; its emission adds the image times the factor times the lamp share, and lights nothing.
+  # _lampLight, where the lamps' lights are drawn, gives their light on the face by the normal the map has turned.
   pa, pb, pc, weights = _weights
   uv = (pa[..., None] * _uv[0] + pb[..., None] * _uv[1] + pc[..., None] * _uv[2]) / weights[..., None]
 
@@ -1029,6 +1319,8 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   starShare = np.where(_face @ star > 0, np.clip(normal @ star, 0, 1), 0.0) * _starSeen
   light = (np.array(_pass['ambient'][:3]) + np.array(_pass['starColor'][:3]) * starShare[..., None] +
            np.array(_pass['fillColor'][:3]) * fillShare[..., None])
+  if _lampLight is not None:
+    light = light + _lampLight(normal)
   color = base * light
   if _material == 3:
     color = color + (_lampColor - color) * _lamp
@@ -1044,9 +1336,11 @@ def DrawMeshes(_image, _pass):
   # A pass of the mesh pipeline (ADR-072), drawn as MeshVS.hlsl and MeshPS.hlsl draw it: each part's triangles carried
   # by its rows, its normals by their inverse transpose, the back faces left out, the nearest face kept by a depth buffer
   # of the pass's own, and each pixel lit by the star, the fill from the body below, what reaches every face and the
-  # part's lamps. The lamps' lights and their shadow maps (ADR-078) are left out: the preview has no shadow maps, and a
-  # light without its map would reach through a hull, which D319 never lets one do. Then the parts of the glow material, as MeshGlowPS.hlsl draws them (C-21): both sides, behind the
-  # solids' depth and writing none, their light added. One sample a pixel, as the game draws the station (ADR-072); with
+  # part's lamps. The lamps' lights and their shadow maps (ADR-078) are left out unless SCREEN_PREVIEW_LIGHTS=1, which
+  # draws them by LampLight above, each light's maps made here as the game makes them: slow, so it is asked for. Then the
+  # parts of the glow material, as MeshGlowPS.hlsl draws them (C-21), the core's face and its plume among them (C-46):
+  # both sides, behind the solids' depth and writing none, their light added. One sample a pixel, as the game draws the
+  # station (ADR-072); with
   # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
   # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
   parts, positions, normals, materials, indices, uvs, tangents, looks, textures = StationTable(_pass.get('table', ''))
@@ -1072,6 +1366,8 @@ def DrawMeshes(_image, _pass):
   lampColor = palette[3]
   glowing = 'glowColor' in _pass
   starMap, starView = StarShadowOf(_pass, parts, positions, materials, indices, lambda _part: (looks[_part]['low'], looks[_part]['high']))
+  lamps = [LampOf(light) for light in _pass.get('lights', [])] if os.environ.get('SCREEN_PREVIEW_LIGHTS') == '1' else []
+  lampShadowOf = LampShadows(_pass, lamps, parts, positions, materials, indices) if lamps else None
   for glowPass in (False, True):
     for part in _pass['parts']:
       _, first, count, base = parts[part['p']]
@@ -1081,9 +1377,12 @@ def DrawMeshes(_image, _pass):
       if (materials[corner[0]] == GLOW) != glowPass:
         continue
       hot = part.get('f', 0) & MESH_INSTANCE_HOT
-      if glowPass and not glowing and not hot:
+      plume = part.get('f', 0) & MESH_INSTANCE_PLUME
+      if glowPass and not glowing and not hot and not plume:
         continue
       lamp = part['l']
+      # The lights that light it (AssignMeshLights), those that give any light.
+      partLamps = [lamps[index] for index in part.get('n', []) if lamps[index][2].any()] if lamps else []
       rows = np.array(part['w'], dtype=float).reshape(3, 4)
       # The part's images (ADR-079), each material its own; a part without any is drawn as before them.
       look = looks[part['p']]
@@ -1095,6 +1394,7 @@ def DrawMeshes(_image, _pass):
       seen = seen.reshape(-1, 3, 4)
       normal = normal.reshape(-1, 3, 3)
       world = world.reshape(-1, 3, 3)
+      local = positions[corner].reshape(-1, 3, 3)
       material = materials[corner].reshape(-1, 3)[:, 0]  # the first vertex's, as nointerpolation takes it
       if textured:
         uv = uvs[corner].reshape(-1, 3, 2)
@@ -1135,9 +1435,14 @@ def DrawMeshes(_image, _pass):
         weights = pa + pb + pc
         n = (pa[..., None] * normal[t, 0] + pb[..., None] * normal[t, 1] + pc[..., None] * normal[t, 2])
         region = pixels[y0:y1, x0:x1]
-        if hot:
-          light = np.array(_pass['starColor'][:3]) * GreyBody(CORE_KELVIN * lamp)
-          region[inside, :3] = np.clip(region[inside, :3] + light, 0, 1)
+        if hot or plume:
+          # The point in the part's own frame, carried across the face as the rasterizer carries it.
+          own = (pa[..., None] * local[t, 0] + pb[..., None] * local[t, 1] + pc[..., None] * local[t, 2]) / weights[..., None]
+          if plume:
+            light = PlumeSeen(own[inside], InPartsFrame(rows, np.array(_pass['eye'][:3], dtype=float))) * lamp
+          else:
+            light = GreyBody(CORE_KELVIN * lamp * FaceShare(own[inside][:, :2]))
+          region[inside, :3] = np.clip(region[inside, :3] + starColor * light, 0, 1)
           continue
         if glowPass:
           at = pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]
@@ -1151,12 +1456,21 @@ def DrawMeshes(_image, _pass):
         # own normal.
         starSeen = np.ones(n.shape[:2])
         facing = inside & (n @ star > 0)
-        if starView is not None and facing.any():
+        at = None
+        if (starView is not None and facing.any()) or partLamps:
           at = (pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]) / weights[..., None]
+        if starView is not None and facing.any():
           starSeen[facing] = StarVisibility(starMap, starView, at[facing], n[facing])
+
+        def LampsOn(_normal, _at=at, _n=n, _inside=inside, _partLamps=partLamps):
+          # The lamps' lights on the face's pixels, by a normal its map may have turned from the face's own.
+          lit = np.zeros(_n.shape)
+          lit[_inside] = LampLight(_partLamps, lampShadowOf, _at[_inside], _normal[_inside], _n[_inside])
+          return lit
+
         if textured:
           color = TexturedColor(look, textures, m, n, inside, (pa, pb, pc, weights), uv[t], along[t], side[t], across, _pass, palette[m],
-                                lampColor, lamp, starSeen)
+                                lampColor, lamp, starSeen, LampsOn if partLamps else None)
           region[inside, :3] = np.clip(color[inside], 0, 1)
           region[inside, 3] = 1.0
           depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
@@ -1164,6 +1478,8 @@ def DrawMeshes(_image, _pass):
         down = n @ fill
         fillShare = np.clip(1 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down, 0, 1)
         light = ambient + starColor * (np.clip(n @ star, 0, 1) * starSeen)[..., None] + fillColor * fillShare[..., None]
+        if partLamps:
+          light = light + LampsOn(n)
         color = palette[m] * light
         if m == 3:
           color = color + (lampColor - color) * lamp

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Writes the preview's pictures of the textured slab, which MeshParityTests compares the game's WARP pass with (ADR-079).
+"""Writes the preview's pictures that MeshParityTests compares the game's WARP pass with: the textured slab (ADR-079) and
+the engine's glow, the core's exit face and its plume (C-46).
 
 usage: python3 Tools/ScreenPreview/SlabGolden.py
 
-It builds the driver, runs its textured-slab and textured-slab-bare scenarios at TexturedSlabScene.h's size, and draws
-each with Render.py, without the notice strip, as Tests/NeuronClientTests/Fixtures/TexturedSlabPreview.png and
-TexturedSlabBarePreview.png. Run it again after changing the slab (Tools/StationModels/MakeTexturedSlab.py), its scene,
-MeshPS.hlsl or the preview's rasterizer, and commit what it writes.
+It builds the driver, runs its textured-slab and textured-slab-bare scenarios at TexturedSlabScene.h's size and its
+engine-face and engine-plume scenarios at EngineGlowScene.h's, and draws each with Render.py, without the notice strip,
+as Tests/NeuronClientTests/Fixtures/TexturedSlabPreview.png, TexturedSlabBarePreview.png, EngineFacePreview.png and
+EnginePlumePreview.png. Run it again after changing the slab (Tools/StationModels/MakeTexturedSlab.py), the engine's
+parts (Tools/StationModels/MakeExhaust.py), a scene, MeshPS.hlsl, MeshGlowPS.hlsl or the preview's rasterizer, and commit
+what it writes.
 """
 
 import subprocess
@@ -21,14 +24,16 @@ import Build  # noqa: E402
 import Render  # noqa: E402
 
 FIXTURES = HERE.parent.parent / 'Tests' / 'NeuronClientTests' / 'Fixtures'
-SIZE = '480x300'  # TexturedSlab::WIDTH_PIXELS x HEIGHT_PIXELS
+SIZE = '480x300'  # TexturedSlab::WIDTH_PIXELS x HEIGHT_PIXELS, and EngineGlow's
+SCENARIOS = (('textured-slab', 'TexturedSlabPreview.png'), ('textured-slab-bare', 'TexturedSlabBarePreview.png'),
+             ('engine-face', 'EngineFacePreview.png'), ('engine-plume', 'EnginePlumePreview.png'))
 
 
 def Main():
   if subprocess.run([sys.executable, str(HERE / 'Build.py')]).returncode != 0:
     return 1
   with tempfile.TemporaryDirectory() as directory:
-    for scenario, name in (('textured-slab', 'TexturedSlabPreview.png'), ('textured-slab-bare', 'TexturedSlabBarePreview.png')):
+    for scenario, name in SCENARIOS:
       dump = Path(directory) / f'{scenario}.json'
       if subprocess.run([str(Build.DRIVER), scenario, 'tablet', f'resize:{SIZE}', f'dump:{dump}']).returncode != 0:
         return 1
