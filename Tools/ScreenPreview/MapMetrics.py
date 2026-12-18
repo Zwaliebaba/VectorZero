@@ -1,4 +1,4 @@
-"""Measures the system map's art against Overhaul.md 2.19's checklist on Driver dumps (ADR-052).
+"""Measures the system map's art against Game/System-Map.md 2.19's checklist on Driver dumps (ADR-052).
 
 The figures come from the draw list and from Render.py's own drawing of it, which mirrors the shaders:
 they say what the shaders are written to draw, not what a GPU drew. AC-7, AC-8, AC-17's sweep, AC-19

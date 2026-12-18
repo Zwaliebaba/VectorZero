@@ -22,7 +22,7 @@ struct Place
   std::int32_t tier;
 };
 
-/// The tree in the order of ResearchItem (Overhaul.md 3.1).
+/// The tree in the order of ResearchItem (Game/Outpost-Modules.md 3.1).
 constexpr std::array<Place, RESEARCH_ITEM_COUNT> TREE = {{
   {ResearchBranch::Reach, 1},
   {ResearchBranch::Reach, 2},

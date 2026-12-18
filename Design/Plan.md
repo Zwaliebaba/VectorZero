@@ -27,16 +27,16 @@ The owner answered the review's first eleven questions and three more, and later
 | Decision | The rule | Its home |
 |---|---|---|
 | D263 | G1B's empty visits are read from SB.12's logs. | `MvpPlan.md` section 15 |
-| D264 | The gates' report prints the player's answers to "Did you want this visit?" and who began each order, beside D158's count. Nothing becomes a pass criterion. | `Overhaul.md` 2.12, at D158 |
-| D265 | Offers stay in sight in a group of their own, leave "N need you", and lose the threat's colour. Amends D170. | `Overhaul.md` 2.14, at D170 |
-| D266 | The Lab lists an item only once its rule exists. Claims, and finds met with no research under way, leave the stream after G1B. | `Overhaul.md`, at the research tree and at D120 |
-| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B. | `Overhaul.md` 3.1, "What stays open" |
+| D264 | The gates' report prints the player's answers to "Did you want this visit?" and who began each order, beside D158's count. Nothing becomes a pass criterion. | `Game/Stage-B.md` 2.12, at D158 |
+| D265 | Offers stay in sight in a group of their own, leave "N need you", and lose the threat's colour. Amends D170. | `Game/Stage-A.md` 2.14, at D170 |
+| D266 | The Lab lists an item only once its rule exists. Claims, and finds met with no research under way, leave the stream after G1B. | `Game/Stage-A.md` 2.3, at the research tree, and 2.9, at D120 |
+| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B. | `Game/Outpost-Modules.md` 3.1, "What stays open" |
 | D268 | A run goes on past day 28. A page names two candidate aims, the raiders' base and Tessaly Reach, and the choice is made when G1B closes. | `Game/After-Stage-B.md` |
 | D269 | A topic page says what the rule is; the log says that it was decided, when and by which numbers; an ADR says how the build does it. An amended statement is rewritten to the rule as it stands. | `Design/README.md` |
 | D270 | A leader's reading is a state of its own until the owner confirms it. D247, D255 and D256 are in it. | `Design/README.md`; `GameDesign.md`, "How to read it" |
 | D271 | D40 is provisional until the stage after B builds its first operation; D55 until a headless run of an adversarial raid plan; D54 and D56 on the scripted nights. | `GameDesign.md`, at each |
 | D272 | Open question 18 is asked of Valen by a headless run with a governed colony at Tessaly Reach, the delay on and off. | `GameDesign.md`, open question 18 |
-| D273 | "Operations" in the documents; a review keeps three files; `Overhaul.md` takes no section after 2.19. | `Design/README.md` |
+| D273 | "Operations" in the documents; a review keeps three files; `Archive/Overhaul.md` took no section after 2.19. | `Design/README.md` |
 | D274 | The story is a mystery that play uncovers. | `Game/Story.md` |
 | D275 | Before the cut the story adds a premise, one planted question and a debrief question, as text only. | `Game/Story.md` |
 | D276 | This file is the one live plan. Q-12 to Q-20 are answered at the gates. | here |

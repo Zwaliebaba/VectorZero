@@ -50,7 +50,7 @@ enum class InputKind : std::uint8_t
 };
 
 /// The quiet that ends one turn of the wheel: a wheel event this long after the last one begins
-/// another (Overhaul 2.19, M31, M32). 300 ms rather than 250, to outlast a touchpad's trailing inertia.
+/// another (Game/System-Map.md 2.19, M31, M32). 300 ms rather than 250, to outlast a touchpad's trailing inertia.
 inline constexpr std::int64_t WHEEL_GESTURE_QUIET_MILLISECONDS = 300;
 
 /// One thing the player did, in client-area pixels. Touch and the mouse produce the same events.
@@ -75,7 +75,7 @@ struct InputEvent
 };
 
 /// Milliseconds on the steady clock: what input is stamped with and what a camera eases on. It never
-/// steps back, and is never mapped to a date (Overhaul 2.19, M33).
+/// steps back, and is never mapped to a date (Game/System-Map.md 2.19, M33).
 [[nodiscard]] inline std::int64_t MonotonicMilliseconds() noexcept
 {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();

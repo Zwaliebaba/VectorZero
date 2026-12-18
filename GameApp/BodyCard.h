@@ -22,7 +22,7 @@ namespace GameApp
 /// told, the client's system and the rules, without a window, so that tests can hold it (ADR-040).
 /// A far place, outside the home group, is drawn and described as last reported (D176); a ship can be
 /// sent there to survey it or to move, and its card gives the flight time at 1 g (D224).
-/// What a card on the system map is of (Overhaul 2.19, M20).
+/// What a card on the system map is of (Game/System-Map.md 2.19, M20).
 enum class CardSubject : std::uint8_t
 {
   Body,

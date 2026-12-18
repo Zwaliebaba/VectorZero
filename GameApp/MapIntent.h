@@ -19,7 +19,7 @@ inline constexpr float SYSTEM_VIEW_ARROW_STEP_SHARE = 0.1f;
 /// A tilt drag the height of the view tilts it by this much.
 inline constexpr double SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES = 60.0;
 
-/// What a piece of input asks of the map's camera, in the camera's own units (Overhaul 2.19, M2, M3).
+/// What a piece of input asks of the map's camera, in the camera's own units (Game/System-Map.md 2.19, M2, M3).
 enum class MapIntentKind : std::uint8_t
 {
   ZoomBy,    // amount: ln of the change, positive in; about `at` when `about`, else about the middle

@@ -48,7 +48,7 @@ constexpr std::int64_t GLIDE_FRAME_MILLISECONDS = 16;
 constexpr double SHEET_WIDTH_MILLIMETERS = 105.0;
 constexpr float SHEET_SHARE_OF_MAP = 0.58f;
 constexpr double CARD_PADDING_MILLIMETERS = 3.0;
-/// The cluster's targets stand this far apart: + and − do opposite things (Overhaul 2.19, M47). An
+/// The cluster's targets stand this far apart: + and − do opposite things (Game/System-Map.md 2.19, M47). An
 /// assumption until the touch run.
 constexpr double CLUSTER_GAP_MILLIMETERS = 1.5;
 /// Recenter's label: its mark alone on the phone, and the word beside it in landscape (M47).
@@ -998,7 +998,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   }
 
   // The selection's card, from what the seat was told (D177): a body's, a group's primary's, the
-  // star's, a contact's or a ship's (Overhaul 2.19, M15, M20).
+  // star's, a contact's or a ship's (Game/System-Map.md 2.19, M15, M20).
   const auto readCard = [&]
   {
     m_card.reset();

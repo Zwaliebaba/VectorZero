@@ -278,7 +278,7 @@ private:
 
 } // namespace
 
-// The fixture that stands in for SA.1 (ADR-030): it must play Overhaul.md 3.1's tables, or the
+// The fixture that stands in for SA.1 (ADR-030): it must play Game/Outpost-Modules.md 3.1's tables, or the
 // pictures the owner reviews show figures no rule computes.
 TEST_CLASS(BaseFixtureTests)
 {

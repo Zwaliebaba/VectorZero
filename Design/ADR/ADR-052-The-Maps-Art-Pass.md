@@ -1,6 +1,6 @@
 # ADR-052 — The map's art pass
 
-Status: accepted, 10 December 2026, with PR 4 of `Design/Overhaul.md` 2.19. It holds the system map to 2.19's checklist, AC-1 to AC-20 (D223), on ADR-049's camera, ADR-050's continuous map and ADR-051's detail by approach. The captures go to the owner, side by side with the approved mockups [Design/Mockups/D200/1-full-system-desktop.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/1-full-system-desktop.png) to `4-hollin-group-phone.png`.
+Status: accepted, 10 December 2026, with PR 4 of `Design/Game/System-Map.md` 2.19. It holds the system map to 2.19's checklist, AC-1 to AC-20 (D223), on ADR-049's camera, ADR-050's continuous map and ADR-051's detail by approach. The captures go to the owner, side by side with the approved mockups [Design/Mockups/D200/1-full-system-desktop.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/1-full-system-desktop.png) to `4-hollin-group-phone.png`.
 
 ## Context
 
@@ -73,7 +73,7 @@ AC-9's narrowest margin is Veil on the phone at first view, 1.34× its sky. AC-1
 
 ## After PR 4
 
-The owner answered what PR 4 left open on the same day, with the captures beside the mockups (D226 to D232, `Overhaul.md` 2.19, "Questions after PR 4"). This is what changed.
+The owner answered what PR 4 left open on the same day, with the captures beside the mockups (D226 to D232, `Game/System-Map.md` 2.19, "Questions after PR 4"). This is what changed.
 
 **The sky is held to the mockups** (D226).
 - *Measured first.* The mockups were rendered at 3.78 px/mm (`Tools/SystemViewMockup/Mockup.py`), half the desktop bench's 7.56, so the side-by-side was near true size already.

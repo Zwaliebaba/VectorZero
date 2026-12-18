@@ -26,7 +26,7 @@ namespace GameApp
 /// The zoom buttons and the + and − keys narrow or widen the view by this factor.
 inline constexpr double SYSTEM_VIEW_STEP_FACTOR = 2.0;
 /// The scale readout's bar is at most this long, and so, of the 1-2-5 distances, at least 2.5 times
-/// less (Overhaul 2.19, M48).
+/// less (Game/System-Map.md 2.19, M48).
 inline constexpr double SCALE_BAR_MOST_MILLIMETERS = 24.0;
 
 /// The scale readout (M48): the largest 1-2-5 distance whose bar, true at the focus, is at most
@@ -62,7 +62,7 @@ inline constexpr double SYSTEM_VIEW_BACK_ON_TARGET_MILLIMETERS = 1.0;
 inline constexpr double SYSTEM_VIEW_LEVEL_SHOW_DEGREES = 5.0;
 inline constexpr double SYSTEM_VIEW_LEVEL_HIDE_DEGREES = 3.0;
 
-/// The 3D system view (D200, Overhaul 2.18, ADR-045): the system screen's map. A perspective camera
+/// The 3D system view (D200, Game/System-Map-Look.md 2.18, ADR-045): the system screen's map. A perspective camera
 /// over the system's plane, tilted and turned, shows the star, every body as a lit sphere sized by
 /// the rule of 2.18, the orbits as rings that fade by their size, a procedural nebula behind, and
 /// compact tags. The seat's own ships, the tracks of its view and its orders in flight are drawn on
@@ -71,7 +71,7 @@ inline constexpr double SYSTEM_VIEW_LEVEL_HIDE_DEGREES = 3.0;
 /// Everything in it comes from what the seat was told, through SeatFeed: the known system, the
 /// view and the brief, and nothing else (D58, ADR-016).
 ///
-/// One continuous view (Overhaul 2.19, D219): zoom, pan, turn and tilt, with no framings. The system
+/// One continuous view (Game/System-Map.md 2.19, D219): zoom, pan, turn and tilt, with no framings. The system
 /// screen steers it by zoom steps, Recenter, Level, selection, the legend, the frames of a glide, and
 /// what is drawn over it.
 class SystemView
@@ -116,7 +116,7 @@ public:
   [[nodiscard]] double HomeTurn(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
 
   /// The next frame zooms by one step of the + and − buttons, in or out, about the middle (D187),
-  /// eased (Overhaul 2.19, M8).
+  /// eased (Game/System-Map.md 2.19, M8).
   void ZoomStep(bool _in) noexcept
   {
     m_pendingZoom = _in ? 1 : -1;
@@ -183,7 +183,7 @@ public:
   [[nodiscard]] std::optional<MarkFacts> SelectedFacts() const;
 
   /// Whether the player has both zoomed and panned the view in this session: the footer then
-  /// teaches the next thing (Overhaul 2.19, M51).
+  /// teaches the next thing (Game/System-Map.md 2.19, M51).
   [[nodiscard]] bool Explored() const noexcept
   {
     return m_zoomed && m_panned;
@@ -203,7 +203,7 @@ public:
   }
   /// The group at the focus once its moons stand apart from it, as the last frame drew it: the primary
   /// on the view nearest its middle, with none of its moons inside its target. None otherwise, when
-  /// the crumb names the system (Overhaul 2.19, M49, D236).
+  /// the crumb names the system (Game/System-Map.md 2.19, M49, D236).
   [[nodiscard]] std::optional<CommonLogic::GroupId> FocusGroup() const noexcept
   {
     return m_focusGroup;

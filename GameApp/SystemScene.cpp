@@ -260,7 +260,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   const std::optional<CommonLogic::Vec2> home = _input.home.has_value() && _input.home->index < system.BodyCount()
                                                   ? std::optional<CommonLogic::Vec2>{system.BodyPositionAt(*_input.home, seconds)}
                                                   : std::nullopt;
-  // The three figures are from the seat (Overhaul 2.19).
+  // The three figures are from the seat (Game/System-Map.md 2.19).
   const CommonLogic::Vec2 seat = _input.seatMeters.value_or(home.value_or(CommonLogic::Vec2{}));
   const auto starIndex = static_cast<std::size_t>(
     std::ranges::find_if(scene.discs, [](const SceneDisc& _disc) { return _disc.kind == SceneDiscKind::Star; }) - scene.discs.begin());

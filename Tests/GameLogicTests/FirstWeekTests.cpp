@@ -291,7 +291,7 @@ struct HookScript
 
 // SA.4 (MvpPlan 2.1, D124): the scenario of stage A. Valen's layout (D107), the start on Cradle (D94,
 // D128), the scout of day 3 and the raid of week 2 (D122), and the stream of opportunities (D120),
-// with Overhaul.md 3.1's figures.
+// with Game/Outpost-Modules.md 3.1's figures.
 TEST_CLASS(FirstWeekTests)
 {
 public:

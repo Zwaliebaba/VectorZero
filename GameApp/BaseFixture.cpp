@@ -26,7 +26,7 @@ namespace
 using CommonLogic::SimDuration;
 using CommonLogic::SimTime;
 
-// The layout of Overhaul.md 3.1: Cradle to Veil, and the raider's base half an AU out at 1 g (D122).
+// The layout of Game/Outpost-Modules.md 3.1: Cradle to Veil, and the raider's base half an AU out at 1 g (D122).
 constexpr double CRADLE_VEIL_METERS = 400'000.0 * CommonLogic::METERS_PER_KILOMETER;
 constexpr double RAIDER_BASE_METERS = 0.5 * CommonLogic::METERS_PER_AU;
 

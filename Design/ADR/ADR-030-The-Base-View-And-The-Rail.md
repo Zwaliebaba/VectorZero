@@ -2,7 +2,7 @@
 
 > **Note (D198, 8 December 2026).** The module this record calls Defences, and the base's walls, is the Shield on screen now. Only the text changed: `ModuleKind::Defenses`, the `walls` fields and the save keep their names.
 
-Status: accepted for review, 7 December 2026. Implements SA.5 and SA.6 of `MvpPlan.md` 2.1, for `Overhaul.md` D85, D91, D92, D102, D103 and D104. ADR-027 is reserved for the tutorial and ADR-029 for SA.1's base model.
+Status: accepted for review, 7 December 2026. Implements SA.5 and SA.6 of `MvpPlan.md` 2.1, for `Game/Stage-A.md` D85, D91, D92, D102, D103 and D104. ADR-027 is reserved for the tutorial and ADR-029 for SA.1's base model.
 
 ## Context
 
@@ -20,7 +20,7 @@ Stage A replaces the list screens with a base view, also called the planet scree
 
 Where a module stands is the outpost's: SA.1 keeps a site for each kind, an order for a new module carries the site the player tapped, and an upgrade keeps its site. D94's start has Command on site 0 and the Mine and the Ice works on sites 1 and 2. The fixture keeps the same.
 
-**The fixture plays 3.1's tables by SA.1's rules.** `BaseFixture` stands in for SA.1. It holds one base, at the D94 start or on day 3 of the first week (the evening the raider scout is sighted, D122). It plays the provisional tables of `Overhaul.md` 3.1 by SA.1's rules:
+**The fixture plays 3.1's tables by SA.1's rules.** `BaseFixture` stands in for SA.1. It holds one base, at the D94 start or on day 3 of the first week (the evening the raider scout is sighted, D122). It plays the provisional tables of `Game/Outpost-Modules.md` 3.1 by SA.1's rules:
 
 - one module of each kind per outpost;
 - one level of a module queued at a time;
@@ -39,7 +39,7 @@ Nothing is gated by research, which is SA.2's. The fixture includes the tuning m
 - **Landscape.** The rail is a column on the right, about a third of the screen and at most 82 mm. A summary of the outpost sits at the upper left and the build queue at the lower left. The site sheet stands beside the body, which moves left to make room.
 - **Phone or portrait.** The top bar takes two rows and a one-line summary sits under it. The queue shows the build that ends first. The rail is a strip along the bottom that pages sideways. The site sheet covers the screen below the top bar.
 
-**Sites.** Command stands in the middle of the face. Sites 1 to 5 are on an inner ring on the surface, and sites 6 to 9, which Command 2 to 5 open, are on an outer ring by the rim, in the gaps of the inner one. Each site's angle is fixed by its index, so a site never moves as the base grows. The rule is the same in every layout. It is an engineering choice, and the owner can overturn it; the mockups' two layouts differed, and `Overhaul.md` leaves the layout open. Each site is a disc at least 9 mm across, so the mark is itself a full target. It is drawn as:
+**Sites.** Command stands in the middle of the face. Sites 1 to 5 are on an inner ring on the surface, and sites 6 to 9, which Command 2 to 5 open, are on an outer ring by the rim, in the gaps of the inner one. Each site's angle is fixed by its index, so a site never moves as the base grows. The rule is the same in every layout. It is an engineering choice, and the owner can overturn it; the mockups' two layouts differed, and `Game/Stage-A.md` leaves the layout open. Each site is a disc at least 9 mm across, so the mark is itself a full target. It is drawn as:
 
 - a module's sign with its level in a badge;
 - a dashed ring with a "+" for a free site;

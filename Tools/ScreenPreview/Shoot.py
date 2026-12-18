@@ -14,7 +14,7 @@ import Build  # noqa: E402
 import Render  # noqa: E402
 
 # name: (scenario, size, actions before the dump). A zoom button or a key eases the map, so a route
-# that uses one ends with 'settle' (Overhaul 2.19, M8).
+# that uses one ends with 'settle' (Game/System-Map.md 2.19, M8).
 SHOTS = {
   # The base view and its rail (SA.5, SA.6; ADR-030), over the base fixture.
   'p-base-start': ('base-start', 'phone', []),
@@ -159,7 +159,7 @@ SHOTS = {
   'd-system-ships': ('system-run-ships', 'desktop', []),
   't-system-send': ('system-run-ships', 'tablet', ['tap:System map', 'settle', 'body:Veil', 'tap:Send a ship here']),
   'p-system-send': ('system-run-ships', 'phone', ['tap:System map', 'settle', 'body:Veil', 'tap:Send a ship here']),
-  # The continuous map (Overhaul 2.19) against the four mockup views (D200, ADR-045, Design/Mockups/D200/)
+  # The continuous map (Game/System-Map.md 2.19) against the four mockup views (D200, ADR-045, Design/Mockups/D200/)
   # on every size, at the mockups' moment, day 2 08:26: the first visit's composition, the widest, the
   # mid zoom with Marrow, and the first visit turned 98° and tilted to 45°, as mockup 4 is, by a twist
   # (counter-clockwise, as the mockup's azimuth turns) and two presses of F.

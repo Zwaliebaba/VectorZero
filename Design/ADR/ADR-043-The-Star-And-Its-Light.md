@@ -1,6 +1,6 @@
 # ADR-043 — The star, and its light on the planets
 
-Status: accepted for review, 8 December 2026. D189 (`Overhaul.md` 2.17): the star looks natural and powerful, and the planets are lit from it. It follows ADR-041, whose planet shader it is modelled on, and amends it (below).
+Status: accepted for review, 8 December 2026. D189 (`Game/Playtest-8-December.md` 2.17): the star looks natural and powerful, and the planets are lit from it. It follows ADR-041, whose planet shader it is modelled on, and amends it (below).
 
 ## Context
 

@@ -4,7 +4,7 @@ Status: accepted, 11 December 2026. The third part of SB.8: D249, which reads D9
 
 ## Context
 
-D91 has the game open on the home base while the empire is one bound group, and on the system map once the player holds a far colony. D249 says which part of the map: band N, Hollin's neighbourhood (Overhaul 2.19), with Marrow and its approaches legible and the home group folded. Since D236 nothing folds. The home group is drawn where it is, inside Hollin's target at that zoom, which is how this ADR reads "folded".
+D91 has the game open on the home base while the empire is one bound group, and on the system map once the player holds a far colony. D249 says which part of the map: band N, Hollin's neighbourhood (`Game/System-Map.md` 2.19), with Marrow and its approaches legible and the home group folded. Since D236 nothing folds. The home group is drawn where it is, inside Hollin's target at that zoom, which is how this ADR reads "folded".
 
 Until now `SystemScreen` opened the home base's planet screen on its first frame (`SystemZoom::Open`). The map, on its first visit, placed the camera on D203's view of the home group (`SystemView::OpeningPose`, M26).
 
@@ -22,7 +22,7 @@ Both ask it once per session: the screen on its first frame, and the map when it
 
 **Only the scale, anchor and offset change.** The turn and tilt stay D203's. `m_homeTurn` is taken from the opening, and Level in the home group depends on it.
 
-**The opening is also where a glide out of a base lands when the player has not yet left the map anywhere** (M26, `PlaceOpening`). In B that is band N. This is deliberate: band N is the view of B's decisions (Overhaul 2.19: "G and N carry every decision in A and B").
+**The opening is also where a glide out of a base lands when the player has not yet left the map anywhere** (M26, `PlaceOpening`). In B that is band N. This is deliberate: band N is the view of B's decisions (2.19 of `Game/System-Map.md`: "G and N carry every decision in A and B").
 
 **The held zoom keys** span from the opening's scale to the widest (D221). In B they span from band N's scale. The steps of + and − are unchanged.
 

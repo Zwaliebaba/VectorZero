@@ -257,7 +257,7 @@ public:
     Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch, InputKind::TwoFingersUp}));
   }
 
-  // Overhaul 2.19, M31: every pinch, twist and tilt ends with exactly one TwoFingersUp, whichever
+  // Game/System-Map.md 2.19, M31: every pinch, twist and tilt ends with exactly one TwoFingersUp, whichever
   // finger lifts first, or when the pointer is taken away; the finger left down adds none.
   TEST_METHOD(TwoFingerGesturesEndOnce)
   {
