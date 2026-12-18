@@ -26,6 +26,7 @@
 #include "Sensing.h"
 #include "SimTime.h"
 #include "Situation.h"
+#include "TemperamentPreset.h"
 #include "StarSystem.h"
 #include "Tuning.h"
 #include "Ui.h"
@@ -290,6 +291,41 @@ constexpr NeuronClient::Size TABLET = {2'750.0f, 1'830.0f};
 TEST_CLASS(SeatReadingTests)
 {
 public:
+  // C-43 (ADR-055): a colony in the seat's brief is named as the brief names it, where the client read
+  // "Region 3" before, and its standing answers and odds are the preset of the temperament the seat
+  // chartered until the seat changes them.
+  TEST_METHOD(AColonyInTheBriefIsNamedByItAndStandsByItsCharteredPreset)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle = valen.FindBody("Cradle").value_or(CommonLogic::BodyId{});
+    const CommonLogic::BodyId marrow = valen.FindBody("Marrow").value_or(CommonLogic::BodyId{});
+    const CommonLogic::TemperamentPreset bold = CommonLogic::PresetOf(CommonLogic::Temperament::Bold);
+    CommonLogic::SeatBrief brief;
+    brief.system = CommonLogic::SystemKind::Valen;
+    brief.regions.push_back({CommonLogic::PlaceId{1},
+                             "Cradle",
+                             cradle,
+                             {{cradle, CommonLogic::SettlementKind::Home}},
+                             {},
+                             {},
+                             CommonLogic::DEFAULT_ACCEPTED_ODDS});
+    brief.regions.push_back(
+      {CommonLogic::PlaceId{3}, "Marrow", marrow, {{marrow, CommonLogic::SettlementKind::Outpost}}, {}, bold.doctrine, bold.odds});
+    const CommonLogic::PlaceView view;
+    GameApp::SeatFeed feed;
+    feed.view = &view;
+    feed.brief = &brief;
+    feed.system = &valen;
+    Assert::AreEqual(std::wstring(L"Marrow"), GameApp::RegionName(feed, CommonLogic::PlaceId{3}));
+    Assert::AreEqual(std::wstring(L"Region 9"), GameApp::RegionName(feed, CommonLogic::PlaceId{9}), L"A region the brief does not list");
+    const GameApp::KnownDoctrine known = GameApp::KnownDoctrineOf(brief.regions[1], view);
+    Assert::IsTrue(known.odds == CommonLogic::AcceptedOdds::Evens);
+    Assert::IsTrue(known.doctrine.AnswerTo(CommonLogic::SituationKind::SettlementThreatened) == CommonLogic::Response::RelieveAtOnce);
+    Assert::IsTrue(known.inFlight.empty());
+    const GameApp::KnownDoctrine home = GameApp::KnownDoctrineOf(brief.regions[0], view);
+    Assert::IsTrue(home.odds == CommonLogic::DEFAULT_ACCEPTED_ODDS, L"The home region as it began");
+  }
+
   TEST_METHOD(AConfirmedChangeIsTheRegionsAndOneInFlightIsNot)
   {
     SeatBench bench;

@@ -52,4 +52,4 @@ A governor goes only from home and only to a colony's own body. A governor canno
 ## Not done here
 
 - The seat's send sheet does not offer the errand, and the seat cannot see a colony's temperament: no report carries it. Both come with the send sheet's pull request; the report changes the saved view.
-- The run log reports the ship's arrival, not the change of governor (SB.12). *In `Plan.md` as C-42.*
+- The run log reports the ship's arrival, not the change of governor (SB.12). *Done since: C-42 (ADR-064).* `GovernorLands` tells the run's recorder, which changes nothing in the run, and `Events.log` has a `governor-replaced` line at the colony's body straight after the ship's `ship-arrives`: "a bold governor takes the colony from a steady one, landed by the survey ship". `GovernorTravelTests.TheRunsLogSaysWhenAColonysGovernorIsReplaced` holds it, and the save is the same bytes with the recorder as without. `Tools/G0Report` does not read `Events.log`.

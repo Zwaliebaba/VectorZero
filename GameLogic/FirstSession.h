@@ -22,14 +22,16 @@ inline constexpr std::size_t FIRST_SESSION_THINGS_IN_FLIGHT = 3;
 /// due, where the run knows yet.
 struct InFlight
 {
-  std::string what;                        // "Mine 2", "Research: survey ship", "Survey ship built", "Settler flying to Veil"
+  std::string what; // "Mine 2", "Research: survey ship", "Survey ship built", "Settler flying to Veil", "Derelict taken"
   std::optional<CommonLogic::SimTime> due; // nothing while it waits its turn
 };
 
 /// What _empire has in flight at _now (SA.10, ADR-038): each build in its outposts' queues, under way
 /// or waiting; each item of its research, under way or waiting; each ship ordered at its Shipyards;
-/// and each of its ships flying. A trader's ship is the trader's, not the player's doing, and is not
-/// counted. In the order of that list, each in its queue's order.
+/// each of its ships flying; and each opportunity its seat took whose outcome is still pending (C-41):
+/// the answer on its way to the region that carries it out, or a trader's call whose ship has yet to
+/// dock. A trader's ship is the trader's, not the player's doing, and is not counted as a ship: its
+/// call is the opportunity's. In the order of that list, each in its queue's order.
 [[nodiscard]] std::vector<InFlight> ThingsInFlight(const Universe& _universe, CommonLogic::EmpireId _empire, CommonLogic::SimTime _now);
 
 /// What the first survey leads to (D192, amended): while the empire's survey ship flies to its first

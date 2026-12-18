@@ -14,6 +14,7 @@
 #include "RequestRail.h"
 #include "LightDelay.h"
 #include "RunLog.h"
+#include "SeatReading.h"
 #include "SeatText.h"
 #include "Tuning.h"
 #include "MapMarks.h"
@@ -207,6 +208,11 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     {
       place = Widen(system.BodyAt(body).name);
       placeLine += L" · " + Widen(system.GroupAt(system.BodyAt(body).group).name);
+    }
+    // A colony is named as the seat's brief names its region, once the seat has heard of it (C-43).
+    if (const CommonLogic::BriefRegion* region = governed ? FindRegion(*_feed.brief, reading.report.region) : nullptr; region != nullptr)
+    {
+      place = Widen(region->name);
     }
     // The other bodies of its group, nearest first, with the light between: the client's own system,
     // not a report (D179).
