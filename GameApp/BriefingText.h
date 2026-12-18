@@ -19,11 +19,11 @@
 namespace GameApp
 {
 
-// The words of the Briefing (UIDesignSystem.md 11.1 and 6.2): the plain in-game names of the design's terms,
+// The words of the Briefing (Game/Words.md 11.1, UIDesignSystem.md 6.2): the plain in-game names of the design's terms,
 // the sentences of the headline, the cards, the answers and "if you do nothing". The code keeps the
 // design's names (Response::StandTo); only the words drawn change.
 
-/// What a situation is called on a card (UIDesignSystem.md 11.1): "Unknown ships heading for Vesper
+/// What a situation is called on a card (Game/Words.md 11.1): "Unknown ships heading for Vesper
 /// Works", "Tuve under siege", "Help for Tuve", "The Pale Harbor–Halla convoy in danger", "Home running low on
 /// propellant".
 [[nodiscard]] std::wstring SituationTitle(CommonLogic::SituationKind _kind, std::wstring_view _subject, std::wstring_view _region);
@@ -31,7 +31,7 @@ namespace GameApp
 /// The question above a card's answers (UIDesignSystem.md 6.7): "How should Vesper meet them?".
 [[nodiscard]] std::wstring QuestionOf(CommonLogic::SituationKind _kind, std::wstring_view _subject, std::wstring_view _region);
 
-/// The "Now" line of an answer the rules say would act as another (UIDesignSystem.md 6.7 and 11.3), or
+/// The "Now" line of an answer the rules say would act as another (UIDesignSystem.md 6.7, Game/Words.md 11.3), or
 /// nothing. _short is the one line that replaces the answer's own; otherwise the full sentence.
 [[nodiscard]] std::optional<std::wstring> NowLine(const CommonLogic::AnswerComparison& _answer, const CommonLogic::CompareInputs& _inputs,
                                                   std::wstring_view _place, bool _short);

@@ -425,7 +425,7 @@ struct AnswerChoice
   CommonLogic::Response response = CommonLogic::Response::StandTo;
   std::wstring name;
   std::wstring line;
-  std::wstring does; // drawn when it is chosen (UIDesignSystem.md 6.7 and 11.3)
+  std::wstring does; // drawn when it is chosen (UIDesignSystem.md 6.7, Game/Words.md 11.3)
   std::wstring risk;
   bool standing = false; // the region's standing order, as the seat knows it
 };

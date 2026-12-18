@@ -18,7 +18,7 @@ The old Briefing already turns the seat's view into cards (ADR-013), in `CommonL
 - the orders in motion;
 - the next news.
 
-GameApp's `BriefingText` and `PlainWords` hold the owner's in-game words for all of it (UIDesignSystem.md 11.1). Until SA.8's map, the rail is the only place under the first week where the player can act on a raid.
+GameApp's `BriefingText` and `PlainWords` hold the owner's in-game words for all of it (Game/Words.md 11.1). Until SA.8's map, the rail is the only place under the first week where the player can act on a raid.
 
 ## Decision
 

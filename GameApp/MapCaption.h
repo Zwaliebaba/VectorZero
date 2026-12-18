@@ -19,7 +19,7 @@ namespace GameApp
 
 /// What the map says of the thing chosen on it (Game/System-Map.md 2.19, M44): one short line above the map, or
 /// in a sheet at its foot, and the rest under "Details". The words are the plain ones of
-/// UIDesignSystem.md 11.1.
+/// Game/Words.md 11.1.
 struct MapCaption
 {
   std::wstring name;    // in bold: "Contact 8"
@@ -30,7 +30,7 @@ struct MapCaption
   bool hasCard = false; // a contact, whose card the Briefing can open: "Open its card"
 };
 
-/// The plain word for a track's state (UIDesignSystem.md 11.1): "in sight", "dark, course known",
+/// The plain word for a track's state (Game/Words.md 11.1): "in sight", "dark, course known",
 /// "dark, area known", "lost".
 [[nodiscard]] std::wstring_view StateWords(CommonLogic::TrackState _state) noexcept;
 

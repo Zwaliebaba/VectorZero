@@ -218,7 +218,7 @@ using CommonLogic::SimTime;
   return lost == 25 ? std::wstring(L"a quarter") : lost == 50 ? std::wstring(L"half") : std::format(L"{}%", lost);
 }
 
-/// An answer's words on the sheet (UIDesignSystem.md 6.7 and 11.3, C-09): its one line, or the rules' "Now"
+/// An answer's words on the sheet (UIDesignSystem.md 6.7, Game/Words.md 11.3, C-09): its one line, or the rules' "Now"
 /// line, and its Does and Risk, with the figures the comparison gives. Raise the alert says what
 /// output it costs; Pay them to leave says its price, the one the siege's card states (C-06).
 void FillChoice(AnswerChoice& _choice, const CommonLogic::AnswerComparison& _compared, const CommonLogic::CompareInputs& _inputs,
