@@ -1,0 +1,2441 @@
+{
+  "note": "Evidence sentences exactly as each specialist filed them in section 3 of the independent report, before any exchange.",
+  "evidence": {
+    "Keel": {
+      "C1": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "a clear foot for the tower, but the widest thing in its outline is a pair of flat boards on a spar. `A1/t-start-crop-keel` at (90-290, 180-325) and (450-640, 135-275) (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "body, cone shoulder, radiator pairs and leg ring read at once, and still as the spire's foot on the phone (Software preview: `A3/d-start-Keel-native.png`; `A3/p-full-1x-vs-msaa4-x2.png`, bottom).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "the radiator slabs and ring foot end the spire at 73 px on the phone (`Agent6/p-full-station.png`, bottom) and 625 px at the start (`Agent6/t-start-keel.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "body, grille belt and accent collar belong to the family; the boards say \"solar array\". The same crop; `E/Blender/Sheets/Keel-Turnaround.png` (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "it sets the family's language of beige hull, dark service band and pale-blue accents (Blender: `A3/P10-Keel-body-star.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "legs, foot ring and nozzle are a lander's undercarriage on a part that never lands, and 33 m boards hang from a 1.2 m spar with no feed. The same crop at (280-460, 330-425); `A1/Measurements.txt` section 2.",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "eight identical vent panels with the same grey label box, and no door, ladder or hatch to give a human scale (Blender: `A3/P10-Keel-body-star.png`, band at y 620 to 900).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the top drum is a bare cylinder under a flat cap, and the legs are plain box beams (Blender: same picture, y 60 to 300 and y 950 to 1,300).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "Its smooth 12-sided `accent` ring (r 7.39 m, sagitta 0.252 m) is 2.6 px out of round on the first screen and the cone under it shows its flats: Software preview `Evidence/Agent4/Crop-d-start-keel-1400-1150-2000-1500.png`, lower centre; `CurvedForms.csv`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "three clear values and a thin lit ring, but 44.2% is `panel` and the fin tile is stretched to 35.62 x 10.69 m. The same crop; `A1/DecalAxisScale.txt`.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the radiators are near-black slabs (58% of its pixels under 32 of 255) and the cone is plain cream; the lamp ring and grille tiles at the foot are the only material events. `A5/t-start-station-native.png`, bottom third.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "seams to `Collar` and `DepotTier` close with no gap or overlap (Blender: `A3/J01-Start-Keel-Collar-clay.png`, `A3/J05-Full-Keel-Depot-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "it carries the stack with no gap or clipping in `t-full` and holds in shot 7 (`t-arrival-07-side-096`, lower left).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "38.8% of 4,836 triangles buried, 84 open edges in three open shells, radiator tile laid 19.5 m across (26 texels/m): `Hidden.csv`, `Metrics/Topology.csv`, `UvTiles.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "4,836 triangles and 6 lamp lights (36 cube faces).",
+          "group": false
+        }
+      ]
+    },
+    "DepotTier": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "at 22 px on the phone the tier is only its tanks' carrier (Software preview: `A3/p-full-station-x3.png`, just above the Keel).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "at 20 px (1.8 mm) on the phone it is hidden by its own tanks (`Agent6/t-full-lower.png`, below the yard).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "dark racks and a 7.05 x 5.61 m CAUTION hatch between two plain discs: a tier of stores, finished as a cabinet between two plates. Sheet 1, left (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "a dark vented body with a CAUTION plate, on palette and anonymous (Blender: `E/Blender/Sheets/DepotTier-Turnaround.png`, front).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the cradle arms convince; both end flanges are bare 14 m discs (Blender: same sheet, three-quarter front).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "992 vertices of flat discs and unbevelled struts (Blender: same sheet, top and side).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Nothing exceeds a pixel at its closest view, 4.09 px/m (12-gon drum 0.98 px, bevel median 0.31 m = 1.3 px): `TT`; Blender `Evidence/Blender/Sheets/DepotTier-Diagnostics.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the tanks take a clean terminator, which Lambert does well on a sphere; the tier is dark trim. `A5/t-full-station-native.png`, the Depot section.",
+          "group": true
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "tier-to-tier seams pass, but the 60 degree turn per tier spirals tanks behind each other (Blender: `A3/J05-Full-Keel-Depot-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "tanks sit on it with no gap at 1.66 px/m in the same crop; nothing closer exists.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "28.5% buried; access-panel tile stretched 7.4 times; `Tank1`/`Tank2` sit at the origin inside the solid: `Hidden.csv`, `UvTiles.csv`, `Points.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "1,324 triangles, no lights, three at most.",
+          "group": false
+        }
+      ]
+    },
+    "DepotTank": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "a banded sphere says \"tank\", but four or five of six can be found on the phone (Software preview: `A3/p-full-1x-vs-msaa4-x2.png`, y 850 to 900).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "reads as a tank cluster, not as six tanks, at 20 px on the phone (`Agent6/p-full-station.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "a plain belted sphere is house style; its two lamp bands are bright hoops as wide as the tank. Sheet 1, middle (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "bands and strap blocks sit squarely in the family (Blender: `A3/P09-DepotTank-clay.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the feed line is a flat bar leaving the cap with no valve, flange or bracket (Blender: `A3/P09-DepotTank-clay.png`, x 160 to 560, y 120 to 180).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the outline is visibly faceted at the equator and dome (Blender: same picture, outline at x 250 to 850).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "24 segments on r 7.78 m is 0.27 px at 4.1 px/m; its 0.17 m bevels are 0.7 px there (below a pixel: spent vertices): `TT`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the tanks take a clean terminator, which Lambert does well on a sphere; the tier is dark trim. `A5/t-full-station-native.png`, the Depot section.",
+          "group": true
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "neighbouring tiers' tanks clear each other by about 1 m and never intersect (Blender: `A3/J05-Full-Keel-Depot-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "seated cleanly in `Agent6/t-full-lower.png`.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "43.8% buried, 96 open and 2 non-manifold edges, `truss` binds both images on 536 triangles whose UVs are one point, 107 vertices up to 0.875 m inside the tier: `Hidden.csv`, `Topology.csv`, `Uv.csv`, `Joints.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "8 lamp lights each, 48 of the full station's 223 on objects 1.7 mm across (A6-12).",
+          "group": false
+        }
+      ]
+    },
+    "ShipyardEnd": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "a 3 m plate that reads only as the line closing a bay (Blender: `E/Blender/Sheets/ShipyardEnd-Turnaround.png`, front).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "43 px on the phone, reads only as the cage's ends (`Agent6/p-full-station.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "a flat frame that ends the bays: consistent, with no identity of its own. Sheet 1, right (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "square frame, ribbed diagonals and corner blocks are on language and anonymous (Blender: same sheet, top).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "its central disc marks a spine that the bays do not have (Blender: `A3/J06-Full-Depot-Shipyard-clay.png`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "clean and plain, with a flat central disc (Blender: same sheet, three-quarter front).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "Smooth 12-sided end drum (r 7.25 m, sagitta 0.247 m): 1.5 px at `d-dock-close`, 1.9 px at `t-building` (7.79 px/m); more bare 90 degree edge (1,413 m) than bevelled (1,165 m): `CurvedForms.csv`, `Shading.csv`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "an open frame whose diagonals change their dash pattern from frame to frame under a drag, studded with flat cream lamp squares. `A5/p-motion-turn-00-03-shipyard-truss-3x.png`; `A5/t-dock-close-dock-native.png`, bottom.",
+          "group": true
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "seams to `DepotTier` and `HabitatRing` pass, tight at the corner blocks (Blender: `A3/J06-Full-Depot-Shipyard-clay.png`, `A3/J07-Full-Shipyard-Habitat-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "closes the bays cleanly in `Agent6/t-full-lower.png`.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "8 non-manifold edges; `hull` ribbed tile stretched 6.3 times over 379 m²: `Topology.csv`, `UvTiles.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "1,488 triangles, no lights.",
+          "group": false
+        }
+      ]
+    },
+    "ShipyardBay": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the cage says \"yard\" on the tablet; on the phone three bays are one hatch of grey lines (Software preview: `A3/t-full-station-native.png`; `A3/p-full-1x-vs-msaa4-x2.png`, left half, y 620 to 830).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "reads as a lattice cage, but its members are one pixel (`Agent6/t-full-lower.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "a gantry in the same bars and banded nodes as the Collar and the scaffold, with a floating white cube for a work light. Sheet 2, left, at (280, 165) (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the same stick-and-block lattice as `Collar` and `BuildFrame`, so it cannot be told from scaffolding (Software preview: `A3/t-building-frame-native.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "four thin longerons 28 m from the axis, and no spine, carry the 390 m of station above (Blender: `A3/J07-Full-Shipyard-Habitat-clay.png`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "braces are flat ribbons and the gantry lamp is a bare white cube (Blender: `E/Blender/Sheets/ShipyardBay-Turnaround.png`, three-quarter front).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "No round form above 0.43 px, bevel median 0.33 m = 2.0 px; reads cleanly inside the frame: Software preview `Evidence/Agent4/Crop-t-building-frame-1000-340-2060-1000.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "an open frame whose diagonals change their dash pattern from frame to frame under a drag, studded with flat cream lamp squares. `A5/p-motion-turn-00-03-shipyard-truss-3x.png`; `A5/t-dock-close-dock-native.png`, bottom.",
+          "group": true
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "in the game its diagonals are 1 to 2 px wide and break into dots (Software preview: `A3/d-full-dock-close-Shipyard-Depot-native.png`, upper half).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "39% of its lit pixels flip between `p-motion-turn-00` and `-01` (`Agent6/p-motion-turn-strip-x2.png`, native strip beside it), and it cannot be told from the scaffold while building (A6-08).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "16 non-manifold edges, geometry 0.276 m below the origin and above `Top` (so its frame pokes into both end caps), an unread `Frame` empty, 29.4% buried: `Origins.csv`, `Joints.csv`, `Hidden.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "8 lamp lights each.",
+          "group": false
+        }
+      ]
+    },
+    "HabitatRing": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "a banded ring with a lit window belt; six count on the tablet and roughly on the phone (Software preview: `A3/t-full-station-native.png`; `A3/p-full-1x-vs-msaa4-x2.png`, y 500 to 620).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "the amber stack is the clearest lit read after Command at 58 px on the phone (`Agent6/p-full-station.png`, middle).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "one ring, one window band, one level: the clearest count in the set, though its square dark boards repeat the solar read. `A1/d-full-dock-close-crop-1200` (Software preview); sheet 2, middle (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "the clearest family statement on the station (Blender: `A3/P08-HabitatRing-close-star.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the hub is a bare cylinder under a bare disc, and the spokes carry blue blocks nothing explains (Blender: `A3/P08-HabitatRing-close-star.png`, x 400 to 900, y 240 to 520).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "sixteen identical roof panels, and an inner wall that is one flat band (Blender: same picture, y 150 to 380).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "40 segments on r 26.2 m is 0.35 px, the spine 1.0 px, at 4.35 px/m: `TT`; Blender `Evidence/Blender/Sheets/HabitatRing-Diagnostics.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the cream and dark banding reads at full-station size; its lit `glass` is the flat beige of A5-08. `A5/t-full-dock-close-dock-native.png`, lower centre.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "ring-to-ring seams pass with 4 m gaps; six identical radiator pairs line up into one dark wall (Software preview: `A3/d-full-dock-close-Command-Dock-Habitat-native.png`, lower third).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "six stack with no gap in `Agent6/t-full-lower.png`, top.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "144 open edges in five open shells, 176.7 m² of `hull` lying 30 mm over `hull`, 32.5% buried: `Topology.csv`, `Overlays.csv`, `Hidden.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "8 lights and 6,544 triangles each; six are 17% of the full station's triangles and 48 of its lights.",
+          "group": false
+        }
+      ]
+    },
+    "DockHub": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "22 px on the phone and covered by the ships at its arms (Software preview: `A3/p-full-station-x3.png`, mid height).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "22 px on the phone and hidden by arms and ships (`Agent6/t-full-dock.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "CommandCore's language one size down: 12-sided drum, one window band, pilasters. Sheet 2, right (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "a 12-sided drum with a window belt: `LabCore` at half height (Blender: `E/Blender/Sheets/DockHub-Turnaround.png` beside `LabCore-Turnaround.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "its panes are about 0.55 m wide, an eighth of the Command's directly above (Blender: same sheet, front; `A3/DecalScale.csv`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "a flat 12-sided cap and a bare bevel beneath (Blender: same sheet, top).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "The 12-sided drum (r 10 m, sagitta 0.34 m = 2.0 px) is shaded hard and reads as a prism by intent: Blender `Evidence/Blender/Sheets/DockHub-Diagnostics.png`; `CurvedForms.csv` (smooth share 0).",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "reads as a banded drum; up to a quarter of its pixels are under 16. `A5/t-full-dock-close-dock-native.png`, centre.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "hub and arm-root seams pass; its flange is 15 degrees out of phase with the Habitat's (Blender: `A3/J08-Full-Habitat-Dock-clay.png`; `A3/Flanges.csv`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "no gap to the arms in the same crop.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "1,188 of 2,300 triangles (51.7%) are buried: `Hidden.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "2,300 triangles, no lights.",
+          "group": false
+        }
+      ]
+    },
+    "DockArm": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "an empty arm is a hairline on the phone; arms are found through the ships at them (Software preview: `A3/p-motion-fullturn-strip-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "read by the ships on it, not by itself, at 34 px on the phone.",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "a good working boom and lock ring, spoiled by two white lamp slabs half as wide as the lock ring. Sheet 3, lower left (Blender); `A1/d-dock-close-crop-guard-trader` at (396, 247) (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "boom, stay, clamp ring and lock are the station's most purposeful small assembly (Blender: `E/Blender/Sheets/DockArm-Turnaround.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "six clamps round a door, a stay strut and a root sunk 1.3 m into the hub make a credible berth (Blender: `A3/P07-DockArm-door-albedo.png`, `A3/J08-Full-Habitat-Dock-clay.png`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the door's \"AIR LOCK\" is upside-down (Blender: `A3/P07-DockArm-door-albedo.png`, x 390 to 600, y 660 to 685).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Rings of 20 and 24 segments are under 0.2 px, bevels 1.1 px at 6.1 px/m: `TT`; Blender `Evidence/Blender/Sheets/DockArm-Diagnostics.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "30% of its pixels are under 16 in both full-station frames; the arms are black strokes on a black sky. `A5/t-full-dock-close-dock-native.png`, the arms either side of the hub.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "in the dock shot the arm lies under the ship it holds (Software preview: `A3/d-full-dock-close-Command-Dock-Habitat-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "two arms on one side stand 24 m apart, which is what lets berthed hulls cross (A6-03, `Agent6/Overlap-pairs.txt`).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "52.6% buried, including 302 `lamp` triangles; `Berth` lies on the arm's end plane (x = 55.0), so hulls touch it with their bells: `Hidden.csv`, `Points.csv`, `Joints.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "2 lamp lights each.",
+          "group": false
+        }
+      ]
+    },
+    "CommandCore": {
+      "C1": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "a six-sided drum with corner pilasters and one dark window band reads as the seat at 112 px on the phone, and the lock gives it a front. `A1/t-start-crop-command`, upper half; `E/Preview/Gameplay/p-start.png` (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "a hexagonal lantern with buttresses, radiators and a lock tunnel, unmistakable from 82 px to 1,086 px (Software preview: `A3/d-start-CommandCore-native.png`, `A3/t-arrival-07-side-105-CommandCore-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "drum, window band and lock read at 82 px on the phone and 692 px on the tablet (`Agent6/t-start-command.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "it sets the station's language: plain mass, detail in one band, decks counted above it. `A1/d-full-dock-close-crop-1150` at (330-580, 210-560) (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "clean and on palette, but at hero size a neat toy: six faces alike, each with the same window strip (Software preview: `A3/d-start-CommandCore-native.png`, both front faces).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "in the film the lock is a plain three-hooped drum on two square bars against a blank wall, and one window tile is 6.19 x 4.18 m and 25.84 x 3.30 m on the same part. `A1/a1-p-arrival-08-upbell-112.png` below y = 1000 (Software preview); `A1/DecalAxisScale.txt`.",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "upper panes are about 4.4 m by 2.4 m, and only the lock door gives a human scale (Blender: `A3/P04-CommandCore-corner-star.png`, `A3/P02-CommandCore-lock-star.png`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "buttresses and lock are well bevelled; the two chamfer bands are large flat faces with a hairline each (Software preview: `A3/t-arrival-07-side-105-CommandCore-native.png`, x 40 to 520, y 170 to 300 and x 60 to 560, y 470 to 560).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "It holds at 11.6 and 25 px/m (Software preview `Crop-d-start-command-1300-150-2100-750.png`, `Crop-t-arrival-06-behind-090-command-300-850-1500-1706.png`), but its lock tunnel is a bare 20-gon in the last shot (Software preview `Crop-t-arrival-08-upbell-109-lock-880-1150-1680-1690.png`: the ring edges are straight runs) and its foot is a hexagon on an octagon (`SpineJoints.csv`).",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "the lit band is the best light in the game, a window at 5.4:1 against its surround, but 61.0% of the part is one `panel` tone, 69.2% is the blank tile, and the face shot 8 shows is a single value. The same frame below y = 1410 (Software preview); `A1/PicturedShare.txt`.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the lit window band is the best material passage in the game; above it the roof's facets are blank cream with hairlines, seen at 28 px a metre in the arrival. `A5/t-start-station-native.png`, top; `A5/t-arrival-06-behind-090-command-roof-native.png`.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "it holds in arrival shot 7 as a clean form; the lock lettering is upside-down; shot 8 was not seen (Software preview: same crop; Blender: `A3/P05-CommandCore-door-albedo.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "it carries shot 6 well (`Agent6/t-arr06-090-command.png`) but shot 8 puts a bare lock tube and wall across the lower 40% of the frame (`Agent6/x3-p-arrival-08-upbell-112.png`), and its unlit lamp strips are drawn lit (A6-02).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "47.4% buried, 844 slivers with a 5 mm shortest edge, 2,499 m² of faces 15 to 45 mm over others, hull decals stretched 4.5 times at the median over 3,622 m²: `Hidden.csv`, `Topology.csv`, `Overlays.csv`, `Uv.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "8,336 triangles, 4 lamp lights.",
+          "group": false
+        }
+      ]
+    },
+    "CommandDeck": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "each deck is a band with a radiator pair, countable on the tablet (Software preview: `A3/t-full-station-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "growth reads as more decks at 76 px on the phone (`Agent6/t-full-upper.png`, bottom).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "a deck is a storey with its own pair of boards, so Command 5 reads as five. `A1/d-full-dock-close-crop-1150` at (370-545, 210-430) (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "it continues the Core's faces and buttresses without a break (Blender: `A3/J10-Full-Command-Lab-clay.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "every deck carries the same strip in the same phase, so the dark third pane runs up four decks as one column (Software preview: `A3/d-full-dock-close-Command-Dock-Habitat-native.png`, x 243 to 262, y 320 to 465).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "reveals and buttress feet are clean at its largest size (Blender: `E/Blender/Sheets/CommandDeck-Turnaround.png`, side).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Nothing above 0.6 px at 6.28 px/m, bevel median 1.4 px: `TT`; Blender `Evidence/Blender/Sheets/CommandDeck-Diagnostics.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the window bands read, but stacked decks shade each other to black (41% of pixels under 32). `A5/t-full-station-native.png`, the Command stack.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the deck-to-deck reveal (a 1.4 m lip) passes; repetition is the visible fault (Blender: `A3/J10-Full-Command-Lab-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "stacks cleanly in the same crop.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "58.7% of its triangles are buried, the highest in the set; 1,234 m² of near overlays; 512 slivers: `Hidden.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "4 lamp lights each.",
+          "group": false
+        }
+      ]
+    },
+    "CommandCap": {
+      "C1": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "a clear stepped roof, but the whips are 0.24 to 0.32 m thick: 1 to 2 px here, under half a pixel at the full station. `A1/t-start-crop-command` at (275-430, 55-130) (Software preview); `A1/Measurements.txt` section 2.",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "a stepped roof and three whips finish the Command (Software preview: `A3/t-arrival-07-side-105-CommandCore-native.png`, top).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "the cap reads at 176 px on the phone start (`Agent6/t-start-command.png`, top).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "plates, grilles and accent-footed masts continue the Core, and it holds the foreground of the film's best frame. `A1/a1-p-arrival-06-behind-090.png` (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "roof facets, vents and blue whip bases match the Core (Blender: `A3/J04-Start-Core-Cap-star.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "the roof plates are plausible; the centre disc is bare and nothing says what the roof is for. The same frame, centre; `E/Blender/Sheets/CommandCap-Turnaround.png` (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "with a Lab above, its whips stand 4 to 7 m up beside the Lab drum, 1.3 m clear (Software preview: `A3/t-week1-station-native.png`, a whip crossing the Lab drum).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "clean facets and step (Blender: `E/Blender/Sheets/CommandCap-Turnaround.png`, three-quarter front).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "The 16-sided disc (r 7.44 m, sagitta 0.143 m) is 1.6 px on the first screen and up to 3.6 px in the behind shot (25.4 px/m at `t-arrival-06-behind-078`), where it is centre frame: Software preview `Crop-t-arrival-06-behind-090-command-300-850-1500-1706.png`, the raised disc.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "77.1% `hull` in two clean values, with no lamp face and no light, so it has nothing of its own to show on the night side. `A1/Measurements.txt` sections 3 and 5.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "almost wholly the blank tile; form is carried by the facets' Lambert steps alone. `A5/t-start-station-native.png`, the roof's centre.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the whips are one pixel wide and stair-step (Software preview: `A3/t-arrival-07-side-105-CommandCore-native.png`, x 230 to 240 and x 478 to 486, y 30 to 130).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "its central drum is a bare disc about 260 px across in the foreground of shot 6 for 19.5 s (`Agent6/t-arr06-090-command.png`, top centre), and its whips are under a pixel in the base view.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "41.3% buried: `Hidden.csv`. (Its whips rise 7.2 m above `Top`; I checked them against LabCore: they stand at r 14.4 m or more and the drum's foot reaches r 14.15 m, so they clear it.)",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "1,876 triangles, no lights.",
+          "group": false
+        }
+      ]
+    },
+    "LabCore": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "a 29 px drum on the phone, found only through its booms (Software preview: `A3/p-full-station-x3.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "a 29 px drum on the phone that the booms explain (`Agent6/t-full-upper.png`, middle).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "DockHub's drum carrying most of the sheet's tiles at even spacing: a family member with no hierarchy. Sheet 3, middle (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "`DockHub`'s twin at twice the height (Blender: `E/Blender/Sheets/LabCore-Turnaround.png`, three-quarter front).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "vents, CAUTION panels and boom sockets are plausible; nothing says \"laboratory\" (Blender: same sheet, front).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "detail is spread evenly over all twelve faces under a flat stepped cap (Blender: same sheet, top).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "A hard 12-sided drum (r 13 m) that reads as a prism: Software preview `Evidence/Agent4/Crop-d-dock-close-stack-1350-350-1900-850.png`, the drum above Command.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "cream spheres with a blue-grey middle sphere: the one place `accent` reads as a second colour. `A5/t-dock-close-dock-native.png`, centre.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the Array's 4 m base plate lands cleanly on its 7 m flange (Blender: `A3/J11-Full-Lab-Array-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "booms meet it cleanly there.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "48.4% buried: `Hidden.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "3,676 triangles, no lights.",
+          "group": false
+        }
+      ]
+    },
+    "LabBoom": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "three booms 5.5 m apart are broken dashes on the phone (Software preview: `A3/p-full-station-x3.png`, below the mast).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "the cross-arm silhouette is distinct at 70 px on the phone (`Agent6/p-full-station.png`, upper).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "boom and dish read as instruments; the lamp at its end is a white square several times the boom's thickness. Sheet 3, right (Blender); `A1/d-full-dock-close-crop-1150` at (275-310, 150-170) (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "a long truss with a tip instrument reads as a science boom on the tablet (Software preview: `A3/d-dock-close-Array-Lab-Command-native.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the tip instrument is a 12-sided plate with a white square in it (Blender: `E/Blender/Sheets/LabBoom-Turnaround.png`, side).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "truss chords are hair-thin and the lamp face is a bare square (Blender: same sheet, front and side).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "12 segments on r 4.62 m is 0.98 px at 6.22 px/m: same crop, the booms.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "its hull carries no texture; 28% of pixels under 16. `A5/t-full-station-native.png`, the Lab section.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the root seats in `LabCore`; in the game the boom breaks up at one sample a pixel (Blender: `A3/J10-Full-Command-Lab-clay.png`; Software preview: `A3/p-full-station-x3.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "no clipping in `Agent6/t-full-upper.png`.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "31.9% buried; `hull` has no image here though it has on most parts (finding A4-11): `Hidden.csv`, `Uv.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "3 lamp lights each.",
+          "group": false
+        }
+      ]
+    },
+    "ArrayMast": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "a dish on a lattice mast is the station's clearest functional read (Software preview: `A3/t-full-station-native.png`, top).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "on the phone its dishes are white dots on a line at 23 px; on the tablet it reads (`Agent6/t-full-upper.png`, top).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "at once an antenna, but a lattice tower carrying a dish is a ground station's form, and its base ring is one more large lamp. Sheet 4, left (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "dish, yoke and lattice belong together (Blender: `E/Blender/Sheets/ArrayMast-Turnaround.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the triangular lattice turns 90 degrees per mast, so one mast's longerons do not meet the next's; the base plate hides it (Blender: `A3/J12-Full-Array-Tip-clay.png`; `A3/Flanges.csv`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the feed is a bare white box (Blender: `E/Blender/Sheets/ArrayMast-Turnaround.png`, front).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Dish of 20 segments, r 8.0 m: 0.6 px; the lattice reads: same crop, top (`RoundByHand.csv`).",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "thin members and a dark tip (41% under 16) that merge with the sky. `A5/t-full-station-native.png`, top.",
+          "group": true
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "mast-to-mast seams pass; on the phone four dishes are three or four blobs (Blender: `A3/J11-Full-Lab-Array-clay.png`; Software preview: `A3/p-full-1x-vs-msaa4-x2.png`, top).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "four stack and alternate cleanly; 1% of its pixels flip in the turn pair.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "24 open and 14 non-manifold edges; `truss` binds images over degenerate UVs (844 triangles); `Top` is 5.3 m above the last surface on the axis; stacked masts interleave (15 vertices inside): `Topology.csv`, `Uv.csv`, `Origins.csv`, `Joints.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "4 lamp lights each.",
+          "group": false
+        }
+      ]
+    },
+    "ArrayTip": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "whip, comb antenna and tripod make a proper finial (Blender: `E/Blender/Sheets/ArrayTip-Turnaround.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "a whip 0.20 m thick is under a pixel at every full-station view (`Agent6/t-full-upper.png`, very top).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "a fine top to the tower, made of members I expect to vanish at game scale; I did not find it in a game frame. Sheet 4, middle (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "it finishes the mast in the mast's language (Software preview: `A3/d-dock-close-Array-Lab-Command-native.png`, top).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "a believable antenna farm whose every element is under a pixel wide in the full-station view (Software preview: `A3/t-full-station-native.png`, top).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "no element has the thickness to hold a pixel (Software preview: same crop).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Largest round error 0.58 px: `TT`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "thin members and a dark tip (41% under 16) that merge with the sky. `A5/t-full-station-native.png`, top.",
+          "group": true
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "4",
+          "evidence": "it seats 0.09 m into the mast with no gap (Blender: `A3/J12-Full-Array-Tip-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "the whip breaks into dashes at one sample.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "No open or non-manifold edge, 16.8% buried, lowest point 0.087 m below the origin its only blemish: `Topology.csv`, `Hidden.csv`, `Origins.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "1,336 triangles, no lights.",
+          "group": false
+        }
+      ]
+    },
+    "Collar": {
+      "C1": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "an outline of beads: on the phone each collar is 41 px tall and half its pixels are edges. `E/Preview/Gameplay/p-start.png` (Software preview); `A1/EdgeDensity.txt`.",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "it reads as a cage, not as an empty site waiting for a module (Software preview: `A3/t-arrival-07-side-105-Collars-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "reads as a cage, but three identical cages are the busiest thing on a new player's first screen (`Agent6/t-start-collars.png`, `Agent6/p-handover-station.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "the loudest object in the family stands for \"nothing built here\" and takes 14.3% accent, eight times Command's. `A1/t-start-crop-command` below y = 370 (Software preview); `A1/Measurements.txt` section 5.",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the same stick-and-block lattice as `BuildFrame` and the Shipyard (Blender: `A3/P01-Collar-clay.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "54 boxes of 2.1 to 2.7 m on a ring 32.5 m across have no evident job: neither a socket nor a truss under load. `A1/StartStation-clay-az20-el12.png` (Blender); `A1/Measurements.txt` section 2.",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "a thin spine, two bare octagon plates and eight posts each carrying three blocks that nothing explains (Blender: `A3/P01-Collar-clay.png`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "the blocks are cleanly bevelled; the rods are hair-thin (Blender: same picture).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "Its end flanges are smooth-shaded octagons of r 7.0 m (sagitta 0.533 m): 5.6 px on the first screen, three times over, against a 24-gon below and a hexagon above: Blender `Evidence/Agent4/Blender/Joint-Collar-CommandCore-clay.png`, `Joint-Keel-Collar-clay.png`; `SpineJoints.csv`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "four materials alternate in 2 m pieces every few pixels, so none reads as a surface. `A1/StartStation-materials-az20-el12.png` (Blender); `A1/t-arrival-07-side-099-x0.5.png` at (370-550, 530-760) (Software preview, half size).",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "cream posts and dark clamps separate well, but ring members and posts differ by `hull` against `truss` only and the rings break into dashes. `A5/t-start-station-native.png`, middle; `A5/RootCause/Pair-RC01-msaa-collars-3x.png`.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "three identical collars put 72 identical blocks under the hero, and the octagon plate overhangs the Core's hexagonal neck by up to 0.9 m (Software preview: `A3/d-start-Collars-native.png`; Blender: `A3/J02-Start-Collar-Core-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "its thin rings alias in `Agent6/d-start-collars.png`.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "No open edge, 18.2% buried, no overlays: `Hidden.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "3,376 triangles, no lights; three are 40% of the first screen's triangles.",
+          "group": false
+        }
+      ]
+    },
+    "BuildFrame": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "round the Shipyard the scaffold is a lattice inside a lattice in the same grey (Software preview: `A3/t-building-frame-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "2",
+          "evidence": "in `Agent6/p-building-frame.png` and `Agent6/t-building-frame.png` (640 x 504 px) the frame and the bay inside it are one tangle of hull-coloured lattice.",
+          "group": true
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "a believable scaffold, in the same bars and banded nodes as what it covers. Sheet 4, right (Blender); `A1/t-building-crop` at (100-480, 20-330) (Software preview, 75%).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "its language matches the `Collar` (Blender: `E/Blender/Standard/FamiliesKeelCollarFrame.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "the frame, with flats about 31 m from the axis, is smaller than what it builds: Habitat reaches 38 m and Command 44 m (Blender: `A3/S02-BuildFrame-Habitat1-clay.png`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "one 20 m mesh stretched 0.65 to 6.6 times turns node blocks into slabs (Blender: `A3/S01-BuildFrame-Shipyard3-star.png`).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "Drawn stretched 2.4 times up its height at Shipyard 1, so its clamps become tall slabs: Software preview `Crop-t-building-frame-1000-340-2060-1000.png`, the node blocks on the uprights.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the frame's beams (`truss`) and its node blocks (`hull`) are nearly one colour, so the scaffold reads as one cream lattice. `A5/t-building-buildframe-native.png`, the node blocks at mid height.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "radiators pass through its struts (Blender: `A3/S02-BuildFrame-Habitat1-clay.png`, x 360 to 440, y 800 to 940).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "2",
+          "evidence": "in `Agent6/p-building-frame.png` and `Agent6/t-building-frame.png` (640 x 504 px) the frame and the bay inside it are one tangle of hull-coloured lattice.",
+          "group": true
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "8 non-manifold edges; 0.4 m below the origin and above `Top`: `Topology.csv`, `Origins.csv`. (Normals survive the stretch: `NeuronClient/Shader/MeshVS.hlsl:54-60` carries them by the inverse transpose.)",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "3,136 triangles, no lights, one a build.",
+          "group": false
+        }
+      ]
+    },
+    "ShieldField": {
+      "C1": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "at rest the rim is about 7 levels over the sky, by design almost invisible, so the Shield's presence rests on the coils. `A5/t-full-shield-station-60pct.png`, the limb.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "2",
+          "evidence": "at rest it adds a median 0.7 of 255 levels to the sky inside it (`p-full-shield` against `p-full`, same camera).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "nearly invisible at rest, which suits \"faint, never a bubble\"; under strike, a saturated teal patch of a colour found nowhere else in the frame. `A1/t-full-shield-crop`, `A1/t-siege-crop` (Software preview). Drift and filaments are unverified: nothing animates.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "4",
+          "evidence": "a thin [O III] shell, brighter at the limb, with filaments, is this game's own idea and never reads as a solid or a bubble. Same picture.",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "5",
+          "score": "n/a",
+          "evidence": "C3 and C4 are n/a for the two effects: a glow has no construction and no edge finish.",
+          "group": true
+        }
+      ],
+      "C4": [
+        {
+          "seat": "4",
+          "score": "4 (form only)",
+          "evidence": "112 segments on r 140 m is 0.15 px at 2.78 px/m; shading and edge finish are n/a (glow pass, unlit): `CurvedForms.csv`.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "n/a",
+          "evidence": "C3 and C4 are n/a for the two effects: a glow has no construction and no edge finish.",
+          "group": true
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "correct and unclipped at rest; a strike clips to one flat teal over 1,188 px. `A5/p-siege-shield-native.png`.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the drift moves 4,060 pixels by 4 levels or more in 1.5 s, at the edge of sight; the strike was seen at one instant only. `Evidence/Preview/Motion/p-motion-shield-00.png` and `-01.png`, measured.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "the strike is a clipped spot on the spine that is gone in under 0.4 s (`Agent6/p-siege-shield.png`, `Agent6/p-motion-struck-strip.png`).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "One closed shell, 4,034 vertices, nothing buried, no UVs: `Hidden.csv`. Low confidence: the glow pass was never seen on a GPU.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "unverified",
+          "evidence": "a screen-filling additive shell with per-pixel noise has never been timed on a tablet.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "a both-faces additive pass up to 878 x 1,764 px that also holds the screen at 15 frames a second.",
+          "group": false
+        }
+      ]
+    },
+    "ShieldCoil": {
+      "C1": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "a dark 1.7 m tube 250 m across is a broken one-pixel ellipse on the phone (Software preview: `A3/p-full-shield-x2.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "five ellipses do count the level, but as hairlines dimmer than the callout lines (`Agent6/t-full-shield-coils.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "two 250 m hoops held by nothing, drawn a pixel wide: an interface's orbit line, not hardware. `A1/t-full-shield-crop` (Software preview); sheet 5, left (Blender).",
+          "group": false
+        },
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "dark panel metal as D310 asks, with nothing tying it to the station (Software preview: `A3/t-full-shield-station-native.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "five rings float round the spire with no stay, mast or tether in any picture (Software preview: same crop).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "3",
+          "score": "3",
+          "evidence": "twin tube and clamp block are clean at close range (Blender: `A3/P06-ShieldCoil-node-clay.png`).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "Its tubes are 0.54 to 0.62 m thick: 1.4 to 1.6 px at the full station, where they break into dashes: Software preview `Evidence/Agent4/Crop-d-full-shield-coil-1250-700-1850-1100.png`; they hold at 8.9 px/m (`Crop-t-siege-coil-560-440-1160-840.png`).",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "2",
+          "evidence": "`panel`-dark rings 1.4 to 1.6 px wide on the phone, dotted on a black sky; the Shield's level cannot be counted from them. `A5/RootCause/Pair-RC10-shield-coils-msaa-3x.png`, left half.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "3",
+          "score": "2",
+          "evidence": "five coils count on the tablet and not on the phone (Software preview: `A3/t-full-shield-coil-x3.png`, `A3/p-full-shield-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "2",
+          "evidence": "at one sample 12% of the pixels on its path fail to light (`Agent6/p-full-shield-1x-vs-4x.png`, with `-x2` enlargement beside it).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "5,184 triangles a coil, 25,920 for five (9.8% of the full station's frame), for lines a pixel and a half thick: `RoundByHand.csv`, `Metrics/FrameCost.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "5,184 triangles a coil, 25,920 for five, drawn as one-pixel lines at every view.",
+          "group": false
+        }
+      ]
+    },
+    "SeatShip": {
+      "C1": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "docked, it is a pale dart whose heading is plain, but the outline is a generic arrow and at film size the bell's rim is a polygon. `A1/d-full-dock-close-crop-1150` at (560-580, 475-530), `A1/t-arrival-05-bell-072-crop` (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "2",
+          "evidence": "at home it is a cream spike 11.5 x 27 px against a cream wall with its lower half behind other ships (Software preview, `Evidence/Agent2/SeatShip-at-home-gameplay-crops-x3.png`, the pale blade at the centre of each of the four crops).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "a clear silhouette in the film's side view (`Agent6/t-arr07-096-ship.png`, 325 x 154 px) and on the phone in shot 2 (`Agent6/x4-p-arrival-02-hollin-020.png`), lost at home at 27 px on the phone, and at the phone's hand-over a 33 x 73 px sliver with no edge clear of Command (`Agent6/p-handover-station.png`); on the tablet's hand-over it reads (`Agent6/t-handover-command.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "needle nose, canopy and wedge are a fighter's, beside a station of drums and frames. Lineup, cell 1 against cells 2, 5, 6, 7 (Blender); `A1/t-arrival-07-side-099-x0.5.png` at (680-815, 425-500) (Software preview, half size).",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "2",
+          "evidence": "a fighter's dart with a glasshouse, in a fleet whose best members are modular and industrial (Blender, `Evidence/Blender/Sheets/SeatShip-Turnaround.png`, side and three-quarter frames).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "at 147 px/m the engine is a cup with a 0.26 m lip and no thrust frame or feed, and the long flank has no joint. `A1/t-arrival-05-bell-072-crop`; `A1/t-arrival-02-hollin-012-crop` from (180, 330) to (640, 70) (Software preview); `A1/Measurements.txt` section 1.",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "2",
+          "evidence": "the canopy is 9.25 m of a 30 m ship and the stern is plain chamfered blocks with no thrust structure (Blender, `Evidence/Agent2/SeatShip-canopy-nose-clay.png` and `SeatShip-rear-clay-w12.png`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "2",
+          "score": "2",
+          "evidence": "a sixteen-sided bell rim and twelve-sided tank caps at about 580 px, and a flank of bare flat facets, in the two hero shots (Software preview, `Evidence/Agent2/t-arrival-05-bell-072-half.png` centre; `t-arrival-02-hollin-020-seatship-native.png` belly).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "2",
+          "evidence": "Finding A4-01 to A4-03: a 16-segment bell 6.0 px out of round with 122 px straight rim edges, a plate for a throat, 12-sided tanks: Software preview `Evidence/Agent4/Crop-t-arrival-05-bell-072-940-600-1620-1280.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "every face is one flat tone, accent covers 16.3%, and the hot face lights nothing. `A1/t-arrival-05-bell-throat-sequence-crop` (Software preview); `A1/HotFace.txt`.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "2",
+          "evidence": "the hero at 790 px is blank cream facets, a flat grey bell, black radiator slabs and a peach block for a lamp; 62% of its pixels sit in perfectly flat colour. `A5/t-arrival-02-hollin-020-seatship-native.png`.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "6",
+          "score": "2",
+          "evidence": "shots 5 and 8 show a 16-sided bell and bare faces (A6-01).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "No open edge, no face in another's plane, lights 0.55 m clear, but 37.2% buried, no engine empties (the numbers live in `GameApp/Arrival.h`), 0.64 texels a pixel in the bell shots: `TT`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "4 moving lamp lights and a star map redrawn every frame of the film.",
+          "group": false
+        }
+      ]
+    },
+    "SurveyShip": {
+      "C1": [
+        {
+          "seat": "2",
+          "score": "4",
+          "evidence": "the dish and the cross of booms were named cold at once and hold at 44 x 27 px (Blender, `Evidence/Lineup/Blind/Cold-1`; Software preview, `Evidence/Agent2/InGame-Unlabeled-Phone-FullStation.png` letter G).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "two white dishes carry it at 44 px; the body is lost (`Agent6/p-full-ships.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "a bus, a dish and a boom: the probe everyone knows, and the right school; as the wreck it reads whole. Lineup, cell 2 (Blender); `A1/t-arrival-03-wreck-031-crop` at (320-430, 290-400) (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "an instrument-first probe suits the game and gives the wreck its meaning, yet it carries the same 8 m glasshouse as the courier and the raider (Blender, `Evidence/Blender/Sheets/SurveyShip-Turnaround.png`, three-quarter frame, roof).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "dish, feed, booms, 112 m2 of radiator and one long bell sit where they should; the body is a 60-triangle box and each lamp is 3 m long (Blender, `SurveyShip-Diagnostics.png`, clay frame; measurement).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "the 0.16 m feed struts draw as dashes in the hull's only close-up (Software preview, `Evidence/Agent2/t-arrival-03-wreck-031-033-035-x3.png`, between dish rim and feed).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Dish of 32 segments 0.28 px, bell 0.29 px at 5.76 px/m: `CurvedForms.csv`; Blender `Evidence/Blender/Sheets/SurveyShip-Diagnostics.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "as the wreck it reads whole and sunlit, which is what the story needs; its unlit lamp still shows as a warm dot. `A5/t-arrival-03-wreck-033-3x.png`.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "as the wreck it reads at 170 px (`Agent6/t-arr03-033-wreck.png`) but its lamps are drawn lit (A6-02), and at the Dock the Settler passes through it.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "31% buried, 942 more partly: `Hidden.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "4 moving lamp lights.",
+          "group": false
+        }
+      ]
+    },
+    "GuardShip": {
+      "C1": [
+        {
+          "seat": "2",
+          "score": "4",
+          "evidence": "wedge, dark keel and roof mounts give nose and roof at 52 x 28 px (Software preview, `InGame-Unlabeled-Phone-FullStation.png` letter E; `Evidence/Agent2/d-dock-close-guard-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "a small dark wedge at 51 px on the phone (`Agent6/p-full-ships.png`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "armoured blocks are right; the wedge prow and 17.3% accent are not. Lineup, cell 4 (Blender).",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "a clear armoured character undercut by a visor windscreen and pillow pods (Software preview, `d-dock-close-guard-native.png`: the warm trapezoid on the nose, the three cream pods on the flank).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "three bells, three mounts and four radiators are believable; a 142.8 m2 window on the armoured ship is not (measurement; Blender, `Evidence/Blender/Sheets/GuardShip-Turnaround.png`, three-quarter frame).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "the pods' 0.66 m bevels show as soft bands 4 to 5 px wide in the desktop Dock shot (Software preview, `d-dock-close-guard-native.png`, flank pods).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Turret rings 0.44 px, bevel median 1.6 px: Software preview `Evidence/Agent4/Crop-d-dock-close-guard-1000-1050-1500-1300.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the blue-grey panels give it an identity; its lit canopies read as beige paint. `A5/t-dock-close-guard-3x-settler-2x.png`, left.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "705 edge crossings with the Settler on the arm above it (`Agent6/Overlap-full.csv`).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "41.1% buried; `truss` binds images over degenerate UVs on 2,584 triangles; the VZ sign is stretched 4.1 times over 53 m²: `Hidden.csv`, `Uv.csv`, `UvTiles.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "4 moving lamp lights.",
+          "group": false
+        }
+      ]
+    },
+    "Freighter": {
+      "C1": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "the bead string reads at 92 x 26 px, but the end blocks are near twins, there is no roof or keel, and cold I called it the trader on both sheets (Blender, `Evidence/Lineup/Blind/Cold-1` G and `Cold-2` P; Software preview, phone sheet letter A).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "a long segmented spine at 92 px on the phone (`Agent6/p-full-ships.png`, left).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "a spine of crates with a small cab: function first, and countable. Lineup, cell 6 (Blender); `A1/d-full-dock-close-crop-1150` at (215-610, 545-690) (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "a container train is a good idea shared too closely with the Trader: same cab, bells, aft radiator pair and whiskers (Blender, `Evidence/Lineup/Ships-top-Normalized-black.png`, the two tails in the lower row).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "spine, posted containers with louvred doors and a radiator pair are built believably, but the crew cab is a van's, so 110 m reads as a road train, and the bells are 3.7 m stubs (Software preview, `Evidence/Agent2/d-full-dock-close-freighter-native.png`, cab at lower left; Blender, `Evidence/Agent2/Freighter-cab-star.png`).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "at its largest (490 x 205 px) the containers hold up, with corners rounded by a 0.67 m bevel and a cab of soft facets; a back-facing strip lies under the windscreen (Software preview, `d-full-dock-close-freighter-native.png`; Blender, `Evidence/Agent2/Freighter-three-backfaces-cab-x4.png`, magenta line).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Nothing above a pixel at 4.78 px/m: `TT`; Blender `Evidence/Blender/Sheets/Freighter-Diagnostics.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "the best material rhythm of the hulls: cream, dark and blue containers in a row. `A5/t-full-dock-close-dock-native.png`, left.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "no crossing with any neighbour in the pair test and a steady departure (`Agent6/p-motion-depart-strip.png`).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "Two `glass` triangles (4.91 m²) lie in the plane of `hull` on the nose face, z = -55.0 (Blender `Evidence/Agent4/Crop-Freighter-three-backfaces-580-440-720-560.png` shows a speckled strip on the front of the hull); 924 slivers; the heaviest file (9,496 vertices) with 26% of its triangles under a pixel at its closest view: `Hidden.csv`, `TT`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "13,528 triangles and 4 moving lights.",
+          "group": false
+        }
+      ]
+    },
+    "Settler": {
+      "C1": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "named cold at once by drum and landers, but in outline each end is a plate with four cups and I got its nose right only by reasoning (Blender, `Evidence/Lineup/Ships-side-Normalized-black.png`, Settler cell; `Evidence/Lineup/Blind/Cold-1` and `Cold-2`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "a fat drum that reads at 95 px (`Agent6/p-full-ships.png`, right).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "4",
+          "evidence": "the nearest to the standard (section 5.1). `A1/d-dock-close-crop-settler-seat` (Software preview).",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "4",
+          "evidence": "the clearest role in the fleet, in the station's own vocabulary (Blender, `Evidence/Blender/Sheets/Settler-Turnaround.png`).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "2",
+          "score": "4",
+          "evidence": "the most convincingly built hull: tanks, four 22 x 12.8 m radiators between them, a drum with rows of lit panes, landers and a four-bell stern each read as what they are and at their size; the 20.7 m shield plate is narrower than the 30.3 m drum behind it (Software preview, `Evidence/Agent2/d-dock-close-settler-native.png`; measurement).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "neighbouring bells interpenetrate by 0.29 m (Blender, `Evidence/Agent2/Settler-threerear-backfaces-hub-x4.png`, magenta slivers at the hub; Software preview, `d-dock-close-settler-native.png`, the four bells at far left) and the landers are twelve-sided.",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "Four bells 8.33 m across on 8.03 m centres cut 0.30 m into each other: Blender `Evidence/Agent4/Blender/Settler-bells-backfaces.png` and `Settler-bells-clay.png`, the four lens shapes; `Bells.csv`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "`panel` with emission gives it real windows; in the station's shadow it is a black mass with dots (30% under 16). `A5/t-dock-close-dock-native.png`, right; `A5/t-full-dock-close-dock-native.png`, centre right.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "6",
+          "score": "2",
+          "evidence": "it crosses every neighbour but the Freighter (A6-03).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "18 exposed triangles in another face's plane (8.66 m², in the bells' exit plane), a tile stretched 44.7 times over 270 m², `truss` textured over degenerate UVs on 4,620 triangles: `Hidden.csv`, `UvTiles.csv`, `Uv.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "12,868 triangles and 8 moving lights.",
+          "group": false
+        }
+      ]
+    },
+    "Trader": {
+      "C1": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "three spheres read from 65 x 28 px and I never mistook the shape, but berthed along Command it becomes station tankage, and cold I gave it the freighter's role twice (Software preview, `Evidence/Agent2/d-dock-close-trader-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "three beads at 65 px, unlike any other hull.",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "three spheres on a spine is right, but a ship that is \"never the player's\" wears the seat's accent on 13.1% and the VZ plate on both flanks. Lineup, cell 5 (Blender); `A1/DecalAxisScale.txt`.",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "memorable load, borrowed ends, and 1,465 m2 of the seat's accent on a ship that is never the player's (Blender, `Evidence/Blender/Sheets/Trader-Turnaround.png`; measurement).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "pressure spheres on a keel beam are credible; the two bells push 6.2 m below the spheres' centre line (measurement; Blender, `Trader-Turnaround.png`, side frame).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "the spheres hold round at 130 px (24 sides, corner error about 0.6 px); everything else is the two shared boxes, 144 of 166 shells (measurement; Software preview, `d-dock-close-trader-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Spheres of 24 segments, r 10.4 m: 0.6 px at 6.7 px/m: `RoundByHand.csv`; Blender `Evidence/Blender/Sheets/Trader-Diagnostics.png`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "spheres again, with the blue middle sphere; reads cleanly at Dock distance. `A5/t-full-dock-close-dock-native.png`, top right.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "at Command's berth its spheres stand in front of Command and read as part of it (`Agent6/t-dock-close-ships.png`), and it crosses a Settler on the next arm.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "43.9% buried; ribbed tile stretched 21.4 times over 200 m²; box centre 1.11 m above the origin: `Hidden.csv`, `UvTiles.csv`, `Origins.csv`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "6 moving lights.",
+          "group": false
+        }
+      ]
+    },
+    "Raider": {
+      "C1": [
+        {
+          "seat": "2",
+          "score": "2",
+          "evidence": "in its only scene it is three dim flecks about 22 x 6 px, nose-on, dark on black (Software preview, `Evidence/Agent2/p-siege-station-area-native.png` at 227,128, 534,219 and 260,337; `p-siege-raiders-x8-and-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "2",
+          "evidence": "22 px (1.9 mm) on the phone and 45 px on the tablet, a string of grey pixels with one blue (`Agent6/p-siege-raider1.png` beside `-x6`, `Agent6/t-siege-raider1.png` beside `-x4`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "3",
+          "evidence": "the fork is distinct and foreign, yet it is dressed in the seat's amber lamps, accent and CAUTION stencil. Lineup, cell 3 (Blender); `A1/t-siege-raiders-x4-nearest.png` (Software preview, enlarged four times).",
+          "group": false
+        },
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "the trident and the scavenged asymmetry are the fleet's boldest idea, spent on a ship that wears 308 m2 of the seat's accent and its friends' canopy and lamp colour (Blender, `Evidence/Blender/Sheets/Raider-Turnaround.png`; measurement).",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "engines on booms, radiators and a crew pod are placed believably; the two 38 m prongs have no visible job (Blender, `Evidence/Lineup/Ships-top-Normalized-black.png`, Raider cell).",
+          "group": false
+        }
+      ],
+      "C4": [
+        {
+          "seat": "2",
+          "score": "3",
+          "evidence": "76-triangle prongs and a 60-triangle pod are enough at the 45 px it reaches (Blender, `Evidence/Blender/Sheets/Raider-Diagnostics.png`; Software preview, `Evidence/Agent2/t-siege-raiders-x5-and-native.png`).",
+          "group": false
+        },
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "Its only rendered view is 1.26 px/m (`t-siege`), about 63 px long, where no geometric fault can show: `ClosestViews.csv`.",
+          "group": false
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "seen only at 45 px; its lit `glass` makes a beige face. Low confidence. `A5/t-siege-raiders-6x.png`.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "no frame shows one large enough to judge, and no siege motion landed.",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "3",
+          "evidence": "A light 0.253 m from `truss` against a 0.25 m rule nothing enforces; 8 lights and 3,460 triangles of which 74% are under a pixel there: `Lights.csv`, `TT`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "unverified",
+          "evidence": "8 moving lights each, 24 for three specks.",
+          "group": false
+        }
+      ]
+    },
+    "Exhaust": {
+      "C1": [
+        {
+          "seat": "5",
+          "score": "2",
+          "evidence": "at the burn's main shot it is 63 white pixels in a grey cup, with no glare and no light on the ship. `A5/t-arrival-06-behind-090-ship-4x.png`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "4",
+          "evidence": "the lit throat reads at 220 px in shot 5 and marks the ship as a point of light at 3 to 21 px in shot 6 (`Agent6/t-arr06-078-ship.png` beside `-x6`).",
+          "group": false
+        }
+      ],
+      "C2": [
+        {
+          "seat": "1",
+          "score": "2",
+          "evidence": "a flat disc of one colour that lights nothing belongs to an interface, not to the world the bell is in. `A1/t-arrival-05-bell-throat-sequence-crop` (Software preview); `A1/HotFace.txt`.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "3",
+          "evidence": "a grey body by Planck's law behind a dark plume is honest and on identity; the execution is a constant.",
+          "group": false
+        }
+      ],
+      "C3": [
+        {
+          "seat": "5",
+          "score": "n/a",
+          "evidence": "C3 and C4 are n/a for the two effects: a glow has no construction and no edge finish.",
+          "group": true
+        }
+      ],
+      "C4": [
+        {
+          "seat": "4",
+          "score": "2 (form only)",
+          "evidence": "A flat disc on a flat plate; inside it the Software preview draws exactly one colour over 218 by 215 px in both bell shots (`t-arrival-05-bell-072`: 255,255,182; `t-arrival-08-upbell-109`: 255,255,255). Shading and edges n/a.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "n/a",
+          "evidence": "C3 and C4 are n/a for the two effects: a glow has no construction and no edge finish.",
+          "group": true
+        }
+      ],
+      "C5": [
+        {
+          "seat": "5",
+          "score": "1",
+          "evidence": "one colour across the whole disc at every temperature, clipped white for most of the burn; the bell wall beside it does not change by one level. `A5/t-arrival-05-bell-066-069-072-native.png`.",
+          "group": false
+        }
+      ],
+      "C6": [
+        {
+          "seat": "5",
+          "score": "2",
+          "evidence": "the nine-second rise from red to white is smooth (6 to 8 levels a tenth of a second), then nothing moves; cooling unverified. `A5/p-motion-bell-00-03-throat-2x.png`.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "3",
+          "evidence": "by 75 s it is a hard-edged pure white disc of 36,644 px (`Agent6/t-arr05-075-bell.png`).",
+          "group": false
+        }
+      ],
+      "C7": [
+        {
+          "seat": "4",
+          "score": "4",
+          "evidence": "33 vertices; r 0.7415 m inside the plate's r 0.758 m; pinned by `Check.py`: `Bell.py`.",
+          "group": false
+        },
+        {
+          "seat": "5",
+          "score": "4",
+          "evidence": "33 vertices, one draw, one expression; its only technical fault is the 32-sided outline.",
+          "group": false
+        },
+        {
+          "seat": "6",
+          "score": "5",
+          "evidence": "33 vertices, one glow draw, film only.",
+          "group": false
+        }
+      ]
+    }
+  }
+}

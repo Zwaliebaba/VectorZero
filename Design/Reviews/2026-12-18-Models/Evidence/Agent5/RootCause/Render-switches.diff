@@ -1,0 +1,81 @@
+--- Tools/ScreenPreview/Render.py	2026-12-18 05:38:17.551866215 +0000
++++ scratch/Render5.py	2026-12-18 06:57:56.154986500 +0000
+@@ -681,6 +681,8 @@
+ 
+ 
+ GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
++# Agent 5's sketch only: (metallicFactor, roughnessFactor) as GameData/Models carries them for hull, panel, glass, truss, accent.
++A5_SPEC_OF = {0: (0.22, 0.36), 1: (0.55, 0.41), 2: (0.31, 0.13), 4: (0.79, 0.325), 5: (0.34, 0.33)}
+ GLOW = 6  # the glow material (C-21), drawn as MeshGlowPS.hlsl draws it, after the solids
+ # As MeshGlowPS.hlsl.
+ SHELL_THICKNESS_SHARE = 10.0 / 140.0
+@@ -991,6 +993,8 @@
+     texture, wrapU, wrapV = _look['materials'][_material]['slots'][_slot]
+     if texture < 0:
+       return None
++    if (_slot == 0 and os.environ.get('A5_NO_BASE') == '1') or (_slot == 2 and os.environ.get('A5_NO_NORMAL') == '1'):
++      return None  # Agent 5's one-variable switch: this slot's image is not read
+     levels = _textures[texture]
+     lod, axis, taps = Footprint(uv, levels, _across)
+     lod, axis, taps, at = lod[_inside], axis[_inside], taps[_inside], uv[_inside]
+@@ -1072,6 +1076,17 @@
+   lampColor = palette[3]
+   glowing = 'glowColor' in _pass
+   starMap, starView = StarShadowOf(_pass, parts, positions, materials, indices, lambda _part: (looks[_part]['low'], looks[_part]['high']))
++  if os.environ.get('A5_NO_STARSHADOW') == '1':
++    starMap, starView = None, None  # Agent 5's one-variable switch: the star's shadow map is not read
++  a5Spec = os.environ.get('A5_SPEC') == '1'
++  a5Buffers = os.environ.get('A5_BUFFERS')
++  a5Mat = np.full((targetHeight, targetWidth), 255, dtype=np.uint8)
++  a5Part = np.full((targetHeight, targetWidth), 255, dtype=np.uint8)
++  a5Sun = np.zeros((targetHeight, targetWidth), dtype=np.float32)
++  a5Down = np.zeros((targetHeight, targetWidth), dtype=np.float32)
++  if a5Spec:
++    # The eye, from the clip rows: the point they carry to x = y = w = 0.
++    a5Eye = np.linalg.solve(clip[[0, 1, 3], :3], -clip[[0, 1, 3], 3])
+   for glowPass in (False, True):
+     for part in _pass['parts']:
+       _, first, count, base = parts[part['p']]
+@@ -1154,9 +1169,28 @@
+         if starView is not None and facing.any():
+           at = (pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]) / weights[..., None]
+           starSeen[facing] = StarVisibility(starMap, starView, at[facing], n[facing])
++        a5Mat[y0:y1, x0:x1][inside] = m
++        a5Part[y0:y1, x0:x1][inside] = part['p']
++        a5Sun[y0:y1, x0:x1][inside] = (np.clip(n @ star, 0, 1) * starSeen)[inside]
++        a5Down[y0:y1, x0:x1][inside] = (n @ fill)[inside]
++        a5Add = 0.0
++        if a5Spec and m in A5_SPEC_OF:
++          # Agent 5's sketch of one added shader term, not the game's: a normalised Blinn-Phong highlight of the star alone,
++          # from the roughness and metalness the files carry and the loader does not read. The diffuse term is left as it is.
++          a5At = (pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]) / weights[..., None]
++          a5View = a5Eye - a5At
++          a5View = a5View / np.maximum(np.linalg.norm(a5View, axis=-1), 1e-9)[..., None]
++          a5Half = a5View + star
++          a5Half = a5Half / np.maximum(np.linalg.norm(a5Half, axis=-1), 1e-9)[..., None]
++          a5Metal, a5Rough = A5_SPEC_OF[m]
++          a5Alpha = a5Rough * a5Rough
++          a5Power = 2.0 / (a5Alpha * a5Alpha) - 2.0
++          a5F0 = 0.04 * (1 - a5Metal) + palette[m] * a5Metal
++          a5Lobe = (a5Power + 8.0) / (8.0 * math.pi) * np.clip(np.sum(n * a5Half, axis=-1), 0, 1) ** a5Power
++          a5Add = (a5Lobe * np.clip(n @ star, 0, 1) * starSeen)[..., None] * a5F0 * starColor
+         if textured:
+           color = TexturedColor(look, textures, m, n, inside, (pa, pb, pc, weights), uv[t], along[t], side[t], across, _pass, palette[m],
+-                                lampColor, lamp, starSeen)
++                                lampColor, lamp, starSeen) + a5Add
+           region[inside, :3] = np.clip(color[inside], 0, 1)
+           region[inside, 3] = 1.0
+           depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
+@@ -1169,9 +1203,12 @@
+           color = color + (lampColor - color) * lamp
+         elif m == 2:
+           color = color + (lampColor * GLASS_GLOW_SHARE - color) * lamp
++        color = color + a5Add
+         region[inside, :3] = np.clip(color[inside], 0, 1)
+         region[inside, 3] = 1.0
+         depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
++  if a5Buffers and across == 1:
++    np.savez_compressed(a5Buffers, material=a5Mat, part=a5Part, sun=a5Sun, down=a5Down)
+   if across > 1:
+     # The resolve: the mean of each pixel's samples, laid over the frame by its own alpha, the glow's alpha nothing.
+     mean = pixels.reshape(height, across, width, across, 4).mean(axis=(1, 3))

@@ -1,0 +1,25 @@
+SeatShip: x -5.00 to 5.00, y -7.40 to 7.40, z -15.00 to 15.00 m
+last face of the hull material at z 10.900
+shells that reach aft of z 10: shell, triangles, vertices, buried, materials, z range, largest radius, tiles (triangles)
+  15, 12, 24, 8, truss, 11.368 to 14.401, 1.849, {-1: 12}, texels a metre median 0.0 most 0.0
+  16, 12, 24, 6, truss, 11.368 to 14.401, 1.853, {-1: 12}, texels a metre median 0.0 most 0.0
+  17, 12, 24, 6, truss, 11.368 to 14.401, 1.853, {-1: 12}, texels a metre median 0.0 most 0.0
+  18, 12, 24, 7, truss, 11.368 to 14.401, 1.858, {-1: 12}, texels a metre median 0.0 most 0.0
+  19, 12, 24, 7, truss, 11.368 to 14.401, 1.858, {-1: 12}, texels a metre median 0.0 most 0.0
+  23, 44, 32, 0, panel, 5.040 to 10.460, 7.401, {4: 4, 0: 40}, texels a metre median 1.7 most 101.6
+  24, 44, 32, 0, panel, 5.040 to 10.460, 7.401, {4: 4, 0: 40}, texels a metre median 1.7 most 101.6
+  26, 12, 24, 7, truss, 11.368 to 14.401, 1.858, {-1: 12}, texels a metre median 0.0 most 0.0
+  27, 76, 144, 11, accent/hull/panel, -15.000 to 10.900, 2.946, {0: 70, 12: 2, 2: 2, 1: 2}, texels a metre median 1.7 most 123.4
+  28, 12, 24, 7, truss, 11.368 to 14.401, 1.858, {-1: 12}, texels a metre median 0.0 most 0.0
+  32, 12, 24, 6, truss, 11.368 to 14.401, 1.853, {-1: 12}, texels a metre median 0.0 most 0.0
+  33, 12, 24, 6, truss, 11.368 to 14.401, 1.853, {-1: 12}, texels a metre median 0.0 most 0.0
+  35, 316, 304, 32, panel/truss, 10.520 to 15.000, 1.949, {0: 64, -1: 252}, texels a metre median 0.0 most 2.2
+  36, 12, 24, 8, truss, 11.368 to 14.401, 1.849, {-1: 12}, texels a metre median 0.0 most 0.0
+  38, 128, 128, 82, truss, 12.575 to 12.962, 1.559, {-1: 128}, texels a metre median 0.0 most 0.0
+bell inner wall: 64 triangles, 23.38 m2, z 12.095 to 15.000, radius 0.760 to 1.686, slant 3.05 m, girth 4.78 to 10.59 m, texels a metre now: median 0.1
+bell outer wall: 160 triangles, 43.22 m2, z 10.520 to 15.000, radius 1.208 to 1.949, slant 4.54 m, girth 7.59 to 12.24 m, texels a metre now: median 0.0
+at 64 texels a metre one 512 px tile spans 8.00 m; on the desktop bell shot (189 px a metre) a texel is 2.95 px, on the tablet (161.3) 2.52 px
+at 128 texels a metre one 512 px tile spans 4.00 m; on the desktop bell shot (189 px a metre) a texel is 1.48 px, on the tablet (161.3) 1.26 px
+at 189 texels a metre one 512 px tile spans 2.71 m; on the desktop bell shot (189 px a metre) a texel is 1.00 px, on the tablet (161.3) 0.85 px
+box projection on the bell walls: the face looks along its chart axis by cosine 0.790 at worst (stretch 1.27), median 0.883
+aft 8 m (z over 7.00): 542 visible triangles, 241.6 m2, of them blank 105.5 m2; widest extent x 4.91 y 14.80 m

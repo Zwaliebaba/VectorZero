@@ -1,0 +1,20 @@
+1407c1407
+<   emit = LOOK_EMIT if os.environ.get('A5L_POST') == 'b' else 1.0
+---
+>   emit = float(os.environ.get('LEAD_EMIT', LOOK_EMIT)) if os.environ.get('A5L_POST') == 'b' else 1.0  # the lead's: the level
+1485a1486,1487
+>   if os.environ.get('LEAD_BLOOM') == '0':  # the lead's: the curve and the level with no bloom
+>     source = source * 0.0
+1488a1491,1500
+>   if os.environ.get('LEAD_CURVE') in ('max', 'half'):
+>     # The lead's: the curve on the pixel's largest channel, and the other two scaled with it, so that a hue is kept.
+>     # 'half' is the mean of that and the seat's curve on each channel: a light far over the white goes half way to white.
+>     most = np.max(_linear, axis=-1, keepdims=True)
+>     bent = np.where(most <= LOOK_SHOULDER, most, LOOK_SHOULDER + (1.0 - LOOK_SHOULDER) * (1.0 - np.exp(-np.maximum(most - LOOK_SHOULDER, 0.0) / (1.0 - LOOK_SHOULDER))))
+>     kept = _linear * bent / np.maximum(most, 1e-9)
+>     if os.environ.get('LEAD_CURVE') == 'max':
+>       return kept
+>     each = np.where(_linear <= LOOK_SHOULDER, _linear, LOOK_SHOULDER + (1.0 - LOOK_SHOULDER) * (1.0 - np.exp(-np.maximum(_linear - LOOK_SHOULDER, 0.0) / (1.0 - LOOK_SHOULDER))))
+>     return 0.5 * (kept + each)
+1702a1715
+>     terms += ''.join(f' {name}={os.environ[name]}' for name in ('LEAD_EMIT', 'LEAD_CURVE', 'LEAD_BLOOM') if os.environ.get(name))

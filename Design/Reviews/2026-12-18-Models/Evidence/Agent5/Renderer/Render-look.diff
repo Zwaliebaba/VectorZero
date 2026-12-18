@@ -1,0 +1,519 @@
+--- Tools/ScreenPreview/Render.py
++++ scratch/RenderLook.py
+@@ -1040,6 +1040,494 @@
+   return color
+ 
+ 
++# ---------------------------------------------------------------------------------------------------------------------
++# Agent 5's look prototypes for the model review of 18 December 2026: shading terms the game does NOT have. Review only,
++# never the game's picture. Nothing below runs unless a variable A5L_* is set: with none set, this file draws exactly
++# what Tools/ScreenPreview/Render.py draws.
++#   A5L_LAYERS=<file.npz>  where the frame's layers are kept: made on the first run, read on the next
++#   A5L_SPEC=a|b|c         L1: Cook-Torrance specular of the star and of the ground; a, the files' factors; b, the lead's;
++#                          c, the lead's with truss at metal 0.25 and roughness 0.45 (seat 5's change)
++#   A5L_FILLOCC=1          L2: the ice fill held back by five depth maps from below
++#   A5L_POST=a|b           L3: a tone curve and bloom in place of saturate; b, lamp faces and lit glass emit 4 times
++#   A5L_DETAIL=1           L4: plates and grooves on hull, in the part's own space
++LOOK_NAMES = ('A5L_LAYERS', 'A5L_SPEC', 'A5L_FILLOCC', 'A5L_POST', 'A5L_DETAIL')
++# (metallicFactor, roughnessFactor) by material: 0 hull, 1 panel, 2 glass, 3 lamp, 4 truss, 5 accent.
++LOOK_FACTORS = {'a': ((0.22, 0.36), (0.55, 0.41), (0.31, 0.13), (0.05, 0.27), (0.79, 0.325), (0.34, 0.33)),
++                'b': ((0.0, 0.55), (0.0, 0.70), (0.0, 0.08), (0.0, 0.30), (1.0, 0.35), (0.0, 0.45)),
++                'c': ((0.0, 0.55), (0.0, 0.70), (0.0, 0.08), (0.0, 0.30), (0.25, 0.45), (0.0, 0.45))}
++LOOK_CONE_COSINE = math.cos(math.radians(63.5))  # the ice fills this cone round straight down (ADR-072)
++LOOK_CONE_SHARE = 0.8006  # its sine squared: fillColor over this is the ground's radiance in the shader's convention
++LOOK_FILL_MAP_SIZE = 1024
++LOOK_FILL_TILT_DEGREES = 35.0
++LOOK_FILL_PENUMBRA_PER_METER = 2.0 * math.tan(math.radians(17.5))  # each map stands for the cone half way to the next
++LOOK_SHOULDER = 0.6  # the curve is the identity up to here
++LOOK_BLOOM_CLAMP = 16.0
++LOOK_BLOOM = ((0.002, 0.08), (0.008, 0.04), (0.03, 0.015))  # (sigma as a share of the frame's height, strength)
++LOOK_EMIT = 4.0
++LOOK_PLATE = (2.4, 1.2)
++LOOK_GROOVE_METERS = 0.03
++LOOK_GROOVE_DARK = 0.35
++LOOK_GROOVE_SLOPE = 1.0  # the groove's walls at 45 degrees
++LOOK_GROOVE_FADE = (0.10, 0.35)  # metres a pixel
++LOOK_PLATE_FADE = (0.35, 0.9)
++
++
++def LookWanted():
++  return any(os.environ.get(name) for name in LOOK_NAMES)
++
++
++def LookSmooth(_low, _high, _value):
++  t = np.clip((_value - _low) / (_high - _low), 0.0, 1.0)
++  return t * t * (3.0 - 2.0 * t)
++
++
++def LookTexels(_look, _textures, _material, _face, _inside, _weights, _uv, _along, _side, _across, _base):
++  # TexturedColor's reading of a face's images, without its lighting: the base colour, the mapped normal, the emission.
++  pa, pb, pc, weights = _weights
++  uv = (pa[..., None] * _uv[0] + pb[..., None] * _uv[1] + pc[..., None] * _uv[2]) / weights[..., None]
++
++  def Texel(_slot):
++    texture, wrapU, wrapV = _look['materials'][_material]['slots'][_slot]
++    if texture < 0:
++      return None
++    levels = _textures[texture]
++    lod, axis, taps = Footprint(uv, levels, _across)
++    lod, axis, taps, at = lod[_inside], axis[_inside], taps[_inside], uv[_inside]
++    texel = np.zeros(_face.shape)
++    total = np.zeros((len(at), 3))
++    for tap in range(ANISOTROPY):
++      used = tap < taps
++      offset = ((tap + 0.5) / np.maximum(taps, 1) - 0.5)[:, None] * axis
++      total[used] += Sample(levels, (at + offset)[used], lod[used], (wrapU, wrapV))
++    texel[_inside] = total / taps[:, None]
++    return texel
++
++  base = _base * np.ones(_face.shape)
++  baseTexel = Texel(0)
++  if baseTexel is not None:
++    base = base * baseTexel
++  normal = _face
++  normalTexel = Texel(2)
++  side = (pa * _side[0] + pb * _side[1] + pc * _side[2]) / weights
++  if normalTexel is not None:
++    tangent = pa[..., None] * _along[0] + pb[..., None] * _along[1] + pc[..., None] * _along[2]
++    tilt = normalTexel * 2.0 - 1.0
++    tilt[..., :2] *= _look['materials'][_material]['scale']
++    across = tangent - _face * np.sum(_face * tangent, axis=-1, keepdims=True)
++    across = across / np.maximum(np.linalg.norm(across, axis=-1), 1e-9)[..., None]
++    up = np.cross(_face, across) * np.where(side < 0, -1.0, 1.0)[..., None]
++    mapped = across * tilt[..., :1] + up * tilt[..., 1:2] + _face * tilt[..., 2:3]
++    mapped = mapped / np.maximum(np.linalg.norm(mapped, axis=-1), 1e-9)[..., None]
++    normal = np.where((side != 0)[..., None], mapped, _face)
++  emission = np.zeros(_face.shape)
++  emissionTexel = Texel(1)
++  if emissionTexel is not None:
++    emission = emissionTexel * _look['materials'][_material]['emission']
++  return base, normal, emission
++
++
++def LookMapFrom(_toward, _corners, _triangles):
++  # StarView and StarMap as they are, at the fill maps' size.
++  global STAR_SHADOW_SIZE
++  kept = STAR_SHADOW_SIZE
++  STAR_SHADOW_SIZE = LOOK_FILL_MAP_SIZE
++  try:
++    view = StarView(_toward, _corners)
++    return (StarMap(view, _triangles), view) if view is not None else (None, None)
++  finally:
++    STAR_SHADOW_SIZE = kept
++
++
++def LookSeen(_map, _view, _points, _faces, _penumbra=None):
++  # StarVisibility over many points, a slice at a time; with _penumbra, its penumbra for a metre of distance.
++  global STAR_PENUMBRA_PER_METER
++  kept = STAR_PENUMBRA_PER_METER
++  if _penumbra is not None:
++    STAR_PENUMBRA_PER_METER = _penumbra
++  try:
++    seen = np.ones(len(_points), dtype=np.float32)
++    for first in range(0, len(_points), 400000):
++      seen[first:first + 400000] = StarVisibility(_map, _view, _points[first:first + 400000], _faces[first:first + 400000])
++    return seen
++  finally:
++    STAR_PENUMBRA_PER_METER = kept
++
++
++def LookFillSeen(_pass, _parts, _positions, _materials, _indices, _boundsOf, _world, _face, _instance):
++  # L2. How much of the ice a point sees: five orthographic depth maps over the solids from below, one straight down and
++  # four tilted 35 degrees from it at quarter turns, each read as the star's map is read (its penumbra widened to the
++  # cone each map stands for) and averaged by how squarely the face looks along each. A face that looks along none of
++  # the five keeps its fill as the game has it. A part that moves and stands outside the station's maps (a ship on its
++  # way in) is read from five maps of its own.
++  tilt = math.radians(LOOK_FILL_TILT_DEGREES)
++  towards = [np.array([0.0, -1.0, 0.0])] + [np.array([math.sin(tilt) * math.cos(turn), -math.cos(tilt), math.sin(tilt) * math.sin(turn)])
++                                            for turn in (0.0, 0.5 * math.pi, math.pi, 1.5 * math.pi)]
++  corners, triangles, own = [], [], {}
++  for at, part in enumerate(_pass['parts']):
++    _, first, count, base = _parts[part['p']]
++    if count == 0:
++      continue
++    corner = _indices[first:first + count] + base
++    if _materials[corner[0]] == GLOW:
++      continue
++    rows = np.array(part['w'], dtype=np.float32).reshape(3, 4)
++    world = (_positions[corner].astype(np.float32) @ rows[:, :3].T + rows[:, 3]).reshape(-1, 3, 3)
++    triangles.append(world)
++    low, high = _boundsOf(part['p'])
++    box = np.array([[high[0] if c & 1 else low[0], high[1] if c & 2 else low[1], high[2] if c & 4 else low[2]] for c in range(8)],
++                   dtype=np.float32) @ rows[:, :3].T + rows[:, 3]
++    if part.get('f', 0) & MESH_INSTANCE_MOVES:
++      own[at] = (box, world)
++    else:
++      corners.append(box)
++  total = np.zeros(len(_world), dtype=np.float32)
++  weight = np.zeros(len(_world), dtype=np.float32)
++  everything = np.concatenate(triangles) if triangles else np.zeros((0, 3, 3), dtype=np.float32)
++  for toward in towards:
++    squarely = np.clip(_face @ toward.astype(np.float32), 0.0, None)
++    asked = squarely > 0
++    seen = np.ones(len(_world), dtype=np.float32)
++    inside = np.zeros(len(_world), dtype=bool)
++    fillMap, view = LookMapFrom(toward, np.concatenate(corners) if corners else [], everything)
++    if view is not None:
++      seen[asked] = LookSeen(fillMap, view, _world[asked], _face[asked], LOOK_FILL_PENUMBRA_PER_METER)
++      at = _world @ view['clip'][:3, :3].T + view['clip'][:3, 3]
++      inside = (np.abs(at[:, 0]) <= 1.0) & (np.abs(at[:, 1]) <= 1.0)
++    for instance, (box, world) in own.items():
++      mine = asked & (_instance == instance) & ~inside
++      if mine.any():
++        ownMap, ownView = LookMapFrom(toward, box, world)
++        seen[mine] = LookSeen(ownMap, ownView, _world[mine], _face[mine], LOOK_FILL_PENUMBRA_PER_METER)
++    total += squarely * seen
++    weight += squarely
++  return np.where(weight > 0, total / np.maximum(weight, 1e-9), 1.0).astype(np.float32)
++
++
++def LookLayers(_image, _pass, _across):
++  # The pass rasterised as DrawMeshes rasterises it, keeping for each sample of a solid what the terms need instead of a
++  # colour: where it is in the world and in its part, its face's normal and its mapped normal, its base colour and
++  # emission as the images give them, its material, its lamp share, how much of the star it sees and how much of the
++  # ice. The glow parts' light is kept apart, unclamped.
++  parts, positions, normals, materials, indices, uvs, tangents, looks, textures = StationTable(_pass.get('table', ''))
++  width, height = _image.size
++  targetWidth, targetHeight = width * _across, height * _across
++  depth = np.ones((targetHeight, targetWidth))
++  clip = np.array(_pass['clip'], dtype=float).reshape(4, 4)
++  star = np.array(_pass['star'][:3])
++  palette = np.array([m[:3] for m in _pass['materials']], dtype=float)
++  glowing = 'glowColor' in _pass
++  names = ('world', 'face', 'normal', 'base', 'emission', 'local', 'localFace', 'localWidth')
++  layer = {name: np.zeros((targetHeight, targetWidth, 3), dtype=np.float32) for name in names}
++  lampShare = np.zeros((targetHeight, targetWidth), dtype=np.float32)
++  material = np.full((targetHeight, targetWidth), 255, dtype=np.uint8)
++  instance = np.zeros((targetHeight, targetWidth), dtype=np.uint16)
++  glow = np.zeros((targetHeight, targetWidth, 3), dtype=np.float32)
++  carries = np.zeros((len(_pass['parts']), 3, 3))
++  for glowPass in (False, True):
++    for index, part in enumerate(_pass['parts']):
++      _, first, count, base = parts[part['p']]
++      if count == 0:
++        continue
++      corner = indices[first:first + count] + base
++      if (materials[corner[0]] == GLOW) != glowPass:
++        continue
++      hot = part.get('f', 0) & MESH_INSTANCE_HOT
++      if glowPass and not glowing and not hot:
++        continue
++      lamp = part['l']
++      rows = np.array(part['w'], dtype=float).reshape(3, 4)
++      look = looks[part['p']]
++      textured = any(slot[0] >= 0 for entry in look['materials'] for slot in entry['slots'])
++      world = positions[corner] @ rows[:, :3].T + rows[:, 3]
++      seen = np.concatenate([world, np.ones((len(world), 1))], axis=1) @ clip.T
++      carry = np.stack([np.cross(rows[1, :3], rows[2, :3]), np.cross(rows[2, :3], rows[0, :3]), np.cross(rows[0, :3], rows[1, :3])])
++      carries[index] = carry
++      normal = normals[corner] @ carry.T
++      seen = seen.reshape(-1, 3, 4)
++      normal = normal.reshape(-1, 3, 3)
++      world = world.reshape(-1, 3, 3)
++      local = positions[corner].reshape(-1, 3, 3)
++      localNormal = normals[corner].reshape(-1, 3, 3)
++      ofMaterial = materials[corner].reshape(-1, 3)[:, 0]
++      if textured:
++        uv = uvs[corner].reshape(-1, 3, 2)
++        mirror = -1.0 if np.dot(rows[0, :3], np.cross(rows[1, :3], rows[2, :3])) < 0 else 1.0
++        along = (tangents[corner, :3] @ rows[:, :3].T).reshape(-1, 3, 3)
++        side = (tangents[corner, 3] * mirror).reshape(-1, 3)
++      w = seen[..., 3]
++      keep = np.all(w > 1e-6, axis=1)
++      ndc = seen[..., :3] / np.where(w > 1e-6, w, 1.0)[..., None]
++      area = (ndc[:, 1, 0] - ndc[:, 0, 0]) * (ndc[:, 2, 1] - ndc[:, 0, 1]) - (ndc[:, 2, 0] - ndc[:, 0, 0]) * (ndc[:, 1, 1] - ndc[:, 0, 1])
++      if not glowPass:
++        keep &= area > 0
++      sx = (ndc[..., 0] + 1) * 0.5 * targetWidth
++      sy = (1 - ndc[..., 1]) * 0.5 * targetHeight
++      for t in np.nonzero(keep)[0]:
++        x0, x1 = max(0, int(math.floor(sx[t].min()))), min(targetWidth, int(math.ceil(sx[t].max())) + 1)
++        y0, y1 = max(0, int(math.floor(sy[t].min()))), min(targetHeight, int(math.ceil(sy[t].max())) + 1)
++        if x1 <= x0 or y1 <= y0:
++          continue
++        py, px = np.mgrid[y0:y1, x0:x1].astype(float) + 0.5
++        ax, ay, bx, by, cx, cy = sx[t, 0], sy[t, 0], sx[t, 1], sy[t, 1], sx[t, 2], sy[t, 2]
++        total = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
++        if abs(total) < 1e-9:
++          continue
++        wa = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / total
++        wb = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / total
++        wc = 1 - wa - wb
++        inside = (wa >= 0) & (wb >= 0) & (wc >= 0)
++        if not inside.any():
++          continue
++        z = wa * ndc[t, 0, 2] + wb * ndc[t, 1, 2] + wc * ndc[t, 2, 2]
++        inside &= (z >= 0) & (z <= 1) & (z < depth[y0:y1, x0:x1])
++        if not inside.any():
++          continue
++        pa, pb, pc = wa / w[t, 0], wb / w[t, 1], wc / w[t, 2]
++        weights = pa + pb + pc
++        n = (pa[..., None] * normal[t, 0] + pb[..., None] * normal[t, 1] + pc[..., None] * normal[t, 2])
++        if hot:
++          glow[y0:y1, x0:x1][inside] += (np.array(_pass['starColor'][:3]) * GreyBody(CORE_KELVIN * lamp)).astype(np.float32)
++          continue
++        if glowPass:
++          at = pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]
++          at = at / weights[..., None]
++          light = GlowLight(_pass, at[inside], n[inside], np.stack([px[inside], py[inside]], axis=-1) / _across)
++          glow[y0:y1, x0:x1][inside] += Decode(light).astype(np.float32)
++          continue
++        n = n / np.maximum(np.linalg.norm(n, axis=-1), 1e-9)[..., None]
++        m = int(min(ofMaterial[t], 5))
++        at = (pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]) / weights[..., None]
++        if textured:
++          base, mapped, emission = LookTexels(look, textures, m, n, inside, (pa, pb, pc, weights), uv[t], along[t], side[t], _across,
++                                              palette[m])
++        else:
++          base, mapped, emission = palette[m] * np.ones(n.shape), n, np.zeros(n.shape)
++
++        def Local(_wa, _wb):
++          # The point of the part under a place on the screen, by the rasteriser's own interpolation.
++          qa, qb, qc = _wa / w[t, 0], _wb / w[t, 1], (1 - _wa - _wb) / w[t, 2]
++          whole = qa + qb + qc
++          whole = np.where(np.abs(whole) < 1e-12, 1e-12, whole)
++          return (qa[..., None] * local[t, 0] + qb[..., None] * local[t, 1] + qc[..., None] * local[t, 2]) / whole[..., None]
++
++        here = Local(wa, wb)
++        # One pixel to the right and one down: what the pixel covers of the part, in metres along each of its axes.
++        right = Local(wa - (cy - by) / total * _across, wb - (ay - cy) / total * _across)
++        below = Local(wa + (cx - bx) / total * _across, wb + (ax - cx) / total * _across)
++        covers = np.abs(right - here) + np.abs(below - here)
++        localFace = (pa[..., None] * localNormal[t, 0] + pb[..., None] * localNormal[t, 1] + pc[..., None] * localNormal[t, 2])
++        localFace = localFace / np.maximum(np.linalg.norm(localFace, axis=-1), 1e-9)[..., None]
++        for name, value in (('world', at), ('face', n), ('normal', mapped), ('base', base), ('emission', emission), ('local', here),
++                            ('localFace', localFace), ('localWidth', covers)):
++          layer[name][y0:y1, x0:x1][inside] = value[inside]
++        lampShare[y0:y1, x0:x1][inside] = lamp
++        material[y0:y1, x0:x1][inside] = m
++        instance[y0:y1, x0:x1][inside] = index
++        depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
++  at = np.nonzero(material.ravel() != 255)[0]
++  kept = {name: layer[name].reshape(-1, 3)[at] for name in names}
++  kept['index'] = at
++  kept['lamp'] = lampShare.ravel()[at]
++  kept['material'] = material.ravel()[at]
++  kept['instance'] = instance.ravel()[at]
++  kept['part'] = np.array([part['p'] for part in _pass['parts']], dtype=np.int32)[kept['instance']]
++  kept['glow'] = glow
++  kept['carries'] = carries
++  boundsOf = lambda _part: (looks[_part]['low'], looks[_part]['high'])
++  starMap, starView = StarShadowOf(_pass, parts, positions, materials, indices, boundsOf)
++  starSeen = np.ones(len(at), dtype=np.float32)
++  facing = kept['face'] @ star.astype(np.float32) > 0
++  if starView is not None and facing.any():
++    starSeen[facing] = LookSeen(starMap, starView, kept['world'][facing], kept['face'][facing])
++  kept['starSeen'] = starSeen
++  kept['fillSeen'] = LookFillSeen(_pass, parts, positions, materials, indices, boundsOf, kept['world'], kept['face'], kept['instance'])
++  return kept
++
++
++def LookDetail(_layers, _base, _normal):
++  # L4. Hull plates in the part's own space, laid along the face normal's dominant axis: 2.4 m by 1.2 m in a half-offset
++  # brick course, a 0.03 m groove between them that darkens by 35% and tilts the normal, each filtered over what the
++  # pixel covers so that it cannot alias; each plate's value within 5% by a hash, one in twelve 12% darker. Grooves fade
++  # out between 0.10 and 0.35 m a pixel, plate values between 0.35 and 0.9 m a pixel.
++  hull = np.nonzero(_layers['material'] == 0)[0]
++  if len(hull) == 0:
++    return _base, _normal
++  local = _layers['local'][hull].astype(float)
++  localFace = _layers['localFace'][hull].astype(float)
++  covers = np.maximum(_layers['localWidth'][hull].astype(float), 1e-6)
++  rows = np.arange(len(hull))
++  axis = np.argmax(np.abs(localFace), axis=1)
++  first, second = (axis + 1) % 3, (axis + 2) % 3
++  u, v = local[rows, first], local[rows, second]
++  coverU, coverV = covers[rows, first], covers[rows, second]
++  foot = np.maximum(coverU, coverV)
++  course = np.floor(v / LOOK_PLATE[1])
++  shifted = u + 0.5 * LOOK_PLATE[0] * np.mod(course, 2)
++  column = np.floor(shifted / LOOK_PLATE[0])
++  fromMiddleU = shifted - (column + 0.5) * LOOK_PLATE[0]
++  fromMiddleV = v - (course + 0.5) * LOOK_PLATE[1]
++  half = 0.5 * LOOK_GROOVE_METERS
++
++  def Groove(_fromMiddle, _size, _cover):
++    # The share of the pixel that lies in the groove at the plate's nearer edge, and the mean tilt it meets there.
++    toEdge = 0.5 * _size - np.abs(_fromMiddle)
++    low, high = toEdge - 0.5 * _cover, toEdge + 0.5 * _cover
++    ours = np.clip(np.minimum(high, half) - np.maximum(low, 0.0), 0.0, None)
++    theirs = np.clip(np.minimum(high, 0.0) - np.maximum(low, -half), 0.0, None)
++    return (ours + theirs) / _cover, LOOK_GROOVE_SLOPE * np.sign(_fromMiddle) * (ours - theirs) / _cover
++
++  inU, tiltU = Groove(fromMiddleU, LOOK_PLATE[0], coverU)
++  inV, tiltV = Groove(fromMiddleV, LOOK_PLATE[1], coverV)
++  grooves = 1.0 - LookSmooth(LOOK_GROOVE_FADE[0], LOOK_GROOVE_FADE[1], foot)
++  plates = 1.0 - LookSmooth(LOOK_PLATE_FADE[0], LOOK_PLATE_FADE[1], foot)
++  inGroove = 1.0 - (1.0 - inU) * (1.0 - inV)
++  seed = axis + 3 * (localFace[rows, axis] < 0)
++  wrap = lambda _value: (_value.astype(np.int64) & 0xFFFFFFFF).astype(np.uint32)
++  value = 1.0 + 0.05 * (2.0 * GlowHash(wrap(column), wrap(course), wrap(seed)) - 1.0)
++  value = value - 0.12 * (GlowHash(wrap(column), wrap(course), wrap(seed + 101)) < 1.0 / 12.0)
++  base = _base.copy()
++  base[hull] *= ((1.0 + (value - 1.0) * plates) * (1.0 - LOOK_GROOVE_DARK * inGroove * grooves))[:, None]
++  turned = localFace.copy()
++  turned[rows, first] += tiltU * grooves
++  turned[rows, second] += tiltV * grooves
++  carry = _layers['carries'][_layers['instance'][hull]]
++  before = np.einsum('nij,nj->ni', carry, localFace)
++  after = np.einsum('nij,nj->ni', carry, turned)
++  before /= np.maximum(np.linalg.norm(before, axis=1), 1e-9)[:, None]
++  after /= np.maximum(np.linalg.norm(after, axis=1), 1e-9)[:, None]
++  normal = _normal.copy()
++  moved = normal[hull] + (after - before)
++  normal[hull] = moved / np.maximum(np.linalg.norm(moved, axis=1), 1e-9)[:, None]
++  return base, normal
++
++
++def LookShade(_pass, _layers):
++  # The colour of every solid sample, in light, not clamped: MeshPS.hlsl's own sum, and whichever terms are asked for.
++  spec = os.environ.get('A5L_SPEC')
++  emit = LOOK_EMIT if os.environ.get('A5L_POST') == 'b' else 1.0
++  star = np.array(_pass['star'][:3])
++  fill = np.array(_pass['fill'][:3])
++  starColor = np.array(_pass['starColor'][:3])
++  fillColor = np.array(_pass['fillColor'][:3])
++  fillLinear, fillSquare = _pass['fill'][3], _pass['fillColor'][3]
++  ambient = np.array(_pass['ambient'][:3])
++  palette = np.array([m[:3] for m in _pass['materials']], dtype=float)
++  lampColor = palette[3]
++  base = _layers['base'].astype(float)
++  normal = _layers['normal'].astype(float)
++  face = _layers['face'].astype(float)
++  material = _layers['material']
++  if os.environ.get('A5L_DETAIL') == '1':
++    base, normal = LookDetail(_layers, base, normal)
++  fillSeen = _layers['fillSeen'].astype(float) if os.environ.get('A5L_FILLOCC') == '1' else 1.0
++  down = normal @ fill
++  fillShare = np.clip(1 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down, 0, 1) * fillSeen
++  toStar = face @ star > 0
++  starShare = np.where(toStar, np.clip(normal @ star, 0, 1), 0.0) * _layers['starSeen']
++  light = ambient + starColor * starShare[:, None] + fillColor * fillShare[:, None]
++  color = base * light
++  if spec:
++    factors = np.array(LOOK_FACTORS[spec])[material]
++    metal, rough = factors[:, 0], factors[:, 1]
++    color = color * (1.0 - metal)[:, None]
++  lamp = _layers['lamp'].astype(float)[:, None]
++  color = np.where((material == 3)[:, None], color * (1 - lamp) + lampColor * lamp * emit, color)
++  color = np.where((material == 2)[:, None], color * (1 - lamp) + lampColor * GLASS_GLOW_SHARE * lamp * emit, color)
++  color = color + _layers['emission'].astype(float) * lamp * emit
++  if spec:
++    # L1. Cook-Torrance: GGX with alpha = roughness squared, Smith's height-correlated visibility, Schlick's Fresnel with
++    # F0 = lerp(0.04, base colour, metal); the mapped normal for the lobe, the face's own for the star's side and shadow.
++    # The game's light is albedo times illuminance with no 1 / pi, so the lobe is radiance times pi.
++    clip = np.array(_pass['clip'], dtype=float).reshape(4, 4)
++    eye = np.linalg.solve(clip[[0, 1, 3], :3], -clip[[0, 1, 3], 3])
++    view = eye - _layers['world'].astype(float)
++    view /= np.maximum(np.linalg.norm(view, axis=1), 1e-9)[:, None]
++    normalView = np.sum(normal * view, axis=1)
++    nv = np.clip(normalView, 1e-4, 1.0)
++    alpha = rough * rough
++    a2 = alpha * alpha
++    f0 = 0.04 * (1.0 - metal)[:, None] + base * metal[:, None]
++    halfway = view + star
++    halfway /= np.maximum(np.linalg.norm(halfway, axis=1), 1e-9)[:, None]
++    nl = np.where(toStar, np.clip(normal @ star, 0, 1), 0.0)
++    nh = np.clip(np.sum(normal * halfway, axis=1), 0, 1)
++    vh = np.clip(np.sum(view * halfway, axis=1), 0, 1)
++    spread = a2 / (math.pi * (nh * nh * (a2 - 1.0) + 1.0) ** 2)
++    hidden = 0.5 / (nl * np.sqrt(nv * nv * (1.0 - a2) + a2) + nv * np.sqrt(nl * nl * (1.0 - a2) + a2) + 1e-7)
++    fresnel = f0 + (1.0 - f0) * ((1.0 - vh) ** 5)[:, None]
++    color = color + starColor * fresnel * (math.pi * spread * hidden * nl * _layers['starSeen'])[:, None]
++    # The ground: the view ray turned about the normal; inside the ice's cone round straight down it meets the ground's
++    # radiance, fillColor over the cone's share, by the roughness-aware Schlick. The cone's edge is a smoothstep of half
++    # width max(alpha, 0.02) in cosine. Nothing comes from a ray turned into its own face, and L2's share holds it back.
++    turnedRay = 2.0 * normalView[:, None] * normal - view
++    width = np.maximum(alpha, 0.02)
++    inCone = LookSmooth(LOOK_CONE_COSINE - width, LOOK_CONE_COSINE + width, turnedRay @ fill) * (np.sum(turnedRay * face, axis=1) > 0)
++    glancing = f0 + (np.maximum(1.0 - rough[:, None], f0) - f0) * ((1.0 - nv) ** 5)[:, None]
++    color = color + fillColor / LOOK_CONE_SHARE * glancing * (inCone * fillSeen)[:, None]
++  return color
++
++
++def LookBlur(_light, _sigma):
++  # A Gaussian of _sigma pixels, by its transform, with a margin so that nothing wraps round the frame.
++  margin = int(math.ceil(3.0 * _sigma))
++  padded = np.pad(_light, ((margin, margin), (margin, margin), (0, 0)))
++  fy = np.fft.fftfreq(padded.shape[0])[:, None]
++  fx = np.fft.rfftfreq(padded.shape[1])[None, :]
++  kernel = np.exp(-2.0 * math.pi * math.pi * _sigma * _sigma * (fx * fx + fy * fy))
++  blurred = np.stack([np.fft.irfft2(np.fft.rfft2(padded[..., c]) * kernel, s=padded.shape[:2]) for c in range(3)], axis=-1)
++  return np.clip(blurred[margin:margin + _light.shape[0], margin:margin + _light.shape[1]], 0.0, None)
++
++
++def LookPost(_linear):
++  # L3. Exposure 1. Bloom: the light above 1.0, clamped at 16, blurred at three widths and added. Then the curve, each
++  # channel alone: the identity up to 0.6, and above it 0.6 + 0.4 (1 - exp(-(x - 0.6) / 0.4)), which meets the identity
++  # with its slope and reaches 1.0 only at infinity (0.853 at 1, 0.988 at 2, 0.9999 at 4).
++  source = np.clip(np.minimum(_linear, LOOK_BLOOM_CLAMP) - 1.0, 0.0, None)
++  if source.any():
++    for share, strength in LOOK_BLOOM:
++      _linear = _linear + strength * LookBlur(source, share * _linear.shape[0])
++  over = np.maximum(_linear - LOOK_SHOULDER, 0.0)
++  return np.where(_linear <= LOOK_SHOULDER, _linear, LOOK_SHOULDER + (1.0 - LOOK_SHOULDER) * (1.0 - np.exp(-over / (1.0 - LOOK_SHOULDER))))
++
++
++def LookDrawMeshes(_image, _pass):
++  # DrawMeshes with the review's terms: the layers made or read, shaded, resolved, and written as DrawMeshes writes.
++  width, height = _image.size
++  frame = np.asarray(_image).astype(float) / 255.0
++  frame[..., :3] = Decode(frame[..., :3])
++  across = 2 if os.environ.get('SCREEN_PREVIEW_MSAA') == '4' else 1
++  kept = os.environ.get('A5L_LAYERS')
++  if kept and Path(kept).exists():
++    layers = dict(np.load(kept))
++  else:
++    layers = LookLayers(_image, _pass, across)
++    if kept:
++      np.savez(kept, **layers)
++  post = os.environ.get('A5L_POST')
++  most = LOOK_BLOOM_CLAMP if post else 1.0
++  solid = np.zeros((height * across * width * across, 3))
++  covered = np.zeros(height * across * width * across)
++  solid[layers['index']] = np.clip(LookShade(_pass, layers), 0, most)
++  covered[layers['index']] = 1.0
++  solid = solid.reshape(height * across, width * across, 3)
++  covered = covered.reshape(height * across, width * across)
++  glow = layers['glow'].astype(float)
++  if across == 1:
++    linear = np.where(covered[..., None] > 0, solid, frame[..., :3])
++    linear = np.clip(linear + glow, 0, most)
++  else:
++    sample = np.clip(solid + glow, 0, most)
++    mean = sample.reshape(height, across, width, across, 3).mean(axis=(1, 3))
++    share = covered.reshape(height, across, width, across).mean(axis=(1, 3))
++    linear = np.clip(mean + frame[..., :3] * (1 - share[..., None]), 0, most)
++  if post:
++    linear = np.clip(LookPost(linear), 0, 1)
++  frame[..., :3] = Encode(linear)
++  if across == 1:
++    frame[..., 3] = np.where(covered > 0, 1.0, frame[..., 3])
++  return Image.fromarray(np.clip(frame * 255 + 0.5, 0, 255).astype(np.uint8), 'RGBA')
++
++
+ def DrawMeshes(_image, _pass):
+   # A pass of the mesh pipeline (ADR-072), drawn as MeshVS.hlsl and MeshPS.hlsl draw it: each part's triangles carried
+   # by its rows, its normals by their inverse transpose, the back faces left out, the nearest face kept by a depth buffer
+@@ -1049,6 +1537,8 @@
+   # solids' depth and writing none, their light added. One sample a pixel, as the game draws the station (ADR-072); with
+   # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
+   # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
++  if LookWanted():
++    return LookDrawMeshes(_image, _pass)  # Agent 5's review prototypes: never without a variable A5L_*
+   parts, positions, normals, materials, indices, uvs, tangents, looks, textures = StationTable(_pass.get('table', ''))
+   width, height = _image.size
+   frame = np.asarray(_image).astype(float) / 255.0
+@@ -1207,7 +1697,11 @@
+   strip = ImageDraw.Draw(image)
+   font = ImageFont.truetype(str(REGULAR), max(12, int(height * 0.012)))
+   strip.rectangle([0, height - int(height * 0.02), image.width, height], fill=(17, 27, 38, 255))
+-  strip.text((8, height - int(height * 0.019)), NOTICE, font=font, fill=(228, 235, 243, 255))
++  notice = NOTICE
++  if LookWanted():
++    terms = ' '.join(f'{name[4:]}={os.environ[name]}' for name in LOOK_NAMES[1:] if os.environ.get(name)) or 'no term'
++    notice = f'Software preview, REVIEW PROTOTYPE: terms the game does not have ({terms}). Not the game, not a GPU capture.'
++  strip.text((8, height - int(height * 0.019)), notice, font=font, fill=(228, 235, 243, 255))
+   image.convert('RGB').save(_out)
+ 
+ 

@@ -1,0 +1,28 @@
+hull loft area 357 m2; nose z<=-10: share 0.09; nose section at z=-10: width 3.32 m, height 2.28 m
+pixels a region covers if nothing hides it (count of distinct pixels; box w x h)
+phone, full station      hull loft   102 px (5x20) | nose 5 m   15 px (2.8x4.2) | two tanks   39 px (7.5x6.4) | spine strip 0.5 m x 12 m   10 px (0.4x9.1) | 1.0 m   10 px
+phone, hand-over         hull loft   631 px (13x57) | nose 5 m   78 px (7.9x11.6) | two tanks  212 px (20.7x17.3) | spine strip 0.5 m x 12 m   54 px (1.3x25.7) | 1.0 m   84 px
+phone, Dock shot full    hull loft   374 px (10x44) | nose 5 m   49 px (5.8x9.2) | two tanks  134 px (13.4x14.9) | spine strip 0.5 m x 12 m   21 px (0.8x19.7) | 1.0 m   53 px
+tablet, full station     hull loft   414 px (10x45) | nose 5 m   52 px (6.3x9.3) | two tanks  132 px (16.7x14.1) | spine strip 0.5 m x 12 m   42 px (0.9x20.3) | 1.0 m   43 px
+tablet, hand-over        hull loft  8805 px (50x220) | nose 5 m  928 px (30.6x45.2) | two tanks 2634 px (80.5x67.4) | spine strip 0.5 m x 12 m  492 px (4.8x99.6) | 1.0 m  887 px
+desktop, full            hull loft   714 px (14x60) | nose 5 m   88 px (8.4x12.5) | two tanks  236 px (22.3x18.9) | spine strip 0.5 m x 12 m   60 px (1.2x27.1) | 1.0 m   85 px
+desktop, Dock shot       hull loft  4284 px (34x155) | nose 5 m  475 px (20.8x33.0) | two tanks 1376 px (47.7x53.7) | spine strip 0.5 m x 12 m  225 px (2.9x69.8) | 1.0 m  373 px
+
+What those pixels are today (median brightness of 255 under each region; hull sunlit is about 204, accent sunlit about 157, a lit lamp about 214):
+phone, full station      nose 5 m: 141 (share over 120: 73%), surround 139 | tanks: 30 (share over 120: 21%), surround 42 | spine: 33 (share over 120: 10%), surround 34
+phone, hand-over         nose 5 m: 199 (share over 120: 87%), surround 192 | tanks: 76 (share over 120: 46%), surround 55 | spine: 102 (share over 120: 30%), surround 58
+phone, Dock shot full    nose 5 m: 141 (share over 120: 80%), surround 81 | tanks: 124 (share over 120: 53%), surround 114 | spine: 124 (share over 120: 66%), surround 68
+tablet, full station     nose 5 m: 142 (share over 120: 88%), surround 142 | tanks: 30 (share over 120: 20%), surround 38 | spine: 34 (share over 120: 12%), surround 34
+tablet, hand-over        nose 5 m: 40 (share over 120: 30%), surround 13 | tanks: 34 (share over 120: 15%), surround 18 | spine: 25 (share over 120: 10%), surround 25
+desktop, full            nose 5 m: 141 (share over 120: 89%), surround 141 | tanks: 36 (share over 120: 23%), surround 40 | spine: 36 (share over 120: 7%), surround 34
+desktop, Dock shot       nose 5 m: 141 (share over 120: 92%), surround 76 | tanks: 123 (share over 120: 51%), surround 104 | spine: 73 (share over 120: 27%), surround 73
+
+Added in the challenge round: what already stands beside the nose, and how much accent blue is already in the frame (Software preview frames; accent-blue = B - R >= 18, G >= R, B >= 110; cream = R - B >= 15, R >= 150).
+phone, full station    ship box 8x23 px; nose box (404,346)-(408,351); within 6 px of the nose (16x17 px): accent-blue px 3, cream px 95, of 272
+phone, hand-over       ship box 21x65 px; nose box (496,532)-(505,545); within 17 px of the nose (43x47 px): accent-blue px 13, cream px 1107, of 2021
+tablet, full station   ship box 17x52 px; nose box (1204,737)-(1211,747); within 14 px of the nose (35x38 px): accent-blue px 13, cream px 507, of 1330
+desktop, full          ship box 23x69 px; nose box (1631,766)-(1641,780); within 18 px of the nose (46x50 px): accent-blue px 29, cream px 846, of 2300
+desktop, Dock shot     ship box 64x178 px; nose box (1729,889)-(1751,923); within 49 px of the nose (120x132 px): accent-blue px 6, cream px 3879, of 15840
+p-full accent-blue pixels inside each hull's own screen box (boxes overlap neighbours, so a ceiling): SeatShip x1: 5, SurveyShip x2: 7, GuardShip x2: 161, Freighter x2: 70, Settler x1: 92, Trader x1: 68 | all model boxes together: 685
+t-full accent-blue pixels inside each hull's own screen box (boxes overlap neighbours, so a ceiling): SeatShip x1: 22, SurveyShip x2: 56, GuardShip x2: 628, Freighter x2: 324, Settler x1: 421, Trader x1: 376 | all model boxes together: 3336
+Note on the brightness table above: the pixels are read where each region projects, whether or not something stands in front of it, and the preview draws no shadows. So 'tanks 30' at a full station means those pixels are dark today (turned from the star or behind the lock and the arms); the game can only be darker there.

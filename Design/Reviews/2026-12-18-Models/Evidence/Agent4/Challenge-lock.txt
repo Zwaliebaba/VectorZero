@@ -1,0 +1,359 @@
+The image is stored upright (its text reads left to right, top row first); glTF puts v = 0 at the top, so "up" on the image is against dP/dv.
+For a viewer facing the face from outside with the part's +Y up: right = (-normal) x up. Right-reading: imageRight.right = +1 and imageUp.up = +1.
+part, tile, triangles, m2, normal, imageRight.viewerRight, imageUp.viewerUp, winding (T x B).n (-1 = as drawn, +1 = mirrored), reading
+Keel, access panel, 4, 15.5, (0.0, -1.0, 0.0), -0.7, +0.7, +1, level face: no up; winding only
+Keel, access panel, 4, 15.5, (0.0, -1.0, 0.0), +0.7, -0.7, +1, level face: no up; winding only
+Keel, access panel, 2, 7.2, (0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (-0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (-0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+Keel, access panel, 2, 7.2, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Keel, thermal grille, 2, 32.6, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+Keel, thermal grille, 2, 32.6, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Keel, thermal grille, 2, 32.6, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+Keel, thermal grille, 2, 32.6, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+DepotTier, caution hatch, 4, 67.0, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+DepotTier, caution hatch, 4, 67.0, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+DepotTier, access panel, 4, 12.9, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+DepotTier, thermal grille, 4, 48.4, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+DepotTank, VZ sign, 2, 6.4, (0.0, -0.2, 1.0), +1.0, +1.0, -1, reads right
+DepotTank, VZ sign, 2, 6.4, (0.0, -0.2, -1.0), +1.0, +1.0, -1, reads right
+DepotTank, access panel, 2, 1.4, (0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+DepotTank, access panel, 2, 1.4, (0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+DepotTank, access panel, 2, 1.4, (-0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+DepotTank, access panel, 2, 1.4, (-0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+DepotTank, access panel, 2, 1.4, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+DepotTank, access panel, 2, 1.4, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+DepotTank, access panel, 2, 1.4, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+DepotTank, access panel, 2, 1.4, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ShipyardEnd, access panel, 6, 27.1, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ShipyardEnd, access panel, 6, 27.1, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShipyardEnd, access panel, 6, 27.1, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ShipyardEnd, access panel, 6, 27.1, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShipyardEnd, thermal grille, 4, 37.3, (0.0, 1.0, 0.0), +0.0, +0.0, +1, level face: no up; winding only
+ShipyardEnd, thermal grille, 2, 18.6, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+ShipyardEnd, thermal grille, 2, 18.6, (0.0, 1.0, 0.0), +1.0, -1.0, +1, level face: no up; winding only
+ShipyardBay, caution hatch, 2, 28.7, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+ShipyardBay, caution hatch, 2, 17.7, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ShipyardBay, caution hatch, 2, 17.7, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShipyardBay, caution hatch, 2, 17.7, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ShipyardBay, caution hatch, 2, 17.7, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShipyardBay, VZ sign, 2, 19.7, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ShipyardBay, access panel, 2, 9.4, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShipyardBay, access panel, 2, 9.4, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShipyardBay, thermal grille, 2, 17.7, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShipyardBay, thermal grille, 2, 17.7, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ShipyardBay, thermal grille, 2, 17.7, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShipyardBay, thermal grille, 2, 17.7, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+HabitatRing, caution hatch, 2, 20.9, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+HabitatRing, caution hatch, 2, 20.9, (0.0, 1.0, 0.0), +0.2, -0.2, +1, level face: no up; winding only
+HabitatRing, caution hatch, 2, 20.9, (0.0, 1.0, 0.0), +1.0, -1.0, +1, level face: no up; winding only
+HabitatRing, caution hatch, 2, 20.9, (0.0, 1.0, 0.0), -0.2, +0.2, +1, level face: no up; winding only
+HabitatRing, access panel, 4, 30.8, (-0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 4, 30.8, (0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 4, 30.8, (0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 4, 30.8, (-0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (0.6, 0.0, 0.8), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (0.8, 0.0, 0.6), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (0.8, 0.0, -0.6), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (0.6, 0.0, -0.8), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-0.6, 0.0, -0.8), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-0.8, 0.0, -0.6), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-0.8, 0.0, 0.6), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-0.6, 0.0, 0.8), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (0.3, 0.0, 1.0), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (1.0, 0.0, 0.3), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (1.0, 0.0, -0.3), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (0.3, 0.0, -1.0), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-0.3, 0.0, -1.0), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-1.0, 0.0, -0.3), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-1.0, 0.0, 0.3), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-0.3, 0.0, 1.0), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+HabitatRing, access panel, 2, 3.4, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+HabitatRing, access line, 4, 33.2, (0.0, 1.0, 0.0), -0.7, +0.7, +1, level face: no up; winding only
+HabitatRing, access line, 4, 33.2, (0.0, 1.0, 0.0), +0.7, -0.7, +1, level face: no up; winding only
+DockHub, caution hatch, 2, 18.5, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+DockHub, caution hatch, 2, 18.5, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+DockHub, caution hatch, 2, 18.5, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (-0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (-0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (0.3, 0.0, 1.0), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (1.0, 0.0, 0.3), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (1.0, 0.0, -0.3), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (0.3, 0.0, -1.0), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (-0.3, 0.0, -1.0), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (-1.0, 0.0, -0.3), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (-1.0, 0.0, 0.3), +1.0, +1.0, -1, reads right
+DockHub, access panel, 2, 4.4, (-0.3, 0.0, 1.0), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (-0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (-0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+DockHub, access line, 2, 18.5, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+DockArm, air lock, 22, 11.8, (1.0, 0.0, 0.0), +1.0, -1.0, +1, flipped top to bottom (mirror)
+DockArm, VZ sign, 4, 24.1, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+DockArm, VZ sign, 4, 24.1, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+DockArm, access panel, 2, 17.3, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+DockArm, access panel, 2, 17.3, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+CommandCore, air lock, 22, 29.1, (0.0, 0.0, 1.0), +1.0, -1.0, +1, flipped top to bottom (mirror)
+CommandCore, caution hatch, 2, 34.8, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+CommandCore, caution hatch, 2, 34.8, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+CommandCore, caution hatch, 2, 34.8, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 6, 68.2, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 6, 68.2, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 2, 41.0, (0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 2, 41.0, (0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 2, 41.0, (-0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 2, 41.0, (-0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 2, 41.0, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 2, 41.0, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 4, 33.3, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 4, 33.3, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 4, 33.3, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+CommandCore, access panel, 4, 33.3, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+CommandCore, access line, 2, 100.7, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+CommandCore, access line, 2, 100.7, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+CommandCore, access line, 2, 100.7, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+CommandCore, access line, 2, 100.7, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+CommandCore, access line, 2, 100.7, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+CommandCore, access line, 2, 100.7, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 2, 28.1, (0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 2, 28.1, (0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 2, 28.1, (-0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 2, 28.1, (-0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 2, 28.1, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 2, 28.1, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 4, 22.7, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 4, 22.7, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 4, 22.7, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 4, 22.7, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 4, 22.7, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+CommandDeck, access panel, 4, 22.7, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+CommandCap, thermal grille, 4, 60.6, (0.0, 0.9, -0.3), +1.0, -1.0, +1, level face: no up; winding only
+CommandCap, thermal grille, 4, 60.6, (-0.3, 0.9, 0.2), -0.5, +0.5, +1, level face: no up; winding only
+CommandCap, thermal grille, 4, 60.6, (0.3, 0.9, 0.2), -0.5, +0.5, +1, level face: no up; winding only
+CommandCap, access line, 4, 60.6, (0.0, 0.9, 0.3), -1.0, +1.0, +1, level face: no up; winding only
+CommandCap, access line, 4, 60.6, (0.3, 0.9, -0.2), +0.5, -0.5, +1, level face: no up; winding only
+CommandCap, access line, 4, 60.6, (-0.3, 0.9, -0.2), +0.5, -0.5, +1, level face: no up; winding only
+LabCore, caution hatch, 2, 27.1, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+LabCore, caution hatch, 2, 27.1, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+LabCore, caution hatch, 2, 27.1, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (0.3, 0.0, 1.0), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (1.0, 0.0, 0.3), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (1.0, 0.0, -0.3), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (0.3, 0.0, -1.0), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (-0.3, 0.0, -1.0), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (-1.0, 0.0, -0.3), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (-1.0, 0.0, 0.3), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (-0.3, 0.0, 1.0), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (-0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+LabCore, access panel, 2, 4.7, (-0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+LabCore, thermal grille, 2, 23.2, (0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+LabCore, thermal grille, 2, 23.2, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+LabCore, thermal grille, 2, 23.2, (-0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+LabCore, thermal grille, 2, 23.2, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 28.7, (0.0, 0.9, -0.4), +1.0, +1.0, -1, level face: no up; winding only
+LabCore, access line, 2, 28.7, (0.0, 0.9, 0.4), -1.0, -1.0, -1, level face: no up; winding only
+LabCore, access line, 2, 27.1, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 27.1, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 27.1, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 27.1, (0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 27.1, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 27.1, (0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 27.1, (-0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 27.1, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+LabCore, access line, 2, 27.1, (-0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+LabCore, access line, 1, 17.8, (-0.4, 0.9, 0.0), +0.0, -0.2, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (0.4, 0.9, 0.0), +0.0, +0.2, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (0.2, 0.9, -0.4), +0.8, +0.9, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (-0.4, 0.9, -0.2), +0.5, +0.2, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (-0.2, 0.9, 0.4), -0.8, -0.9, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (0.4, 0.9, 0.2), -0.5, -0.2, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (0.4, 0.9, -0.2), +0.5, +0.7, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (-0.2, 0.9, -0.4), +0.8, +0.7, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (-0.4, 0.9, 0.2), -0.5, -0.7, -1, level face: no up; winding only
+LabCore, access line, 1, 17.8, (0.2, 0.9, 0.4), -0.8, -0.7, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (-0.4, 0.9, 0.0), +0.0, +0.2, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (0.4, 0.9, 0.0), +0.0, -0.2, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (0.4, 0.9, -0.2), +0.5, +0.2, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (-0.2, 0.9, -0.4), +0.8, +0.9, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (-0.4, 0.9, 0.2), -0.5, -0.2, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (0.2, 0.9, 0.4), -0.8, -0.9, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (0.2, 0.9, -0.4), +0.8, +0.7, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (-0.4, 0.9, -0.2), +0.5, +0.7, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (-0.2, 0.9, 0.4), -0.8, -0.7, -1, level face: no up; winding only
+LabCore, access line, 1, 11.0, (0.4, 0.9, 0.2), -0.5, -0.7, -1, level face: no up; winding only
+LabBoom, caution hatch, 4, 9.4, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+LabBoom, access panel, 4, 14.8, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+LabBoom, access panel, 4, 14.8, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+LabBoom, thermal grille, 4, 8.9, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+LabBoom, thermal grille, 4, 8.9, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ArrayMast, caution hatch, 2, 8.4, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ArrayMast, caution hatch, 2, 8.4, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ArrayTip, caution hatch, 2, 4.0, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ArrayTip, caution hatch, 2, 4.0, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+ArrayTip, caution hatch, 2, 4.0, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+ArrayTip, access panel, 4, 1.6, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ArrayTip, thermal grille, 16, 2.3, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+Collar, access panel, 2, 6.6, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+Collar, access panel, 2, 6.6, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+Collar, access panel, 2, 6.6, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+Collar, access panel, 2, 6.6, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+Collar, access panel, 2, 6.6, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+Collar, access panel, 2, 6.6, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+BuildFrame, access panel, 2, 3.9, (0.4, 0.0, 0.9), +1.0, +1.0, -1, reads right
+BuildFrame, access panel, 2, 3.9, (0.9, 0.0, 0.4), +1.0, +1.0, -1, reads right
+BuildFrame, access panel, 2, 3.9, (0.9, 0.0, -0.4), +1.0, +1.0, -1, reads right
+BuildFrame, access panel, 2, 3.9, (0.4, 0.0, -0.9), +1.0, +1.0, -1, reads right
+BuildFrame, access panel, 2, 3.9, (-0.4, 0.0, -0.9), +1.0, +1.0, -1, reads right
+BuildFrame, access panel, 2, 3.9, (-0.9, 0.0, -0.4), +1.0, +1.0, -1, reads right
+BuildFrame, access panel, 2, 3.9, (-0.9, 0.0, 0.4), +1.0, +1.0, -1, reads right
+BuildFrame, access panel, 2, 3.9, (-0.4, 0.0, 0.9), +1.0, +1.0, -1, reads right
+BuildFrame, thermal grille, 2, 23.2, (0.0, 1.0, 0.0), -0.9, +0.9, +1, level face: no up; winding only
+BuildFrame, thermal grille, 2, 23.2, (0.0, 1.0, 0.0), +0.4, -0.4, +1, level face: no up; winding only
+BuildFrame, thermal grille, 2, 23.2, (0.0, 1.0, 0.0), +0.9, -0.9, +1, level face: no up; winding only
+BuildFrame, thermal grille, 2, 23.2, (0.0, 1.0, 0.0), -0.4, +0.4, +1, level face: no up; winding only
+ShieldCoil, access panel, 4, 9.4, (-0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-0.7, 0.0, 0.7), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.7, 0.0, -0.7), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-0.3, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.3, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-1.0, 0.0, -0.3), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (1.0, 0.0, 0.3), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-1.0, 0.0, 0.3), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (1.0, 0.0, -0.3), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-0.3, 0.0, 1.0), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.3, 0.0, -1.0), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-0.9, 0.0, 0.5), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.9, 0.0, -0.5), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (-0.5, 0.0, 0.9), +1.0, +1.0, -1, reads right
+ShieldCoil, access panel, 4, 9.4, (0.5, 0.0, -0.9), +1.0, +1.0, -1, reads right
+SeatShip, caution hatch, 14, 10.5, (0.0, -1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+SeatShip, access panel, 4, 4.8, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+SeatShip, access panel, 2, 1.8, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+SeatShip, access panel, 2, 1.8, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+SeatShip, thermal grille, 2, 40.1, (0.0, 1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+SeatShip, thermal grille, 2, 12.2, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+SeatShip, thermal grille, 2, 6.6, (0.0, 1.0, 0.2), +1.0, +1.0, -1, level face: no up; winding only
+SeatShip, access line, 2, 17.2, (0.0, 1.0, 0.1), +1.0, +1.0, -1, level face: no up; winding only
+SurveyShip, caution hatch, 4, 15.1, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+SurveyShip, access panel, 20, 5.1, (0.0, 0.0, -1.0), +1.0, -1.0, +1, flipped top to bottom (mirror)
+SurveyShip, thermal grille, 14, 22.2, (0.0, 0.0, -1.0), -1.0, +1.0, +1, flipped left to right (mirror)
+SurveyShip, thermal grille, 2, 21.7, (0.0, 1.0, 0.2), +1.0, +1.0, -1, level face: no up; winding only
+SurveyShip, thermal grille, 4, 15.1, (0.0, -1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+SurveyShip, thermal grille, 4, 13.1, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+SurveyShip, access line, 2, 74.4, (0.0, -1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+GuardShip, caution hatch, 4, 26.7, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+GuardShip, caution hatch, 2, 13.3, (0.0, -1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+GuardShip, VZ sign, 4, 53.1, (0.0, 1.0, -0.1), +1.0, +1.0, -1, level face: no up; winding only
+GuardShip, access panel, 12, 71.7, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+GuardShip, access panel, 12, 71.7, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+GuardShip, access panel, 8, 18.7, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+GuardShip, access panel, 1, 14.6, (-1.0, 0.0, -0.3), +0.0, +0.1, -1, oblique
+GuardShip, access panel, 1, 14.6, (1.0, 0.0, -0.3), +0.0, +0.0, -1, turned a quarter turn
+GuardShip, access panel, 4, 9.4, (0.0, -1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+GuardShip, access panel, 1, 7.7, (-1.0, 0.0, -0.3), +0.0, +0.0, -1, turned a quarter turn
+GuardShip, access panel, 1, 7.7, (1.0, 0.0, -0.3), +0.0, +0.1, -1, oblique
+GuardShip, thermal grille, 16, 128.1, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+GuardShip, thermal grille, 2, 96.4, (0.0, 1.0, 0.3), +1.0, +0.9, -1, level face: no up; winding only
+GuardShip, thermal grille, 2, 9.5, (-0.1, 1.0, 0.2), +1.0, +1.0, -1, level face: no up; winding only
+GuardShip, thermal grille, 2, 9.5, (0.1, 1.0, 0.2), +1.0, +1.0, -1, level face: no up; winding only
+GuardShip, access line, 2, 268.8, (0.0, 1.0, -0.1), +1.0, +1.0, -1, level face: no up; winding only
+GuardShip, access line, 2, 268.8, (0.0, -1.0, -0.1), +1.0, +1.0, -1, level face: no up; winding only
+GuardShip, access line, 8, 84.0, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+Freighter, air lock, 10, 4.5, (-1.0, 0.0, 0.0), +1.0, -1.0, +1, flipped top to bottom (mirror)
+Freighter, air lock, 10, 4.5, (1.0, 0.0, 0.0), +1.0, -1.0, +1, flipped top to bottom (mirror)
+Freighter, caution hatch, 2, 49.9, (0.0, -1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Freighter, access panel, 2, 6.9, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Freighter, access panel, 2, 6.9, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Freighter, thermal grille, 4, 73.5, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+Freighter, thermal grille, 4, 73.5, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+Freighter, thermal grille, 2, 32.2, (-1.0, 0.0, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Freighter, thermal grille, 2, 32.2, (1.0, 0.0, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Freighter, thermal grille, 4, 8.5, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+Freighter, pull-to-release, 12, 390.6, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Freighter, pull-to-release, 12, 390.6, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Freighter, access line, 24, 957.2, (0.0, 0.0, -1.0), +1.0, +1.0, -1, reads right
+Freighter, access line, 24, 957.2, (0.0, 0.0, 1.0), +1.0, +1.0, -1, reads right
+Freighter, access line, 2, 49.9, (0.0, 1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Settler, VZ sign, 2, 39.6, (0.3, -1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Settler, VZ sign, 2, 39.6, (-1.0, 0.3, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, VZ sign, 2, 39.6, (0.7, 0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access panel, 2, 22.5, (0.5, -0.9, 0.0), +0.0, +0.0, -1, level face: no up; winding only
+Settler, access panel, 2, 22.5, (0.9, -0.5, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access panel, 2, 22.5, (0.9, 0.5, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access panel, 2, 22.5, (0.5, 0.9, 0.0), +0.0, +0.0, -1, level face: no up; winding only
+Settler, access panel, 2, 22.5, (-0.5, 0.9, 0.0), +0.0, +0.0, -1, level face: no up; winding only
+Settler, access panel, 2, 22.5, (-0.9, 0.5, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access panel, 2, 22.5, (-0.9, -0.5, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access panel, 2, 22.5, (-0.5, -0.9, 0.0), +0.0, +0.0, -1, level face: no up; winding only
+Settler, access panel, 2, 22.5, (0.0, -1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Settler, access panel, 2, 22.5, (1.0, 0.0, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access panel, 2, 22.5, (0.0, 1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Settler, access panel, 2, 22.5, (-1.0, 0.0, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access line, 2, 38.3, (0.3, -1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Settler, access line, 2, 38.3, (1.0, -0.3, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access line, 2, 38.3, (1.0, 0.3, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access line, 2, 38.3, (0.3, 1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Settler, access line, 2, 38.3, (-0.3, 1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Settler, access line, 2, 38.3, (-1.0, 0.3, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access line, 2, 38.3, (-1.0, -0.3, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access line, 2, 38.3, (-0.3, -1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Settler, access line, 2, 38.3, (0.7, -0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access line, 2, 38.3, (0.7, 0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access line, 2, 38.3, (-0.7, 0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Settler, access line, 2, 38.3, (-0.7, -0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Trader, caution hatch, 4, 30.7, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Trader, caution hatch, 4, 30.7, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Trader, VZ sign, 2, 15.4, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Trader, VZ sign, 2, 15.4, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Trader, access panel, 2, 28.4, (-1.0, 0.0, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Trader, access panel, 2, 28.4, (1.0, 0.0, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Trader, access panel, 6, 14.7, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Trader, access panel, 6, 14.7, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Trader, thermal grille, 2, 18.8, (-1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Trader, thermal grille, 2, 18.8, (1.0, 0.0, 0.0), +1.0, +1.0, -1, reads right
+Trader, access line, 2, 41.8, (0.0, 1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Raider, caution hatch, 2, 9.4, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+Raider, access panel, 2, 32.9, (-0.7, 0.7, 0.0), +0.0, +0.1, -1, oblique
+Raider, access panel, 2, 32.9, (0.7, 0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Raider, access panel, 2, 24.4, (0.7, 0.7, 0.0), +0.0, +0.1, -1, oblique
+Raider, access panel, 2, 24.4, (-0.7, 0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Raider, access panel, 2, 11.2, (0.0, 1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Raider, thermal grille, 2, 32.9, (0.7, -0.7, 0.0), +0.0, -0.1, -1, oblique
+Raider, thermal grille, 2, 32.9, (-0.7, -0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Raider, thermal grille, 2, 24.4, (-0.7, -0.7, 0.0), +0.0, -0.1, -1, oblique
+Raider, thermal grille, 2, 24.4, (0.7, -0.7, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Raider, thermal grille, 4, 20.5, (0.0, -1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+Raider, thermal grille, 2, 17.4, (0.0, 1.0, 0.0), -1.0, +1.0, +1, level face: no up; winding only
+Raider, thermal grille, 4, 15.9, (1.0, 0.0, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Raider, thermal grille, 4, 15.9, (-1.0, 0.0, 0.0), +0.0, +0.0, -1, turned a quarter turn
+Raider, thermal grille, 4, 15.8, (0.0, -1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only
+Raider, thermal grille, 4, 15.8, (0.0, 1.0, 0.0), +1.0, +1.0, -1, level face: no up; winding only

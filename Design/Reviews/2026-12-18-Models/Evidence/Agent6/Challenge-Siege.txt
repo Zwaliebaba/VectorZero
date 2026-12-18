@@ -1,0 +1,37 @@
+Challenge round, Agent 6 on Agent 2: the siege (A2-05 against A6-06). Software preview frames p-siege and t-siege; figures are projections of Raider.glb's vertices through each frame's own clip matrix (the .json beside the frame).
+
+1. Where the raiders stand today, and what a yaw and a nearer stand-off would give (raider 0; yaw alternates sign by raider).
+p-siege frame 780 1688 Command depth (clip w) 609 m
+  raider 0: 3034 m from the axis, -380 m along it, depth 3627 m, nose.toward-axis +1.00, box 20.9 x 11.4 px at (238,194)
+     at 3000 m, yaw 0: box 21 x 12 px, its 50 m length spans 5 px, depth 3595 m, whole in frame True, centre (238,197)
+     at 3000 m, yaw 35: box 30 x 11 px, its 50 m length spans 18 px, depth 3592 m, whole in frame True, centre (234,198)
+     at 1500 m, yaw 35: box 51 x 19 px, its 50 m length spans 32 px, depth 2159 m, whole in frame True, centre (257,421)
+     at 800 m, yaw 35: box 74 x 33 px, its 50 m length spans 49 px, depth 1490 m, whole in frame True, centre (283,671)
+     at 800 m, yaw 0: box 51 x 36 px, its 50 m length spans 26 px, depth 1493 m, whole in frame True, centre (293,670)
+     at 700 m, yaw 35: box 80 x 37 px, its 50 m length spans 53 px, depth 1395 m, whole in frame True, centre (288,727)
+     at 600 m, yaw 35: box 86 x 41 px, its 50 m length spans 58 px, depth 1299 m, whole in frame True, centre (295,790)
+  raider 1: 2989 m from the axis, -527 m along it, depth 3627 m, nose.toward-axis +1.00, box 20.9 x 11.5 px at (545,286)
+  raider 2: 2930 m from the axis, -716 m along it, depth 3627 m, nose.toward-axis +1.00, box 20.9 x 11.8 px at (271,404)
+t-siege frame 2560 1706 Command depth (clip w) 559 m
+  raider 0: 3022 m from the axis, -426 m along it, depth 3577 m, nose.toward-axis +1.00, box 43.2 x 23.6 px at (834,187)
+     at 3000 m, yaw 0: box 43 x 24 px, its 50 m length spans 10 px, depth 3556 m, whole in frame True, centre (835,192)
+     at 3000 m, yaw 35: box 63 x 23 px, its 50 m length spans 38 px, depth 3553 m, whole in frame True, centre (825,192)
+     at 1500 m, yaw 35: box 106 x 40 px, its 50 m length spans 66 px, depth 2121 m, whole in frame True, centre (875,687)
+     at 800 m, yaw 35: box 155 x 73 px, its 50 m length spans 104 px, depth 1453 m, whole in frame True, centre (931,1251)
+     at 800 m, yaw 0: box 106 x 79 px, its 50 m length spans 60 px, depth 1456 m, whole in frame True, centre (954,1247)
+     at 700 m, yaw 35: box 167 x 81 px, its 50 m length spans 113 px, depth 1358 m, whole in frame True, centre (944,1377)
+     at 600 m, yaw 35: box 180 x 93 px, its 50 m length spans 124 px, depth 1262 m, whole in frame True, centre (959,1522)
+  raider 1: 2978 m from the axis, -571 m along it, depth 3577 m, nose.toward-axis +1.00, box 43.2 x 23.7 px at (1517,374)
+  raider 2: 2919 m from the axis, -758 m along it, depth 3577 m, nose.toward-axis +1.00, box 43.1 x 24.9 px at (908,615)
+
+2. How bright a raider is today against the sky round it (luminance of 255; the ring is the raider's box grown 60 px on the phone, 120 px on the tablet, less the box).
+p-siege raider 0: box 22x12: median 2, mean 22, brightest 214, px over 82: 32; sky ring 60 px round it: median 1.9, 99th pct 3, brightest 13, px over 82: 0
+p-siege raider 1: box 22x12: median 5, mean 28, brightest 214, px over 82: 35; sky ring 60 px round it: median 3.5, 99th pct 18, brightest 214, px over 82: 15
+p-siege raider 2: box 22x13: median 4, mean 28, brightest 179, px over 82: 42; sky ring 60 px round it: median 4.5, 99th pct 199, brightest 214, px over 82: 2491
+t-siege raider 0: box 44x25: median 4, mean 26, brightest 214, px over 82: 135; sky ring 120 px round it: median 4.1, 99th pct 11, brightest 30, px over 82: 0
+t-siege raider 1: box 44x25: median 7, mean 29, brightest 214, px over 82: 147; sky ring 120 px round it: median 6.4, 99th pct 35, brightest 214, px over 82: 173
+t-siege raider 2: box 44x26: median 6, mean 30, brightest 214, px over 82: 165; sky ring 120 px round it: median 6.4, 99th pct 151, brightest 214, px over 82: 3468
+
+3. The stars. In sky-only boxes of p-siege ((0,60)-(780,180), (0,60)-(200,280), (600,60)-(780,330): no station, no interface, no raider) no pixel is over 20 of 255; the brightest star dot peaks at 19 and the median dot at 15; 13 dots are over 12. A raider's lit rims reach 214 today. So a pale dot of 3 px would not be taken for a star by brightness. This corrects a count I made earlier in this round over a region that still held the station and the interface; that count is withdrawn.
+
+4. Raider 2 of p-siege lies inside the station's picture: the ring round it holds 2,491 px over 82 (Command's radiator and wall); its box is about 35 px from Command's radiator. Raider 2 of t-siege: 3,468 px.

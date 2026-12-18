@@ -1,0 +1,117 @@
+frame,mpass,w,h,draws,solids,glows,solidVertices,solidTriangles,glowVertices,glowTriangles,litParts,lights,cubeFaces,moving,parts
+d-dock-close,0,3200,2000,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+d-full-dock-close,0,3200,2000,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+d-full-shield,0,3200,2000,61,60,1,195417,256156,4034,8064,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+d-full,0,3200,2000,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+d-start,0,3200,2000,6,6,0,20259,25176,0,0,3,10,60,0,Collarx3 CommandCapx1 CommandCorex1 Keelx1
+p-building,0,780,1688,9,9,0,24569,30644,0,0,3,10,60,0,BuildFramex1 Collarx2 CommandCapx1 CommandCorex1 Keelx1 ShipyardBayx1 ShipyardEndx2
+p-dock-close,0,780,1688,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+p-dock-rest,0,780,1688,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+p-founding-dark,0,780,1688,3,3,0,11601,15048,0,0,0,0,0,0,CommandCapx1 CommandCorex1 Keelx1
+p-full-dock-close,0,780,1688,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+p-full-shield,0,780,1688,61,60,1,195417,256156,4034,8064,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+p-full,0,780,1688,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+p-siege,0,780,1688,12,11,1,35955,45924,4034,8064,6,34,204,3,Collarx3 CommandCapx1 CommandCorex1 Keelx1 Raiderx3 ShieldCoilx2 ShieldFieldx1
+p-start,0,780,1688,6,6,0,20259,25176,0,0,3,10,60,0,Collarx3 CommandCapx1 CommandCorex1 Keelx1
+p-week1,0,780,1688,14,14,0,36525,45524,0,0,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShipyardBayx2 ShipyardEndx2
+t-building,0,2560,1706,9,9,0,24569,30644,0,0,3,10,60,0,BuildFramex1 Collarx2 CommandCapx1 CommandCorex1 Keelx1 ShipyardBayx1 ShipyardEndx2
+t-command4,0,2560,1706,12,12,0,36261,45756,0,0,6,22,132,0,Collarx6 CommandCapx1 CommandCorex1 CommandDeckx3 Keelx1
+t-dock-close,0,2560,1706,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+t-dock-freighter,0,2560,1706,19,19,0,53755,68488,0,0,18,49,294,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 Freighterx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 ShipyardBayx2 ShipyardEndx2
+t-dock-rest,0,2560,1706,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+t-founding-dark,0,2560,1706,3,3,0,11601,15048,0,0,0,0,0,0,CommandCapx1 CommandCorex1 Keelx1
+t-full-dark,0,2560,1706,47,47,0,125319,162520,0,0,1,4,24,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 ShipyardBayx3 ShipyardEndx2
+t-full-dock-close,0,2560,1706,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+t-full-shield,0,2560,1706,61,60,1,195417,256156,4034,8064,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+t-full-turned-1800,0,2560,1706,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+t-full,0,2560,1706,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+t-lost,0,2560,1706,6,6,0,20259,25176,0,0,3,10,60,0,Collarx3 CommandCapx1 CommandCorex1 Keelx1
+t-mid,0,2560,1706,27,27,0,86855,110320,0,0,27,99,594,0,ArrayMastx2 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx2 DepotTankx2 DepotTierx1 DockArmx2 DockHubx2 Freighterx1 HabitatRingx3 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 ShipyardBayx1 ShipyardEndx2 SurveyShipx1 Traderx1
+t-recovering,0,2560,1706,14,14,0,36525,45524,0,0,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShipyardBayx2 ShipyardEndx2
+t-shield-1,0,2560,1706,16,15,1,39405,50708,4034,8064,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShieldCoilx1 ShieldFieldx1 ShipyardBayx2 ShipyardEndx2
+t-shield-struck,0,2560,1706,20,19,1,50925,71444,4034,8064,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx2 ShipyardEndx2
+t-siege,0,2560,1706,12,11,1,35955,45924,4034,8064,6,34,204,3,Collarx3 CommandCapx1 CommandCorex1 Keelx1 Raiderx3 ShieldCoilx2 ShieldFieldx1
+t-start,0,2560,1706,6,6,0,20259,25176,0,0,3,10,60,0,Collarx3 CommandCapx1 CommandCorex1 Keelx1
+t-turned-600,0,2560,1706,14,14,0,36525,45524,0,0,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShipyardBayx2 ShipyardEndx2
+t-week1,0,2560,1706,14,14,0,36525,45524,0,0,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShipyardBayx2 ShipyardEndx2
+d-arrival-02-hollin-020,0,3200,2000,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+d-arrival-05-bell-072,0,3200,2000,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+d-arrival-07-side-107,0,3200,2000,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+d-arrival-08-upbell-112,0,3200,2000,9,8,1,27271,32032,33,32,1,4,24,1,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-02-hollin-020,0,780,1688,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-03-wreck-033,0,780,1688,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-04-station-052,0,780,1688,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-05-bell-072,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-06-behind-090,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-07-side-103,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-07-side-107,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-08-upbell-112,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,1,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-09-control-124,0,780,1688,8,8,0,27271,32032,0,0,1,4,24,1,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+p-arrival-10-up-7000,0,780,1688,7,7,0,23071,27804,0,0,4,14,84,0,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1
+t-arrival-02-hollin-012,0,2560,1706,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-02-hollin-020,0,2560,1706,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-03-wreck-031,0,2560,1706,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-03-wreck-033,0,2560,1706,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-03-wreck-035,0,2560,1706,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-04-station-042,0,2560,1706,8,8,0,27271,32032,0,0,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-04-station-062,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-05-bell-066,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-05-bell-069,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-05-bell-072,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-05-bell-075,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-06-behind-078,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-06-behind-090,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-06-behind-095,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-07-side-096,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-07-side-099,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-07-side-101,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-07-side-103,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-07-side-105,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-07-side-107,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-08-upbell-109,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,1,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-08-upbell-114,0,2560,1706,9,8,1,27271,32032,33,32,1,4,24,1,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-09-control-124,0,2560,1706,8,8,0,27271,32032,0,0,1,4,24,1,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-10-up-1500,0,2560,1706,8,8,0,27271,32032,0,0,3,8,48,1,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-10-up-2600,0,2560,1706,8,8,0,27271,32032,0,0,4,14,84,1,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1 SurveyShipx1
+t-arrival-10-up-7000,0,2560,1706,7,7,0,23071,27804,0,0,4,14,84,0,Collarx3 CommandCapx1 CommandCorex1 Keelx1 SeatShipx1
+p-motion-bell-00,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-bell-01,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-bell-02,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-bell-03,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-depart-00,0,780,1688,21,21,0,62931,78148,0,0,20,57,342,1,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 Freighterx1 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1
+p-motion-depart-01,0,780,1688,21,21,0,62931,78148,0,0,20,57,342,1,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 Freighterx1 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1
+p-motion-depart-02,0,780,1688,21,21,0,62931,78148,0,0,20,57,342,1,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 Freighterx1 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1
+p-motion-depart-03,0,780,1688,21,21,0,62931,78148,0,0,20,57,342,1,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 Freighterx1 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1
+p-motion-depart-04,0,780,1688,21,21,0,62931,78148,0,0,20,57,342,1,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 Freighterx1 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1
+p-motion-depart-05,0,780,1688,21,21,0,62931,78148,0,0,20,57,342,1,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 Freighterx1 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1
+p-motion-dockglide-00,0,780,1688,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+p-motion-dockglide-01,0,780,1688,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+p-motion-dockglide-02,0,780,1688,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+p-motion-dockglide-03,0,780,1688,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+p-motion-dockglide-04,0,780,1688,22,22,0,71789,85960,0,0,21,67,402,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 DockArmx2 DockHubx2 GuardShipx1 Keelx1 LabBoomx1 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx2 ShipyardEndx2 SurveyShipx1 Traderx1
+p-motion-fullturn-00,0,780,1688,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+p-motion-fullturn-01,0,780,1688,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+p-motion-fullturn-02,0,780,1688,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+p-motion-fullturn-03,0,780,1688,55,55,0,181017,230236,0,0,55,223,1338,0,ArrayMastx4 ArrayTipx1 CommandCapx1 CommandCorex1 CommandDeckx4 DepotTankx6 DepotTierx3 DockArmx5 DockHubx5 Freighterx2 GuardShipx2 HabitatRingx6 Keelx1 LabBoomx3 LabCorex1 SeatShipx1 Settlerx1 ShipyardBayx3 ShipyardEndx2 SurveyShipx2 Traderx1
+p-motion-lock-00,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-lock-01,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-lock-02,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-lock-03,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-lock-04,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-lock-05,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,1,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-shield-00,0,780,1688,20,19,1,50925,71444,4034,8064,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx2 ShipyardEndx2
+p-motion-shield-01,0,780,1688,20,19,1,50925,71444,4034,8064,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx2 ShipyardEndx2
+p-motion-shield-02,0,780,1688,20,19,1,50925,71444,4034,8064,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx2 ShipyardEndx2
+p-motion-struck-00,0,780,1688,20,19,1,50925,71444,4034,8064,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx2 ShipyardEndx2
+p-motion-struck-01,0,780,1688,20,19,1,50925,71444,4034,8064,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx2 ShipyardEndx2
+p-motion-struck-02,0,780,1688,20,19,1,50925,71444,4034,8064,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShieldCoilx5 ShieldFieldx1 ShipyardBayx2 ShipyardEndx2
+p-motion-turn-00,0,780,1688,14,14,0,36525,45524,0,0,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShipyardBayx2 ShipyardEndx2
+p-motion-turn-01,0,780,1688,14,14,0,36525,45524,0,0,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShipyardBayx2 ShipyardEndx2
+p-motion-turn-02,0,780,1688,14,14,0,36525,45524,0,0,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShipyardBayx2 ShipyardEndx2
+p-motion-turn-03,0,780,1688,14,14,0,36525,45524,0,0,12,37,222,0,ArrayMastx1 ArrayTipx1 BuildFramex1 CommandCapx1 CommandCorex1 CommandDeckx1 HabitatRingx1 Keelx1 LabBoomx1 LabCorex1 ShipyardBayx2 ShipyardEndx2
+p-motion-turnover-00,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-turnover-01,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-turnover-02,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-turnover-03,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-turnover-04,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1
+p-motion-turnover-05,0,780,1688,9,8,1,27271,32032,33,32,1,4,24,2,Collarx3 CommandCapx1 CommandCorex1 Exhaustx1 Keelx1 SeatShipx1 SurveyShipx1

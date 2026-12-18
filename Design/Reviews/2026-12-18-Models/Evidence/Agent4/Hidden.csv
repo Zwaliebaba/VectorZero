@@ -1,0 +1,28 @@
+part,triangles,surfaceSquareMeters,buriedTriangles,buriedShare,buriedAreaShare,partlyBuriedTriangles,coincidentTriangles,coincidentSquareMeters,coincidentNotBuriedTriangles,coincidentNotBuriedSquareMeters,nearTriangles,nearSquareMeters,nearSmallestGapMillimeters,coincidentPairs,buriedByMaterial
+Keel,4836,10755.3,1878,0.388,0.251,810,4,0.51,0,0.0,0,0.0,,,accent:372 hull:235 panel:374 truss:897
+DepotTier,1324,2989.7,378,0.285,0.281,201,0,0.0,0,0.0,0,0.0,,,accent:144 hull:32 panel:120 truss:82
+DepotTank,3992,2170.4,1748,0.438,0.358,591,0,0.0,0,0.0,0,0.0,,,accent:110 hull:403 panel:1045 truss:190
+ShipyardEnd,1488,4316.2,328,0.22,0.248,184,0,0.0,0,0.0,0,0.0,,,accent:32 panel:184 truss:112
+ShipyardBay,2732,7875.7,802,0.294,0.336,436,0,0.0,0,0.0,0,0.0,,,accent:34 hull:374 panel:170 truss:224
+HabitatRing,6544,10631.5,2129,0.325,0.264,869,0,0.0,0,0.0,28,176.69,25.0,,accent:38 glass:440 hull:538 panel:819 truss:294
+DockHub,2300,2627.0,1188,0.517,0.505,228,0,0.0,0,0.0,0,0.0,,,accent:72 hull:452 panel:664
+DockArm,4376,2844.6,2302,0.526,0.495,528,0,0.0,0,0.0,6,1.15,41.0,,accent:453 hull:520 lamp:302 panel:532 truss:495
+CommandCore,8336,23255.4,3954,0.474,0.419,1236,0,0.0,0,0.0,168,2498.55,15.0,,accent:258 hull:186 lamp:114 panel:2070 truss:1326
+CommandDeck,3484,11076.4,2044,0.587,0.438,423,0,0.0,0,0.0,24,1233.99,15.0,,accent:184 hull:126 lamp:96 panel:974 truss:664
+CommandCap,1876,4989.1,775,0.413,0.313,280,0,0.0,0,0.0,0,0.0,,,accent:42 hull:229 panel:288 truss:216
+LabCore,3676,5601.0,1778,0.484,0.504,532,0,0.0,0,0.0,0,0.0,,,accent:26 hull:696 panel:656 truss:400
+LabBoom,1284,1132.3,410,0.319,0.142,214,0,0.0,0,0.0,4,0.4,30.0,,accent:14 hull:2 panel:116 truss:278
+ArrayMast,2576,1559.6,753,0.292,0.142,501,0,0.0,0,0.0,0,0.0,,,accent:120 hull:96 panel:118 truss:419
+ArrayTip,1336,433.5,225,0.168,0.117,129,0,0.0,0,0.0,2,0.09,6.7,,accent:8 panel:14 truss:203
+Collar,3376,3161.8,614,0.182,0.128,688,0,0.0,0,0.0,0,0.0,,,accent:96 hull:168 panel:56 truss:294
+BuildFrame,3136,5088.1,672,0.214,0.122,472,0,0.0,0,0.0,0,0.0,,,accent:72 panel:8 truss:592
+ShieldField,8064,571428.2,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,,,
+ShieldCoil,5184,3960.8,720,0.139,0.135,624,0,0.0,0,0.0,0,0.0,,,panel:432 truss:288
+SeatShip,2628,1187.8,978,0.372,0.366,376,0,0.0,0,0.0,15,4.78,21.9,,accent:109 glass:24 hull:151 lamp:26 panel:291 truss:377
+SurveyShip,4228,3076.5,1309,0.31,0.214,942,0,0.0,0,0.0,4,1.69,28.9,,accent:152 glass:69 hull:256 lamp:42 panel:314 truss:476
+GuardShip,5432,9312.9,2235,0.411,0.45,855,0,0.0,0,0.0,0,0.0,,,accent:233 glass:17 hull:473 lamp:28 panel:580 truss:904
+Freighter,13528,19805.0,5213,0.385,0.213,1810,2,4.91,2,4.91,3,0.46,21.7,glass on hull 4.91 m2,accent:276 glass:86 hull:67 lamp:12 panel:1925 truss:2847
+Settler,12868,29417.7,4642,0.361,0.352,1891,18,8.66,18,8.66,0,0.0,,truss on panel 6.69 m2; panel on truss 1.97 m2,accent:80 hull:626 lamp:16 panel:2020 truss:1900
+Trader,8472,11195.7,3716,0.439,0.385,1642,0,0.0,0,0.0,9,2.31,35.0,,accent:199 hull:413 lamp:55 panel:1617 truss:1432
+Raider,3460,3564.0,1140,0.329,0.215,592,0,0.0,0,0.0,0,0.0,,,accent:106 glass:27 hull:26 panel:284 truss:697
+Exhaust,32,1.7,0,0.0,0.0,0,0,0.0,0,0.0,0,0.0,,,

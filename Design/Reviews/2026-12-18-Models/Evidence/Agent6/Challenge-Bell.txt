@@ -1,0 +1,36 @@
+Challenge round, Agent 6 on Agent 2: the bell (A2-01 against A6-01). Measured from SeatShip.glb's vertices (connected shells after welding positions to 0.1 mm).
+
+Shells: triangles, vertices as stored, bounds (m). The ship's +Z is aft.
+  316 tris   304 verts   160 welded  lo [-1.94 -1.95 10.52] hi [ 1.94  1.95 15.  ]
+  308 tris   312 verts   156 welded  lo [-5.   -1.73 -2.1 ] hi [-2.34  0.95  5.15]
+  308 tris   312 verts   156 welded  lo [ 2.34 -1.73 -2.1 ] hi [5.   0.95 5.15]
+  128 tris   128 verts    64 welded  lo [-1.55 -1.56 12.58] hi [ 1.55  1.56 12.96]
+  128 tris   128 verts    64 welded  lo [-2.06 -2.85 -2.07] hi [ 2.06 -2.13  2.07]
+   76 tris   144 verts    40 welded  lo [ -2.62  -1.94 -15.  ] hi [ 2.62  1.94 10.9 ]
+   60 tris   112 verts    32 welded  lo [-3.69 -0.68 -4.92] hi [-1.75  1.68  8.2 ]
+   60 tris    64 verts    32 welded  lo [-1.85 -3.13 -1.86] hi [ 1.85 -1.47  1.86]
+   60 tris   112 verts    32 welded  lo [-1.53  0.78 -9.57] hi [ 1.53  3.06 -0.32]
+   60 tris   112 verts    32 welded  lo [ 1.75 -0.68 -4.92] hi [3.69 1.68 8.2 ]
+
+Bell shell: 316 triangles, 304 stored vertices, 160 welded, 16 sides. Outer rim radius 1.944 m at z 14.75 to 15.0; inner rim radius 1.68 m (lip 0.26 m); throat inner radius 0.427 m at z 12.10. Ring round the bell at z 12.58 to 12.96: 128 vertices, 16 sides. Tanks: 312 vertices each, 12 sides, radius 1.33 m, z -2.1 to 5.15.
+
+Vertices added by raising side counts and nothing else: bell 16 to 48 sides: 304 x 2 = +608 (triangles +632); the ring 16 to 48: +256; two tanks 12 to 24: +624. Total +1,488. A2's +1,500 is right; my filed '300 to 600' counted the bell alone at 32 sides and is too low.
+
+Corner error r(1 - cos(pi/n)) of the rim, at shot 5's scale (20 degree lens, 30 m; tablet 161 px/m, phone 73.7, desktop 189): rim radius 313 px on the tablet.
+  16 sides:  37.4 mm = 6.01 px tablet, 2.75 px phone, 7.06 px desktop; one chord   122 px tablet
+  24 sides:  16.6 mm = 2.68 px tablet, 1.23 px phone, 3.14 px desktop; one chord    82 px tablet
+  32 sides:   9.4 mm = 1.51 px tablet, 0.69 px phone, 1.77 px desktop; one chord    61 px tablet
+  40 sides:   6.0 mm = 0.96 px tablet, 0.44 px phone, 1.13 px desktop; one chord    49 px tablet
+  48 sides:   4.2 mm = 0.67 px tablet, 0.31 px phone, 0.79 px desktop; one chord    41 px tablet
+Tanks, radius 1.33 m, at about 40 m in the same shot (about 121 px/m on the tablet):
+  12 sides: 5.48 px
+  24 sides: 1.38 px
+A2's added parts at the film's scales (px across; tablet / phone):
+  0.08 m lip or hoop: shot 5/8 12.9 /  5.9; shot 2  2.5 /  1.1; shot 7  0.8 /  0.4
+  0.12 m step or tube: shot 5/8 19.3 /  8.8; shot 2  3.7 /  1.7; shot 7  1.2 /  0.6
+  0.15 m feed line: shot 5/8 24.1 / 11.1; shot 2  4.6 /  2.1; shot 7  1.5 /  0.7
+  0.20 m frame leg: shot 5/8 32.2 / 14.7; shot 2  6.2 /  2.8; shot 7  2.0 /  0.9
+  0.30 m nose boom: shot 5/8 48.3 / 22.1; shot 2  9.2 /  4.2; shot 7  3.1 /  1.4
+The exhaust's hot face: Tools/StationModels/MakeExhaust.py line 70 sizes it as throat radius x cos(pi/16), fitted inside a 16-sided throat. At 48 sides the throat's flats stand at cos(pi/48), so the disc would stand 7.3 mm short all round (1.2 px on the tablet in shot 5) until that line follows the bell's side count and the file is made again.
+
+Sight line in shot 5 (camera 30 m aft of the rim, 12 degrees off the axis; rim outer radius 1.944 m at z 15): at the throat's plane (z 12.1) a point is hidden by the bell unless it stands more than 1.52 m from the axis on the camera's side or 2.75 m on the far side; at the hull's last face (z 10.9, radius 2.14 m) the limits are 1.34 m and 3.09 m. So a frame from the hull's last ring to the throat shows only the outer ends of its legs on the camera's side in shots 5 and 8; shots 2 and 7 see it from the side.

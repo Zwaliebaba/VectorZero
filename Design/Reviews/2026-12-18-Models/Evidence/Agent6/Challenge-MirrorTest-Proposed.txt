@@ -1,0 +1,18 @@
+Mirror test of A2-08 and A2-07 as proposed, made in memory only (no file written): silhouette against itself flipped end for end, whole / ends (first and last fifth). 1.00 = the two ends are one outline. Scales: 0.85 px/m (phone, full station) and 2.7 px/m (tablet, the Dock shot at a full station).
+Freighter today                                            side 0.85: 0.95/0.86 | side 2.70: 0.93/0.82 | top 0.85: 0.76/0.48 | top 2.70: 0.81/0.53 |
+  (a) aft pair of containers removed (13.6 m of bare spine) side 0.85: 0.87/0.77 | side 2.70: 0.83/0.66 | top 0.85: 0.61/0.29 | top 2.70: 0.62/0.28 |
+  (b) bells 3.67 to 7.5 m, engine block 10.1 to 6.3 m only side 0.85: 0.95/0.86 | side 2.70: 0.94/0.82 | top 0.85: 0.76/0.48 | top 2.70: 0.80/0.52 |
+  (a)+(b)                                                  side 0.85: 0.87/0.76 | side 2.70: 0.83/0.66 | top 0.85: 0.61/0.28 | top 2.70: 0.62/0.27 |
+  (a)+(b)+(c) cab to a 12-sided drum 7.2 x 11.7 m          side 0.85: 0.86/0.74 | side 2.70: 0.83/0.65 | top 0.85: 0.59/0.23 | top 2.70: 0.60/0.23 |
+  (c) the drum cab only                                    side 0.85: 0.94/0.84 | side 2.70: 0.93/0.81 | top 0.85: 0.74/0.43 | top 2.70: 0.79/0.48 |
+Settler today                                              side 0.85: 0.79/0.80 | side 2.70: 0.79/0.75 | top 0.85: 0.79/0.80 | top 2.70: 0.79/0.75 |
+  nose plate 20.7 to 31 m only                             side 0.85: 0.78/0.76 | side 2.70: 0.79/0.73 | top 0.85: 0.78/0.76 | top 2.70: 0.79/0.73 |
+  nose plate, thrust plate 23.4 to 17 m, bell pitch 8.04 to 8.7 side 0.85: 0.78/0.76 | side 2.70: 0.79/0.73 | top 0.85: 0.78/0.76 | top 2.70: 0.79/0.73 |
+
+Variants (mine), to find what does move the outline at these sizes:
+Freighter (a) + engine block no taller than the spine (7 m) side 0.85: 0.89/0.82 | side 2.70: 0.85/0.72 | top 0.85: 0.61/0.29 | top 2.70: 0.62/0.29 |
+Freighter aft two pairs removed (27 m of bare spine)       side 0.85: 0.80/0.77 | side 2.70: 0.72/0.66 | top 0.85: 0.43/0.29 | top 2.70: 0.43/0.28 |
+Settler nose as a shield 31 m wide and 3 m deep (z -57 to -60, 31 m to 20 m) side 0.85: 0.78/0.75 | side 2.70: 0.79/0.71 | top 0.85: 0.78/0.75 | top 2.70: 0.79/0.71 |
+Settler nose as a shield 31 m wide and 5 m deep (z -55 to -60, 31 m to 14 m) side 0.85: 0.78/0.75 | side 2.70: 0.79/0.72 | top 0.85: 0.78/0.75 | top 2.70: 0.79/0.72 |
+Settler nose plate 31 m and 2.4 m thick                    side 0.85: 0.78/0.76 | side 2.70: 0.78/0.70 | top 0.85: 0.78/0.76 | top 2.70: 0.78/0.70 |
+  the 5 m shield and the thrust plate at 17 m              side 0.85: 0.78/0.75 | side 2.70: 0.79/0.72 | top 0.85: 0.78/0.75 | top 2.70: 0.79/0.72 |

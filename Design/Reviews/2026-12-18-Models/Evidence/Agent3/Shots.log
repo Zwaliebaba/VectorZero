@@ -1,0 +1,57 @@
+== --station start --az 25 --el 14 --mode clay --px 1200 --name J01-Start-Keel-Collar-clay --width 44 --target 0,50,0
+SHOT J01-Start-Keel-Collar-clay.png mode=clay az=25 el=14 width_m=44.000 m_per_px=0.03667 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station start --az 25 --el 14 --mode clay --px 1200 --name J02-Start-Collar-Core-clay --width 60 --target 0,92,0
+SHOT J02-Start-Collar-Core-clay.png mode=clay az=25 el=14 width_m=60.000 m_per_px=0.05000 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station start --az 25 --el -14 --mode clay --px 1200 --name J03-Start-Core-underside-clay --width 70 --target 0,92,0
+SHOT J03-Start-Core-underside-clay.png mode=clay az=25 el=-14 width_m=70.000 m_per_px=0.05833 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station start --az 25 --el 14 --mode star --px 1200 --name J04-Start-Core-Cap-star --width 70 --target 0,118,0
+SHOT J04-Start-Core-Cap-star.png mode=star az=25 el=14 width_m=70.000 m_per_px=0.05833 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --part Collar --az 30 --el 18 --mode clay --px 1200 --name P01-Collar-clay --width 40
+SHOT P01-Collar-clay.png mode=clay az=30 el=18 width_m=40.000 m_per_px=0.03333 sun_az=-10 sun_el=30 lamps=lit camera=ortho
+== --part CommandCore --az 18 --el 10 --mode star --px 1400 --name P02-CommandCore-lock-star --width 34 --target 0,15,30
+SHOT P02-CommandCore-lock-star.png mode=star az=18 el=10 width_m=34.000 m_per_px=0.02429 sun_az=-22 sun_el=30 lamps=lit camera=ortho
+== --part CommandCore --az 18 --el 10 --mode clay --px 1400 --name P03-CommandCore-lock-clay --width 34 --target 0,15,30
+SHOT P03-CommandCore-lock-clay.png mode=clay az=18 el=10 width_m=34.000 m_per_px=0.02429 sun_az=-22 sun_el=30 lamps=lit camera=ortho
+== --part CommandCore --az -40 --el 12 --mode star --px 1400 --name P04-CommandCore-corner-star --width 30 --target -20,16,20
+Shoot3D.py: error: argument --target: expected one argument
+== --part CommandCore --az 0 --el 0 --mode albedo --px 1200 --name P05-CommandCore-door-albedo --width 9 --target=0,15,36
+SHOT P05-CommandCore-door-albedo.png mode=albedo az=0 el=0 width_m=9.000 m_per_px=0.00750 sun_az=-40 sun_el=30 lamps=lit camera=ortho
+== --part CommandCore --az -40 --el 12 --mode star --px 1400 --name P04-CommandCore-corner-star --width 30 --target=-20,16,20
+SHOT P04-CommandCore-corner-star.png mode=star az=-40 el=12 width_m=30.000 m_per_px=0.02143 sun_az=-80 sun_el=30 lamps=lit camera=ortho
+== --station full --az 25 --el 14 --mode clay --px 1200 --name J05-Full-Keel-Depot-clay --width 64 --target=0,62,0
+SHOT J05-Full-Keel-Depot-clay.png mode=clay az=25 el=14 width_m=64.000 m_per_px=0.05333 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station full --az 25 --el 14 --mode clay --px 1200 --name J06-Full-Depot-Shipyard-clay --width 70 --target=0,110,0
+SHOT J06-Full-Depot-Shipyard-clay.png mode=clay az=25 el=14 width_m=70.000 m_per_px=0.05833 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station full --az 25 --el 14 --mode clay --px 1200 --name J07-Full-Shipyard-Habitat-clay --width 80 --target=0,238,0
+SHOT J07-Full-Shipyard-Habitat-clay.png mode=clay az=25 el=14 width_m=80.000 m_per_px=0.06667 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station full --az 25 --el 14 --mode clay --px 1200 --name J08-Full-Habitat-Dock-clay --width 80 --target=0,318,0
+SHOT J08-Full-Habitat-Dock-clay.png mode=clay az=25 el=14 width_m=80.000 m_per_px=0.06667 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station full --az 25 --el 14 --mode clay --px 1200 --name J09-Full-Dock-Command-clay --width 90 --target=0,378,0
+SHOT J09-Full-Dock-Command-clay.png mode=clay az=25 el=14 width_m=90.000 m_per_px=0.07500 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station full --az 25 --el 14 --mode clay --px 1200 --name J10-Full-Command-Lab-clay --width 90 --target=0,462,0
+SHOT J10-Full-Command-Lab-clay.png mode=clay az=25 el=14 width_m=90.000 m_per_px=0.07500 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station full --az 25 --el 14 --mode clay --px 1200 --name J11-Full-Lab-Array-clay --width 56 --target=0,500,0
+SHOT J11-Full-Lab-Array-clay.png mode=clay az=25 el=14 width_m=56.000 m_per_px=0.04667 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station full --az 25 --el 14 --mode clay --px 1200 --name J12-Full-Array-Tip-clay --width 50 --target=0,580,0
+SHOT J12-Full-Array-Tip-clay.png mode=clay az=25 el=14 width_m=50.000 m_per_px=0.04167 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station Depot=1,Shipyard=3,Command=1 --building Shipyard --az 25 --el 14 --mode star --px 1200 --name S01-BuildFrame-Shipyard3-star
+SHOT S01-BuildFrame-Shipyard3-star.png mode=star az=25 el=14 width_m=296.537 m_per_px=0.24711 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --station Command=2,Habitat=1 --building Habitat --az 25 --el 14 --mode clay --px 1200 --name S02-BuildFrame-Habitat1-clay --width 90 --target=0,64,0
+SHOT S02-BuildFrame-Habitat1-clay.png mode=clay az=25 el=14 width_m=90.000 m_per_px=0.07500 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+== --part ShieldCoil --az 20 --el 25 --mode clay --px 1000 --name P06-ShieldCoil-node-clay --width 14 --target=125,0,0
+SHOT P06-ShieldCoil-node-clay.png mode=clay az=20 el=25 width_m=14.000 m_per_px=0.01400 sun_az=-20 sun_el=30 lamps=lit camera=ortho
+== --part DockArm --az 90 --el 0 --mode albedo --px 1000 --name P07-DockArm-door-albedo --width 7 --target=55,6,0
+SHOT P07-DockArm-door-albedo.png mode=albedo az=90 el=0 width_m=7.000 m_per_px=0.00700 sun_az=50 sun_el=30 lamps=lit camera=ortho
+== --part HabitatRing --az 30 --el 14 --mode star --px 1400 --name P08-HabitatRing-close-star --width 40 --target=12,6,18
+SHOT P08-HabitatRing-close-star.png mode=star az=30 el=14 width_m=40.000 m_per_px=0.02857 sun_az=-10 sun_el=30 lamps=lit camera=ortho
+== --part DepotTank --az 20 --el 10 --mode clay --px 1000 --name P09-DepotTank-clay
+SHOT P09-DepotTank-clay.png mode=clay az=20 el=10 width_m=26.362 m_per_px=0.02636 sun_az=-20 sun_el=30 lamps=lit camera=ortho
+== --part Keel --az 25 --el 14 --mode star --px 1400 --name P10-Keel-body-star --width 46 --target=0,22,0
+SHOT P10-Keel-body-star.png mode=star az=25 el=14 width_m=46.000 m_per_px=0.03286 sun_az=-15 sun_el=30 lamps=lit camera=ortho
+extra software-preview frame: ReviewDriver review-full phone dump:Agent3/p-full-msaa4.json ; SCREEN_PREVIEW_MSAA=4 Tools/ScreenPreview/Render.py -> Agent3/p-full-msaa4.png (driver_exit=0 render_exit=0)
+== challenge round: mock-up frames by a scratch copy of Shoot3D.py (/tmp/claude-0/s/830263597628/scratchpad/agent3/Shoot3Dmock.py) that draws a primitive socket in place of each Collar; a proposal drawing, not a game file; no .glb written
+SHOT C01-MockSocket-r12-start-clay.png mode=clay az=25 el=14 width_m=70.000 m_per_px=0.07778 (mock: 792 flat-shaded vertices a collar, 24 shells)
+SHOT C02-Today-start-clay.png mode=clay az=25 el=14 width_m=70.000 m_per_px=0.07778
+C03-Today-vs-MockSocket-pair.png = C02 beside C01
+SHOT C04-MockSocket-r16-start-clay.png mode=clay az=25 el=14 width_m=70.000 (arms to 16 m)
+SHOT C05-MockSocket-r12-start-black.png, C06-Today-start-black.png mode=black az=25 el=14 300 px, whole start station

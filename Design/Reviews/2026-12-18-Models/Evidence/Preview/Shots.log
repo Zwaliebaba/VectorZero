@@ -1,0 +1,115 @@
+p-arrival-07-side-103	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:103000	driver_exit=0	render_exit=0	seconds=39
+p-full	group=Gameplay	driver=ReviewDriver	scenario=review-full	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=94
+p-founding-dark	group=Gameplay	driver=Driver	scenario=base-founding	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=65
+p-start	group=Gameplay	driver=Driver	scenario=base-start	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=93
+p-week1	group=Gameplay	driver=Driver	scenario=base-week1	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=98
+p-building	group=Gameplay	driver=Driver	scenario=base-building	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=97
+p-dock-rest	group=Gameplay	driver=Driver	scenario=base-dock	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=109
+p-dock-close	group=Gameplay	driver=Driver	scenario=base-dock	size=phone	actions=wait:1300	driver_exit=0	render_exit=0	seconds=110
+p-siege	group=Gameplay	driver=Driver	scenario=base-siege	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=103
+p-full-shield	group=Gameplay	driver=ReviewDriver	scenario=review-full-shield	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=151
+p-full-dock-close	group=Gameplay	driver=ReviewDriver	scenario=review-full-dock	size=phone	actions=wait:1300	driver_exit=0	render_exit=0	seconds=206
+t-founding-dark	group=Gameplay	driver=Driver	scenario=base-founding	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=176
+t-start	group=Gameplay	driver=Driver	scenario=base-start	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=made in an earlier run
+t-dock-rest	group=Gameplay	driver=Driver	scenario=base-dock	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=289
+t-dock-close	group=Gameplay	driver=Driver	scenario=base-dock	size=tablet	actions=wait:1300	driver_exit=0	render_exit=0	seconds=294
+t-full	group=Gameplay	driver=ReviewDriver	scenario=review-full	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=328
+t-full-dock-close	group=Gameplay	driver=ReviewDriver	scenario=review-full-dock	size=tablet	actions=wait:1300	driver_exit=0	render_exit=0	seconds=368
+t-siege	group=Gameplay	driver=Driver	scenario=base-siege	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=162
+t-full-shield	group=Gameplay	driver=ReviewDriver	scenario=review-full-shield	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=223
+d-dock-close	group=Gameplay	driver=Driver	scenario=base-dock	size=desktop	actions=wait:1300	driver_exit=0	render_exit=0	seconds=215
+d-start	group=Gameplay	driver=Driver	scenario=base-start	size=desktop	actions=-	driver_exit=0	render_exit=0	seconds=261
+t-arrival-02-hollin-012	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:12000	driver_exit=0	render_exit=0	seconds=98
+d-full	group=Gameplay	driver=ReviewDriver	scenario=review-full	size=desktop	actions=-	driver_exit=0	render_exit=0	seconds=248
+p-motion-depart-00	group=Motion	driver=Driver	scenario=base-depart	size=phone	actions=wait:1300 wait:16 wait:400	driver_exit=0	render_exit=0	seconds=72
+p-motion-depart-01	group=Motion	driver=Driver	scenario=base-depart	size=phone	actions=wait:1300 wait:16 wait:600	driver_exit=0	render_exit=0	seconds=72
+p-motion-depart-02	group=Motion	driver=Driver	scenario=base-depart	size=phone	actions=wait:1300 wait:16 wait:800	driver_exit=0	render_exit=0	seconds=72
+p-motion-depart-03	group=Motion	driver=Driver	scenario=base-depart	size=phone	actions=wait:1300 wait:16 wait:1000	driver_exit=0	render_exit=0	seconds=73
+d-full-dock-close	group=Gameplay	driver=ReviewDriver	scenario=review-full-dock	size=desktop	actions=wait:1300	driver_exit=0	render_exit=0	seconds=371
+t-arrival-03-wreck-031	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:31000	driver_exit=0	render_exit=0	seconds=195
+p-motion-depart-04	group=Motion	driver=Driver	scenario=base-depart	size=phone	actions=wait:1300 wait:16 wait:1200	driver_exit=0	render_exit=0	seconds=69
+p-motion-depart-05	group=Motion	driver=Driver	scenario=base-depart	size=phone	actions=wait:1300 wait:16 wait:1400	driver_exit=0	render_exit=0	seconds=69
+t-arrival-02-hollin-020	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:20000	driver_exit=0	render_exit=0	seconds=238
+p-motion-dockglide-00	group=Motion	driver=Driver	scenario=base-dock	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=74
+p-motion-dockglide-01	group=Motion	driver=Driver	scenario=base-dock	size=phone	actions=wait:300	driver_exit=0	render_exit=0	seconds=75
+d-full-shield	group=Gameplay	driver=ReviewDriver	scenario=review-full-shield	size=desktop	actions=-	driver_exit=0	render_exit=0	seconds=440
+p-motion-dockglide-02	group=Motion	driver=Driver	scenario=base-dock	size=phone	actions=wait:600	driver_exit=0	render_exit=0	seconds=86
+p-motion-dockglide-03	group=Motion	driver=Driver	scenario=base-dock	size=phone	actions=wait:900	driver_exit=0	render_exit=0	seconds=87
+t-arrival-03-wreck-033	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:33000	driver_exit=0	render_exit=0	seconds=195
+t-arrival-04-station-042	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:42000	driver_exit=0	render_exit=0	seconds=172
+t-arrival-03-wreck-035	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:35000	driver_exit=0	render_exit=0	seconds=198
+p-motion-turnover-00	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:97200	driver_exit=0	render_exit=0	seconds=43
+p-motion-dockglide-04	group=Motion	driver=Driver	scenario=base-dock	size=phone	actions=wait:1200	driver_exit=0	render_exit=0	seconds=84
+p-motion-turnover-01	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:97450	driver_exit=0	render_exit=0	seconds=51
+p-motion-turnover-02	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:97700	driver_exit=0	render_exit=0	seconds=71
+p-motion-turnover-03	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:97950	driver_exit=0	render_exit=0	seconds=73
+t-arrival-04-station-062	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:62000	driver_exit=0	render_exit=0	seconds=231
+p-motion-turnover-04	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:98200	driver_exit=0	render_exit=0	seconds=79
+p-motion-turnover-05	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:98450	driver_exit=0	render_exit=0	seconds=72
+t-arrival-05-bell-066	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:66000	driver_exit=0	render_exit=0	seconds=264
+p-motion-lock-00	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:106000	driver_exit=0	render_exit=0	seconds=60
+p-motion-lock-01	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:106250	driver_exit=0	render_exit=0	seconds=66
+t-arrival-05-bell-069	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:69000	driver_exit=0	render_exit=0	seconds=285
+t-arrival-05-bell-072	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:72000	driver_exit=0	render_exit=0	seconds=294
+p-motion-lock-02	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:106500	driver_exit=0	render_exit=0	seconds=106
+p-motion-lock-03	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:106750	driver_exit=0	render_exit=0	seconds=109
+p-motion-lock-04	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:107000	driver_exit=0	render_exit=0	seconds=136
+p-motion-lock-05	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:107250	driver_exit=0	render_exit=0	seconds=139
+p-motion-bell-00	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:70000	driver_exit=0	render_exit=0	seconds=117
+p-motion-bell-01	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:70100	driver_exit=0	render_exit=0	seconds=116
+t-arrival-05-bell-075	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:75000	driver_exit=0	render_exit=0	seconds=492
+p-motion-bell-02	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:70200	driver_exit=0	render_exit=0	seconds=97
+p-motion-bell-03	group=Motion	driver=Driver	scenario=arrival	size=phone	actions=wait:70300	driver_exit=0	render_exit=0	seconds=92
+t-arrival-06-behind-078	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:78000	driver_exit=0	render_exit=0	seconds=674
+p-motion-turn-00	group=Motion	driver=Driver	scenario=base-week1	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=215
+p-motion-turn-01	group=Motion	driver=Driver	scenario=base-week1	size=phone	actions=pan:8,0	driver_exit=0	render_exit=0	seconds=221
+p-motion-turn-02	group=Motion	driver=Driver	scenario=base-week1	size=phone	actions=pan:16,0	driver_exit=0	render_exit=0	seconds=177
+p-motion-turn-03	group=Motion	driver=Driver	scenario=base-week1	size=phone	actions=pan:24,0	driver_exit=0	render_exit=0	seconds=172
+t-arrival-07-side-096	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:96000	driver_exit=0	render_exit=0	seconds=567
+t-arrival-06-behind-090	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:90000	driver_exit=0	render_exit=0	seconds=936
+p-motion-fullturn-00	group=Motion	driver=ReviewDriver	scenario=review-full	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=185
+p-motion-fullturn-01	group=Motion	driver=ReviewDriver	scenario=review-full	size=phone	actions=pan:8,0	driver_exit=0	render_exit=0	seconds=180
+t-arrival-07-side-099	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:99000	driver_exit=0	render_exit=0	seconds=426
+t-arrival-06-behind-095	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:95000	driver_exit=0	render_exit=0	seconds=1135
+p-motion-fullturn-02	group=Motion	driver=ReviewDriver	scenario=review-full	size=phone	actions=pan:16,0	driver_exit=0	render_exit=0	seconds=162
+p-motion-fullturn-03	group=Motion	driver=ReviewDriver	scenario=review-full	size=phone	actions=pan:24,0	driver_exit=0	render_exit=0	seconds=168
+t-arrival-07-side-101	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:101000	driver_exit=0	render_exit=0	seconds=319
+t-arrival-07-side-103	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:103000	driver_exit=0	render_exit=0	seconds=315
+p-motion-shield-00	group=Motion	driver=Driver	scenario=base-shield-5	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=114
+p-motion-shield-01	group=Motion	driver=Driver	scenario=base-shield-5	size=phone	actions=wait:1500	driver_exit=0	render_exit=0	seconds=108
+t-arrival-07-side-105	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:105000	driver_exit=0	render_exit=0	seconds=279
+p-motion-shield-02	group=Motion	driver=Driver	scenario=base-shield-5	size=phone	actions=wait:3000	driver_exit=0	render_exit=0	seconds=111
+p-motion-struck-00	group=Motion	driver=Driver	scenario=base-shield-struck	size=phone	actions=-	driver_exit=0	render_exit=0	seconds=114
+t-arrival-07-side-107	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:107000	driver_exit=0	render_exit=0	seconds=275
+p-motion-struck-01	group=Motion	driver=Driver	scenario=base-shield-struck	size=phone	actions=wait:200	driver_exit=0	render_exit=0	seconds=96
+t-arrival-08-upbell-109	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:109000	driver_exit=0	render_exit=0	seconds=247
+t-arrival-08-upbell-114	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:114000	driver_exit=0	render_exit=0	seconds=247
+p-motion-struck-02	group=Motion	driver=Driver	scenario=base-shield-struck	size=phone	actions=wait:400	driver_exit=0	render_exit=0	seconds=95
+t-arrival-09-control-124	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:124000	driver_exit=0	render_exit=0	seconds=224
+t-arrival-10-up-1500	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:124000 tap:Bring the station up wait:1500	driver_exit=0	render_exit=0	seconds=175
+p-arrival-02-hollin-020	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:20000	driver_exit=0	render_exit=0	seconds=42
+t-arrival-10-up-7000	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:124000 tap:Bring the station up wait:7000	driver_exit=0	render_exit=0	seconds=120
+t-arrival-10-up-2600	group=Arrival	driver=Driver	scenario=arrival	size=tablet	actions=wait:124000 tap:Bring the station up wait:2600	driver_exit=0	render_exit=0	seconds=133
+p-arrival-03-wreck-033	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:33000	driver_exit=0	render_exit=0	seconds=34
+p-arrival-04-station-052	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:52000	driver_exit=0	render_exit=0	seconds=27
+p-arrival-05-bell-072	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:72000	driver_exit=0	render_exit=0	seconds=36
+p-arrival-08-upbell-112	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:112000	driver_exit=0	render_exit=0	seconds=34
+p-arrival-07-side-107	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:107000	driver_exit=0	render_exit=0	seconds=43
+p-arrival-06-behind-090	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:90000	driver_exit=0	render_exit=0	seconds=51
+p-arrival-09-control-124	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:124000	driver_exit=0	render_exit=0	seconds=41
+p-arrival-10-up-7000	group=Arrival	driver=Driver	scenario=arrival	size=phone	actions=wait:124000 tap:Bring the station up wait:7000	driver_exit=0	render_exit=0	seconds=53
+t-lost	group=Gameplay	driver=Driver	scenario=base-lost	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=145
+t-recovering	group=Gameplay	driver=Driver	scenario=base-recovering	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=155
+t-mid	group=Gameplay	driver=ReviewDriver	scenario=review-mid	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=186
+t-command4	group=Gameplay	driver=Driver	scenario=base-command4	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=163
+t-full-dark	group=Gameplay	driver=ReviewDriver	scenario=review-full-dark	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=264
+t-shield-1	group=Gameplay	driver=Driver	scenario=base-shield-1	size=tablet	actions=-	driver_exit=0	render_exit=0	seconds=275
+t-turned-600	group=Gameplay	driver=Driver	scenario=base-week1	size=tablet	actions=pan:600,0	driver_exit=0	render_exit=0	seconds=278
+p-motion-fullturn-00..03 redrawn 07:35 with ReviewDriver 'from:390,380 pan:N,0' (the first run's drag started over a panel and did not turn the station)
+t-shield-struck	group=Gameplay	driver=Driver	scenario=base-shield-struck	size=tablet	actions=wait:300	driver_exit=0	render_exit=0	seconds=308
+t-dock-freighter	group=Gameplay	driver=Driver	scenario=base-dock-freighter	size=tablet	actions=wait:1300	driver_exit=0	render_exit=0	seconds=167
+t-full-turned-1800	group=Gameplay	driver=ReviewDriver	scenario=review-full	size=tablet	actions=pan:1800,0	driver_exit=0	render_exit=0	seconds=237
+d-arrival-05-bell-072	group=Arrival	driver=Driver	scenario=arrival	size=desktop	actions=wait:72000	driver_exit=0	render_exit=0	seconds=171
+d-arrival-02-hollin-020	group=Arrival	driver=Driver	scenario=arrival	size=desktop	actions=wait:20000	driver_exit=0	render_exit=0	seconds=225
+d-arrival-07-side-107	group=Arrival	driver=Driver	scenario=arrival	size=desktop	actions=wait:107000	driver_exit=0	render_exit=0	seconds=168
+d-arrival-08-upbell-112	group=Arrival	driver=Driver	scenario=arrival	size=desktop	actions=wait:112000	driver_exit=0	render_exit=0	seconds=166

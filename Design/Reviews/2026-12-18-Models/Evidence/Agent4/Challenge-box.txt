@@ -1,0 +1,32 @@
+What a re-unwrap of the blank faces costs. Blank: a textured triangle under 8 texels a metre. Buried triangles are taken out first.
+box: UV from the world axis the face looks along most (6 charts); a vertex splits where its blank triangles look along different axes.
+planar: one chart a flat face; a vertex splits wherever two flat faces that share it are not one plane (every edge of a smooth round form).
+span: islands (same axis, joined by an edge) wider than one 512 px tile at the density, and the vertices their cuts add (2 an edge cut).
+part, class, verticesNow, afterBuriedOut, blankTriangles, boxAdds, planarAdds, islands, islandsOverSpan, cutVertices, widestIslandMeters, boxAddsWithBuriedLeftIn
+Keel, station, 3797, 3003, 1527, 707, 1750, 305, 0, 0, 32.9, 1048
+DepotTier, station, 992, 833, 428, 124, 476, 100, 0, 0, 16.0, 172
+DepotTank, station, 2918, 2153, 1858, 609, 1805, 353, 0, 0, 15.3, 1392
+ShipyardEnd, station, 1118, 946, 600, 320, 824, 136, 0, 0, 14.6, 440
+ShipyardBay, station, 2112, 1800, 1308, 732, 1934, 266, 0, 0, 40.8, 1008
+HabitatRing, station, 4646, 3992, 3211, 1602, 4029, 756, 2, 136, 52.4, 2904
+DockHub, station, 1672, 1216, 760, 316, 796, 174, 0, 0, 19.3, 1084
+DockArm, station, 3112, 2138, 1053, 526, 1382, 333, 0, 0, 8.8, 1372
+CommandCore, station, 6424, 4648, 2662, 1349, 3442, 796, 1, 10, 45.1, 2688
+CommandDeck, station, 2448, 1598, 716, 362, 874, 215, 2, 18, 43.3, 1092
+CommandCap, station, 1380, 1102, 817, 394, 942, 194, 1, 8, 43.4, 704
+LabCore, station, 2672, 2044, 1272, 624, 1604, 318, 0, 0, 18.4, 1528
+LabBoom, station, 1316, 853, 346, 158, 456, 80, 0, 0, 29.0, 200
+ArrayMast, station, 3036, 2177, 1083, 303, 979, 238, 0, 0, 23.0, 357
+ArrayTip, station, 1498, 1129, 692, 402, 1114, 108, 0, 0, 3.7, 408
+Collar, station, 2886, 2328, 1196, 704, 1720, 218, 0, 0, 14.0, 840
+BuildFrame, station, 2848, 2348, 1168, 844, 1896, 184, 0, 0, 6.9, 848
+ShieldCoil, station, 2880, 2880, 3600, 1676, 4816, 364, 0, 0, 34.0, 1728
+SeatShip, ship, 2812, 2030, 1056, 322, 1034, 185, 0, 0, 25.9, 496
+SurveyShip, ship, 4200, 3312, 1895, 664, 2173, 400, 0, 0, 23.8, 852
+GuardShip, ship, 4976, 3508, 2752, 877, 2616, 626, 1, 4, 46.0, 1468
+Freighter, ship, 9496, 7452, 4345, 2075, 6181, 855, 13, 236, 89.7, 3364
+Settler, ship, 10744, 8318, 7540, 2514, 8256, 1712, 22, 108, 32.3, 4104
+Trader, ship, 7610, 5190, 2592, 868, 3284, 489, 4, 68, 65.8, 1560
+Raider, ship, 3312, 2586, 723, 304, 831, 138, 0, 0, 26.0, 472
+station: vertices now 47755, buried out 37188 (-22.1%), box adds 11752 (+31.6%), planar adds 30839 (+82.9%), span cuts add 172 in 6 islands; box with the buried left in adds 19813 to 47755
+ship: vertices now 43150, buried out 32396 (-24.9%), box adds 7624 (+23.5%), planar adds 24375 (+75.2%), span cuts add 416 in 40 islands; box with the buried left in adds 12316 to 43150

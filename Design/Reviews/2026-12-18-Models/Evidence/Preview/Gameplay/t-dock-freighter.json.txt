@@ -1,0 +1,50 @@
+OUTPOST
+CRADLE
+LIVE
+Command level
+2
+Build sites
+7 / 7
+Staff assigned
+6 / 7
+Light to Veil
+1.33 s
+SHIPS
+1 / 1 DOCKED
+Freighter
+Docked at Cradle · tap to send
+CONSTRUCTION
+2 / 3 SLOTS
+Habitat 1
+12 min
+Upgrade in progress
+Mine 4
+queued
+ends 21:32
+Queue construction
+RESEARCH
+0 / 2 SLOTS
+Queue research
+OPERATIONS
+1 NEEDS YOU
+›
+REQUIRES ATTENTION
+Raider scout inbound
+Burning hard towards Hollin. Earliest at Cradle Fri 10:30.
+Decide by Day 5 10:30
+Seen 3 min ago
+ACTIVE
+Construction · 2 jobs
+next ends 19:12
+LOG
+Command 2 finished
+Seven build sites, and the Dock is allowed.
+Day 2 13:55
+Survey ship at Veil
+Veil is surveyed: two fewer sites than Cradle.
+Day 1 14:32
+Seen 2 days 4 h ago
+NEXT NEWS
+Habitat 1 ends
+In 12 min.
+19:12

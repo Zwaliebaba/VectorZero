@@ -1,0 +1,5 @@
+frame                          face sRGB        face Y  wall Y median   min    max   face/wall
+t-arrival-05-bell-066          (152, 145, 135)  0.287   0.101        0.007  0.257    2.8
+t-arrival-05-bell-069          (223, 161, 136)  0.430   0.100        0.007  0.257    4.3
+t-arrival-05-bell-072          (255, 255, 182)  0.962   0.100        0.007  0.257    9.6
+t-arrival-05-bell-075          (255, 255, 255)  1.000   0.100        0.007  0.257   10.0

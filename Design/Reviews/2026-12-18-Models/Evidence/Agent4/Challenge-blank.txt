@@ -1,0 +1,7 @@
+Share of textured area whose UV centre lies in atlas tile 0 (u 0-0.25, v 0-0.25), and under 8 texels a metre, by material; 25 lit parts
+hull: textured area 66065 m2; in tile 0 0.767; under 8 texels a metre 0.767; density of tile-0 faces, area-weighted median 1.76, 90th percentile 2.11 texels a metre
+panel: textured area 72893 m2; in tile 0 0.763; under 8 texels a metre 0.769; density of tile-0 faces, area-weighted median 1.76, 90th percentile 2.09 texels a metre
+SeatShip hull: 448 m2, in tile 0 0.929, under 8 texels a metre 0.929
+SeatShip panel: 333 m2, in tile 0 0.473, under 8 texels a metre 0.473
+CommandCore hull: 6960 m2, in tile 0 0.480, under 8 texels a metre 0.480
+Keel panel: 4753 m2, in tile 0 0.363, under 8 texels a metre 0.363

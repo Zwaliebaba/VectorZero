@@ -1,0 +1,35 @@
+1
+2
+1
+1
+OUTPOST
+CRADLE
+LIVE
+Command level
+1
+Build sites
+3 / 6
+Staff assigned
+2 / 6
+Light to Veil
+1.33 s
+SHIPS
+NONE
+CONSTRUCTION
+0 / 2 SLOTS
+Queue construction
+OPERATIONS
+ALL CLEAR
+›
+UPCOMING
+Cradle under siege
+Raiders take the stores at Day 2 07:00. Help that beats them, or paying them off, ends it.
+Due Day 2 07:00
+LOG
+Outpost founded on Cradle
+Mine 1 and Ice works 1 are running.
+07:00
+NEXT NEWS
+Cradle under siege
+In 1 day.
+Day 2 07:00

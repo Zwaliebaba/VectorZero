@@ -1,0 +1,11 @@
+frame,a,b,boxOverlapMeters,crossings,crossingExtentMeters,crossingCentre
+p-full,22:DockArm,47:SurveyShip,1.8x11.6x17.9,0,,
+p-full,24:DockArm,48:GuardShip,4.3x11.6x12.3,0,,
+p-full,26:DockArm,49:Settler,3.6x11.6x10.2,0,,
+p-full,28:DockArm,50:Freighter,3.8x10.8x19.1,0,,
+p-full,30:DockArm,51:GuardShip,4.3x11.6x12.3,0,,
+p-full,31:CommandCore,46:SeatShip,9.6x30.0x6.1,0,,
+p-full,31:CommandCore,52:SurveyShip,14.2x21.0x8.6,0,,
+p-full,46:SeatShip,53:Freighter,5.5x10.8x3.9,0,,
+p-full,47:SurveyShip,49:Settler,43.3x4.2x32.3,326,4.1x2.7x8.0,83.6 360.5 -30.4
+p-full,49:Settler,51:GuardShip,59.3x5.2x31.8,705,14.3x2.4x8.7,83.4 327.5 -30.4

@@ -1,0 +1,29 @@
+{
+  "note": "Answers of three independent language-model readers (fresh sessions, given only the role list and the sheets in order; none could see the key). Transcribed by the lead from each reader's returned tables. ship: role as answered; nose: left or right; conf: high/medium/low.",
+  "readers": {
+    "Reader 1": {
+      "Cold-1-Side-Normalized.png": {"A":["Raider","right","medium"],"B":["Trader","right","high"],"C":["SurveyShip","right","high"],"D":["GuardShip","right","high"],"E":["Settler","right","low"],"F":["SeatShip","right","medium"],"G":["Freighter","left","low"]},
+      "Cold-2-ThreeQuarter-Normalized.png": {"H":["GuardShip","left","high"],"J":["Trader","right","high"],"K":["Raider","right","medium"],"L":["SeatShip","left","medium"],"M":["Settler","right","low"],"N":["SurveyShip","right","high"],"P":["Freighter","left","high"]},
+      "Learned-1-Side-PhoneFull.png": {"1":["GuardShip","right","medium"],"2":["Freighter","right","high"],"3":["SeatShip","right","medium"],"4":["Raider","left","medium"],"5":["Trader","left","high"],"6":["Settler","right","high"],"7":["SurveyShip","right","high"]},
+      "Learned-2-ThreeQuarter-PhoneFull.png": {"Q":["Raider","right","medium"],"R":["Trader","right","high"],"S":["Settler","right","high"],"T":["SurveyShip","right","medium"],"U":["GuardShip","right","medium"],"V":["SeatShip","right","low"],"W":["Freighter","right","high"]},
+      "Learned-3-ThreeQuarter-DockShot.png": {"a":["Trader","left","high"],"b":["Raider","right","high"],"c":["Freighter","left","high"],"d":["GuardShip","left","high"],"e":["SurveyShip","right","high"],"f":["SeatShip","right","medium"],"g":["Settler","right","high"]},
+      "Learned-4-Top-PhoneFull.png": {"t":["SeatShip","right","low"],"u":["SurveyShip","left","high"],"v":["Raider","left","high"],"w":["Settler","right","high"],"x":["GuardShip","right","high"],"y":["Trader","right","high"],"z":["Freighter","right","high"]}
+    },
+    "Reader 2": {
+      "Cold-1-Side-Normalized.png": {"A":["Raider","right","medium"],"B":["Trader","right","high"],"C":["SurveyShip","right","high"],"D":["GuardShip","right","high"],"E":["Settler","right","medium"],"F":["SeatShip","right","medium"],"G":["Freighter","left","high"]},
+      "Cold-2-ThreeQuarter-Normalized.png": {"H":["GuardShip","left","high"],"J":["Trader","right","high"],"K":["Raider","right","high"],"L":["SeatShip","left","medium"],"M":["Settler","right","medium"],"N":["SurveyShip","right","high"],"P":["Freighter","left","high"]},
+      "Learned-1-Side-PhoneFull.png": {"1":["GuardShip","right","medium"],"2":["Freighter","right","high"],"3":["SeatShip","right","high"],"4":["Raider","left","high"],"5":["Trader","left","high"],"6":["Settler","right","medium"],"7":["SurveyShip","right","high"]},
+      "Learned-2-ThreeQuarter-PhoneFull.png": {"Q":["Raider","right","medium"],"R":["Trader","right","high"],"S":["Settler","right","high"],"T":["SurveyShip","right","medium"],"U":["GuardShip","right","medium"],"V":["SeatShip","right","low"],"W":["Freighter","right","high"]},
+      "Learned-3-ThreeQuarter-DockShot.png": {"a":["Trader","left","high"],"b":["Raider","right","high"],"c":["Freighter","left","high"],"d":["GuardShip","left","high"],"e":["SurveyShip","right","high"],"f":["SeatShip","right","medium"],"g":["Settler","right","high"]},
+      "Learned-4-Top-PhoneFull.png": {"t":["SeatShip","right","low"],"u":["SurveyShip","left","high"],"v":["Raider","left","high"],"w":["Settler","right","medium"],"x":["GuardShip","right","medium"],"y":["Trader","right","high"],"z":["Freighter","right","high"]}
+    },
+    "Reader 3": {
+      "Cold-1-Side-Normalized.png": {"A":["Raider","right","medium"],"B":["Trader","right","medium"],"C":["SurveyShip","right","high"],"D":["GuardShip","right","high"],"E":["Settler","right","low"],"F":["SeatShip","right","medium"],"G":["Freighter","left","low"]},
+      "Cold-2-ThreeQuarter-Normalized.png": {"H":["GuardShip","left","high"],"J":["Trader","right","high"],"K":["Raider","right","high"],"L":["SeatShip","right","medium"],"M":["Settler","left","medium"],"N":["SurveyShip","right","high"],"P":["Freighter","left","medium"]},
+      "Learned-1-Side-PhoneFull.png": {"1":["GuardShip","right","medium"],"2":["Freighter","right","high"],"3":["SeatShip","right","high"],"4":["Raider","left","medium"],"5":["Trader","left","high"],"6":["Settler","right","high"],"7":["SurveyShip","right","high"]},
+      "Learned-2-ThreeQuarter-PhoneFull.png": {"Q":["Raider","right","medium"],"R":["Trader","right","high"],"S":["Settler","right","high"],"T":["SurveyShip","right","medium"],"U":["GuardShip","right","medium"],"V":["SeatShip","right","low"],"W":["Freighter","right","high"]},
+      "Learned-3-ThreeQuarter-DockShot.png": {"a":["Trader","left","high"],"b":["Raider","right","high"],"c":["Freighter","left","high"],"d":["GuardShip","left","high"],"e":["SurveyShip","right","high"],"f":["SeatShip","right","medium"],"g":["Settler","right","high"]},
+      "Learned-4-Top-PhoneFull.png": {"t":["SeatShip","right","low"],"u":["SurveyShip","left","high"],"v":["Raider","left","high"],"w":["Settler","right","high"],"x":["GuardShip","right","medium"],"y":["Trader","right","medium"],"z":["Freighter","right","medium"]}
+    }
+  }
+}

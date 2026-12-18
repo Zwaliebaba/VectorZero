@@ -1,0 +1,35 @@
+## 1. The palette as a ladder of values (linear luminance of each entry, and its sRGB level under full light)
+  hull             (0.69, 0.671, 0.623)  luminance 0.672  sRGB (216, 214, 207)
+  panel            (0.077, 0.086, 0.099)  luminance 0.085  sRGB (78, 83, 89)
+  truss, now       (0.352, 0.353, 0.35)  luminance 0.353  sRGB (160, 160, 160)
+  truss, A5-06     (0.24, 0.245, 0.25)  luminance 0.244  sRGB (134, 136, 137)
+  accent, now      (0.25, 0.39, 0.51)  luminance 0.369  sRGB (137, 168, 189)
+  accent, A5-06    (0.1, 0.34, 0.64)  luminance 0.311  sRGB (89, 158, 209)
+  accent, Agent 1  (0.16, 0.42, 0.66)  luminance 0.382  sRGB (111, 173, 212)
+  geometric mean of hull and panel: 0.239
+  truss, now with accent, now: hull/truss 1.90  truss/panel 4.15  hull/accent 1.82  accent/truss 1.05
+  truss, A5-06 with accent, A5-06: hull/truss 2.75  truss/panel 2.87  hull/accent 2.16  accent/truss 1.27
+  truss, A5-06 with accent, Agent 1: hull/truss 2.75  truss/panel 2.87  hull/accent 1.76  accent/truss 1.56
+## 2. Where the saturated blue lands on the phone start station (Software preview)
+   hue 195 to 230 degrees, saturation 0.40 or more, value 0.35 or more; each pixel counted in the smallest part box holding it
+  baseline p-start             0 px in part boxes: Collar 0 (0%)  CommandCap 0 (0%)  Keel 0 (0%)  CommandCore 0 (0%)
+  RC09 palette candidate    1762 px in part boxes: Collar 893 (51%)  CommandCap 105 (6%)  Keel 458 (26%)  CommandCore 306 (17%)
+## 3. Edge pixels (luminance gradient over 24 of 255) at one sample and at four (Software preview, phone)
+  p-start, 1 sample    Keel 17.2%  Collar 46.6%  Collar 52.1%  Collar 47.2%  CommandCore 23.2%
+  RC01, 4 samples      Keel 17.3%  Collar 46.8%  Collar 52.3%  Collar 47.3%  CommandCore 23.2%
+  RC09, palette        Keel 16.9%  Collar 45.9%  Collar 51.4%  Collar 46.6%  CommandCore 22.6%
+## 4. The sky beside the station against the station's darkest pixels (Software preview, tablet)
+   sky: pixels within 120 px of the union of the part boxes and outside every box; levels are the largest of R, G, B
+  t-start            sky level: 10th 7, median 26, 90th 83
+  t-full             sky level: 10th 8, median 12, 90th 28
+  t-full-dock-close  sky level: 10th 7, median 13, 90th 39
+  t-full-dark        sky level: 10th 7, median 11, 90th 26
+  for comparison, A5-05 computes a shadowed hull face looking up at level 6 today and 22 at ambient 0.012
+  my check of that: ambient 0.0027 gives level 6
+  my check of that: ambient 0.012 gives level 21
+  the ambient that puts that face at level 12, the sky's median at the full station: 0.0058
+  the ambient that puts that face at level 13, the sky's median at the full station: 0.0064
+## 5. A plating seam of 2 texels on screen (arithmetic from A5-02's densities and the scales in my report)
+  module, 12 texels/m: seam 0.167 m: phone, full station 0.12 px, tablet, full station 0.25 px, phone, start 0.50 px, tablet, Dock shot 0.58 px, tablet, start 1.00 px, tablet, arrival shot 7 1.70 px, tablet, arrival shot 2 (ship) 3.40 px, tablet, arrival shot 5 (bell) 24.50 px
+  hull, 16 texels/m: seam 0.125 m: phone, full station 0.09 px, tablet, full station 0.19 px, phone, start 0.38 px, tablet, Dock shot 0.44 px, tablet, start 0.75 px, tablet, arrival shot 7 1.27 px, tablet, arrival shot 2 (ship) 2.55 px, tablet, arrival shot 5 (bell) 18.38 px
+  SeatShip stern, 64 texels/m: seam 0.031 m: phone, full station 0.02 px, tablet, full station 0.05 px, phone, start 0.09 px, tablet, Dock shot 0.11 px, tablet, start 0.19 px, tablet, arrival shot 7 0.32 px, tablet, arrival shot 2 (ship) 0.64 px, tablet, arrival shot 5 (bell) 4.59 px
