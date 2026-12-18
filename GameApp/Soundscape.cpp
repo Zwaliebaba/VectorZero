@@ -161,7 +161,7 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
     {
       voices.premiseSpoken[index] = true;
       voices.premiseLine = premise.line;
-      voices.premise = m_engine.Play(m_premiseVoices[index], NeuronClient::AudioBus::Effects, PREMISE_VOICE_VOLUME, false);
+      voices.premise = m_engine.Play(m_premiseVoices[index], NeuronClient::AudioBus::Voice, PREMISE_VOICE_VOLUME, false);
     }
   }
 
@@ -275,6 +275,7 @@ void Soundscape::Apply(const Settings& _settings)
 {
   m_engine.SetBusVolume(NeuronClient::AudioBus::Music, BusVolume(_settings.musicPercent, _settings.muted));
   m_engine.SetBusVolume(NeuronClient::AudioBus::Effects, BusVolume(_settings.effectsPercent, _settings.muted));
+  m_engine.SetBusVolume(NeuronClient::AudioBus::Voice, BusVolume(_settings.voicePercent, _settings.muted));
 }
 
 void Soundscape::SetAttending(bool _attending)

@@ -9,18 +9,20 @@
 namespace GameApp
 {
 
-// The player's settings (D329, D332): a music volume, an effects volume and a mute, kept between launches in a file of
-// their own by the device, %LOCALAPPDATA%\VectorZero\Settings.txt, beside the runs and never in one. Nothing of them
-// reaches a run's save, its logs or the wire. A missing or unreadable file is the defaults, and the game goes on.
+// The player's settings (D329, D332, D361): a music volume, an effects volume, a voice volume and a mute, kept between
+// launches in a file of their own by the device, %LOCALAPPDATA%\VectorZero\Settings.txt, beside the runs and never in one.
+// Nothing of them reaches a run's save, its logs or the wire. A missing or unreadable file is the defaults, and the game goes on.
 //
 // The file is plain text, one setting a line, its name, a space and its value, CRLF after each, as Hints.txt is:
 //
 //   MusicVolume 100
 //   EffectsVolume 100
+//   VoiceVolume 100
 //   Mute off
 //
 // A volume is a whole percent from 0 to 100, and the mute "on" or "off". A line that is not one of these is refused
-// alone, with its reason, and its setting keeps its default; so is a setting given twice, after its first.
+// alone, with its reason, and its setting keeps its default; so is a setting given twice, after its first. A file kept
+// before the voice had a volume has no VoiceVolume line, and the voice is at its default.
 
 /// The file's name, in the device's folder for the game.
 inline constexpr std::wstring_view SETTINGS_FILE_NAME = L"Settings.txt";
@@ -33,6 +35,7 @@ struct Settings
   std::int32_t musicPercent = VOLUME_MOST_PERCENT;
   std::int32_t effectsPercent = VOLUME_MOST_PERCENT;
   bool muted = false;
+  std::int32_t voicePercent = VOLUME_MOST_PERCENT; // the spoken word (D361)
 
   [[nodiscard]] friend bool operator==(const Settings&, const Settings&) noexcept = default;
 };

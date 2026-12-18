@@ -5,7 +5,7 @@
 // station camera's basis, about its own axis on the screen (D307). One shape instance covers the rectangle:
 //   ends = the rectangle, radius = the focal length in pixels, thickness = a star cell's side in pixels,
 //   color = a tint, alpha 1 for an opaque sky.
-// The sky reads as deep space (D361): most of it is near black and smooth, the clouds are sparse, with
+// The sky reads as deep space (D362): most of it is near black and smooth, the clouds are sparse, with
 // dark lanes only inside them, and the stars follow a power law, many faint and few bright.
 // The stars are laid in cells of a fixed size on the screen, so a millimetre of every device holds as many
 // (D223, ADR-052), and each star is placed on the sphere it is seen along.
@@ -125,7 +125,7 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float3 look = normalize(-g_toward.xyz + g_right.xyz * across + g_up.xyz * upward);
 
   // The nebula: sparse clouds of warped noise over a near-black sky. Twelve octaves of noise in all, one
-  // fewer than before D361, and the filaments' three only where there is a cloud.
+  // fewer than before D362, and the filaments' three only where there is a cloud.
   const float3 p = look * NEBULA_SCALE;
   const float3 warp = float3(Fractal(p + float3(3.1, 0.0, 0.0), 2), Fractal(p + float3(7.7, 0.0, 0.0), 2), 0.0);
   const float3 q = p * 1.3 + warp * 1.8;
