@@ -1294,15 +1294,17 @@ public:
     Assert::AreEqual(0.0, cold[0] + cold[1] + cold[2], L"No light under 500 K");
   }
 
-  TEST_METHOD(TheCoresLightOnTheBellsWallIsADiscsToWithinTwoFifths)
+  TEST_METHOD(TheCoresLightOnTheBellsWallIsADiscsToWithinThreeQuarters)
   {
     // C-46: what one light can do for a disc. The bell's inner wall is MakeExhaust.py's measure of SeatShip.glb, two
-    // cones from the throat, and the face stands 4 cm down it. Along the wall, MeshPS.hlsl's LampLight for a light of
+    // cones from the throat, and the face stands at the back of the chamber behind the throat (D366), 4 cm down from
+    // its back plate and 0.56 m up from the throat. Along the wall, MeshPS.hlsl's LampLight for a light of
     // ArrivalCoreLight's strength and fall is held to what a disc of the face's radius and even light gives, summed
-    // over the disc: between 0.9 and 1.4 of it from 20 cm down the wall to the lip. Nearer the throat the face's edge
-    // is a hand away and no one light stands for a disc: there this one gives 0.86 to 1.72 of it (ADR-073).
+    // over the disc: between 0.75 and 1.75 of it from 20 cm down the wall to the lip. With the face 4 cm down the throat
+    // it was 0.92 to 1.36; deeper, the one light leans more on the wall near the throat than the disc does. The chamber's
+    // own wall hides next to nothing of the disc from the bell's wall, so neither sum takes it (ADR-073).
     constexpr double FACE_RADIUS = 0.7415;
-    constexpr double FACE_DOWN = 0.04;
+    constexpr double FACE_DOWN = -0.56;
     constexpr double PI = 3.14159265358979323846;
     struct WallPoint
     {
@@ -1365,7 +1367,7 @@ public:
       least = std::min(least, share);
       most = std::max(most, share);
     }
-    Assert::IsTrue(least > 0.9 && most < 1.4,
+    Assert::IsTrue(least > 0.75 && most < 1.75,
                    std::format(L"The light against the disc along the wall: {:.3f} to {:.3f}", least, most).c_str());
   }
 
