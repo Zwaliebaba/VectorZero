@@ -11,8 +11,8 @@ radius, which is now the barrel's back, and stands Exhaust.glb 4 cm downstream o
 (its backlog's B1, item 2): a depth cue, the barrel's lip sliding across the face as the camera goes off the axis.
 
 Not a vertex of the bell moves: the throat's radius, the knee, the exit and the wall's spread are as they were, so
-Plume.glb and Arrival.h's exit do not change. What moves is the hot face, 0.6 m deeper, and the core's light with it,
-which the barrel's wall now shadows from the bell's wall nearest the throat (ADR-073 has the figures).
+Plume.glb and Arrival.h's exit do not change. What moves is the hot face, 0.6 m deeper, and the core's light with it.
+The barrel hides next to nothing of the face from the bell's wall; ADR-073 has the figures.
 
 Run on the file as SeatShipBellWall.py and the edits after it left it; it refuses another. It needs numpy and no
 Blender.

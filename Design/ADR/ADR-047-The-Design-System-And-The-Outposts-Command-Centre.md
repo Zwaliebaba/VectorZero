@@ -409,3 +409,52 @@ By the models review of 18 December 2026 (its backlog's B7): the frame was a clo
 **The leader's readings.** Where each tile stands, and how large: the owner chose the kinds of tile and the two parts. Less surface is patterned than on the parts replaced, 79.4 m2 for 103.3 m2 on the free site and 143.6 m2 for 215.7 m2 on the frame. The frame's housings would hold more than four tiles a face; four is the leader's choice, so that the housing still reads as a housing. On the frame the tiles are `panel` on a `panel` housing, dark on dark, as the clamps on its node blocks are: the frame has no `hull` since it was rebuilt, and none is added.
 
 **Checked.** The script asserts that every triangle of both parts winds the way its normal looks and that `Lettering.py`'s test finds no lettered tile mirrored, and a second run refuses the files. `Tools/StationModels/Check.py` reads the models clean: 28 parts, 90,089 of 100,000 vertices, 105,071 triangles and 5,946,840 of 6,500,000 bytes as a table, where they were 88,969, 104,511 and 5,881,880. `Edits/Enclosed.py` counts no face of either part to take out, before and after. Over all parts the surface on a patterned tile is 33,647.6 m2, where it was 33,516.4 m2. In the software preview's `base-start` and `base-building` frames on the tablet, which are not a GPU capture, the largest a tile is drawn is 12.9 by 15.4 pixels for the free site's access panel, 9.1 by 12.8 for its clamp, and 13.5 by 15.7 for a tile of the frame's round a Shipyard, of a frame 2,560 by 1,706: they are fine detail at the base view's distance, and the frame's are hard to tell from their housing there. Nothing of it has run on a GPU.
+
+## Amended, 19 December 2026: the seat's ship's hull narrowing forward (D366, D367)
+
+The owner saw today's hull of the seat's ship and the models review's two block-outs in the arrival film's shots and at their small sizes in play. On 19 December 2026 they chose the block-out that narrows forward, its mass aft (D366). Asked what its build left open, they chose the same day to keep the side tanks pale and to stand the ship's four lights along its new roof lamp trough (D367). Nothing of this amendment has run on a GPU. Its pictures are from the software preview and from a flat clay drawing of the file alone.
+
+**What is built** (`Tools/StationModels/Edits/SeatShipHull.py`, without Blender). The edit keeps every shell of `SeatShip.glb` that starts aft of z = 5 m: the bell, its chamber, the radiators and their clamps. It also keeps the two side tanks and the docking collar under the belly, and takes out the rest, 710 triangles. In their place it lays the block-out's stack, each face wound once and mapped to the sheet's plain tile. From the nose aft:
+
+- a sensor head and boom;
+- a bow plate;
+- a crew drum 3.4 m across and 5 m long, 24 sides, with a dark band round it that carries four windows in `glass`;
+- a neck 2.2 m across between two reveals;
+- the body, 3.88 m across as the hull was, 12 sides, from z = -5 to 8.75 m;
+- a reveal, then a skirt narrowing to the bell's block.
+
+On the roof stand a lamp trough 6 m long, a service trench, and a dorsal port in its `accent` collar. The tanks move 3.5 m aft on two struts each.
+
+**Faces put back.** The old hull had covered faces of the tanks, the collar, the radiators' roots and the bell's block's front, and `Edits/Enclosed.py` (the review's H11) had taken them out. The narrower body shows them again. The edit puts back the 507 triangles that edit took from these shells, from the file of commit d24f8a4, and of the bell only its block's front. Then it takes out the 128 faces the new body covers, by `Enclosed.py`'s own rule. `Enclosed.py` run afterwards finds nothing more to take.
+
+**The leader's readings.** The block-out was a drawing, so four things in the build are the leader's:
+
+- The windows are `glass`, which the game lights as windows, where the block-out drew `lamp`. They are two-sided, since their edges stand off the drum.
+- The block-out had a cone of `truss` aft of the body, a stand-in for the thrust frame. In the film's bell shot it read as an open socket over the bell, so a skirt in `hull` closes it.
+- The dorsal port's collar reaches down into the roof, where the block-out's stood clear of the roof's sloping faces.
+- The lights stand 0.1 m above the trough at a quarter of its lamp apart, at z = -3.6, -2.2, -0.8 and 0.6 m. Their kind, colour and strength are as they were.
+
+**What it does to the ship.** The file goes from 4,927 triangles before the chamber, and 5,055 after it, to 5,316, with 6,857 vertices and 604,500 bytes. Its bounds do not move: 10 by 14.8 by 30 m. The ship's surface goes from 1,049 m2 to 776 m2. Its shares of the materials are now:
+
+| Material | Before | After |
+|---|---|---|
+| `hull` | 48.0 % | 60.8 % |
+| `panel` | 22.5 % | 21.7 % |
+| `truss` | 8.7 % | 12.0 % |
+| `accent` | 16.0 % | 4.3 % |
+| `glass` | 4.3 % | 0.6 % |
+| `lamp` | 0.5 % | 0.6 % |
+
+So the ship meets the review's 2 to 5 % of `accent` without moving its bands. The bell and the hot face do not move, so `MakeExhaust.py --check` finds nothing to write.
+
+**In the film.** The software preview's tablet frames were drawn from the same draw lists with the file before and after, without the lamps' lights. The share of the frame that changes by 4 levels or more is:
+
+| Frame | Share changed |
+|---|---|
+| Shot 2 at 10 s | 1.47 % |
+| 72 s, the bell shot | 10.43 % |
+| 96 s | 0.20 % |
+| The tablet at the dock | 0.01 % |
+| The phone at the dock | 0.00 % |
+
+**Checked.** `Check.py` reads the 28 parts clean: 90,458 of 100,000 vertices, 105,460 triangles, and 5,970,696 of 6,500,000 bytes as a table. `TestCheck.py` passes every case. The script asserts that every triangle winds the way its normal looks, and it refuses a second run. Under the Linux stand-in, the suites that read the ship pass: `ArrivalTests` 72, `BaseStationTests` 26, `LightBenchTests` 5 and `BaseViewTests` 119.
