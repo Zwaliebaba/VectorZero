@@ -7,7 +7,7 @@ usage: python3 Tools/StationModels/MakeExhaust.py [--check]
 The seat's ship is driven by a nuclear thermal engine burning hydrogen (D327). In vacuum, what of it gives light of its
 own is the core's exit face, seen through the throat at the core's 2,700 K: hydrogen's plume is dark, and the bell is
 cooled by the hydrogen on its way to the core (ADR-073, amended for C-36). Exhaust.glb is that face: a disc of the glow
-material across the throat, 4 cm downstream of the ship's own throat face, so that the glow's pass draws it after the
+material across the throat, 4 cm downstream of the plate at the back of the chamber behind it (D366), so that the glow's pass draws it after the
 solids, as light added and behind their depth (MeshGlowPS.hlsl, MESH_INSTANCE_HOT). The bell's walls hide it but from
 within some 40 degrees of the engine's axis.
 
@@ -21,8 +21,8 @@ Both files are in the exhaust's own frame: its origin the middle of the bell's e
 the ship's +Z. The game places them on the ship at the exit, SEAT_SHIP_NOZZLE_EXIT_METERS (GameApp/Arrival.h).
 
 The bell is measured from SeatShip.glb, never by eye. It is what stands near the axis aft of the last face of the hull
-material; its inner wall is its faces that look at the axis; the throat is the wall's narrowest point and the exit its
-farthest aft. The figures are kept to the millimetre. Check.py holds the files equal to what this script writes,
+material; its inner wall is its faces that look at the axis; the throat is the deepest ring of the wall's narrowest
+radius, which is the back of the chamber behind the throat where there is one (D366), and the exit its farthest aft. The figures are kept to the millimetre. Check.py holds the files equal to what this script writes,
 Arrival.h's exit to what it measures, and MeshGlowPS.hlsl's figures of the bell to the same. Run it again after the owner
 reshapes the ship's engine. It needs no Blender.
 """
@@ -71,7 +71,9 @@ def MeasureNozzle(_part):
       continue
     if (normal[0] * position[0] + normal[1] * position[1]) / radius < INWARD:
       inner.append((position[2], radius))
-  throat = min(inner, key=lambda _at: (_at[1], _at[0]))
+  # The narrowest radius, and of the rings at it the deepest: a chamber's back, where the face stands (D366).
+  narrowest = min(Millimetres(radius) for _, radius in inner)
+  throat = min((at for at in inner if Millimetres(at[1]) == narrowest), key=lambda _at: _at[0])
   exit = max(inner)
   before = max(at for at in inner if at[0] < exit[0] - 1e-3)  # the ring the wall's last length starts from
   spread = (exit[1] - before[1]) / (exit[0] - before[0])
