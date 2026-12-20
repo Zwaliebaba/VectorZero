@@ -4,10 +4,10 @@
 // stays put under a pan or a zoom: it reads as far away. Behind a station the same sky is laid on the
 // station camera's basis, about its own axis on the screen (D307). One shape instance covers the rectangle:
 //   ends = the rectangle, radius = the focal length in pixels, thickness = a star cell's side in pixels,
-//   color = a tint, alpha 1 for an opaque sky.
+//   padding = the reference focal length for star placement, color = a tint, alpha 1 for an opaque sky.
 // The sky reads as deep space (D364): most of it is near black and smooth, the clouds are sparse, with
 // dark lanes only inside them, and the stars follow a power law, many faint and few bright.
-// The stars are laid in cells of a fixed size on the screen, so a millimetre of every device holds as many
+// At the widest angle the stars are laid in cells of a fixed size on the screen, so a millimetre of every device holds as many
 // (D223, ADR-052), and each star is placed on the sphere it is seen along.
 
 struct ShapeVertex
@@ -74,27 +74,34 @@ static const float3x3 OCTAVE_TURN = float3x3(0.00, 0.80, 0.60, -0.80, 0.36, -0.4
 
 float Hash(float3 _point)
 {
-  float3 p = frac(_point * 0.1031);
-  p += dot(p, p.yzx + 33.33);
-  return frac((p.x + p.y) * p.z);
+  // Evaluate a shared corner identically on both sides of a noise cell. Reassociating (n + 1) * scale
+  // as n * scale + scale can wrap the final fraction from nearly one to zero (e.g. at -1, 14, 19).
+  precise float3 p = frac(_point * 0.1031);
+  precise float3 terms = p * (p.yzx + 33.33);
+  p += (terms.x + terms.y) + terms.z;
+  precise float value = (p.x + p.y) * p.z;
+  return frac(value);
 }
 
 float3 Hash3(float3 _point)
 {
-  float3 p = frac(_point * float3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return frac((p.xxy + p.yxx) * p.zyx);
+  precise float3 p = frac(_point * float3(0.1031, 0.1030, 0.0973));
+  precise float3 terms = p * (p.yxz + 33.33);
+  p += (terms.x + terms.y) + terms.z;
+  precise float3 value = (p.xxy + p.yxx) * p.zyx;
+  return frac(value);
 }
 
 float Noise(float3 _point)
 {
-  const float3 cell = floor(_point);
+  // Form each lattice address in integers before converting it once for the hash.
+  const int3 cell = int3(floor(_point));
   const float3 f = frac(_point);
   const float3 w = f * f * (3.0 - 2.0 * f);
-  const float a = lerp(Hash(cell), Hash(cell + float3(1.0, 0.0, 0.0)), w.x);
-  const float b = lerp(Hash(cell + float3(0.0, 1.0, 0.0)), Hash(cell + float3(1.0, 1.0, 0.0)), w.x);
-  const float c = lerp(Hash(cell + float3(0.0, 0.0, 1.0)), Hash(cell + float3(1.0, 0.0, 1.0)), w.x);
-  const float d = lerp(Hash(cell + float3(0.0, 1.0, 1.0)), Hash(cell + float3(1.0, 1.0, 1.0)), w.x);
+  const float a = lerp(Hash(float3(cell)), Hash(float3(cell + int3(1, 0, 0))), w.x);
+  const float b = lerp(Hash(float3(cell + int3(0, 1, 0))), Hash(float3(cell + int3(1, 1, 0))), w.x);
+  const float c = lerp(Hash(float3(cell + int3(0, 0, 1))), Hash(float3(cell + int3(1, 0, 1))), w.x);
+  const float d = lerp(Hash(float3(cell + int3(0, 1, 1))), Hash(float3(cell + int3(1, 1, 1))), w.x);
   return lerp(lerp(a, b, w.y), lerp(c, d, w.y), w.z);
 }
 
@@ -144,12 +151,13 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float glow = (SKIRT * skirt + density * (1.0 - FILAMENT_SHARE + FILAMENT_SHARE * ridge)) * (1.0 - LANE_DEPTH * lanes);
   float3 sky = SKY + lerp(VIOLET, TEAL, hue) * glow;
 
-  // The stars: a grid of cells on the direction, as many across a radian as cells of the asked size fit
-  // in the focal length. A cell holds a point; the point is a star only where it lies within half a cell
+  // The reference lens fixes the grid on the celestial sphere. Zoom only changes the projection below.
+  // Use the widest lens for placement so that the eight neighbours still cover a star's arms at every zoom.
+  // A cell holds a point; the point is a star only where it lies within half a cell
   // of the sphere the directions sweep, and the star is drawn where that point is seen. The eight cells
   // nearest the pixel are searched, so a star near a cell's edge is never cut.
   const float cellPixels = max(_vertex.parameters.y, 1.0);
-  const float cells = focal / cellPixels;
+  const float cells = max(_vertex.parameters.w, 1.0) / cellPixels;
   const float3 starCells = look * cells;
   const float3 base = floor(starCells - 0.5);
   const float arm = cellPixels * 0.5;

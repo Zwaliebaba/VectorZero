@@ -410,7 +410,8 @@ void DrawStationSky(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, cons
   // The tint scales the whole sky, nebula and stars alike, as an exposure does; it is never above the map's.
   const float brightness = std::clamp(_sky.brightness, 0.0f, 1.0f);
   _ui.Draw().SetViewBasis(_sky.basis);
-  _ui.Draw().FillBackdrop(_area, _sky.focalPixels, _ui.Pixels(SKY_STAR_CELL_MILLIMETERS), Color{brightness, brightness, brightness, 1.0f});
+  _ui.Draw().FillBackdrop(_area, _sky.focalPixels, _ui.Pixels(SKY_STAR_CELL_MILLIMETERS), Color{brightness, brightness, brightness, 1.0f},
+                          _sky.starFocalPixels);
   _ui.Draw().SetViewBasis({});
 }
 
