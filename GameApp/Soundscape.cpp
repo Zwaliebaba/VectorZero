@@ -101,6 +101,8 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
   }
 
   // The thrusters, from the cut-off to the lock: whole for the turn, less for the braking after it.
+  // Leave space between the two full attitude pushes for the much smaller braking jets.
+  const float thrustGain = THRUSTERS_VOLUME * _hearing.thrust * _hearing.thrust;
   const NeuronClient::AudioSource thrusters = {Single(_hearing.thrusters), Single(_hearing.thrustersVelocity), THRUSTERS_FULL_METERS,
                                                SHIP_ENGINE_DOPPLER_SCALE};
   if (_hearing.thrust <= 0.0f)
@@ -109,16 +111,17 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
   }
   else if (voices.thrusters == 0)
   {
-    voices.thrusters = m_engine.PlayAt(m_thrusters, thrusters, THRUSTERS_VOLUME * _hearing.thrust, true, THRUSTERS_START_MILLISECONDS);
+    voices.thrusters = m_engine.PlayAt(m_thrusters, thrusters, thrustGain, true, THRUSTERS_START_MILLISECONDS);
   }
   else
   {
     m_engine.Place(voices.thrusters, thrusters);
-    m_engine.SetVolume(voices.thrusters, THRUSTERS_VOLUME * _hearing.thrust, THRUSTERS_CHANGE_MILLISECONDS);
+    m_engine.SetVolume(voices.thrusters, thrustGain, THRUSTERS_CHANGE_MILLISECONDS);
   }
 
-  // The vents, from the cut-off as hard as the core is hot. Docked, the screen rests and draws no more frames, so the
-  // vents are told once to die away over the time the core takes to go cold: the heat falls in a straight line, as the fade.
+  // Let the initial release recede faster than the heat, leaving the latch clear. After the last cut the
+  // screen can rest, so the remaining tail must also be able to fade without another frame.
+  const float ventGain = VENT_VOLUME * _hearing.vent * _hearing.vent;
   for (std::size_t side = 0; side < voices.vents.size(); ++side)
   {
     NeuronClient::VoiceId& vent = voices.vents[side];
@@ -130,14 +133,14 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
     }
     else if (vent == 0)
     {
-      vent = m_engine.PlayAt(m_vent, source, VENT_VOLUME * _hearing.vent, true, VENT_START_MILLISECONDS);
+      vent = m_engine.PlayAt(m_vent, source, ventGain, true, VENT_START_MILLISECONDS);
     }
     else
     {
       m_engine.Place(vent, source);
       if (!_hearing.docked)
       {
-        m_engine.SetVolume(vent, VENT_VOLUME * _hearing.vent);
+        m_engine.SetVolume(vent, ventGain);
       }
       else if (!voices.ventsDying)
       {

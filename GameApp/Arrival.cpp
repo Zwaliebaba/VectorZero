@@ -24,7 +24,7 @@ using NeuronClient::Rect;
 
 constexpr double PI = std::numbers::pi;
 
-/// Shot 6's camera, C-36's behind Command (D330). The core's face, white through the ship's throat, is seen only from
+/// Shot 7's camera, C-36's behind Command (D330). The core's face, white through the ship's throat, is seen only from
 /// within 40.1 degrees of the engine's axis, which points along the course at the lock, so the camera watches from
 /// behind the station and above it. Its place is from the lock's face, out along it, to the camera's side of it, and up.
 /// It opens on a long lens, the ship alone in the frame's middle with the white point of its throat, where the cut from
@@ -92,11 +92,11 @@ constexpr double AHEAD_AIM_SHARE = 0.55;
 /// its place in the frame as the two draw together, and the station comes toward it.
 constexpr double AHEAD_SHIP_WEIGHT_FROM = 1.3;
 constexpr double AHEAD_SHIP_WEIGHT_UNTIL = 0.8;
-/// Shot 6's camera follows the ship as a hand does (D354): it looks where the ship was this long ago, once its lens has
+/// Shot 7's camera follows the ship as a hand does (D354): it looks where the ship was this long ago, once its lens has
 /// widened, so that the ship runs a little ahead of where it is held, the more as it nears, and is gained on at the last
 /// as the burn slows it.
 constexpr std::int64_t WATCH_LAG_MILLISECONDS = 250;
-/// Shot 7: the point the camera looks at, back from the dock point along the lock's face and up, midway between
+/// Shot 8: the point the camera looks at, back from the dock point along the lock's face and up, midway between
 /// Command's far side and the ship's nose when the shot begins; and how far to the side of it the camera stands, on the
 /// side the star lights. The camera closes from the first distance to the second while it goes round the point from
 /// the first bearing to the second, outward of square to the course and then inward (D354), and leans toward the ship by
@@ -105,17 +105,17 @@ constexpr std::int64_t WATCH_LAG_MILLISECONDS = 250;
 constexpr double SIDE_AIM_OUT_METERS = -3.4;
 constexpr double SIDE_AIM_UP_METERS = 5.0;
 constexpr double SIDE_FROM_METERS = 240.0;
-constexpr double SIDE_METERS = 205.0;
+constexpr double SIDE_METERS = 145.0;
 constexpr double SIDE_BEARING_FROM_RADIANS = 6.0 * PI / 180.0;
 constexpr double SIDE_BEARING_UNTIL_RADIANS = -3.0 * PI / 180.0;
 constexpr double SIDE_LEAN_SHARE = 0.25;
 constexpr std::int64_t SIDE_LEAN_LAG_MILLISECONDS = 300;
 constexpr std::int64_t SIDE_SETTLED_AFTER_DOCKING_MILLISECONDS = 800;
-/// Shots 5 and 8, the bookends of the core's heat (D333): the camera stands from the first of these distances from the
+/// Shots 6 and 9, the bookends of the core's heat (D333): the camera stands from the first of these distances from the
 /// bell's exit to the second, from the first angle off the engine's axis to the second, within the 17.8 degrees from
 /// which the whole throat shows; and the throat stands this far up the bell from its exit
-/// (Tools/StationModels/MakeExhaust.py). In shot 5 it rides ahead of the ship, off the axis upward, and closes on the
-/// bell as the core warms, the bell's wall turning against the throat; in shot 8 it stands below the docked ship, off
+/// (Tools/StationModels/MakeExhaust.py). In shot 6 it rides ahead of the ship, off the axis upward, and closes on the
+/// bell as the core warms, the bell's wall turning against the throat; in shot 9 it stands below the docked ship, off
 /// the axis outward from Command, and draws back the same way as the core goes dark (D354).
 constexpr double BELL_FAR_METERS = 34.0;
 constexpr double BELL_NEAR_METERS = 27.0;
@@ -931,6 +931,15 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
     view.nearMeters = 20.0;
     break;
   }
+  case ArrivalShotKind::EmptyLock:
+  {
+    // Track along the sunward side of Command. End on the empty collar, centred like the next shot's throat.
+    view.eye = at(dock, 95.0 - 30.0 * moved, -125.0 + 35.0 * moved, 16.0 - 14.0 * moved);
+    const std::array<double, 3> collar = at(dock, -static_cast<double>(SEAT_SHIP_OUT_METERS), 0.0, 0.0);
+    LookAlong(view, {collar[0] - view.eye[0], collar[1] - view.eye[1], collar[2] - view.eye[2]});
+    view.nearMeters = 5.0;
+    break;
+  }
   case ArrivalShotKind::BehindCommand:
   {
     const WatchMount& mount = BEHIND_COMMAND;
@@ -1046,14 +1055,13 @@ constexpr std::int64_t HEARING_HALF_SPAN_MILLISECONDS = 20;
 
 ArrivalPremiseVoice ArrivalPremiseVoiceAt(const Arrival& _arrival, std::int64_t _nowMilliseconds) noexcept
 {
-  const ArrivalShot& shot = ARRIVAL_SHOTS[_arrival.ShotIndex(_nowMilliseconds)];
   const std::int64_t film = _arrival.FilmMilliseconds(_nowMilliseconds);
-  // From the line's laying in until it begins to fade out.
-  if (shot.line == 0 || film < shot.lineFromMilliseconds || film >= shot.lineUntilMilliseconds - ARRIVAL_LINE_FADE_MILLISECONDS)
+  const ArrivalCue cue = ArrivalCueAt(film);
+  if (cue.line == 0 || film >= cue.FadeFrom())
   {
     return {};
   }
-  return {shot.line};
+  return {cue.line};
 }
 
 ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians, float _lockHeightMeters,

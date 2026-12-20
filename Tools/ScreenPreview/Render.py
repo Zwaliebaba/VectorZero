@@ -163,7 +163,9 @@ def SurfacePattern(n, _packed, _radiusPixels):
       footprint = max(width, 1.2 / max(_radiusPixels, 1.0))
       lineae = np.maximum(lineae, (1 - Smooth(0.0, footprint, offPlane)) * width / footprint)
     fine = 1 - Smooth(0.002, 0.008, np.abs(Fractal(q * 2.9 + [2.2, 8.1, 4.4]) - 0.5))
-    surface = mix(surface, [0.55, 0.32, 0.20], np.clip(lineae + fine * 0.45 * resolved, 0, 1))
+    frost = lineae * (1 - lineae) * resolved
+    surface = mix(surface, [0.98, 0.99, 1.0], frost * 1.6)
+    surface = mix(surface, [0.55, 0.32, 0.20], np.clip(lineae * lineae + fine * 0.32 * resolved, 0, 1))
     air = [0.62, 0.70, 0.82]
     rimStrength = 0.23
   elif palette == 1:
@@ -196,20 +198,22 @@ def SurfacePattern(n, _packed, _radiusPixels):
     bands = np.sin(latitude * 23 + offset[0]) * 0.58 + np.sin(latitude * 9 + offset[1]) * 0.42 + jet * resolved
     surface = mix([0.96, 0.91, 0.81], [0.79, 0.59, 0.39], Smooth(-0.40, 0.25, bands))
     surface = mix(surface, [0.51, 0.40, 0.35], Smooth(0.35, 0.94, bands))
-    surface *= 1 + (0.36 * jet + 0.10 * (detail - 0.5))[..., None] * resolved
+    wisps = np.sin(latitude * 116 + jet * 11 + turbulence * 6)
+    shear = 1 - Smooth(0.05, 0.60, np.abs(bands - 0.24))
+    surface *= 1 + (0.46 * jet + 0.16 * (detail - 0.5) + 0.09 * shear * wisps)[..., None] * resolved
     for storm in range(3):
       key = offset + np.array([storm * 3.1, storm * 1.7, storm * 5.3])
       eye = np.array([-0.42, 0.34, 0.84]) if storm == 0 else np.array([Hash(key) - 0.5, (Hash(key + [2.0, 0, 0]) - 0.5) * 0.9, 0.55])
       eye = eye / np.linalg.norm(eye)
       size = 1.47 if storm == 0 else 0.45
       apart = n - eye
-      oval = np.sqrt((apart[..., 0] ** 2 + apart[..., 2] ** 2) / 0.13 ** 2 + apart[..., 1] ** 2 / 0.07 ** 2) / size + turbulence * 0.35
-      copper = np.array([0.84, 0.44, 0.26]) * (1 + resolved * (jet * 0.45 + 0.08 * np.cos(oval * 13)))[..., None]
+      oval = np.sqrt((apart[..., 0] ** 2 + apart[..., 2] ** 2) / 0.13 ** 2 + apart[..., 1] ** 2 / 0.07 ** 2) / size + turbulence * 0.35 + resolved * (jet * 0.22 + wisps * 0.035)
+      copper = np.array([0.84, 0.44, 0.26]) * (1 + resolved * (jet * 0.45 + 0.12 * np.cos(oval * 13 + 4 * jet)))[..., None]
       color = copper if storm == 0 else [0.96, 0.93, 0.86]
       surface = mix(surface, color, (1 - Smooth(0.55, 1.0, oval)) * 0.85)
       surface = surface * (1 - 0.18 * (Smooth(0.85, 1.0, oval) - Smooth(1.0, 1.25, oval)))[..., None]
     air = [0.85, 0.76, 0.60]
-    rimStrength = 0.26
+    rimStrength = 0.26 + 0.06 * resolved
     minnaert = 0.9
   mix = lambda _a, _b, _t: np.array(_a) + (np.array(_b) - np.array(_a)) * np.asarray(_t)[..., None]
   return mix(surface, hazeColor, haze), air, rimStrength, minnaert
@@ -1357,8 +1361,8 @@ def Shouldered(_light):
 # MeshPS.hlsl's plating (D365): its plates, its groove, its tones and where each fades out.
 PLATE_METERS = (2.4, 1.2)
 GROOVE_METERS = 0.03
-GROOVE_DARK = 0.35
-PLATE_TONE = 0.05
+GROOVE_DARK = 0.47
+PLATE_TONE = 0.09
 PLATE_DARK = 0.12
 PLATE_DARK_ONE_IN = 12.0
 GROOVE_FADE = (0.10, 0.35)
@@ -1468,6 +1472,11 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   if _lampLight is not None:
     light = light + _lampLight(normal)
   color = base * light
+  if _material <= 2 and baseTexel is not None:
+    axis = np.array(_pass['clip']).reshape(4, 4)[3, :3]
+    edge = 1 - np.clip(normal @ -axis, 0, 1)
+    sheen = 0.10 if _material == 2 else 0.055
+    color += np.array(_pass['fillColor'][:3]) * (fillShare * sheen * (1 + 3 * edge * edge))[..., None]
   if _material == 3:
     color = color + (_lampColor * (1.0 + (LAMP_FACE_LEVEL - 1.0) * _lamp * _lamp if _litRooms else 1.0) - color) * _lamp
   elif _material == 2:

@@ -367,8 +367,8 @@ float3 MappedNormal(float3 _face, float4 _tangent, float3 _texel, float _scale)
 // line, and both fade out with that cover: the grooves between GROOVE_FADE's two widths, the values between PLATE_FADE's.
 static const float2 PLATE_METERS = float2(2.4, 1.2);
 static const float GROOVE_METERS = 0.03;
-static const float GROOVE_DARK = 0.35;
-static const float PLATE_TONE = 0.05;
+static const float GROOVE_DARK = 0.47;
+static const float PLATE_TONE = 0.09;
 static const float PLATE_DARK = 0.12;
 static const float PLATE_DARK_ONE_IN = 12.0;
 static const float2 GROOVE_FADE = float2(0.10, 0.35);
@@ -501,6 +501,15 @@ float4 main(MeshVertex _vertex) : SV_Target
   }
   const float3 light = g_ambient.rgb + g_starColor.rgb * starFacing + g_fillColor.rgb * fill;
   float3 color = base * (light + LampLight(_vertex.world, normal, face));
+  // A broad reflection of the ice on coated metal and dark glass, strongest at grazing angles.
+  // Only the ground contributes to it, so unpowered windows stay dark away from the planet.
+  if (material <= MATERIAL_GLASS && (look.images & (1u << (first + SLOT_BASE_COLOR))) != 0)
+  {
+    // Perspective clip w is distance along the camera axis. Use that axis across the face.
+    const float edge = 1.0 - saturate(dot(normal, -g_clipRows[3].xyz));
+    const float sheen = material == MATERIAL_GLASS ? 0.10 : 0.055;
+    color += g_fillColor.rgb * fill * sheen * (1.0 + 3.0 * edge * edge);
+  }
   const bool litRooms = g_starToward.w > 0.0;
   if (material == MATERIAL_LAMP)
   {
