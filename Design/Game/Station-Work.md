@@ -121,6 +121,14 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - a scaffold may give an outpost parts as it starts, as it gives its levels; the lift gives none;
 - where the next level a hint wants is refused only for parts, the hint points at a batch at the Shipyard, waits while the Shipyard cannot make one, and shows the charter's own wait while a batch is in the queue.
 
+**Built (C-67).** Parts are on screen. The Shipyard's sheet at home has a section "Parts · 0 held" above the ships, with one row, "A batch of 1 part": its cost, its time and when it would end, and Make, or why not. A level that needs parts shows them beside its goods on its site's sheet, as "2 of 0", and its refusal says "Needs 2 parts; 0 held. The Shipyard makes them." The board's head names the parts at home. The parts hint of C-66 now opens a sheet that can make them.
+
+**The leader's readings (D405),** until the owner confirms them:
+- the batch sits above the ships, in its own section, so that the row a hint points at is never below the fold on a phone;
+- its button says Make where a ship's says Order;
+- a level's parts take a third box beside the goods, shown only where the level needs any;
+- the board names the parts at home even at none, and never at a colony.
+
 ## 2. The tests of an act
 
 **Proposed.** Four tests for any act of station work:
