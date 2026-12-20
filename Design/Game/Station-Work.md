@@ -1,6 +1,6 @@
 # Vector:Zero: Station Work
 
-**Status.** Eleven decisions stand on this page, D372, D373, D374, D375, D376, D377, D378, D380, D381, D382 and D383, taken by the owner on 20 December 2026; D379, of the same day, is on `Game/Stage-A.md` 2.8. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-64 of [the plan](../Plan.md), and no figure on this page is measured.
+**Status.** Fourteen decisions stand on this page, D372, D373, D374, D375, D376, D377, D378, D380, D381, D382, D383, D384, D385 and D386, taken by the owner on 20 December 2026; D379, of the same day, is on `Game/Stage-A.md` 2.8. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-64 of [the plan](../Plan.md), and no figure on this page is measured.
 
 ## 1. What is decided
 
@@ -36,12 +36,15 @@
 
 - The Lab and the Shipyard already work so: each has a queue of two, and an empty one makes nothing.
 - A Mine and an Ice works gain a run of their own, from half a day to a week. A short run makes more an hour, and a long run makes less and needs no visit.
-- **The shortest run is half a day,** so two visits a day get the best rate and more buy nothing. That is what keeps the night, and what is left of D121.
+- **The shortest run is half a day, and lasts 14 hours** (D384), so two visits a day get the best rate, whether or not they are twelve hours apart, and more buy nothing. That is what keeps the night, and what is left of D121.
+- **No standing order sets a run** (D384). Setting it is the hand work, and a run that set itself would make an ended one cost nothing.
 - **An ended run makes nothing,** as in EVE, until the player sets another.
 
 **Why a run.** A run is set in advance, and its length is the player's choice: a player who will be away two days sets a long run, and takes less an hour for it. That is intent before events (the second statement) and a shown risk (D11), where a module that decays by a clock is neither.
 
-**Set aside:** a run-down by a clock, with or without runs beside it; an ended run left at a floor, which the leader recommended; and a shortest run of six hours or of one, which pays whoever resets most often.
+**Decided (D385). The home's own use stops with the works.** Each settlement's industry uses 1 propellant a day (`Game/Outpost-Modules.md` 3.1). At the home it is used only while a Mine or an Ice works is on a run, so an absence never empties the store, and nothing stored is lost (D373). **Set aside:** a use that keeps drawing; and one that draws down to the reserve.
+
+**Set aside:** a run-down by a clock, with or without runs beside it; an ended run left at a floor, which the leader recommended; a shortest run of six hours or of one, which pays whoever resets most often; a half-day run of exactly 12 hours, or of 16; and a standing order that repeats a run, at the full rate or at a worse one.
 
 **Decided (D377). The ground, and one budget of looks.**
 
@@ -51,7 +54,7 @@
 
 **Set aside:** the ground as a list of fields, alone or first; and a budget for each.
 
-**Decided (D381). A station may hold several Mines and several Ice works.** Each takes a build site of the station and stands on a field of its own. **Set aside:** one Mine fielding several heads, as EVE's extractor does, which the leader recommended because the build holds one module of each kind (section 5).
+**Decided (D381). A station may hold several Mines and several Ice works.** Each takes a build site of the station and stands on a field of its own. A further one costs what the first did, level for level, and no cap is set on their number: the sites, the staff and the power are what limit it (D386). **Set aside:** one Mine fielding several heads, as EVE's extractor does, which the leader recommended because the build holds one module of each kind (section 5); a cost that rises with each; and a cap by Command's level, or of three.
 
 **Decided (D382). Power, and the foot.**
 
@@ -124,14 +127,13 @@ A station of day 5, with one Mine and one Ice works: two runs set, something mov
 - A player who comes every twelve hours and sets half-day runs: 100%.
 - A player away two days who set a two-day run: 80%.
 - A player away two days who left a half-day run: 100% for 12 hours and nothing for 36, which is 25%.
-- **A player who comes at 08:00 and at 22:00** loses two hours in every 24 on half-day runs, about 8%, and does no better on a run of a day, at 90%. Two visits a day are rarely twelve hours apart, so "half a day" needs a margin, and how much is the first thing C-56 has to say.
+- **A player who comes at 08:00 and at 22:00** loses nothing: the half-day run lasts 14 hours (D384). At a strict twelve it would lose two hours in every 24, about 8%.
 
 ## 5. What it costs, and where it can fail
 
 - **It is about the size of a stage.** By the pull requests of stage B and of the station's screens, C-56 to C-64 are some nine pull requests and 8,000 to 10,000 lines: an estimate from measured neighbours, and not a measure.
 - **Several Mines change what a station is in the build.** The core holds one level and one site for each kind of module (`CommonLogic/OutpostState.h`), and the save, the outpost's report, the build's refusals, staffing, the hints, the governor's plan and the model all read that. C-57 changes it before anything else is built on it.
 - **The Array gives nothing in the core today.** Its reach by level is tabled and not built, and the order that points an array reaches only another region (`CommonLogic/Order.h`, `PointArray`). Looks are built new.
-- **An ended run makes nothing, and the home still uses propellant.** Each settlement's industry uses 1 propellant a day, and a settlement with an empty store makes nothing at all. A player away for weeks on half-day runs comes back to a home that has stopped. D373 has nothing broken or lost, so this must be said before C-59 is built (section 6).
 - **The tables move.** Output now depends on the field, the power and the run, so every figure tuned on a fixed rate is tuned again. Founding by day 28 is G1B's pass (D141), and the settler already waits 2 d 8 h to 9 d 8 h on propellant (`Game/Outpost-Modules.md` 3.1).
 - **G0's returns read differently.** A player who returns because a run has ended returns unasked by anyone, and still not freely. The answer to "Did you want this visit?" (D264) is what tells the two apart.
 - **It can become the chore it copies.** In EVE the upkeep of a colony is widely called a chore, and long runs are how players avoid it. Whether the work is wanted is G0's to say.
@@ -141,11 +143,7 @@ A station of day 5, with one Mine and one Ice works: two runs set, something mov
 
 | Question | When | Recommended |
 |---|---|---|
-| The margin on "half a day", for two visits that are not twelve hours apart (section 4) | C-56 | a half-day run that lasts 14 hours at the full rate |
-| What the home's own use of propellant does when every run has ended | before C-59 | it stops with the works, so an absence never empties the store |
-| The figures: how many fields, their richness and drift, how fast a field thins and recovers, the power Command gives and what distance draws, how long a move takes, how many looks a day, how many Mines and Ice works a station may hold | C-56 | set from the model |
-| Whether a second Mine costs what the first did | C-56 | yes, level for level |
-| Whether a standing order may set a run | after station work is played | no |
+| The figures: how many fields, their richness and drift, how fast a field thins and recovers, the power Command gives and what distance draws, how long a move takes, how many looks a day | C-56 | set from the model |
 | Producing items (D378) | after station work is played | decided then |
 | A survey of another body reporting its ground (D378) | after station work is played | yes |
 
