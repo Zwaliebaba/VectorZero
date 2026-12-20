@@ -198,9 +198,9 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
   // that an outpost with one of each is written as it always was.
   std::uint8_t homeByte =
     static_cast<std::uint8_t>((_state.atHome ? std::uint8_t{1} : std::uint8_t{0}) | (_state.extraWorksCount > 0 ? EXTRA_WORKS_FLAG : 0) |
-                              (_state.ground.Has() ? GROUND_FLAG : 0));
+                              (_state.ground.Has() ? GROUND_FLAG : 0) | (_state.parts > 0 ? PARTS_FLAG : 0));
   _archive.Value(homeByte);
-  if ((homeByte & ~(std::uint8_t{1} | EXTRA_WORKS_FLAG | GROUND_FLAG)) != 0)
+  if ((homeByte & ~(std::uint8_t{1} | EXTRA_WORKS_FLAG | GROUND_FLAG | PARTS_FLAG)) != 0)
   {
     _archive.Fail();
   }
@@ -234,6 +234,19 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
   if ((homeByte & GROUND_FLAG) != 0)
   {
     SerializeGround(_archive, _state.ground);
+  }
+  // The parts the home holds, when the flag says they follow (C-66); none is written as before.
+  if (_archive.IsReading())
+  {
+    _state.parts = 0;
+  }
+  if ((homeByte & PARTS_FLAG) != 0)
+  {
+    _archive.Value(_state.parts);
+    if (_state.parts < 1)
+    {
+      _archive.Fail();
+    }
   }
 }
 
@@ -269,12 +282,24 @@ void QueuedBuildReport::Serialize(NeuronCore::SaveArchive& _archive)
 
 void QueuedShipReport::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  _archive.Value(kind);
+  // A batch of parts rides on the kind byte's top bit, its count after it (C-66); a ship's entry is
+  // written byte for byte as before.
+  std::uint8_t kindByte = static_cast<std::uint8_t>(static_cast<std::uint8_t>(kind) | (parts > 0 ? PARTS_BATCH_FLAG : 0));
+  _archive.Value(kindByte);
+  kind = static_cast<ShipKind>(kindByte & static_cast<std::uint8_t>(~PARTS_BATCH_FLAG));
+  if ((kindByte & PARTS_BATCH_FLAG) != 0)
+  {
+    _archive.Value(parts);
+  }
+  else if (_archive.IsReading())
+  {
+    parts = 0;
+  }
   SerializeOptionalTime(_archive, done);
   finishes.Serialize(_archive);
   _archive.Value(refund.materialsTenths);
   _archive.Value(refund.propellantTenths);
-  if (static_cast<std::uint8_t>(kind) >= SHIP_KIND_COUNT)
+  if (static_cast<std::uint8_t>(kind) >= SHIP_KIND_COUNT || ((kindByte & PARTS_BATCH_FLAG) != 0 && (parts < 1 || kind != ShipKind::Survey)))
   {
     _archive.Fail();
   }

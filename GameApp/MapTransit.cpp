@@ -75,6 +75,8 @@ namespace
     return L"Set a run";
   case OrderKind::Prospect:
     return L"Prospect a field";
+  case OrderKind::BuildParts:
+    return L"Make parts";
   }
   return L"Command";
 }

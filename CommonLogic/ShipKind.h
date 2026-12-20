@@ -45,7 +45,8 @@ enum class ShipRefusal : std::uint8_t
   ShipyardTooLow, // the outpost's Shipyard stands below the level the kind needs
   QueueFull,      // the Shipyard's queue holds SHIPYARD_QUEUE_SLOTS ships already
   NoFreeBerth,    // the outpost's ships and those ordered fill every berth (D97)
-  GoodsShort      // the region's stores do not hold its cost above their reserves (D45)
+  GoodsShort,     // the region's stores do not hold its cost above their reserves (D45)
+  NotAtHome       // a batch of parts is made at the empire's home only (D389; C-66)
 };
 
 /// What a ship does where its flight lands. The values are saved, so they are never renumbered.
@@ -106,6 +107,14 @@ enum class ShipCancelRefusal : std::uint8_t
 /// What a canceled order gives back: all of its cost while it waits, and UNDER_WAY_REFUND_PERCENT of
 /// it, rounded down to the tenth, once its build is under way, as a module's build does (D126).
 [[nodiscard]] ModuleCost ShipCancelRefund(ShipKind _kind, bool _underWay) noexcept;
+
+/// A batch of parts (D389; C-66), an entry of the Shipyard's queue beside the ships: the parts a
+/// batch at _shipyardLevel makes, none without a Shipyard; what a batch of _parts costs, in tenths;
+/// how long one takes; and what canceling it gives back, as a ship's order does (D126).
+[[nodiscard]] std::int32_t PartsBatchSize(std::int32_t _shipyardLevel) noexcept;
+[[nodiscard]] ModuleCost PartsBatchCost(std::int32_t _parts) noexcept;
+[[nodiscard]] SimDuration PartsBatchDuration() noexcept;
+[[nodiscard]] ModuleCost PartsBatchCancelRefund(std::int32_t _parts, bool _underWay) noexcept;
 
 /// The kind's strength on section 13's scale, and its thrust.
 [[nodiscard]] std::int32_t ShipStrengthPoints(ShipKind _kind) noexcept;

@@ -546,10 +546,11 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   // The Shipyard's queue and the berths (SA.3).
   for (const CommonLogic::QueuedShipReport& ship : m_report->ships)
   {
-    snapshot.shipQueue.push_back({ship.kind, ship.done, ship.finishes, ship.refund});
+    snapshot.shipQueue.push_back({ship.kind, ship.done, ship.finishes, ship.refund, ship.parts});
   }
   snapshot.berths = state.Berths();
   snapshot.berthsUsed = state.berthsUsed;
+  snapshot.parts = state.parts;
   // The Lab and its queue, at home (ADR-031).
   if (const std::optional<CommonLogic::ResearchReport> research = ShownResearch())
   {

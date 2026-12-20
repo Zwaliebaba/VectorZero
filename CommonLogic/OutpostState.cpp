@@ -278,6 +278,23 @@ std::optional<ShipRefusal> ShipRefusalFor(const OutpostState& _state, ShipKind _
   return std::nullopt;
 }
 
+std::optional<ShipRefusal> PartsRefusalFor(const OutpostState& _state) noexcept
+{
+  if (!_state.atHome)
+  {
+    return ShipRefusal::NotAtHome;
+  }
+  if (PartsBatchSize(_state.Level(ModuleKind::Shipyard)) < 1)
+  {
+    return ShipRefusal::ShipyardTooLow;
+  }
+  if (_state.shipQueueLength >= SHIPYARD_QUEUE_SLOTS)
+  {
+    return ShipRefusal::QueueFull;
+  }
+  return std::nullopt;
+}
+
 bool OutpostState::IsLevelResearched(ModuleKind _kind, std::int32_t _level) const noexcept
 {
   const std::optional<ResearchItem> needed = ResearchNeededFor(_kind, _level);
@@ -378,6 +395,11 @@ std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _k
     {
       return BuildRefusal::PowerShort;
     }
+  }
+  // A level from the fourth up at home needs parts the home holds (D389, D393; C-66).
+  if (PartsFor(_kind, next, _state.atHome) > _state.parts)
+  {
+    return BuildRefusal::PartsShort;
   }
   return std::nullopt;
 }

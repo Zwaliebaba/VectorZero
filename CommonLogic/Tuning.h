@@ -504,6 +504,17 @@ inline constexpr ShipTuning FREIGHTER_SHIP = {3, 20, 5, std::int64_t{8} * 60, 0,
 /// Tables.py SHIPYARD_QUEUE_SLOTS, tuned on G0).
 inline constexpr std::int32_t SHIPYARD_QUEUE_SLOTS = 2;
 
+/// Parts (D389, D393; C-66): at the home, a module's level from PARTS_FROM_LEVEL up needs one part, and
+/// one more for each level after it; Defences need none, nor does any ship, nor a colony. The Shipyard
+/// makes them in batches, an entry of its queue each beside the ships: a batch's size by the Shipyard's
+/// level, what each part costs (materials, propellant), and a batch's minutes. Provisional, tuned at G0 (Tables.py
+/// W_PARTS_*).
+inline constexpr std::int32_t PARTS_FROM_LEVEL = 4;
+inline constexpr std::array<std::int32_t, 3> PARTS_BATCH = {1, 1, 1};
+inline constexpr std::int64_t PARTS_MATERIALS_PER_PART = 2;
+inline constexpr std::int64_t PARTS_PROPELLANT_PER_PART = 0;
+inline constexpr std::int64_t PARTS_BATCH_MINUTES = std::int64_t{3} * 60;
+
 /// Berths (D97): a base with Command has this many, and a Dock adds its level's to them, level 1
 /// first. Provisional (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t COMMAND_BERTHS = 2;

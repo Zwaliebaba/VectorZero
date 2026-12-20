@@ -120,8 +120,9 @@ std::vector<InFlight> ThingsInFlight(const Universe& _universe, CommonLogic::Emp
     }
     for (const ShipOrder& order : _universe.ShipQueue(static_cast<std::uint32_t>(index)))
     {
-      things.push_back({std::format("{} built", CommonLogic::ShipName(order.kind)),
-                        order.completion.has_value() ? std::optional<CommonLogic::SimTime>{order.completion->time} : std::nullopt});
+      things.push_back(
+        {order.IsBatch() ? std::format("{} parts made", order.parts) : std::format("{} built", CommonLogic::ShipName(order.kind)),
+         order.completion.has_value() ? std::optional<CommonLogic::SimTime>{order.completion->time} : std::nullopt});
     }
   }
   for (const Ship& ship : _universe.Ships())

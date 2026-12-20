@@ -98,9 +98,23 @@ void Ship::Serialize(NeuronCore::SaveArchive& _archive, const CommonLogic::StarS
 
 void ShipOrder::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  _archive.Value(kind);
+  // A batch of parts rides on the kind byte's top bit, its count after it (C-66), as the report has
+  // it; a ship's order is written byte for byte as before.
+  std::uint8_t kindByte =
+    static_cast<std::uint8_t>(static_cast<std::uint8_t>(kind) | (IsBatch() ? CommonLogic::PARTS_BATCH_FLAG : std::uint8_t{0}));
+  _archive.Value(kindByte);
+  kind = static_cast<CommonLogic::ShipKind>(kindByte & static_cast<std::uint8_t>(~CommonLogic::PARTS_BATCH_FLAG));
+  const bool batch = (kindByte & CommonLogic::PARTS_BATCH_FLAG) != 0;
+  if (batch)
+  {
+    _archive.Value(parts);
+  }
+  else if (_archive.IsReading())
+  {
+    parts = 0;
+  }
   SerializeOptional(_archive, completion, [&](EventHandle& _handle) { _handle.Serialize(_archive); });
-  if (_archive.IsReading() && !CommonLogic::IsBuiltAtShipyard(kind))
+  if (_archive.IsReading() && (!CommonLogic::IsBuiltAtShipyard(kind) || (batch && (parts < 1 || kind != CommonLogic::ShipKind::Survey))))
   {
     _archive.Fail();
   }

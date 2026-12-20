@@ -363,8 +363,19 @@ public:
   /// not.
   std::expected<std::size_t, CommonLogic::ShipRefusal> OrderShip(std::uint32_t _outpost, CommonLogic::ShipKind _kind);
 
-  /// Cancels the ship at _place in _outpost's Shipyard queue, and gives back what ShipCancelRefund
-  /// says into the region's stores, up to their limits (D126, D127). One under way stops, and the next
+  /// Why _outpost's Shipyard may not take a batch of parts now, its cost included (D389; C-66);
+  /// nothing when it may.
+  [[nodiscard]] std::optional<CommonLogic::ShipRefusal> PartsRefusalAt(std::uint32_t _outpost) const;
+
+  /// Orders a batch of parts at _outpost's Shipyard now, of the size its level makes, and takes its
+  /// cost at once, as a ship's order does (D389; C-66). The batch waits in the queue beside the ships,
+  /// takes no berth, and adds its parts to the home's count when it is done. Its place in the queue;
+  /// or, with nothing paid or queued, why not.
+  std::expected<std::size_t, CommonLogic::ShipRefusal> OrderParts(std::uint32_t _outpost);
+
+  /// Cancels the ship, or the batch of parts, at _place in _outpost's Shipyard queue, and gives back
+  /// what ShipCancelRefund, or PartsBatchCancelRefund, says into the region's stores, up to their
+  /// limits (D126, D127). One under way stops, and the next
   /// starts at once. What was given back, or why nothing was canceled.
   std::expected<CommonLogic::ModuleCost, CommonLogic::ShipCancelRefusal> CancelShip(std::uint32_t _outpost, std::size_t _place);
 
@@ -764,6 +775,12 @@ private:
 
   /// Starts the first ship of _outpost's Shipyard queue, if one waits and none is under way.
   void StartShip(std::uint32_t _outpost);
+
+  /// What an entry of a Shipyard's queue takes, gives back when canceled, and carries on its
+  /// ShipBuilt event: a ship's kind, or a batch's parts negated (C-66).
+  [[nodiscard]] static CommonLogic::SimDuration ShipOrderDuration(const ShipOrder& _order) noexcept;
+  [[nodiscard]] static CommonLogic::ModuleCost ShipOrderRefund(const ShipOrder& _order) noexcept;
+  [[nodiscard]] static std::int64_t ShipBuiltValue(const ShipOrder& _order) noexcept;
   /// Sends the report of _ship's base, when it is a ship of the empire's own (ADR-034).
   void ReportShipBase(std::uint32_t _ship);
 

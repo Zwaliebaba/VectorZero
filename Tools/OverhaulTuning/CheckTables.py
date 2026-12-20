@@ -551,6 +551,13 @@ PAIRS = [
        ['READING_WORD_BELOW_THOUSANDTHS', 'READING_WORD_TAKEN_FOR_THOUSANDTHS'],
        lambda _b, _t: tuple(zip([value / 1000 for value in _b] + [math.inf], ('poor', 'fair', 'rich'),
                                 [value / 1000 for value in _t]))),
+  # Parts (C-66): the level from which a module needs them, a batch's size by the Shipyard's level, a part's cost and
+  # a batch's minutes. Defences need none and no ship does (W_PARTS_NOT_FOR, W_PARTS_PER_SHIP), as PartsFor has it.
+  Pair('Parts: the level from which a module needs them', 'T.W_PARTS_FROM_LEVEL', 'PARTS_FROM_LEVEL'),
+  Pair("Parts: a batch's size by the Shipyard's level", 'T.W_PARTS_BATCH', 'PARTS_BATCH', lambda _v: list(_v)),
+  Pair('Parts: what a part costs (materials, propellant)', 'T.W_PARTS_COST_PER_PART',
+       ['PARTS_MATERIALS_PER_PART', 'PARTS_PROPELLANT_PER_PART'], lambda _m, _p: (_m, _p)),
+  Pair("Parts: a batch's minutes", 'T.W_PARTS_BATCH_MINUTES', 'PARTS_BATCH_MINUTES'),
   Pair('The speed of light (m/s), from Units.h', 'T.LIGHT_METERS_PER_SECOND',
        'Units.h:SPEED_OF_LIGHT_METERS_PER_SECOND'),
   # The start.

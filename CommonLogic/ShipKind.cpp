@@ -104,6 +104,35 @@ ModuleCost ShipCancelRefund(ShipKind _kind, bool _underWay) noexcept
   return {cost.materialsTenths * UNDER_WAY_REFUND_PERCENT / PERCENT, cost.propellantTenths * UNDER_WAY_REFUND_PERCENT / PERCENT};
 }
 
+std::int32_t PartsBatchSize(std::int32_t _shipyardLevel) noexcept
+{
+  if (_shipyardLevel < 1 || static_cast<std::size_t>(_shipyardLevel) > PARTS_BATCH.size())
+  {
+    return 0;
+  }
+  return PARTS_BATCH[static_cast<std::size_t>(_shipyardLevel) - 1];
+}
+
+ModuleCost PartsBatchCost(std::int32_t _parts) noexcept
+{
+  return {_parts * PARTS_MATERIALS_PER_PART * TENTHS_PER_UNIT, _parts * PARTS_PROPELLANT_PER_PART * TENTHS_PER_UNIT};
+}
+
+SimDuration PartsBatchDuration() noexcept
+{
+  return SimDuration::Minutes(PARTS_BATCH_MINUTES);
+}
+
+ModuleCost PartsBatchCancelRefund(std::int32_t _parts, bool _underWay) noexcept
+{
+  const ModuleCost cost = PartsBatchCost(_parts);
+  if (!_underWay)
+  {
+    return cost;
+  }
+  return {cost.materialsTenths * UNDER_WAY_REFUND_PERCENT / PERCENT, cost.propellantTenths * UNDER_WAY_REFUND_PERCENT / PERCENT};
+}
+
 std::int32_t ShipStrengthPoints(ShipKind _kind) noexcept
 {
   const ShipTuning* tuning = TuningOf(_kind);

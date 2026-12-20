@@ -88,6 +88,7 @@ struct BaseShipQueueEntry
   std::optional<CommonLogic::SimTime> done; // under way: when the Shipyard finishes it
   CommonLogic::SimTime finishes;
   ModuleCost refund;
+  std::int32_t parts = 0; // a batch of parts, when more than none (C-66)
 
   [[nodiscard]] bool UnderWay() const noexcept
   {
@@ -359,6 +360,7 @@ struct BaseSnapshot
   std::vector<BaseShipQueueEntry> shipQueue; // the Shipyard's, the one under way first (SA.3)
   std::int32_t berths = 0;                   // what Command and the Dock give (D97)
   std::int32_t berthsUsed = 0;               // by the base's ships and those its Shipyard is to build
+  std::int32_t parts = 0;                    // the parts the home holds (D389; C-66)
   std::vector<BaseShip> ships;               // the ships whose berths it holds, in the order they were built
   std::int32_t labLevel = 0;                 // the Lab's, at home; research is ordered from its sheet (D89)
   std::vector<BaseResearchEntry> research;   // the Lab's queue, the item under way first (ADR-031)

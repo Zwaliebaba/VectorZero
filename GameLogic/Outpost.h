@@ -105,6 +105,9 @@ public:
 
     /// The works beyond the first of their kinds, at home (D392), each on a site of its own.
     std::vector<Works> extraWorks{};
+
+    /// The parts the outpost holds as it starts (C-66): none, but where a scaffold gives them.
+    std::int32_t parts = 0;
   };
 
   Outpost() = default;
@@ -156,6 +159,17 @@ public:
   [[nodiscard]] Ground* GroundOf() noexcept
   {
     return m_ground.has_value() ? &*m_ground : nullptr;
+  }
+
+  /// The parts the outpost holds, a count (D389; C-66): at home alone. A batch adds them, a build
+  /// from the fourth level up spends them, and a cancel gives them back.
+  [[nodiscard]] std::int32_t Parts() const noexcept
+  {
+    return m_parts;
+  }
+  void AddParts(std::int32_t _parts) noexcept
+  {
+    m_parts += _parts;
   }
 
   /// Gives the outpost _ground, and puts every works it holds on it as the first expedition left
@@ -260,6 +274,7 @@ private:
   std::vector<Works> m_extraWorks;  // the works beyond the first of their kinds, in the order of their sites
   std::vector<QueuedBuild> m_queue; // the builds under way first, then those that wait, in order
   std::optional<Ground> m_ground;   // at home alone (C-58)
+  std::int32_t m_parts = 0;         // at home alone (C-66)
 };
 
 } // namespace GameLogic
