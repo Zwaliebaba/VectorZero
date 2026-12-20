@@ -475,7 +475,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     _ui.Draw().FadeSince(mark, 1.0f - standing);
   }
 
-  // The premise (D277, D309, D330): the shot's line, at the top under Skip, in the sky above what the shot shows. It fades
+  // The premise (D277, D309, D330): the active line, at the top under Skip, in the sky above what the shot shows. It fades
   // in and out within its time, and the first comes up out of the black with the stars. Once it has stood as long as its
   // words take to read, a look round fades it aside, so that it hides nothing the player turns to find.
   const std::int64_t film = m_arrival.FilmMilliseconds(now);
@@ -509,7 +509,8 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const float gutter = std::max(spacing * 2.0f, _ui.Pixels(4.0));
     const float width = std::min(_area.Width() - 2.0f * gutter, _ui.Pixels(PREMISE_WIDTH_MILLIMETERS));
     const float left = (_area.left + _area.right - width) * 0.5f;
-    const float top = _area.top + spacing * 2.0f + target;
+    // Reduced motion shows the entire paragraph and has no Skip row to clear.
+    const float top = _area.top + spacing * 2.0f + (whole ? 0.0f : target);
     // A line is laid out in its parts, each under the last and wrapping as it must (D353).
     float bottom = top;
     for (std::wstring_view rest = line; !rest.empty();)

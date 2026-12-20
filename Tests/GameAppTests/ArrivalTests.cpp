@@ -826,7 +826,7 @@ public:
       Assert::IsTrue(first.has_value(), L"It crosses the disc");
       const double seconds = static_cast<double>(last - first.value_or(last)) / 1000.0;
       Assert::IsTrue(seconds >= 4.0 && seconds <= 6.0, L"In 4 to 6 s");
-      // D351: the shot's line has gone before the wreck is on the disc, and the crossing ends within the shot.
+      // D351: the second line has gone before the wreck is on the disc, and the crossing ends within the shot.
       Assert::IsTrue(first.value_or(0) >= START + GameApp::ARRIVAL_CUES[1].lineUntilMilliseconds, L"The line gone first");
       Assert::IsTrue(last + 1'000 <= ShotUntil(crossing), L"And the crossing over a second before the cut");
       // And it is large enough to be known for a ship: its 45 m hull at least 6 mm long on every size, mid-crossing.
@@ -1856,6 +1856,9 @@ public:
     Assert::IsTrue(bench.Shows(PREMISE));
     Assert::IsTrue(bench.Shows(L"Bring the station up"));
     Assert::IsFalse(bench.Shows(L"Skip"));
+    const GameApp::ArrivalLayout& layout = bench.screen.Layout();
+    Assert::IsTrue(layout.premise.has_value() && layout.charter.has_value() && layout.premise->bottom < layout.charter->top,
+                   L"The full paragraph clears the charter on the narrow frame");
     bench.now += 60'000;
     Assert::IsFalse(bench.Frame().begun);
     NeuronClient::InputEvent enter;

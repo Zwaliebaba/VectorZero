@@ -583,10 +583,14 @@ bool Client::Redraw()
       {
         result.redrawAfterSeconds = static_cast<double>(*due) / 1000.0;
       }
-      const ArrivalPhase phase = m_arrival->Phase(m_ui.Now());
-      if (m_attending && (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach))
+      if (m_attending && m_arrival.has_value())
       {
-        playbackControl = m_arrival->Layout().skip;
+        const ArrivalScreen& shown = *m_arrival;
+        const ArrivalPhase phase = shown.Phase(m_ui.Now());
+        if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)
+        {
+          playbackControl = shown.Layout().skip;
+        }
       }
     }
     else if (m_runHost.seat)
