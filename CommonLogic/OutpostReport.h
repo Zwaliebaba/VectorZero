@@ -30,6 +30,10 @@ struct QueuedBuildReport
   std::optional<SimTime> done; // under way: when its crew finishes it
   SimTime finishes;
   ModuleCost refund;
+  // A works beyond the first of its kind: its site, carried behind a flag in the kind's byte (ADR-065's
+  // way), so that every other build is written as it always was. NO_SITE for any other build, which
+  // is of the module that stands on its kind's site (D392).
+  std::int32_t site = NO_SITE;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 
@@ -78,6 +82,10 @@ enum class ShipStatus : std::uint8_t
 inline constexpr std::uint8_t SHIP_STATUS_COUNT = 3;
 // The status byte's top bit, saved: a ship's departure time follows its report (ADR-065).
 inline constexpr std::uint8_t SHIP_DEPARTS_FLAG = 0x80;
+// A queued build's kind byte's top bit: its site follows, for a works beyond the first of its kind;
+// and a bit of the report's at-home byte: the works beyond the first follow the state (D392).
+inline constexpr std::uint8_t BUILD_SITE_FLAG = 0x80;
+inline constexpr std::uint8_t EXTRA_WORKS_FLAG = 0x02;
 
 /// One ship whose berth the outpost holds (D97), as the report gives it (SA.3, ADR-034): the
 /// universe's index for it, which a SendShip order names, its kind and where it is.

@@ -328,7 +328,7 @@ public:
     Assert::AreEqual(std::int64_t{10}, command.front().cost.propellantTenths);
     Assert::IsTrue(command.front().duration == SimDuration::Minutes(950));
 
-    // The Dock needs Command 2, and a free site does not take a second Mine.
+    // The Dock needs Command 2, and the fixture, which holds one of each (ADR-030), takes no second Mine.
     for (const ModuleKind kind : {ModuleKind::Dock, ModuleKind::Mine})
     {
       const auto offer = std::ranges::find(offers, kind, &GameApp::SiteOffer::kind);
@@ -1770,11 +1770,35 @@ public:
     Assert::AreEqual(std::size_t{3}, sent.size());
     Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::Build && sent[0].module == ModuleKind::Lab && sent[0].outpostSite == 3);
     Assert::IsTrue(sent[0].recipient == CommonLogic::PlaceId{2} && sent[0].outpost == 4);
-    Assert::AreEqual(CommonLogic::NO_SITE, sent[1].outpostSite); // an upgrade stays on its own site
+    Assert::AreEqual(1, sent[1].outpostSite); // a works names its site, so the first is told from a second (D392)
     Assert::IsTrue(sent[2].kind == CommonLogic::OrderKind::CancelBuild && sent[2].module == ModuleKind::Lab);
     // C-01: the base's own sheets are the player's.
     Assert::IsTrue(
       std::ranges::all_of(origins, [](CommonLogic::OrderOrigin _origin) { return _origin == CommonLogic::OrderOrigin::Player; }));
+  }
+
+  TEST_METHOD(AFreeSiteAtHomeOffersASecondWorks)
+  {
+    // D392: at the home settlement a free site takes a second Mine, at the first's cost, and its order names the site.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const CommonLogic::OutpostReport report = fixture.Report();
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const std::uint32_t free = FreeSite(feed.Snapshot(report.asOf));
+    const std::vector<GameApp::SiteOffer> offers = feed.Offers(free, report.asOf);
+    const auto mine = std::ranges::find(offers, ModuleKind::Mine, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(mine != offers.end() && mine->Allowed());
+    Assert::AreEqual(1, mine->level);
+    Assert::IsTrue(mine->cost == CommonLogic::BuildCost(ModuleKind::Mine, 1));
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    Assert::IsTrue(feed.Orders(seat, report.asOf).Enqueue(free, ModuleKind::Mine));
+    Assert::AreEqual(static_cast<std::int32_t>(free), sent.front().outpostSite);
   }
 
   TEST_METHOD(ARefusedBuildIsNewsWithItsReason)

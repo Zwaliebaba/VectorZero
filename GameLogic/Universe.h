@@ -40,10 +40,12 @@ namespace GameLogic
 inline constexpr std::uint32_t STAGE_A_UNIVERSE_FORMAT = 13;
 
 /// The universe format (ADR-006): the version of the universe's own save, counted apart from the
-/// run-file frame around it. B's build writes format 14, and reads it and stage A's format 13, whose
-/// bytes it lifts as they are: B's own state starts empty, and B extends format 14 in place (SB.2,
-/// D142). A save is always written in this format.
-inline constexpr std::uint32_t UNIVERSE_FORMAT = 14;
+/// run-file frame around it. B's build wrote format 14, and read it and stage A's format 13, whose
+/// bytes it lifted as they were: B's own state started empty, and B extended format 14 in place (SB.2,
+/// D142). Station work writes format 15 (WORKS_UNIVERSE_FORMAT, ADR-084), and reads 14 and 13, whose
+/// outposts it lifts with one module of each kind; its later items extend format 15 in place (Station-
+/// Work 7.1). A save is always written in this format.
+inline constexpr std::uint32_t UNIVERSE_FORMAT = WORKS_UNIVERSE_FORMAT;
 
 /// The simulation, run by events (MvpPlan 3.5, 3.6): the clock, the event queue, the generator,
 /// the pools, and the world with the views of its places. The orders of the seat join it in the
@@ -290,7 +292,8 @@ public:
 
   /// Why the next level of _kind may not be queued at _outpost now, on _site, its cost included;
   /// nothing when it may. A new module needs the free site the player tapped, and an upgrade stays on
-  /// its own (D85). A build is paid only from what the stores hold above their reserves (D45).
+  /// its own (D85); a works is named by its site, and the home may build a second on a free one (D392).
+  /// A build is paid only from what the stores hold above their reserves (D45).
   [[nodiscard]] std::optional<CommonLogic::BuildRefusal> BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
                                                                         std::optional<std::int32_t> _site = std::nullopt) const;
 
@@ -301,12 +304,13 @@ public:
   std::expected<std::int32_t, CommonLogic::BuildRefusal> OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
                                                                     std::optional<std::int32_t> _site = std::nullopt, bool _urgent = false);
 
-  /// Cancels the build of _kind queued at _outpost now (D126). A build that waits gives back its
-  /// whole cost and one under way half of it (CancelRefund), into the stores of its region up to
-  /// their limits; what does not fit is lost (D127). Its site, staff and slot are freed, a build
-  /// under way no longer completes, and its crew starts the next build that waits. What was given
-  /// back, or why nothing was canceled.
-  std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
+  /// Cancels the build of _kind queued at _outpost now, of the works on _site where several stand
+  /// (D126, D392). A build that waits gives back its whole cost and one under way half of it
+  /// (CancelRefund), into the stores of its region up to their limits; what does not fit is lost (D127).
+  /// Its site, staff and slot are freed, a build under way no longer completes, and its crew starts the
+  /// next build that waits. What was given back, or why nothing was canceled.
+  std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                                 std::optional<std::int32_t> _site = std::nullopt);
 
   // ── Ships and founding (D97, D125; SA.3, ADR-032) ─────────────────────────────────────────────────
 
@@ -650,7 +654,7 @@ private:
 
   /// The build of _kind at _outpost is done: its module stands a level higher, what that level gives
   /// takes effect, and a crew it frees starts the next build that waits.
-  void FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
+  void FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _built);
   /// Sends the empire's seats the report of every outpost of _region (ADR-034).
   void ReportOutposts(CommonLogic::PlaceId _region);
   /// Sends _empire's seats the report of every outpost of every region it holds one in: what its
@@ -682,8 +686,9 @@ private:
   /// The region of _outpost's settlement.
   [[nodiscard]] CommonLogic::PlaceId RegionOf(const Outpost& _outpost) const;
 
-  /// What _outpost's settlement adds to and takes from its region's stores each day: its Mine's
-  /// materials, its Ice works' propellant, and the propellant its industry uses.
+  /// What _outpost's settlement adds to and takes from its region's stores each day: its Mines'
+  /// materials and its Ice works' propellant, summed over every works of each kind (D392), and the
+  /// propellant its industry uses.
   [[nodiscard]] std::vector<Share> SharesOf(const Outpost& _outpost) const;
 
   /// Sets _outpost's settlement's shares to SharesOf, and the rates of the stores they feed.
