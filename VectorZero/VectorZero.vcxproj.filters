@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Audio">
-      <UniqueIdentifier>{DC135515-4AB8-5134-ADC0-6A610B353DD5}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Entry">
-      <UniqueIdentifier>{6DCAB602-5FAC-546D-B830-35744099EAFA}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Models">
-      <UniqueIdentifier>{3B8E7C52-6F0D-5A1E-9C4B-2D7A8E5F1B60}</UniqueIdentifier>
+    <Filter Include="Assets">
+      <UniqueIdentifier>{e293b22e-6760-4db3-ae8f-656cecad45f3}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -20,12 +14,10 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Main.cpp">
-      <Filter>Entry</Filter>
-    </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>
     </ClCompile>
+    <ClCompile Include="Main.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config">
@@ -33,11 +25,275 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <CopyFileToFolders Include="..\GameData\Models\*.glb">
+    <CopyFileToFolders Include="..\GameData\Models\ArrayTip.glb">
       <Filter>Models</Filter>
     </CopyFileToFolders>
-    <CopyFileToFolders Include="..\GameData\Audio\*.wav">
+    <CopyFileToFolders Include="..\GameData\Models\BuildFrame.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Collar.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandCap.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandCore.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandDeck.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DepotTank.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DepotTier.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DockArm.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DockHub.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Exhaust.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Freighter.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\GuardShip.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\HabitatRing.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Keel.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\LabBoom.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\LabCore.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Plume.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Raider.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\SeatShip.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Settler.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShieldCoil.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShieldField.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShipyardBay.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShipyardEnd.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\SurveyShip.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Trader.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\BerthClamp.wav">
       <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\CoreFlow.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\DockClamp.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Intro1.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\OrderConfirmed.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\PanelClose.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\PanelOpen.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Report.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShieldStrike.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipDrive.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipEngine.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipThrusters.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Threat.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ThrusterBrake.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\UiPress.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\VentHiss.wav">
+      <Filter>Audio</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Background.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ArrayTip.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ArrayMast.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\BuildFrame.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Collar.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandCap.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandCore.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\CommandDeck.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DepotTank.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DepotTier.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DockArm.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\DockHub.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Exhaust.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Freighter.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\GuardShip.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\HabitatRing.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Keel.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\LabBoom.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\LabCore.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Plume.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Raider.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\SeatShip.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Settler.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShieldCoil.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShieldField.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShipyardBay.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\ShipyardEnd.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\SurveyShip.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\Trader.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\BerthClamp.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\CoreFlow.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\DockClamp.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Intro1.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\OrderConfirmed.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\PanelClose.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\PanelOpen.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Report.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShieldStrike.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipDrive.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipEngine.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ShipThrusters.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Threat.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\ThrusterBrake.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\UiPress.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\VentHiss.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Intro2.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Intro3.wav">
+      <Filter>Assets</Filter>
     </CopyFileToFolders>
   </ItemGroup>
 </Project>
