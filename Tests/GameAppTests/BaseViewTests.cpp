@@ -1952,7 +1952,8 @@ public:
     feed.Read(report, report.asOf);
 
     const GameApp::BaseSnapshot going = feed.Snapshot(report.asOf);
-    Assert::IsTrue(going.sites[site].run.has_value() && going.sites[site].run->until == ends);
+    const std::optional<GameApp::WorksRun>& run = going.sites[site].run;
+    Assert::IsTrue(run.has_value() && run->until == ends);
     Assert::IsFalse(going.sites[0].run.has_value()); // Command is no works
     Assert::IsTrue(GameApp::FacilityStateOf(going, site) == GameApp::FacilityState::Operational);
     Assert::IsTrue(GameApp::FacilityStateOf(feed.Snapshot(ends), site) == GameApp::FacilityState::Idle);

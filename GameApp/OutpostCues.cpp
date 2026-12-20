@@ -126,7 +126,8 @@ FacilityState FacilityStateOf(const BaseSnapshot& _base, std::uint32_t _site) no
   const bool standing = kind.has_value() && MarkStateOf(level) == ModuleMarkState::Built;
   if (standing)
   {
-    if (_site != WALLS && _base.sites[_site].run.has_value() && !_base.sites[_site].run->GoesAt(_base.now))
+    const std::optional<WorksRun> run = _site != WALLS ? _base.sites[_site].run : std::nullopt;
+    if (run.has_value() && !run->GoesAt(_base.now))
     {
       return FacilityState::Idle;
     }

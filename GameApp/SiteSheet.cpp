@@ -460,12 +460,13 @@ void SiteSheet::ShowRun(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnap
   float y = _area.top;
 
   // Where its run stands: going, and when it ends; or ended, and the works makes nothing (D378).
-  const bool goes = _run.GoesAt(_base.now);
+  const std::optional<CommonLogic::SimTime> ends = _run.GoesAt(_base.now) ? _run.until : std::nullopt;
+  const bool goes = ends.has_value();
   _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, goes ? L"ON A RUN" : L"RUN ENDED", smallBold, theme.mutedText);
   y += smallHeight * 1.3f;
-  std::wstring state = goes ? std::format(L"On a run of {}: it ends {}, in {}.", RunLengthWords(_run.run),
-                                          ClockText(*_run.until, _base.now, _base.startSinceMonday), DurationText(*_run.until - _base.now))
-                            : std::wstring(L"Its run has ended, and it makes nothing until you set another.");
+  std::wstring state = ends.has_value() ? std::format(L"On a run of {}: it ends {}, in {}.", RunLengthWords(_run.run),
+                                                      ClockText(*ends, _base.now, _base.startSinceMonday), DurationText(*ends - _base.now))
+                                        : std::wstring(L"Its run has ended, and it makes nothing until you set another.");
   if (_run.moving)
   {
     state += L" It is moving to another field, and makes nothing meanwhile.";
@@ -495,8 +496,8 @@ void SiteSheet::ShowRun(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnap
     std::wstring name =
       std::format(L"{} · {}%", RunLengthWords(static_cast<std::int32_t>(run)), CommonLogic::RUN_RATE_THOUSANDTHS[run] / 10);
     name[0] = static_cast<wchar_t>(std::towupper(static_cast<wint_t>(name[0])));
-    const CommonLogic::SimTime ends = _base.now + CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[run]);
-    const std::wstring detail = L"ends " + ClockText(ends, _base.now, _base.startSinceMonday);
+    const CommonLogic::SimTime endsIfSet = _base.now + CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[run]);
+    const std::wstring detail = L"ends " + ClockText(endsIfSet, _base.now, _base.startSinceMonday);
     const float textRight = row.right - buttonWidth - spacing;
     _ui.LabelLine({row.left, row.top, textRight, row.top + row.Height() * 0.5f}, name, smallBold, theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, textRight, row.bottom}, detail, smallRegular, theme.mutedText);
