@@ -1,4 +1,4 @@
-"""Station work (D374 to D388, the plan's C-56): stage B's player, with the home station worked by hand.
+"""Station work (D374 to D392, the plan's C-56 and C-65): stage B's player, with the home station worked by hand.
 
 `Model.py --station-work` runs it. It plays stage B's greedy player to the end of day 28 and adds what station work
 decides for the home station, Cradle, and for no other settlement (D375):
@@ -9,7 +9,11 @@ decides for the home station, Cradle, and for no other settlement (D375):
 - power, which Command's level gives and a works draws by its distance from the foot, and the foot moved (D384);
 - the run of a Mine or an Ice works, from half a day to a week, and nothing made once it has ended (D378, D386);
 - the home's own use of propellant, which stops when no works is on a run (D387);
-- the Array's looks, one budget for the ground and the sky (D379).
+- the Array's looks, one budget for the ground and the sky (D379);
+- fields richer toward the rim, thinned by a quarter at most, and the foot in the middle (D391), with the works made
+  to keep what their field held at the build's last ground event (C-65);
+- parts, which the Shipyard makes in batches beside its ships and the home holds as a count, and which a module's
+  level from the third up, and some ships, need at the home (D389, C-65).
 
 What it prints is what C-56 asks for: the actions of a visit, the founding's day, the share of its plain output a
 station makes, and the propellant store over an absence, for the keen, normal and busy patterns and for two visits a
@@ -31,7 +35,7 @@ HOUR = M.HOUR
 # Taps for station work's acts, as M.TAPS guesses the others: a run is the works, the length and Confirm; a look is
 # the field or the place in the sky, and Look; a move is the works, the field and Confirm; the foot is the place,
 # Move and Confirm.
-M.TAPS.update({'run': 3, 'look': 2, 'move': 3, 'foot': 3})
+M.TAPS.update({'run': 3, 'look': 2, 'move': 3, 'foot': 3, 'parts': 3})   # a batch: the Shipyard, Parts, Confirm
 
 GOOD = {'Mine': 'ore', 'Ice works': 'ice'}
 NUMERALS = ('', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII')
@@ -39,7 +43,8 @@ KEYS = {kind: [kind + numeral for numeral in NUMERALS] for kind in GOOD}
 PATTERNS = list(M.PATTERNS) + list(M.OTHER_PATTERNS)
 
 # What a decision is, for the count of a visit's actions.
-CHOICES = ('build', 'research', 'ship', 'send', 'standing', 'answer', 'cancel', 'plan', 'request', 'rule', 'foot')
+CHOICES = ('build', 'research', 'ship', 'send', 'standing', 'answer', 'cancel', 'plan', 'request', 'rule', 'foot',
+           'parts')
 GROUND = ('run', 'move')
 
 
@@ -88,6 +93,15 @@ class Figures:
     self.looksPerDay = T.W_LOOKS_PER_DAY
     self.looksHeldDays = T.W_LOOKS_HELD_DAYS
     self.looksAtFirstDays = T.W_LOOKS_AT_FIRST_DAYS
+    self.rimGain = T.W_RIM_GAIN
+    self.groundStep = T.W_GROUND_STEP_MINUTES   # None: the works make what their field holds, minute by minute
+    self.parts = True                           # False: no module or ship needs parts, as C-56 played
+    self.partsFrom = T.W_PARTS_FROM_LEVEL
+    self.partsNotFor = T.W_PARTS_NOT_FOR
+    self.partsPerShip = T.W_PARTS_PER_SHIP
+    self.partsBatch = T.W_PARTS_BATCH
+    self.partsCostPerPart = T.W_PARTS_COST_PER_PART
+    self.partsBatchMinutes = T.W_PARTS_BATCH_MINUTES
     for name, value in changes.items():
       if not hasattr(self, name):
         raise KeyError(name)
@@ -103,6 +117,8 @@ READ_AGAIN_MINUTES = 18 * HOUR         # a field is not looked at again sooner t
 SKY_EVERY_MINUTES = 12 * HOUR          # one look at the sky each half day, at the raiders' base
 WORTH_BUILDING = 0.85                  # a new works goes on a field read fair or better
 MATERIALS_TO_PROPELLANT = 2            # the next works is an Ice works while Mines make more than this to one
+PARTS_PRIORITY = 4                     # a batch of parts ranks after research and the settler, before a module
+PARTS_LOOK_AHEAD = 2                   # a player makes parts for its next two builds that need them, and its ship
 
 
 def Triangle(u):
@@ -117,6 +133,7 @@ class Field:
     self.wave = {}                     # good -> (mean, reach, period in minutes, phase)
     self.thin = {'ore': 0.0, 'ice': 0.0}
     self.reading = None                # what the player last read here: {'t', 'ore', 'ice', 'words'}
+    self.stepped = {}                  # good -> its richness at the last ground event (C-65)
 
   def Unworked(self, good, t):
     mean, reach, period, phase = self.wave[good]
@@ -129,7 +146,8 @@ class Field:
 def MakeGround(figures):
   """The fields and the foot, drawn once from a pinned generator: the same ground for every pattern. The foot
   stands at the field nearest the disc's centre, or at the one furthest from it, with the expedition's Mine on that
-  field and its Ice works on the nearest other; those two are fair, 1.0, in their good at the start."""
+  field and its Ice works on the nearest other; those two are fair, 1.0, in their good at the start. Every other
+  field's mean grows toward the rim (D391); the generator draws the same numbers whatever the gain."""
   generator = random.Random(figures.seed)
   points = []
   while len(points) < figures.fields:
@@ -143,7 +161,7 @@ def MakeGround(figures):
   for index, (x, y) in enumerate(points):
     field = Field(index, x, y)
     for good in ('ore', 'ice'):
-      mean = generator.uniform(*figures.means)
+      mean = generator.uniform(*figures.means) * (1 + figures.rimGain * (math.hypot(x, y) - 2 / 3))   # D391
       period = generator.uniform(*figures.driftPeriodDays) * DAY
       phase = generator.random()
       if (index, good) in ((0, 'ore'), (1, 'ice')):
@@ -185,6 +203,20 @@ class RunW(B.RunB):
     self.count = {'moves': 0, 'foot': 0, 'ground looks': 0, 'sky looks': 0, 'looks lost': 0.0, 'runs': {}}
     self.worksBuilt = []               # (time, module, field)
     self.storeLog = []                 # (time, materials, propellant), each hour
+    self.parts = 0                     # held at the home (D389)
+    self.partsCount = {'made': 0, 'spent': 0, 'batches': 0, 'short': 0}
+    self.ignoreParts = False           # while the player weighs what it will need
+    self.Step()
+
+  def Step(self):
+    """A ground event: every field's richness as the build would rate the works on it until the next one."""
+    for field in self.fields:
+      for good in ('ore', 'ice'):
+        field.stepped[good] = field.Richness(good, self.t)
+
+  def Rich(self, field, good):
+    """The richness a works on this field makes by: its last ground event's, or, with no step, this minute's."""
+    return field.Richness(good, self.t) if self.figures.groundStep is None else field.stepped[good]
 
   # ── The ground ──────────────────────────────────────────────────────────────────────────────────────────────────
   def Read(self, field, exact=False):
@@ -244,7 +276,7 @@ class RunW(B.RunB):
             continue
           running = True
           good = GOOD[BaseKind(key)]
-          made = self.Plain(key, modules[key]) * self.fields[works['field']].Richness(good, self.t) * works['runRate']
+          made = self.Plain(key, modules[key]) * self.Rich(self.fields[works['field']], good) * works['runRate']
           if good == 'ore':
             materials += made
           else:
@@ -274,9 +306,18 @@ class RunW(B.RunB):
 
   # ── Time ────────────────────────────────────────────────────────────────────────────────────────────────────────
   def Tick(self):
+    if self.yard and self.yard[0]['type'] == 'Parts' and self.yard[0]['end'] <= self.t:
+      batch = self.yard.pop(0)
+      self.parts += batch['count']
+      self.partsCount['made'] += batch['count']
+      self.log.append((self.t, f'{batch["count"]} parts made'))
+      if self.yard:
+        self.yard[0]['end'] = self.t + self.yard[0]['minutes']
     super().Tick()
     t = self.t
     figures = self.figures
+    if figures.groundStep is not None and (t - M.START) % figures.groundStep == 0:
+      self.Step()
     modules = self.settlements['Cradle']['modules']
     # A works that has just been built stands on the field chosen for it, on a half-day run: a guess, as the first
     # two start "each on a run" (Game/Station-Work.md, section 3).
@@ -311,7 +352,7 @@ class RunW(B.RunB):
         tally[state] += plain
         continue
       field = self.fields[works['field']]
-      richness = field.Richness(good, t)
+      richness = self.Rich(field, good)
       made = plain * richness * works['runRate']
       tally['made'] += made
       tally['run'] += plain * (1 - works['runRate'])
@@ -358,7 +399,69 @@ class RunW(B.RunB):
     level = super().Allowed(name, kind)
     if level == 1 and name == 'Cradle' and base and self.FieldFor(base) is None:
       return None
+    if level is not None and not self.ignoreParts and self.PartsFor(name, kind, level) > self.parts:
+      return None                      # PartsShort: the home does not hold the parts this level needs
     return level
+
+  # ── Parts (D389) ────────────────────────────────────────────────────────────────────────────────────────────────
+  def PartsFor(self, name, kind, level):
+    """The parts a level of a module needs: at the home only, from the figure's level up, and none for Defences."""
+    figures = self.figures
+    if not figures.parts or name != 'Cradle' or level < figures.partsFrom or kind in figures.partsNotFor:
+      return 0
+    return level - figures.partsFrom + 1
+
+  def ShipParts(self, kind):
+    return self.figures.partsPerShip.get(kind, 0) if self.figures.parts else 0
+
+  def PartsQueued(self):
+    return sum(item['count'] for item in self.yard if item['type'] == 'Parts')
+
+  def PartsWanted(self):
+    """What the player makes parts for: the ship it wants next, and its next builds at home that need parts, by its
+    own order of them. While it saves for the colony, or holds for a raid, only the ship."""
+    wanted = self.WantedShip()
+    need = self.ShipParts(wanted) if wanted else 0
+    if self.SavingForTheColony() or self.Holding():
+      return need
+    self.ignoreParts = True
+    try:
+      candidates = sorted(self.Candidates('Cradle'))
+    finally:
+      self.ignoreParts = False
+    needs = [self.PartsFor('Cradle', kind, level) for _, kind, level in candidates]
+    return need + sum([n for n in needs if n][:PARTS_LOOK_AHEAD])
+
+  def Batch(self):
+    """A batch at the Shipyard's level: its size, its cost and its hours."""
+    figures = self.figures
+    size = figures.partsBatch[self.settlements['Cradle']['modules']['Shipyard'] - 1]
+    return size, tuple(c * size for c in figures.partsCostPerPart), figures.partsBatchMinutes
+
+  def MakeParts(self):
+    size, cost, minutes = self.Batch()
+    self.Pay(cost, 'parts')
+    end = None if self.yard else self.t + minutes
+    self.yard.append({'type': 'Parts', 'minutes': minutes, 'end': end, 'count': size})
+    self.partsCount['batches'] += 1
+
+  def Options(self, nextVisit):
+    """Stage B's, with a ship that needs parts the home does not hold left out (PartsShort), and a batch of parts
+    offered while what the player wants needs more than it holds and has queued."""
+    options = super().Options(nextVisit)
+    if not self.figures.parts:
+      return options
+    kept = []
+    for option in options:
+      if option[1] == 'ship' and self.ShipParts(option[2]) > self.parts:
+        self.partsCount['short'] += 1
+        continue
+      kept.append(option)
+    shipyard = self.settlements['Cradle']['modules'].get('Shipyard', 0)
+    if shipyard and len(self.yard) < T.SHIPYARD_QUEUE_SLOTS and self.parts + self.PartsQueued() < self.PartsWanted():
+      size, cost, _ = self.Batch()
+      kept.append((PARTS_PRIORITY, 'parts', f'parts, a batch of {size}', cost, self.MakeParts))
+    return sorted(kept, key=lambda option: option[0])
 
   def WantedWorks(self):
     """Which the next works should be: an Ice works while the Mines' plain rate is more than twice the Ice works'.
@@ -397,11 +500,26 @@ class RunW(B.RunB):
   def StartBuild(self, name, kind, level, urgent=False):
     if name == 'Cradle' and level == 1 and BaseKind(kind):
       self.planned[kind] = self.FieldFor(BaseKind(kind)).index
+    parts = self.PartsFor(name, kind, level)
+    self.parts -= parts
+    self.partsCount['spent'] += parts
     super().StartBuild(name, kind, level, urgent)
 
+  def StartShip(self, wanted):
+    parts = self.ShipParts(wanted)
+    self.parts -= parts
+    self.partsCount['spent'] += parts
+    super().StartShip(wanted)
+
   def Cancel(self, name, item):
+    """D126 for the parts too, by the leader's reading of D389: all back while the build waits, half, rounded
+    down, once it is under way."""
     if name == 'Cradle' and item['level'] == 1:
       self.planned.pop(item['kind'], None)
+    parts = self.PartsFor(name, item['kind'], item['level'])
+    back = parts if item['end'] is None else parts // 2
+    self.parts += back
+    self.partsCount['spent'] -= back
     return super().Cancel(name, item)
 
   # ── The player (station work's acts at a visit) ─────────────────────────────────────────────────────────────────
@@ -638,7 +756,7 @@ def Checks(upkeep=True):
       run = B.RunB(pattern, order, upkeep=upkeep)
       run.Play()
       plain[(pattern, order)] = run
-  print(f'\n== Station work (C-56), to the end of day {T.B_LAST_DAY}: the checks ==')
+  print(f'\n== Station work (C-56, C-65), to the end of day {T.B_LAST_DAY}: the checks ==')
   print('(stage B\'s player and settings, with the home station worked by hand; "today" is the same player without it)')
   PrintGround()
 
@@ -710,13 +828,14 @@ def Checks(upkeep=True):
           f'{run.PowerUsed():.1f} of {run.PowerCap()}, sites {run.SitesUsed("Cradle")} of {run.Sites("Cradle")}, '
           f'staff {run.StaffAfter("Cradle")} of {run.Housing("Cradle")}')
 
-  print('\nThe ground\'s work: further works built, moves, the foot, the runs set by length, and the looks:')
+  print('\nThe ground\'s work: further works built, moves, the foot, the runs set by length, the looks, and parts:')
   for run in runs:
     built = ', '.join(f'{key} {M.Clock(t)}' for t, key, _ in run.worksBuilt) or 'none'
     lengths = ', '.join(f'{name} {count}' for name, count in run.count['runs'].items())
     print(f'  {run.pattern:6s} {run.orderName:8s}: built {built}; moves {run.count["moves"]}, the foot '
           f'{run.count["foot"]}; runs {lengths}; looks {run.count["ground looks"]} on the ground, '
-          f'{run.count["sky looks"]} at the sky, {run.count["looks lost"]:.0f} earned and not held')
+          f'{run.count["sky looks"]} at the sky, {run.count["looks lost"]:.0f} earned and not held; parts made '
+          f'{run.partsCount["made"]}, spent {run.partsCount["spent"]}, held {run.parts} at the end')
 
   print('\nThe stores lost above their limit, days 1 to 28 (materials/propellant), with station work and today:')
   for run in runs:
@@ -769,14 +888,66 @@ def Line(run):
     these = [v for v in visits if lo <= M.DayOf(v['t']) <= hi]
     cells.append(f'{sum(len(v["decisions"]) for v in these) / len(these):.1f}')
   founded = M.Clock(run.colony.founded) if run.colony else 'not founded'
+  made = (sum(day[1] for day in run.daily.values()), sum(day[3] for day in run.daily.values()))
   return (f'actions a visit by week {", ".join(cells)}; made {Share(run.tally["ore"]):.0f}%/'
-          f'{Share(run.tally["ice"]):.0f}%; works {len(run.works)}, moves {run.count["moves"]}, foot '
-          f'{run.count["foot"]}; founded {founded}')
+          f'{Share(run.tally["ice"]):.0f}%, {made[0]:.0f}/{made[1]:.0f} in all; works {len(run.works)}, moves '
+          f'{run.count["moves"]}, foot {run.count["foot"]}; founded {founded}')
+
+
+def Everywhere(label, **options):
+  """Every pattern and order: a visit's actions at two a day, the batches of parts a visit, and the founding."""
+  acts, batches, days, twice = [], [], [], []
+  for order in M.ORDERS:
+    for pattern in PATTERNS:
+      run = RunW(pattern, order, **options)
+      run.Play()
+      day = run.colony.founded / DAY + 1 if run.colony else math.inf   # on the clock: d21 12:00 is 21.5
+      days.append(day)
+      if pattern in ('busy', 'uneven'):
+        visits = M.Merge(run.visits)[1:]
+        acts.append(sum(len(v['decisions']) for v in visits) / len(visits))
+        batches.append(sum(1 for v in visits for kind, _ in v['decisions'] if kind == 'parts') / len(visits))
+        twice.append(day)
+  late = sum(1 for day in days if day >= 22)   # founded on day 22 or later
+  never = sum(1 for day in days if day == math.inf)
+  shown = lambda day: f'{day:.1f}' if day != math.inf else 'never'
+  print(f'  {label:44s} {min(acts):4.1f} to {max(acts):4.1f} actions, {min(batches):.2f} to {max(batches):.2f} '
+        f'batches; founded day {shown(min(days))} to {shown(max(days))}, after day 21 in {late} of {len(days)}'
+        + (f', not by day {T.B_LAST_DAY} in {never}' if never else ''))
+
+
+def PartsSweeps():
+  """C-65: parts (D389) and the ground of D391, on the build's step."""
+  print('\n== Parts and the ground of D391 (C-65) ==')
+  print('\nParts, on every pattern and order: a visit\'s actions at two a day (busy and uneven, the mean of each run),')
+  print('the batches of parts a visit, and the founding at Marrow (D141; C-65 asks it by day 21):')
+  Everywhere('no parts', figures=Figures(parts=False))
+  Everywhere('as tabled: modules from level 4, no ship', figures=Figures())
+  Everywhere('and from level 3', figures=Figures(partsFrom=3))
+  Everywhere('and batches of 1, 2, 3 by the Shipyard\'s level', figures=Figures(partsBatch=[1, 2, 3]))
+  ships = {'Settler': 2, 'Charter settler': 2, 'Freighter': 1}
+  Everywhere('and ships, as D389 has them: settlers 2, freighter 1', figures=Figures(partsPerShip=ships))
+  Everywhere('D389 as first proposed: from 3, ships, batches of 2', figures=Figures(
+    partsFrom=3, partsPerShip=ships, partsBatch=[2, 3, 4], partsCostPerPart=(3, 0), partsBatchMinutes=4 * HOUR))
+
+  print('\nThe build\'s step: the works make what their field held at the last ground event, against minute by minute:')
+  Everywhere('every 6 hours, as tabled', figures=Figures(parts=False))
+  Everywhere('minute by minute, as C-56 played', figures=Figures(parts=False, groundStep=None))
+
+  print('\nFar ground (D391): the rim\'s gain in richness, with the two stances, more works close by or fewer further')
+  print('away, busy and uneven, balanced; parts as tabled:')
+  for gain in (0.0, 0.6, T.W_RIM_GAIN, 1.8):
+    for stance, label in (('more', 'more close by'), ('fewer', 'fewer further')):
+      for pattern in ('busy', 'uneven'):
+        run = RunW(pattern, 'balanced', stance=stance, figures=Figures(rimGain=gain))
+        run.Play()
+        print(f'  gain {gain:.1f}, {label:13s} {pattern:6s}: {Line(run)}')
 
 
 def Sweeps():
   """The figures C-56 leaves to the owner, each played on the busy and the uneven pattern, balanced: the two that
   visit twice a day."""
+  PartsSweeps()
   print('\n== Station work: the figures for the owner, on two visits a day (busy, and uneven: 08:00 and 22:00) ==')
 
   def Play(label, **options):
@@ -832,7 +1003,7 @@ def Sweeps():
 
   print('\nWhat prospecting buys: the same player, who looks at the sky alone:')
   Play('no look at the ground', prospects=False)
-  Play('and thinned 25% at most', prospects=False, figures=Figures(thinMost=0.25))
+  Play('and thinned 50% at most, as C-56', prospects=False, figures=Figures(thinMost=0.5))
 
   print('\nAnother ground, drawn from another seed:')
   for seed in (382, 383):
