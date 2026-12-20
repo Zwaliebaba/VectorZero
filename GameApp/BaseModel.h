@@ -394,7 +394,7 @@ struct BaseSnapshot
 /// What building one module's next level on a site would take and give, as the rules compute it,
 /// for the site sheet. When it may not be queued, refusal says why, as SA.1's rules give it; on a free
 /// site, a kind that already stands elsewhere is offered with the site it stands on instead, since an
-/// outpost has one module of each kind.
+/// outpost has one module of each kind, but for a works at home, which is offered as a second (D392).
 struct SiteOffer
 {
   ModuleKind kind = ModuleKind::Command;
@@ -577,6 +577,8 @@ struct BaseOrders
   std::function<bool(std::uint32_t, ModuleKind)> enqueue;
   /// Cancels the build of _kind in the queue, with D126's refund. True when there was one.
   std::function<bool(ModuleKind)> cancel;
+  /// Cancels the build of _kind on _site, which names a works among several (D392); without it, cancel.
+  std::function<bool(std::uint32_t, ModuleKind)> cancelAt;
 
   [[nodiscard]] std::vector<SiteOffer> Offers(std::uint32_t _site) const
   {
@@ -589,6 +591,10 @@ struct BaseOrders
   bool Cancel(ModuleKind _kind) const
   {
     return cancel ? cancel(_kind) : false;
+  }
+  bool CancelAt(std::uint32_t _site, ModuleKind _kind) const
+  {
+    return cancelAt ? cancelAt(_site, _kind) : Cancel(_kind);
   }
   [[nodiscard]] std::optional<AnswerOffer> AnswerOfferFor(std::uint32_t _situation) const
   {

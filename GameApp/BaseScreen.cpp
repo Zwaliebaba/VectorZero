@@ -68,6 +68,7 @@ constexpr float STATION_MARK_DRAWN_SHARE = 1.25f;        // how far a mark's sha
 constexpr double STATION_HAIRLINE_MILLIMETERS = 0.18;    // a callout's line to what it names
 constexpr std::size_t STATION_MOST_COLUMNS = 4;          // of marks on one side of the station
 constexpr float SURFACE_WORK_SHARE = 0.32f;              // how far a work on the surface stands from the axis, of the station's box
+constexpr float SURFACE_WORK_STEP = 0.5f;                // a further works on a side stands this much of the share farther out
 // A work on the surface is a point of light some 850 km off: these are pixels, not millimetres, so it does not grow with
 // the screen's density.
 constexpr float SURFACE_WORK_BELOW_PIXELS = 2.0f;
@@ -950,7 +951,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
         m_selected.reset();
       }
     }
-    if (sheet.cancel.has_value() && _orders.Cancel(*sheet.cancel))
+    if (sheet.cancel.has_value() && _orders.CancelAt(site, *sheet.cancel))
     {
       result.queued = true;
       m_sheet.Close();
@@ -2495,15 +2496,17 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
                         NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, turnRadians));
 
   // The works on the surface (D296), small and lit on the limb below the station, each to the side of its callout and
-  // clear of the marks beside the station.
+  // clear of the marks beside the station. A further works on a side stands half a step farther out (D392).
   std::vector<Point> works(plan.works.size());
+  std::array<std::int32_t, 2> onSide = {};
   for (const Callout& callout : callouts)
   {
     if (!callout.work.has_value())
     {
       continue;
     }
-    const float x = axisX + (callout.left ? -1.0f : 1.0f) * spireBox.Width() * SURFACE_WORK_SHARE;
+    const float out = 1.0f + SURFACE_WORK_STEP * static_cast<float>(onSide[callout.left ? 0 : 1]++);
+    const float x = axisX + (callout.left ? -1.0f : 1.0f) * spireBox.Width() * SURFACE_WORK_SHARE * out;
     works[*callout.work] = {x, rest.HorizonAt(x) + SURFACE_WORK_BELOW_PIXELS};
   }
   const Color lamp = {1.0f, 0.88f, 0.66f, 1.0f};

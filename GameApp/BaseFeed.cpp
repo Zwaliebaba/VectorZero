@@ -40,6 +40,46 @@ using CommonLogic::SimTime;
   return site.has_value() ? static_cast<std::uint32_t>(*site) : WALLS;
 }
 
+/// A module as built, on its site: WALLS for Defences.
+struct ModuleAtSite
+{
+  ModuleKind kind = ModuleKind::Command;
+  std::uint32_t site = WALLS;
+  std::int32_t level = 0;
+};
+
+/// Every module of _state as built, in the order of ModuleKind, each works beyond the first of its kind
+/// after the first, in the order of their sites (D392).
+[[nodiscard]] std::vector<ModuleAtSite> Modules(const CommonLogic::OutpostState& _state)
+{
+  std::vector<ModuleAtSite> modules;
+  for (const ModuleKind kind : ALL_MODULE_KINDS)
+  {
+    modules.push_back({kind, SiteOfKind(_state, kind), _state.levels[static_cast<std::size_t>(kind)]});
+    for (const CommonLogic::ExtraWorks& works : _state.Extras())
+    {
+      if (works.kind == kind)
+      {
+        modules.push_back({kind, static_cast<std::uint32_t>(works.site), works.level});
+      }
+    }
+  }
+  return modules;
+}
+
+/// The site of the module a queued build builds: a works beyond the first names its own (D392).
+[[nodiscard]] std::uint32_t SiteOfBuild(const CommonLogic::OutpostState& _state, const CommonLogic::QueuedBuildReport& _build)
+{
+  return _build.site != CommonLogic::NO_SITE ? static_cast<std::uint32_t>(_build.site) : SiteOfKind(_state, _build.kind);
+}
+
+/// The site an order for _kind carries when the player taps _site (CommonLogic::OrderSiteFor).
+[[nodiscard]] std::optional<std::int32_t> OrderSite(const CommonLogic::OutpostState& _state, ModuleKind _kind, std::uint32_t _site)
+{
+  return CommonLogic::OrderSiteFor(_state, _kind,
+                                   _site != WALLS ? std::optional<std::int32_t>{static_cast<std::int32_t>(_site)} : std::nullopt);
+}
+
 /// The lowest Command level that lets _kind stand at _level beside it.
 [[nodiscard]] std::int32_t CommandFor(ModuleKind _kind, std::int32_t _level)
 {
@@ -136,18 +176,22 @@ void BaseFeed::Read(const CommonLogic::OutpostReport& _report, SimTime _received
   }
   if (m_report.has_value() && m_report->outpost == _report.outpost)
   {
-    for (const ModuleKind kind : ALL_MODULE_KINDS)
+    // Each module, a works beyond the first of its kind on its own site among them (D392), says when
+    // a level of it is finished.
+    const std::vector<ModuleAtSite> earlier = Modules(m_report->state);
+    for (const ModuleAtSite& module : Modules(_report.state))
     {
-      const std::int32_t level = _report.state.Level(kind);
-      if (level > m_report->state.Level(kind))
+      const auto found = std::ranges::find_if(earlier, [&](const ModuleAtSite& _earlier)
+                                              { return _earlier.kind == module.kind && _earlier.site == module.site; });
+      if (module.level > (found != earlier.end() ? found->level : 0))
       {
         RailItem news;
         news.section = RailSection::News;
-        news.title = ModuleLevelName(kind, level) + L" finished";
-        const std::vector<std::wstring> gives = Gives(kind, level);
+        news.title = ModuleLevelName(module.kind, module.level) + L" finished";
+        const std::vector<std::wstring> gives = Gives(module.kind, module.level);
         news.detail = gives.empty() ? std::wstring{} : gives.front() + L".";
         news.at = _report.asOf;
-        news.jump = {RailJump::Kind::Site, SiteOfKind(_report.state, kind)};
+        news.jump = {RailJump::Kind::Site, module.site};
         m_news.push_back(std::move(news));
       }
     }
@@ -239,7 +283,10 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
     SiteOffer refused;
     refused.kind = order.module;
     refused.refusal = record.refusal;
-    refused.commandLevelNeeded = CommandFor(order.module, m_report->state.QueuedLevel(order.module) + 1);
+    refused.commandLevelNeeded =
+      CommandFor(order.module, m_report->state.NextLevel(order.module, order.outpostSite != CommonLogic::NO_SITE
+                                                                         ? std::optional<std::int32_t>{order.outpostSite}
+                                                                         : std::nullopt));
     RailItem news;
     news.section = RailSection::News;
     news.title = std::format(L"{} was not built", ModuleLabel(order.module));
@@ -479,19 +526,19 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   snapshot.staffHoused = state.StaffHoused();
   snapshot.walls = state.Level(ModuleKind::Defenses);
 
-  // The sites, each with what stands on it; a site queued for a new module is free until it is built.
+  // The sites, each with what stands on it, a works beyond the first of its kind on its own (D392); a
+  // site queued for a new module is free until it is built.
   snapshot.sites.assign(static_cast<std::size_t>(std::max(0, state.Sites())), BaseSite{});
-  for (const ModuleKind kind : ALL_MODULE_KINDS)
+  for (const ModuleAtSite& module : Modules(state))
   {
-    const std::uint32_t site = SiteOfKind(state, kind);
-    if (site != WALLS && site < snapshot.sites.size() && state.Level(kind) > 0)
+    if (module.site != WALLS && module.site < snapshot.sites.size() && module.level > 0)
     {
-      snapshot.sites[site] = {kind, state.Level(kind)};
+      snapshot.sites[module.site] = {module.kind, module.level};
     }
   }
   for (const CommonLogic::QueuedBuildReport& build : m_report->queue)
   {
-    snapshot.queue.push_back({SiteOfKind(state, build.kind), build.kind, build.level, CommonLogic::BuildDuration(build.kind, build.level),
+    snapshot.queue.push_back({SiteOfBuild(state, build), build.kind, build.level, CommonLogic::BuildDuration(build.kind, build.level),
                               build.done, build.finishes, build.refund});
   }
   // The Shipyard's queue and the berths (SA.3).
@@ -545,7 +592,10 @@ SiteOffer BaseFeed::OfferFor(std::uint32_t _site, ModuleKind _kind, SimTime _now
   }
   const CommonLogic::OutpostReport& report = *m_report;
   const CommonLogic::OutpostState& state = report.state;
-  offer.level = state.QueuedLevel(_kind) + 1;
+  // The rules, as the server will ask them when the order lands, on the site the order will carry: a
+  // new module's, a works' always (D392).
+  const std::optional<std::int32_t> site = OrderSite(state, _kind, _site);
+  offer.level = state.NextLevel(_kind, site);
   const std::int32_t shown = std::min(offer.level, state.HighestLevelOf(_kind));
   offer.cost = CommonLogic::BuildCost(_kind, shown);
   offer.duration = CommonLogic::BuildDuration(_kind, shown);
@@ -553,10 +603,6 @@ SiteOffer BaseFeed::OfferFor(std::uint32_t _site, ModuleKind _kind, SimTime _now
   offer.staffHoused = state.StaffHoused();
   offer.staffAfter = state.StaffNeeded() - CommonLogic::StaffFor(_kind, offer.level - 1) + CommonLogic::StaffFor(_kind, offer.level);
 
-  // The rules, as the server will ask them when the order lands; the site only for a new module.
-  const bool isNew = state.QueuedLevel(_kind) == 0;
-  const std::optional<std::int32_t> site =
-    isNew && _site != WALLS ? std::optional<std::int32_t>{static_cast<std::int32_t>(_site)} : std::nullopt;
   offer.refusal = m_names.governed ? std::optional<BuildRefusal>{BuildRefusal::Governed} : CommonLogic::RefusalFor(state, _kind, site);
   if (!offer.refusal.has_value())
   {
@@ -616,7 +662,8 @@ std::vector<SiteOffer> BaseFeed::Offers(std::uint32_t _site, SimTime _now) const
     {
       continue;
     }
-    if (const std::optional<std::int32_t> stands = state.SiteOf(kind); stands.has_value())
+    // At home a works that stands already is offered again, as a second on this site (D392).
+    if (const std::optional<std::int32_t> stands = state.SiteOf(kind); stands.has_value() && !(CommonLogic::IsWorks(kind) && state.atHome))
     {
       SiteOffer elsewhere = OfferFor(_site, kind, _now);
       elsewhere.standsOnSite = static_cast<std::uint32_t>(*stands);
@@ -818,11 +865,12 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.module = _kind;
-    const bool isNew = m_report.has_value() && m_report->state.QueuedLevel(_kind) == 0;
-    request.outpostSite = isNew && _site != WALLS ? static_cast<std::int32_t>(_site) : CommonLogic::NO_SITE;
+    request.outpostSite =
+      m_report.has_value() ? OrderSite(m_report->state, _kind, _site).value_or(CommonLogic::NO_SITE) : CommonLogic::NO_SITE;
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
-  orders.cancel = [this, _orders, region, outpost](ModuleKind _kind)
+  // A cancel names a works by its site, as a build does (D392).
+  orders.cancelAt = [this, _orders, region, outpost](std::uint32_t _site, ModuleKind _kind)
   {
     if (m_names.governed)
     {
@@ -834,8 +882,10 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.module = _kind;
+    request.outpostSite = CommonLogic::IsWorks(_kind) && _site != WALLS ? static_cast<std::int32_t>(_site) : CommonLogic::NO_SITE;
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
+  orders.cancel = [cancelAt = orders.cancelAt](ModuleKind _kind) { return cancelAt(WALLS, _kind); };
   // The Shipyard's orders (SA.3, ADR-034).
   orders.orderShip = [_orders, region, outpost](CommonLogic::ShipKind _kind)
   {

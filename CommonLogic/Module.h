@@ -45,12 +45,12 @@ enum class BuildRefusal : std::uint8_t
   HighestLevel,       // the module stands, or is queued, at its kind's highest level
   NotAllowedYet,      // its kind needs a higher level of Command
   NotResearched,      // the level needs an item of research the empire has not researched (SA.2)
-  NotAtHome,          // a Lab stands only at the empire's home settlement (D89; SA.2)
+  NotAtHome,          // a Lab, and a second works of a kind, stand only at the empire's home settlement (D89, D392; SA.2)
   TooFarAboveCommand, // the level would stand more than MODULE_LEVELS_ABOVE_COMMAND above Command
   AlreadyQueued,      // a level of this module is already in the queue: one at a time
   QueueFull,          // every slot of the queue is taken
   NoFreeSite,         // a new module needs a site, and every site is built on or queued for (never Defences, D131)
-  SiteNeeded,         // a new module goes on the site the player tapped, and none was given (D85)
+  SiteNeeded,         // a new module goes on the site the player tapped, and none was given (D85); nor one of several works
   SiteOutOfRange,     // the site given is not one of the outpost's
   SiteOccupied,       // a module stands on, or is queued for, the site given
   NotItsSite,         // an upgrade stays on its module's site, and another was given
@@ -90,6 +90,13 @@ struct ModuleCost
 [[nodiscard]] constexpr bool AtHomeOnly(ModuleKind _kind) noexcept
 {
   return _kind == ModuleKind::Lab;
+}
+
+/// Whether _kind is a works, a Mine or an Ice works: the kinds an outpost at home may hold more than
+/// one of, each on a site of its own (D383, D392). Every other kind stands once at most.
+[[nodiscard]] constexpr bool IsWorks(ModuleKind _kind) noexcept
+{
+  return _kind == ModuleKind::Mine || _kind == ModuleKind::IceWorks;
 }
 
 /// How long building _level of _kind takes, on D95's curve; nothing for a level that is not one.

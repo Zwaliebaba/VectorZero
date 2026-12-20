@@ -377,7 +377,7 @@ std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t 
   {
     return refusal;
   }
-  const CommonLogic::ModuleCost cost = CommonLogic::BuildCost(_kind, outpost.QueuedLevel(_kind) + 1);
+  const CommonLogic::ModuleCost cost = CommonLogic::BuildCost(_kind, outpost.State().NextLevel(_kind, _site));
   const CommonLogic::PlaceId region = RegionOf(outpost);
   const auto canPay = [&](CommonLogic::Resource _resource, std::int64_t _priceTenths)
   {
@@ -399,7 +399,7 @@ std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std:
     return std::unexpected(*refusal);
   }
   Outpost& outpost = m_outposts[_outpost];
-  const CommonLogic::ModuleCost cost = CommonLogic::BuildCost(_kind, outpost.QueuedLevel(_kind) + 1);
+  const CommonLogic::ModuleCost cost = CommonLogic::BuildCost(_kind, outpost.State().NextLevel(_kind, _site));
   const CommonLogic::PlaceId region = RegionOf(outpost);
   Pay(StoreOf(region, CommonLogic::Resource::Materials).value_or(0), cost.materialsTenths);
   Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), cost.propellantTenths);
@@ -409,38 +409,45 @@ std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std:
   return level;
 }
 
-std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> Universe::CancelBuild(std::uint32_t _outpost,
-                                                                                         CommonLogic::ModuleKind _kind)
+std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal>
+Universe::CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site)
 {
   if (_outpost >= m_outposts.size())
   {
     return std::unexpected(CommonLogic::CancelRefusal::NoSuchOutpost);
   }
   Outpost& outpost = m_outposts[_outpost];
-  const std::optional<QueuedBuild> canceled = outpost.Cancel(_kind);
-  if (!canceled.has_value())
+  // A build under way has its one completion pending (IsConsistent), found by what it carries, before
+  // the build leaves the queue and its site is freed (D392).
+  const std::int32_t site = outpost.BuildSite(_kind, _site);
+  const auto queued =
+    std::ranges::find_if(outpost.Queue(), [&](const QueuedBuild& _build) { return _build.kind == _kind && _build.site == site; });
+  std::optional<EventHandle> completion;
+  if (queued != outpost.Queue().end() && queued->done.has_value())
   {
-    return std::unexpected(CommonLogic::CancelRefusal::NotQueued);
-  }
-  if (canceled->done.has_value())
-  {
-    // A build under way has its one completion pending (IsConsistent), found by what it carries.
-    std::optional<EventHandle> completion;
+    const CommonLogic::SimTime done = *queued->done;
     static_cast<void>(m_queue.AllOf(
       [&](const Event& _event)
       {
-        if (_event.kind == EventKind::ModuleBuilt && _event.subject == _outpost && _event.value == static_cast<std::int64_t>(_kind) &&
-            _event.time == *canceled->done)
+        const std::optional<ModuleBuiltValue> built =
+          _event.kind == EventKind::ModuleBuilt ? ModuleBuiltValue::Decode(_event.value) : std::nullopt;
+        if (built.has_value() && _event.subject == _outpost && built->kind == _kind &&
+            outpost.BuildSite(built->kind, built->site) == site && _event.time == done)
         {
           completion = _event.Handle();
           return false;
         }
         return true;
       }));
-    if (completion.has_value())
-    {
-      static_cast<void>(m_queue.Cancel(*completion));
-    }
+  }
+  const std::optional<QueuedBuild> canceled = outpost.Cancel(_kind, _site);
+  if (!canceled.has_value())
+  {
+    return std::unexpected(CommonLogic::CancelRefusal::NotQueued);
+  }
+  if (completion.has_value())
+  {
+    static_cast<void>(m_queue.Cancel(*completion));
   }
   const CommonLogic::ModuleCost refund = CommonLogic::CancelRefund(_kind, canceled->level, canceled->done.has_value());
   const CommonLogic::PlaceId region = RegionOf(outpost);
@@ -656,13 +663,14 @@ void Universe::FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::Rese
   ReportResearch(_empire);
 }
 
-void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind)
+void Universe::FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _built)
 {
-  if (_outpost >= m_outposts.size() || !m_outposts[_outpost].Finish(_kind, m_now))
+  const CommonLogic::ModuleKind kind = _built.kind;
+  if (_outpost >= m_outposts.size() || !m_outposts[_outpost].Finish(kind, _built.site, m_now))
   {
     return;
   }
-  switch (_kind)
+  switch (kind)
   {
   case CommonLogic::ModuleKind::Mine:
   case CommonLogic::ModuleKind::IceWorks:
@@ -691,8 +699,8 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _
   // asks to found on its group's second body (D245).
   if (Governor* governor = GovernorFor(RegionOf(m_outposts[_outpost])); governor != nullptr)
   {
-    governor->AskForANewProject(*this, _kind, m_outposts[_outpost].Level(_kind));
-    governor->AskToFound(*this, _kind, m_outposts[_outpost].Level(_kind));
+    governor->AskForANewProject(*this, kind, m_outposts[_outpost].Level(kind));
+    governor->AskToFound(*this, kind, m_outposts[_outpost].Level(kind));
   }
 }
 
@@ -726,7 +734,9 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
   }
   for (const QueuedBuild& build : outpost.Queue())
   {
-    CommonLogic::QueuedBuildReport entry{build.kind, build.level, build.done, build.done.value_or(m_now), {}};
+    // A works beyond the first of its kind is named by its site (D392).
+    const std::int32_t extraSite = build.site != outpost.BuildSite(build.kind, std::nullopt) ? build.site : CommonLogic::NO_SITE;
+    CommonLogic::QueuedBuildReport entry{build.kind, build.level, build.done, build.done.value_or(m_now), {}, extraSite};
     if (!build.done.has_value() && !crews.empty())
     {
       const auto idle = std::ranges::min_element(crews);
@@ -1993,8 +2003,18 @@ std::vector<Share> Universe::SharesOf(const Outpost& _outpost) const
   const CommonLogic::PlaceId region = RegionOf(_outpost);
   const std::uint32_t materials = StoreOf(region, CommonLogic::Resource::Materials).value_or(0);
   const std::uint32_t propellant = StoreOf(region, CommonLogic::Resource::Propellant).value_or(0);
-  return {Share{materials, CommonLogic::MineMaterialsPerDayTenths(_outpost.Level(CommonLogic::ModuleKind::Mine))},
-          Share{propellant, CommonLogic::IceWorksPropellantPerDayTenths(_outpost.Level(CommonLogic::ModuleKind::IceWorks))},
+  // Every works of a kind adds its level's rate (D392).
+  std::int64_t mined = 0;
+  for (const std::int32_t level : _outpost.LevelsOf(CommonLogic::ModuleKind::Mine))
+  {
+    mined += CommonLogic::MineMaterialsPerDayTenths(level);
+  }
+  std::int64_t melted = 0;
+  for (const std::int32_t level : _outpost.LevelsOf(CommonLogic::ModuleKind::IceWorks))
+  {
+    melted += CommonLogic::IceWorksPropellantPerDayTenths(level);
+  }
+  return {Share{materials, mined}, Share{propellant, melted},
           Share{propellant, -CommonLogic::OUTPOST_PROPELLANT_USE_PER_DAY * CommonLogic::TENTHS_PER_UNIT}};
 }
 
@@ -2419,8 +2439,23 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     return;
   }
 
-  // Universe format 12: the bases, their modules and their queues (SA.1, ADR-029).
-  if (!SerializeItems(_archive, m_outposts, OUTPOST_BYTES))
+  // Universe format 12: the bases, their modules and their queues (SA.1, ADR-029); from format 15, a
+  // queued build's site and the works beyond the first of their kinds (D392, ADR-084).
+  std::uint64_t outposts = m_outposts.size();
+  _archive.Count(outposts, OUTPOST_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    m_outposts.assign(static_cast<std::size_t>(outposts), Outpost{});
+  }
+  for (Outpost& outpost : m_outposts)
+  {
+    outpost.Serialize(_archive, version);
+  }
+  if (!_archive.IsGood())
   {
     return;
   }
@@ -2555,8 +2590,12 @@ bool Universe::IsConsistent() const
     buildsDone[index].assign(m_governors[index].Builds().size(), 0);
   }
   std::size_t traderCalls = 0;
-  // For each outpost, the completions pending for each kind of module.
-  std::vector<std::array<std::uint8_t, CommonLogic::MODULE_KIND_COUNT>> modulesBuilt(m_outposts.size());
+  // For each outpost, the completions pending for each build of its queue.
+  std::vector<std::vector<std::uint8_t>> modulesBuilt(m_outposts.size());
+  for (std::size_t index = 0; index < m_outposts.size(); ++index)
+  {
+    modulesBuilt[index].assign(m_outposts[index].Queue().size(), 0);
+  }
   // For each Shipyard, its completion pending; for each ship, its arrival and its founding (SA.3).
   std::vector<std::uint8_t> shipsBuilt(m_shipyards.size(), 0);
   std::vector<std::uint8_t> shipArrivals(m_ships.size(), 0);
@@ -2693,15 +2732,19 @@ bool Universe::IsConsistent() const
       // A module's completion is of a build under way at its outpost, due then, once.
       case EventKind::ModuleBuilt:
       {
-        if (_event.subject >= m_outposts.size() || _event.value < 0 || _event.value >= CommonLogic::MODULE_KIND_COUNT)
+        const std::optional<ModuleBuiltValue> built = ModuleBuiltValue::Decode(_event.value);
+        if (_event.subject >= m_outposts.size() || !built.has_value())
         {
           return false;
         }
-        const auto kind = static_cast<CommonLogic::ModuleKind>(_event.value);
-        const std::span<const QueuedBuild> queue = m_outposts[_event.subject].Queue();
-        const bool due =
-          std::ranges::any_of(queue, [&](const QueuedBuild& _build) { return _build.kind == kind && _build.done == _event.time; });
-        return due && ++modulesBuilt[_event.subject][static_cast<std::size_t>(_event.value)] == 1;
+        // Of the build of the module its value names, by its kind and, for a works beyond the first,
+        // its site (D392).
+        const Outpost& outpost = m_outposts[_event.subject];
+        const std::int32_t site = outpost.BuildSite(built->kind, built->site);
+        const std::span<const QueuedBuild> queue = outpost.Queue();
+        const auto due = std::ranges::find_if(queue, [&](const QueuedBuild& _build)
+                                              { return _build.kind == built->kind && _build.site == site && _build.done == _event.time; });
+        return due != queue.end() && ++modulesBuilt[_event.subject][static_cast<std::size_t>(due - queue.begin())] == 1;
       }
       // A ship's completion is of the first ship of its Shipyard, which holds its handle; an arrival
       // and a founding are of a ship flying or founding then, once (SA.3).
@@ -2847,12 +2890,17 @@ bool Universe::IsConsistent() const
     {
       return false;
     }
-    for (const QueuedBuild& build : outpost.Queue())
+    for (std::size_t build = 0; build < outpost.Queue().size(); ++build)
     {
-      if (build.done.has_value() && modulesBuilt[index][static_cast<std::size_t>(build.kind)] == 0)
+      if (outpost.Queue()[build].done.has_value() && modulesBuilt[index][build] == 0)
       {
         return false;
       }
+    }
+    // Works beyond the first of their kinds stand at home only (D392).
+    if (!outpost.Extras().empty() && m_world.SettlementAt(outpost.SettlementOf()).kind != CommonLogic::SettlementKind::Home)
+    {
+      return false;
     }
     const CommonLogic::PlaceId region = RegionOf(outpost);
     const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials);
@@ -3314,9 +3362,9 @@ void Universe::Fire(const Event& _event)
     }
     return;
   case EventKind::ModuleBuilt:
-    if (_event.value >= 0 && _event.value < CommonLogic::MODULE_KIND_COUNT)
+    if (const std::optional<ModuleBuiltValue> built = ModuleBuiltValue::Decode(_event.value))
     {
-      FireModuleBuilt(_event.subject, static_cast<CommonLogic::ModuleKind>(_event.value));
+      FireModuleBuilt(_event.subject, *built);
     }
     return;
   case EventKind::ShipBuilt:

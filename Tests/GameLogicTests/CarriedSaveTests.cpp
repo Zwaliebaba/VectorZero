@@ -61,34 +61,73 @@ constexpr std::size_t FORMAT_OFFSET = 4;
 TEST_CLASS(CarriedSaveTests)
 {
 public:
-  // Lifted, it saves as format 14 with no other byte changed, since B's own state starts empty, and
-  // loads again to the same state.
-  TEST_METHOD(AStageASaveIsLiftedIntoFormat14)
+  // Lifted, it saves as format 15, and loads again to the same state. B's own state started empty, so
+  // B kept every byte; station work's outposts hold one module of each kind, so each outpost gains only
+  // the count of its works beyond the first, and each queued build its site (D392, ADR-084).
+  TEST_METHOD(AStageASaveIsLiftedIntoFormat15)
   {
     const std::vector<std::byte> stageA = StageABytes();
     Assert::IsTrue(stageA[FORMAT_OFFSET] == std::byte{13});
     const std::optional<GameLogic::Universe> lifted = Load(stageA);
     if (!lifted.has_value())
     {
-      Assert::Fail(L"B's build refused stage A's save");
+      Assert::Fail(L"The build refused stage A's save");
       return;
     }
     Assert::AreEqual(GameLogic::STAGE_A_UNIVERSE_FORMAT, lifted->LoadedFormat());
     Assert::IsTrue(lifted->Now() == FirstWeekTime(7, 19), L"it resumes where it was saved");
 
+    std::size_t builds = 0;
+    for (const GameLogic::Outpost& outpost : lifted->Outposts())
+    {
+      Assert::IsTrue(outpost.Extras().empty());
+      builds += outpost.Queue().size();
+      for (const GameLogic::QueuedBuild& build : outpost.Queue())
+      {
+        Assert::IsTrue(build.site == outpost.BuildSite(build.kind, std::nullopt), L"each build on its kind's site");
+      }
+    }
     const std::vector<std::byte> saved = lifted->Save().Bytes();
-    std::vector<std::byte> expected = stageA;
-    expected[FORMAT_OFFSET] = std::byte{14};
-    Assert::IsTrue(saved == expected);
+    Assert::IsTrue(saved[FORMAT_OFFSET] == std::byte{15});
+    Assert::AreEqual(stageA.size() + lifted->Outposts().size() * 8 + builds, saved.size());
 
     const std::optional<GameLogic::Universe> again = Load(saved);
     if (!again.has_value())
     {
-      Assert::Fail(L"B's build refused its own save");
+      Assert::Fail(L"The build refused its own save");
       return;
     }
     Assert::AreEqual(GameLogic::UNIVERSE_FORMAT, again->LoadedFormat());
     Assert::AreEqual(lifted->StateHash(), again->StateHash());
+    Assert::IsTrue(again->Save().Bytes() == saved);
+  }
+
+  // C-57's acceptance (Station-Work 7.4): a format-14 save loads to the same state and the same rates
+  // as it had. Stage A's save, marked as format 14, is one, since B extended format 14 only at its end.
+  TEST_METHOD(AFormat14SaveLoadsToTheSameStateAndRates)
+  {
+    std::vector<std::byte> format14 = StageABytes();
+    format14[FORMAT_OFFSET] = std::byte{14};
+    const std::optional<GameLogic::Universe> fourteen = Load(format14);
+    const std::optional<GameLogic::Universe> thirteen = Load(StageABytes());
+    if (!fourteen.has_value() || !thirteen.has_value())
+    {
+      Assert::Fail(L"The build refused a format-14 save");
+      return;
+    }
+    Assert::AreEqual(std::uint32_t{14}, fourteen->LoadedFormat());
+    Assert::AreEqual(thirteen->StateHash(), fourteen->StateHash());
+    Assert::IsTrue(fourteen->Save().Bytes() == thirteen->Save().Bytes());
+    for (std::size_t index = 0; index < fourteen->Outposts().size(); ++index)
+    {
+      const GameLogic::Outpost& outpost = fourteen->Outposts()[index];
+      Assert::IsTrue(outpost == thirteen->Outposts()[index]);
+      const std::vector<GameLogic::Share>& shares = fourteen->Truth().SettlementAt(outpost.SettlementOf()).shares;
+      Assert::AreEqual(std::size_t{3}, shares.size());
+      Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(outpost.Level(CommonLogic::ModuleKind::Mine)), shares[0].ratePerDayTenths);
+      Assert::AreEqual(CommonLogic::IceWorksPropellantPerDayTenths(outpost.Level(CommonLogic::ModuleKind::IceWorks)),
+                       shares[1].ratePerDayTenths);
+    }
   }
 
   // From the lifted run, running straight to a time, and running part way, saving, loading and
@@ -116,10 +155,11 @@ public:
     Assert::AreEqual(straight.StateHash(), resumed->StateHash());
   }
 
-  // Only the two formats B reads load: stage A's and its own. The formats either side are refused.
+  // Only the formats the build reads load: stage A's, B's and its own. The formats either side are
+  // refused.
   TEST_METHOD(TheFormatsEitherSideAreRefused)
   {
-    for (const std::byte format : {std::byte{12}, std::byte{15}})
+    for (const std::byte format : {std::byte{12}, std::byte{16}})
     {
       std::vector<std::byte> bytes = StageABytes();
       bytes[FORMAT_OFFSET] = format;

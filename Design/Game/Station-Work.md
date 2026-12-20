@@ -1,6 +1,6 @@
 # Vector:Zero: Station Work
 
-**Status.** Eighteen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391, D392 and D393, taken by the owner on 20 December 2026. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The model has played parts and the ground of D391 (C-65, section 4), and the owner has answered its two questions (D393). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
+**Status.** Eighteen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391, D392 and D393, taken by the owner on 20 December 2026, and D394 holds the leader's readings in building C-57 until the owner confirms them. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. C-57, several works in the core, is built (ADR-084), and the rest is not. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The model has played parts and the ground of D391 (C-65, section 4), and the owner has answered its two questions (D393). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
 
 ## 1. What is decided
 
@@ -96,7 +96,7 @@
 
 **What it trades (D33).** A third thing is held at the home, where D45 has two goods. It is held as staff is, as a count, so the stores, the raids and the convoys do not change.
 
-**Nothing takes parts in a raid:** the leader's reading, confirmed by the owner on 20 December 2026. **The leader's reading,** until the owner confirms it: a canceled batch, or a canceled build that needed parts, gives them back as D126 gives back goods.
+**Nothing takes parts in a raid,** and **a canceled batch, or a canceled build that needed parts, gives them back as D126 gives back goods:** all of them while it waits, and half, rounded down, once a crew has it. Both are the leader's readings, confirmed by the owner on 20 December 2026.
 
 **Set aside:** taking the 12 as the rules give it, which the leader recommended; a busier ground; spares for long runs; probes for looks; a new Workshop module; Command making them; and parts as a third good in the pools.
 
@@ -296,7 +296,7 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
   - The count is saved with the outpost.
   - A batch is an entry in the Shipyard's queue beside the ships, and `CancelShip` takes it out by its place.
   - A level that needs parts the home does not hold is refused with `PartsShort`, appended, and asked before `GoodsShort`. No ship needs parts (D393).
-  - The count is not taken in a raid (D389, confirmed). The leader's reading: a cancel gives parts back as D126 gives goods.
+  - The count is not taken in a raid, and a cancel gives parts back as D126 gives goods (D389, both confirmed).
 - **A colony is untouched (D392).**
   - Its outpost holds one works of each kind at most. A second is refused with `NotAtHome`, which today keeps the Lab at home.
   - It has no ground. Its works run at the plain rate without a run (D375), and its builds need no parts.
@@ -317,6 +317,12 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 | C-67 | Parts on screen: the Shipyard's sheet makes a batch, a site's sheet gives a level's parts beside its cost and says why not, and the board shows the count | Pictures on the three sizes for the owner | C-62, C-66 |
 | C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md` | The first sitting measured again against D50 | C-61, C-67 |
 | C-64 | The logs and the gates: the run's log and `Tools/G0Report` name the new orders and print the actions a visit; D116's line for a visit's length leaves the report (D381); both gates of `MvpPlan.md` section 15 and `Playtests/C12-RunSheet.md` written for station work | The report reads a log of the new build | C-63 |
+
+**C-57's readings (D394).** The leader's, until the owner confirms them, made in building C-57 (ADR-084):
+- An order to build or cancel a Mine or an Ice works names its site, an upgrade too, so that a second is told from the first. Other kinds keep D85's rule.
+- The first works of a kind keeps its place in the core, and a second is held beside it. When the first goes, the one on the lowest site takes its place.
+- On the station's ground, a further works stands half a step farther out on its callout's side than the one before it.
+- The base fixture, which holds one of each (ADR-030), shows a second works as standing on the first's site and builds none.
 
 ### 7.5 The order, and what may run side by side
 
@@ -339,6 +345,6 @@ Each item is one pull request. A core item may go to a build session on the owne
 
 - **C-59 changes every run longer than 14 hours.** A works with no run set makes nothing once its run ends. Every scripted run, the hosted run, the preview's scenarios and every test that runs for days will see the home's output change. Each sets its runs, and nothing is set by a standing order to hide it (D386).
 - **The lift.** A format-14 save has no ground, no runs and no parts. The lift gives it the first expedition's ground, with its works on their fields, each on a run that has just begun (a day's run, proposed), and no parts. It is tried on a save of the owner's sitting.
-- **Several works on the surface.** Where a second Mine stands on the station's ground, beside the first, is not yet worked out in `BaseStation.cpp`. C-57 places it, and pictures show it.
+- **Several works on the surface.** C-57 placed a further works on its callout's side half a step farther out than the one before it, so its light stays between its callout and the station (ADR-084, D394). Pictures on the three sizes show a second Mine.
 - **The model's player never misreads, and plays parts greedily.** C-65's figures are a first table, and G0 tunes them (D339).
 - **The size.** Section 5's estimate was some nine pull requests and 8,000 to 10,000 lines. With parts, eleven pull requests are left after C-56. That is an estimate, not a measure.
