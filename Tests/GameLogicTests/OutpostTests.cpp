@@ -1425,7 +1425,8 @@ public:
       const std::expected<SimTime, BuildRefusal> read = outpost.universe.Prospect(outpost.start.outpost, 6);
       Assert::IsTrue(read == outpost.universe.Now());
       const GameLogic::Ground& ground = *outpost.Outpost().GroundOf();
-      const std::optional<CommonLogic::FieldReading>& reading = ground.Readings()[6];
+      // A copy: the ground goes with the universe, which the save below replaces.
+      const std::optional<CommonLogic::FieldReading> reading = ground.Readings()[6];
       Assert::IsTrue(reading.has_value());
       const CommonLogic::FieldReading told = reading.value_or(CommonLogic::FieldReading{});
       const std::int32_t ore = ground.SteppedRichnessThousandths(6, GameLogic::GoodOf(ModuleKind::Mine));
