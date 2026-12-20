@@ -166,5 +166,8 @@
     <CopyFileToFolders Include="..\GameData\Audio\Intro3.wav">
       <Filter>Assets</Filter>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Audio\Intro4.wav">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
   </ItemGroup>
 </Project>
