@@ -65,7 +65,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-12 | `Design/Archive/` for what is obsolete and still cited: the old tutorial's design and the UI review of 9 December moved to it, the System Map's spent redesign prompt removed, and a status for every document in `Design/README.md`'s map | D326 | documents | | done, `claude/amazing-lovelace-t5fukv` |
 | N-13 | `Overhaul.md` carried whole to topic pages under `Game/`, kept under its numbers, its log rows and citations re-pointed, and the rest archived | D335; D326 | documents | | done, #249 |
 | N-14 | The station's plan carried: its sections 2 to 7 and 9 whole to `Game/Station.md`, its brief and order of work archived | D335; D326 | documents | | done, `claude/3dplan-archive-lead` |
-| N-15 | The documents brought up to the build: on the topic pages, statements of decisions since retired or amended rewritten to the rule as it stands; line citations mended; the two reviews the map of `Design/README.md` lacked; the day-0 run sheet carried past C-44 to C-54; pointers on four ADRs' leftovers; and the models review's pictures that no document names removed | D269, D326, D371 | documents | | done, `claude/inspiring-lamport-070rrh` |
+| N-15 | The documents brought up to the build: on the topic pages, statements of decisions since retired or amended rewritten to the rule as it stands; line citations mended; the two reviews the map of `Design/README.md` lacked; the day-0 run sheet carried past C-44 to C-54; pointers on four ADRs' leftovers and a status line on a fifth; and the models review's pictures that its main reports do not name removed | D269, D326, D371 | documents | | done, `claude/inspiring-lamport-070rrh` |
 
 ## 4. Band C: before G0's build is cut
 
