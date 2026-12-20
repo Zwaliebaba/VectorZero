@@ -20,15 +20,15 @@
 
 ### The raiders' base
 
-**What is built.** The raiders' base in Valen is a small captured moon of Hollin, at 0.5 AU, unknown to the seat when the run starts (D193). Every scripted raid of weeks 1 to 4 is launched from it (D213). By D47's first stage a raiders' base can be found and struck, and another is seeded farther out when it falls (`Game/Command-Economy-And-The-MMO.md:381`).
+**What is built.** The raiders' base in Valen is a small captured moon of Hollin, at 0.5 AU, unknown to the seat when the run starts (D193). Every scripted raid of weeks 1 to 4 is launched from it (D213). By D47's first stage a raiders' base can be found and struck, and another is seeded farther out when it falls (`Game/Command-Economy-And-The-MMO.md` 7.5).
 
-**What it would be.** The first operation a player drafts (D40, S-02 of the plan): an aim, a force and thrust, an end, dated expectations. The player risks only what they chose to send (D11). It reopens D150's set-aside, "a raiders' base that can be found and struck, as Arden's is" (`Stage-B.md:112`).
+**What it would be.** The first operation a player drafts (D40, S-02 of the plan): an aim, a force and thrust, an end, dated expectations. The player risks only what they chose to send (D11). It reopens D150's set-aside, "a raiders' base that can be found and struck, as Arden's is" (`Stage-B.md` 2.12, under D150).
 
 **Through the wreck.** The raiders killed the first expedition and still live off its wrecks (D277). Their base is where they live, so it is where the question the premise left open is answered: who the raiders are, and why they stay. D344 decides the answer, the enemy of an old war, and ring 3 is proposed as where the ruler learns it (`Game/Story-Arc.md`, section 4).
 
 ### Tessaly Reach
 
-**What is built.** The far group Tessaly, at 34.8 AU and 4 h 49 min of light. A settler takes 30 d 19 h at 0.3 g, and even a 1 g ship 16 d 20 h (`Stage-B.md:49`). It was the governed colony of D107 and the mockups, until D144 founded B's colony at Marrow and kept Tessaly for later.
+**What is built.** The far group Tessaly, at 34.8 AU and 4 h 49 min of light. A settler takes 30 d 19 h at 0.3 g, and even a 1 g ship 16 d 20 h (`Stage-B.md` 2.12, under D144). It was the governed colony of D107 and the mockups, until D144 founded B's colony at Marrow and kept Tessaly for later.
 
 **What it would be.** Reach: a colony a month's flight away, governed where the light delay is hours. It is also where open question 18 was asked, by a headless run with a governed colony there, the delay on and off (N-09 of the plan): the delay changed no answer to a governor's request, only when it is answered (D285). That result is part of Tessaly's case.
 

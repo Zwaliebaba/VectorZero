@@ -5,18 +5,18 @@
 **What it combines.** Four lists that were kept apart:
 
 - the review of 14 December: its proposals P-01 to P-22 ([Reviews/2026-12-14/ProposedDesignChanges.md](Reviews/2026-12-14/ProposedDesignChanges.md)), the documents' migration ([Reviews/2026-12-14/DocumentationReview.md](Reviews/2026-12-14/DocumentationReview.md)) and the defects it met;
-- what `MvpPlan.md` still owes before the gates G0 and G1B (`MvpPlan.md:14` to `:21`, `:81`);
+- what `MvpPlan.md` still owes before the gates G0 and G1B (`MvpPlan.md`, "Paused, 7 December 2026");
 - what `Archive/UIImprovementReview.md` leaves, in its sections 4 and 5;
 - the story (D274, D275; [Game/Story.md](Game/Story.md)).
 
 **How to read it.** The work is in five bands, in order. An item's letter is its band: **N** now, in documents and tools; **C** before G0's build is cut; **G** at the gates; **A** after G1B; **S** the stage after B. *Reaches* says what an item touches: documents, tools, screens, or the core and the save. *State* is open, in work, or done with its pull request. The pull request that does an item changes its State here. A new item takes the next number in its band; numbers are not reused.
 
-**The one constraint that orders everything.** Stages A and B are played as one run on one build (D237), by the owner alone (D372). Once that build is cut, nothing that changes the save or the first week's rules goes in (`MvpPlan.md:17`). So work either goes in before the cut or waits until G1B has closed; there is no place between the two gates.
+**The one constraint that orders everything.** Stages A and B are played as one run on one build (D237), by the owner alone (D372). Once that build is cut, nothing that changes the save or the first week's rules goes in (`MvpPlan.md`, "Paused, 7 December 2026"). So work either goes in before the cut or waits until G1B has closed; there is no place between the two gates.
 
 ## 1. Where the tree stands
 
-- **Stage A** is on main, every task of it (`MvpPlan.md:13`).
-- **Stage B** is begun in every task and finished in none by the plan's own words: most parts read "Built, not yet run on x64 or the ARM64 tablet" (`MvpPlan.md:43` to `:64`).
+- **Stage A** is on main, every task of it (`MvpPlan.md`, "Paused, 7 December 2026": "Where it stands, 9 December 2026").
+- **Stage B** is begun in every task and finished in none by the plan's own words: most parts read "Built, not yet run on x64 or the ARM64 tablet" (`MvpPlan.md`, "Paused, 7 December 2026": "Begun").
 - **The continuous system map** is built, with the owner's answers after its fourth pull request (D226 to D232). Its hardware pass, H1 to H9, has no result recorded ([Playtests/SystemMapHardware.md](Playtests/SystemMapHardware.md)).
 - **Nobody has played.** No date is set for G0. Both gates are whole in `MvpPlan.md` section 15, G1B's debrief questions with them (N-02).
 
@@ -66,6 +66,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-13 | `Overhaul.md` carried whole to topic pages under `Game/`, kept under its numbers, its log rows and citations re-pointed, and the rest archived | D335; D326 | documents | | done, #249 |
 | N-14 | The station's plan carried: its sections 2 to 7 and 9 whole to `Game/Station.md`, its brief and order of work archived | D335; D326 | documents | | done, `claude/3dplan-archive-lead` |
 | N-15 | The documents brought up to the build: on the topic pages, statements of decisions since retired or amended rewritten to the rule as it stands; line citations mended; the two reviews the map of `Design/README.md` lacked; the day-0 run sheet carried past C-44 to C-54; pointers on four ADRs' leftovers and a status line on a fifth; and the models review's pictures that its main reports do not name removed | D269, D326, D371 | documents | | done, `claude/inspiring-lamport-070rrh` |
+| N-16 | Line citations between live documents replaced by citations of a section or a decision, which the checker holds; a line cited in an archived document, a review or an ADR stays, since those are not rewritten | D269 | documents | | done, `claude/inspiring-lamport-070rrh` |
 
 ## 4. Band C: before G0's build is cut
 
@@ -84,7 +85,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12; D289 | screens | | done, on `claude/plan-c09` |
 | C-10 | The Lab lists only the items whose rule exists | P-02; D266; D287 | screens | | done, `claude/plan-c10` |
 | C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D288 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
-| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:14`, `:15`, `:19`, `:81`; `Archive/UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-27: the runs are made once, on the build with the station | moved into G-01, at G0's day 0 (D339) |
+| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md`, "Paused, 7 December 2026"; `Archive/UIImprovementReview.md:85`, `:87`; P-21; run sheet: `Playtests/C12-RunSheet.md`; D299 | the owner, hardware | C-14 to C-27: the runs are made once, on the build with the station | moved into G-01, at G0's day 0 (D339) |
 | C-14 | The station's spike: a depth buffer, one lit pipeline for triangles, the baked table's layout, and a dark and a lit spire of plain sections. The owner runs it on x64 and on the tablet, and the ADR is written from the measured frame times | D299; `Archive/3DPlan.md` section 8 | the renderer | | built, on `claude/c14-station-lead` (ADR-072); the Shield's figures on x64 measured (RTX 4070), the rest of x64 and the tablet open |
 | C-15 | The Blender scripts and the baker: a section for each module and level, the collar, the trusses, four hulls. Renders for the owner's approval | D297 | tools, the baked table | C-14's layout | done, with C-14 (D302; `Tools/StationModels/`) |
 | C-16 | The station in the base screen behind the same layout, with callouts for the sites | D296 | screens | C-14, C-15 | done, `claude/c16-station-screen` (D303, D304, D309; ADR-041, ADR-047 amended) |
@@ -126,7 +127,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-52 | The seat's ship's hull rebuilt narrowing forward, and a chamber behind its bell's throat, on the owner's answers to the pictures | D366; D357, D355 | the models' tools | C-51 | done (ADR-073 and ADR-047 amended; D367): the chamber built by `Edits/SeatShipChamber.py`, which the owner passed on its picture; the hull by `Edits/SeatShipHull.py`, from the review's block-out `SeatSigned`, mapped and wound as an asset, the bell, the tanks and the arrival's engine figures kept. Checked by the models' checker, the suites that read the ship under the Linux stand-in, and in the software preview. Nothing has run on a GPU. |
 | C-53 | The Guard's accent moved, on the owner's word | D368; D366, D357 | the models' tools | C-51 | done (no ADR: the palette is the files'): `Edits/GuardAccent.py` moved the two flank walls, 88 triangles and 904.8 m2, from `accent` to `hull` on the sheet's plain tile. Checked by the models' checker and in the software preview. Nothing has run on a GPU. Not in it: the Guard's form (the review's H10) |
 | C-54 | The radiators as slats on a manifold, on the owner's request | D369; D366 | the models' tools | C-51 | done (no ADR: the build's code is unchanged): `Edits/RadiatorSlats.py` split 32 boards in 11 parts into slats, took out the spars that crossed 20 of them for a manifold pipe, and took out again the 184 faces it laid where nothing sees them; 1,726 vertices more. Checked by the models' checker, Enclosed.py and in the software preview. Nothing has run on a GPU. Not in it: the review's blind test, "solar panel or radiator?" |
-| C-13 | The cut: the build G0 is played on is fixed, and SB.2's fixture is written by it | `MvpPlan.md:17`; D142, D237, D372 | the build | all of band C's code; G0's day 0 and its fixes (D339) | open |
+| C-13 | The cut: the build G0 is played on is fixed, and SB.2's fixture is written by it | `MvpPlan.md`, "Paused, 7 December 2026"; D142, D237, D372 | the build | all of band C's code; G0's day 0 and its fixes (D339) | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
 
@@ -142,7 +143,7 @@ Nothing goes into the build between G0's first day and G1B's close.
 
 | Item | What | Read for | State |
 |---|---|---|---|
-| G-01 | G0: week 1, played by the owner alone (D372); the owner's runs of C-12 first, on day 0 (D339) | Its pass and change of course (`MvpPlan.md:170`); the lines of D264; C-12's measures | open |
+| G-01 | G0: week 1, played by the owner alone (D372); the owner's runs of C-12 first, on day 0 (D339) | Its pass and change of course (`MvpPlan.md` 2.1, and section 15); the lines of D264; C-12's measures | open |
 | G-02 | G0's debrief | Q-12, the hints after the first sitting (D252); whether the tutorial comes next (D174); "what did you want to find out?"; the siege's tuning (D172); SB.1's retune | open |
 | G-03 | G1B: the same run to day 28 | Its pass; D158; who was away between day 24 and day 26 (D267); whether the freighter earned its place; the two answers for the aim | open |
 | G-04 | G1B's close | The owner answers Q-13 to Q-20 and the story's open points. Bands A and S are then put in order on the answers | open |
