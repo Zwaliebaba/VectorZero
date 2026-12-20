@@ -50,7 +50,7 @@ PATTERNS = {
   'normal': [(8, 0), (12, 30), (18, 0), (22, 30)],
   'busy': [(8, 0), (20, 0)],
 }
-# Played by station work alone (StationWork.py): two visits a day that are not twelve hours apart (D385).
+# Played by station work alone (StationWork.py): two visits a day that are not twelve hours apart (D386).
 OTHER_PATTERNS = {'uneven': [(8, 0), (22, 0)]}
 
 

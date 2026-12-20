@@ -1,10 +1,10 @@
 # Vector:Zero: Station Work
 
-**Status.** Fourteen decisions stand on this page, D373, D374, D375, D376, D377, D378, D379, D381, D382, D383, D384, D385, D386 and D387, taken by the owner on 20 December 2026; D380, of the same day, is on `Game/Stage-A.md` 2.8. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-64 of [the plan](../Plan.md). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
+**Status.** Fourteen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387 and D388, taken by the owner on 20 December 2026; D381, of the same day, is on `Game/Stage-A.md` 2.8. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-64 of [the plan](../Plan.md). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
 
 ## 1. What is decided
 
-**Decided (D373). The home station is worked by hand.** When the player is connected there is work to do at the station. A visit mixes real choices with tending: the lighter acts that put the station in order again.
+**Decided (D374). The home station is worked by hand.** When the player is connected there is work to do at the station. A visit mixes real choices with tending: the lighter acts that put the station in order again.
 
 **Why.** The owner's words of 20 December 2026, after playing: "there is not a lot you can do when you are connected. You build two things, look at the station and wait for 15 minutes or more", and "slow means 2 or 3 clicks and wait". The owner set it beside Whiteout Survival, where a player is not connected all the time and, when connected, is "really working for 15 minutes doing 20 or more actions to get everything in order again". And of the work itself: "Just tapping is one thing, but it should also give some depth", with planetary industry in EVE Online as the example.
 
@@ -14,7 +14,7 @@
 
 **Set aside:** more decisions and no tending; and tending alone.
 
-**Decided (D374). An untended station runs worse.** A module the player has not tended loses output until the player returns. Three bounds, which the owner confirmed on 20 December 2026:
+**Decided (D375). An untended station runs worse.** A module the player has not tended loses output until the player returns. Three bounds, which the owner confirmed on 20 December 2026:
 
 - **The station is never easier to sack.** The Shield and the sensors' reach do not run down. Stage B's one loss already falls on absence (`Game/After-Stage-B.md`, section 4), and this must not add a second.
 - **It is the home station's alone.** A colony is its governor's, and its works keep today's plain rate, so the visit does not grow with the empire, as D10 asks.
@@ -24,29 +24,29 @@
 
 **What it trades, and what the trade buys (D33).** The fourth statement says that being at the screen buys nothing a standing order could not have bought, and D80 held that one as hard. Here being at the screen buys output. D121's "attendance does not pay" goes with it. It buys a reason for the work: tending that changes nothing is decoration.
 
-**Decided (D375). A normal visit is about 15 minutes and about 20 actions, twice a day.** It was 5 to 10 minutes, a few times a day (D10), and D80 held that as hard. G0's line for a visit that is too long is dropped with it (D380; `Game/Stage-A.md` 2.8).
+**Decided (D376). A normal visit is about 15 minutes and about 20 actions, twice a day.** It was 5 to 10 minutes, a few times a day (D10), and D80 held that as hard. G0's line for a visit that is too long is dropped with it (D381; `Game/Stage-A.md` 2.8).
 
-**Decided (D376). Station work goes into the build before the cut.** The cut, C-13, waits for it. Station work changes the rules and the save, so SB.2's fixture is written after it and the pacing tables are tuned again.
+**Decided (D377). Station work goes into the build before the cut.** The cut, C-13, waits for it. Station work changes the rules and the save, so SB.2's fixture is written after it and the pacing tables are tuned again.
 
 **Why.** The owner's choice between three. The others were the design now and the build after G1B, and one part alone, the looks, before the cut.
 
-**Decided (D381). What the owner played is G0's day 0.** The owner's own sitting has been made, and what it found is station work: D339 has day 0's findings go into the build, and this is one. The runs and measures of C-12 on x64 and on the tablet are still owed, on the build with station work. The gates are then the owner's alone (D372). **Set aside:** the play as a trial and no gate, which the leader recommended; and G0 closed on it.
+**Decided (D382). What the owner played is G0's day 0.** The owner's own sitting has been made, and what it found is station work: D339 has day 0's findings go into the build, and this is one. The runs and measures of C-12 on x64 and on the tablet are still owed, on the build with station work. The gates are then the owner's alone (D372). **Set aside:** the play as a trial and no gate, which the leader recommended; and G0 closed on it.
 
-**Decided (D377). A run, in place of a run-down.** Every working module runs what the player set, and makes nothing when that ends.
+**Decided (D378). A run, in place of a run-down.** Every working module runs what the player set, and makes nothing when that ends.
 
 - The Lab and the Shipyard already work so: each has a queue of two, and an empty one makes nothing.
 - A Mine and an Ice works gain a run of their own, from half a day to a week. A short run makes more an hour, and a long run makes less and needs no visit.
-- **The shortest run is half a day, and lasts 14 hours** (D385), so two visits a day get the best rate, whether or not they are twelve hours apart, and more buy nothing. That is what keeps the night, and what is left of D121.
-- **No standing order sets a run** (D385). Setting it is the hand work, and a run that set itself would make an ended one cost nothing.
+- **The shortest run is half a day, and lasts 14 hours** (D386), so two visits a day get the best rate, whether or not they are twelve hours apart, and more buy nothing. That is what keeps the night, and what is left of D121.
+- **No standing order sets a run** (D386). Setting it is the hand work, and a run that set itself would make an ended one cost nothing.
 - **An ended run makes nothing,** as in EVE, until the player sets another.
 
 **Why a run.** A run is set in advance, and its length is the player's choice: a player who will be away two days sets a long run, and takes less an hour for it. That is intent before events (the second statement) and a shown risk (D11), where a module that decays by a clock is neither.
 
-**Decided (D386). The home's own use stops with the works.** Each settlement's industry uses 1 propellant a day (`Game/Outpost-Modules.md` 3.1). At the home it is used only while a Mine or an Ice works is on a run, so an absence never empties the store, and nothing stored is lost (D374). **Set aside:** a use that keeps drawing; and one that draws down to the reserve.
+**Decided (D387). The home's own use stops with the works.** Each settlement's industry uses 1 propellant a day (`Game/Outpost-Modules.md` 3.1). At the home it is used only while a Mine or an Ice works is on a run, so an absence never empties the store, and nothing stored is lost (D375). **Set aside:** a use that keeps drawing; and one that draws down to the reserve.
 
 **Set aside:** a run-down by a clock, with or without runs beside it; an ended run left at a floor, which the leader recommended; a shortest run of six hours or of one, which pays whoever resets most often; a half-day run of exactly 12 hours, or of 16; and a standing order that repeats a run, at the full rate or at a worse one.
 
-**Decided (D378). The ground, and one budget of looks.**
+**Decided (D379). The ground, and one budget of looks.**
 
 - The surface below the home station is a number of **fields**, each with ore and ice at a richness of its own. A Mine or an Ice works stands on one field.
 - The ground is drawn as the body's disc, with its fields marked and tinted by their last reading.
@@ -54,9 +54,9 @@
 
 **Set aside:** the ground as a list of fields, alone or first; and a budget for each.
 
-**Decided (D382). A station may hold several Mines and several Ice works.** Each takes a build site of the station and stands on a field of its own. A further one costs what the first did, level for level, and no cap is set on their number: the sites, the staff and the power are what limit it (D387). **Set aside:** one Mine fielding several heads, as EVE's extractor does, which the leader recommended because the build holds one module of each kind (section 5); a cost that rises with each; and a cap by Command's level, or of three.
+**Decided (D383). A station may hold several Mines and several Ice works.** Each takes a build site of the station and stands on a field of its own. A further one costs what the first did, level for level, and no cap is set on their number: the sites, the staff and the power are what limit it (D388). **Set aside:** one Mine fielding several heads, as EVE's extractor does, which the leader recommended because the build holds one module of each kind (section 5); a cost that rises with each; and a cap by Command's level, or of three.
 
-**Decided (D383). Power, and the foot.**
+**Decided (D384). Power, and the foot.**
 
 - The station's lifter comes down at one place on the ground: **the foot**. It stands where the first expedition put it.
 - The station gives the ground a fixed amount of **power**, which rises with Command's level. Power is a cap and not a good, as staff is (D98).
@@ -67,13 +67,13 @@
 
 **Set aside:** staff as the budget; the foot fixed in the first build; and the foot placed at the first sitting, which would change the arrival's last shot.
 
-**Decided (D384). The ground moves.** A worked field thins and a rested one recovers, and besides that every field's richness drifts slowly of itself. A reading goes stale even where nothing was mined, so prospecting stays worth a look for the whole run.
+**Decided (D385). The ground moves.** A worked field thins and a rested one recovers, and besides that every field's richness drifts slowly of itself. A reading goes stale even where nothing was mined, so prospecting stays worth a look for the whole run.
 
 **What it trades (D33).** Ore does not move on an airless moon, so the drift is an invented rule, against D193's physics. It is kept for the decision it makes, which is the fifth statement's test.
 
 **Set aside:** change by working alone; and ice that drifts where ore does not.
 
-**Decided (D379). Two things wait until station work has been played.** Producing items: an item is a third good, where D45 has two and D98 set a third aside. And a survey of another body reporting its ground. **Set aside:** one item now, spares; a chain of items now; a survey's ground in the first build, and never.
+**Decided (D380). Two things wait until station work has been played.** Producing items: an item is a third good, where D45 has two and D98 set a third aside. And a survey of another body reporting its ground. **Set aside:** one item now, spares; a chain of items now; a survey's ground in the first build, and never.
 
 ## 2. The tests of an act
 
@@ -84,7 +84,7 @@
 3. **It hands over no goods.** Nothing piles up to be collected.
 4. **It never makes the player wait in the sitting.** An act is a tap or a choice, and is done.
 
-**What is taken from EVE, and what is not.** Taken: the scan, the spot, power by distance from where the station stands, the run's length, a ground that moves, an ended run that makes nothing, and a level that says what can be built. Not taken: a run shorter than half a day; the chains of goods (D379); and links and routes, which this game's convoys already are.
+**What is taken from EVE, and what is not.** Taken: the scan, the spot, power by distance from where the station stands, the run's length, a ground that moves, an ended run that makes nothing, and a level that says what can be built. Not taken: a run shorter than half a day; the chains of goods (D380); and links and routes, which this game's convoys already are.
 
 ## 3. The work
 
@@ -114,7 +114,7 @@ One view of every module and level: what stands, what can be built now, and what
 
 ### A visit, on paper
 
-The leader's count for a station of day 5, with one Mine and one Ice works, was 14 to 16 actions. The model's is lower: 9 to 14 at two visits a day, against D375's about 20 (section 4).
+The leader's count for a station of day 5, with one Mine and one Ice works, was 14 to 16 actions. The model's is lower: 9 to 14 at two visits a day, against D376's about 20 (section 4).
 
 **The first sitting.** The station starts with Mine 1 and Ice works 1 standing where the first expedition left them, each on a run. Its first looks prospect the ground, and its first acts move them and set their runs. That is the work that fills the first sitting's waits of 8 to 21 minutes. In the model the first sitting has four looks and no move: the Array is the third thing built, and at Array 1 no field in reach reads rich.
 
@@ -139,10 +139,10 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 - **A visit is about 12 actions, and not 20.** That is three to four times today's. Two of the twelve are choices, as today. The rest are two offers, three to five runs and moves, and four to five looks. More of the same does not close the gap: half as many looks again add one action a visit in week 1 and nothing after, and a busier ground of 18 fields, with the power for six or seven Mines and Ice works, brings a visit to 13 to 18.
 - **The founding holds.** All eight runs found by day 21, a week inside G1B's pass at day 28 (D141), and one to three days sooner than today.
 - **The home makes about twice today's by week 4,** because it holds four or five Mines and Ice works where it held two. Every figure tuned on today's rate moves with it.
-- **A tended station makes 86% to 108% of its plain rate.** The ground gives or takes up to 14%, and three to six parts in a hundred are lost to works on the move. No run ends on any player at 14 hours. At 12 hours the uneven player makes 97% where it made 104%, and founds two days later, which is what D385 bought.
+- **A tended station makes 86% to 108% of its plain rate.** The ground gives or takes up to 14%, and three to six parts in a hundred are lost to works on the move. No run ends on any player at 14 hours. At 12 hours the uneven player makes 97% where it made 104%, and founds two days later, which is what D386 bought.
 - **Prospecting is not a choice.** A player who sets its runs and never looks at the ground makes 63% and 59%, builds no further Mine, and founds on day 25 or 26: a worked field thins to half in twelve days. With the most a field thins set at a quarter, it makes 80% and 77%.
-- **An absence of four days costs what the run says.** A busy player away on days 15 to 18 who set a week's run makes 59% and 48% over them. One who left the half-day run makes 12% and 11%. The propellant store never falls in either: 15 on leaving, and 37 or 32 on return (D386).
-- **More Mines close by beats fewer further away.** The player who keeps its power for the next Mine founds two and a half days before the one who spends it on richer ground. A field is at most a third richer than plain, and a further Mine is a whole Mine. As figured, D383's choice has one answer.
+- **An absence of four days costs what the run says.** A busy player away on days 15 to 18 who set a week's run makes 59% and 48% over them. One who left the half-day run makes 12% and 11%. The propellant store never falls in either: 15 on leaving, and 37 or 32 on return (D387).
+- **More Mines close by beats fewer further away.** The player who keeps its power for the next Mine founds two and a half days before the one who spends it on richer ground. A field is at most a third richer than plain, and a further Mine is a whole Mine. As figured, D384's choice has one answer.
 - **The foot is never moved.** From the middle of the disc no other place is a quarter better. Put at the rim by the expedition, it is moved once in one run of two, and the founding is about four days later.
 - **Today's sites are enough.** A further Mine takes the site a Depot or a Dock would have, and the home still holds four or five by day 28.
 - **By the classes of P-01, setting a run, moving and looking are upkeep.** The share of visits worth making stays where it was (D264). Station work gives the hands something to do; it does not give a visit a reason.
@@ -165,12 +165,12 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 
 | Question | Choices | Recommended |
 |---|---|---|
-| A visit of about 12 actions and 6 to 9 minutes, where D375 asks about 20 and 15 | Take the 12 as what the rules give, and let the first play with station work measure it. Or a busier ground, for 13 to 18 and a faster home. Or bring one item of D379 forward, which adds a choice where the others add taps | the first: the missing eight would be looks and runs, and the owner asked for depth and not for taps |
+| A visit of about 12 actions and 6 to 9 minutes, where D376 asks about 20 and 15 | Take the 12 as what the rules give, and let the first play with station work measure it. Or a busier ground, for 13 to 18 and a faster home. Or bring one item of D380 forward, which adds a choice where the others add taps | the first: the missing eight would be looks and runs, and the owner asked for depth and not for taps |
 | More close by, or fewer further away, has one answer as figured | Leave it. Or make far ground worth the power: fields that grow richer toward the rim | the second, in C-58's figures |
 | The foot is never moved from the middle | Leave it as a rule seldom used. Or have the expedition land off the middle | the owner's |
 | A player who never prospects falls to 60% | A field thins by half at most, as figured. Or by a quarter, for 80% | a quarter |
-| Producing items (D379) | after station work is played | decided then |
-| A survey of another body reporting its ground (D379) | after station work is played | yes |
+| Producing items (D380) | after station work is played | decided then |
+| A survey of another body reporting its ground (D380) | after station work is played | yes |
 
 **The figures the model was played on.** Proposed, and none decided. They are in `Tools/OverhaulTuning/Tables.py`, each name beginning `W_`, and the model sweeps each one.
 

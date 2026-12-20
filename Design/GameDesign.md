@@ -37,7 +37,7 @@ The concept is the owner's, stated on 3 December 2026: a universe that obeys rea
 4. **The game waits for you.** A player never has to act urgently at night, and being at the screen at the right hour buys nothing a standing order could not have bought. A few short visits a day is the best way to play, not the least one can get away with.
 5. **Few rules, each doing several jobs.** A rule stays only if it can be explained in a sentence, creates a decision for the player, and is cheap for the server to work out for everyone.
 
-What players say to each other is free (D15), so among allies the third statement is a promise about the screen and not about what a player can learn. **Traded against (D373, D374).** Station work trades against the fourth and the fifth statements, for the home station alone: an untended station makes less, and tending is not always a decision. What each trade buys is on `Game/Station-Work.md`, section 1.
+What players say to each other is free (D15), so among allies the third statement is a promise about the screen and not about what a player can learn. **Traded against (D374, D375).** Station work trades against the fourth and the fifth statements, for the home station alone: an untended station makes less, and tending is not always a decision. What each trade buys is on `Game/Station-Work.md`, section 1.
 
 **What the game is not.** Not a tactics game: no battle is steered. Not a simulator: physics is kept where it makes a decision. Not a contest of attendance. Not a game of elimination. Not a programming game. And not, today, a massively multiplayer game (D34).
 
@@ -57,7 +57,7 @@ Open: the arc from outpost to empire. The visit, the first day and the empty vis
 
 ### 2.1 The visit
 
-**Decided (D10, D375).** A normal visit takes **about 15 minutes and about 20 actions, twice a day, at any empire size.** This is a target the rest of the design is measured against: growth may change what a visit contains, not how long it takes. It was 5–10 minutes, a few times a day, until the owner's choice of 20 December 2026, which gives the visit work at the home station (`Game/Station-Work.md`).
+**Decided (D10, D376).** A normal visit takes **about 15 minutes and about 20 actions, twice a day, at any empire size.** This is a target the rest of the design is measured against: growth may change what a visit contains, not how long it takes. It was 5–10 minutes, a few times a day, until the owner's choice of 20 December 2026, which gives the visit work at the home station (`Game/Station-Work.md`).
 
 ### 2.2 The first day
 
@@ -400,7 +400,7 @@ Moved to [Game/Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.
 | Speed of light | the real one, 299,792 km/s | Decided (D1) |
 | Greatest warship thrust | 1 g (9.81 m/s²) | Decided (D2, D22); kept for stage B on the headless run at Tessaly Reach (D285) |
 | Delay scale (light-time per unit of distance, against the real value) | 1 | Decided (D38) as a named tuning value; the first playable is also played at other settings and with the delay off |
-| Length of a normal visit | About 15 minutes and about 20 actions, twice a day | Decided (D10, D375) as a design target |
+| Length of a normal visit | About 15 minutes and about 20 actions, twice a day | Decided (D10, D376) as a design target |
 | The most one unanswerable attack may cost | about a week of the struck region's output, forces included | Decided (D42) as a yardstick; forces come under it through D54 |
 | The most two weeks away may cost | to be set | Open (D42) |
 | A store's limit and its reserve | about two weeks and one week of the region's output | Decided (D45) as starting values |
