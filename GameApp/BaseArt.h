@@ -78,6 +78,7 @@ struct StationSky
   NeuronClient::ViewBasis basis; // the camera's right, up and toward in the sky's frame, and where its axis meets the screen
   float focalPixels = 1.0f;      // the camera's focal length: how many pixels a radian is at its axis
   float brightness = 1.0f;       // SkyBrightness of what the view holds lit: 1 is the system map's, and never more
+  float starFocalPixels = 0.0f;  // focal length at the widest angle of a zoom, zero for the camera's own
 };
 
 /// A sunlit sphere seen in a view, for LitShare: its disc on the screen, the light as seen (right, up, toward the

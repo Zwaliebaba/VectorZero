@@ -142,6 +142,8 @@ A later launch opens on the lit station while the empire is one bound group, and
 
 **Implemented for the introduction review (D397).** The second line clears at 32 s. From 34 to 40 s the line about dark ships accompanies the wreck, which turns with the film clock. The station approach opens in silence. The side camera moves closer continuously through docking. A cut still resets a drag. The flight, heat, press and handoff keep their clocks.
 
+Through the crossing and the widening view behind Command, stars keep their directions as the lens changes. A longer lens shows a smaller part of the same sky. See ADR-052 for the projection and the correction to the cloud boundary.
+
 During the approach the Windows arrow rests out of sight after 1.5 seconds over passive content. Movement, a press, focus changes, Skip and the docked controls restore it. The premise and charter use larger lettering and the charter has a darker backing. Judge legibility, the new angle and the mix in C-12. The review records the earlier cut.
 
 **Decided (D352). The arrival's words say who sent the ruler, and why the station is brought up,** by the owner's choices of 18 December 2026. The film never said either, which is the gap the owner named once the story was worked out (`Game/Story-Arc.md`, section 8). Two changes of text, and no more:
