@@ -37,6 +37,10 @@ SHOTS = {
   'd-base-second-mine': ('base-run', 'desktop', ['tap:+ Build', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
   't-base-second-mine': ('base-run', 'tablet', ['site:3', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
   'p-base-second-mine': ('base-run', 'phone', ['at:90,572', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
+  # D406: the first Mine idle once its half-day run has ended, and its sheet's Run tab.
+  'd-base-run-idle': ('base-run', 'desktop', ['advance:900', 'site:1']),
+  't-base-run-idle': ('base-run', 'tablet', ['advance:900', 'site:1']),
+  'p-base-run-idle': ('base-run', 'phone', ['advance:900', 'site:1']),
   # The board (Station-Work 7.4, C-62): every module and level, opened from the sites and the staff.
   'd-base-board': ('base-run', 'desktop', ['tap:Build sites']),
   't-base-board': ('base-week1', 'tablet', ['tap:Build sites']),

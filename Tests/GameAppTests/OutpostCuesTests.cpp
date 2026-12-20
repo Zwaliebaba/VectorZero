@@ -5,6 +5,7 @@
 #include "OutpostCues.h"
 #include "SimTime.h"
 #include "TopBar.h"
+#include "Tuning.h"
 #include "Ui.h"
 
 #include <algorithm>
@@ -399,6 +400,28 @@ public:
     Assert::IsTrue(GameApp::FacilityStatusText(FacilityState::Operational).empty());
     base.pool.materials.ratePerDayTenths = 0;
     Assert::IsTrue(GameApp::FacilityStateOf(base, 1) == FacilityState::Operational);
+  }
+
+  TEST_METHOD(AWorksWhoseRunHasEndedIsIdle)
+  {
+    // C-59, D378: a works at home makes nothing once its run has ended, and its site says so, a full store or not.
+    using GameApp::FacilityState;
+    GameApp::BaseSnapshot base;
+    base.now = CommonLogic::SimTime::Milliseconds(1'000'000);
+    const CommonLogic::SimTime ends = base.now + CommonLogic::SimDuration::Hours(1);
+    base.sites = {{ModuleKind::Command, 1}, {ModuleKind::Mine, 1, GameApp::WorksRun{0, ends, false}}, {ModuleKind::IceWorks, 1}};
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 1) == FacilityState::Operational);
+    base.now = ends;
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 1) == FacilityState::Idle);
+    base.pool.materials = {1500, 1500, 0, 60};
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 1) == FacilityState::Idle);
+    // A works with no run carried, a colony's, keeps the plain rate.
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 2) == FacilityState::Operational);
+    Assert::AreEqual(std::wstring(L"Run ended · makes nothing"), GameApp::FacilityStatusText(FacilityState::Idle));
+    Assert::AreEqual(std::wstring(L"Site 2 · run ended"), GameApp::FacilitySubtitle(base, 1));
+    Assert::AreEqual(std::wstring(L"half a day"), std::wstring(GameApp::RunLengthWords(CommonLogic::FIRST_RUN)));
+    Assert::AreEqual(std::wstring(L"a week"), std::wstring(GameApp::RunLengthWords(4)));
+    Assert::IsTrue(GameApp::RunLengthWords(5).empty());
   }
 };
 

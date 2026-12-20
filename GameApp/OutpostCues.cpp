@@ -5,6 +5,7 @@
 #include "Module.h"
 #include "SeatText.h"
 #include "TopBar.h"
+#include "Tuning.h"
 
 #include <algorithm>
 #include <array>
@@ -125,6 +126,11 @@ FacilityState FacilityStateOf(const BaseSnapshot& _base, std::uint32_t _site) no
   const bool standing = kind.has_value() && MarkStateOf(level) == ModuleMarkState::Built;
   if (standing)
   {
+    const std::optional<WorksRun> run = _site != WALLS ? _base.sites[_site].run : std::nullopt;
+    if (run.has_value() && !run->GoesAt(_base.now))
+    {
+      return FacilityState::Idle;
+    }
     const GoodReading* output = *kind == ModuleKind::Mine       ? &_base.pool.materials
                                 : *kind == ModuleKind::IceWorks ? &_base.pool.propellant
                                                                 : nullptr;
@@ -196,7 +202,11 @@ std::vector<NeuronClient::Point> FacilityOutline(std::optional<FacilityFamily> _
 
 std::wstring FacilityStatusText(FacilityState _state)
 {
-  return _state == FacilityState::OutputLost ? std::wstring(L"Store full · output lost") : std::wstring();
+  if (_state == FacilityState::OutputLost)
+  {
+    return L"Store full · output lost";
+  }
+  return _state == FacilityState::Idle ? std::wstring(L"Run ended · makes nothing") : std::wstring();
 }
 
 std::wstring FacilitySubtitle(const BaseSnapshot& _base, std::uint32_t _site)
@@ -215,6 +225,8 @@ std::wstring FacilitySubtitle(const BaseSnapshot& _base, std::uint32_t _site)
     return where + L" · building";
   case FacilityState::OutputLost:
     return where + L" · store full, output lost";
+  case FacilityState::Idle:
+    return where + L" · run ended";
   case FacilityState::Operational:
     break;
   }
@@ -244,6 +256,13 @@ std::wstring FacilitySubtitle(const BaseSnapshot& _base, std::uint32_t _site)
     line += L" · upgrade queued";
   }
   return line;
+}
+
+std::wstring_view RunLengthWords(std::int32_t _run) noexcept
+{
+  static constexpr std::array<std::wstring_view, 5> WORDS = {L"half a day", L"a day", L"two days", L"four days", L"a week"};
+  static_assert(WORDS.size() == CommonLogic::RUN_LENGTHS, "a run's words for each of RUN_MINUTES");
+  return _run >= 0 && static_cast<std::size_t>(_run) < WORDS.size() ? WORDS[static_cast<std::size_t>(_run)] : std::wstring_view();
 }
 
 } // namespace GameApp

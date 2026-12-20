@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace GameApp
@@ -102,11 +103,13 @@ enum class FacilityState : std::uint8_t
   Planned,  // a module queued on it that waits for a crew: its shape dashed
   Building, // a module going up on it, the job under way: its shape drawn, its ring turning
   Operational,
-  OutputLost // standing, and its store is full: what it makes is lost (D127)
+  OutputLost, // standing, and its store is full: what it makes is lost (D127)
+  Idle        // a works standing at home whose run has ended: it makes nothing until another is set (D378)
 };
 
 /// The state of _site (a site's index, or WALLS) in _base. Only what the snapshot says: a production
-/// module is OutputLost only when its good's store is full and still filling.
+/// module is Idle when its run has ended at _base.now, and otherwise OutputLost only when its good's
+/// store is full and still filling.
 [[nodiscard]] FacilityState FacilityStateOf(const BaseSnapshot& _base, std::uint32_t _site) noexcept;
 
 /// The outline of a family's mark about _center, _half its half-size, as the corners of a convex polygon
@@ -115,12 +118,16 @@ enum class FacilityState : std::uint8_t
                                                                float _half);
 
 /// The line under a site's label when nothing is queued on it: "Store full · output lost" while its
-/// output is lost, otherwise nothing.
+/// output is lost, "Run ended · makes nothing" while it is idle, otherwise nothing.
 [[nodiscard]] std::wstring FacilityStatusText(FacilityState _state);
 
 /// The line under a site sheet's title (ADR-047): where the site is and what state it is in, and for a
 /// standing module what it makes and the staff it takes, from the rules' figures: "Site 2 · operational ·
-/// 6 materials a day · 1 staff", "Site 2 · store full, output lost", "Round the base · building".
+/// 6 materials a day · 1 staff", "Site 2 · store full, output lost", "Site 2 · run ended", "Round the base · building".
 [[nodiscard]] std::wstring FacilitySubtitle(const BaseSnapshot& _base, std::uint32_t _site);
+
+/// A run's length in words, as Game/Station-Work.md names them: "half a day", "a day", "two days",
+/// "four days", "a week", for _run an index into RUN_MINUTES; nothing for any other.
+[[nodiscard]] std::wstring_view RunLengthWords(std::int32_t _run) noexcept;
 
 } // namespace GameApp

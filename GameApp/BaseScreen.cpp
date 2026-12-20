@@ -935,7 +935,11 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const std::vector<ResearchOffer> research = lab ? _orders.ResearchOffers() : std::vector<ResearchOffer>{};
     const SiteSheetResult sheet = m_sheet.Show(_ui, *sheetArea, _base, offers, ships, research);
     result.refused = sheet.startResearch || sheet.cancelResearch || sheet.orderShip || sheet.orderParts || sheet.cancelShip ||
-                     sheet.enqueue || sheet.cancel;
+                     sheet.enqueue || sheet.cancel || sheet.setRun;
+    if (sheet.setRun.has_value() && _orders.SetRun(site, *sheet.setRun))
+    {
+      result.queued = true;
+    }
     if (sheet.startResearch.has_value() && _orders.StartResearch(*sheet.startResearch))
     {
       result.queued = true;
@@ -1522,6 +1526,12 @@ BaseScreen::SiteWords BaseScreen::WordsOf(const NeuronClient::Ui& _ui, const Bas
   else
   {
     words.name = queued != nullptr ? ModuleLevelName(queued->kind, queued->level) : std::wstring(L"+ Build");
+  }
+  // A works whose run has ended says so on every screen: it makes nothing until a run is set (D378).
+  if (queued == nullptr && FacilityStateOf(_base, _site) == FacilityState::Idle)
+  {
+    words.status = FacilityStatusText(FacilityState::Idle);
+    words.statusColor = theme.needs;
   }
   if (queued != nullptr)
   {

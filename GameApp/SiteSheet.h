@@ -22,6 +22,7 @@ struct SiteSheetResult
   std::optional<std::uint32_t> cancelShip;                 // "Cancel" was pressed for the ship at this place in the queue
   std::optional<CommonLogic::ResearchItem> startResearch;  // "Research" was pressed for this item (ADR-031)
   std::optional<CommonLogic::ResearchItem> cancelResearch; // "Cancel" was pressed for this item of the Lab's queue
+  std::optional<std::int32_t> setRun;                      // "Set" was pressed for this run, an index into RUN_MINUTES (D378)
 };
 
 /// The sheet a tapped build site opens (SA.5, D85): on a free site, a choice of module; on a built
@@ -29,7 +30,8 @@ struct SiteSheetResult
 /// against the pool, how long it takes and when it would be done, the staff it needs against what is
 /// housed (D98), and what it gives. A module that cannot be built is shown dimmed with the reason. A
 /// site whose build is in the queue shows when it is done and what cancelling it gives back (D126).
-/// Every figure on it is the base model's (SiteOffer); the sheet works none out.
+/// A works at home has a tab for its run beside its next level (C-59, D378). Every figure on it is the
+/// base model's (SiteOffer) or the rules' (RUN_MINUTES); the sheet works none out.
 class SiteSheet
 {
 public:
@@ -60,6 +62,9 @@ private:
   void ShowShips(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, std::span<const ShipOffer> _ships,
                  SiteSheetResult& _result);
 
+  void ShowRun(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const WorksRun& _run,
+               SiteSheetResult& _result);
+
   void ShowFacts(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer);
   void ShowFactRows(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer);
 
@@ -67,7 +72,7 @@ private:
   std::optional<std::int64_t> m_inspectedAt;
   std::size_t m_choice = 0;            // the offer shown, by index
   std::optional<ModuleKind> m_opensOn; // the module to choose once the offers are known (C-04)
-  std::size_t m_tab = 0;               // on a built Shipyard or Lab: 0 its ships or research, 1 its next level
+  std::size_t m_tab = 0;               // on a built Shipyard, Lab or works at home: 0 its ships, research or run, 1 its next level
   std::size_t m_firstBranch = 0;       // the research tab's first branch shown, when they do not all fit (C-04)
 };
 
