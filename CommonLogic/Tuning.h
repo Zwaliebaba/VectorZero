@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace CommonLogic
@@ -401,6 +402,17 @@ inline constexpr std::int32_t WORKS_MOVE_MINUTES = 6 * 60;
 inline constexpr std::int32_t FOOT_MOVE_MATERIALS = 20;
 inline constexpr std::int32_t FOOT_MOVE_PROPELLANT = 0;
 inline constexpr std::int32_t FOOT_MOVE_MINUTES = 12 * 60;
+
+/// The runs (D378, D386): a Mine or an Ice works makes what its run gives it, a share of its level's
+/// rate, and nothing once the run has ended. The shortest is half a day and lasts 14 hours, so that two
+/// visits a day get the best rate. Their lengths are the owner's of 20 December 2026, and their rates
+/// where the model starts (Game/Station-Work.md, sections 3 and 6). A works just built starts on the
+/// half-day run, as the first expedition's do; a lifted save's start on a day's (C-59, ADR-086).
+inline constexpr std::array<std::int32_t, 5> RUN_MINUTES = {14 * 60, 24 * 60, 2 * 24 * 60, 4 * 24 * 60, 7 * 24 * 60};
+inline constexpr std::array<std::int32_t, 5> RUN_RATE_THOUSANDTHS = {1000, 900, 800, 650, 500};
+inline constexpr std::size_t RUN_LENGTHS = RUN_MINUTES.size();
+inline constexpr std::int32_t FIRST_RUN = 0;
+inline constexpr std::int32_t LIFTED_RUN = 1;
 
 /// Every other module of a base stands at most this many levels above its Command. Provisional
 /// (Game/Outpost-Modules.md 3.1, tuned on G0).

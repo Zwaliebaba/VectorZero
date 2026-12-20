@@ -3,6 +3,7 @@
 #include "OutpostReport.h"
 
 #include "SaveArchive.h"
+#include "Tuning.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -123,9 +124,15 @@ void SerializeGround(NeuronCore::SaveArchive& _archive, GroundState& _ground)
     _archive.Value(site);
     _archive.Value(field);
     _archive.Value(placed.moving);
+    // Its run (C-59, D378): the last one set, and when it ends while it has not.
+    auto run = static_cast<std::int8_t>(placed.run);
+    _archive.Value(run);
+    SerializeOptionalTime(_archive, placed.runUntil);
     placed.site = std::int32_t{site};
     placed.field = std::int32_t{field};
-    if (placed.site < 0 || placed.field < 0 || placed.field >= _ground.fieldCount)
+    placed.run = std::int32_t{run};
+    if (placed.site < 0 || placed.field < 0 || placed.field >= _ground.fieldCount || placed.run < NO_RUN ||
+        placed.run >= static_cast<std::int32_t>(RUN_LENGTHS) || (placed.runUntil.has_value() && placed.run == NO_RUN))
     {
       _archive.Fail();
       return;

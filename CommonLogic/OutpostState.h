@@ -3,6 +3,7 @@
 #include "Module.h"
 #include "ResearchTree.h"
 #include "ShipKind.h"
+#include "SimTime.h"
 
 #include <array>
 #include <cstddef>
@@ -60,13 +61,20 @@ inline constexpr std::int32_t NO_FIELD = -1;
 inline constexpr std::size_t GROUND_FIELD_CAPACITY = 16;
 inline constexpr std::size_t WORKS_CAPACITY = EXTRA_WORKS_CAPACITY + 2;
 
-/// A Mine or an Ice works on the ground: the site it stands on, or is queued for, and its field; and
-/// whether it is on the move to that field, making nothing (D384).
+/// No run: a works queued and not yet built, which has never had one (D378).
+inline constexpr std::int32_t NO_RUN = -1;
+
+/// A Mine or an Ice works on the ground: the site it stands on, or is queued for, and its field;
+/// whether it is on the move to that field, making nothing (D384); and its run (D378), an index into
+/// RUN_MINUTES, the last one set, and when it ends, while it has not. Once it has ended the works
+/// makes nothing until another is set.
 struct WorksPlace
 {
   std::int32_t site = NO_SITE;
   std::int32_t field = NO_FIELD;
   bool moving = false;
+  std::int32_t run = NO_RUN;
+  std::optional<SimTime> runUntil;
 
   [[nodiscard]] friend bool operator==(const WorksPlace&, const WorksPlace&) noexcept = default;
 };
@@ -222,6 +230,11 @@ struct OutpostState
 /// the ground is given, in that order. Nothing when it may. Whether the stores hold the move's cost
 /// (GoodsShort) is the pools' question, asked after this one.
 [[nodiscard]] std::optional<BuildRefusal> FootRefusalFor(const OutpostState& _state, std::int32_t _field) noexcept;
+
+/// Why the works on _site may not be set on _run (D378): NoWorksThere when no Mine or Ice works stands
+/// built there on a ground, and NoSuchRun when _run is not one of RUN_MINUTES, in that order. Nothing
+/// when it may. A run may be set while another is going, which it ends, and while the works moves.
+[[nodiscard]] std::optional<BuildRefusal> RunRefusalFor(const OutpostState& _state, std::int32_t _site, std::int32_t _run) noexcept;
 
 /// The site an order to build _kind carries when the player taps _tapped (nothing for the walls): a
 /// new module's site, and none for an upgrade, as D85 has it; but a works' always, since the home may

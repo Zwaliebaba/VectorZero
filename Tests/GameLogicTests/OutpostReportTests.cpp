@@ -12,6 +12,7 @@
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
+#include "Tuning.h"
 #include "Universe.h"
 
 #include <algorithm>
@@ -115,6 +116,18 @@ struct Home
     request.outpost = start.outpost;
     request.outpostSite = _site.value_or(CommonLogic::NO_SITE);
     request.pool = static_cast<std::uint32_t>(_field + 1);
+    return Send(request);
+  }
+
+  /// Sends the seat's order to set the works on _site on _run (C-59).
+  [[nodiscard]] const CommonLogic::OrderRecord& SetRun(std::int32_t _site, std::int32_t _run)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::SetRun;
+    request.recipient = start.region;
+    request.outpost = start.outpost;
+    request.outpostSite = _site;
+    request.pool = static_cast<std::uint32_t>(_run);
     return Send(request);
   }
 
@@ -352,6 +365,12 @@ public:
     CommonLogic::OutpostReport read;
     read.Serialize(reader);
     Assert::IsTrue(reader.IsGood() && reader.AtEnd() && read == report);
+    // Each works the first expedition left is on the half-day run (C-59).
+    for (const CommonLogic::WorksPlace& works : report.state.ground.Works())
+    {
+      Assert::AreEqual(CommonLogic::FIRST_RUN, works.run);
+      Assert::IsTrue(works.runUntil == SimTime::Start() + SimDuration::Minutes(CommonLogic::RUN_MINUTES[CommonLogic::FIRST_RUN]));
+    }
 
     Assert::IsTrue(CommonLogic::RefusalFor(report.state, ModuleKind::Mine, 3) == BuildRefusal::PowerShort);
     Assert::IsTrue(home.Build(ModuleKind::Mine, 3).refusal == BuildRefusal::PowerShort);
@@ -360,6 +379,26 @@ public:
 
   // C-58: the orders to move a works and the foot land at the home, and a refusal comes back with its
   // reason.
+  TEST_METHOD(ARunOrderSetsTheRunOrIsRefusedWithItsReason)
+  {
+    Home home;
+    // C-59: the order lands at the home and sets the run from then, and the report carries it.
+    const CommonLogic::OrderRecord& set = home.SetRun(1, 4);
+    Assert::IsFalse(set.refusal.has_value() || set.lapsed);
+    home.Wait(SimDuration::Seconds(1));
+    const CommonLogic::WorksPlace& works = home.Report().state.ground.works[0];
+    Assert::AreEqual(1, works.site);
+    Assert::AreEqual(4, works.run);
+    Assert::IsTrue(works.runUntil.has_value() && *works.runUntil > home.now + SimDuration::Days(7) - SimDuration::Minutes(1));
+    // A refusal says why, as the client's rules do.
+    Assert::IsTrue(home.SetRun(1, static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS)).refusal == BuildRefusal::NoSuchRun);
+    Assert::IsTrue(CommonLogic::RunRefusalFor(home.Report().state, 1, static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS)) ==
+                   BuildRefusal::NoSuchRun);
+    Assert::IsTrue(home.SetRun(0, 0).refusal == BuildRefusal::NoWorksThere);
+    Assert::IsTrue(home.SetRun(3, 0).refusal == BuildRefusal::NoWorksThere);
+    Assert::IsTrue(CommonLogic::RunRefusalFor(home.Report().state, 3, 0) == BuildRefusal::NoWorksThere);
+  }
+
   TEST_METHOD(AMoveOrderIsRefusedWithItsReason)
   {
     Home home;

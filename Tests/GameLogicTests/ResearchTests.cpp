@@ -9,6 +9,7 @@
 #include "SaveArchive.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
+#include "Tending.h"
 #include "Tuning.h"
 #include "Universe.h"
 #include "World.h"
@@ -373,9 +374,10 @@ public:
       }
       const std::vector<bool> levelsBefore = unlockedLevels();
 
-      // The stores refill between items: the tree's cost is more than they hold at once.
+      // The stores refill between items, the works kept on their runs: the tree's cost is more than they
+      // hold at once.
       at += SimDuration::Days(10);
-      game.At(at);
+      TendTo(game.universe, game.start.outpost, SimTime::Start() + at);
       Assert::IsTrue(game.Research(item).has_value());
       at += CommonLogic::ResearchDuration(item);
       game.At(at);

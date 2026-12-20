@@ -16,6 +16,7 @@
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "Temperament.h"
+#include "Tending.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
@@ -252,14 +253,16 @@ void Look(GameLogic::Universe& _universe, CommonLogic::SeatId _seat, Book _book,
   {
     throw std::logic_error("The settler or the guard was refused.");
   }
+  // The ruler sets the home's runs at each look, to last until the next (C-59): TendTo does it.
   const SimTime founded = *lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS);
   bool freighter = false;
   for (SimTime at = universe.Now(); !freighter && at < founded; at = at + SimDuration::Hours(1))
   {
-    static_cast<void>(universe.AdvanceTo(at));
+    TendTo(universe, *outpost, at);
     freighter = universe.OrderShip(*outpost, CommonLogic::ShipKind::Freighter).has_value();
   }
-  if (!freighter || !universe.AdvanceTo(founded) || universe.Colonies().empty())
+  TendTo(universe, *outpost, founded);
+  if (!freighter || universe.Colonies().empty())
   {
     throw std::logic_error("The freighter was refused, or the colony was not founded at Tessaly Reach.");
   }
@@ -273,12 +276,12 @@ void Look(GameLogic::Universe& _universe, CommonLogic::SeatId _seat, Book _book,
       const SimTime look = GameLogic::FirstWeekTime(day, 0, minute);
       if (look >= founded && look < end)
       {
-        static_cast<void>(universe.AdvanceTo(look));
+        TendTo(universe, *outpost, look);
         Look(universe, *seat, _book, answered);
       }
     }
   }
-  static_cast<void>(universe.AdvanceTo(end));
+  TendTo(universe, *outpost, end);
 
   std::vector<Asked> asked;
   const std::span<const CommonLogic::GovernorRequest> requests = universe.Requests();

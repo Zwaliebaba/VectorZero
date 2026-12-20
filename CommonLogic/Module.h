@@ -62,7 +62,8 @@ enum class BuildRefusal : std::uint8_t
   FieldTaken,   // a works stands on, or is queued for, the field given, or the foot already stands there
   PowerShort,   // the works would draw more power than Command gives the ground (D384)
   NoWorksThere, // a move names a site where no Mine or Ice works stands
-  Moving        // the works, or the foot, is already on the move
+  Moving,       // the works, or the foot, is already on the move
+  NoSuchRun     // no run has that length (D378)
 };
 
 /// Why a build may not be canceled (D126).

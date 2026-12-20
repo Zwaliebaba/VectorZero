@@ -164,23 +164,23 @@ std::int32_t Outpost::QueuedLevel(CommonLogic::ModuleKind _kind) const noexcept
   return level;
 }
 
-std::vector<std::int32_t> Outpost::WorkingLevelsOf(CommonLogic::ModuleKind _kind) const
+std::vector<Outpost::Working> Outpost::WorkingOf(CommonLogic::ModuleKind _kind) const
 {
   const std::size_t index = IndexOf(_kind);
-  std::vector<std::int32_t> levels;
-  const auto working = [&](std::int32_t _site) { return !m_ground.has_value() || !m_ground->MakesNothing(_site); };
-  if (index < m_levels.size() && working(m_sites[index]))
+  std::vector<Working> working;
+  const auto makes = [&](std::int32_t _site) { return !m_ground.has_value() || !m_ground->MakesNothing(_site); };
+  if (index < m_levels.size() && makes(m_sites[index]))
   {
-    levels.push_back(m_levels[index]);
+    working.push_back({m_sites[index], m_levels[index]});
   }
   for (const Works& works : m_extraWorks)
   {
-    if (works.kind == _kind && working(works.site))
+    if (works.kind == _kind && makes(works.site))
     {
-      levels.push_back(works.level);
+      working.push_back({works.site, works.level});
     }
   }
-  return levels;
+  return working;
 }
 
 void Outpost::SetGround(Ground _ground)
@@ -561,7 +561,8 @@ bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
       {
         const WorksPlacement* const placed = m_ground->PlacementAt(m_sites[IndexOf(kind)]);
         works += 1;
-        if (placed == nullptr || placed->kind != kind)
+        // A works that stands has had a run, and one only queued has not (C-59).
+        if (placed == nullptr || placed->kind != kind || (m_levels[IndexOf(kind)] >= 1) != (placed->run != CommonLogic::NO_RUN))
         {
           return false;
         }
@@ -571,7 +572,7 @@ bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
     {
       const WorksPlacement* const placed = m_ground->PlacementAt(extra.site);
       works += 1;
-      if (placed == nullptr || placed->kind != extra.kind)
+      if (placed == nullptr || placed->kind != extra.kind || (extra.level >= 1) != (placed->run != CommonLogic::NO_RUN))
       {
         return false;
       }

@@ -538,6 +538,10 @@ PAIRS = [
   Pair("The foot's move: (materials, propellant)", 'T.W_FOOT_COST', ['FOOT_MOVE_MATERIALS', 'FOOT_MOVE_PROPELLANT'],
        lambda _m, _p: (_m, _p)),
   Pair("The foot's move, in minutes", 'T.W_FOOT_MINUTES', 'FOOT_MOVE_MINUTES'),
+  # The runs (C-59): their lengths and the share of a level's rate a works makes on each.
+  Pair('Runs: the length of each, in minutes', '[run[1] for run in T.W_RUNS]', 'RUN_MINUTES', lambda _v: list(_v)),
+  Pair("Runs: the share of a level's rate on each", '[run[2] for run in T.W_RUNS]', 'RUN_RATE_THOUSANDTHS',
+       lambda _v: [value / 1000 for value in _v]),
   Pair('The speed of light (m/s), from Units.h', 'T.LIGHT_METERS_PER_SECOND',
        'Units.h:SPEED_OF_LIGHT_METERS_PER_SECOND'),
   # The start.

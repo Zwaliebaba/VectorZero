@@ -8,6 +8,7 @@
 #include "SaveArchive.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
+#include "Tending.h"
 #include "Universe.h"
 #include "World.h"
 
@@ -63,10 +64,13 @@ constexpr std::size_t BUILD_SITE_BYTES = 1;
   {
     return 1;
   }
-  std::size_t bytes = 1 + COUNT + ground->Fields().size() * FIELD + 1 + 1 + (ground->FootMovingUntil().has_value() ? TIME : 0) + COUNT;
+  // The foot, its move, and the ground's last step (C-59).
+  std::size_t bytes =
+    1 + COUNT + ground->Fields().size() * FIELD + 1 + 1 + (ground->FootMovingUntil().has_value() ? TIME : 0) + TIME + COUNT;
   for (const GameLogic::WorksPlacement& placed : ground->Placements())
   {
-    bytes += 4 + (placed.movingUntil.has_value() ? TIME : 0);
+    // Its kind, site and field, its move, and its run (C-59).
+    bytes += 6 + (placed.movingUntil.has_value() ? TIME : 0) + (placed.runUntil.has_value() ? TIME : 0);
   }
   return bytes;
 }
@@ -130,6 +134,11 @@ struct Game
   void At(SimDuration _since)
   {
     static_cast<void>(universe.AdvanceTo(SimTime::Start() + _since));
+  }
+  /// Advances to _since as a player who comes twice a day does, setting the runs (C-59, D378).
+  void TendedTo(SimDuration _since)
+  {
+    TendTo(universe, start.outpost, SimTime::Start() + _since);
   }
 };
 
@@ -199,6 +208,17 @@ template <typename Allowed>
     }
   }
   return std::nullopt;
+}
+
+/// What a works of _kind at _level on _site at home makes a day, in tenths (C-59): its level's rate,
+/// times its field's richness at the ground's last step, times its run's rate, to the nearest tenth.
+[[nodiscard]] std::int64_t MadeAt(const GameLogic::Outpost& _outpost, ModuleKind _kind, std::int32_t _level, std::int32_t _site)
+{
+  const GameLogic::Ground& ground = *_outpost.GroundOf();
+  const std::int64_t plain =
+    _kind == ModuleKind::Mine ? CommonLogic::MineMaterialsPerDayTenths(_level) : CommonLogic::IceWorksPropellantPerDayTenths(_level);
+  const std::int64_t richness = ground.SteppedRichnessThousandths(ground.PlacementAt(_site)->field, GameLogic::GoodOf(_kind));
+  return (plain * richness * ground.RunRateThousandths(_site) + 500'000) / 1'000'000;
 }
 
 [[nodiscard]] bool Refused(const std::expected<std::int32_t, BuildRefusal>& _result, BuildRefusal _why)
@@ -686,11 +706,11 @@ public:
     Assert::AreEqual(std::int64_t{1'000}, universe.PoolLimitTenths(outpost.start.propellant));
     Assert::AreEqual(std::int64_t{350}, universe.PoolReserveTenths(outpost.start.propellant));
 
-    // 148 materials at 6 a day fill the new limit of 230 in under fourteen days, and stop there. The
-    // propellant, full at 60 until the Depot stood, gains its 1 a day from then.
-    outpost.At(SimDuration::Days(20));
+    // 148 materials at about 6 a day, kept on the half-day run, fill the new limit of 230 in under
+    // twenty days, and stop there. The propellant, full at 60 until the Depot stood, gains from then.
+    outpost.TendedTo(SimDuration::Days(20));
     Assert::AreEqual(std::int64_t{2'300}, outpost.Materials());
-    Assert::AreEqual(std::int64_t{799}, outpost.Propellant());
+    Assert::AreEqual(std::int64_t{713}, outpost.Propellant());
 
     // The higher reserve is not spent: 30 materials above it, and not 70.
     Game low = MakeOutpost(Levels(1, 1, 1, 1), 100, 60);
@@ -815,10 +835,10 @@ public:
     outpost.universe = SaveAndLoad(outpost.universe);
     outpost.At(SimDuration::Hours(1) + SimDuration::Minutes(21));
     Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::Mine));
-    const std::size_t idle = outpost.universe.PendingEventCount();
     outpost.At(SimDuration::Hours(16));
     Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Command));
     Assert::IsTrue(outpost.Outpost().Queue().empty());
+    const std::size_t idle = outpost.universe.PendingEventCount();
 
     // With nothing waiting, canceling takes the one completion out and starts nothing.
     Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
@@ -841,10 +861,11 @@ public:
     Assert::IsFalse(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Materials));
     Assert::IsFalse(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Propellant));
 
-    // 15 hours make 3.7 materials and 0.6 propellant again: half of Command 2's cost does not fit.
+    // 15 hours, the first 14 of them on the half-day run, make 3.5 materials and 0.5 propellant again:
+    // half of Command 2's cost does not fit (C-59).
     outpost.At(SimDuration::Hours(15));
-    Assert::AreEqual(std::int64_t{1'477}, outpost.Materials());
-    Assert::AreEqual(std::int64_t{596}, outpost.Propellant());
+    Assert::AreEqual(std::int64_t{1'475}, outpost.Materials());
+    Assert::AreEqual(std::int64_t{595}, outpost.Propellant());
     Assert::IsTrue(Refunded(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Command), {30, 5}));
     Assert::AreEqual(std::int64_t{1'500}, outpost.Materials());
     Assert::AreEqual(std::int64_t{600}, outpost.Propellant());
@@ -987,6 +1008,7 @@ public:
     // third works (C-58), and still has one crew.
     Game outpost = MakeOutpost(Levels(2, 1, 1));
     const auto mined = [&] { return outpost.universe.Truth().SettlementAt(outpost.start.settlement).shares[0].ratePerDayTenths; };
+    // The first expedition's field is plain when the ground is given (C-59).
     Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(1), mined());
 
     const std::int64_t materials = outpost.Materials();
@@ -1001,7 +1023,7 @@ public:
     static_cast<void>(outpost.universe.AdvanceTo(*outpost.Outpost().Queue()[0].done));
     Assert::IsTrue(outpost.Outpost().Queue().empty());
     Assert::IsTrue(outpost.Outpost().LevelsOf(ModuleKind::Mine) == std::vector<std::int32_t>{1, 1});
-    Assert::AreEqual(2 * CommonLogic::MineMaterialsPerDayTenths(1), mined());
+    Assert::AreEqual(MadeAt(outpost.Outpost(), ModuleKind::Mine, 1, 1) + MadeAt(outpost.Outpost(), ModuleKind::Mine, 1, 3), mined());
     Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Mine, std::nullopt), BuildRefusal::SiteNeeded), L"two Mines: name one");
 
     // The second's next level, under way, and the first's, waiting for the one crew.
@@ -1025,7 +1047,7 @@ public:
     static_cast<void>(outpost.universe.AdvanceTo(*outpost.Outpost().Queue()[0].done));
     Assert::IsTrue(outpost.Outpost().LevelsOf(ModuleKind::Mine) == std::vector<std::int32_t>{2, 1});
     Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::Mine));
-    Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(2) + CommonLogic::MineMaterialsPerDayTenths(1), mined());
+    Assert::AreEqual(MadeAt(outpost.Outpost(), ModuleKind::Mine, 2, 1) + MadeAt(outpost.Outpost(), ModuleKind::Mine, 1, 3), mined());
 
     // The saved run, its second Mine's build under way, finishes it by its site as the original would have.
     static_cast<void>(saved.AdvanceTo(SimTime::Start() + SimDuration::Days(1)));
@@ -1131,7 +1153,7 @@ public:
     Assert::AreEqual(10, thin(1, ice));
     Assert::AreEqual(0, thin(0, ice));
     Assert::AreEqual(0, thin(2, ore));
-    outpost.At(SimDuration::Days(8));
+    outpost.TendedTo(SimDuration::Days(8));
     Assert::AreEqual(CommonLogic::GROUND_THIN_MOST_THOUSANDTHS, thin(0, ore));
     const std::int32_t richness = outpost.Outpost().GroundOf()->RichnessThousandths(0, ore, outpost.universe.Now());
     Assert::IsTrue(richness >= 800 * 3 / 4 && richness <= 1200 * 3 / 4);
@@ -1195,7 +1217,7 @@ public:
     outpost.universe = SaveAndLoad(outpost.universe);
 
     outpost.At(SimDuration::Minutes(CommonLogic::WORKS_MOVE_MINUTES));
-    Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(1), mined());
+    Assert::AreEqual(MadeAt(outpost.Outpost(), ModuleKind::Mine, 1, 1), mined());
     Assert::IsTrue(outpost.Outpost().State().ground.FieldOf(1) == field);
     Assert::IsFalse(outpost.Outpost().State().ground.works[0].moving);
   }
@@ -1224,8 +1246,114 @@ public:
     outpost.At(SimDuration::Minutes(CommonLogic::FOOT_MOVE_MINUTES) - SimDuration::Minutes(1));
     Assert::IsTrue(rates() == std::pair{std::int64_t{0}, std::int64_t{0}});
     outpost.At(SimDuration::Minutes(CommonLogic::FOOT_MOVE_MINUTES));
-    Assert::IsTrue(rates() == std::pair{CommonLogic::MineMaterialsPerDayTenths(1), CommonLogic::IceWorksPropellantPerDayTenths(1)});
+    Assert::IsTrue(rates() ==
+                   std::pair{MadeAt(outpost.Outpost(), ModuleKind::Mine, 1, 1), MadeAt(outpost.Outpost(), ModuleKind::IceWorks, 1, 2)});
     Assert::AreEqual(*field, outpost.Outpost().GroundOf()->Foot());
+  }
+
+  // C-59's acceptance: a works makes its level's rate, times its field's richness at the ground's last
+  // step, times its run's rate, at every length (D378); and nothing once the run has ended, when the
+  // home's own use of propellant stops with it (D387).
+  TEST_METHOD(ARunMakesItsShareAndNothingOnceItEnds)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    const auto shares = [&] { return outpost.universe.Truth().SettlementAt(outpost.start.settlement).shares; };
+    // A step in, so that the fields are no longer plain.
+    outpost.At(SimDuration::Minutes(CommonLogic::GROUND_STEP_MINUTES));
+    for (std::size_t run = 0; run < CommonLogic::RUN_LENGTHS; ++run)
+    {
+      const std::expected<SimTime, BuildRefusal> until = outpost.universe.SetRun(outpost.start.outpost, 1, static_cast<std::int32_t>(run));
+      Assert::IsTrue(until == outpost.universe.Now() + SimDuration::Minutes(CommonLogic::RUN_MINUTES[run]));
+      const GameLogic::Ground& ground = *outpost.Outpost().GroundOf();
+      const std::int64_t richness = ground.SteppedRichnessThousandths(0, GameLogic::GoodOf(ModuleKind::Mine));
+      Assert::AreNotEqual(std::int64_t{1000}, richness);
+      Assert::AreEqual((CommonLogic::MineMaterialsPerDayTenths(1) * richness * CommonLogic::RUN_RATE_THOUSANDTHS[run] + 500'000) /
+                         1'000'000,
+                       shares()[0].ratePerDayTenths);
+    }
+    // The Ice works' half-day run ends first: the Mine's week goes on, and so does the home's own use.
+    const SimTime iceEnds = *outpost.Outpost().GroundOf()->PlacementAt(2)->runUntil;
+    outpost.At(iceEnds - SimTime::Start() - SimDuration::Milliseconds(1));
+    Assert::IsTrue(shares()[1].ratePerDayTenths > 0);
+    outpost.At(iceEnds - SimTime::Start());
+    Assert::AreEqual(std::int64_t{0}, shares()[1].ratePerDayTenths);
+    Assert::AreEqual(std::int64_t{-CommonLogic::OUTPOST_PROPELLANT_USE_PER_DAY * CommonLogic::TENTHS_PER_UNIT},
+                     shares()[2].ratePerDayTenths);
+    Assert::IsTrue(shares()[0].ratePerDayTenths > 0);
+
+    // Once the week has ended too, nothing is made and nothing used, and the stores hold (D375).
+    const SimTime mineEnds = *outpost.Outpost().GroundOf()->PlacementAt(1)->runUntil;
+    outpost.At(mineEnds - SimTime::Start());
+    Assert::IsTrue(shares()[0].ratePerDayTenths == 0 && shares()[1].ratePerDayTenths == 0 && shares()[2].ratePerDayTenths == 0);
+    const std::int64_t materials = outpost.Materials();
+    const std::int64_t propellant = outpost.Propellant();
+    outpost.At(mineEnds - SimTime::Start() + SimDuration::Days(4));
+    Assert::AreEqual(materials, outpost.Materials());
+    Assert::AreEqual(propellant, outpost.Propellant());
+    Assert::IsTrue(outpost.Outpost().IsConsistent(outpost.universe.Now()));
+  }
+
+  // D378: a run set again before it ends starts again from then; the first's end ends nothing. A works
+  // just built starts on the half-day run, as the first expedition's did.
+  TEST_METHOD(ARunSetAgainStartsAgainAndANewWorksStartsOnTheHalfDayRun)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    const GameLogic::WorksPlacement* first = outpost.Outpost().GroundOf()->PlacementAt(1);
+    Assert::AreEqual(CommonLogic::FIRST_RUN, first->run);
+    Assert::IsTrue(first->runUntil == SimTime::Start() + SimDuration::Minutes(CommonLogic::RUN_MINUTES[CommonLogic::FIRST_RUN]));
+    outpost.At(SimDuration::Hours(10));
+    Assert::IsTrue(outpost.universe.SetRun(outpost.start.outpost, 1, CommonLogic::FIRST_RUN).has_value());
+    outpost.universe = SaveAndLoad(outpost.universe);
+    outpost.At(SimDuration::Hours(20));
+    Assert::IsTrue(outpost.Outpost().GroundOf()->PlacementAt(1)->runUntil == SimTime::Start() + SimDuration::Hours(24));
+    Assert::IsFalse(outpost.Outpost().GroundOf()->MakesNothing(1));
+    Assert::IsTrue(outpost.Outpost().GroundOf()->MakesNothing(2), L"the Ice works' run ended at 14 hours");
+
+    Assert::AreEqual(1, outpost.OrderAt(ModuleKind::Mine, 3).value_or(0));
+    Assert::AreEqual(CommonLogic::NO_RUN, outpost.Outpost().GroundOf()->PlacementAt(3)->run, L"a works queued has no run");
+    const SimTime built = *outpost.Outpost().Queue()[0].done;
+    static_cast<void>(outpost.universe.AdvanceTo(built));
+    const GameLogic::WorksPlacement* second = outpost.Outpost().GroundOf()->PlacementAt(3);
+    Assert::AreEqual(CommonLogic::FIRST_RUN, second->run);
+    Assert::IsTrue(second->runUntil == built + SimDuration::Minutes(CommonLogic::RUN_MINUTES[CommonLogic::FIRST_RUN]));
+    Assert::IsTrue(outpost.Outpost().IsConsistent(outpost.universe.Now()));
+  }
+
+  // C-59: a field thins by its works' run's rate, so a week's run thins it at half the half-day's pace.
+  TEST_METHOD(AFieldThinsByItsRunsRate)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    Assert::IsTrue(outpost.universe.SetRun(outpost.start.outpost, 1, static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS - 1)).has_value());
+    outpost.At(SimDuration::Minutes(4 * CommonLogic::GROUND_STEP_MINUTES));
+    const GameLogic::Ground& ground = *outpost.Outpost().GroundOf();
+    const std::int32_t full = 4 * CommonLogic::GROUND_THIN_PER_DAY_THOUSANDTHS * CommonLogic::GROUND_STEP_MINUTES / (24 * 60);
+    Assert::AreEqual(full / 2, ground.Fields()[0].thinThousandths[GameLogic::GoodOf(ModuleKind::Mine)]);
+    // The Ice works' half-day run thinned its field at the full pace for two steps, and it has recovered since.
+    Assert::AreEqual(0, ground.Fields()[1].thinThousandths[GameLogic::GoodOf(ModuleKind::IceWorks)]);
+  }
+
+  // D378: a run is set only on a Mine or an Ice works that stands, and only for a length there is.
+  TEST_METHOD(ARunIsRefusedWithItsReason)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    const auto refused = [](const std::expected<SimTime, BuildRefusal>& _result, BuildRefusal _why)
+    { return !_result.has_value() && _result.error() == _why; };
+    Assert::IsTrue(refused(outpost.universe.SetRun(outpost.start.outpost, 0, 0), BuildRefusal::NoWorksThere));
+    Assert::IsTrue(refused(outpost.universe.SetRun(outpost.start.outpost, 3, 0), BuildRefusal::NoWorksThere));
+    Assert::IsTrue(refused(outpost.universe.SetRun(outpost.start.outpost, 1, -1), BuildRefusal::NoSuchRun));
+    Assert::IsTrue(refused(outpost.universe.SetRun(outpost.start.outpost, 1, static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS)),
+                           BuildRefusal::NoSuchRun));
+    Assert::IsTrue(refused(outpost.universe.SetRun(outpost.start.outpost + 1, 1, 0), BuildRefusal::NoSuchOutpost));
+    Assert::AreEqual(1, outpost.OrderAt(ModuleKind::Mine, 3).value_or(0));
+    Assert::IsTrue(refused(outpost.universe.SetRun(outpost.start.outpost, 3, 0), BuildRefusal::NoWorksThere), L"queued, not built");
+    Assert::IsTrue(CommonLogic::RunRefusalFor(outpost.Outpost().State(), 3, 0) == BuildRefusal::NoWorksThere);
+
+    // A colony's works have no run: they make the plain rate (D375).
+    Game colony = MakeOutpost(Levels(1, 1, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Outpost);
+    Assert::IsTrue(refused(colony.universe.SetRun(colony.start.outpost, 1, 0), BuildRefusal::NoWorksThere));
+    colony.At(SimDuration::Days(3));
+    Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(1),
+                     colony.universe.Truth().SettlementAt(colony.start.settlement).shares[0].ratePerDayTenths);
   }
 
   // A colony stands on no ground: its works keep today's plain rate (D392).
