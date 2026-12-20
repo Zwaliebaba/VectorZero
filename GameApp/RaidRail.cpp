@@ -323,7 +323,16 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
     return std::nullopt;
   }
   RaidTag tag;
-  tag.name = L"RAIDERS";
+  // Unknown ships until a sighting names them, or a siege does (D397). A raid that is over asks its card.
+  bool named = besieging.has_value() || ContactNamed(*_feed.view, _contact);
+  if (!named && inbound == nullptr)
+  {
+    const CommonLogic::Briefing briefing = ReadSeatBriefing(_feed);
+    named = std::ranges::any_of(
+      briefing.cards, [&](const BriefingCard& _card)
+      { return _card.kind == CommonLogic::CardKind::RaidOver && _card.contact == _contact && RaidersNamed(_card, _feed); });
+  }
+  tag.name = named ? L"RAIDERS" : L"UNKNOWN SHIPS";
   if (FirstRaidContact(_feed) == _contact)
   {
     tag.planted = FIRST_EXPEDITION_LINE;

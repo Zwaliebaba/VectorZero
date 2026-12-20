@@ -64,4 +64,12 @@ struct CardText
 /// Its clocks read from the run's start when _startSinceMonday is given.
 [[nodiscard]] std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed,
                                         std::optional<CommonLogic::SimDuration> _startSinceMonday);
+
+/// Whether the seat's view names _contact an enemy (D397): a shadow's or an operation's sighting of it,
+/// of an empire other than the trader's. Until then a sighting says only that something is there (D27).
+[[nodiscard]] bool ContactNamed(const CommonLogic::PlaceView& _view, CommonLogic::ForceId _contact) noexcept;
+
+/// Whether a raid's card may call its ships raiders (D397): their contact is named, or the raid laid a
+/// siege, which only raiders do. Until then they are unknown ships.
+[[nodiscard]] bool RaidersNamed(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed);
 } // namespace GameApp

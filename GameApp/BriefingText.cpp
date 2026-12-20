@@ -102,6 +102,26 @@ struct RaidEnding
   return reading != nullptr ? &reading->report.situation : nullptr;
 }
 
+} // namespace
+
+bool ContactNamed(const CommonLogic::PlaceView& _view, CommonLogic::ForceId _contact) noexcept
+{
+  const CommonLogic::IdentificationReading* known = _view.FindIdentification(_contact);
+  return known != nullptr && known->identification.empire != CommonLogic::TRADER_EMPIRE;
+}
+
+bool RaidersNamed(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed)
+{
+  if (_card.sacked || _card.lost || EndingOf(_card, _feed).siege != nullptr)
+  {
+    return true;
+  }
+  return _card.contact.has_value() && ContactNamed(*_feed.view, *_card.contact);
+}
+
+namespace
+{
+
 [[nodiscard]] std::wstring CardTitleOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed)
 {
   const std::wstring region = RegionName(_feed, _card.region);
@@ -117,16 +137,18 @@ struct RaidEnding
       return std::format(L"Raid on {}: over \u2014 {} lost", region,
                          BodyName(*_feed.system, last[_card.lastTransmission].transmission.settlement));
     }
+    // Ships nobody has named are unknown ships, not raiders, until a siege or a sighting names them (D397).
+    const std::wstring raid = RaidersNamed(_card, _feed) ? std::format(L"Raid on {}", region) : std::format(L"Unknown ships at {}", region);
     const bool held = !_card.sacked && !EndingOf(_card, _feed).boughtOff;
     if (held && _card.endedBecause == CommonLogic::SituationEnd::Lost)
     {
-      return std::format(L"Raid on {}: lost from view", region);
+      return raid + L": lost from view";
     }
     if (held && _card.endedBecause == CommonLogic::SituationEnd::TurnedAway)
     {
-      return std::format(L"Raid on {}: over \u2014 turned away", region);
+      return raid + L": over \u2014 turned away";
     }
-    return std::format(L"Raid on {}: over{}", region,
+    return std::format(L"{}: over{}", raid,
                        _card.sacked ? L" \u2014 sacked" : (EndingOf(_card, _feed).boughtOff ? L" \u2014 bought off" : L""));
   }
   case CommonLogic::CardKind::LastTransmission:
@@ -262,6 +284,7 @@ std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed
   if (lastInbound != nullptr && lastInbound->ended.has_value())
   {
     const std::wstring where = place(*lastInbound);
+    const std::wstring_view who = RaidersNamed(_card, _feed) ? L"The raiders" : L"The unknown ships";
     std::wstring done;
     if (lastInbound->applied.has_value())
     {
@@ -286,15 +309,15 @@ std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed
     case CommonLogic::SituationEnd::Arrived:
       if (_card.placeWord.has_value())
       {
-        return std::format(L"The raiders reached {} at {}{}; no siege was laid.", where, when(*_card.placeWord),
+        return std::format(L"{} reached {} at {}{}; no siege was laid.", who, where, when(*_card.placeWord),
                            _card.fought ? L" and fought there" : L" and left") +
                done;
       }
       break;
     case CommonLogic::SituationEnd::TurnedAway:
-      return std::format(L"The raiders turned away at {}, before {}.", when(*lastInbound->ended), where) + done;
+      return std::format(L"{} turned away at {}, before {}.", who, when(*lastInbound->ended), where) + done;
     case CommonLogic::SituationEnd::Lost:
-      return std::format(L"The raiders were lost from view at {}, bound for {}.", when(*lastInbound->ended), where) + done;
+      return std::format(L"{} were lost from view at {}, bound for {}.", who, when(*lastInbound->ended), where) + done;
     default:
       break;
     }
