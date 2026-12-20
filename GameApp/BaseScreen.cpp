@@ -1129,8 +1129,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   else if (sheetArea.has_value() && m_board.IsOpen())
   {
     // The board (Game/Station-Work.md): a row it opens goes to its site's sheet, on that module's next level.
-    const std::vector<BoardRow> rows = _orders.Board();
-    const BoardSheetResult sheet = m_board.Show(_ui, *sheetArea, _base, rows);
+    const std::vector<BoardRow> boardRows = _orders.Board();
+    const BoardSheetResult sheet = m_board.Show(_ui, *sheetArea, _base, boardRows);
     if (sheet.open.has_value())
     {
       m_board.Close();
