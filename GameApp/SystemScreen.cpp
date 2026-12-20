@@ -1483,15 +1483,17 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   const bool actions = _card.hasBase || (_card.canSend && !m_panes.empty()) || _card.answer.has_value();
   // A contact's decide-by, and a cluster's chips (M18, M20).
   const float planted = _card.planted.empty() ? 0.0f : _ui.Measure(_card.planted, _ui.Body(), _width - padding * 2.0f).height;
+  // What it is wraps, so a contact's long line is read whole: one line, or more.
+  const float kind = std::max(line, _ui.Measure(_card.kind, _ui.Body(), _width - padding * 2.0f).height);
   const float extra = (_card.when.empty() ? 0.0f : line) + (_card.flight.empty() ? 0.0f : line) + planted +
                       (_card.members.empty() ? 0.0f : padding * 0.5f + _ui.TargetPixels());
   if (!m_layout.landscape)
   {
     // Portrait: the name and the age on one row, what it is, and the distance and light on one line.
-    return padding * 2.0f + line * 1.4f + line * 2.0f + (_card.sitesLine.empty() ? 0.0f : line) + extra +
+    return padding * 2.0f + line * 1.4f + kind + line + (_card.sitesLine.empty() ? 0.0f : line) + extra +
            (actions ? padding * 0.5f + _ui.TargetPixels() : 0.0f);
   }
-  float height = padding * 2.0f + line * 0.9f /* LAST REPORT */ + line * 1.9f /* the name */ + line /* the kind */ + padding + line * 0.9f +
+  float height = padding * 2.0f + line * 0.9f /* LAST REPORT */ + line * 1.9f /* the name */ + kind + padding + line * 0.9f +
                  line /* distance and light */ + extra;
   if (!_card.sitesLine.empty())
   {
@@ -1547,8 +1549,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     _ui.LabelLine({inner.left, y, inner.right, y + line * 1.4f}, upper(_card.report), smallRight,
                   _card.live ? theme.accent : theme.mutedText);
     y += line * 1.4f;
-    _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.kind, regular, theme.mutedText);
-    y += line;
+    y += std::max(line, _ui.Label({inner.left, y, inner.right, _area.bottom}, _card.kind, _ui.Body(), theme.mutedText));
     if (!_card.planted.empty())
     {
       y += _ui.Label({inner.left, y, inner.right, _area.bottom}, _card.planted, _ui.Body(), theme.text);
@@ -1602,8 +1603,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   y += line * 0.9f;
   _ui.LabelLine({inner.left, y, inner.right, y + line * 1.9f}, upper(_card.name), name, _card.isFar ? theme.mutedText : theme.text);
   y += line * 1.9f;
-  _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.kind, regular, theme.mutedText);
-  y += line;
+  y += std::max(line, _ui.Label({inner.left, y, inner.right, _area.bottom}, _card.kind, _ui.Body(), theme.mutedText));
   if (!_card.planted.empty())
   {
     y += _ui.Label({inner.left, y, inner.right, _area.bottom}, _card.planted, _ui.Body(), theme.text);

@@ -465,7 +465,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
   - An open offer or an own ship bound there shows on the tag.
   - This restores D176 and ADR-040's age stamp, which the 3D tag dropped (SystemScene.cpp:371-374).
 - **A home-group body with no survey** reads "Live · not surveyed", not "No report yet" (D81).
-- **A contact's tag** reads in words and time: "in sight · could reach Cradle Thu 20:45", or the dark states' plain words with "dark 3 h". Today it reads "CONTACT 1 / Held". A contact of a raid the seat has heard is named RAIDERS, and its line keeps the hour: "inbound for Cradle · Day 4 09:42", then "besieging Cradle" (D284).
+- **A contact's tag** reads in words and time: "in sight · could reach Cradle Thu 20:45", or the dark states' plain words with "dark 3 h". Today it reads "CONTACT 1 / Held". A contact of a raid the seat has heard is named UNKNOWN SHIPS until a sighting or a siege names it, then RAIDERS (D399), and its line keeps the hour: "inbound for Cradle · Day 4 09:42", then "besieging Cradle" (D284). The contact's card wraps the line under its name, so a long one is read whole.
 
 **M45. Precision.**
 - **Double:** world positions, orbits, the pose, the focus, the eye, zoom anchors and sim time.

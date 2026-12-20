@@ -7,6 +7,7 @@
 #include "BaseModel.h"
 #include "BaseScreen.h"
 #include "BodyCard.h"
+#include "BriefingText.h"
 #include "ChamberlainHint.h"
 #include "ChamberlainRail.h"
 #include "DesignTokens.h"
@@ -487,6 +488,14 @@ public:
     view.Receive(raised, _situation.opened);
   }
 
+  /// A shadow's or an operation's sighting of _contact, of _empire, heard at _at.
+  void Sighted(CommonLogic::ForceId _contact, CommonLogic::EmpireId _empire, SimTime _at)
+  {
+    CommonLogic::Message named;
+    named.payload = CommonLogic::Identification{_contact, _empire, 1, _at};
+    view.Receive(named, _at);
+  }
+
   [[nodiscard]] GameApp::SeatFeed Feed() const
   {
     GameApp::SeatFeed feed;
@@ -711,9 +720,9 @@ public:
       std::wstring_view ends;
     };
     const std::array<Case, 7> cases = {{
-      {L"no siege, standing orders", std::nullopt, false, std::nullopt, std::nullopt, false, L"Raid on Cradle: over",
+      {L"no siege, standing orders", std::nullopt, false, std::nullopt, std::nullopt, false, L"Unknown ships at Cradle: over",
        L"No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at ", L" there."},
-      {L"no siege, the seat's order", std::nullopt, false, std::nullopt, std::nullopt, true, L"Raid on Cradle: over",
+      {L"no siege, the seat's order", std::nullopt, false, std::nullopt, std::nullopt, true, L"Unknown ships at Cradle: over",
        L"No siege had been heard. Raise the alert at Cradle, by your order. It ended at ", L" there."},
       {L"lifted with relief", CommonLogic::Response::Hold, false, CommonLogic::Response::RelieveAtOnce, std::nullopt, false,
        L"Raid on Cradle: over", L"The siege of Cradle was lifted; help went, by your order. It ended at ", L" there."},
@@ -787,10 +796,11 @@ public:
     }
   }
 
-  // A-15, as the owner chose on 20 December 2026: the card says why the raid ended. Raiders that
+  // A-15, as the owner chose on 20 December 2026: the card says why the raid ended. Ships that
   // reached Cradle wait for Cradle's word from after their arrival, and then the card says they came
-  // and left, or fought there, with no siege laid; raiders that turned away say so in the title; and
-  // raiders lost from view are not called over. The answer is told as done.
+  // and left, or fought there, with no siege laid; ships that turned away say so in the title; and
+  // ships lost from view are not called over. The answer is told as done. And D397: ships nobody has
+  // named are unknown ships, not raiders, until a shadow's sighting names them.
   TEST_METHOD(ARaidThatIsOverSaysWhyItsRaidersStopped)
   {
     struct Case
@@ -800,24 +810,31 @@ public:
       CommonLogic::Response answer;
       bool byOrder;
       std::optional<bool> fought; // Cradle's word after the arrival, and whether it told of a fight
+      bool named;                 // a shadow's sighting named the contact the raiders'
       std::wstring_view title;    // empty: no card of the raid's end yet
       std::wstring_view starts;
       std::wstring_view ends;
     };
     using CommonLogic::Response;
     using CommonLogic::SituationEnd;
-    const std::array<Case, 6> cases = {{
-      {L"reached and left", SituationEnd::Arrived, Response::StandTo, true, false, L"Raid on Cradle: over",
-       L"The raiders reached Cradle at ", L" and left; no siege was laid. Cradle raised the alert, by your order."},
-      {L"reached and fought", SituationEnd::Arrived, Response::Shadow, false, true, L"Raid on Cradle: over",
-       L"The raiders reached Cradle at ", L" and fought there; no siege was laid. Cradle sent a ship to scout them, by standing orders."},
-      {L"reached, no word yet", SituationEnd::Arrived, Response::StandTo, true, std::nullopt, L"", L"", L""},
-      {L"turned away", SituationEnd::TurnedAway, Response::CoverTheApproach, false, std::nullopt,
-       L"Raid on Cradle: over \u2014 turned away", L"The raiders turned away at ",
+    const std::array<Case, 8> cases = {{
+      {L"reached and left", SituationEnd::Arrived, Response::StandTo, true, false, false, L"Unknown ships at Cradle: over",
+       L"The unknown ships reached Cradle at ", L" and left; no siege was laid. Cradle raised the alert, by your order."},
+      {L"reached and fought", SituationEnd::Arrived, Response::Shadow, false, true, false, L"Unknown ships at Cradle: over",
+       L"The unknown ships reached Cradle at ",
+       L" and fought there; no siege was laid. Cradle sent a ship to scout them, by standing orders."},
+      {L"named, reached and left", SituationEnd::Arrived, Response::Shadow, false, false, true, L"Raid on Cradle: over",
+       L"The raiders reached Cradle at ", L" and left; no siege was laid. Cradle sent a ship to scout them, by standing orders."},
+      {L"reached, no word yet", SituationEnd::Arrived, Response::StandTo, true, std::nullopt, false, L"", L"", L""},
+      {L"turned away", SituationEnd::TurnedAway, Response::CoverTheApproach, false, std::nullopt, false,
+       L"Unknown ships at Cradle: over \u2014 turned away", L"The unknown ships turned away at ",
        L", before Cradle. Cradle sent its guard out to meet them, by standing orders."},
-      {L"lost from view", SituationEnd::Lost, Response::StandTo, false, std::nullopt, L"Raid on Cradle: lost from view",
-       L"The raiders were lost from view at ", L", bound for Cradle. Cradle raised the alert, by standing orders."},
-      {L"not recorded", SituationEnd::Unrecorded, Response::StandTo, false, std::nullopt, L"Raid on Cradle: over",
+      {L"named, turned away", SituationEnd::TurnedAway, Response::Shadow, false, std::nullopt, true,
+       L"Raid on Cradle: over \u2014 turned away", L"The raiders turned away at ",
+       L", before Cradle. Cradle sent a ship to scout them, by standing orders."},
+      {L"lost from view", SituationEnd::Lost, Response::StandTo, false, std::nullopt, false, L"Unknown ships at Cradle: lost from view",
+       L"The unknown ships were lost from view at ", L", bound for Cradle. Cradle raised the alert, by standing orders."},
+      {L"not recorded", SituationEnd::Unrecorded, Response::StandTo, false, std::nullopt, false, L"Unknown ships at Cradle: over",
        L"No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at ", L" there."},
     }};
     for (const Case& raid : cases)
@@ -840,10 +857,18 @@ public:
         message.payload = word;
         bench.view.Receive(message, ended);
       }
+      if (raid.named)
+      {
+        // The shadow met them on their way in: a sighting of the raiders' empire.
+        const SimTime met = bench.situation.opened + SimDuration::Hours(2);
+        bench.Sighted(RaidBench::SCOUT, CommonLogic::EmpireId{1}, met);
+      }
       bench.later = ended + SimDuration::Minutes(5);
 
       const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
-      const bool told = std::ranges::any_of(items, [](const RailItem& _item) { return _item.title.starts_with(L"Raid on Cradle"); });
+      const bool told =
+        std::ranges::any_of(items, [](const RailItem& _item)
+                            { return _item.title.starts_with(L"Raid on Cradle") || _item.title.starts_with(L"Unknown ships at Cradle"); });
       if (raid.title.empty())
       {
         Assert::IsFalse(told, raid.name);
@@ -999,15 +1024,16 @@ public:
 
   TEST_METHOD(TheRaidIsToldInWordsOnTheMap)
   {
-    // C-06: the raid's contact is "RAIDERS", inbound for Cradle, then besieging it; once its raid is
-    // over it is spent, and its line is no longer drawn. RaidWords is the one place these are made.
-    // While inbound, the tag states the hour the decision states it could reach Cradle from (M44).
+    // C-06: the raid's contact is inbound for Cradle, then besieging it; once its raid is over it is
+    // spent, and its line is no longer drawn. RaidWords is the one place these are made. While inbound,
+    // the tag states the hour the decision states it could reach Cradle from (M44). D397: it is
+    // "UNKNOWN SHIPS" until it is named, and the siege it lays names it "RAIDERS", for good.
     RaidBench bench;
     GameApp::SeatFeed feed = bench.Feed();
     feed.startSinceMonday = RaidBench::START;
     const std::optional<GameApp::RaidTag> inbound = GameApp::RaidWords(feed, RaidBench::SCOUT);
     Assert::IsTrue(inbound.has_value());
-    Assert::AreEqual(std::wstring(L"RAIDERS"), inbound.value_or(GameApp::RaidTag{}).name);
+    Assert::AreEqual(std::wstring(L"UNKNOWN SHIPS"), inbound.value_or(GameApp::RaidTag{}).name);
     const std::vector<RailItem> items = GameApp::RaidRailItems(feed, feed.startSinceMonday);
     constexpr std::wstring_view COULD_REACH = L"Could reach Cradle from ";
     const auto decision = std::ranges::find_if(items, [&](const RailItem& _item) { return _item.detail.contains(COULD_REACH); });
@@ -1024,8 +1050,9 @@ public:
     CommonLogic::Situation siege;
     const SimTime arrived = LaySiege(bench, 200, siege);
     bench.later = arrived + SimDuration::Days(1);
-    Assert::AreEqual(std::wstring(L"besieging Cradle"),
-                     GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).line);
+    const std::optional<GameApp::RaidTag> besieging = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
+    Assert::AreEqual(std::wstring(L"besieging Cradle"), besieging.value_or(GameApp::RaidTag{}).line);
+    Assert::AreEqual(std::wstring(L"RAIDERS"), besieging.value_or(GameApp::RaidTag{}).name);
 
     siege.ended = arrived + SimDuration::Days(2);
     bench.Hear(siege);
@@ -1038,6 +1065,40 @@ public:
     bench.later = *siege.ended + SimDuration::Hours(1);
     const std::optional<GameApp::RaidTag> spent = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
     Assert::IsTrue(spent.has_value() && spent->spent && spent->line.empty());
+    Assert::AreEqual(std::wstring(L"RAIDERS"), spent.value_or(GameApp::RaidTag{}).name, L"The siege it laid named it");
+  }
+
+  TEST_METHOD(UnknownShipsAreRaidersOnceASightingNamesThem)
+  {
+    // D397: a sighting shows that something is there, not whose it is (D27). The map names a raid's
+    // contact "RAIDERS" only once a shadow's or an operation's sighting names it of an empire that is
+    // not the trader's; while inbound, and once its raid is over unnamed, it is "UNKNOWN SHIPS".
+    RaidBench bench;
+    Assert::AreEqual(std::wstring(L"UNKNOWN SHIPS"), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name);
+    const SimTime met = bench.situation.opened + SimDuration::Minutes(5);
+    bench.Sighted(RaidBench::SCOUT, CommonLogic::TRADER_EMPIRE, met);
+    bench.later = met + SimDuration::Minutes(1);
+    Assert::AreEqual(std::wstring(L"UNKNOWN SHIPS"), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name,
+                     L"The trader's name is no raider's");
+    Assert::IsFalse(GameApp::ContactNamed(bench.view, RaidBench::SCOUT));
+
+    RaidBench named;
+    const SimTime sighted = named.situation.opened + SimDuration::Minutes(5);
+    named.Sighted(RaidBench::SCOUT, CommonLogic::EmpireId{1}, sighted);
+    named.later = sighted + SimDuration::Minutes(1);
+    Assert::IsTrue(GameApp::ContactNamed(named.view, RaidBench::SCOUT));
+    Assert::AreEqual(std::wstring(L"RAIDERS"), GameApp::RaidWords(named.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name);
+
+    // A raid over with no siege and no sighting stays unknown ships, its line spent.
+    RaidBench gone;
+    CommonLogic::Situation inbound = gone.situation;
+    inbound.ended = gone.situation.opened + SimDuration::Hours(3);
+    inbound.endedBecause = CommonLogic::SituationEnd::TurnedAway;
+    gone.Hear(inbound);
+    gone.later = *inbound.ended + SimDuration::Minutes(5);
+    const std::optional<GameApp::RaidTag> spent = GameApp::RaidWords(gone.Feed(), RaidBench::SCOUT);
+    Assert::IsTrue(spent.has_value() && spent->spent);
+    Assert::AreEqual(std::wstring(L"UNKNOWN SHIPS"), spent.value_or(GameApp::RaidTag{}).name);
   }
 
   TEST_METHOD(TheFirstInboundRaidCarriesTheStorysPlantedLine)
@@ -1057,7 +1118,7 @@ public:
     bench.Hear(later);
     bench.later = later.opened + SimDuration::Minutes(10);
     const std::optional<GameApp::RaidTag> second = GameApp::RaidWords(bench.Feed(), SECOND);
-    Assert::IsTrue(second.has_value() && second->name == L"RAIDERS");
+    Assert::IsTrue(second.has_value() && second->name == L"UNKNOWN SHIPS");
     Assert::IsTrue(second.value_or(GameApp::RaidTag{}).planted.empty(), L"A later raid carries no planted line");
     Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
   }
