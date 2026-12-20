@@ -19,7 +19,7 @@ python3 Tools/OverhaulTuning/Model.py --tables            # the tables, as the M
 python3 Tools/OverhaulTuning/Model.py --no-upkeep         # the same, without upkeep on strength
 python3 Tools/OverhaulTuning/Model.py --stage b           # stage B (SB.1): on to the end of day 28, then the owner's settings
 python3 Tools/OverhaulTuning/Model.py --stage b --tables  # B's chosen figures
-python3 Tools/OverhaulTuning/Model.py --station-work      # station work (C-56): B's player with the home worked by hand
+python3 Tools/OverhaulTuning/Model.py --station-work      # station work (C-56, C-65): B's player with the home worked by hand
 python3 Tools/OverhaulTuning/CheckTables.py               # holds Tables.py to CommonLogic/Tuning.h
 ```
 
@@ -38,7 +38,7 @@ There is no randomness, so a run prints the same thing every time.
 | `Model.py` | The player, the clock and the checks |
 | `StageB.py` | Stage B (SB.1): the colony, its governor, the freighter, the requests and B's raid, played on from A's player |
 | `Classes.py` | The classes of a visit (P-01), printed by `--stage b` beside D158's count of empty visits |
-| `StationWork.py` | Station work (C-56): the ground, the runs, power and the foot, and the looks, played on from B's player |
+| `StationWork.py` | Station work (C-56, C-65): the ground, the runs, power and the foot, the looks and parts, played on from B's player |
 | `CheckTables.py` | Holds `Tables.py` to `CommonLogic/Tuning.h`, pair by pair; CI runs it, and `TestCheckTables.py` plants the faults it must report |
 
 Change a value in `Tables.py`, then run `Model.py` again.
@@ -105,9 +105,9 @@ B's figures are at the end of `Tables.py`, each marked chosen or copied. What B 
 
 What it does not model, beyond A's list: the colony's daily summary (D145) and its fading, a second settlement in Marrow's group, the governor's replacement (D113, SB.7), convoy escort and any raid on a convoy (D149), and the home's siege past its start.
 
-## Station work (C-56)
+## Station work (C-56, C-65)
 
-`--station-work` plays stage B's player to the end of day 28 with the home station worked by hand, as `Design/Game/Station-Work.md` decides it (D374 to D388). It takes about a minute. Stage A's and stage B's output are unchanged by it.
+`--station-work` plays stage B's player to the end of day 28 with the home station worked by hand, as `Design/Game/Station-Work.md` decides it (D374 to D392). It takes under two minutes. Stage A's and stage B's output are unchanged by it.
 
 The rules are decided. **Every figure is proposed and none is decided**; they are at the end of `Tables.py`, each name beginning `W_`. What it adds, at Cradle alone (D375):
 
@@ -116,6 +116,8 @@ The rules are decided. **Every figure is proposed and none is decided**; they ar
 - **Power** from Command's level, drawn by each works by its distance from the foot, and the foot moved for materials and hours (D384).
 - **The run** of each works, from the 14-hour half day to a week; an ended run makes nothing (D378, D386), and the home's own use of propellant stops when no works is on a run (D387).
 - **Looks** earned by the Array on the clock, spent on the ground or the sky (D379).
+- **Fields richer toward the rim**, thinned by a quarter at most, with the foot in the middle (D391); the works make what their field held at the last 6-hour ground event, as the build will (C-65).
+- **Parts** (D389), made one batch at a time in the Shipyard's queue beside the ships and held as a count at Cradle; a module's level from the fourth up needs them there. The table has no ship need parts, where D389 has the settlers and the freighter need them: the model's question to the owner (C-65).
 
 **The player** keeps its greedy habits and gains these, which are the model's and no figure of the game:
 
@@ -124,6 +126,7 @@ The rules are decided. **Every figure is proposed and none is decided**; they ar
 3. It builds a further works on a field read fair or better: an Ice works while the Mines make more than twice what the Ice works do, else a Mine. Its stance is `more`: it keeps the power for its next works while a site stands free. `fewer` spends the power on distance.
 4. It sets a new run on every works whose run would end by its next visit: the shortest that lasts until then.
 5. Once a day it weighs moving the foot, and moves it for a ground read a quarter richer.
+6. It makes a batch of parts, ahead of any module, while the ship it wants and its next two builds that need parts need more than it holds and has queued.
 
 It prints, for the keen, normal and busy patterns and for `uneven` (08:00 and 22:00), both orders:
 
@@ -132,6 +135,7 @@ It prints, for the keen, normal and busy patterns and for `uneven` (08:00 and 22
 - what the works made of their plain rate, and where the rest went;
 - the home's output and its works at days 14 and 28;
 - an absence of four days, foreseen and not, with the propellant store over it;
+- parts' figures, the build's step and the rim's gain, played on every pattern or on the two stances;
 - each figure swept on the two patterns that visit twice a day.
 
 What it does not model: a look at the sky has no effect, because the scripted raids are sighted at launch whatever the player does; a works is never taken down; and Veil keeps today's plain rate, D375 being read as Cradle's alone.

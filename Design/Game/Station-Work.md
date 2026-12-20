@@ -1,6 +1,6 @@
 # Vector:Zero: Station Work
 
-**Status.** Seventeen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391 and D392, taken by the owner on 20 December 2026. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
+**Status.** Seventeen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391 and D392, taken by the owner on 20 December 2026. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The model has played parts and the ground of D391 (C-65, section 4), and two questions are the owner's before C-66 (section 6). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
 
 ## 1. What is decided
 
@@ -172,6 +172,27 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 - **Today's sites are enough.** A further Mine takes the site a Depot or a Dock would have, and the home still holds four or five by day 28.
 - **By the classes of P-01, setting a run, moving and looking are upkeep.** The share of visits worth making stays where it was (D264). Station work gives the hands something to do; it does not give a visit a reason.
 
+### What C-65 shows
+
+**How it was played.** The same eight runs, with what the owner chose after C-56. Fields are richer toward the rim (gain 1.2), a field thins by a quarter at most, and the foot is in the middle (D391). The works make what their field held at the last 6-hour ground event, as the build will (section 7.3). Parts are made one at a time in the Shipyard's queue, for 2 materials and 3 hours, and a module's level from the fourth up needs one part, and one more for each level after (D389). The player makes parts for the ship it wants and its next two builds that need them, ahead of any module. A batch counts as a choice.
+
+| | No parts | Parts as tabled |
+|---|---|---|
+| A visit at two a day: actions, the mean of each run | 11.3 to 12.6 | 11.7 to 13.6 |
+| Batches of parts a visit, at two a day | | 0.4 to 1.0 |
+| Founded at Marrow, on every pattern | day 18.8 to 21.4 | day 18.8 to 21.4 |
+
+**What it says.**
+
+- **Parts add at most one action a visit, and not eight.** A batch is one choice, made at most once a visit. No figure tried adds more than about 1.3: not batches of one every 2 hours, and not parts from level 3. A visit at two a day comes to 12 to 14 actions, against D376's about 20.
+- **Parts that a ship needs cost the founding.** The settler waits on them. As D389 has it, with two parts for each settler and one for the freighter, the founding falls on day 22 or later in two of the eight runs. As first proposed, with parts from level 3 and batches of two, it falls that late in six runs, and one run does not found by day 28. With parts for modules only, from level 4, every run founds when it does without parts. So the table has no ship need parts, which amends D389, and that is the owner's to take (section 6).
+- **Far ground now pays, for materials.** With no gain toward the rim, more works close by makes more materials in all six runs played (busy, uneven and normal, each order), more propellant in five, and founds no later in any. At a gain of 1.2, fewer works further away makes more materials in four of six runs, and less propellant in all six. It founds sooner in two runs, at the same time in one, and later in three. So D384's choice has two answers, and the answer depends on the good.
+- **The middle of the disc is poor ground.** At a gain of 1.2 a field at the middle is drawn at a fifth to a third of its mean. Only the expedition's two fields stay fair there. That fits what the first expedition left behind, and the ground's view will show it.
+- **A field thinned by a quarter at most keeps the player who never prospects at 80% and 77%** of the plain rate. That player still builds no further works, and founds on day 25.
+- **The build's step changes nothing seen.** Rating the works every 6 hours, rather than every minute, gives the same actions and the same founding in all eight runs.
+- **An absence of four days,** foreseen with a week's run, makes 61% and 69% of the plain rate. With the half-day run left on, it makes 13% and 15%.
+- **The home's works make 16 to 37 materials and 7.5 to 15 a day in days 22 to 28,** against 12 to 13 and 5 to 6 today. Every figure tuned on today's rate still moves with it.
+
 **What the model cannot say.** Whether the work is wanted, which is G0's. What a look at the sky is worth: the scripted raids are sighted at launch whatever the player does, so the model spends one look each half day on the sky and counts it. And what a real player does with a ground it has to read: the model's player never misreads.
 
 ## 5. What it costs, and where it can fail
@@ -197,7 +218,13 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 | Producing items (D380) | Parts now (D389). Other items after station work is played |
 | A survey of another body reporting its ground (D380) | After station work is played |
 
-**Still open.** Parts' figures, which C-65 proposes: the level from which a module needs parts, the parts for each level and each ship, and a batch's cost, size and hours. The owner hears again after C-65 if parts take any pattern's founding past day 21, or add fewer than two actions to a visit (section 7.6).
+**After C-65, before C-66 is written.** Both of section 7.6's conditions hold: parts add fewer than two actions to a visit, and parts that a ship needs take the founding past day 21.
+
+| Question | Choices | Recommended |
+|---|---|---|
+| Parts add at most one action a visit, where D389 brought them forward to fill the gap to about 20 | Keep parts as tabled, for a choice of what to make before leaving and a visit of 12 to 14. Or drop parts, and take the visit of about 12 as the rules give it. Or look for the missing actions elsewhere | keep them as tabled: they are a choice and cost the founding nothing. But nothing tried reaches 20, the busier ground of C-56 included, and D376 is the owner's to keep or to set at what play measures |
+| Does a ship need parts (D389)? | Yes, as decided: settlers 2 and the freighter 1, and the founding is later than day 21 in two runs of eight. Or no ship needs parts | no ship: the settler is what the founding waits on |
+| Parts' figures | A module's level from the fourth up needs one part, and one more a level; one part a batch, for 2 materials and 3 hours | as tabled |
 
 **The figures the model was played on.** Proposed, and none decided. They are in `Tools/OverhaulTuning/Tables.py`, each name beginning `W_`, and the model sweeps each one.
 
@@ -205,7 +232,7 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 |---|---|---|
 | The run's rates | 100%, 90%, 80%, 65%, 50%: the owner's start | not swept; the absence above is their test |
 | Fields | 12 on the disc, no two nearer than 0.4 of its radius | 8 give a visit two to four actions fewer; 18 give one or two more |
-| A field's richness | a mean between 0.7 and 1.3 of plain in each good; the expedition's two are 1.0. Growing toward the rim (D391), by C-65's figure | |
+| A field's richness | a mean between 0.7 and 1.3 of plain in each good, scaled by the rim's gain below; the expedition's two are 1.0 | |
 | Drift | 0.2 either way about the mean, over 14 to 28 days | with none, about 5% less is made; at 0.35, about 5% more |
 | Thinning and recovery | 4% of its richness a day at a full-rate run, and 4% back a day at rest; a quarter at most (D391), where the model played half | at 8% the moves double, to one a day, and 12% less is made |
 | A move | 6 hours | 2 hours add 1% to 3% to the output, and 12 take 7% to 8% |
@@ -215,6 +242,9 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 | Sites | today's: 6, 7, 8, 9, 10 | more are not needed. The model's player does worse with more, by its own habit of keeping power back while a site stands free, which says nothing of the rule |
 | Looks a day by the Array's level | 8, 10, 12, 14, held up to a day's worth; a new Array starts with half a day's | half as many cost two actions a visit and no output; more are not spent |
 | A reading's words at Array 1 | poor below 0.85, rich from 1.15, fair between | not swept |
+| The rim's gain (D391) | 1.2: a field's mean is scaled by 1 + 1.2 × (its distance from the middle less 2/3), so the ground as a whole is plain | at 0, more close by makes more materials in all six runs and more propellant in five; at 0.6 it still makes more of both for the busy and the uneven player; at 1.2, fewer further away makes more materials in four runs of six |
+| The ground's step | the works rated again every 6 hours, as the build will | the same as minute by minute, in all eight runs |
+| Parts (D389) | modules from level 4, one part and one more a level; no ship; batches of one, 2 materials and 3 hours | from level 3, or with ships as D389 has them, the founding falls on day 22 or later in two runs of eight; as first proposed, in six, and one does not found |
 
 ## 7. How it is built
 

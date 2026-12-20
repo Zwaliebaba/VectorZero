@@ -385,7 +385,7 @@ W_DRIFT_PERIOD_DAYS = (14, 28)
 # run in proportion to the run's rate; a field that is not worked wins it back at its own rate.
 W_THIN_PER_DAY = 0.04
 W_RECOVER_PER_DAY = 0.04
-W_THIN_MOST = 0.5                          # a field is never thinned by more than this share
+W_THIN_MOST = 0.25                         # a field is never thinned by more than this share (D391; C-56 played 0.5)
 W_MOVE_MINUTES = 6 * MINUTES_PER_HOUR      # a Mine or an Ice works moved to another field makes nothing this long
 
 # ── Power and the foot (D384) ────────────────────────────────────────────────────────────────────────────────────
@@ -404,3 +404,28 @@ W_LOOKS_AT_FIRST_DAYS = 0.5                # a new Array starts with half a day 
 # A reading at Array 1 is one of three words, and a figure from Array 2 (Game/Station-Work.md, section 3):
 # (richness below which the word applies, the word, the richness a player takes it for).
 W_READING_WORDS = ((0.85, 'poor', 0.7), (1.15, 'fair', 1.0), (math.inf, 'rich', 1.3))
+
+# ── The ground's figures of D391, and the build's step (the plan's C-65) ───────────────────────────────────────────
+# A field's mean richness grows toward the rim: it is drawn as above and then scaled by 1 + this times (the field's
+# distance from the disc's centre less 2/3), so a field at the rim is this much richer, on the mean, than one at the
+# middle. 2/3 of the radius is a point's mean distance from the centre of an even disc, so the ground as a whole is
+# no richer than plain; the expedition's two fields stay fair.
+W_RIM_GAIN = 1.2
+# The build holds the pools' rates constant between events, and rates the home's works again at a ground event this
+# often (Game/Station-Work.md 7.3): the model's works make what their field held at the last one.
+W_GROUND_STEP_MINUTES = 6 * MINUTES_PER_HOUR
+
+# ── Parts (D389): the plan's C-65 ──────────────────────────────────────────────────────────────────────────────────
+# At the home, a module's level from this one up needs parts, one at the first such level and one more at each level
+# after it. Defences need none, nor does any ship, so that the answer in person never waits on parts and the station
+# is never easier to sack (D375's first bound). A colony needs none (D389). Every figure is proposed on C-65's run.
+# D389 has a ship need parts too: the model's settler then waits on them, and the founding is later than day 21 in
+# three to six of the eight runs, and in one not by day 28 (Game/Station-Work.md, section 4). That is the owner's.
+W_PARTS_FROM_LEVEL = 4
+W_PARTS_NOT_FOR = ('Defences',)
+W_PARTS_PER_SHIP = {}
+# The Shipyard makes them in batches, one entry of its queue each, beside the ships: a batch's size by the
+# Shipyard's level, what each part costs (materials, propellant), and a batch's hours.
+W_PARTS_BATCH = [1, 1, 1]
+W_PARTS_COST_PER_PART = (2, 0)
+W_PARTS_BATCH_MINUTES = 3 * MINUTES_PER_HOUR
