@@ -19,7 +19,7 @@
 - **Dock:** berths for ships, and the hub for convoys and traders. It limits how many ships a base supports.
 - **Habitat:** staffing (D98).
 
-Each module's levels and build times are provisional in 3.1, under D95's curve, and tuned on G0.
+Each module's levels and build times are provisional in 3.1, under D95's curve, and tuned on G0. **Decided (D383). A station may hold several Mines and several Ice works,** each on a build site and on a field of the ground, by the owner's choice of 20 December 2026 (`Game/Station-Work.md`, section 1). Of every other kind it holds one, as built. Nothing of it is built yet: it is the plan's C-57.
 
 **Decided (D98). Habitat is a staffing cap, not a good.** Each level of Habitat staffs a number of modules. Population is never stockpiled, spent, shipped or lost in a raid, so D45's two goods stand.
 

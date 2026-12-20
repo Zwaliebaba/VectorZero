@@ -763,3 +763,11 @@ jobs:
       - name: Test the models' checker
         run: python3 Tools/StationModels/TestCheck.py
 
+      # The pacing model's tables against CommonLogic/Tuning.h, which they are copied from by hand (the plan's C-56).
+      # It reads the header as text, needs no package, and is under a second (Tools/OverhaulTuning/README.md).
+      - name: Check the pacing model's tables
+        run: python3 Tools/OverhaulTuning/CheckTables.py
+
+      - name: Test the pacing model's tables' checker
+        run: python3 Tools/OverhaulTuning/TestCheckTables.py
+
