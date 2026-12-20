@@ -15,12 +15,14 @@
 #include "SimTime.h"
 #include "Supply.h"
 #include "Temperament.h"
+#include "Tending.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -116,17 +118,27 @@ struct Game
   {
     throw std::logic_error("The settler was refused.");
   }
+  // The home's works are kept on their runs meanwhile, as a player's visits keep them (C-59).
   const auto lands = universe.SendShip(0, Body(universe, "Vesper Works"), ShipErrand::Found, Temperament::Steady);
-  if (!lands.has_value() || !universe.AdvanceTo(*lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS)) || universe.Colonies().empty())
+  if (lands.has_value())
+  {
+    TendTo(universe, game.outpost, *lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS));
+  }
+  if (!lands.has_value() || universe.Colonies().empty())
   {
     throw std::logic_error("The colony was not founded.");
   }
-  if (!universe.OrderShip(game.outpost, ShipKind::Freighter).has_value() ||
-      !universe.AdvanceTo(universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Freighter)) || universe.Ships().size() != 2 ||
-      universe.Ships()[1].state != GameLogic::ShipState::Docked)
+  if (!universe.OrderShip(game.outpost, ShipKind::Freighter).has_value())
   {
     throw std::logic_error("The freighter was not built.");
   }
+  TendTo(universe, game.outpost, universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Freighter));
+  if (universe.Ships().size() != 2 || universe.Ships()[1].state != GameLogic::ShipState::Docked)
+  {
+    throw std::logic_error("The freighter was not built.");
+  }
+  // The player leaves the home's works on a week's run.
+  SetRunsUntil(universe, game.outpost, universe.Now() + SimDuration::Days(7));
   return game;
 }
 
@@ -257,17 +269,37 @@ public:
     const CommonLogic::PlaceId colony = ruled.universe.Colonies()[0].region;
     Assert::IsTrue(ruled.universe.Submit(ruled.seat, RuleOrder(ruled.region, 2, colony)).has_value());
 
-    const SimTime weekOn = ruled.universe.Now() + SimDuration::Days(7);
-    Assert::IsTrue(ruled.universe.AdvanceTo(weekOn) && none.universe.AdvanceTo(weekOn));
+    // Both homes' works are kept on their runs, an hour at a time, until the home without a rule has
+    // filled its store and lost two days' output: a week of plain output did, and the ground makes it take
+    // longer (C-59). What the ruled home loads onto each convoy that leaves meanwhile is counted.
+    std::map<std::int64_t, std::int64_t> shipped; // by when it left
+    std::int32_t fullFor = 0;
+    for (std::int32_t hour = 1; hour <= 28 * 24 && fullFor < 2 * 24; ++hour)
+    {
+      fullFor += none.universe.StoreIsFull(none.region, CommonLogic::Resource::Materials) ? 1 : 0;
+      const SimTime hourOn = ruled.universe.Now() + SimDuration::Hours(1);
+      TendTo(ruled.universe, ruled.outpost, hourOn);
+      TendTo(none.universe, none.outpost, hourOn);
+      for (const GameLogic::Convoy& convoy : ruled.universe.Convoys())
+      {
+        if (convoy.state == GameLogic::ConvoyState::InFlight)
+        {
+          shipped[convoy.departure.InMilliseconds()] = convoy.loadedTenths;
+        }
+      }
+    }
     Assert::IsTrue(none.universe.StoreIsFull(none.region, CommonLogic::Resource::Materials));
     Assert::AreEqual(none.universe.PoolLimitTenths(none.materials), none.universe.PoolAmountTenths(none.materials));
     Assert::IsTrue(none.universe.Ships()[1].state == GameLogic::ShipState::Docked && none.universe.Convoys().empty());
 
     Assert::IsFalse(ruled.universe.StoreIsFull(ruled.region, CommonLogic::Resource::Materials));
-    Assert::AreEqual(std::size_t{1}, ruled.universe.Convoys().size());
-    Assert::IsTrue(ruled.universe.Convoys()[0].state == GameLogic::ConvoyState::InFlight);
-    Assert::IsTrue(ruled.universe.PoolAmountTenths(ruled.materials) + ruled.universe.Convoys()[0].cargoTenths >
-                   none.universe.PoolAmountTenths(none.materials));
+    Assert::IsFalse(shipped.empty());
+    std::int64_t loaded = 0;
+    for (const auto& [left, tenths] : shipped)
+    {
+      loaded += tenths;
+    }
+    Assert::IsTrue(ruled.universe.PoolAmountTenths(ruled.materials) + loaded > none.universe.PoolAmountTenths(none.materials));
   }
 
   // ADR-006: the rules and the hauls under way are saved, and a game loaded mid-haul plays on as the

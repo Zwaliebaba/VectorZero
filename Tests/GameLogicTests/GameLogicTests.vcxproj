@@ -206,6 +206,7 @@
     <ClInclude Include="FortnightCheck.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="StageASave.h" />
+    <ClInclude Include="Tending.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ActByTests.cpp" />

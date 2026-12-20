@@ -359,7 +359,7 @@ std::optional<std::uint32_t> Universe::AddOutpost(const Outpost::Desc& _desc)
   // The home station stands on its ground (D379; C-58).
   if (m_world.SettlementAt(_desc.settlement).kind == CommonLogic::SettlementKind::Home)
   {
-    GiveGround(index);
+    GiveGround(index, CommonLogic::FIRST_RUN);
   }
   UpdateOutput(index);
   UpdateStores(region);
@@ -471,12 +471,53 @@ Universe::CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind, std
   return refund;
 }
 
-void Universe::GiveGround(std::uint32_t _outpost)
+void Universe::GiveGround(std::uint32_t _outpost, std::int32_t _run)
 {
   // Each home its own stream, so that two empires' homes stand on grounds of their own.
-  m_outposts[_outpost].SetGround(Ground::Drawn(m_random.Forked(GROUND_STREAM + _outpost)));
+  m_outposts[_outpost].SetGround(Ground::Drawn(m_random.Forked(GROUND_STREAM + _outpost), m_now));
   static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GROUND_STEP_MINUTES),
                                      EventKind::GroundStep, _outpost, 0));
+  // The works that stand are each on a run, as the first expedition, or the lift, left them (C-59).
+  // The outpost's own state: a lifted save gives the ground before the Shipyards are read.
+  const CommonLogic::OutpostState state = m_outposts[_outpost].State();
+  std::vector<std::int32_t> standing;
+  for (const WorksPlacement& placed : m_outposts[_outpost].GroundOf()->Placements())
+  {
+    if (state.LevelAt(placed.site) >= 1)
+    {
+      standing.push_back(placed.site);
+    }
+  }
+  for (const std::int32_t site : standing)
+  {
+    static_cast<void>(StartRun(_outpost, site, _run));
+  }
+}
+
+CommonLogic::SimTime Universe::StartRun(std::uint32_t _outpost, std::int32_t _site, std::int32_t _run)
+{
+  Ground* const ground = m_outposts[_outpost].GroundOf();
+  const CommonLogic::SimTime until = m_now + CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[static_cast<std::size_t>(_run)]);
+  ground->SetRun(_site, _run, until);
+  static_cast<void>(m_queue.Schedule(m_now, until, EventKind::RunEnds, _outpost, until.InMilliseconds()));
+  return until;
+}
+
+std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> Universe::SetRun(std::uint32_t _outpost, std::int32_t _site,
+                                                                                std::int32_t _run)
+{
+  if (_outpost >= m_outposts.size())
+  {
+    return std::unexpected(CommonLogic::BuildRefusal::NoSuchOutpost);
+  }
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = CommonLogic::RunRefusalFor(StateOf(m_outposts[_outpost]), _site, _run))
+  {
+    return std::unexpected(*refusal);
+  }
+  const CommonLogic::SimTime until = StartRun(_outpost, _site, _run);
+  UpdateOutput(_outpost);
+  ReportOutposts(RegionOf(m_outposts[_outpost]));
+  return until;
 }
 
 std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> Universe::MoveWorks(std::uint32_t _outpost, std::int32_t _site,
@@ -542,15 +583,28 @@ void Universe::FireGroundStep(std::uint32_t _outpost)
   {
     return;
   }
-  ground->Step();
+  ground->Step(m_now);
   static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GROUND_STEP_MINUTES),
                                      EventKind::GroundStep, _outpost, 0));
+  // The works make what their fields hold now (C-59).
+  UpdateOutput(_outpost);
 }
 
 void Universe::FireGroundMoveEnds(std::uint32_t _outpost)
 {
   Ground* const ground = _outpost < m_outposts.size() ? m_outposts[_outpost].GroundOf() : nullptr;
   if (ground != nullptr && ground->EndMoves(m_now))
+  {
+    UpdateOutput(_outpost);
+    ReportOutposts(RegionOf(m_outposts[_outpost]));
+  }
+}
+
+void Universe::FireRunEnds(std::uint32_t _outpost)
+{
+  // A run set again before its end leaves its first end's event behind, and that one ends nothing.
+  Ground* const ground = _outpost < m_outposts.size() ? m_outposts[_outpost].GroundOf() : nullptr;
+  if (ground != nullptr && ground->EndRuns(m_now))
   {
     UpdateOutput(_outpost);
     ReportOutposts(RegionOf(m_outposts[_outpost]));
@@ -767,8 +821,18 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _
   {
   case CommonLogic::ModuleKind::Mine:
   case CommonLogic::ModuleKind::IceWorks:
+  {
+    // A works just built starts on the half-day run (C-59).
+    const std::int32_t site = m_outposts[_outpost].BuildSite(kind, _built.site);
+    const Ground* const ground = m_outposts[_outpost].GroundOf();
+    const WorksPlacement* const placed = ground != nullptr ? ground->PlacementAt(site) : nullptr;
+    if (placed != nullptr && placed->run == CommonLogic::NO_RUN)
+    {
+      static_cast<void>(StartRun(_outpost, site, CommonLogic::FIRST_RUN));
+    }
     UpdateOutput(_outpost);
     break;
+  }
   case CommonLogic::ModuleKind::Depot:
     UpdateStores(RegionOf(m_outposts[_outpost]));
     break;
@@ -2096,20 +2160,37 @@ std::vector<Share> Universe::SharesOf(const Outpost& _outpost) const
   const CommonLogic::PlaceId region = RegionOf(_outpost);
   const std::uint32_t materials = StoreOf(region, CommonLogic::Resource::Materials).value_or(0);
   const std::uint32_t propellant = StoreOf(region, CommonLogic::Resource::Propellant).value_or(0);
-  // Every works of a kind adds its level's rate (D392).
+  // Every works of a kind adds its level's rate (D392). At home it makes that times its field's
+  // richness at the ground's last step, times its run's rate, and nothing with no run going, on the move
+  // or under a foot that moves (D378, D384; C-59). A colony's works make the plain rate (D375).
+  const Ground* const ground = _outpost.GroundOf();
+  const auto made = [&](const Outpost::Working& _works, CommonLogic::ModuleKind _kind, std::int64_t _plain)
+  {
+    if (ground == nullptr)
+    {
+      return _plain;
+    }
+    const WorksPlacement* const placed = ground->PlacementAt(_works.site);
+    const std::int64_t richness = placed != nullptr ? ground->SteppedRichnessThousandths(placed->field, GoodOf(_kind)) : 0;
+    // To the nearest tenth a day.
+    constexpr std::int64_t MILLIONTHS = std::int64_t{1000} * 1000;
+    return (_plain * richness * ground->RunRateThousandths(_works.site) + MILLIONTHS / 2) / MILLIONTHS;
+  };
   std::int64_t mined = 0;
-  // A works on the move, or under a foot that moves, makes nothing (D384).
-  for (const std::int32_t level : _outpost.WorkingLevelsOf(CommonLogic::ModuleKind::Mine))
-  {
-    mined += CommonLogic::MineMaterialsPerDayTenths(level);
-  }
   std::int64_t melted = 0;
-  for (const std::int32_t level : _outpost.WorkingLevelsOf(CommonLogic::ModuleKind::IceWorks))
+  for (const Outpost::Working& works : _outpost.WorkingOf(CommonLogic::ModuleKind::Mine))
   {
-    melted += CommonLogic::IceWorksPropellantPerDayTenths(level);
+    mined += made(works, CommonLogic::ModuleKind::Mine, CommonLogic::MineMaterialsPerDayTenths(works.level));
   }
+  for (const Outpost::Working& works : _outpost.WorkingOf(CommonLogic::ModuleKind::IceWorks))
+  {
+    melted += made(works, CommonLogic::ModuleKind::IceWorks, CommonLogic::IceWorksPropellantPerDayTenths(works.level));
+  }
+  // The home's own use of propellant stops with its works (D387): it is used only while one makes.
+  const bool inUse = ground == nullptr || !_outpost.WorkingOf(CommonLogic::ModuleKind::Mine).empty() ||
+                     !_outpost.WorkingOf(CommonLogic::ModuleKind::IceWorks).empty();
   return {Share{materials, mined}, Share{propellant, melted},
-          Share{propellant, -CommonLogic::OUTPOST_PROPELLANT_USE_PER_DAY * CommonLogic::TENTHS_PER_UNIT}};
+          Share{propellant, inUse ? -CommonLogic::OUTPOST_PROPELLANT_USE_PER_DAY * CommonLogic::TENTHS_PER_UNIT : 0}};
 }
 
 void Universe::UpdateOutput(std::uint32_t _outpost)
@@ -2566,7 +2647,7 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
       const SettlementId settlement = m_outposts[index].SettlementOf();
       if (settlement.index < m_world.SettlementCount() && m_world.SettlementAt(settlement).kind == CommonLogic::SettlementKind::Home)
       {
-        GiveGround(index);
+        GiveGround(index, CommonLogic::LIFTED_RUN);
       }
     }
   }
@@ -2644,6 +2725,17 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     for (const Colony& colony : m_colonies)
     {
       m_world.Govern(colony.region);
+    }
+    // A lifted home's works make by their fields and their runs from now (C-59), once every store is read.
+    if (_archive.IsGood() && version < WORKS_UNIVERSE_FORMAT)
+    {
+      for (std::uint32_t index = 0; index < m_outposts.size(); ++index)
+      {
+        if (m_outposts[index].GroundOf() != nullptr)
+        {
+          UpdateOutput(index);
+        }
+      }
     }
   }
 }
@@ -2925,6 +3017,8 @@ bool Universe::IsConsistent() const
                ++groundSteps[_event.subject] == 1;
       case EventKind::GroundMoveEnds:
         return _event.subject < m_outposts.size() && m_outposts[_event.subject].GroundOf() != nullptr;
+      case EventKind::RunEnds:
+        return _event.subject < m_outposts.size() && m_outposts[_event.subject].GroundOf() != nullptr && _event.time == at(_event.value);
       }
       return false;
     });
@@ -3534,6 +3628,9 @@ void Universe::Fire(const Event& _event)
   case EventKind::GroundMoveEnds:
     FireGroundMoveEnds(_event.subject);
     return;
+  case EventKind::RunEnds:
+    FireRunEnds(_event.subject);
+    return;
   }
 }
 
@@ -3860,6 +3957,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::OpportunityAnswerLands:
   case EventKind::GroundStep:
   case EventKind::GroundMoveEnds:
+  case EventKind::RunEnds:
     break;
   }
 }

@@ -18,8 +18,9 @@ namespace
 
 // A field on disk: where it lies, its waves and its thinning in each good.
 constexpr std::size_t FIELD_BYTES = 4 + 4 + GROUND_GOODS * (4 + 4 + 4 + 4);
-// A works on disk: its kind, its site, its field and the presence byte of its move.
-constexpr std::size_t PLACEMENT_BYTES = 1 + 1 + 1 + 1;
+// A works on disk: its kind, its site, its field, the presence byte of its move, its run and the
+// presence byte of the run's end.
+constexpr std::size_t PLACEMENT_BYTES = 1 + 1 + 1 + 1 + 1 + 1;
 // Draws of a place on the disc, before the ground settles for the fields it has.
 constexpr std::int32_t PLACE_DRAWS = 10'000;
 constexpr std::int64_t THOUSAND = 1000;
@@ -64,7 +65,7 @@ void SerializeOptionalTime(NeuronCore::SaveArchive& _archive, std::optional<Comm
 
 } // namespace
 
-Ground Ground::Drawn(NeuronCore::Random _random)
+Ground Ground::Drawn(NeuronCore::Random _random, CommonLogic::SimTime _now)
 {
   // Evenly over the disc, by drawing in its square and keeping what falls inside: in integers, so that
   // every build of the game draws the same ground (ADR-005).
@@ -90,6 +91,7 @@ Ground Ground::Drawn(NeuronCore::Random _random)
 
   Ground ground;
   ground.m_foot = 0;
+  ground.m_steppedAt = _now;
   for (std::size_t index = 0; index < places.size(); ++index)
   {
     GroundField field;
@@ -137,6 +139,11 @@ std::int32_t Ground::RichnessThousandths(std::int32_t _field, std::size_t _good,
   return static_cast<std::int32_t>(unworked * (THOUSAND - field.thinThousandths[_good]) / THOUSAND);
 }
 
+std::int32_t Ground::SteppedRichnessThousandths(std::int32_t _field, std::size_t _good) const noexcept
+{
+  return RichnessThousandths(_field, _good, m_steppedAt);
+}
+
 const WorksPlacement* Ground::PlacementAt(std::int32_t _site) const noexcept
 {
   const auto found = std::ranges::find(m_works, _site, &WorksPlacement::site);
@@ -152,7 +159,17 @@ WorksPlacement* Ground::Find(std::int32_t _site) noexcept
 bool Ground::MakesNothing(std::int32_t _site) const noexcept
 {
   const WorksPlacement* const placed = PlacementAt(_site);
-  return m_footUntil.has_value() || (placed != nullptr && placed->movingUntil.has_value());
+  return m_footUntil.has_value() || placed == nullptr || placed->movingUntil.has_value() || !placed->runUntil.has_value();
+}
+
+std::int32_t Ground::RunRateThousandths(std::int32_t _site) const noexcept
+{
+  const WorksPlacement* const placed = PlacementAt(_site);
+  if (MakesNothing(_site) || placed == nullptr || placed->run < 0 || static_cast<std::size_t>(placed->run) >= CommonLogic::RUN_LENGTHS)
+  {
+    return 0;
+  }
+  return CommonLogic::RUN_RATE_THOUSANDTHS[static_cast<std::size_t>(placed->run)];
 }
 
 bool Ground::Place(CommonLogic::ModuleKind _kind, std::int32_t _site, std::optional<std::int32_t> _field)
@@ -163,7 +180,7 @@ bool Ground::Place(CommonLogic::ModuleKind _kind, std::int32_t _site, std::optio
   {
     return false;
   }
-  const WorksPlacement placed{_kind, _site, field, std::nullopt};
+  const WorksPlacement placed{_kind, _site, field, std::nullopt, CommonLogic::NO_RUN, std::nullopt};
   m_works.insert(std::ranges::upper_bound(m_works, _site, {}, &WorksPlacement::site), placed);
   return true;
 }
@@ -207,14 +224,38 @@ bool Ground::EndMoves(CommonLogic::SimTime _now)
   return ended;
 }
 
-void Ground::Step()
+void Ground::SetRun(std::int32_t _site, std::int32_t _run, CommonLogic::SimTime _until)
 {
-  std::vector<std::array<bool, GROUND_GOODS>> worked(m_fields.size(), std::array<bool, GROUND_GOODS>{});
+  if (WorksPlacement* const placed = Find(_site); placed != nullptr)
+  {
+    placed->run = _run;
+    placed->runUntil = _until;
+  }
+}
+
+bool Ground::EndRuns(CommonLogic::SimTime _now)
+{
+  bool ended = false;
+  for (WorksPlacement& placed : m_works)
+  {
+    if (placed.runUntil.has_value() && *placed.runUntil <= _now)
+    {
+      placed.runUntil.reset();
+      ended = true;
+    }
+  }
+  return ended;
+}
+
+void Ground::Step(CommonLogic::SimTime _now)
+{
+  // What each field is worked at in each good: its works' run's rate, in thousandths (C-59, D378).
+  std::vector<std::array<std::int32_t, GROUND_GOODS>> worked(m_fields.size(), std::array<std::int32_t, GROUND_GOODS>{});
   for (const WorksPlacement& placed : m_works)
   {
-    if (!MakesNothing(placed.site) && placed.field >= 0 && static_cast<std::size_t>(placed.field) < m_fields.size())
+    if (placed.field >= 0 && static_cast<std::size_t>(placed.field) < m_fields.size())
     {
-      worked[static_cast<std::size_t>(placed.field)][GoodOf(placed.kind)] = true;
+      worked[static_cast<std::size_t>(placed.field)][GoodOf(placed.kind)] = RunRateThousandths(placed.site);
     }
   }
   for (std::size_t index = 0; index < m_fields.size(); ++index)
@@ -222,10 +263,13 @@ void Ground::Step()
     for (std::size_t good = 0; good < GROUND_GOODS; ++good)
     {
       std::int32_t& thin = m_fields[index].thinThousandths[good];
-      thin = worked[index][good] ? std::min(CommonLogic::GROUND_THIN_MOST_THOUSANDTHS, thin + THIN_PER_STEP)
-                                 : std::max(0, thin - RECOVER_PER_STEP);
+      const std::int32_t rate = worked[index][good];
+      thin = rate > 0
+               ? std::min(CommonLogic::GROUND_THIN_MOST_THOUSANDTHS, thin + THIN_PER_STEP * rate / static_cast<std::int32_t>(THOUSAND))
+               : std::max(0, thin - RECOVER_PER_STEP);
     }
   }
+  m_steppedAt = _now;
 }
 
 CommonLogic::GroundState Ground::State() const noexcept
@@ -241,7 +285,8 @@ CommonLogic::GroundState Ground::State() const noexcept
   state.worksCount = static_cast<std::int32_t>(std::min(m_works.size(), state.works.size()));
   for (std::size_t index = 0; index < static_cast<std::size_t>(state.worksCount); ++index)
   {
-    state.works[index] = {m_works[index].site, m_works[index].field, m_works[index].movingUntil.has_value()};
+    const WorksPlacement& placed = m_works[index];
+    state.works[index] = {placed.site, placed.field, placed.movingUntil.has_value(), placed.run, placed.runUntil};
   }
   return state;
 }
@@ -274,6 +319,7 @@ void Ground::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(foot);
   m_foot = std::int32_t{foot};
   SerializeOptionalTime(_archive, m_footUntil);
+  m_steppedAt.Serialize(_archive);
 
   std::uint64_t works = m_works.size();
   _archive.Count(works, PLACEMENT_BYTES);
@@ -295,6 +341,10 @@ void Ground::Serialize(NeuronCore::SaveArchive& _archive)
     placed.site = std::int32_t{site};
     placed.field = std::int32_t{field};
     SerializeOptionalTime(_archive, placed.movingUntil);
+    auto run = static_cast<std::int8_t>(placed.run);
+    _archive.Value(run);
+    placed.run = std::int32_t{run};
+    SerializeOptionalTime(_archive, placed.runUntil);
   }
 }
 
@@ -302,7 +352,7 @@ bool Ground::IsConsistent(CommonLogic::SimTime _now) const
 {
   const std::int32_t count = static_cast<std::int32_t>(m_fields.size());
   if (count < 1 || m_fields.size() > CommonLogic::GROUND_FIELD_CAPACITY || m_foot < 0 || m_foot >= count ||
-      (m_footUntil.has_value() && *m_footUntil < _now) || m_works.size() > CommonLogic::WORKS_CAPACITY)
+      (m_footUntil.has_value() && *m_footUntil < _now) || m_works.size() > CommonLogic::WORKS_CAPACITY || _now < m_steppedAt)
   {
     return false;
   }
@@ -329,7 +379,9 @@ bool Ground::IsConsistent(CommonLogic::SimTime _now) const
     const WorksPlacement& placed = m_works[index];
     if (!CommonLogic::IsWorks(placed.kind) || placed.site < 0 || placed.field < 0 || placed.field >= count ||
         (index > 0 && m_works[index - 1].site >= placed.site) || (placed.movingUntil.has_value() && *placed.movingUntil < _now) ||
-        std::ranges::count(m_works, placed.field, &WorksPlacement::field) != 1)
+        std::ranges::count(m_works, placed.field, &WorksPlacement::field) != 1 || placed.run < CommonLogic::NO_RUN ||
+        placed.run >= static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS) ||
+        (placed.runUntil.has_value() && placed.run == CommonLogic::NO_RUN) || (placed.runUntil.has_value() && *placed.runUntil < _now))
     {
       return false;
     }

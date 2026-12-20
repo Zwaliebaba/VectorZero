@@ -22,6 +22,7 @@
 #include "TextureMips.h"
 #include "../../Tests/NeuronClientTests/EngineGlowScene.h"
 #include "../../Tests/NeuronClientTests/TexturedSlabScene.h"
+#include "../../Tests/GameLogicTests/Tending.h"
 #include "Message.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
@@ -900,6 +901,7 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
       return false;
     }
     now = now + CommonLogic::BuildDuration(_kind, _level) + SimDuration::Minutes(1);
+    GameLogicTests::TendTo(universe, start.outpost, now);
     return universe.AdvanceTo(now);
   };
   if (!build(ModuleKind::Shipyard, 1, 3) || !build(ModuleKind::Shipyard, 2, 3) ||
@@ -914,6 +916,7 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
     return std::nullopt;
   }
   now = now + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Settler) + SimDuration::Minutes(5);
+  GameLogicTests::TendTo(universe, start.outpost, now);
   if (!universe.AdvanceTo(now))
   {
     return std::nullopt;
@@ -931,6 +934,7 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
     return std::nullopt;
   }
   const CommonLogic::SimTime held = *lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS) + SimDuration::Hours(12);
+  GameLogicTests::TendTo(universe, start.outpost, held); // its works' runs set twice a day (C-59)
   if (!universe.AdvanceTo(held) || universe.Colonies().empty())
   {
     return std::nullopt;
@@ -1093,6 +1097,10 @@ constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
           return std::nullopt;
         }
       }
+      // The runs set until the next visit, and the works moved, as the bench does (C-59).
+      const std::int64_t toNext = hour == 8 ? 5 : hour == 13 ? 7 : 12;
+      GameLogicTests::SetRunsOfSeat(_run, start + CommonLogic::SimDuration::Hours(toNext));
+      GameLogicTests::Prospect(_run);
     }
   }
   std::string steps;

@@ -186,6 +186,8 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
     return L"No Mine or Ice works stands here.";
   case BuildRefusal::Moving:
     return L"It is on the move.";
+  case BuildRefusal::NoSuchRun:
+    return L"There is no run of that length.";
   }
   return {};
 }

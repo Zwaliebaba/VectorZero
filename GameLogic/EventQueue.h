@@ -59,9 +59,10 @@ enum class EventKind : std::uint8_t
   OpportunityAnswerLands = 35, // subject: the opportunity: the seat's taking reaches the region
   GroundStep = 36,             // subject: the home outpost: its ground thins and recovers (C-58, ADR-086)
   GroundMoveEnds = 37,         // subject: the home outpost: a works, or the foot, ends its move (C-58)
+  RunEnds = 38,                // subject: the home outpost: a works' run ends; value: when, in ms (C-59, D378)
 };
 
-inline constexpr std::uint8_t EVENT_KIND_COUNT = 38;
+inline constexpr std::uint8_t EVENT_KIND_COUNT = 39;
 
 /// How ResponseApplies packs a situation and a response into one value.
 inline constexpr std::int64_t RESPONSE_SLOTS = 16;

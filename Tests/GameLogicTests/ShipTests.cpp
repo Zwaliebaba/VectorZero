@@ -491,7 +491,16 @@ public:
     Assert::AreEqual(1, game.universe.BerthsUsed(game.outpost));
     const auto lands = game.universe.SendShip(0, game.Veil(), ShipErrand::Found);
     Assert::IsTrue(lands.has_value());
-    const std::int64_t propellantRate = game.universe.PoolRatePerDayTenths(game.propellant);
+    // What the home's own shares give a pool: its works make by their runs and their ground (C-59).
+    const auto home = [&](std::uint32_t _pool)
+    {
+      std::int64_t rate = 0;
+      for (const GameLogic::Share& share : game.universe.Truth().SettlementAt(game.settlement).shares)
+      {
+        rate += share.pool == _pool ? share.ratePerDayTenths : 0;
+      }
+      return rate;
+    };
 
     const SimTime founded = *lands + SimDuration::Days(2);
     game.AtTime(founded - SimDuration::Milliseconds(1));
@@ -516,15 +525,16 @@ public:
     Assert::AreEqual(4, outpost.Sites());
     Assert::AreEqual(4, outpost.CommandHighestLevel());
     // Veil's industry uses a unit of the shared propellant a day.
-    Assert::AreEqual(propellantRate - 10, game.universe.PoolRatePerDayTenths(game.propellant));
+    Assert::AreEqual(home(game.propellant) - 10, game.universe.PoolRatePerDayTenths(game.propellant));
 
     // Veil builds into, and pays from, the home region's stores.
     const std::int64_t materials = game.Materials();
     Assert::IsTrue(game.universe.OrderBuild(1, ModuleKind::Mine, 1).has_value());
     Assert::AreEqual(materials - 20, game.Materials());
     game.AtTime(founded + SimDuration::Minutes(8));
-    Assert::AreEqual(propellantRate - 10, game.universe.PoolRatePerDayTenths(game.propellant));
-    Assert::AreEqual(std::int64_t{60 + 60}, game.universe.PoolRatePerDayTenths(game.materials));
+    Assert::AreEqual(home(game.propellant) - 10, game.universe.PoolRatePerDayTenths(game.propellant));
+    // Veil's Mine 1 makes the plain rate: it stands on no ground (D375, D392).
+    Assert::AreEqual(home(game.materials) + 60, game.universe.PoolRatePerDayTenths(game.materials));
   }
 
   // D90: founding outside the home bound group needs the charter, which is stage B's.

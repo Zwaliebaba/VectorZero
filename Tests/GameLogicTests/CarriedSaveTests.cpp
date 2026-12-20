@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "FirstWeek.h"
+#include "Ground.h"
 #include "HostedRun.h"
 #include "RunLog.h"
 #include "SaveArchive.h"
@@ -106,8 +107,9 @@ public:
     Assert::IsTrue(again->Save().Bytes() == saved);
   }
 
-  // C-57's acceptance (Station-Work 7.4): a format-14 save loads to the same state and the same rates
-  // as it had. Stage A's save, marked as format 14, is one, since B extended format 14 only at its end.
+  // C-57's acceptance (Station-Work 7.4): a format-14 save loads to the same state as it had. Stage A's
+  // save, marked as format 14, is one, since B extended format 14 only at its end. Its rates are those
+  // the lift gives (C-59): each works on its field, on a day's run.
   TEST_METHOD(AFormat14SaveLoadsToTheSameStateAndRates)
   {
     std::vector<std::byte> format14 = StageABytes();
@@ -128,8 +130,23 @@ public:
       Assert::IsTrue(outpost == thirteen->Outposts()[index]);
       const std::vector<GameLogic::Share>& shares = fourteen->Truth().SettlementAt(outpost.SettlementOf()).shares;
       Assert::AreEqual(std::size_t{3}, shares.size());
-      Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(outpost.Level(CommonLogic::ModuleKind::Mine)), shares[0].ratePerDayTenths);
-      Assert::AreEqual(CommonLogic::IceWorksPropellantPerDayTenths(outpost.Level(CommonLogic::ModuleKind::IceWorks)),
+      const GameLogic::Ground* const ground = outpost.GroundOf();
+      const auto made = [&](CommonLogic::ModuleKind _kind, std::int64_t _plain)
+      {
+        if (ground == nullptr)
+        {
+          return _plain;
+        }
+        const GameLogic::WorksPlacement& placed = *ground->PlacementAt(outpost.BuildSite(_kind, std::nullopt));
+        Assert::AreEqual(CommonLogic::LIFTED_RUN, placed.run);
+        const std::int64_t richness = ground->SteppedRichnessThousandths(placed.field, GameLogic::GoodOf(_kind));
+        return (_plain * richness * CommonLogic::RUN_RATE_THOUSANDTHS[CommonLogic::LIFTED_RUN] + 500'000) / 1'000'000;
+      };
+      Assert::AreEqual(
+        made(CommonLogic::ModuleKind::Mine, CommonLogic::MineMaterialsPerDayTenths(outpost.Level(CommonLogic::ModuleKind::Mine))),
+        shares[0].ratePerDayTenths);
+      Assert::AreEqual(made(CommonLogic::ModuleKind::IceWorks,
+                            CommonLogic::IceWorksPropellantPerDayTenths(outpost.Level(CommonLogic::ModuleKind::IceWorks))),
                        shares[1].ratePerDayTenths);
     }
   }
