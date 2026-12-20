@@ -470,6 +470,87 @@ struct BoardRow
   std::uint32_t site = WALLS;         // that site: its module's, a free one for a new module, WALLS for Defences
 };
 
+/// What can be done on a field of the ground (Game/Station-Work.md, C-61).
+enum class GroundActionKind : std::uint8_t
+{
+  Prospect,  // spend a look of the Array on it (D379)
+  Build,     // build a new Mine or Ice works on it, on the first free site (D383)
+  MoveWorks, // move a Mine or an Ice works to it (D384)
+  MoveFoot,  // move the foot to it, as a build (D384)
+  SetRun     // set the run of the works on it (D378)
+};
+
+/// One thing the player can do on a field, allowed or not, as the ground's sheet offers it: what it
+/// costs and how long it takes, what it draws of the ground's power once done, and why not. Every
+/// figure is the feed's, from the rules both halves share (ADR-034).
+struct GroundAction
+{
+  GroundActionKind kind = GroundActionKind::Prospect;
+  ModuleKind module = ModuleKind::Mine;     // Build, MoveWorks: which works
+  std::int32_t site = CommonLogic::NO_SITE; // Build: the site it goes on; MoveWorks, SetRun: the works'
+  std::int32_t run = 0;                     // SetRun: an index of the run lengths (D378)
+  ModuleCost cost;                          // Build, MoveFoot
+  CommonLogic::SimDuration duration;        // Build, MoveWorks, MoveFoot: how long; SetRun: the run's length
+  std::int32_t rateThousandths = 0;         // SetRun: the share of the level's rate it makes
+  std::int32_t drawTenths = 0;              // Build, MoveWorks: what the works will draw; MoveFoot: what all of them will
+  std::optional<BuildRefusal> refusal;      // why not, as the server will refuse it
+
+  [[nodiscard]] bool Allowed() const noexcept
+  {
+    return !refusal.has_value();
+  }
+};
+
+/// A Mine or an Ice works on the ground: its kind, site and level, whether it is on the move, its run
+/// and when that ends, and what it draws.
+struct GroundWorks
+{
+  ModuleKind kind = ModuleKind::Mine;
+  std::int32_t site = CommonLogic::NO_SITE;
+  std::int32_t level = 0; // 0 while its first level is queued
+  bool moving = false;
+  std::int32_t run = CommonLogic::NO_RUN;
+  std::optional<CommonLogic::SimTime> runUntil;
+  std::int32_t drawTenths = 0;
+};
+
+/// One field of the ground: where it lies on the disc, in thousandths of its radius; its last reading;
+/// the works on it, and whether the foot stands there; and what can be done there.
+struct GroundField
+{
+  std::int32_t index = 0;
+  CommonLogic::FieldPlace place;
+  std::optional<CommonLogic::FieldReading> reading;
+  std::optional<GroundWorks> works;
+  bool foot = false;
+  std::vector<GroundAction> actions;
+};
+
+/// The ground below the home station, as its sheet shows it (D379, D384; C-61): its fields, the foot,
+/// the looks the Array holds now and earns, and the power used and held. A colony has none.
+struct GroundView
+{
+  std::vector<GroundField> fields;
+  bool footMoving = false;
+  std::int32_t arrayLevel = 0;
+  std::int32_t looksHeld = 0;
+  std::int32_t looksAtMost = 0;
+  std::int32_t looksPerDay = 0;
+  std::int32_t powerUsedTenths = 0;
+  std::int32_t powerHeldTenths = 0;
+
+  [[nodiscard]] bool Has() const noexcept
+  {
+    return !fields.empty();
+  }
+};
+
+/// A run's name, by its index: "Half a day", "A day", "2 days", "4 days", "A week" (D378).
+[[nodiscard]] std::wstring RunName(std::int32_t _run);
+
+/// The few words that say why a ground action may not be done: "The Array has no look to spend."
+[[nodiscard]] std::wstring GroundRefusalText(const GroundAction& _action, const BaseSnapshot& _base);
+
 /// What holds _level, to follow "Level 5": "needs Command 3", "needs Freighter researched at the Lab".
 [[nodiscard]] std::wstring LockText(ModuleKind _kind, const BoardLevel& _level);
 
@@ -633,6 +714,10 @@ struct BaseOrders
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;
   /// Every kind of module and every level of it, as the board shows them.
   std::function<std::vector<BoardRow>()> board;
+  /// The ground below the home station, and what can be done on each field (C-61); empty elsewhere.
+  std::function<GroundView()> ground;
+  /// Sends _action on _field: a look, a build, a move or a run. True when the order was sent.
+  std::function<bool(std::int32_t, const GroundAction&)> groundAct;
   /// Queues the next level of _kind on _site. True when the model accepted it.
   std::function<bool(std::uint32_t, ModuleKind)> enqueue;
   /// Cancels the build of _kind in the queue, with D126's refund. True when there was one.
@@ -650,6 +735,14 @@ struct BaseOrders
   [[nodiscard]] std::vector<BoardRow> Board() const
   {
     return board ? board() : std::vector<BoardRow>{};
+  }
+  [[nodiscard]] GroundView Ground() const
+  {
+    return ground ? ground() : GroundView{};
+  }
+  bool GroundAct(std::int32_t _field, const GroundAction& _action) const
+  {
+    return groundAct ? groundAct(_field, _action) : false;
   }
   bool Enqueue(std::uint32_t _site, ModuleKind _kind) const
   {

@@ -52,6 +52,15 @@ SHOTS = {
   'p-shipyard-parts': ('system-run-charter-settler', 'phone', ['seek:Build a settler', 'tap:Build a settler']),
   't-site-parts': ('system-run-charter-settler', 'tablet', ['at:1716,1428']),
   't-board-parts': ('system-run-charter-settler', 'tablet', ['tap:Build sites']),
+  # The ground (Station-Work 7.4, C-61): the disc, its fields, readings, works, foot and power, from the Power row.
+  # Read: three fields prospected from the sheet, and the Mine's field shown with its run.
+  'd-ground': ('system-run-charter-settler', 'desktop', ['tap:Power']),
+  't-ground': ('system-run-charter-settler', 'tablet', ['tap:Power']),
+  'p-ground': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites']),
+  'd-ground-read': ('system-run-charter-settler', 'desktop', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
+  't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
+  'p-ground-read': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', 'tap:Look', 'tap:6', 'tap:Look', 'tap:5', 'tap:Look', 'advance:1', 'tap:10']),
+  't-ground-start': ('system-run', 'tablet', ['tap:Power']),
   'p-topbar-stores': ('topbar-stores', 'phone', []),
   't-topbar-stores': ('topbar-stores', 'tablet', []),
   'd-system-two': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),

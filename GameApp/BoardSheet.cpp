@@ -144,7 +144,13 @@ BoardSheetResult BoardSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     budgets += std::format(L" · Parts {}", _base.parts);
   }
+  const float budgetsTop = y;
   y += _ui.Label({inner.left, y, inner.right, inner.bottom}, budgets, body, theme.text);
+  // The power opens the ground, which shows what draws it (C-61).
+  if (_base.powerHeldTenths > 0 && _ui.Area(NeuronClient::MakeId("board-power"), {inner.left, budgetsTop, inner.right, y}))
+  {
+    result.ground = true;
+  }
   y += spacing * 0.5f;
 
   // Each row's height: its name and chips on one line, and what holds it wrapped beneath.
