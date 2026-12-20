@@ -91,6 +91,11 @@ public:
   /// next level is its highest one's.
   [[nodiscard]] std::vector<BoardRow> Board(CommonLogic::SimTime _now) const;
 
+  /// The ground below the home station at _now (C-61): each field, its last reading, the works on it
+  /// and the foot, and what can be done there, allowed or not, by the shared rules and then the stores.
+  /// Empty where the outpost has no ground.
+  [[nodiscard]] GroundView Ground(CommonLogic::SimTime _now) const;
+
   /// The ships the Shipyard could build at _now (SA.3): survey ship, settler and guard ship, each with
   /// its cost and time and, when it may not be ordered, why, by the shared rules and then the stores.
   [[nodiscard]] std::vector<ShipOffer> ShipOffers(CommonLogic::SimTime _now) const;

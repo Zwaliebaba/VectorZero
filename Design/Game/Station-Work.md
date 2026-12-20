@@ -205,6 +205,35 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - any field may be read, near or far, and a field keeps only its last reading;
 - the seat works out the looks it holds now from the report, since no event marks one earned.
 
+**Decided (D407). The ground looks like a planet worked from above, as EVE's planetary view does, in look only.** The owner asked on 20 December 2026 that the mining look like EVE's planetary interaction, and chose, of the leader's three questions:
+- **look only.** The fields stay twelve and fixed, one works to a field, with the foot. D383 set aside a works with several heads, and section 3 set aside links and routes; neither comes back.
+- **the middle of the screen.** In landscape, the open ground takes the station's place, and its sheet beside it holds the rest. On a phone the sheet holds both.
+- **dark until read.** A field glows only once a look has read it, and an unread field is a faint dotted ring, so a look lights the map.
+- **Set aside:** heads placed on the ground; links that carry ore from the works to the foot; and keeping the disc inside the sheet.
+
+**Built (C-61).** The ground has a view. It opens from Power in the outpost's stats and from the power in the board's head.
+- **The surface.** In landscape it takes the middle of the screen. It is the body's own ground seen from above, dimmed so that the marks read over it.
+- **A read field** carries two translucent patches with a rim: its ore in rust over it, and its ice in cyan at its upper right. Each is wider and brighter by its word, poor, fair or rich, and dimmer as the reading ages.
+- **An unread field** is a dark node in a ring of dots.
+- **A works** is a ring around its field, in the colour of its state: amber while its first level is queued, blue-grey on the move, green while its run goes, and red once it has ended. A square marks a Mine and a diamond an Ice works.
+- **The foot** is two rings and a triangle in the accent. Dotted lines carry the power from the foot to each works.
+- **The sheet.** Its head gives the looks held, earned a day, and the power used and held. A field tapped shows its reading and its age, what stands on it and its run, and what can be done there, each with what it costs and takes, or why not:
+  - prospect it;
+  - build a Mine or an Ice works on the first free site;
+  - move a works to it;
+  - move the foot to it;
+  - set the run of the works on it, as five chips.
+- **The phone.** The sheet holds a smaller surface above the field, with a one-line key, and the chips take short names where the long ones do not fit in a row.
+- **A fix.** With every site taken, a new works on a field was offered as the next level of the works already built, and could be refused as "Needs 0 parts". It is now refused for the site.
+- **Pictures** on the three sizes are the owner's.
+
+**The leader's readings (D408),** until the owner confirms them:
+- a figure of Array 2 is drawn by its word too, and the words stand beside it in the sheet;
+- a reading's glow halves over its first three days and holds there;
+- a patch keeps within half the least distance between fields;
+- the run of a works is set on the ground and on its site's sheet both, so D406's Run tab stays: a run is set where the works is tapped, on the station or on the ground;
+- the look at the sky moves to C-63. The order of C-60 names a region, and a region stands only where an empire has settled. A newcomer before its first colony would have nothing to point at, so the order must first name a group or a body. That is a change to the wire, and belongs with C-63's hints for looks.
+
 ### The sky
 
 A look at the sky is pointed at a group or a body, and the answer comes back with its age. A look is also where a lead of the story can be found (`Game/Story.md`, section 4), in place of a new order for it.
@@ -381,9 +410,9 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 | C-59 | The runs: an order sets a works' run, and the rate is its level's, times its field's richness, times the run's. An ended run makes nothing. The home's own use of propellant stops with its works (D387). A colony keeps the plain rate | The rates of section 6, at every length. The scripted runs, the hosted run at Tessaly Reach (N-09) and the preview's scenarios set their runs, and the ADR's amendment lists every expectation that moved, as measured | C-58 |
 | C-60 | The looks: the Array earns them, its first effect in the core, and holds a day's worth. A look prospects a field, or `PointArray` spends one on the sky. A reading reaches the seat with its age and is kept | A reading's words follow the Array's level. The seat's readings and looks are in the save and the report | C-59 |
 | C-66 | Parts in the core: a batch in the Shipyard's queue, the count at home, `PartsShort` for a module's level from the fourth up, and D126's refund. No ship needs parts (D393). With its ADR | The figures C-65 chose. A colony's builds are unchanged, test for test. The lift gives no parts | C-60, C-65 |
-| C-61 | The ground's view: the body's disc with its fields, each reading and its age, the works, the foot and the power; the sheets that build, move and set a run; a look at the sky from the system map | Pictures on the three sizes for the owner | C-59, C-60 |
+| C-61 | The ground's view: the body's disc with its fields, each reading and its age, the works, the foot and the power; the sheets that build, move and set a run. The look at the sky moved to C-63 (D408) | Pictures on the three sizes for the owner | C-59, C-60 |
 | C-67 | Parts on screen: the Shipyard's sheet makes a batch, a site's sheet gives a level's parts beside its cost and says why not, and the board shows the count | Pictures on the three sizes for the owner | C-62, C-66 |
-| C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md` | The first sitting measured again against D50 | C-61, C-67 |
+| C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; a look at the sky from the system map, its order naming a group or a body (D408); D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md` | The first sitting measured again against D50 | C-61, C-67 |
 | C-64 | The logs and the gates: the run's log and `Tools/G0Report` name the new orders and print the actions a visit; D116's line for a visit's length leaves the report (D381); both gates of `MvpPlan.md` section 15 and `Playtests/C12-RunSheet.md` written for station work | The report reads a log of the new build | C-63 |
 
 **C-57's readings (D394).** The leader's, until the owner confirms them, made in building C-57 (ADR-084):

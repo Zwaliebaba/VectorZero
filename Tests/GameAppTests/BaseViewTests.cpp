@@ -15,6 +15,7 @@
 #include "EventRail.h"
 #include "FirstReport.h"
 #include "Flight.h"
+#include "GroundSheet.h"
 #include "Input.h"
 #include "Layout.h"
 #include "Ledger.h"
@@ -2053,6 +2054,76 @@ public:
     const BaseSnapshot snapshot = feed.Snapshot(At(6));
     Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(std::ranges::count_if(
                                           snapshot.rail, [](const RailItem& _item) { return _item.title == L"Lab was not built"; })));
+  }
+
+  TEST_METHOD(TheGroundShowsEachFieldWithItsReadingItsWorksAndTheFoot)
+  {
+    // C-61: three fields, the foot on the first, the Mine on the second with a day's run, and the third
+    // read at Array 1 two hours ago. The view carries each as the report has it, and its words say so.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const std::int32_t mineSite = report.state.sites[static_cast<std::size_t>(ModuleKind::Mine)];
+    CommonLogic::GroundState& ground = report.state.ground;
+    ground.fieldCount = 3;
+    ground.fields[0] = {0, 0};
+    ground.fields[1] = {500, 0};
+    ground.fields[2] = {-500, 300};
+    ground.foot = 0;
+    ground.works[0] = {mineSite, 1, false, 1, report.asOf + SimDuration::Days(1)};
+    ground.worksCount = 1;
+    ground.readings[2] = CommonLogic::FieldReading{report.asOf - SimDuration::Hours(2), false, 1300, 700};
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    const GameApp::GroundView view = feed.Ground(report.asOf);
+    Assert::AreEqual(std::size_t{3}, view.fields.size());
+    Assert::IsTrue(view.fields[0].foot && !view.fields[1].foot);
+    Assert::IsTrue(view.fields[1].works.has_value() && view.fields[1].works.value_or(GameApp::GroundWorks{}).kind == ModuleKind::Mine);
+    Assert::AreEqual(std::wstring(L"The foot stands here"), GameApp::FieldWorksText(view.fields[0], snapshot));
+    const std::wstring works = GameApp::FieldWorksText(view.fields[1], snapshot);
+    Assert::IsTrue(works.starts_with(std::format(L"Mine 1 on site {} · runs to ", mineSite + 1)), works.c_str());
+    Assert::AreEqual(std::wstring(L"Not read"), GameApp::FieldReadingText(view.fields[0], report.asOf));
+    Assert::AreEqual(std::wstring(L"Ore rich · Ice poor · read 2 h ago"), GameApp::FieldReadingText(view.fields[2], report.asOf));
+    // A free field offers a look, a Mine and an Ice works, the Mine's move and the foot's.
+    const auto kinds = [](const GameApp::GroundField& _field)
+    {
+      std::vector<GameApp::GroundActionKind> all;
+      all.reserve(_field.actions.size());
+      for (const GameApp::GroundAction& action : _field.actions)
+      {
+        all.push_back(action.kind);
+      }
+      return all;
+    };
+    using enum GameApp::GroundActionKind;
+    Assert::IsTrue(kinds(view.fields[2]) == std::vector{Prospect, Build, Build, MoveWorks, MoveFoot});
+    Assert::AreEqual(std::wstring(L"Prospect"), GameApp::GroundActionName(view.fields[2].actions[0]));
+    Assert::AreEqual(std::wstring(L"Build an Ice works"), GameApp::GroundActionName(view.fields[2].actions[2]));
+    Assert::AreEqual(std::format(L"Move the Mine on site {} here", mineSite + 1), GameApp::GroundActionName(view.fields[2].actions[3]));
+  }
+
+  TEST_METHOD(WithEverySiteTakenTheGroundSaysANewWorksNeedsASite)
+  {
+    // C-61: with no site free a new works on a field is refused for the site, and never stands for the
+    // next level of the works already built, which a build with no site would name.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.state.fewerSites = report.state.Sites() - report.state.SitesUsed();
+    CommonLogic::GroundState& ground = report.state.ground;
+    ground.fieldCount = 2;
+    ground.fields[0] = {0, 0};
+    ground.fields[1] = {500, 0};
+    ground.foot = 0;
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const GameApp::GroundView view = feed.Ground(report.asOf);
+    const auto build =
+      std::ranges::find_if(view.fields[1].actions, [](const GameApp::GroundAction& _action)
+                           { return _action.kind == GameApp::GroundActionKind::Build && _action.module == ModuleKind::IceWorks; });
+    Assert::IsTrue(build != view.fields[1].actions.end());
+    Assert::IsTrue(build->refusal == CommonLogic::BuildRefusal::NoFreeSite);
+    const std::wstring words = GameApp::GroundRefusalText(*build, feed.Snapshot(report.asOf));
+    Assert::IsTrue(words.find(L"part") == std::wstring::npos, words.c_str());
   }
 
   TEST_METHOD(AFourthLevelAtHomeShowsItsPartsAndWhyNot)

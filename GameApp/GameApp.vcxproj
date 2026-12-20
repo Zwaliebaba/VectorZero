@@ -188,6 +188,7 @@
     <ClInclude Include="BaseScreen.h" />
     <ClInclude Include="BaseStation.h" />
     <ClInclude Include="BoardSheet.h" />
+    <ClInclude Include="GroundSheet.h" />
     <ClInclude Include="Arrival.h" />
     <ClInclude Include="ArrivalScreen.h" />
     <ClInclude Include="BodyCard.h" />
@@ -263,6 +264,7 @@
     <ClCompile Include="BaseScreen.cpp" />
     <ClCompile Include="BaseStation.cpp" />
     <ClCompile Include="BoardSheet.cpp" />
+    <ClCompile Include="GroundSheet.cpp" />
     <ClCompile Include="Arrival.cpp" />
     <ClCompile Include="ArrivalScreen.cpp" />
     <ClCompile Include="BodyCard.cpp" />

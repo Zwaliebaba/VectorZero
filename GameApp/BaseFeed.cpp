@@ -694,6 +694,134 @@ std::vector<SiteOffer> BaseFeed::Offers(std::uint32_t _site, SimTime _now) const
   return offers;
 }
 
+GroundView BaseFeed::Ground(SimTime _now) const
+{
+  GroundView view;
+  if (!m_report.has_value() || !m_report->state.ground.Has())
+  {
+    return view;
+  }
+  const CommonLogic::OutpostState& state = m_report->state;
+  const CommonLogic::GroundState& ground = state.ground;
+  const GoodReading materials = StoreAt(CommonLogic::Resource::Materials, _now);
+  const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
+  // The rules first, as the server asks them when the order lands, then the stores above their reserves.
+  const auto rule = [&](std::optional<BuildRefusal> _refusal, const ModuleCost& _cost)
+  {
+    if (m_names.governed)
+    {
+      return std::optional<BuildRefusal>{BuildRefusal::Governed};
+    }
+    if (!_refusal.has_value() && (materials.amountTenths - materials.reserveTenths < _cost.materialsTenths ||
+                                  propellant.amountTenths - propellant.reserveTenths < _cost.propellantTenths))
+    {
+      return std::optional<BuildRefusal>{BuildRefusal::GoodsShort};
+    }
+    return _refusal;
+  };
+  // A new works goes on the lowest free site, as a tap there would put it.
+  std::optional<std::int32_t> freeSite;
+  for (std::int32_t site = 0; site < state.Sites() && !freeSite.has_value(); ++site)
+  {
+    if (!state.ModuleAt(site).has_value())
+    {
+      freeSite = site;
+    }
+  }
+  const std::int32_t arrayLevel = state.Level(ModuleKind::Array);
+  view.footMoving = ground.footMoving;
+  view.arrayLevel = arrayLevel;
+  view.looksHeld = CommonLogic::LooksAt(ground.looks, arrayLevel, std::max(_now, ground.looks.since)).held;
+  view.looksAtMost = CommonLogic::LooksHeldAtMost(arrayLevel);
+  view.looksPerDay = CommonLogic::LooksPerDay(arrayLevel);
+  view.powerUsedTenths = state.PowerUsedTenths();
+  view.powerHeldTenths = state.PowerHeldTenths();
+  for (std::int32_t index = 0; index < ground.fieldCount; ++index)
+  {
+    GroundField field;
+    field.index = index;
+    field.place = ground.fields[static_cast<std::size_t>(index)];
+    field.reading = ground.readings[static_cast<std::size_t>(index)];
+    field.foot = ground.foot == index;
+    const auto standing = std::ranges::find(ground.Works(), index, &CommonLogic::WorksPlace::field);
+    if (standing != ground.Works().end())
+    {
+      GroundWorks works;
+      works.kind = state.ModuleAt(standing->site).value_or(ModuleKind::Mine);
+      works.site = standing->site;
+      works.level = state.LevelAt(standing->site);
+      works.moving = standing->moving;
+      works.run = standing->run;
+      works.runUntil = standing->runUntil;
+      works.drawTenths = ground.DrawTenths(index, ground.foot);
+      field.works = works;
+    }
+
+    GroundAction look;
+    look.kind = GroundActionKind::Prospect;
+    look.refusal =
+      m_names.governed ? std::optional<BuildRefusal>{BuildRefusal::Governed} : CommonLogic::ProspectRefusalFor(state, index, _now);
+    field.actions.push_back(look);
+    if (!field.works.has_value())
+    {
+      for (const ModuleKind kind : {ModuleKind::Mine, ModuleKind::IceWorks})
+      {
+        GroundAction build;
+        build.kind = GroundActionKind::Build;
+        build.module = kind;
+        build.site = freeSite.value_or(CommonLogic::NO_SITE);
+        build.cost = CommonLogic::BuildCost(kind, 1);
+        build.duration = CommonLogic::BuildDuration(kind, 1);
+        build.drawTenths = ground.DrawTenths(index, ground.foot);
+        // With no free site the core would name the works standing, so the field says why none can be built.
+        build.refusal = rule(freeSite.has_value() ? CommonLogic::RefusalFor(state, kind, freeSite, index)
+                                                  : std::optional<BuildRefusal>{BuildRefusal::NoFreeSite},
+                             build.cost);
+        field.actions.push_back(build);
+      }
+      for (const CommonLogic::WorksPlace& works : ground.Works())
+      {
+        GroundAction move;
+        move.kind = GroundActionKind::MoveWorks;
+        move.module = state.ModuleAt(works.site).value_or(ModuleKind::Mine);
+        move.site = works.site;
+        move.duration = CommonLogic::SimDuration::Minutes(CommonLogic::WORKS_MOVE_MINUTES);
+        move.drawTenths = ground.DrawTenths(index, ground.foot);
+        move.refusal = rule(CommonLogic::MoveRefusalFor(state, works.site, index), {});
+        field.actions.push_back(move);
+      }
+    }
+    if (!field.foot)
+    {
+      GroundAction foot;
+      foot.kind = GroundActionKind::MoveFoot;
+      foot.cost = {std::int64_t{CommonLogic::FOOT_MOVE_MATERIALS} * CommonLogic::TENTHS_PER_UNIT,
+                   std::int64_t{CommonLogic::FOOT_MOVE_PROPELLANT} * CommonLogic::TENTHS_PER_UNIT};
+      foot.duration = CommonLogic::SimDuration::Minutes(CommonLogic::FOOT_MOVE_MINUTES);
+      foot.drawTenths = ground.DrawnTenths(index);
+      foot.refusal = rule(CommonLogic::FootRefusalFor(state, index), foot.cost);
+      field.actions.push_back(foot);
+    }
+    if (field.works.has_value())
+    {
+      for (std::int32_t run = 0; run < static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS); ++run)
+      {
+        GroundAction set;
+        set.kind = GroundActionKind::SetRun;
+        set.module = field.works->kind;
+        set.site = field.works->site;
+        set.run = run;
+        set.duration = CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[static_cast<std::size_t>(run)]);
+        set.rateThousandths = CommonLogic::RUN_RATE_THOUSANDTHS[static_cast<std::size_t>(run)];
+        set.refusal = rule(CommonLogic::RunRefusalFor(state, field.works->site, run), {});
+        field.actions.push_back(set);
+      }
+    }
+    view.fields.push_back(std::move(field));
+  }
+  return view;
+}
+
 std::vector<BoardRow> BaseFeed::Board(SimTime _now) const
 {
   std::vector<BoardRow> rows;
@@ -991,6 +1119,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
   BaseOrders orders;
   orders.offers = [this, _now](std::uint32_t _site) { return Offers(_site, _now); };
   orders.board = [this, _now] { return Board(_now); };
+  orders.ground = [this, _now] { return Ground(_now); };
   orders.shipOffers = [this, _now]() { return ShipOffers(_now); };
   orders.sendOptions = [this, _now](const SendRequest& _request) { return SendOptions(_request, _now); };
   orders.researchOffers = [this, _now]() { return ResearchOffers(_now); };
@@ -1042,6 +1171,38 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.outpost = outpost;
     request.outpostSite = static_cast<std::int32_t>(_site);
     request.pool = static_cast<std::uint32_t>(_run);
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
+  };
+  // The ground's orders (C-58 to C-60): each names the field it is for as the field + 1 (Order.h).
+  orders.groundAct = [_orders, region, outpost](std::int32_t _field, const GroundAction& _action)
+  {
+    CommonLogic::OrderRequest request;
+    request.recipient = region;
+    request.outpost = outpost;
+    request.pool = static_cast<std::uint32_t>(_field + 1);
+    switch (_action.kind)
+    {
+    case GroundActionKind::Prospect:
+      request.kind = CommonLogic::OrderKind::Prospect;
+      break;
+    case GroundActionKind::Build:
+      request.kind = CommonLogic::OrderKind::Build;
+      request.module = _action.module;
+      request.outpostSite = _action.site;
+      break;
+    case GroundActionKind::MoveWorks:
+      request.kind = CommonLogic::OrderKind::MoveWorks;
+      request.outpostSite = _action.site;
+      break;
+    case GroundActionKind::MoveFoot:
+      request.kind = CommonLogic::OrderKind::MoveFoot;
+      break;
+    case GroundActionKind::SetRun:
+      request.kind = CommonLogic::OrderKind::SetRun;
+      request.outpostSite = _action.site;
+      request.pool = static_cast<std::uint32_t>(_action.run);
+      break;
+    }
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   // The Shipyard's orders (SA.3, ADR-034).
