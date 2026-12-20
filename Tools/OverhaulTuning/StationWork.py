@@ -1,15 +1,15 @@
-"""Station work (D372 to D386, the plan's C-56): stage B's player, with the home station worked by hand.
+"""Station work (D373 to D387, the plan's C-56): stage B's player, with the home station worked by hand.
 
 `Model.py --station-work` runs it. It plays stage B's greedy player to the end of day 28 and adds what station work
-decides for the home station, Cradle, and for no other settlement (D373):
+decides for the home station, Cradle, and for no other settlement (D374):
 
-- the ground as fields on the body's disc, each with a richness in ore and in ice (D377), which thins where it is
-  worked, recovers where it rests, and drifts of itself (D383);
-- several Mines and Ice works, each on a build site and on a field of its own, at the first one's cost (D381, D386);
-- power, which Command's level gives and a works draws by its distance from the foot, and the foot moved (D382);
-- the run of a Mine or an Ice works, from half a day to a week, and nothing made once it has ended (D376, D384);
-- the home's own use of propellant, which stops when no works is on a run (D385);
-- the Array's looks, one budget for the ground and the sky (D377).
+- the ground as fields on the body's disc, each with a richness in ore and in ice (D378), which thins where it is
+  worked, recovers where it rests, and drifts of itself (D384);
+- several Mines and Ice works, each on a build site and on a field of its own, at the first one's cost (D382, D387);
+- power, which Command's level gives and a works draws by its distance from the foot, and the foot moved (D383);
+- the run of a Mine or an Ice works, from half a day to a week, and nothing made once it has ended (D377, D385);
+- the home's own use of propellant, which stops when no works is on a run (D386);
+- the Array's looks, one budget for the ground and the sky (D378).
 
 What it prints is what C-56 asks for: the actions of a visit, the founding's day, the share of its plain output a
 station makes, and the propellant store over an absence, for the keen, normal and busy patterns and for two visits a
@@ -52,8 +52,8 @@ def BaseKind(key):
 
 
 def WorksModules():
-  """Today's modules, and the further Mines and Ice works a home station may hold (D381): each the first one's
-  steps, cost and staff, level for level (D386)."""
+  """Today's modules, and the further Mines and Ice works a home station may hold (D382): each the first one's
+  steps, cost and staff, level for level (D387)."""
   modules = dict(T.MODULES)
   for kind, keys in KEYS.items():
     first = T.MODULES[kind]
@@ -83,7 +83,7 @@ class Figures:
     self.powerPerRadius = T.W_POWER_PER_RADIUS
     self.footCost = T.W_FOOT_COST
     self.footMinutes = T.W_FOOT_MINUTES
-    self.sites = T.COMMAND_SITES_CRADLE     # today's: a further works takes one of them (D381)
+    self.sites = T.COMMAND_SITES_CRADLE     # today's: a further works takes one of them (D382)
     self.footAt = T.W_FOOT_AT
     self.looksPerDay = T.W_LOOKS_PER_DAY
     self.looksHeldDays = T.W_LOOKS_HELD_DAYS
@@ -165,7 +165,7 @@ class RunW(B.RunB):
     self.away = away                   # (first day, last day) with no visit, or None
     self.foresees = foresees           # whether the player sets a run that covers the time it will be away
     self.prospects = prospects         # whether the player spends looks on the ground
-    self.stance = stance               # 'more' works close by, or 'fewer' further away (D382)
+    self.stance = stance               # 'more' works close by, or 'fewer' further away (D383)
     self.fields, self.foot = MakeGround(self.figures)
     halfDay = self.figures.runs[0]
     self.works = {}                    # module -> its field, its run and its move
@@ -250,9 +250,9 @@ class RunW(B.RunB):
           else:
             propellant += made
         if running:
-          propellant -= T.SETTLEMENT_PROPELLANT_USE_PER_DAY   # D385: the home's own use stops with the works
+          propellant -= T.SETTLEMENT_PROPELLANT_USE_PER_DAY   # D386: the home's own use stops with the works
       else:
-        # Veil keeps today's plain rate: station work is the home station's alone (D373), read as Cradle's.
+        # Veil keeps today's plain rate: station work is the home station's alone (D374), read as Cradle's.
         if modules.get('Mine'):
           materials += self.MineMaterials(modules['Mine'])
         if modules.get('Ice works'):
@@ -532,7 +532,7 @@ class RunW(B.RunB):
 
   def WeighTheFoot(self, decisions):
     """Once a day: moves the foot when the ground read from another field would make a quarter more than this one.
-    The foot's move is paid at once and takes its hours outside the build queue (a guess: D382 calls it a build);
+    The foot's move is paid at once and takes its hours outside the build queue (a guess: D383 calls it a build);
     the works that change field are sent with it, and every works makes nothing until it stands."""
     t = self.t
     if self.footUntil is not None and t < self.footUntil:
@@ -642,7 +642,7 @@ def Checks(upkeep=True):
   print('(stage B\'s player and settings, with the home station worked by hand; "today" is the same player without it)')
   PrintGround()
 
-  print('\nA visit\'s actions against D374\'s about 20, twice a day, by week, the first sitting apart: the mean of a')
+  print('\nA visit\'s actions against D375\'s about 20, twice a day, by week, the first sitting apart: the mean of a')
   print('visit, its least and most, and the mean\'s parts: choices + offers + runs and moves + looks; then a day\'s')
   print('actions, and the estimate of a visit\'s minutes, the mean and the longest:')
   for run in runs:
@@ -737,7 +737,7 @@ def Absence():
   """An absence of four days, days 15 to 18, by a busy player: with the run it would set if it foresaw it, and with
   the half-day run it always sets."""
   print('\n== An absence: the busy player, balanced, away on days 15 to 18 ==')
-  print('(no visit between day 14 at 20:00 and day 19 at 08:00; D385: the home\'s own use stops with the works)')
+  print('(no visit between day 14 at 20:00 and day 19 at 08:00; D386: the home\'s own use stops with the works)')
   for foresees in (True, False):
     run = RunW('busy', 'balanced', away=(15, 18), foresees=foresees)
     run.Play()
@@ -785,12 +785,12 @@ def Sweeps():
       run.Play()
       print(f'  {label:26s} {pattern:6s}: {Line(run)}')
 
-  print('\nAs tabled, and the player\'s two stances (D382): more works close by, which the checks above play, or fewer')
+  print('\nAs tabled, and the player\'s two stances (D383): more works close by, which the checks above play, or fewer')
   print('further away:')
   Play('more, close by')
   Play('fewer, further away', stance='fewer')
 
-  print('\nThe half-day run\'s length (D384 chose 14 hours):')
+  print('\nThe half-day run\'s length (D385 chose 14 hours):')
   for hours in (12, 14, 16):
     runs = ((T.W_RUNS[0][0], hours * HOUR, T.W_RUNS[0][2]),) + T.W_RUNS[1:]
     Play(f'{hours} hours', figures=Figures(runs=runs))
@@ -838,6 +838,6 @@ def Sweeps():
   for seed in (382, 383):
     Play(f'seed {seed}', figures=Figures(seed=seed))
 
-  print('\nToward D374\'s about 20 actions a visit: a busier ground, of 18 fields, with more power, sites and looks:')
+  print('\nToward D375\'s about 20 actions a visit: a busier ground, of 18 fields, with more power, sites and looks:')
   Play('busier', figures=Figures(fields=18, spacing=0.3, power=[16, 24, 32, 40, 48], sites=[8, 10, 12, 14, 16],
                                  looksPerDay=[12, 15, 18, 21]))
