@@ -440,7 +440,7 @@ public:
     const auto zoom = DrawSky(device, SkyBasis(), 3.0f * SKY_FOCAL_PIXELS, SKY_FOCAL_PIXELS);
     // SkyBasis puts the axis at (264, 138). At triple magnification every third pixel centre coincides
     // with a wide pixel centre. Bright peaks there must already be bright in the wide view.
-    constexpr std::size_t ROW = 4 * TexturedSlab::WIDTH_PIXELS;
+    constexpr std::size_t ROW = static_cast<std::size_t>(TexturedSlab::WIDTH_PIXELS) * 4;
     std::size_t peaks = 0;
     double difference = 0.0;
     for (std::size_t y = 7; y + 6 < TexturedSlab::HEIGHT_PIXELS; y += 3)
@@ -472,7 +472,7 @@ public:
     NeuronClient::GraphicsDevice device;
     Assert::IsTrue(device.Create(true));
     const auto sky = DrawSky(device, basis, 13'287.72f, 0.0f);
-    constexpr std::size_t ROW = 4 * TexturedSlab::WIDTH_PIXELS;
+    constexpr std::size_t ROW = static_cast<std::size_t>(TexturedSlab::WIDTH_PIXELS) * 4;
     double step = 0.0;
     for (std::size_t x = 90; x <= 360; ++x)
     {
