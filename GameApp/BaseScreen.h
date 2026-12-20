@@ -3,6 +3,7 @@
 #include "AnswerSheet.h"
 #include "BaseModel.h"
 #include "BaseStation.h"
+#include "BoardSheet.h"
 #include "EventRail.h"
 #include "OfferSheet.h"
 #include "PlanSheet.h"
@@ -310,6 +311,8 @@ private:
   [[nodiscard]] float ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
   /// Whether the ships panel ends in home's supply rule: at home, once the seat knows a colony.
   [[nodiscard]] static bool SupplyRow(const BaseSnapshot& _base) noexcept;
+  /// Opens the board in the sheet's place, closing any other sheet.
+  void OpenBoard() noexcept;
   void ShowShipsPanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// "+ Queue construction" (D180): the site sheet on the first free site, or, with none free, a
   /// picker of the upgrades the built sites offer.
@@ -377,6 +380,7 @@ private:
   RequestSheet m_request;
   PlanSheet m_plan;     // a governed colony's plan (SB.9)
   SupplySheet m_supply; // home's supply rule (SB.4)
+  BoardSheet m_board;   // every module and level (Game/Station-Work.md, "The board")
   SendSheet m_send;
   std::optional<std::uint32_t> m_sendAnswers; // the request the send sheet's send answers, opened by its Alter (D243)
   bool m_offersSystem = false;

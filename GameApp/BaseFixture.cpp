@@ -342,6 +342,7 @@ BaseOrders BaseFixture::Orders()
 {
   BaseOrders orders;
   orders.offers = [this](std::uint32_t _site) { return Offers(_site); };
+  orders.board = [this] { return m_feed.Board(m_now); };
   orders.enqueue = [this](std::uint32_t _site, ModuleKind _kind) { return Enqueue(_site, _kind); };
   orders.cancel = [this](ModuleKind _kind) { return Cancel(_kind); };
   return orders;

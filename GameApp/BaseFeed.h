@@ -86,6 +86,11 @@ public:
   /// site, every kind that takes a site; on a built one, its own; on WALLS, Defences.
   [[nodiscard]] std::vector<SiteOffer> Offers(std::uint32_t _site, CommonLogic::SimTime _now) const;
 
+  /// Every kind of module at _now, and each level its table has: what stands, what is queued, what can
+  /// be queued now, and what is locked and by what (Game/Station-Work.md, "The board"). A works'
+  /// next level is its highest one's.
+  [[nodiscard]] std::vector<BoardRow> Board(CommonLogic::SimTime _now) const;
+
   /// The ships the Shipyard could build at _now (SA.3): survey ship, settler and guard ship, each with
   /// its cost and time and, when it may not be ordered, why, by the shared rules and then the stores.
   [[nodiscard]] std::vector<ShipOffer> ShipOffers(CommonLogic::SimTime _now) const;

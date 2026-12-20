@@ -438,6 +438,7 @@ void BaseScreen::OpenSend(const SendRequest& _request) noexcept
   m_request.Close();
   m_plan.Close();
   m_supply.Close();
+  m_board.Close();
   m_selected.reset();
   m_send.Open(_request);
   m_sendAnswers.reset();
@@ -466,6 +467,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_board.Close();
     m_send.Close();
     m_sheet.Open(_jump.index, _jump.module);
     break;
@@ -477,6 +479,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_board.Close();
     m_send.Close();
     m_answer.Open(_jump.index);
     break;
@@ -488,6 +491,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_board.Close();
     m_send.Close();
     m_offer.Open(_jump.index);
     break;
@@ -500,6 +504,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_send.Close();
     m_plan.Close();
     m_supply.Close();
+    m_board.Close();
     m_request.Open(_jump.index);
     break;
   case RailJump::Kind::Queue:
@@ -519,6 +524,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_board.Close();
     m_send.Close();
     m_answer.OpenStanding(static_cast<CommonLogic::SituationKind>(_jump.index));
     break;
@@ -594,6 +600,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_board.Close();
     m_send.Close();
     m_selected.reset();
   }
@@ -646,10 +653,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_board.Close();
     m_send.Close();
   }
   const bool sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
-                         m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen();
+                         m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen() ||
+                         m_board.IsOpen();
   // On a tablet an open sheet takes the Operations rail's place, its open column, and the rail comes back when the
   // sheet closes (D311): the station keeps the middle of the screen at its size with no sheet.
   const bool sheetOverRail = landscape && sheetOpen && _ui.Class() == NeuronClient::SizeClass::TwoPanes;
@@ -1117,6 +1126,25 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
     }
   }
+  else if (sheetArea.has_value() && m_board.IsOpen())
+  {
+    // The board (Game/Station-Work.md): a row it opens goes to its site's sheet, on that module's next level.
+    const std::vector<BoardRow> rows = _orders.Board();
+    const BoardSheetResult sheet = m_board.Show(_ui, *sheetArea, _base, rows);
+    if (sheet.open.has_value())
+    {
+      m_board.Close();
+      if (sheet.open->site != WALLS)
+      {
+        m_selected = sheet.open->site;
+      }
+      m_sheet.Open(sheet.open->site, sheet.open->kind);
+    }
+    if (sheet.close)
+    {
+      m_board.Close();
+    }
+  }
   else if (sheetArea.has_value() && sending.has_value())
   {
     const std::vector<SendOption> options = _orders.SendOptions(*sending);
@@ -1140,7 +1168,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   result.refused = result.refused && !result.queued;
   result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
-                     m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen();
+                     m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen() ||
+                     m_board.IsOpen();
   if (m_offersSystem)
   {
     result.system = WentOut(_ui);
@@ -1403,6 +1432,11 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
       line = join();
     }
     _ui.LabelLine(_area, line, OneLine(_ui), placeMarked ? theme.accent : theme.mutedText);
+    // The line opens the board, which shows what holds the sites and the staff (Game/Station-Work.md).
+    if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-board"), _area))
+    {
+      OpenBoard();
+    }
     return;
   }
 
@@ -1431,8 +1465,13 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
     y += lineHeight;
   };
   row(L"Command", std::format(L"level {}", _base.commandLevel), false);
+  const float budgets = y;
   row(L"Build sites", sites, false);
   row(L"Staffing", staff, false);
+  if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-board"), {inner.left, budgets, inner.right, y}))
+  {
+    OpenBoard();
+  }
   if (!light.empty())
   {
     row(lightLabel, light, placeMarked);
@@ -2972,8 +3011,14 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
     y += line * 1.1f;
   };
   row(L"Command level", std::to_wstring(_base.commandLevel));
+  // The sites and the staff open the board, which shows what holds them (Game/Station-Work.md).
+  const float budgets = y;
   row(L"Build sites", std::format(L"{} / {}", _base.SitesUsed(), _base.sites.size()));
   row(L"Staff assigned", std::format(L"{} / {}", _base.staffNeeded, _base.staffHoused));
+  if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-board"), {_area.left, budgets, _area.right, y}))
+  {
+    OpenBoard();
+  }
   if (!_base.nearPlaces.empty())
   {
     // What light delay is, in a note its row opens when tapped or clicked, the same on every device (D313).
@@ -3194,6 +3239,7 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       m_request.Close();
       m_send.Close();
       m_supply.Close();
+      m_board.Close();
       m_plan.Open(plan);
     }
   }
@@ -3390,9 +3436,23 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       m_request.Close();
       m_send.Close();
       m_plan.Close();
+      m_board.Close();
       m_supply.Open(supply);
     }
   }
+}
+
+void BaseScreen::OpenBoard() noexcept
+{
+  m_selected.reset();
+  m_sheet.Close();
+  m_answer.Close();
+  m_offer.Close();
+  m_request.Close();
+  m_send.Close();
+  m_plan.Close();
+  m_supply.Close();
+  m_board.Open();
 }
 
 bool BaseScreen::SupplyRow(const BaseSnapshot& _base) noexcept
