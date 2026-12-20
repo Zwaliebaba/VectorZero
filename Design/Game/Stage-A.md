@@ -32,7 +32,7 @@ Before the overhaul, the build started in month 3 with the empire already built 
 
 ### 2.2 What is kept
 
-**Decided (D80). Short visits are the one commitment held as hard.** A visit takes 5 to 10 minutes at any empire size, and nothing urgent happens at night (D10, and the fourth test of D33). The owner was offered three other commitments to hold as hard, that every fact carries its age, that standing orders lead and that the game is touch-first, and left all three open for trade. The owner then decided two of them: the age of a fact, drawn instead of written (D81), and touch-first (D83). Whether standing orders lead stays open for trade.
+**Decided (D80). Short visits are the one commitment held as hard.** A visit takes 5 to 10 minutes at any empire size, and nothing urgent happens at night (D10, and the fourth test of D33). *Amended on 20 December 2026: a visit is about 15 minutes, twice a day (D374), and an untended home station makes less (D373), which trades against the fourth test where this held it as hard. The leader's reading is that the night stays held: a tended station is whole for half a day (`Game/Station-Work.md`, section 1).* The owner was offered three other commitments to hold as hard, that every fact carries its age, that standing orders lead and that the game is touch-first, and left all three open for trade. The owner then decided two of them: the age of a fact, drawn instead of written (D81), and touch-first (D83). Whether standing orders lead stays open for trade.
 
 **It changes how the five tests of D33 are held, and not what they say.** D33 already makes them tests and not laws (D8). For the overhaul one of them, the fourth, is held as hard through D10; the third, every fact carries its age, is kept by D81 in a drawn form; and standing orders leading (the second test, with D7) is one the overhaul may trade against, saying so when it does. D33's text stands.
 
@@ -140,7 +140,7 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Decided (D92). The event rail replaces the Briefing's "what needs me, and by when?".** *It is the Operations panel since D208 (`UIDesignSystem.md` 6.2), and that is its name in these pages.* It is a compact strip of cards along the edge of whichever view is open: decisions first, then news, then what is due. A card jumps to the place it concerns. The base and the map stay the main thing on screen.
 
-**Recommended because** this answer is what keeps a visit to 5–10 minutes (D10). Without it, the player hunts across planets for what changed.
+**Recommended because** this answer is what keeps a visit to 5–10 minutes (D10; about 15 minutes since D374). Without it, the player hunts across planets for what changed.
 
 **Set aside:** markers on the map and the base only, with no list; and keeping a restyled Briefing page as a tab.
 
@@ -239,7 +239,7 @@ The owner gave no reason, so none is written. `Outpost-Modules.md` 3.1's figures
 **Decided (D116). Gate G0, "the first week", for A.**
 
 - **Pass:** each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three. And a newcomer finishes the first session, D50's three things in flight and one standing answer, with only the hints in the game.
-- **Change course:** if the median visit is longer than 10 minutes by day 4, the median of day 4's own visits (D168), the build queue and the rail are revisited before B. Visit length is measured, but it is not a pass criterion.
+- **Change course:** if the median visit is longer than 10 minutes by day 4, the median of day 4's own visits (D168), the build queue and the rail are revisited before B. Visit length is measured, but it is not a pass criterion. *Open since D374, which sets a visit at about 15 minutes: what replaces the 10 minutes is the owner's to choose before the cut (`Game/Station-Work.md`, section 6).*
 
 **Set aside:** visit length as a pass criterion; and "every visit ends with something in motion and a next-news time" as a criterion, which the owner did not choose.
 
@@ -271,12 +271,12 @@ The owner decided these on 7 December 2026, after the model of `Outpost-Modules.
 - More to build at home, which means more content to write and balance.
 - Recurring raider pressure.
 
-**Decided (D121). Attendance does not pay, and that is accepted.**
+**Decided (D121, D373). Attendance does not pay beyond keeping the home station tended.**
 
-- Two visits a day is enough. Extra visits are for pleasure, not advantage.
-- D10's "a few visits a day" is read as the comfortable rhythm, not the optimum.
-- It follows pillar 4: being at the screen at the right hour buys nothing.
-- An opportunity therefore expires later than the longest gap between a busy player's visits.
+- An untended home station makes less until the player returns (D373; `Game/Station-Work.md`). Until 20 December 2026 this read "Attendance does not pay, and that is accepted", and followed pillar 4; D373 trades against that pillar.
+- **A reading, until the owner confirms it:** a tended station is whole for half a day, so two visits a day is still enough, and extra visits are for pleasure, not advantage.
+- D10's rhythm is twice a day (D374).
+- An opportunity expires later than the longest gap between a busy player's visits.
 
 **Set aside:** tuning so that three or four visits a day beat two by a small margin.
 
