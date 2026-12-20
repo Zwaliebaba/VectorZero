@@ -25,7 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from Kit import BLENDER_VERSION  # noqa: E402
-from GltfModel import BUDGET_BYTES, BUDGET_VERTICES, ReadGltf, TableBytes  # noqa: E402
+from GltfModel import ReadGltf, TableBytes  # noqa: E402
 from PartNames import PART_IDS  # noqa: E402
 from Parts import Builders  # noqa: E402
 from WriteGlb import MODELS, ROOT, GlbBytes, Write  # noqa: E402
@@ -110,8 +110,8 @@ def Main():
     extent = ' x '.join(f'{high[axis] - low[axis]:.1f}' for axis in range(3))
     print(f'{name:<12} {vertexCount:>8} {triangleCount:>9}  {extent}')
   vertexTotal = sum(figure[1] for figure in figures)
-  print(f'{len(figures)} parts, {vertexTotal} of {BUDGET_VERTICES} vertices, {sum(figure[2] for figure in figures)} '
-        f'triangles, {len(table)} of {BUDGET_BYTES} bytes, built in {built:.1f} s with Blender {BLENDER_VERSION}')
+  print(f'{len(figures)} parts, {vertexTotal} vertices, {sum(figure[2] for figure in figures)} '
+        f'triangles, {len(table)} bytes, built in {built:.1f} s with Blender {BLENDER_VERSION}')
 
   wrong = []
   if arguments.check:

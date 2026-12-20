@@ -4,7 +4,7 @@
   python3 Tools/StationModels/TestCheck.py
 
 It needs no Blender. Each case is a small glTF binary file made in memory: the forms of an accessor, node transforms,
-flat normals, shared corners, each fault, the glow rule, textures and their refusals (ADR-079), the palette across two files, a missing attach node, the budget
+flat normals, shared corners, each fault, the glow rule, textures and their refusals (ADR-079), the palette across two files, a missing attach node
 and the header. NeuronClientTests' GltfModelTests holds the C++ loader to the same cases. It fails unless each case is as
 expected and the committed files read clean.
 """
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from Check import MODELS, CheckAll, CheckHeader, CheckOnAxis, OrderedNames  # noqa: E402
 from PartNames import REQUIRED_NODES  # noqa: E402
-from GltfModel import BUDGET_VERTICES, F32, GltfFault, GltfPart, CheckAttaches, CheckBudget, Palette, ReadGltf  # noqa: E402
+from GltfModel import F32, GltfFault, CheckAttaches, Palette, ReadGltf  # noqa: E402
 
 SQUARE = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]
 UP = [(0.0, 0.0, 1.0)] * 4
@@ -261,11 +261,6 @@ def Main():
               'extensions.KHR_lights_punctual.lights[0].spot', 'inner < outer')
   ExpectFault('a node naming no light', WithLight({'type': 'point'}, {'light': 1}), 'nodes[1].extensions.KHR_lights_punctual.light',
               'names none')
-
-  big = GltfPart()
-  big.vertices = [((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0)] * (BUDGET_VERTICES // 2 + 1)
-  over = CheckBudget([('A', big), ('B', big)])
-  Expect('over the budget', len(over) == 1 and over[0].startswith('B.glb'), f'{over}')
 
   names = OrderedNames()
   header = ('enum class StationPart : std::uint32_t\n{\n' + ''.join(f'  {name} = {at},\n' for at, name in enumerate(names)) +
