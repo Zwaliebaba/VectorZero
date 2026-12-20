@@ -34,23 +34,27 @@ namespace GameLogicTests
 
 /// The runs a player sets at a visit (C-59, D378): every works of _outpost's ground that stands, and
 /// whose run ends by _nextVisit, is set on the shortest run that lasts until then, or on the longest. It
-/// is what the pacing model's player does (Tools/OverhaulTuning/StationWork.py, SetRuns).
-inline void SetRunsUntil(GameLogic::Universe& _universe, std::uint32_t _outpost, CommonLogic::SimTime _nextVisit)
+/// is what the pacing model's player does (Tools/OverhaulTuning/StationWork.py, SetRuns). How many were
+/// set.
+inline std::size_t SetRunsUntil(GameLogic::Universe& _universe, std::uint32_t _outpost, CommonLogic::SimTime _nextVisit)
 {
   const GameLogic::Ground* const ground = _universe.Outposts()[_outpost].GroundOf();
   if (ground == nullptr)
   {
-    return;
+    return 0;
   }
   const std::vector<GameLogic::WorksPlacement> placements(ground->Placements().begin(), ground->Placements().end());
   const std::int32_t run = RunLasting(_nextVisit - _universe.Now());
+  std::size_t set = 0;
   for (const GameLogic::WorksPlacement& placed : placements)
   {
-    if (placed.run != CommonLogic::NO_RUN && (!placed.runUntil.has_value() || *placed.runUntil <= _nextVisit))
+    if (placed.run != CommonLogic::NO_RUN && (!placed.runUntil.has_value() || *placed.runUntil <= _nextVisit) &&
+        _universe.SetRun(_outpost, placed.site, run).has_value())
     {
-      static_cast<void>(_universe.SetRun(_outpost, placed.site, run));
+      ++set;
     }
   }
+  return set;
 }
 
 /// Advances _universe to _until as a player who comes every twelve hours does, and sets the runs of

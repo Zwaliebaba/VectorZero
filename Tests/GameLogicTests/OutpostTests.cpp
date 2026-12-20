@@ -1324,7 +1324,7 @@ public:
   {
     Game outpost = MakeOutpost(Levels(2, 1, 1));
     Assert::IsTrue(outpost.universe.SetRun(outpost.start.outpost, 1, static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS - 1)).has_value());
-    outpost.At(SimDuration::Minutes(4 * CommonLogic::GROUND_STEP_MINUTES));
+    outpost.At(SimDuration::Minutes(std::int64_t{4} * CommonLogic::GROUND_STEP_MINUTES));
     const GameLogic::Ground& ground = *outpost.Outpost().GroundOf();
     const std::int32_t full = 4 * CommonLogic::GROUND_THIN_PER_DAY_THOUSANDTHS * CommonLogic::GROUND_STEP_MINUTES / (24 * 60);
     Assert::AreEqual(full / 2, ground.Fields()[0].thinThousandths[GameLogic::GoodOf(ModuleKind::Mine)]);
