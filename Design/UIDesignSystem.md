@@ -80,7 +80,7 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 - A repeating pulse takes two seconds. One queued order may draw one outward 360 ms stroke beside its arrow (D331). The stroke signals local queuing only. A refusal keeps its report and reason.
 - Windows reduced motion settles controls and travel directly and preserves the player's explicit start action. [System Map](Game/System-Map.md) governs camera travel and cursor zoom. [The arrival plan](Game/Station.md) governs the approach to the station.
 - Nothing flashes for good.
-- Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, the 60 s after any input, or while a flash or a new mark is fading. At rest the map is drawn again only when its own clock asks: once a minute, or when something moves half a pixel (ADR-043).
+- Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, the 60 s after any input, or while a flash or a new mark is fading. At rest the map is drawn again only when its own clock asks: once a minute, or when something moves half a pixel (ADR-043). The one exception is a built Shield on screen, whose drift redraws the station's view at about 15 frames a second (D306).
 
 **Interaction timing (D331, ADR-083).** Sample one monotonic clock per frame. For elapsed fraction `u` clamped to [0, 1], Respond uses `1 − (1 − u)³`, Settle uses `3u² − 2u³` and Fade uses `u`. Commands, focus, labels and hit targets change immediately. Retarget from the displayed value. Reverse a fold over the elapsed part of its 200 ms duration.
 
@@ -129,7 +129,7 @@ Inside the shape is the module's sign (`DrawModuleSign`), as D201 and ADR-041 dr
 |---|---|---|---|
 | Free | `background` at 0.45 | dashed, `accent` at 0.6 | a "+" |
 | Not built (the Shield) | `background` at 0.45 | dashed, `accent` at 0.6 | at 35% (D201), with D201's small "+" |
-| Planned (queued, waiting) | `background` at 0.7 | dashed `accent` | `mutedText`, with its place in the queue (D201) |
+| Planned (queued, waiting) | `background` at 0.7 | dashed `accent` | `mutedText`, with "queued" under its name and no place badge (D313) |
 | Building (job under way) | `background` at 0.7 | solid `accent` | `text` at 0.75, with D201's progress ring |
 | Operational | `panel` at 0.94 | solid `accent` | `text` |
 | Output lost | `panel` at 0.94 | solid `warning` | `text`, and "Store full · output lost" under its label |
@@ -141,6 +141,7 @@ Inside the shape is the module's sign (`DrawModuleSign`), as D201 and ADR-041 dr
 | Group | Glyph | Colour |
 |---|---|---|
 | Requires attention | diamond | `needs` |
+| Offers | outlined diamond | `accent` |
 | Hint | ring | `accent` |
 | Active | arrow | `motion` |
 | Upcoming | clock | `mutedText` |
@@ -194,7 +195,7 @@ A changed amount is lit with a fading highlight for 1.5 s.
 
 **The groups,** in this order, each with its heading once over its first card:
 1. Requires attention: decisions, nearest first; then store losses.
-2. Offers: open offers, the soonest to expire first, under an outlined accent diamond, uncounted in "N NEED YOU" (D265, D290).
+2. Offers: open offers, the soonest to expire first, under an outlined accent diamond, uncounted in "N NEED YOU" (D290).
 3. Hint.
 4. Active: what is in flight; then one "Construction · N jobs" card that opens the build queue.
 5. Upcoming.
@@ -230,12 +231,12 @@ When something needs the player: "Before you go: **Raiders are heading for Home.
 
 ### 6.3 The site mark and its label
 
-**The mark is 5.1 and 5.2.** On the Outpost tab, the label beside it is a pill holding:
+**The mark is 5.1 and 5.2.** On the Outpost tab, the label beside it holds:
 - the module's name and level, "Mine  LV 1";
 - for a free site, "Build site 04";
-- under it, what is happening there: time left, the queue's place, or "Store full · output lost" in `warning`.
+- under it, what is happening there: time left, "queued", or "Store full · output lost" in `warning`.
 
-**Amended (D313).** On a desktop the label is plain text beside its mark, with no pill, and the mark takes the tablet's size; D304's columns of labels stand. A module waiting its turn reads "queued" under its name, and the mark carries no queue-place badge.
+**The label's form (D304, D313).** On a desktop the label is plain text beside its mark, with no pill, and the mark takes the tablet's size; D304's columns of labels stand. The mark carries no queue-place badge.
 
 ### 6.4 The site sheet
 
@@ -309,9 +310,9 @@ The rail's answer sheet is where a situation is answered (ADR-036). From top to 
 
 **The night side keeps a cool fill,** a tenth of daylight, so the limb reads and a mark there stands on ground.
 
-**Lights at night.** A standing module whose ground is in night shows warm lights round its mark: two a level, up to ten, fading in across the same terminator. A planned or free site has none.
+**Lights at night** are the station's since D296: a standing module shows its lamps, and a planned or free site has none (`Game/Station.md`, section 3).
 
-**Ships docked at the outpost's body ride an orbit** just outside the walls' ring, as small darts along their path, placed by the run's clock. A tap on one opens its send sheet.
+**Ships docked at the outpost** wait at the Dock's arms on the station (`Game/Station.md`, section 4). A tap on one opens its send sheet. The darts on their orbit and the walls' ring went with the planet's sites (D296).
 
 Inside the system screen the giant is not drawn behind the moon (D179); the map shows it.
 
@@ -368,23 +369,7 @@ Keyboard focus is drawn in `focus`, and Esc closes the top-most thing.
 
 ## 10. The Outpost screen
 
-By D296 the planet in this screen gives way to the base's station in 3D (`Game/Station.md`). The frame, the panels and the marks' shapes stand. This section describes the build until the station replaces the planet.
-
-```
-┌ VECTOR:ZERO  Outpost  System map ─────────── MATERIALS +6/day  PROPELLANT +1/day  STAFF 4 free  DAY 1 19:01 ┐
-│ ━ HOLLIN / HOME GROUP                                                        │ OPERATIONS   ALL CLEAR  › │
-│ CRADLE                                                                       │ ○ HINT                    │
-│ Home outpost  ● LIVE                     ⌂ Shield · not built                │  Your first build: …      │
-│ Command level        1               ◇ Mine LV1        ◇ Ice works LV1       │ ◷ NEXT NEWS               │
-│ Build sites      3 / 6                                                       │  Nothing is due           │
-│ Staff assigned   2 / 6       ○ Build site 04   ⬡ Command LV1   ○ Build site 05│                           │
-│ Light to Veil   1.33 s                                                       │                           │
-│                                              ○ Build site 06                 │                           │
-│ SHIPS          NONE                                                          │                           │
-│ BUILD QUEUE   0 / 2 SLOTS                                                    │                           │
-│ + Queue construction                                                         │                           │
-└──────────────────────────────────────────────────────────────────────────────┴───────────────────────────┘
-```
+By D296 the planet in this screen gave way to the base's station in 3D (`Game/Station.md`), which is built (`Plan.md`, C-16 and C-23). The frame, the panels and the marks' shapes stand, as D313 below amends them.
 
 Current screen previews are indexed in [Mockups](Mockups/README.md). The earlier UI review comparisons remain in Git history.
 

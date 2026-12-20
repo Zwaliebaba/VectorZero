@@ -278,20 +278,16 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - Today the tap is picked from the frame being built (SystemView.cpp:814, 1020). Once motion eases, every pick would land a frame off.
 
 **M17. A moon owns its tap target only while it is drawn as its own.** **Replaced by D236:** a moon is always drawn; it owns its target unless it is drawn inside its primary's 9 mm target, and then a tap means the primary. There is no latch.
-- It owns the target while its fold latch is on: on at w ≥ 0.5, off again below 0.35 (M41).
-- Otherwise the tap goes to the primary.
-- In a one-way pinch, the pick at a fixed pixel changes at most once.
-- **Why:** with no rule, a pinch out from the group leaves Cradle at 0.3 opacity over Hollin. Whether a tap on the faint moon selects Cradle or Hollin then depends on a value the player cannot see.
 
 **M18. A cluster's card lists what is inside it.**
 - A tap on a cluster selects the primary.
 - Its card lists the moons, ships and contacts inside its target, in order of light from the seat, as 9 mm chips.
-- A moon becomes a chip when its latch goes off (M17), so the chips and the tap targets change at the same moment. **Amended by D236:** a moon is a chip while it is drawn inside the primary's target, the same test that gives its taps to the primary.
+- A moon is a chip while it is drawn inside the primary's target, the same test that gives its taps to the primary (D236).
 - A chip selects its member without moving the camera.
 - Where the chips do not fit, "3 moons ▸" opens them as a popover.
 
 **M19. The selection survives folding.**
-- A folded, selected moon keeps its selection brackets on its pip (M38; D222). **Replaced by D236:** a selected moon keeps its brackets on its own disc, at every zoom.
+- A selected moon keeps its brackets on its own disc, at every zoom (D236).
 - The card never closes because of a zoom.
 
 **M20. New cards.**
@@ -419,33 +415,9 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - Nothing appears or disappears above 5% opacity.
 - **Why.** A button or wheel step then passes through a band over several eased frames, and reads as approach, not as a cut.
 
-**M37. Moons fold by a ratio that does not change with the turn.** **Replaced by D236:** no moon folds, and nothing below is built.
-- **The ratio.** q = (a / S) ÷ (r_primary(S) + r_moon(S) + 0.3 mm), in mm on the plane, unforeshortened. Here a is the orbit's radius, S the scale, and r the drawn radius.
-- **The weight.** The moon's disc, tag and ring carry w = smoothstep(1.0, 1.5, q). **Amended by D227:** the band is 1.0 to 1.51, which holds Marrow to M36's 0.25 a step.
-- **Why the plane, not the screen.** Turning the view never changes the grouping. Today the fold reads the gap on the screen, so a twist refolds at a fixed scale. On the tablet at 8.1 × 10^7 m/mm, both moons fold at 120°.
-- **Why 1.5, not 1.3.**
-  - q goes as S^(−2/3), so a band of q from 1.0 to b spans b^1.5 in scale.
-  - The graphics engineer's 1.3 spans 1.48× and moves w by about 0.34 per 1.10× step. Both break M36.
-  - With 1.5 the band spans 1.84×. The steepest change is 1.5 / 0.5 × 1.25 × 2/3 × ln 1.1 = 0.24 per step.
-- **Fold points:**
+**M37. Moons fold by a ratio that does not change with the turn.** **Replaced by D236:** no moon folds, and none of M37 is built. Its ratio, weight and fold points are in git.
 
-  | Moon | Folded above | Whole below |
-  |---|---|---|
-  | Cradle | 1.36 × 10^8 m/mm | about 7.4 × 10^7 |
-  | Veil | 1.71 × 10^8 | |
-  | Marrow | 3.6 × 10^10 | |
-
-  - The "folded above" points are measured with the 1.3 band and hold under 1.5, since the fold point q = 1 does not move.
-  - The "whole below" points move with the band and are re-measured in PR3.
-- **This replaces `System-Map-Look.md` 2.18's "a 3 px gap on the screen"** with a ratio on the plane. The intent, that moons unfold as they outgrow the primary's disc, stands.
-
-**M38. A folded moon stays visible as a pip on its primary's limb, at its true bearing** (D222). **Replaced by D236:** there are no pips; the moon itself is drawn.
-- **Where.** The pip is drawn at the primary's projected rim, along the screen direction to the moon's true place.
-- **It fades into the real disc** as w rises.
-- **The selection brackets and "YOU" stay on the pip,** so the selection never jumps onto Hollin's disc.
-- **Spacing.** Pips stand at least 1 mm apart, or merge into the count.
-- **Picking.** A pip is pickable only while the primary's drawn radius is at least 2 mm. Below that the tap goes to the primary, whose card lists the moon (M18).
-- **What this solves.** No pose can draw Hollin's three known moons apart: Marrow at 0.6 AU and the inner moons at 2.0 to 2.4 million km cannot share a view as discs. "The day-2 fixture shows Hollin's three known moons" is read as the count "3 moons" plus the pips.
+**M38. A folded moon stays visible as a pip on its primary's limb, at its true bearing** (D222). **Replaced by D236:** there are no pips; the moon itself is drawn. The pip's rules are in git.
 
 **M39. A body's sphere and its point mark cross-fade.**
 - The cross-fade runs over 0.5 to 0.7 mm of drawn radius. `System-Map-Look.md` 2.18's 0.6 mm sits inside it.
@@ -453,7 +425,6 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - The 9 mm tap target is the same before, during and after the cross-fade.
 
 **M40. Hysteresis, on discrete switches only, in physical units.**
-- **The folded count** (**gone with D236**)**:** a moon joins the count at w = 0.5 and leaves it at 0.35. **Corrected by D231,** after M17: a moon is its own from w ≥ 0.5 and folds below 0.35, so it joins the count below 0.35 and leaves it at 0.5.
 - **A tag keeps last frame's corner** while that corner is still free.
 - **Recenter's emphasis and Level's presence** switch at 2 mm and 1 mm, and at 5° and 3°.
 - An exponential ease has no overshoot, so the latched state after settling is the same at any frame rate.
@@ -483,7 +454,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **Two consequences:**
   - The clamp never changes while the player tilts at the widest.
   - The system fits on every viewport. Today the widest fits the width only.
-- **The cost.** On the desktop the widest scale grows about 11%: 1787 px × 1.15 at 20° against an 1855 px map. That is computed from a flat probe capture. **Replaced by D231** with ADR-050's measured widest: the phone −16%, the tablet +18%, the desktop +26%.
+- **The cost.** The widest scale changes with the size class: the phone −16%, the tablet +18%, the desktop +26% (D231, from ADR-050's measured widest).
 
 **M44. Labels.**
 - **Tags follow the priority order above.**
@@ -542,8 +513,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **One light function.** The light time comes from the same function as the cards, at the run's delay scale.
 
 **M49. The crumb says where the player is.**
-- It names the group at the focus once its moons have unfolded ("HOLLIN / NAVIGATION"), and the system otherwise ("VALEN / NAVIGATION").
-- It reads M40's latch, so the crumb and Hollin's count never disagree.
+- It names the group at the focus once no moon is inside its primary's 9 mm target ("HOLLIN / NAVIGATION"), and the system otherwise ("VALEN / NAVIGATION") (D236).
 
 **M50. Edge pointers for the selection and the Outpost.**
 - The selection and the active Outpost each get an edge pointer when they are off the view.
@@ -742,37 +712,11 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | 4 | **Art.** No camera changes. AC-1 to AC-20: the backdrop's star placement, the teal, the nebula's scale, halos, keylines, layer order and tokens, the surfaces' level of detail (M46). Captures go to the owner, side by side with mockups 1–4 | The metric scripts pass on every capture. The owner approves the captures against the checklist. **Landed on 10 December 2026, in one commit** (ADR-052). `Tools/ScreenPreview/MapMetrics.py` passes AC-1 to AC-6, AC-9 to AC-16 and AC-18 on the nine map shots. `SystemScreenTests` carries AC-17's sweep and AC-19's order. Rings stop where a body stands on them, as the mockups draw them. A moon's tag now fades out with its weight rather than going at the fold latch. Contacts move to `warning`. One tag still loses its room at full opacity in the desktop's sweep, which is left for the owner (ADR-052). The captures and the hardware checks, AC-7 and AC-8, are the owner's |
 | 5 | **The owner's answers after PR 4.** D226 to D232: the sky held to the mockups, the band of 1.51, the tag fade on the clock, the turned phone's sheet, " · " in the tags, and the readings confirmed | `MapMetrics.py` passes with AC-1, AC-4 and AC-6 tightened; `NothingPopsOnTheDrawList` follows each fade frame by frame with no pop; the turned phone's card fits. **Landed on 10 December 2026, in one commit** (ADR-052, "After PR 4") |
 
-After PR 5 come the owner's hardware runs, H1 to H9, then G0.
+After PR 5 come the owner's hardware runs, H1 to H9. They are made at G0's day 0 (D339; `Playtests/C12-RunSheet.md`, section 9).
 
-### ADR-049, draft: "The map's camera: one pose, one pipeline"
+### ADR-049: "The map's camera: one pose, one pipeline"
 
-It was written here for review, and landed as `Design/ADR/ADR-049-The-Maps-Camera.md` with PR 1, which records what PR 1 left to PR 2.
-
-**Context.**
-- The pose is held in three classes.
-- Glides store absolute framings, so a return drifts: 6.6 px after 60 sim minutes in the base, 64.4 px after 600 (measured on the tablet).
-- Discrete inputs jump.
-- The pinch zooms about the middle and does not compose across events.
-- The clock is `system_clock`, in whole milliseconds.
-- No event marks the end of a two-finger gesture.
-- The owner removed the framings (D219).
-
-**Decision.**
-- **One pose.** An anchor-relative pose in log scale (M1), written only by `SystemCamera` (M2).
-- **One pipeline.** Input → intent → target → shown, eased at τ = 80 ms on a monotonic clock, with input applied at its own timestamp (M3, M8, M9, M33).
-- **What stays fixed.** The middle for discrete input; the plane point under the fingers for a pinch, clamped near the horizon (M10).
-- **Glides** interpolate without writing the map pose and end on it bit for bit (M29).
-- **The handoff** has four states and consumes the gesture that triggered it (M28, M31).
-- **Detail** is a function of the pose plus latches kept with the pose (M35).
-- **Precision.** Double for the world, float relative to the camera (M45).
-
-**Forecloses.**
-- Momentum after a pan.
-- Persisting the pose beyond the session.
-- Easing by frame count.
-- A screen writing the camera directly.
-- An absolute framing kept for restore.
-- A fade on its own clock.
+It was drafted here for review and landed as `Design/ADR/ADR-049-The-Maps-Camera.md` with PR 1, which records what PR 1 left to PR 2. The ADR is where its context, its decision and what it forecloses are read.
 
 ### Disagreements settled here
 
@@ -864,7 +808,7 @@ No other role found a concrete failure in a decided item.
 - **Q12. The art target.**
   - ✓ The approved mockups `D200/1.png`–`4.png`.
   - The `slice4/` captures. They are today's map.
-- **Q13. Do you approve AC-1 to AC-20 as the named checklist (decided item 7)?**
+- **Q13. Do you approve AC-1 to AC-20 as the named checklist (decided item 7)?** ✓ Approved (D223).
 
 Q14 to Q17 are outside the camera, but the map exposes them.
 

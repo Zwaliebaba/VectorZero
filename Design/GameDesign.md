@@ -13,7 +13,7 @@ Several sections are still thin. A thin section is an open question, not an over
 
 **The screens** are specified in [UIDesignSystem.md](UIDesignSystem.md) and the overhaul's pages: outpost first with a visual 4X interaction, with its decisions from D78, moved whole from `Archive/Overhaul.md` and kept under its numbers: [Game/Stage-A.md](Game/Stage-A.md), [Game/Stage-B.md](Game/Stage-B.md), [Game/Outpost-Modules.md](Game/Outpost-Modules.md), [Game/Playtest-8-December.md](Game/Playtest-8-December.md), [Game/System-Map-Look.md](Game/System-Map-Look.md) and [Game/System-Map.md](Game/System-Map.md). [Archive/Interface.md](Archive/Interface.md), which D58 approved, is the record of the Ruler's Desk, whose screens SA.9 retired (D117); it specifies no screen that exists.
 
-**Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Twenty decisions, D33 and the 19 after it, follow from that review, and D53, D54, D55 and D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
+**Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Twenty decisions, D33 and the 19 after it, follow from that review, and D53, D54, D55 and D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). D56 has since been confirmed on its test (5.1). The third, how the delay is brought forward (3.2), was answered for stage B by a headless run (D285).
 
 ## 1. The game in a paragraph
 
@@ -53,7 +53,7 @@ What players say to each other is free (D15), so among allies the third statemen
 
 ## 2. The player's experience
 
-Mostly open. Still to cover: what a visit contains, a day, and the arc from outpost to empire.
+Open: the arc from outpost to empire. The visit, the first day and the empty visit are 2.1 to 2.3.
 
 ### 2.1 The visit
 
@@ -79,7 +79,7 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **Why.** The first session decides whether there is a second. Without a queue the best first week is played every ten minutes. And a game that says when it does not need the player is keeping the promise of its fourth test.
 
-**Provisional** until a first session has been built and played by someone who has not read this document. The first playable starts in month 3 (D31) and does not test it.
+**Provisional** until a first session has been built and played. It was to be played by someone who has not read this document; the gates are played by the owner alone (D372), so the test that still exists is the owner's first sitting at G0 (`MvpPlan.md`, section 15), by the leader's reading.
 
 **Amended (D78, [Game/Stage-A.md](Game/Stage-A.md)).** The overhaul designs this first session: the run begins as one small outpost, and the outpost-first early game is designed together with the new interaction.
 
@@ -87,37 +87,9 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **Set aside: a sped-up tutorial**, with instant builds or free skips. It teaches a pace the game then takes away, and it would be the first artificial rule in a design that has none.
 
-**Amended (D58, 4.2).** A drill is offered beside the game: a war game on a scenario of its own, framed as a drill, that pauses to explain and says how long each wait it skips takes in the real game. It is not the sped-up tutorial set aside here, which would speed up the player's own run; that stays set aside. Once the tutorial of D66 lands, it replaces the drill.
-
-**Decided (D66). A tutorial replaces the drill.** The owner decided on 5 and 6 December 2026, after playing the drill, that a tutorial teaches the game: one guided path of about 15 minutes, in four or five chapters. Each chapter ends at a point the player can resume from. After the first chapter the player can skip the rest, and any chapter can be replayed.
-
-- **A world of its own.** A small world built for the tutorial, not Arden: one home settlement, one outpost a few light-minutes away, one governor and one raider. It grows a piece at a time, and Arden appears only at the hand-over into the real run.
-- **It opens on the map.** First the scene: the ruler, the court ship, Home, the outpost, and the light between them. Then the Briefing, as the desk where reports about that scene arrive.
-- **What it teaches.** The visit: read, decide what needs you, set what you can, go. Old light and the two clocks: how long an order travels, decide-by and act-by. Beliefs against the truth: tracks, strength as a range, and the age of every fact. Standing orders. And setting something in motion towards an aim: the player sends a scout to find the raider's base and reads what comes back.
-- **One staged failure.** A wrong or late answer costs something small, the adviser (D67) says why, and the player tries again.
-- **The real rules.** The tutorial runs on the game's own rules; only the raider's plan is scripted.
-
-**Why.** The owner played the drill and was still lost, both on what he was looking at and on what he was supposed to do. The drill never touches the aims, and never has the player set anything in motion.
-
-**Status.** The detailed design is in `Archive/Tutorial.md`, with the owner's answers to its questions (D69 to D74, below). The drill it was to replace was retired with the Ruler's Desk by SA.9 (D117).
-
 **Decided (D67). The adviser is the ruler's chamberlain, aboard the court ship.** A named aide who shares the ruler's delay, and so never knows more than the ruler does. The chamberlain speaks in the tutorial and stays on as the voice of later hints. The name and the voice come with the tutorial's design.
 
-The owner answered the tutorial design's questions on 6 December 2026, each as `Archive/Tutorial.md` recommended:
-
-**Decided (D69). The tutorial is an exercise aboard the court ship, on a holding of its own, with its names and its distance.** The chamberlain, Ines Calder, runs it with the ruler aboard the court ship, docked at the holding's home world. The holding is Larch (home), Skerry (the outpost, 2.0 light-minutes away, 35,975,095 km) and Gall (the raiders' base, 1.5 light-minutes beyond Skerry); Skerry's governor is Ana Sato. **Why.** It keeps the guide plainly apart from the game, as D58 had the drill, and invents no institution: it leans only on the court ship and its household. At 2 light-minutes an order's round trip is 4 minutes, short enough to watch and long enough to feel, and it is Vesper's distance in the run. The home world is not called Home, which is a region of Arden.
-
-**Decided (D70). One stretch of real time per chapter.** At most once a chapter, the first 20 seconds of a signal crossing the holding run at real speed, with the clock's seconds shown, and then "Skip ahead" is offered. Every other wait is a jump labelled with its length in the real game. **Why.** Without it the delay is only a number, and the tutorial is to make it felt.
-
-**Decided (D71). The staged failure is met only by choice.** It is "Meet them outside" against ships of which one runs dark and is not counted; the guard loses a point, or two on a die of 1. Only a player who chooses it meets it. Everyone else is offered a "What if" card that says what it would have cost. The chamberlain never steers the player into it. **Why.** A failure the adviser causes teaches distrust of the adviser, not the lesson.
-
-**Decided (D72). The real run's first step is pointing the Home array at Vesper.** It is the first step towards the first aim, finding the raiders' base, and the safe one: no operation the screens can send at Mon 07:00 advances either aim without risk. It needs plain orders in the order composer (`Archive/Tutorial.md` P-1, in scope for MvpPlan S4.20). Until they land, the first step is setting Vesper's standing order for unknown ships to "Scout them". The operation itself is taught on the tutorial's own world, where the player sends a scout to Gall.
-
-**Decided (D73). The tutorial's first chapter is required at the first launch.** A launch with no saved run begins chapter 1, and the rest can be skipped from its end (D66). "Leave the exercise" is always on the band, so nobody is trapped. **Why.** The first chapter sets the scene, which is the gap the drill left open.
-
-**Decided (D74). The tutorial's last chapter pauses the real run at its start.** Chapter 5 is played on the player's own run at Mon 07:00, with its clock paused while the chamberlain speaks, and the clock starts when the player takes the seat. This is not the sped-up tutorial D23 sets aside: nothing in the run moves faster; it only starts later (4.2, where D58 amends D23).
-
-**Amended (D87, [Game/Stage-A.md](Game/Stage-A.md)).** The tutorial of D66 to D74, and G1's play half that waits on it (D68, section 9), are on hold while the overhaul is designed; the tutorial is redesigned for the new interaction once that is decided. The drill is gone since SA.9 (D117).
+**Retired (D87, [Game/Stage-A.md](Game/Stage-A.md)).** The drill of 5 December 2026 and the tutorial designed on 5 and 6 December to replace it were made for the Ruler's Desk, and were retired with its screens by SA.9. The tutorial's design is the record `Archive/Tutorial.md`, and its rows are in `Log/Retired.md`. A new tutorial is parked until after G0 (D174); until then the chamberlain's hints carry the first session (D118).
 
 ### 2.3 The empty visit
 
@@ -178,11 +150,11 @@ Travel time is `2 × √(distance ÷ acceleration)`, so it grows with the square
 
 - The delay scale is a named tuning value. The first playable is played at more than one setting, and with the delay switched off, and the decisions that differ are counted.
 - Old light is on screen in the first session whatever the outcome (D50).
-- The layout of the system (3.3) is not fixed until that comparison has been read.
+- The layout of the system (3.3) was held open until that comparison was read. For stage B it has been: the delay changed no answer, and the layout stays as Valen has it (D285).
 
 **Why.** The comparison costs a constant and some hours of play; choosing a layout without it would be a guess about the one thing this game is built on. A compressed clock is not among the candidates: it would shrink the delays by the same factor as the flights (3.1).
 
-**Open: layout or thrust.** Two ways to bring the delay forward, to be chosen on the comparison:
+**Answered for stage B (D285): layout and thrust stay as Valen has them.** A headless run with a governed colony at Tessaly Reach, the delay on and off, found that the delay changes no answer to a governor's request and moves only when it is answered. G1B's request rows can reopen it. The two ways that were weighed to bring the delay forward:
 
 - **Layout.** A first owned asset three or more light-hours out by weeks three to five, launched in the first session. It keeps 1 g and keeps the next moon 1.3 seconds away. A round trip of six to ten hours still fits inside every siege clock, so it changes what happens to forces and convoys and not to settlements, and it gives a newcomer a three-week supply line.
 - **Thrust and spacing.** For example, ten times the distances with drives of 10 g: the same flight times and ten times the delays. It is the only candidate that changes decisions in the first month. It costs "1 g" as a figure anyone can feel, makes a home order take most of a minute to confirm, and needs a ceiling on speed (3.4).
@@ -291,7 +263,6 @@ What the screen has to do, in this order:
 
 How it does it:
 
-- **Lists before the map.** The first drawn build is four screens of lists: a desk, which is the digest of D24 grouped as above, the order composer, a ladder of regions by light-time with their doctrine, and a list of what is expected and when. At a framing that shows a far region the home neighbourhood is a twentieth of a millimetre wide, and what a ruler needs from a strategic view is the delay and the flight time to each region. The map of beliefs follows once the loop has been played.
 - **Two clocks.** Every report from a distance is read as a ledger of "there" and "here": when a thing happened where it happened, and when word of it arrived or is due. An order's path has four named moments: it *lands*, it is *acknowledged*, it is *done*, and its *result is known*. The last is the earliest confirmation, the one figure unique to this game.
 - **Four states of a track.** *Held*: burning in view; once it turns round at the midpoint, its destination and hour of arrival are fixed. *On rails*: gone dark inside sensor cover that would have seen it burn; it is on its line, within a narrow corridor. *Bounded*: dark where only a hard burn would have been seen. *Lost*: outside cover; the screen says "lost since" and draws nothing. In every state the first thing shown is a time: the earliest it can arrive at one of the player's own places.
 - **No number the rules do not compute.** A percentage on screen is read as real odds. Every bound shown is worked out by one stated rule, and what the seat has not heard is marked as not heard.
@@ -313,57 +284,15 @@ Points raised in the first review, and where they stand:
 5. **The player's own position is not on the map.** Answered: the seat is marked, and the ladder of regions is scaled in light-time.
 6. **Density.** Answered by "narrow first".
 
-**Amended (D78, D79, D81, [Game/Stage-A.md](Game/Stage-A.md)).** The overhaul moves the game from lists before the map to a visual interaction that opens on the map and the base, with a far place drawn as last reported and its age stamped on it instead of two written clocks. D49, as amended by D58, stands for today's build until the overhaul lands.
+**Amended (D78, D79, D81, [Game/Stage-A.md](Game/Stage-A.md)).** The overhaul moves the game from lists before the map to a visual interaction that opens on the map and the base, with a far place drawn as last reported and its age stamped on it instead of two written clocks. The overhaul is built. Of D49, the four states of a track and the rule on numbers stand; its lists went with the Ruler's Desk (SA.9).
 
-**Retired (D58). The seat screens are redesigned for a reader who has never seen them, and a drill teaches them. The specification is [Archive/Interface.md](Archive/Interface.md).** The owner played the stage 4 build on 5 December 2026 and judged its screens "way too complex and not understandable": no screen said what was happening or what to do, the report of a short window contradicted itself, the two clocks were written out on every row, every control had the same weight, and the design's own words were on screen unexplained. The owner decided four things that day:
+**Retired (D58).** The redesign of the seat screens of 5 December 2026, and the drill that taught them, were retired with those screens by SA.9 on 8 December 2026 (`Log/Retired.md`). Its specification is the record [Archive/Interface.md](Archive/Interface.md). The rules of it that still bind are in [UIDesignSystem.md](UIDesignSystem.md) and [Game/Words.md](Game/Words.md) (D335, D341).
 
-- **Plain names.** The screens use plain in-game names for the design's terms ("standing orders" for doctrine, "raise the alert" for stand to), in one table (Game/Words.md 11.1). This document and the code's identifiers keep the design's terms; the glossary gains the in-game names as aliases.
-- **Consequences in words.** A decision says in words what each answer does and what it risks. The figures, the ledger's rows among them, are one tap away under "Compare outcomes", and every figure shown is one the rules compute.
-- **A drill, now.** A guided war game, framed in the fiction as a drill and clearly not the real game, played on the real screens on the one-raid scenario, with the clock paused while each step is explained. Later, hints over the real first day at its real pace (D50). Once the tutorial of D66 (2.2) lands, it replaces the drill.
-- **The order of work.** The redesign starts at once, alongside the engine's other work. The device run of S4.8 is made on the redesigned screens, and the timeline strips of S5.3 become part of one "What's coming" screen instead of standing at the foot of every screen.
+**Decided (D59). After G1 the system gains real height.** Bodies orbit on planes inclined 0–7°, as the planets do. Ships fly straight lines in three dimensions, so their height follows from where they go. Height changes the distance in three dimensions, and through it travel time and light delay, and nothing else: no tactical use of height, and no effect on sight. The map this decision first drew, tilted about 35° and orthographic with a Flat switch, was replaced by the 3D system view (D200, [Game/System-Map-Look.md](Game/System-Map-Look.md) 2.18).
 
-**The specification was approved by the owner on 5 December 2026,** with these decisions on what it left open (`Archive/Interface.md` 18):
+**Why.** Real height waits for G1 because the G1 figures were measured on the flat geometry: the ledger of the Farpoint example, "in force there 12:05", and the reach of relief. Height would move every one of them, and a gate is run on one set of rules.
 
-- The term table is approved as proposed, "scout them" and "meet them outside" included.
-- On the phone a decision card is compact: each answer shows its name and one line, Does and Risk open only for the chosen answer, the reason standing orders have it and "what you have there" fold under one link, and the card fits about one and a half screens. No label on the delay bar collides, at any size class.
-- A short window still in reach ("yours to change") sends a standing-order change only, never a one-off answer: D41 holds.
-- Needs you comes first on the Briefing. The Operations panel that replaced it keeps it first, as Requires attention (D208).
-- One tap on a raid card sends one order per threatened place, and the card says how many and when each arrives.
-- The phone has a bottom tab bar with the map as a tab, which amends ADR-017 for one column; the tablet stays as ADR-017 has it.
-- The drill is optional and is called the drill: offered at the first launch with "Skip for now", always available from the menu.
-- First-encounter hints are remembered per player in the run folder, with "Show hints again" in the menu.
-
-**It amends D49** in four things. Each visit opens on one sentence that says what is happening and what, if anything, the player should do. What needs the player is listed before what is in motion: D49's list put what the player set in motion first while its own Why says the first question is "what needs me, and by when?". The two clocks are drawn once per decision, as a bar with a lane for each, and no longer written on every row. And the ledger is one tap away instead of the first thing an entry shows. Lists before the map, four states of a track, narrow first, and no number the rules do not compute all stand.
-
-**It amends D23,** which set aside "a sped-up tutorial". The drill is not that tutorial. D23 refused to speed up a newcomer's own game, with instant builds or free skips, because it teaches a pace the game then takes away and puts an artificial rule inside the game. The drill is not the player's game: it is a scenario of its own that nothing leaves, it says on every screen that it is a drill, it stops the clock only to explain, and each time it jumps ahead it says how long that wait is in the real game. It names the pace instead of hiding it. Inside the player's own run nothing is sped up, and D23 stands for it. The tutorial that replaces the drill (D66) holds to the same reading, and its last chapter pauses the player's own run at its start while the chamberlain speaks, starting the clock when the player takes the seat (D74): nothing in the run moves faster, it only starts later, and D23 stands for that too.
-
-**Why.** G1 asks that players can say why each outcome happened, and the first reader of the build could not say what was happening. The design asks a lot of a reader (old news, two clocks, answers made in advance); the screen has to carry that, and it carried none of it. The MVP starts in month 3, so without a drill nothing teaches the game before its first raid.
-
-**What it costs.** Work before G1 that is not the simulation: three new figures in the model (a card per raid, the time by which a short window can still be changed, and the next news), a second drawing layer in the interface kit for popovers and coach marks, and a drill that runs a second run in the client. The first time a player sees the game, in the drill, it moves faster than it ever will. And the screens G1 is played on are no longer the plain lists of D49.
-
-**Set aside: explanations added to the stage 4 screens.** The owner's first finding is about what the screen puts first, not about words, and a "?" on every term of a screen with no headline leaves it without one.
-
-**Set aside: renaming the design's terms.** This document is read by people who know its terms, and a rename would break every reference to them. The in-game names become aliases instead.
-
-**Set aside: a manual or a help page alone.** It is read before play, if at all, and not in the minute when a raid is on screen.
-
-**Retired (D58)** with the screens it redesigned, which SA.9 retired on 8 December 2026, and its drill was replaced (`Log/Retired.md`). It was provisional until the first-time test of `Archive/Interface.md` section 17, a test of those screens, which is a record there.
-
-**Decided (D59). The map is drawn tilted, as a system seen from above and to one side; Flat shows it as a plan. After G1 the system gains real height.** The owner judged the map of S5.1 too flat on 5 December 2026: it read as a diagram, not as a place. The owner decided:
-
-- **The view.** An orthographic camera tilted back about 35° from the plane of the system, about the screen's horizontal: north stays up and away, east stays to the right, and nothing turns. A mark is the same size near or far. The map opens tilted. A **Flat** toggle looks straight down, which is the map of S5.1 exactly, for reading a distance. Pinch, the wheel and a drag work in both. There is no free tilt and no rotation.
-- **Four cues of depth,** all of them:
-  - the sun and the bodies drawn as spheres, lit from the sun;
-  - a faint grid on the plane of the system, fading with distance;
-  - each ship and contact drawn as a mark over a small shadow on the plane;
-  - what lies beyond the middle of the view drawn slightly dimmer.
-- **Scale.** Tilted, a scale bar is true in only one direction, so it is shown only in Flat. The grid and the orbits carry the scale when the view is tilted, and the map names a grid square's length and light-time. Every distance and delay written on the screen is unchanged.
-- **Touch and labels.** A tap resolves on the projected positions of the marks, and labels are placed clear of them in both settings, as before.
-- **After G1, not now: real height.** Bodies orbit on planes inclined 0–7°, as the planets do. Ships fly straight lines in three dimensions, so their height follows from where they go. Height changes the distance in three dimensions, and through it travel time and light delay, and nothing else: no tactical use of height, and no effect on sight. The view is built so that height drops in without a redesign: a point is projected from three dimensions, with z = 0 until then; a shadow sits at (x, y, 0) and its mark at (x, y, z).
-
-**Why.** The map has to stay readable for distance and delay, which is why there is no perspective, no free rotation, and a Flat toggle that is today's map. Real height waits for G1 because the G1 figures are being measured on the flat geometry now: the ledger of the Farpoint example, "in force there 12:05", and the reach of relief. Height would move every one of them, and a gate is run on one set of rules.
-
-**What it costs.** A tilted map is harder to read a distance from, which Flat answers. The bar disappears when tilted. The shapes pipeline gains a lit sphere. After G1, every calibrated figure has to be re-read and every table of journeys re-measured (MvpPlan S5.5).
+**What it costs.** After G1, every calibrated figure has to be re-read and every table of journeys re-measured (MvpPlan S5.5).
 
 **It amends D28** after G1, for the third dimension, and nothing in D28 before then.
 
@@ -469,10 +398,10 @@ Moved to [Game/Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.
 |---|---|---|
 | Game time against real time | 1 : 1 | Decided (D1) |
 | Speed of light | the real one, 299,792 km/s | Decided (D1) |
-| Greatest warship thrust | 1 g (9.81 m/s²) | Decided (D2, D22); not yet tested in a prototype, and compared against other settings before the layout is fixed (D38) |
+| Greatest warship thrust | 1 g (9.81 m/s²) | Decided (D2, D22); kept for stage B on the headless run at Tessaly Reach (D285) |
 | Delay scale (light-time per unit of distance, against the real value) | 1 | Decided (D38) as a named tuning value; the first playable is also played at other settings and with the delay off |
 | Length of a normal visit | 5–10 minutes, a few times a day | Decided (D10) as a design target |
-| The most one unanswerable attack may cost | about a week of the struck region's output, forces included | Decided (D12, restated by D42) as a yardstick; forces come under it through D54 |
+| The most one unanswerable attack may cost | about a week of the struck region's output, forces included | Decided (D42) as a yardstick; forces come under it through D54 |
 | The most two weeks away may cost | to be set | Open (D42) |
 | A store's limit and its reserve | about two weeks and one week of the region's output | Decided (D45) as starting values |
 | Plunder at the end of a siege | half of what lies above the reserve | Decided (D42) as a starting value |
@@ -491,17 +420,14 @@ Moved to [Game/Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.
 
 ## 9. Risks and the first playable
 
-**Decided (D30). The first playable is an MVP; the paper playtest and the text-only prototype are skipped.** This replaces D29. The MVP is the smallest build of the real game, drawn and playable by touch, that one person can play for two weeks in real time. Five choices for it were decided by the owner (D31): the game starts in month 3 with the empire built; the seat can move but cannot be lost; text is drawn from a DirectWrite atlas; the owner is the only player; and touch is tested on a Snapdragon X-class tablet.
+**Decided (D31). The MVP's choices.** The MVP is the smallest build of the real game, drawn and playable by touch, that one person can play for two weeks in real time. The seat can move but cannot be lost; text is drawn from a DirectWrite atlas; touch is tested on a Snapdragon X-class tablet. At least one other person plays the build besides the owner, and people who did not build it read its screens: a build's author is a fair test of when to stop and not of whether to go on. The test scenario has an aim, a founding and a far frontier that can be acted on, and raid plans of which at least one is written to break the rules. A new run begins at an outpost (D86, [Game/Stage-A.md](Game/Stage-A.md)); the Arden month-3 start stays as a test scenario, for G1's sweeps and as a reference for what an empire grows into.
 
-**Amended (D86, [Game/Stage-A.md](Game/Stage-A.md)).** A new run begins at an outpost. The Arden month-3 start of D31 stays as a test scenario, for G1's sweeps and as a reference for what an empire grows into.
+**The plan (D276).** [Plan.md](Plan.md) is the one live plan of work, and [MvpPlan.md](MvpPlan.md) the record of the stages built, with the gates whole in its section 15. `MvpPlan.md` also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 3.11).
 
-**Decided (D32). The MVP is built to [MvpPlan.md](MvpPlan.md)**, an implementation plan in stages, revised on 4 December 2026 under D36 and D53. It carries over the scenario and the first catalogue of five situations, which were written for the paper playtest. It also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 3.11).
+**Decided (D53). The first playable is built directly as the MVP application; there is no paper stage and no console stage.** An earlier route had put a paper sitting and a console version of the loop ahead of anything drawn. The owner wants the first thing played to be the game itself, drawn and under the finger, because how it looks and feels is part of what is being tested.
 
-**Decided (D53). The first playable is built directly as the MVP application; there is no paper stage and no console stage.** This replaces the first two steps of D35, which had put a paper sitting and a console version of the loop ahead of anything drawn. The owner wants the first thing played to be the game itself, drawn and under the finger, because how it looks and feels is part of what is being tested.
+With it:
 
-What stands from D35:
-
-- **Lists before the map, inside the MVP** (D49). The loop is first played on four screens of lists; the map of beliefs and the timeline are built next, and before the playtest, so that the playtest judges the whole look.
 - **Every stage that ends in play has its question and its criteria written beforehand:** what counts as a pass, and what as a reason to change course.
 - **The rules are held by tests before they are played.** Every response has to be the best answer somewhere; the same generated fortnights are run at several delay scales and the decisions that differ are counted (D38); the same night is run for rulers who visit rarely, often and always, under each candidate rule for the guard (7.2).
 
@@ -509,19 +435,11 @@ What stands from D35:
 
 **Risk noted in review.** The question of whether the loop is fun (risk 1) is again answered only after an engine draws text and lists, as under D30. The review had recommended an evening on paper first, because it costs nothing and finds the rules that conflict while they are cheap to change; the catalogue now goes into code unplayed, written to the review's arithmetic and not to anyone's experience of it. Two things that depended on the console go with it: players who take part by chat without installing anything, and a week with two seats played by file. And the first session (D50) cannot be tested by a build that starts in month 3.
 
-**Decided (D36). The playtest's choices, amended.** D31 stands except in two things. The owner is not the only player: at least one other person plays the build, and people who did not build it read its screens; a build's author is a fair test of when to stop and not of whether to go on. And the scenario gains something to want and something far away to act on: an aim (a raider base to find and strike), one founding, a reinforcement already in flight to the far region, a ruler who starts aboard the court ship, and raid plans of which at least one is written to break the rules. The owner visits when he wants to, not to a schedule.
-
-**Set aside (D30, and again by D53): paper, then text first, then map first** (D29). The owner chose to go straight to the MVP. D35 reinstated a paper sitting and a text-first stage for a day; D53 set them aside again.
-
-**Decided (D68). The tutorial comes before G1's play half.** G1 asks whether new players can say why outcomes happened, and testing that on a start the owner found impenetrable would measure the onboarding, not the game. D63 and its rerun go ahead in parallel.
-
-**What it costs.** G1's play, and with it real height (MvpPlan S5.5) and the choice of layout or thrust (open question 18), move back by one stage of work.
-
-**Amended (D87).** The tutorial and G1's play half are on hold while the overhaul is designed (2.2, [Game/Stage-A.md](Game/Stage-A.md)).
+**Set aside (D53): paper, then text first, then map first.** The owner chose to go straight to the MVP.
 
 Risks, the most dangerous first, each with the cheapest test that would retire it. The list is the design partner's:
 
-1. **Commanding by report and doctrine may not be fun.** The game's reply half is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: the loop on the MVP's list screens, first with time sped up and then in real time.
+1. **Commanding by report and doctrine may not be fun.** The game's reply half is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: the loop played in real time on the first week (G0, `MvpPlan.md` section 15).
 2. **The pace may not hold a player.** Nobody knows yet whether a player returns a few times a day for weeks. Test: a week in real time, twice, on the MVP, by the owner and at least one person who did not build it, with a log of every visit and no instruction about how often to come.
 3. **The catalogue of situations and responses may be shallow.** Test: every response worked through against the fight rules by a test; a thousand generated fortnights, logging which responses are best and which never are; then the playtest's own log of what was chosen.
 4. **Old and uncertain information may be unreadable on a touch screen.** Test: three people who did not build it read the far-frontier screen and the map of beliefs on an ARM64 tablet.
@@ -553,7 +471,7 @@ In the order the decisions depend on each other.
 
 1. **The system's layout.** What the invented system looks like, built from neighbourhoods that are bound groups (D17, D37), with thin ice at every home (D45). Question 18 is answered for stage B (D285), so it waits no longer on that. (3.3)
 2. **The seat: details.** The case of no named successor, capture, and the exposure of a travelling seat. The length of the gap is settled (D44). (4.3)
-3. **Doctrine: details.** The catalogue beyond the first, how a standing answer is scoped beyond a region and an operation, and the default when no doctrine applies. The form of a conditional answer is settled, provisionally (D55), and when relief leaves is settled (D56, D281). (5.1)
+3. **Doctrine: details.** The catalogue beyond the first, how a standing answer is scoped beyond a region and an operation, and the default when no doctrine applies. The form of a conditional answer is settled, provisionally (D55), and when relief leaves is settled (D56). (5.1)
 4. **Regions: details.** Whether a region may span more than one bound group, development policies, where summaries begin, and what a governor may ask. (5.3) *Answered for Valen:* the policy is the governor's plan (D110, D112), a governed colony sends summaries whatever its distance (D145), and what a governor may ask is D114's list. Open: whether a region spans more than one bound group.
 5. **Loss: details.** What "home" is and whether it can move, whether a repeated plunder needs a longer clock, the yardstick for absence, and how far an attacker can stay unidentified. What plunder and capture take is settled (D42, D43). (7.1)
 6. **Sieges: details.** What happens during a siege, how its length grows with size, plunder of a home, and quiet hours. The guard at night is settled, provisionally (D54). (7.2) *Answered for Valen's bases:* a home is sacked once and the siege ends with it (D167), and its 7-day clock is tuned from G0's logs (D172).

@@ -31,7 +31,7 @@ Each module's levels and build times are provisional in 3.1, under D95's curve, 
 
 ### 3.1 Provisional levels, costs and times
 
-**Provisional, for the owner's review; tuned on G0. None of this is a decision.** It answers Open item 1 well enough for SA.1 to start. Every figure is either chosen or measured:
+**Provisional, for the owner's review; tuned on G0. None of this is a decision.** Every figure is either chosen or measured:
 
 - **Chosen** means picked by hand to fit a constraint named beside it. Each chosen figure is a guess until G0.
 - **Measured** means printed by `Tools/OverhaulTuning/Model.py`, a deterministic model of the first 14 days, and reproducible with that command.
@@ -94,7 +94,7 @@ Each tier has one cost and one time, except the charter:
 | 3 and 4 | 10/5 | 60 h |
 | The charter | 16/8 | 72 h |
 
-The Lab researches one item at a time and queues two. A player rushing the charter needs 12 + 24 + 72 hours of Lab time. That is 4.5 days after the Lab stands, so the charter is ready on day 7 with room for one missed visit.
+The Lab researches one item at a time and queues two. A player rushing the charter needs 12 + 24 + 72 hours of Lab time. That is 4.5 days after the Lab stands, and on the measured rerun a rushed charter is ready in the first hours of day 8 (the checks below).
 
 **Ships for stage A, chosen.**
 
@@ -147,7 +147,7 @@ Marrow and the raiders' base are distant moons of Hollin, a super-Jupiter of 8 J
 
 - D45 already keeps upkeep out of the first playable: a fortnight cannot show a drain.
 - The model was run with and without upkeep, at 0.2 propellant a day for each point of strength. The difference was 0.2 propellant a day and no module levels in any of the six runs (measured), because stage A has a single point of strength.
-- Upkeep would be a rule to explain that has no visible effect, so it waits for stage B's fleets.
+- Upkeep would be a rule to explain that has no visible effect, so it was left for stage B's fleets, and D161 keeps it out of B too.
 
 #### What the model shows
 
@@ -225,7 +225,7 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 | D212: B's span | to the end of day 28; weeks 2 and 3 judged by D141, week 4 measured and not judged; G1B's colony founded by day 28 | Run to day 21, the founding fell between day 19 and day 21 in four runs of six and not at all in two, so the colony was governed for at most 2 days. To day 28, all six found by 09:03 on day 23. |
 | D213: B's raid on the colony (D150) | strength 1, launched at 10:00 on day 24 from the raiders' base, landing at 22:38 on day 26 | Strength 1 is the only one that meets D150 as written: against nothing, siege and sack; against Defences 1 or one guard, it holds. At strength 2 a guard alone is besieged. Launched on day 24 it meets a colony at least 3 days old in every run. |
 | D214: the Mine curve (D153) | flatter: 6, 8, 9, 10, 11, 12, 13, 14 materials a day for Mine 1 to 8, from B's build | A's curve gave 28 and 32 a day at home by day 28 (rushed, balanced); this gives 24 and 26; the flat option 18 and 20. Arden Home's is 10. |
-| D215: a flight between groups for a hull of no strength | charged as one point: strength × delta-v ÷ 910,000 m/s, 1.1 propellant a freighter or settler to Marrow at 0.3 g, 2.1 a guard at 1 g | The game's rule (`PropellantChargeTenths`) charges a ship of no strength nothing, which D45's "no journey is free" contradicts. SB.4 builds it. |
+| D215: a flight between groups for a hull of no strength | charged as one point: strength × delta-v ÷ 910,000 m/s, 1.1 propellant a freighter or settler to Marrow at 0.3 g, 2.1 a guard at 1 g | D45's "no journey is free". The game has charged it so on every flight since SA.3; what SB.4 added is the haul's flight (ADR-057, D241). |
 | D216: what the supply rule keeps (D148) | days of the region's own output of each good, never under the store's reserve | A colony that uses no materials would keep none of them by its use. |
 | D217: where an empty freighter waits | it returns to the region it was sent from | — |
 

@@ -1,6 +1,6 @@
 # G0's day 0: the owner's runs (C-12)
 
-**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11 and rewritten on 18 December 2026. By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in and a newcomer is found. The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 12 collects them.
+**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11, rewritten on 18 December 2026, and carried past C-44 to C-54 on 20 December 2026. By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in and a newcomer is found. The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 12 collects them.
 
 ## 0. The builds
 
@@ -12,15 +12,15 @@
 
 **Every measure below is on a Release build.** Plug the tablet in, set Windows' power mode to Best performance on both machines, close other programs, and leave the display at its own resolution and refresh rate (`Tools/StationModels/README.md` section 7). Note the device, build, resolution and refresh rate with each figure.
 
-**An old save.** A `Run.sav` this build cannot read is renamed `Run.sav.unreadable-<format>`, with a line in `Launch.log`, and a new first week starts (`MvpPlan.md:79`, ADR-006). A save it can read is resumed, without the arrival.
+**An old save.** A `Run.sav` this build cannot read is renamed `Run.sav.unreadable-<format>`, with a line in `Launch.log`, and a new first week starts (`MvpPlan.md`, "Paused, 7 December 2026": "The owner's to-dos"; ADR-006). A save it can read is resumed, without the arrival.
 
 ## 1. The order of the sitting
 
-Take them in order, section 5 after the first launch's checks, since it takes the machine over; section 10 is on the `--dev` run, and section 11 comes last. A fault is fixed in the build before the newcomer plays (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md:43`).
+Take them in order, section 5 after the first launch's checks, since it takes the machine over; section 10 is on the `--dev` run, and section 11 comes last. A fault is fixed in the build before it is cut (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md`, "Paused, 7 December 2026": SB.2).
 
 ## 2. The first launch
 
-Asked for by `MvpPlan.md:12` and `:79`.
+Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 
 1. Start from an empty run folder, so that the game opens on the arrival (D298): rename `%LOCALAPPDATA%\VectorZero\FirstWeek` if it exists, then launch with no options. A folder that holds a saved run resumes it, and the arrival never plays.
 2. Read the launch's timeline in Visual Studio's output window and write down the milliseconds to the first Present on each device. CI's WARP figure is 458 ms in Release; neither of your machines is measured (ADR-081). Check that the window is dark from the moment it opens, with no white screen.
@@ -31,16 +31,19 @@ Record the figures with the leader, who writes them to ADR-081.
 
 About two minutes (D330, `Game/Station.md` section 5; ADR-073, "Amended, 17 December 2026: the arrival as a film"). Watch it whole once on each machine.
 
-1. **The cuts.** Eight shots in hard cuts, at film times 0, 9.0, 26.0, 40.0, 64.0, 76.0, 95.5 and 108.0 s; the control stands at 120.2 s (ADR-073, the table of shots). Judge each cut. A drag turns the camera within a shot and a cut brings it home (D338).
+1. **The cuts.** Eight shots in hard cuts, at film times 0, 9.0, 26.0, 40.0, 64.0, 76.0, 95.5 and 109.2 s, then a last cut at 121.7 s to the whole station, still, as the base screen rests. The control begins to come up at 123.2 s and is whole at 123.8 s (ADR-073, "The shots" and "The clock", as C-44 left them; D351). Judge each cut. A drag turns the camera within a shot and a cut brings it home (D338).
 2. **The premise.** Three lines, one to a quiet shot, under "Skip" (D330).
-3. **The wreck.** It crosses Hollin's face from 30.65 to 35.65 s and is in no other frame (D333). Judge that it reads as dead: sunlit, not a silhouette, with no light of its own (D338).
+3. **The wreck.** It crosses Hollin's face in shot 3, between 26.0 and 40.0 s, larger and alone since C-44, with the premise's second line gone before it reaches the disc, and it is in no other frame (D333, D351). Judge that it reads as dead: sunlit, not a silhouette, with no light of its own (D338).
 4. **The warm-up (D334).** In shot 5 the core's face reads grey at about 66 s, salmon at 69 s, pale yellow at 72 s and white at 75 s. It must not read dark, red, then white.
 5. **The ember.** Docked, in shade: white for about 14 s after the cut-off, orange about 17 s, red at 18 and 19 s, gone by about 21 s (ADR-073, D333).
 6. **The course.** Burn from 87.2 s, cut-off at 97.2 s, docked at 107.2 s. Judge that the turn-over reads as one true course and the ship does not run into Command.
 7. **Skip, and reduced motion.** Skip at a few points; the run begins only by the control. With Windows' animation reduction on, a new run must land at the lock with the whole premise and the control, no shot played (ADR-073, D331).
 8. **Its cost.** With `--frame-log` on the tablet, take the mean and most of the arrival's frames as section 4 does.
+9. **The film's end and its words (Plan C-44; D351, D352, D353).** The cut to the whole station in place of the draw-back, and the station waking in order over 6.5 s. The premise's second line names StarWatch and breaks at its comma. "Your charter: restore the outpost." stands over the one control, on a plate of the control's width. Judge the look and the sound, and how the charter's line is drawn (D353).
+10. **The camera's moves (Plan C-45; D354).** One authored move a shot, eased from rest to rest, and a late follow where the camera follows the ship. Each move is the leader's reading and none has been seen on a GPU: judge each shot's move, whether it reads as operated, and its pace.
+11. **The engine seen (Plan C-46; D355).** The core's face with a hotter middle, a cooler rim and its fuel assemblies, seen from 65.2 to 79.6 s and from 104.8 to 119.2 s and white between; its light on the inside of the bell; and a faint plume while the engine burns, seen from the side for 1.7 s. The bell's inner wall is dark and ribbed (C-48) and a chamber stands behind its throat (C-52). The coolers, the light's reach and the plume's amount are the leader's readings: say what is wrong. The light's and the plume's cost on a GPU is unmeasured: read the frame times of step 8 through the burn, 87.2 to 97.2 s.
 
-Record: a line each for 1 to 7, per device, with the leader; the frame times go to ADR-073, "Not done here".
+Record: a line each for 1 to 7 and 9 to 11, per device, with the leader; the frame times go to ADR-073, "Not done here".
 
 ## 4. The station's frame times
 
@@ -78,8 +81,11 @@ Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, ADR-045 and
 3. **The tablet's stats column**, against [Mockups/UIReview/outpost-tablet-stats-clear.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/outpost-tablet-stats-clear.png).
 4. **The red's contrast on a panel (D207):** `#D36767` is 4.18:1, under AA for body text; `#DB7272` is 4.71:1. Compare on each device and **decide**: lighten it, or keep today's.
 5. **The 3D view** (ADR-045). Its GPU cost was estimated, not measured: does it stutter on the tablet?
+6. **The models' corrections (Plan C-47 to C-54; `Reviews/2026-12-18-Models`).** None has run on a GPU, and every picture they were judged by is the software preview's. On each device judge: an unlit lamp as a dark lens; the free site and the build frame with their patterned tiles; the seat's ship's rebuilt hull; the raiders at 750 m in a siege; the accent's stronger blue and where it sits on the Guard; the radiators, pale and in slats.
+7. **The lit rooms and the depth drawn first (Plan C-47; ADR-072, "The switch").** Each is off as built and asked for on the `--dev` run by `--lit-rooms` and `--depth-first`. Judge the lit rooms' look, and take `--frame-log` with and without `--lit-rooms`, and `--measure-lights` with and without `--depth-first`, on the tablet. **Decide** whether each ships.
+8. **Plating by the shader (Plan C-50; D365).** It was not compiled where it was made. Judge the plates on `hull` and `panel` at the Dock's close view and in the arrival, and note the tablet's frame time with them.
 
-Record: the red with the leader, who amends `UIDesignSystem.md` and the log; the rest as a line each.
+Record: the red and the two switches with the leader, who amends `UIDesignSystem.md`, ADR-072 and the log; the rest as a line each.
 
 ## 7. Sound
 
@@ -122,7 +128,7 @@ Start the run from the developer page's new run. It opens on the arrival (D315):
 
 ## 10. Stage B's parts built but not run
 
-`MvpPlan.md:52` to `:62` mark these built and tested but never run on a device. Reach them on the `--dev` run of section 9, at the developer speed. Check that each does what its ADR says:
+`MvpPlan.md`, "Paused, 7 December 2026", under "Begun", marks these built and tested but never run on a device. Reach them on the `--dev` run of section 9, at the developer speed. Check that each does what its ADR says:
 
 | Part | What to see | ADR |
 |---|---|---|
@@ -136,7 +142,7 @@ Start the run from the developer page's new run. It opens on the arrival (D315):
 
 ## 11. The first week, on x64 and on the tablet
 
-Asked for by `MvpPlan.md:12` and `:79`.
+Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 
 1. Start from an empty run folder, as in section 2, and play it in real time, visiting when the game says the next news comes. One run per device is the plan.
 2. Run `python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"` (Python 3.11 or later) and send the leader its output, with anything that looked wrong, the device and the day.
@@ -157,7 +163,9 @@ Asked for by `MvpPlan.md:12` and `:79`.
 | The arrival's lines and its frame times; the launch timeline | ADR-073, "Not done here"; ADR-081 |
 | The sound, the phone gear's width and the cost | ADR-082, "Not done here"; Plan C-37, C-38 |
 | The motion and press timings | ADR-083, "Consequences" |
-| A line for each part of stage B | `MvpPlan.md:52` to `:62` |
+| A line for each part of stage B | `MvpPlan.md`, "Paused, 7 December 2026": "Begun" |
+| The film's end, the charter's line, the camera's moves and the engine seen | ADR-073; Plan C-44, C-45, C-46 |
+| The models' corrections, the two switches and the plating | ADR-072; Plan C-47 to C-54 |
 | C-40's sounds: place, level, and the world events' list | ADR-082, "Amended, 18 December 2026 (C-40)"; `Game/Sound.md` section 2 |
 
-Anything wrong goes to the leader, who fixes it before the newcomer plays (D339).
+Anything wrong goes to the leader, who fixes it before the build is cut (D339).

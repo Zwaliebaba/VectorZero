@@ -51,7 +51,7 @@ The owner decided these on 7 December 2026, from their mockup of the system map,
 - Tabs only.
 - Keeping D165 as it was.
 
-**Decided (D176). In A, the map shows the inner system.** Valen and the home group are live. The far places, Marrow and any other group in range, are faded and labelled with their distance, light delay and the age of the last report. They can be inspected, and a far place's card offers "Send a ship here" for survey and move, with its flight time at 1 g (D224); founding stays within the home group in A. Tessaly is a pointer at the map's edge, with its distance and light. This brings forward the faded far places planned for B (SB.8), and amends the confinement of ADR-037.
+**Decided (D176, as D200 and D219 changed it). The far places are faded and labelled.** The map has no framings since D219; Valen and the home group are live. The far places, Marrow and any other group in range, are faded and labelled with their distance, light delay and the age of the last report. They can be inspected, and a far place's card offers "Send a ship here" for survey and move, with its flight time at 1 g (D224); founding stays within the home group in A. Tessaly is a pointer at the map's edge, with its distance and light. This brings forward the faded far places planned for B (SB.8), and amends the confinement of ADR-037.
 
 **Why.** The map has a purpose in A, and it shows what lies ahead.
 
@@ -74,11 +74,9 @@ The zoom happens on "View", not on the tap. This amends D100 and replaces D164's
 
 - **The top bar** is shared by both tabs: the game's mark, the tabs, the stores with their limits, and the day of the run with the time.
 - **The map's controls:**
-  - the Tilted and Flat switch;
   - zoom and recenter;
-  - the framing menu, "Inner system" and others;
   - Legend;
-  - the footer, "Select a body to inspect · Drag to pan", with the tabs' keys.
+  - the footer, which teaches the map's gestures by the input in use (`System-Map.md` 2.19, M51), with the tabs' keys.
 - **On the map itself:**
   - the large title: the system's name under its breadcrumb;
   - labels on bodies and tracks, a name over a line of what each is.
@@ -141,7 +139,7 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 
 **Set aside:** the queue inside the site sheet only.
 
-**Decided (D181). The planet is drawn procedurally, toward the mockup's look.** A pixel shader draws land, ocean and cloud from noise, with terminator and rim-light shading. Each body has its own palette and seed: Cradle as drawn, Veil and the others varied. There are no image assets. It is a placeholder until D173's art pass after G0.
+**Decided (D181). The planet is drawn procedurally, toward the mockup's look.** A pixel shader draws land, ocean and cloud from noise, with terminator and rim-light shading. Each body has its own palette and seed: Cradle as drawn, Veil and the others varied. There are no image assets.
 
 **Why.** It comes close without licensed assets, and it leaves D173's choice open.
 
@@ -152,7 +150,7 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 
 **Amended (D194).** No body of Valen has land and ocean, or clouds of water: at 95 K and colder none can. Cradle is an ice shell, drawn as one, and the other palettes keep only what their cold allows (`Playtest-8-December.md` 2.17).
 
-**Amended (D296, D297).** The planet with its sites gives way to the base's station in orbit, drawn in 3D from models, with the body below it. D179's frame round it stands, and the bodies stay procedural. `Game/Station.md` holds the design. Until the station is built, this section describes the build.
+**Amended (D296, D297).** The planet with its sites gives way to the base's station in orbit, drawn in 3D from models, with the body below it. D179's frame round it stands, and the bodies stay procedural. `Game/Station.md` holds the design. The station is built (`Plan.md`, C-16 and C-23), and what this section says of the planet with its sites is the record of what it replaced.
 
 **Decided (D182). "Choose your next module" is a hint, not a decision.** Hints have their own style on the rail, and they are not counted with the decisions. Their content comes with SA.7 (D118), and this slice builds only the hint's style and its place on the rail. The one nudge already on the rail, what to build on the free sites (D106), moves into that place.
 
@@ -162,7 +160,7 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 
 ## 2.18 A 3D system view (D200)
 
-**Decided (D200).** The owner approved the mockups on 8 December 2026: "Approved, build it". It is built in slices, the game playable after each, and the system map in use today stays until the new view replaces it. G0 waits for it. ADR-045 holds the engineering. The mockups are in [Design/Mockups/D200/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/). They were rendered by `Tools/SystemViewMockup/Mockup.py` from Valen's real layout on day 2 at 08:26, 48,360 s into the run, as `MakeValen` places it:
+**Decided (D200).** The owner approved the mockups on 8 December 2026: "Approved, build it". It was built in slices, the game playable after each, and it replaced the system map of that day. ADR-045 holds the engineering. The mockups are in [Design/Mockups/D200/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/D200/). They were rendered by `Tools/SystemViewMockup/Mockup.py` from Valen's real layout on day 2 at 08:26, 48,360 s into the run, as `MakeValen` places it:
 1. the full system, on a desktop at 1920 × 1080;
 2. Hollin with Marrow's ring, the mid zoom;
 3. Hollin's group with Cradle and Veil;
@@ -218,11 +216,10 @@ Nothing of any game's art or interface is copied.
 - **Everything stays findable.** Below 0.6 mm drawn radius, a body is a point marker with a ring round it, not a sphere, so a far body is never lost. The point is not part of the size order. It is a marker for something too small to draw.
 - **The star is always findable.**
   - In view it has a strong glow, which reaches several radii.
-  - Off the view, its light rises from the edge it lies beyond, with a compact tag: "VALEN 8.6 AU". Mockups 2 to 4 show it.
-- **Only what the seat knows.** Every disc, ring, marker, tag and count comes from the seat's known system: the system its brief names, as `MakeSystem` builds it, and what its view has heard. Nothing comes from the world's truth (D58). On day 2 the raiders' base is unknown, so neither it nor its ring is drawn, and Hollin's count at the full system is "3 moons": Cradle, Veil and Marrow. The first mockups counted the base; they were re-rendered without it.
+  - Off the view, its light rises from the edge it lies beyond, with a compact tag: "VALEN · 8.59 AU" (D230). Mockups 2 to 4 show it.
+- **Only what the seat knows.** Every disc, ring, marker, tag and count comes from the seat's known system: the system its brief names, as `MakeSystem` builds it, and what its view has heard. Nothing comes from the world's truth (D58). On day 2 the raiders' base is unknown, so neither it nor its ring is drawn, and the moons of Hollin the seat knows are three: Cradle, Veil and Marrow. The first mockups counted the base; they were re-rendered without it.
 - **Grouping.**
-  - A body whose disc would sit on its primary's disc, with a 3 px gap, is folded into the primary. The primary's tag counts it: at the full system, "HOLLIN · 4 moons".
-  - Zooming in unfolds the moons as their distances on the screen outgrow Hollin's disc.
+  - Nothing folds: every moon is drawn at every zoom, where it is (D236, `System-Map.md` 2.19). Zoomed out, Cradle and Veil sit on Hollin's disc.
   - A tag that would overlap another, or the edge, tries right, left, above and below in turn, and is left off when none is free. The body keeps its tap target.
 
 ### The size rule
@@ -251,7 +248,7 @@ Nothing of any game's art or interface is copied.
 | Marrow | 0.33 | 1.29 | 4.45 | 3.05 | 10.67 |
 | Raiders' base | 0.17 (a point) | 0.67 | 2.30 | 1.58 | 5.52 |
 
-At the full system the moons fold into Hollin. Tessaly Reach is a point, and Valen's light, at 4.7 mm, is the brightest thing on screen.
+At the full system the inner moons sit on Hollin's disc (D236). Tessaly Reach is a point, and Valen's light, at 4.7 mm, is the brightest thing on screen.
 
 ### The look
 
@@ -283,7 +280,7 @@ At the full system the moons fold into Hollin. Tessaly Reach is a point, and Val
 | | Touch | Mouse and keys |
 |---|---|---|
 | Pan | one-finger drag | left drag; arrow keys while the map holds the focus (D202) |
-| Zoom | pinch, keeping the middle of the view where it is (D187: "Screen centre, always"). **Amended by D219:** a pinch zooms about the fingers | wheel; + and −, also about the middle |
+| Zoom | pinch, keeping the middle of the view where it is (D187: "Screen centre, always"). **Amended by D219:** a pinch zooms about the fingers | wheel, about the cursor (D220, D323); + and −, about the middle |
 | Turn | two-finger twist, about the view's centre | right drag across; Q and E |
 | Tilt | two-finger drag up or down, held to 20° to 75° | right drag up or down; R and F |
 | Choose | tap, with a 9 mm target whatever the drawn size. **Amended by D219:** any body, Hollin included, and a tap frames nothing | click |
@@ -311,7 +308,7 @@ A two-finger gesture is classified on its first 8 mm as one of three: a pinch, b
   - D197's zoom anchor becomes the scale at the focus.
 - **D176's confined form, the system screen's,** stays as the one form, with its framing menu: Inner system, Home group, and a new Full system. **Amended by D219:** the framing menu is removed; the map is one continuous view (`System-Map.md` 2.19).
 - **D186's removed Tilted and Flat buttons stay removed.** The tilt is a gesture now, with a recenter that restores 55°. **Amended by D219:** Recenter keeps the tilt; `System-Map.md` 2.19 proposes a separate Level control.
-- **The Desk's unconfined form** keeps today's 2D map until the Desk is retired (SA.9), so it is not rebuilt in 3D.
+- **The Desk's unconfined form** kept its 2D map until SA.9 retired the Desk, so it was never rebuilt in 3D.
 - **The renderer gains:**
   - an impostor pass, from today's planets pipeline with a world normal;
   - a backdrop pass;

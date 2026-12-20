@@ -2,7 +2,7 @@
 
 Operating instructions for every agent (and human) writing code in this repository. **Read this before generating a single line.**
 
-This repository is **Vector:Zero**, a mobile 4X strategy game set in one persistent universe, and a greenfield C++23 hobby project with one developer: a Direct3D 12 game built with MSVC for Windows, on **x64 and ARM64**. "Mobile" means Windows on ARM — tablets, handhelds and laptops — and the ARM64 build is the one the game ships for; x64 is where it is developed and debugged. This file is about **how code is written here** — naming, layout, build settings and the standing rules of the codebase. It is not the design: what the game *is* is in [`Design/GameDesign.md`](Design/GameDesign.md), and the order it is built in is in [`Design/MvpPlan.md`](Design/MvpPlan.md).
+This repository is **Vector:Zero**, a mobile 4X strategy game set in one persistent universe, and a greenfield C++23 hobby project with one developer: a Direct3D 12 game built with MSVC for Windows, on **x64 and ARM64**. "Mobile" means Windows on ARM — tablets, handhelds and laptops — and the ARM64 build is the one the game ships for; x64 is where it is developed and debugged. This file is about **how code is written here** — naming, layout, build settings and the standing rules of the codebase. It is not the design: what the game *is* is in [`Design/GameDesign.md`](Design/GameDesign.md), and the order it is built in is in [`Design/Plan.md`](Design/Plan.md).
 
 **The name.** *Vector:Zero* is how the game is written in prose and on screen. A colon is legal in neither a C++ identifier nor a Windows file name, so wherever code, a file, a project or the solution needs the game's name, it is **`VectorZero`** — one PascalCase word (R2, R4), and one spelling of it (R11).
 
@@ -16,7 +16,7 @@ This repository is **Vector:Zero**, a mobile 4X strategy game set in one persist
 2. **`Design/ADR/`** — engineering decisions taken while building, one file per decision (§6). Numbering started at `ADR-001` in this repository and does not continue another's.
 3. **The surrounding code** — for anything neither of the above covers, match the file you are editing.
 
-The design sits alongside rather than above: [`Design/GameDesign.md`](Design/GameDesign.md) says what is built, [`Design/MvpPlan.md`](Design/MvpPlan.md) says in what order, and this file says how. The design document is the design authority, and it keeps what is decided apart from what is still open. A task that needs a design answer the document does not give, or marks as open, asks the owner and gets the answer written into it before the code is.
+The design sits alongside rather than above: [`Design/GameDesign.md`](Design/GameDesign.md) says what is built, [`Design/Plan.md`](Design/Plan.md) says in what order, and this file says how. The design document is the design authority, and it keeps what is decided apart from what is still open. A task that needs a design answer the document does not give, or marks as open, asks the owner and gets the answer written into it before the code is.
 
 If a rule here conflicts with a habit from another codebase, this file wins. If you think a rule is wrong or your task cannot be done without deviating, **say so in your report — never deviate silently.**
 
