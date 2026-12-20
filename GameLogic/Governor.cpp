@@ -1172,7 +1172,7 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     lapsed = !SendFreighter(_universe, _order);
     break;
   case CommonLogic::OrderKind::PointArray:
-    lapsed = !PointArray(_universe, _order);
+    lapsed = !PointArray(_universe, _order, refusal);
     break;
   case CommonLogic::OrderKind::Build:
   {
@@ -1223,6 +1223,20 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     if (!set.has_value())
     {
       refusal = set.error();
+      lapsed = true;
+    }
+    break;
+  }
+  case CommonLogic::OrderKind::Prospect:
+  {
+    // A look of the home's Array is spent on the field the seat chose (C-60, D379); a refusal says why.
+    const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
+    const std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> read =
+      !ours ? std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::NoSuchOutpost}
+            : _universe.Prospect(_order.outpost, FieldOf(_order).value_or(CommonLogic::NO_FIELD));
+    if (!read.has_value())
+    {
+      refusal = read.error();
       lapsed = true;
     }
     break;
@@ -1522,7 +1536,7 @@ void Governor::BuildDone(Universe& _universe, std::uint32_t _build)
   Assess(_universe);
 }
 
-bool Governor::PointArray(Universe& _universe, const CommonLogic::Order& _order)
+bool Governor::PointArray(Universe& _universe, const CommonLogic::Order& _order, std::optional<CommonLogic::BuildRefusal>& _refusal)
 {
   // The region's array is the sensor at its governor's settlement, pointed at another region's group.
   World& world = _universe.m_world;
@@ -1530,6 +1544,12 @@ bool Governor::PointArray(Universe& _universe, const CommonLogic::Order& _order)
   if (!array.has_value() || _order.toward.index >= world.PlaceCount() || world.PlaceAt(_order.toward).kind != PlaceKind::Region ||
       _order.toward == m_region)
   {
+    return false;
+  }
+  // At the home it spends a look of its Array on the sky (D379; C-60).
+  if (!_universe.SpendSkyLook(m_region))
+  {
+    _refusal = CommonLogic::BuildRefusal::NoLooks;
     return false;
   }
   const CommonLogic::GroupId group = world.System().BodyAt(world.PlaceAt(_order.toward).body).group;

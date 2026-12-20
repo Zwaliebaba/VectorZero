@@ -73,6 +73,8 @@ namespace
     return L"Move the foot";
   case OrderKind::SetRun:
     return L"Set a run";
+  case OrderKind::Prospect:
+    return L"Prospect a field";
   }
   return L"Command";
 }

@@ -72,6 +72,12 @@ constexpr std::size_t BUILD_SITE_BYTES = 1;
     // Its kind, site and field, its move, and its run (C-59).
     bytes += 6 + (placed.movingUntil.has_value() ? TIME : 0) + (placed.runUntil.has_value() ? TIME : 0);
   }
+  // The Array's looks, and each field's reading behind a presence byte (C-60).
+  bytes += 1 + 8 + TIME;
+  for (const std::optional<CommonLogic::FieldReading>& reading : ground->Readings())
+  {
+    bytes += 1 + (reading.has_value() ? TIME + 1 + 4 + 4 : 0);
+  }
   return bytes;
 }
 
@@ -208,6 +214,14 @@ template <typename Allowed>
     }
   }
   return std::nullopt;
+}
+
+/// A home at Command 2 with its first Mine and Ice works, and an Array at _array (C-60).
+[[nodiscard]] GameLogic::ModuleLevels WithArray(std::int32_t _array)
+{
+  GameLogic::ModuleLevels levels = Levels(2, 1, 1);
+  levels[static_cast<std::size_t>(ModuleKind::Array)] = _array;
+  return levels;
 }
 
 /// What a works of _kind at _level on _site at home makes a day, in tenths (C-59): its level's rate,
@@ -1354,6 +1368,112 @@ public:
     colony.At(SimDuration::Days(3));
     Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(1),
                      colony.universe.Truth().SettlementAt(colony.start.settlement).shares[0].ratePerDayTenths);
+  }
+
+  // D379, C-60: an Array earns its level's looks a day and holds a day's worth; a new one starts with
+  // half a day's, and one spent from a full Array is earned again in its time.
+  TEST_METHOD(AnArrayEarnsItsLooksAndHoldsADaysWorth)
+  {
+    const auto held = [](const Game& _game)
+    {
+      return CommonLogic::LooksAt(_game.Outpost().GroundOf()->LooksHeld(), _game.Outpost().Level(ModuleKind::Array), _game.universe.Now())
+        .held;
+    };
+    Game none = MakeOutpost(Levels(2, 1, 1));
+    none.At(SimDuration::Days(2));
+    Assert::AreEqual(0, held(none), L"no Array, no looks");
+
+    Game outpost = MakeOutpost(WithArray(1));
+    Assert::AreEqual(4, held(outpost), L"half a day's at Array 1");
+    outpost.At(SimDuration::Hours(3) - SimDuration::Milliseconds(1));
+    Assert::AreEqual(4, held(outpost));
+    outpost.At(SimDuration::Hours(3));
+    Assert::AreEqual(5, held(outpost), L"eight a day: one every three hours");
+    outpost.At(SimDuration::Days(2));
+    Assert::AreEqual(8, held(outpost), L"a day's worth at most");
+    Assert::IsTrue(outpost.universe.Prospect(outpost.start.outpost, 4).has_value());
+    Assert::AreEqual(7, held(outpost));
+    outpost.universe = SaveAndLoad(outpost.universe);
+    outpost.At(SimDuration::Days(2) + SimDuration::Hours(3) - SimDuration::Milliseconds(1));
+    Assert::AreEqual(7, held(outpost), L"nothing was earned while it was full");
+    outpost.At(SimDuration::Days(2) + SimDuration::Hours(3));
+    Assert::AreEqual(8, held(outpost));
+
+    // Built at the station, a new Array starts with half a day's; raised, it earns at its new level.
+    Game built = MakeOutpost(Levels(2, 1, 1));
+    Assert::AreEqual(1, built.OrderAt(ModuleKind::Array, 3).value_or(0));
+    const SimTime first = *built.Outpost().Queue()[0].done;
+    static_cast<void>(built.universe.AdvanceTo(first));
+    Assert::AreEqual(4, held(built));
+    Assert::AreEqual(2, built.OrderAt(ModuleKind::Array, std::nullopt).value_or(0));
+    const SimTime second = *built.Outpost().Queue()[0].done;
+    static_cast<void>(built.universe.AdvanceTo(second));
+    const std::int32_t atSecond = held(built);
+    static_cast<void>(built.universe.AdvanceTo(second + SimDuration::Minutes(24 * 60 / 10)));
+    Assert::AreEqual(std::min(atSecond + 1, 10), held(built), L"ten a day at Array 2");
+    Assert::IsTrue(built.Outpost().IsConsistent(built.universe.Now()));
+  }
+
+  // D379, C-60: a look reads a field as the Array's level tells it, a word at Array 1 and a figure
+  // from Array 2, from what the field held at the ground's last step; the reading is kept and saved.
+  TEST_METHOD(AProspectReadsAFieldAsTheArrayTellsIt)
+  {
+    for (const std::int32_t level : {1, 2})
+    {
+      Game outpost = MakeOutpost(WithArray(level));
+      outpost.At(SimDuration::Minutes(std::int64_t{3} * CommonLogic::GROUND_STEP_MINUTES));
+      const std::expected<SimTime, BuildRefusal> read = outpost.universe.Prospect(outpost.start.outpost, 6);
+      Assert::IsTrue(read == outpost.universe.Now());
+      const GameLogic::Ground& ground = *outpost.Outpost().GroundOf();
+      const std::optional<CommonLogic::FieldReading>& reading = ground.Readings()[6];
+      Assert::IsTrue(reading.has_value());
+      const CommonLogic::FieldReading told = reading.value_or(CommonLogic::FieldReading{});
+      const std::int32_t ore = ground.SteppedRichnessThousandths(6, GameLogic::GoodOf(ModuleKind::Mine));
+      const std::int32_t ice = ground.SteppedRichnessThousandths(6, GameLogic::GoodOf(ModuleKind::IceWorks));
+      Assert::IsTrue(told.taken == outpost.universe.Now());
+      Assert::AreEqual(level >= 2, told.figure);
+      Assert::AreEqual(
+        level >= 2 ? ore : CommonLogic::READING_WORD_TAKEN_FOR_THOUSANDTHS[static_cast<std::size_t>(CommonLogic::ReadingWordOf(ore))],
+        told.oreThousandths);
+      Assert::AreEqual(CommonLogic::ReadingOf(ice, level), told.iceThousandths);
+
+      // It is kept as it was read, while the field moves on, and survives a save.
+      outpost.At(SimDuration::Days(5));
+      outpost.universe = SaveAndLoad(outpost.universe);
+      Assert::IsTrue(outpost.Outpost().GroundOf()->Readings()[6] == reading);
+      Assert::IsTrue(outpost.Outpost().State().ground.readings[6] == reading);
+      Assert::IsFalse(outpost.Outpost().GroundOf()->Readings()[5].has_value());
+    }
+  }
+
+  // D379, C-60: a look is spent only on a field of a ground, and only when the Array holds one; and at
+  // the home a look on the sky spends one too, while a region with no ground spends none.
+  TEST_METHOD(AProspectIsRefusedWithItsReason)
+  {
+    const auto refused = [](const std::expected<SimTime, BuildRefusal>& _result, BuildRefusal _why)
+    { return !_result.has_value() && _result.error() == _why; };
+    Game none = MakeOutpost(Levels(2, 1, 1));
+    Assert::IsTrue(refused(none.universe.Prospect(none.start.outpost, 4), BuildRefusal::NoLooks));
+    Assert::IsTrue(CommonLogic::ProspectRefusalFor(none.Outpost().State(), 4, none.universe.Now()) == BuildRefusal::NoLooks);
+    Assert::IsFalse(none.universe.SpendSkyLook(none.start.region), L"no look for the sky either");
+
+    Game outpost = MakeOutpost(WithArray(1));
+    Assert::IsTrue(refused(outpost.universe.Prospect(outpost.start.outpost, -1), BuildRefusal::NoSuchField));
+    Assert::IsTrue(refused(outpost.universe.Prospect(outpost.start.outpost, CommonLogic::GROUND_FIELDS), BuildRefusal::NoSuchField));
+    Assert::IsTrue(refused(outpost.universe.Prospect(outpost.start.outpost + 1, 0), BuildRefusal::NoSuchOutpost));
+    for (std::int32_t look = 0; look < 3; ++look)
+    {
+      Assert::IsTrue(outpost.universe.Prospect(outpost.start.outpost, look).has_value());
+    }
+    Assert::IsTrue(outpost.universe.SpendSkyLook(outpost.start.region), L"the fourth look goes to the sky");
+    Assert::IsTrue(refused(outpost.universe.Prospect(outpost.start.outpost, 3), BuildRefusal::NoLooks));
+    Assert::IsFalse(outpost.universe.SpendSkyLook(outpost.start.region));
+
+    // A colony has no ground to read, and its array is pointed as before the looks.
+    GameLogic::ModuleLevels levels = WithArray(1);
+    Game colony = MakeOutpost(levels, 150, 60, 0, 5, CommonLogic::SettlementKind::Outpost);
+    Assert::IsTrue(refused(colony.universe.Prospect(colony.start.outpost, 0), BuildRefusal::NoSuchField));
+    Assert::IsTrue(colony.universe.SpendSkyLook(colony.start.region));
   }
 
   // A colony stands on no ground: its works keep today's plain rate (D392).

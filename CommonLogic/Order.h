@@ -58,10 +58,11 @@ enum class OrderKind : std::uint8_t
   SendCargo = 22,      // a governor: a freighter of the region's base carries a cargo to a settlement of another region (SB.6)
   MoveWorks = 23,      // a governor: the home's Mine or Ice works on a site moves to a field of the ground (C-58, D384)
   MoveFoot = 24,       // a governor: the home's foot moves to a field of the ground, as a build (C-58, D384)
-  SetRun = 25          // a governor: the home's Mine or Ice works on a site is set on a run (C-59, D378)
+  SetRun = 25,         // a governor: the home's Mine or Ice works on a site is set on a run (C-59, D378)
+  Prospect = 26        // a governor: a look of the home's Array is spent on a field of its ground (C-60, D379)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 26;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 27;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -92,23 +93,23 @@ struct OrderRequest
 {
   OrderKind kind = OrderKind::AskForDetail;
   PlaceId recipient;
-  Response response = Response::StandTo;             // SetStandingAnswer, Answer
-  AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS;         // SetAcceptedOdds
-  SituationSubject premise{};                        // Answer: what it answers; it lapses without it (D41)
-  OperationPlan operation{};                         // Operation
-  BodyId site{};                                     // BuildStrength, BuildSensor: where; SendFreighter: where it goes
-  std::uint32_t convoy = 0;                          // HoldConvoy
-  bool hold = true;                                  // HoldConvoy: hold it, or let it go
-  std::uint32_t pool = 0;                            // SendFreighter: the store it loads from; Build, Move*: the field + 1; SetRun: the run
-  PlaceId toward{};                                  // PointArray: the region it is pointed at
-  std::uint32_t outpost = 0;                         // Build, CancelBuild, MoveWorks, MoveFoot, SetRun: which outpost
-  ModuleKind module = ModuleKind::Command;           // Build, CancelBuild: which module
-  std::int32_t outpostSite = NO_SITE;                // Build: the site a new module goes on (D85); MoveWorks, SetRun: the works' site
-  ShipKind shipKind = ShipKind::Survey;              // BuildShip: the kind of ship
-  std::uint32_t ship = 0;                            // SendShip: the ship, as its outpost's report names it
-  std::uint32_t shipPlace = 0;                       // CancelShip: its place in the Shipyard's queue
-  ShipErrand errand = ShipErrand::Move;              // SendShip: what it does where it lands; site is where
-  std::uint32_t opportunity = 0;                     // TakeOpportunity, DeclineOpportunity: the stream's index of it
+  Response response = Response::StandTo;     // SetStandingAnswer, Answer
+  AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS; // SetAcceptedOdds
+  SituationSubject premise{};                // Answer: what it answers; it lapses without it (D41)
+  OperationPlan operation{};                 // Operation
+  BodyId site{};                             // BuildStrength, BuildSensor: where; SendFreighter: where it goes
+  std::uint32_t convoy = 0;                  // HoldConvoy
+  bool hold = true;                          // HoldConvoy: hold it, or let it go
+  std::uint32_t pool = 0;                  // SendFreighter: the store it loads from; Build, Move*, Prospect: the field + 1; SetRun: the run
+  PlaceId toward{};                        // PointArray: the region it is pointed at
+  std::uint32_t outpost = 0;               // Build, CancelBuild, MoveWorks, MoveFoot, SetRun, Prospect: which outpost
+  ModuleKind module = ModuleKind::Command; // Build, CancelBuild: which module
+  std::int32_t outpostSite = NO_SITE;      // Build: the site a new module goes on (D85); MoveWorks, SetRun: the works' site
+  ShipKind shipKind = ShipKind::Survey;    // BuildShip: the kind of ship
+  std::uint32_t ship = 0;                  // SendShip: the ship, as its outpost's report names it
+  std::uint32_t shipPlace = 0;             // CancelShip: its place in the Shipyard's queue
+  ShipErrand errand = ShipErrand::Move;    // SendShip: what it does where it lands; site is where
+  std::uint32_t opportunity = 0;           // TakeOpportunity, DeclineOpportunity: the stream's index of it
   ResearchItem research = ResearchItem::SettlerShip; // StartResearch, CancelResearch: the item
   Temperament temperament = Temperament::Steady;     // SendShip, a founding in another group: its governor's (D156)
   GovernorPlan plan{};                               // SetPlan: the colony's new plan; SetSupplyRule: its rule

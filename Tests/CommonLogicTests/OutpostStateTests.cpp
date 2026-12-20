@@ -12,6 +12,7 @@
 #include "SimTime.h"
 #include "Tuning.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -433,6 +434,33 @@ public:
     CommonLogic::OutpostReport unflagged = plain;
     unflagged.queue.push_back(plain.queue.front());
     Assert::AreEqual(bytesOf(unflagged).size() + 1 + 2 * WORKS_BYTES + 1, written.size());
+  }
+
+  // D379, C-60: an Array earns its looks exactly, however often it is asked, though a day does not
+  // divide into fourteen; it holds a day's worth, and none below level 1. A reading at Array 1 is a word.
+  TEST_METHOD(LooksAreEarnedExactlyAndAReadingFollowsTheArraysLevel)
+  {
+    const CommonLogic::SimTime start = CommonLogic::SimTime::Start();
+    const CommonLogic::SimDuration half = CommonLogic::SimDuration::Hours(12);
+    const CommonLogic::Looks once = CommonLogic::LooksAt({0, 0, start}, 4, start + half);
+    Assert::AreEqual(7, once.held);
+    CommonLogic::Looks often{0, 0, start};
+    for (CommonLogic::SimTime at = start; at < start + half;)
+    {
+      at = std::min(start + half, at + CommonLogic::SimDuration::Milliseconds(1'000'003));
+      often = CommonLogic::LooksAt(often, 4, at);
+    }
+    Assert::IsTrue(once == often, L"asked often or once, the same");
+    Assert::AreEqual(14, CommonLogic::LooksAt(once, 4, start + CommonLogic::SimDuration::Days(3)).held);
+    Assert::AreEqual(0, CommonLogic::LooksAt({0, 0, start}, 0, start + CommonLogic::SimDuration::Days(3)).held);
+    Assert::AreEqual(8, CommonLogic::LooksHeldAtMost(1));
+
+    Assert::IsTrue(CommonLogic::ReadingWordOf(849) == CommonLogic::ReadingWord::Poor);
+    Assert::IsTrue(CommonLogic::ReadingWordOf(850) == CommonLogic::ReadingWord::Fair);
+    Assert::IsTrue(CommonLogic::ReadingWordOf(1149) == CommonLogic::ReadingWord::Fair);
+    Assert::IsTrue(CommonLogic::ReadingWordOf(1150) == CommonLogic::ReadingWord::Rich);
+    Assert::AreEqual(1300, CommonLogic::ReadingOf(1234, 1));
+    Assert::AreEqual(1234, CommonLogic::ReadingOf(1234, 2));
   }
 };
 

@@ -140,6 +140,25 @@ public:
   /// run's rate (C-59), and every other recovers.
   void Step(CommonLogic::SimTime _now);
 
+  /// The looks the home's Array held at their time (C-60, ADR-086); what it holds later is
+  /// CommonLogic::LooksAt's.
+  [[nodiscard]] const CommonLogic::Looks& LooksHeld() const noexcept
+  {
+    return m_looks;
+  }
+  /// The last reading of each field, by its index.
+  [[nodiscard]] std::span<const std::optional<CommonLogic::FieldReading>> Readings() const noexcept
+  {
+    return m_readings;
+  }
+  /// The Array raised from _from to _to at _now: what it earned at _from is counted, and a new one
+  /// starts with half a day of looks (LOOKS_AT_FIRST_DAY_THOUSANDTHS).
+  void RaiseArray(std::int32_t _from, std::int32_t _to, CommonLogic::SimTime _now);
+  /// Spends a look of an Array at _arrayLevel at _now. False when it holds none.
+  bool SpendLook(std::int32_t _arrayLevel, CommonLogic::SimTime _now);
+  /// Reads _field at _now, as an Array at _arrayLevel tells it, from what it holds at the last step.
+  void Read(std::int32_t _field, std::int32_t _arrayLevel, CommonLogic::SimTime _now);
+
   /// What the rules read of it (CommonLogic::GroundState).
   [[nodiscard]] CommonLogic::GroundState State() const noexcept;
 
@@ -156,6 +175,8 @@ private:
   std::optional<CommonLogic::SimTime> m_footUntil;
   CommonLogic::SimTime m_steppedAt;
   std::vector<WorksPlacement> m_works; // in the order of their sites
+  CommonLogic::Looks m_looks;
+  std::vector<std::optional<CommonLogic::FieldReading>> m_readings; // by the field's index
 };
 
 } // namespace GameLogic

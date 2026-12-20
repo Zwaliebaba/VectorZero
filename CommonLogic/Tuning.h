@@ -414,6 +414,20 @@ inline constexpr std::size_t RUN_LENGTHS = RUN_MINUTES.size();
 inline constexpr std::int32_t FIRST_RUN = 0;
 inline constexpr std::int32_t LIFTED_RUN = 1;
 
+/// The looks (D379; C-60, ADR-086): the Array earns looks a day by its level, and holds a day of them;
+/// more are not earned. A new Array starts with half a day of them, for the first sitting. A look
+/// prospects a field, or points the home's array at the sky. Where the model starts (Game/Station-Work.md,
+/// section 6).
+inline constexpr std::array<std::int32_t, 4> LOOKS_PER_DAY = {8, 10, 12, 14};
+inline constexpr std::int32_t LOOKS_HELD_DAY_THOUSANDTHS = 1000;
+inline constexpr std::int32_t LOOKS_AT_FIRST_DAY_THOUSANDTHS = 500;
+/// A reading at Array 1 is a word, and a figure from Array 2: poor below the first bound, fair below
+/// the second, rich from it; and each word is taken for the richness given, in thousandths of the plain
+/// rate.
+inline constexpr std::array<std::int32_t, 2> READING_WORD_BELOW_THOUSANDTHS = {850, 1150};
+inline constexpr std::array<std::int32_t, 3> READING_WORD_TAKEN_FOR_THOUSANDTHS = {700, 1000, 1300};
+inline constexpr std::int32_t READING_FIGURE_ARRAY_LEVEL = 2;
+
 /// Every other module of a base stands at most this many levels above its Command. Provisional
 /// (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t MODULE_LEVELS_ABOVE_COMMAND = 3;
