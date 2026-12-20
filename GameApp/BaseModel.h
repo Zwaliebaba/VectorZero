@@ -353,6 +353,8 @@ struct BaseSnapshot
   std::int32_t queueSlots = 0;
   std::int32_t staffNeeded = 0; // by the modules once the queue is done (D98)
   std::int32_t staffHoused = 0;
+  std::int32_t powerUsedTenths = 0;          // what the works draw from the ground's power (D384; C-58)
+  std::int32_t powerHeldTenths = 0;          // what Command gives it: 0 where there is no ground
   std::int32_t walls = 0;                    // the level of Defences, which take no site (D131)
   std::vector<BaseShipQueueEntry> shipQueue; // the Shipyard's, the one under way first (SA.3)
   std::int32_t berths = 0;                   // what Command and the Dock give (D97)

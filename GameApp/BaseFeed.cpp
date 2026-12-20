@@ -524,6 +524,8 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   snapshot.queueSlots = state.QueueSlots();
   snapshot.staffNeeded = state.StaffNeeded();
   snapshot.staffHoused = state.StaffHoused();
+  snapshot.powerUsedTenths = state.PowerUsedTenths();
+  snapshot.powerHeldTenths = state.PowerHeldTenths();
   snapshot.walls = state.Level(ModuleKind::Defenses);
 
   // The sites, each with what stands on it, a works beyond the first of its kind on its own (D392); a

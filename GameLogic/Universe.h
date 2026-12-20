@@ -294,15 +294,19 @@ public:
   /// nothing when it may. A new module needs the free site the player tapped, and an upgrade stays on
   /// its own (D85); a works is named by its site, and the home may build a second on a free one (D392).
   /// A build is paid only from what the stores hold above their reserves (D45).
+  /// At home, a new Mine or Ice works takes _field of the ground, or the free field nearest the foot,
+  /// and draws power (C-58, CommonLogic::RefusalFor).
   [[nodiscard]] std::optional<CommonLogic::BuildRefusal> BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
-                                                                        std::optional<std::int32_t> _site = std::nullopt) const;
+                                                                        std::optional<std::int32_t> _site = std::nullopt,
+                                                                        std::optional<std::int32_t> _field = std::nullopt) const;
 
   /// Queues the next level of _kind at _outpost now, a new module on _site, and takes its cost from the stores of its region
   /// at once (D21, D45). A crew starts it as soon as one is free, and it is built in its time, by an
   /// event, whether the game is open or not. The level queued; or, with nothing paid or queued, why
   /// not. An order given at the outpost itself: the seat's path to it comes with its screens (SA.5).
   std::expected<std::int32_t, CommonLogic::BuildRefusal> OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
-                                                                    std::optional<std::int32_t> _site = std::nullopt, bool _urgent = false);
+                                                                    std::optional<std::int32_t> _site = std::nullopt, bool _urgent = false,
+                                                                    std::optional<std::int32_t> _field = std::nullopt);
 
   /// Cancels the build of _kind queued at _outpost now, of the works on _site where several stand
   /// (D126, D392). A build that waits gives back its whole cost and one under way half of it
@@ -311,6 +315,18 @@ public:
   /// next build that waits. What was given back, or why nothing was canceled.
   std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
                                                                                  std::optional<std::int32_t> _site = std::nullopt);
+
+  // ── The ground (D379, D384, D385; C-58, ADR-085) ───────────────────────────────────────────────────
+
+  /// Moves the Mine or Ice works on _site at _outpost to _field of its ground (CommonLogic::
+  /// MoveRefusalFor). It costs nothing, and makes nothing for WORKS_MOVE_MINUTES. When it is there; or,
+  /// with nothing moved, why not.
+  std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> MoveWorks(std::uint32_t _outpost, std::int32_t _site, std::int32_t _field);
+
+  /// Moves the foot of _outpost's lifter to _field of its ground (CommonLogic::FootRefusalFor), and
+  /// takes the move's cost from its region's stores at once, above their reserves (D45). Every works
+  /// makes nothing for FOOT_MOVE_MINUTES. When it is there; or, with nothing paid or moved, why not.
+  std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> MoveFoot(std::uint32_t _outpost, std::int32_t _field);
 
   // ── Ships and founding (D97, D125; SA.3, ADR-032) ─────────────────────────────────────────────────
 
@@ -655,6 +671,12 @@ private:
   /// The build of _kind at _outpost is done: its module stands a level higher, what that level gives
   /// takes effect, and a crew it frees starts the next build that waits.
   void FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _built);
+  /// Gives _outpost, at home, its ground: drawn from a fork of the run's generator, its works on it as
+  /// the first expedition left them, and its first step a step from now (C-58, ADR-085).
+  void GiveGround(std::uint32_t _outpost);
+  /// A step of _outpost's ground, and the next one scheduled; and the moves done at _now ended.
+  void FireGroundStep(std::uint32_t _outpost);
+  void FireGroundMoveEnds(std::uint32_t _outpost);
   /// Sends the empire's seats the report of every outpost of _region (ADR-034).
   void ReportOutposts(CommonLogic::PlaceId _region);
   /// Sends _empire's seats the report of every outpost of every region it holds one in: what its

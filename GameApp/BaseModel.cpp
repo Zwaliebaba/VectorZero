@@ -175,6 +175,17 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
   }
   case BuildRefusal::Governed:
     return L"Its governor builds here, as its plan says.";
+  case BuildRefusal::NoSuchField:
+    return L"There is no such field below the station.";
+  case BuildRefusal::FieldTaken:
+    return L"Every field below the station is worked already.";
+  case BuildRefusal::PowerShort:
+    return std::format(L"Needs power: {} of {} drawn. A higher Command gives more.", UnitsText(_base.powerUsedTenths),
+                       UnitsText(_base.powerHeldTenths));
+  case BuildRefusal::NoWorksThere:
+    return L"No Mine or Ice works stands here.";
+  case BuildRefusal::Moving:
+    return L"It is on the move.";
   }
   return {};
 }

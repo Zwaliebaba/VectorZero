@@ -28,6 +28,13 @@ public:
   /// zero returns zero and draws nothing.
   [[nodiscard]] std::uint32_t Below(std::uint32_t _bound) noexcept;
 
+  /// A generator on _stream that starts from this one's state, and draws nothing from it: what is
+  /// drawn from the fork leaves this sequence as it was.
+  [[nodiscard]] Random Forked(std::uint64_t _stream) const noexcept
+  {
+    return Random(m_state, _stream);
+  }
+
   void Serialize(SaveArchive& _archive);
 
   [[nodiscard]] friend bool operator==(const Random&, const Random&) noexcept = default;

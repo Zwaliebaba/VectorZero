@@ -86,6 +86,8 @@ inline constexpr std::uint8_t SHIP_DEPARTS_FLAG = 0x80;
 // and a bit of the report's at-home byte: the works beyond the first follow the state (D392).
 inline constexpr std::uint8_t BUILD_SITE_FLAG = 0x80;
 inline constexpr std::uint8_t EXTRA_WORKS_FLAG = 0x02;
+// A bit of the at-home byte: the ground below the home station follows the state (C-58, ADR-085).
+inline constexpr std::uint8_t GROUND_FLAG = 0x04;
 
 /// One ship whose berth the outpost holds (D97), as the report gives it (SA.3, ADR-034): the
 /// universe's index for it, which a SendShip order names, its kind and where it is.

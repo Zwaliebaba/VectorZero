@@ -157,7 +157,7 @@ void SerializeBuildRefusal(NeuronCore::SaveArchive& _archive, std::optional<Buil
     _researchRefusal =
       refused && research ? std::optional<ResearchRefusal>{static_cast<ResearchRefusal>(reason - RESEARCH_REFUSAL_BASE)} : std::nullopt;
   }
-  if ((!research && reason > static_cast<std::uint8_t>(BuildRefusal::Governed)) ||
+  if ((!research && reason > static_cast<std::uint8_t>(BuildRefusal::Moving)) ||
       (research && (!refused || reason - RESEARCH_REFUSAL_BASE > static_cast<std::uint8_t>(ResearchRefusal::GoodsShort))))
   {
     _archive.Fail();

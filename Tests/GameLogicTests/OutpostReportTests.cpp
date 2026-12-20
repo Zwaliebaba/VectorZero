@@ -93,6 +93,31 @@ struct Home
     return Send(request);
   }
 
+  /// Sends the seat's order to build _kind on _site, on _field of the ground (C-58).
+  [[nodiscard]] const CommonLogic::OrderRecord& BuildOn(ModuleKind _kind, std::int32_t _site, std::int32_t _field)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::Build;
+    request.recipient = start.region;
+    request.outpost = start.outpost;
+    request.module = _kind;
+    request.outpostSite = _site;
+    request.pool = static_cast<std::uint32_t>(_field + 1);
+    return Send(request);
+  }
+
+  /// Sends the seat's order to move the works on _site, or with none the foot, to _field (C-58).
+  [[nodiscard]] const CommonLogic::OrderRecord& Move(std::optional<std::int32_t> _site, std::int32_t _field)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = _site.has_value() ? CommonLogic::OrderKind::MoveWorks : CommonLogic::OrderKind::MoveFoot;
+    request.recipient = start.region;
+    request.outpost = start.outpost;
+    request.outpostSite = _site.value_or(CommonLogic::NO_SITE);
+    request.pool = static_cast<std::uint32_t>(_field + 1);
+    return Send(request);
+  }
+
   [[nodiscard]] const CommonLogic::OrderRecord& Cancel(ModuleKind _kind)
   {
     CommonLogic::OrderRequest request;
@@ -310,6 +335,43 @@ public:
                      report.Store(CommonLogic::Resource::Materials)->amountTenths);
     // The client asks the same rules of the report and is told what the server would say.
     Assert::IsTrue(CommonLogic::RefusalFor(report.state, ModuleKind::Lab, 3) == BuildRefusal::AlreadyQueued);
+  }
+
+  // C-58: the report carries the home's ground as the rules read it, and its bytes read back as they
+  // were written; the client is told PowerShort before the build is sent, as the server says it.
+  TEST_METHOD(TheReportCarriesTheGroundAndPowerShortComesBeforeTheBuild)
+  {
+    Home home;
+    const CommonLogic::OutpostReport& report = home.Report();
+    Assert::IsTrue(report.state.ground.Has());
+    Assert::IsTrue(report.state.ground == home.universe.Outposts()[home.start.outpost].State().ground);
+    NeuronCore::SaveArchive written = NeuronCore::SaveArchive::ForWriting();
+    CommonLogic::OutpostReport copy = report;
+    copy.Serialize(written);
+    NeuronCore::SaveArchive reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
+    CommonLogic::OutpostReport read;
+    read.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd() && read == report);
+
+    Assert::IsTrue(CommonLogic::RefusalFor(report.state, ModuleKind::Mine, 3) == BuildRefusal::PowerShort);
+    Assert::IsTrue(home.Build(ModuleKind::Mine, 3).refusal == BuildRefusal::PowerShort);
+    Assert::IsTrue(home.BuildOn(ModuleKind::Mine, 3, 0).refusal == BuildRefusal::FieldTaken);
+  }
+
+  // C-58: the orders to move a works and the foot land at the home, and a refusal comes back with its
+  // reason.
+  TEST_METHOD(AMoveOrderIsRefusedWithItsReason)
+  {
+    Home home;
+    Assert::IsTrue(home.Move(1, 1).refusal == BuildRefusal::FieldTaken);
+    Assert::IsTrue(home.Move(3, 2).refusal == BuildRefusal::NoWorksThere);
+    Assert::IsTrue(home.Move(std::nullopt, 0).refusal == BuildRefusal::FieldTaken);
+    Assert::IsTrue(home.Move(std::nullopt, 40).refusal == BuildRefusal::NoSuchField);
+    // The client's rules say what the server will.
+    const std::optional<BuildRefusal> expected = CommonLogic::FootRefusalFor(home.Report().state, 1);
+    const CommonLogic::OrderRecord& moved = home.Move(std::nullopt, 1);
+    Assert::IsTrue(moved.refusal == expected);
+    Assert::AreEqual(expected.has_value(), moved.lapsed);
   }
 
   TEST_METHOD(AWaitingBuildFinishesAfterTheOneBeforeIt)

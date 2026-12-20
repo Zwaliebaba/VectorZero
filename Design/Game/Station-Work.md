@@ -139,6 +139,21 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - **The run's rate.** The owner took these on 20 December 2026 as where the model starts, and they are set from what it shows (C-56): half a day 100%, a day 90%, two days 80%, four days 65%, a week 50%.
 - **How exact a reading is** follows the Array's level: rich, fair or poor at Array 1, a figure from Array 2.
 
+**Built (C-58, ADR-085).** The home outpost stands on a ground of 12 fields. It is drawn from the run's seed on a stream of its own, so no draw the run makes moves.
+- The foot stands on the field nearest the middle (D391), and the first expedition's Mine and Ice works stand on it and on the next nearest.
+- A field's richness drifts as section 6 has it and thins under a works, a step every six hours, by a quarter at most.
+- Command gives the power, and a works draws by its distance from the foot. A new works, a move of one and a move of the foot are refused when they would draw too much, by the client's rules before the order is sent and by the server's when it lands.
+- A works moves in six hours at no cost. The foot moves in twelve, for 20 materials. Meanwhile the works it touches make nothing.
+- The board shows power beside sites and staff.
+- Richness reaches output with the runs (C-59), and a field's reading reaches the seat with the looks (C-60).
+
+**The leader's readings (D396),** until the owner confirms them:
+- a lifted save's ground is drawn from its generator as it was saved;
+- each works starts on the free field nearest the foot;
+- a station already over its power keeps working, and a move that draws less is always allowed;
+- neither move takes a crew or can be canceled, and the foot stands at once where it goes in the reckoning of power;
+- only a works that stands can be moved.
+
 ### The sky
 
 A look at the sky is pointed at a group or a body, and the answer comes back with its age. A look is also where a lead of the story can be found (`Game/Story.md`, section 4), in place of a new order for it.
@@ -147,7 +162,7 @@ A look at the sky is pointed at a group or a body, and the answer comes back wit
 
 One view of every module and level: what stands, what can be built now, and what is locked and by what. The gates are built already: Command's level for the sites, the queue, the crews and how high a module may go; the Lab's for a tier; the Shipyard's for a hull; and the staff a module needs (`Game/Outpost-Modules.md` 3.1). The board shows the three budgets of the ground as counts used and held: sites, staff and power. It lists only what has a rule, as the Lab does (D287).
 
-**Built (C-62).** The board is a sheet named "Modules" in the place of a site's sheet. It opens from the sites and the staff in the outpost's stats, and on a phone from the stats' one line. Its head gives sites and staff as counts used and held; power joins them with C-58. Each kind of module has a row: its name and the levels it stands at ("Mine 3 · 1"), a chip for each level its table has, and a line that says what holds its next level and its first locked level ("Level 4 is in the queue. Level 6 needs Command 3."). A chip is filled where a level stands, amber while queued, ringed where it can be queued now, outlined while it waits or follows, and dim where it is locked. A row whose next level can be queued now opens its site's sheet on that level. Rows that do not fit are paged. **The leader's readings (D395),** until the owner confirms them: where the board opens, its name, the six steps of a level and their chips, a works' next level as its highest one's, a row that opens its site's sheet, and paging in place of scrolling.
+**Built (C-62).** The board is a sheet named "Modules" in the place of a site's sheet. It opens from the sites and the staff in the outpost's stats, and on a phone from the stats' one line. Its head gives sites, staff and power as counts used and held; power joined them with C-58. Each kind of module has a row: its name and the levels it stands at ("Mine 3 · 1"), a chip for each level its table has, and a line that says what holds its next level and its first locked level ("Level 4 is in the queue. Level 6 needs Command 3."). A chip is filled where a level stands, amber while queued, ringed where it can be queued now, outlined while it waits or follows, and dim where it is locked. A row whose next level can be queued now opens its site's sheet on that level. Rows that do not fit are paged. **The leader's readings (D395),** until the owner confirms them: where the board opens, its name, the six steps of a level and their chips, a works' next level as its highest one's, a row that opens its site's sheet, and paging in place of scrolling.
 
 ### A visit, on paper
 

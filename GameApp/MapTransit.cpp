@@ -67,6 +67,10 @@ namespace
     return L"Answer request";
   case OrderKind::SendCargo:
     return L"Send cargo";
+  case OrderKind::MoveWorks:
+    return L"Move works";
+  case OrderKind::MoveFoot:
+    return L"Move the foot";
   }
   return L"Command";
 }

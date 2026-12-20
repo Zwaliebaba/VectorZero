@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EventQueue.h"
+#include "Ground.h"
 #include "Module.h"
 #include "OutpostState.h"
 #include "Settlement.h"
@@ -131,11 +132,30 @@ public:
   /// beyond it in the order of their sites; one for a kind that is not a works (D392).
   [[nodiscard]] std::vector<std::int32_t> LevelsOf(CommonLogic::ModuleKind _kind) const;
 
+  /// The levels of every works of _kind that makes something now, as LevelsOf gives them, less those
+  /// on the move or under a foot that moves (D384).
+  [[nodiscard]] std::vector<std::int32_t> WorkingLevelsOf(CommonLogic::ModuleKind _kind) const;
+
   /// The works beyond the first of their kinds, in the order of their sites (D392).
   [[nodiscard]] std::span<const Works> Extras() const noexcept
   {
     return m_extraWorks;
   }
+
+  /// The ground below the outpost, at home alone (C-58, ADR-085); nothing elsewhere.
+  [[nodiscard]] const Ground* GroundOf() const noexcept
+  {
+    return m_ground.has_value() ? &*m_ground : nullptr;
+  }
+  [[nodiscard]] Ground* GroundOf() noexcept
+  {
+    return m_ground.has_value() ? &*m_ground : nullptr;
+  }
+
+  /// Gives the outpost _ground, and puts every works it holds on it as the first expedition left
+  /// them: the first of each kind, then those beyond in the order of their sites, each on the free
+  /// field nearest the foot.
+  void SetGround(Ground _ground);
 
   /// The site _kind stands on or is queued for; nothing when it is neither built nor queued. Of a
   /// works, the first's.
@@ -178,8 +198,10 @@ public:
   /// Queues the next level of the module of _kind that _site names, which Universe::BuildRefusalAt
   /// must allow (CommonLogic::OutpostState::TargetOf), a new module on _site: after every build that
   /// waits, or, when _urgent, ahead of them, though never ahead of a build already under way. A new
-  /// works of a kind that stands already is a works beyond the first (D392). The level.
-  std::int32_t Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent);
+  /// works of a kind that stands already is a works beyond the first (D392). A new works on the ground
+  /// takes _field, or the free field nearest the foot (C-58). The level.
+  std::int32_t Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent,
+                       std::optional<std::int32_t> _field = std::nullopt);
 
   /// Starts the builds that wait, in the queue's order, while a crew is free, and schedules each
   /// one's completion as an event for _self, this outpost's index (ModuleBuiltValue).
@@ -231,6 +253,7 @@ private:
   ModuleSites m_sites{};            // of the first module of each kind
   std::vector<Works> m_extraWorks;  // the works beyond the first of their kinds, in the order of their sites
   std::vector<QueuedBuild> m_queue; // the builds under way first, then those that wait, in order
+  std::optional<Ground> m_ground;   // at home alone (C-58)
 };
 
 } // namespace GameLogic

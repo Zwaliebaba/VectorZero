@@ -369,6 +369,39 @@ inline constexpr std::array<std::int32_t, 5> COMMAND_CREWS = {1, 1, 2, 2, 2};
 inline constexpr std::int32_t OUTPOST_FEWER_SITES = 2;
 inline constexpr std::int32_t OUTPOST_COMMAND_HIGHEST_LEVEL = 4;
 
+/// The ground below the home station (D379, D384, D385, D391; C-58, ADR-085). Its fields lie on the
+/// body's disc, no two nearer than the spacing, in thousandths of its radius. A field's mean richness
+/// in each good is drawn evenly between the two figures, then scaled by the rim's gain, so that it
+/// grows toward the rim and the disc as a whole is plain where a field lies at the plain distance; the
+/// first expedition's two fields are plain. Richness drifts about its mean by the reach, over a period
+/// drawn between the two figures. A worked field thins, and a rested one recovers, by the day's figure,
+/// a step of the ground at a time, and thins by the most at most. Provisional, as C-65 played them
+/// (Game/Station-Work.md, section 6; tuned on G0).
+inline constexpr std::int32_t GROUND_FIELDS = 12;
+inline constexpr std::int32_t GROUND_FIELD_SPACING_THOUSANDTHS = 400;
+inline constexpr std::array<std::int32_t, 2> GROUND_RICHNESS_MEAN_THOUSANDTHS = {700, 1300};
+inline constexpr std::int32_t GROUND_RIM_GAIN_THOUSANDTHS = 1200;
+inline constexpr std::int32_t GROUND_PLAIN_DISTANCE_THOUSANDTHS = 667;
+inline constexpr std::int32_t GROUND_DRIFT_REACH_THOUSANDTHS = 200;
+inline constexpr std::array<std::int32_t, 2> GROUND_DRIFT_PERIOD_DAYS = {14, 28};
+inline constexpr std::int32_t GROUND_THIN_PER_DAY_THOUSANDTHS = 40;
+inline constexpr std::int32_t GROUND_RECOVER_PER_DAY_THOUSANDTHS = 40;
+inline constexpr std::int32_t GROUND_THIN_MOST_THOUSANDTHS = 250;
+inline constexpr std::int32_t GROUND_STEP_MINUTES = 6 * 60;
+
+/// Power (D384): what the station gives the ground at each Command level, level 1 first, and what a
+/// Mine or an Ice works draws, at the foot and for each radius of the disc it stands from the foot, in
+/// tenths. A works moved to another field makes nothing for its move's minutes; the foot's move is a
+/// build of its own, paid in materials and propellant, and every works makes nothing meanwhile.
+/// Provisional, as C-65 played them (Game/Station-Work.md, section 6; tuned on G0).
+inline constexpr std::array<std::int32_t, 5> POWER_BY_COMMAND_TENTHS = {100, 150, 210, 270, 340};
+inline constexpr std::int32_t POWER_AT_THE_FOOT_TENTHS = 30;
+inline constexpr std::int32_t POWER_PER_RADIUS_TENTHS = 60;
+inline constexpr std::int32_t WORKS_MOVE_MINUTES = 6 * 60;
+inline constexpr std::int32_t FOOT_MOVE_MATERIALS = 20;
+inline constexpr std::int32_t FOOT_MOVE_PROPELLANT = 0;
+inline constexpr std::int32_t FOOT_MOVE_MINUTES = 12 * 60;
+
 /// Every other module of a base stands at most this many levels above its Command. Provisional
 /// (Game/Outpost-Modules.md 3.1, tuned on G0).
 inline constexpr std::int32_t MODULE_LEVELS_ABOVE_COMMAND = 3;

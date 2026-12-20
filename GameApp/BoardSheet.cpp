@@ -130,12 +130,16 @@ BoardSheetResult BoardSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const float lineHeight = _ui.Measure(L"0", bold, inner.Width()).height;
   float y = inner.top;
 
-  // The heading, and the budgets as counts used and held. Power joins them with the ground (C-58).
+  // The heading, and the budgets as counts used and held: power where the station stands on its
+  // ground (C-58).
   y += _ui.Label({inner.left, y, inner.right - target - spacing, inner.bottom}, L"Modules", _ui.Heading(), theme.text);
-  y +=
-    _ui.Label({inner.left, y, inner.right, inner.bottom},
-              std::format(L"Sites {} of {} · Staff {} of {}", _base.SitesUsed(), _base.sites.size(), _base.staffNeeded, _base.staffHoused),
-              body, theme.text);
+  std::wstring budgets =
+    std::format(L"Sites {} of {} · Staff {} of {}", _base.SitesUsed(), _base.sites.size(), _base.staffNeeded, _base.staffHoused);
+  if (_base.powerHeldTenths > 0)
+  {
+    budgets += std::format(L" · Power {} of {}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths));
+  }
+  y += _ui.Label({inner.left, y, inner.right, inner.bottom}, budgets, body, theme.text);
   y += spacing * 0.5f;
 
   // Each row's height: its name and chips on one line, and what holds it wrapped beneath.
