@@ -1617,14 +1617,6 @@ void MakeTangents(std::vector<ModelVertex>& _vertices, std::span<const std::uint
   }
 }
 
-std::size_t ModelTableBytes(std::size_t _partCount, std::size_t _vertexCount, std::size_t _indexCount) noexcept
-{
-  constexpr std::size_t HEADER_BYTES = 16;
-  constexpr std::size_t PART_BYTES = 48;
-  constexpr std::size_t INDEX_BYTES = 4;
-  return HEADER_BYTES + _partCount * PART_BYTES + _vertexCount * MODEL_VERTEX_BYTES + _indexCount * INDEX_BYTES;
-}
-
 std::optional<std::uint32_t> GltfImageCache::Find(std::span<const std::byte> _png) const noexcept
 {
   for (const Entry& entry : entries)
@@ -1645,17 +1637,6 @@ namespace
                                                    std::size_t& _droppedTriangles, GltfImageCache* _images)
 {
   ReadPart& part = _part;
-  const std::size_t vertexCount = _table.vertices.size() + part.vertices.size();
-  const std::size_t indexCount = _table.indices.size() + part.indices.size();
-  if (vertexCount > MODEL_BUDGET_VERTICES)
-  {
-    return Fault("", std::format("the parts so far have {} vertices, over the budget of {}", vertexCount, MODEL_BUDGET_VERTICES));
-  }
-  const std::size_t bytes = ModelTableBytes(_table.parts.size() + 1, vertexCount, indexCount);
-  if (bytes > MODEL_BUDGET_BYTES)
-  {
-    return Fault("", std::format("the parts so far take {} bytes, over the budget of {}", bytes, MODEL_BUDGET_BYTES));
-  }
   for (std::size_t material = 0; material < MODEL_SURFACE_COUNT; ++material)
   {
     const std::optional<Color>& color = part.colors[material];

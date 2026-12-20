@@ -36,8 +36,6 @@ MATERIAL_NAMES = ('hull', 'panel', 'glass', 'lamp', 'truss', 'accent', 'glow')
 SURFACE_COUNT = 6
 LAMP = MATERIAL_NAMES.index('lamp')
 GLOW = MATERIAL_NAMES.index('glow')
-BUDGET_VERTICES = 100_000
-BUDGET_BYTES = 6_500_000  # 100,000 vertices at 52 bytes and 3 indices a vertex, with 26 parts and the header: 6,401,264 (ADR-079)
 UNIT_TOLERANCE = 1.0e-5
 DEGENERATE_CROSS_SQUARED = 1.0e-18
 # Two parts give a material one colour when every channel agrees within this.
@@ -754,21 +752,6 @@ def _AddMesh(_document, _part, _seen, _firstGlow, _meshAt, _world, _nodeWhere):
 
 def TableSize(_partCount, _vertexCount, _indexCount):
   return HEADER_BYTES + _partCount * PART_BYTES + _vertexCount * VERTEX_BYTES + _indexCount * INDEX_BYTES
-
-
-def CheckBudget(_parts):
-  """What is wrong with the parts, (name, GltfPart), against the budget over all of them: nothing, if within it."""
-  vertexCount = 0
-  indexCount = 0
-  for count, (name, part) in enumerate(_parts, start=1):
-    vertexCount += len(part.vertices)
-    indexCount += len(part.indices)
-    if vertexCount > BUDGET_VERTICES:
-      return [f'{name}.glb: the parts so far have {vertexCount} vertices, over the budget of {BUDGET_VERTICES}']
-    size = TableSize(count, vertexCount, indexCount)
-    if size > BUDGET_BYTES:
-      return [f'{name}.glb: the parts so far take {size} bytes, over the budget of {BUDGET_BYTES}']
-  return []
 
 
 def Palette(_parts):

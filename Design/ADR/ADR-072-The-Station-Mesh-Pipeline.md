@@ -455,3 +455,15 @@ The models review of 18 December 2026 found 62.7% of the solid surface on the sh
 ## Amended, 20 December 2026, for the arrival review (D397)
 
 The textured hull, panels and glazing return a broad share of the existing planetary fill. The camera axis from perspective clip w approximates the view direction across each face. The return grows at grazing angles and vanishes with the fill. The coating is independent of power. Plate variation is 9 percent and groove darkening 47 percent, with the existing footprint filter. The preview uses the same calculation. Maps, shadows, hot cells, plume and lamp timing are unchanged.
+
+## Amended, 20 December 2026: the models have no budget (D402)
+
+"The budget for everything together is 100,000 vertices and 3 MB" was this record's, written with the draft and never measured. Its bytes had one reason, a large array literal's compile time, which went when the table left the executable (ADR-076). ADR-079 raised the bytes to 6,500,000 for the 52-byte vertex and kept the vertices (D322), and D357 took the hidden faces out of the files before raising it. On 20 December 2026 the owner ruled that the budget is not needed and is removed completely.
+
+**What is built.** `MODEL_BUDGET_VERTICES`, `MODEL_BUDGET_BYTES` and `ModelTableBytes` are gone from `NeuronClient/GltfModel.h` and `.cpp`, and `AddGltfPart` no longer faults on the parts' size. `Tools/StationModels/GltfModel.py` loses its two constants and `CheckBudget`; `Check.py` prints the vertices, the triangles and the bytes as a table and compares them with nothing. `GltfModelTests.NoBudgetHoldsOverTheParts` reads one part of 150,003 vertices, which the budget refused, and takes the place of `TheBudgetHoldsOverEveryPart`; `EveryCommittedFileReadsClean` no longer compares the set with the two constants. `TestCheck.py` loses its case for the budget.
+
+**What still bounds a set.** The table's own sizes, which nothing checks: a part's first index and the buffer views' sizes in bytes are 32 bits, so the vertices' bytes must stay under 4 GiB, 82.5 million vertices of 52 bytes. An image is still at most 2,048 pixels a side (D320), which is the images' limit and not this one.
+
+**Not measured.** What the set costs a frame. The models review said it: what a vertex costs is shadow-map work, and that is the device's to give. With the budget gone, nothing stops the set growing before that measure is taken. The leader advised taking the measure first and setting a budget from it; the owner ruled without it.
+
+**Checked.** `Check.py` reads the 28 parts clean: 95,836 vertices, 108,936 triangles, 6,292,064 bytes as a table. `TestCheck.py` passes every case. The reader compiles under the software preview's Linux build. The tests were not run here: they need Windows, and CI runs them.

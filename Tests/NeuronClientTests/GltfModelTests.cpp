@@ -953,9 +953,10 @@ public:
     Assert::IsTrue(fault.find("First.glb") != std::string::npos);
   }
 
-  TEST_METHOD(TheBudgetHoldsOverEveryPart)
+  TEST_METHOD(NoBudgetHoldsOverTheParts)
   {
-    // 50,001 triangles of three corners each, no two alike: 150,003 vertices in one part, over the budget.
+    // The parts have no budget (ADR-077). 50,001 triangles of three corners each, no two alike: 150,003 vertices in one
+    // part, which the budget of 100,000 refused.
     constexpr std::size_t TRIANGLES = 50'001;
     std::vector<Point> corners;
     corners.reserve(3 * TRIANGLES);
@@ -974,12 +975,14 @@ public:
       R"("bufferViews":[{{"buffer":0,"byteLength":{}}}],"buffers":[{{"byteLength":{}}}]}})",
       HULL, corners.size(), bin.Size(), bin.Size());
     const Read read = ReadOne(Glb(json, bin.Bytes()));
-    Assert::IsTrue(read.fault.has_value());
-    Assert::IsTrue(read.fault.value_or(GltfFault{}).message.find("budget") != std::string::npos);
+    Assert::IsFalse(read.fault.has_value());
+    Assert::AreEqual(corners.size(), read.table.vertices.size());
+    Assert::AreEqual(corners.size(), read.table.indices.size());
+    Assert::AreEqual(std::size_t{0}, read.dropped);
   }
 
   // The committed files, as the build copies them beside the executable: every part reads clean, none is empty, no
-  // triangle is dropped, the whole is within the budget, the points the game needs are there, and the palette is whole.
+  // triangle is dropped, the points the game needs are there, and the palette is whole.
   TEST_METHOD(EveryCommittedFileReadsClean)
   {
     std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
@@ -1010,9 +1013,6 @@ public:
       Assert::AreEqual(static_cast<std::uint32_t>(part), table.parts[part].partId);
       Assert::IsTrue(table.parts[part].indexCount > 0);
     }
-    Assert::IsTrue(table.vertices.size() <= NeuronClient::MODEL_BUDGET_VERTICES);
-    Assert::IsTrue(NeuronClient::ModelTableBytes(table.parts.size(), table.vertices.size(), table.indices.size()) <=
-                   NeuronClient::MODEL_BUDGET_BYTES);
     Assert::IsTrue(table.parts[static_cast<std::size_t>(NeuronClient::StationPart::ShieldField)].glow);
     for (const std::optional<std::uint32_t>& from : table.paletteFrom)
     {
