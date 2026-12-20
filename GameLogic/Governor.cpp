@@ -9,6 +9,7 @@
 #include "LightDelay.h"
 #include "RulersDesk.h"
 #include "SaveArchive.h"
+#include "StarSystem.h"
 #include "TemperamentPreset.h"
 #include "Track.h"
 #include "Tuning.h"
@@ -1553,11 +1554,23 @@ void Governor::BuildDone(Universe& _universe, std::uint32_t _build)
 
 bool Governor::PointArray(Universe& _universe, const CommonLogic::Order& _order, std::optional<CommonLogic::BuildRefusal>& _refusal)
 {
-  // The region's array is the sensor at its governor's settlement, pointed at another region's group.
+  // The region's array is the sensor at its governor's settlement, pointed at another region's group; or,
+  // with the order's toward naming the governor's own region, at the group of the body it names, when
+  // that is another group than its own (C-63): a seat with no region but its home's points at a body.
   World& world = _universe.m_world;
+  const CommonLogic::StarSystem& system = world.System();
   const std::optional<CommonLogic::SensorId> array = world.SensorAt(world.PlaceAt(m_region).body, m_region);
-  if (!array.has_value() || _order.toward.index >= world.PlaceCount() || world.PlaceAt(_order.toward).kind != PlaceKind::Region ||
-      _order.toward == m_region)
+  std::optional<CommonLogic::GroupId> group;
+  if (_order.toward.index < world.PlaceCount() && world.PlaceAt(_order.toward).kind == PlaceKind::Region && _order.toward != m_region)
+  {
+    group = system.BodyAt(world.PlaceAt(_order.toward).body).group;
+  }
+  else if (_order.toward == m_region && _order.site.index < system.BodyCount() &&
+           system.BodyAt(_order.site).group != system.BodyAt(world.PlaceAt(m_region).body).group)
+  {
+    group = system.BodyAt(_order.site).group;
+  }
+  if (!array.has_value() || !group.has_value())
   {
     return false;
   }
@@ -1567,8 +1580,7 @@ bool Governor::PointArray(Universe& _universe, const CommonLogic::Order& _order,
     _refusal = CommonLogic::BuildRefusal::NoLooks;
     return false;
   }
-  const CommonLogic::GroupId group = world.System().BodyAt(world.PlaceAt(_order.toward).body).group;
-  world.Point(*array, group, _universe.m_now + SimDuration::Hours(CommonLogic::POINTED_ARRAY_HOURS));
+  world.Point(*array, *group, _universe.m_now + SimDuration::Hours(CommonLogic::POINTED_ARRAY_HOURS));
   return true;
 }
 

@@ -278,7 +278,8 @@ struct RailJump
     Ship,     // a docked ship of the base, by its report's _index: its send sheet (SA.7)
     Standing, // the standing answer to situations of the kind _index, alone on the answer sheet (SA.7)
     Map,      // the system map (SA.7)
-    Request   // a governor's request: the universe's _index-th request (SB.6, ADR-062)
+    Request,  // a governor's request: the universe's _index-th request (SB.6, ADR-062)
+    Ground    // the home's ground, its _index-th field selected (C-63)
   };
 
   Kind kind = Kind::None;
@@ -727,6 +728,12 @@ struct BaseOrders
   /// Sets the works on _site on the run _run, an index into RUN_MINUTES (OrderKind::SetRun; C-59, D378).
   /// True when the order was sent.
   std::function<bool(std::uint32_t, std::int32_t)> setRun;
+  /// The looks the home's Array holds now, to point it at the sky (C-63); nothing where no Array stands
+  /// on a ground.
+  std::function<std::optional<std::int32_t>()> skyLooks;
+  /// Points the home's Array at the group of _body, for a look (OrderKind::PointArray; C-63). True when
+  /// the order was sent.
+  std::function<bool(CommonLogic::BodyId)> pointArray;
 
   [[nodiscard]] std::vector<SiteOffer> Offers(std::uint32_t _site) const
   {
@@ -759,6 +766,14 @@ struct BaseOrders
   bool SetRun(std::uint32_t _site, std::int32_t _run) const
   {
     return setRun ? setRun(_site, _run) : false;
+  }
+  [[nodiscard]] std::optional<std::int32_t> SkyLooks() const
+  {
+    return skyLooks ? skyLooks() : std::nullopt;
+  }
+  bool PointArray(CommonLogic::BodyId _body) const
+  {
+    return pointArray ? pointArray(_body) : false;
   }
   [[nodiscard]] std::optional<AnswerOffer> AnswerOfferFor(std::uint32_t _situation) const
   {

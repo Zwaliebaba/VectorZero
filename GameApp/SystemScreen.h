@@ -252,6 +252,8 @@ private:
   void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _landscape);
   /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
   void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, const BodyCard& _card);
+  /// The card's sky look over _row (C-63): "Point the Array here", or that it holds no look.
+  void ShowSkyLook(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
   /// The line along the foot of either tab: what a touch does there, and the tabs' keys, which a tap
   /// switches to as the tabs do. Returns the tab tapped.
   std::optional<SystemTab> ShowFooter(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _outpost);

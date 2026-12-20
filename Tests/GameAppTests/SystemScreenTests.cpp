@@ -608,6 +608,54 @@ public:
     }
   }
 
+  TEST_METHOD(AFarBodysCardPointsTheArrayThere)
+  {
+    // C-63: with the home's Array standing on its ground, another group's body offers a look to point
+    // the Array at it, and sends the order that names it; a body of the home's group offers none, and
+    // with no look held the card says so.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      std::vector<CommonLogic::OrderRequest> sent;
+      bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
+      {
+        sent.push_back(_request);
+        return std::optional<std::uint64_t>{sent.size()};
+      };
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = bench.cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = bench.now;
+      const auto array = static_cast<std::size_t>(CommonLogic::ModuleKind::Array);
+      report.state.levels[array] = 1;
+      report.state.queuedLevels[array] = 1;
+      report.state.sites[array] = 4;
+      report.state.ground.fieldCount = 1;
+      report.state.ground.foot = 0;
+      report.state.ground.looks = {3, 0, bench.now};
+      bench.Hear(report, bench.now);
+      bench.OnTheMap();
+      bench.screen.ChooseBody(bench.veil);
+      static_cast<void>(bench.Frame());
+      Assert::IsFalse(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).skyLooks.has_value(), L"Not at the home's own group");
+      bench.screen.ChooseBody(bench.marrow);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).skyLooks == std::optional<std::int32_t>{3});
+      static_cast<void>(bench.Tap(L"Point the Array here · 3 looks"));
+      Assert::AreEqual(std::size_t{1}, sent.size());
+      const CommonLogic::OrderRequest pointed = sent.empty() ? CommonLogic::OrderRequest{} : sent.front();
+      Assert::IsTrue(pointed.kind == CommonLogic::OrderKind::PointArray && pointed.recipient == SystemBench::REGION &&
+                     pointed.toward == SystemBench::REGION && pointed.site == bench.marrow);
+
+      report.state.ground.looks = {0, 0, bench.now};
+      bench.Hear(report, bench.now);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.Shows(L"The Array holds no look now"));
+      Assert::IsFalse(bench.ShowsStarting(L"Point the Array here"));
+    }
+  }
+
   TEST_METHOD(SplintJoinsTheMapMidSessionAtStageB)
   {
     // D248, ADR-063: at stage B the brief names Valen with Splint, and the client remakes its system in

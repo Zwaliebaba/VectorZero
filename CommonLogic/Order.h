@@ -102,7 +102,7 @@ struct OrderRequest
   std::uint32_t convoy = 0;                  // HoldConvoy
   bool hold = true;                          // HoldConvoy: hold it, or let it go
   std::uint32_t pool = 0;                  // SendFreighter: the store it loads from; Build, Move*, Prospect: the field + 1; SetRun: the run
-  PlaceId toward{};                        // PointArray: the region it is pointed at
+  PlaceId toward{};                        // PointArray: the region it is pointed at; the recipient's own for site's group (C-63)
   std::uint32_t outpost = 0;               // Build, CancelBuild, MoveWorks, MoveFoot, SetRun, Prospect, BuildParts: which outpost
   ModuleKind module = ModuleKind::Command; // Build, CancelBuild: which module
   std::int32_t outpostSite = NO_SITE;      // Build: the site a new module goes on (D85); MoveWorks, SetRun: the works' site
