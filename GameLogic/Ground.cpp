@@ -23,7 +23,7 @@ constexpr std::size_t PLACEMENT_BYTES = 1 + 1 + 1 + 1;
 // Draws of a place on the disc, before the ground settles for the fields it has.
 constexpr std::int32_t PLACE_DRAWS = 10'000;
 constexpr std::int64_t THOUSAND = 1000;
-constexpr std::int64_t MINUTES_PER_DAY = 24 * 60;
+constexpr std::int64_t MINUTES_PER_DAY = std::int64_t{24} * 60;
 constexpr std::int64_t MILLISECONDS_PER_MINUTE = 60'000;
 
 // The ground's step, thinning and recovery in thousandths a step (D385, D391).
