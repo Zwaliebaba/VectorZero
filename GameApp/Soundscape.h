@@ -36,12 +36,12 @@ inline constexpr float SHIP_ENGINE_FULL_METERS = 150.0f;
 /// half an octave.
 inline constexpr float SHIP_ENGINE_DOPPLER_SCALE = 0.5f;
 /// How long the engine takes to come up at the arrival's start, and to die away at the cut-off.
-inline constexpr std::int64_t SHIP_ENGINE_START_MILLISECONDS = 600;
-inline constexpr std::int64_t SHIP_ENGINE_CUTOFF_MILLISECONDS = 800;
+inline constexpr std::int64_t SHIP_ENGINE_START_MILLISECONDS = 350;
+inline constexpr std::int64_t SHIP_ENGINE_CUTOFF_MILLISECONDS = 350;
 
 /// The core's low flow before the burn (D351): the little hydrogen that carries its heat off while it warms, looped at
-/// the bell's exit as the engine is and as loud as the core is hot. It is the film's first sound, from 54.7 s in: under
-/// -32 dB of its volume from behind the ship, some 420 to 475 m off; whole from the warm-up's shot, 30 m off the bell,
+/// the bell's exit as the engine is and as loud as the core is hot. It is the film's first sound, from 54.7 s in: distant
+/// from the empty lock, several kilometres off; whole from the warm-up's shot, 30 m off the bell,
 /// where it rises from -10.8 to -3.7 dB as the core warms; and -37 dB as the shot behind Command opens 1,905 m off,
 /// rising to -25 dB before the engine lights at -14: near silence again before the burn.
 inline constexpr const wchar_t* CORE_FLOW_SOUND_FILE = L"CoreFlow.wav";
@@ -66,9 +66,9 @@ inline constexpr const wchar_t* VENT_SOUND_FILE = L"VentHiss.wav";
 inline constexpr const wchar_t* CLAMP_SOUND_FILE = L"DockClamp.wav";
 inline constexpr float THRUSTERS_VOLUME = 0.7f;
 inline constexpr float THRUSTERS_FULL_METERS = 60.0f;
-inline constexpr std::int64_t THRUSTERS_START_MILLISECONDS = 150;
-inline constexpr std::int64_t THRUSTERS_CHANGE_MILLISECONDS = 200; // from the turn's firing to the braking's
-inline constexpr std::int64_t THRUSTERS_STOP_MILLISECONDS = 300;
+inline constexpr std::int64_t THRUSTERS_START_MILLISECONDS = 80;
+inline constexpr std::int64_t THRUSTERS_CHANGE_MILLISECONDS = 100; // from the turn's firing to the braking's
+inline constexpr std::int64_t THRUSTERS_STOP_MILLISECONDS = 120;
 inline constexpr float VENT_VOLUME = 0.5f;
 inline constexpr float VENT_FULL_METERS = 30.0f;
 inline constexpr std::int64_t VENT_START_MILLISECONDS = 400;

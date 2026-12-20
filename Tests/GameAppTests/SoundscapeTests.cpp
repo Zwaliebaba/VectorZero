@@ -167,6 +167,16 @@ public:
     sound.HearArrival(hearing);
     const NeuronClient::VoiceId second = sound.ArrivalVoicesNow().premise;
     Assert::IsTrue(second != 0 && second != first, L"The second line its own voice");
+    const GameApp::Arrival arrival(0);
+    hearing.premise = GameApp::ArrivalPremiseVoiceAt(arrival, 33'997);
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"A silent interval within the crossing");
+    hearing.premise = GameApp::ArrivalPremiseVoiceAt(arrival, 34'123);
+    sound.HearArrival(hearing);
+    const NeuronClient::VoiceId third = sound.ArrivalVoicesNow().premise;
+    Assert::IsTrue(third != 0 && third != second, L"The frame crossed the onset");
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == third, L"No repeat on the same frame");
     sound.EndArrival();
     Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Ended with the arrival");
   }

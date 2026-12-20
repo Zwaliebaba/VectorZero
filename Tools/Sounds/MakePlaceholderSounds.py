@@ -210,7 +210,9 @@ def ThrusterBrake(_random):
   noise = LoopedNoise(frames, rate // 8, _random)
   band = LowPass(noise, 0.5, 1) - LowPass(noise, 0.12, 1)
   band /= numpy.max(numpy.abs(band))
-  flutter = 0.65 + 0.35 * Tone(frames, rate, 12)
+  # Stagger the valve strokes, keeping whole cycles across the seam.
+  phase = 2.0 * numpy.pi * 12 * numpy.arange(frames) / frames
+  flutter = 0.45 + 0.55 * (0.5 + 0.5 * numpy.sin(phase + 1.1 * Tone(frames, rate, 3))) ** 2
   rumble = LowPass(LoopedNoise(frames, rate // 8, _random), 0.02, 2)
   rumble /= numpy.max(numpy.abs(rumble))
   return rate, Normalized([band * flutter + 0.3 * rumble], -6.0)
@@ -223,8 +225,8 @@ def VentHiss(_random):
   noise = LoopedNoise(frames, rate // 4, _random)
   hiss = LowPass(noise, 0.8, 1) - LowPass(noise, 0.25, 1)
   hiss /= numpy.max(numpy.abs(hiss))
-  # A slow swell of one cycle a loop, as the flow through the vents breathes.
-  return rate, Normalized([hiss * (0.85 + 0.15 * Tone(frames, rate, 1))], -9.0)
+  # Both ports share this loop. Let the pressure envelope in the mix supply the swell just once.
+  return rate, Normalized([hiss], -9.0)
 
 
 def DockClamp(_random):
@@ -235,13 +237,17 @@ def DockClamp(_random):
   burst = LowPass(_random.standard_normal(frames), 0.3, 1) * Envelope(frames, rate, 0.001, 0.02)
   ring = sum(level * Sine(frames, rate, hertz) for hertz, level in ((410.0, 0.5), (1130.0, 0.3), (2210.0, 0.15)))
   ring = ring * Envelope(frames, rate, 0.002, 0.25)
-  # The clamps latching, 180 ms after it: two sharp clicks of metal.
-  clicks = numpy.zeros(frames)
-  for at in (0.18, 0.215):
+  # A flexing frame carries the impact above the bass range, even through small speakers.
+  frame = (0.55 * Sine(frames, rate, 143.0) + 0.28 * Sine(frames, rate, 226.0)) * Envelope(frames, rate, 0.003, 0.16)
+  # Two jaws seat in succession. Each tooth strikes first, then its housing rings down.
+  latch = numpy.zeros(frames)
+  for at, pitch in ((0.18, 1.0), (0.29, 0.82)):
     start = int(rate * at)
     length = frames - start
-    clicks[start:] += (Sine(length, rate, 3100.0) + 0.5 * Sine(length, rate, 4700.0)) * Envelope(length, rate, 0.0005, 0.012)
-  return rate, Normalized([thump + 0.4 * burst + 0.35 * ring + 0.5 * clicks], -3.0)
+    tooth = Sine(length, rate, 3100.0 * pitch) + 0.5 * Sine(length, rate, 4700.0 * pitch)
+    housing = Sine(length, rate, 335.0 * pitch) + 0.45 * Sine(length, rate, 780.0 * pitch)
+    latch[start:] += 0.48 * tooth * Envelope(length, rate, 0.0005, 0.012) + 0.6 * housing * Envelope(length, rate, 0.001, 0.075)
+  return rate, Normalized([thump + frame + 0.4 * burst + 0.35 * ring + latch], -3.0)
 
 
 def ShipThrusters(_random):
