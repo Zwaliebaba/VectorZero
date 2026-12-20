@@ -523,11 +523,12 @@ def BackdropFractal(_point, _octaves):
   return total / whole
 
 
-def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
+def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis, _starFocal=0.0):
   # BackdropPS.hlsl's stars: cells of _cellPixels on the screen, each point on the sphere it is seen along,
   # searched in the eight cells nearest the pixel; a power law under a soft knee, under half a point mark's ring.
   cellPixels = max(_cellPixels, 1.0)
-  cells = _focal / cellPixels
+  # The reference lens selects the stars. The actual lens projects them onto the screen.
+  cells = max(_starFocal if _starFocal > 0 else _focal, 1.0) / cellPixels
   q = _look * cells
   base = np.floor(q - 0.5)
   arm = cellPixels * 0.5
@@ -558,7 +559,7 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
   return light
 
 
-def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis=(0, 0)):
+def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis=(0, 0), _starFocal=0.0):
   # The same sky as BackdropPS.hlsl (D200, ADR-045, D364): sparse clouds and a starfield on the look direction,
   # about the view's axis, _axis pixels right of and below the viewport's middle (D307).
   # Its parts apart, as MapMetrics.py measures them: the nebula, its violet and teal light, its lanes, the stars
@@ -580,12 +581,12 @@ def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels,
   skirt = Smooth(CLOUD_START - 0.10, CLOUD_START + 0.12, cloud)
   glow = (SKIRT * skirt + density * (1.0 - FILAMENT_SHARE + FILAMENT_SHARE * ridge)) * (1.0 - LANE_DEPTH * lanes)
   nebula = BACKDROP_SKY + (BACKDROP_VIOLET + (BACKDROP_TEAL - BACKDROP_VIOLET) * hue[..., None]) * glow[..., None]
-  stars = BackdropStars(look, across, upward, _focal, _cellPixels, basis) * (1.0 - LANE_STARS * lanes)[..., None]
+  stars = BackdropStars(look, across, upward, _focal, _cellPixels, basis, _starFocal) * (1.0 - LANE_STARS * lanes)[..., None]
   return dict(nebula=nebula, violet=glow * (1 - hue), teal=glow * hue, lanes=lanes, stars=stars)
 
 
-def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _rgba, _axis=(0, 0)):
-  layers = BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis)
+def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _rgba, _axis=(0, 0), _starFocal=0.0):
+  layers = BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis, _starFocal)
   sky = np.clip(layers['nebula'] + layers['stars'], 0, 1) * (np.array(Color(_rgba)[:3]) / 255)
   # BackdropPS.hlsl's dither, under half a step of the 8-bit target, on the pixel's centre.
   y, x = np.mgrid[_top:_top + _height, _left:_left + _width].astype(float) + 0.5
@@ -1724,7 +1725,7 @@ def Draw(dump, _withText=True, _until=None, _no3d=None):
       if values[6] == 17:  # the backdrop: the whole rectangle, opaque, from the view basis
         basis = item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1))
         sky = BackdropImage(right - left, bottom - top, left, top, (width, height), max(values[4], 1.0), values[5], basis, item['c'],
-                            item.get('a', (0, 0)))
+                            item.get('a', (0, 0)), values[7])
         image.paste(Image.fromarray(sky, 'RGBA'), (left, top))
         continue
       if _no3d and (values[6] in (13, 14, 15, 16, 19, 20)):

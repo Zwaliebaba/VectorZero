@@ -194,3 +194,13 @@ On the arrival's opening shot, at half size: the empty sky, now 34% of it, sits 
 **What this forecloses.** A layer of noise over the empty sky. Stars of one brightness band.
 
 **Not done.** The sky on a GPU and on a screen is the owner's to see. A sky baked once into a cube texture, which would allow costlier noise, and a brighter sky for the arrival than for the map were set aside.
+
+## Correction, 20 December 2026 — Stable stars and continuous clouds
+
+The two changing lenses in the arrival exposed a placement error. The shader used the instantaneous focal length both to choose stars and to project them. A change of one cell in the sphere radius could replace the whole visible set. For a continuous zoom, the shot now supplies its widest field. Its shortest focal length fixes the grid radius in cells for the whole shot. The live lens still projects the stars, nebula and scene. The narrow lens sees fewer stars and each keeps its physical size. Fixed lenses keep their previous density. ShapeInstance carries the reference focal length in the backdrop's padding. The software preview accepts old dumps with zero in that slot.
+
+The upper-left diagonal beside Hollin followed the second cloud octave across lattice y = 14. At the shared corner (-1, 14, 19), rounding 14 times the scale differently from 13 times the scale plus the scale can wrap the hash fraction from nearly one to zero. The shader now forms integer corner addresses before conversion and requires precise evaluation of the products and sums. This keeps the existing noise, colour, exposure and seed.
+
+**Verification.** On an Adreno X1-85 at 2878 by 1918, the old and revised shaders were rendered offscreen through the same camera. At film 26.4 s the absolute step in trimmed mean luma across the recorded diagonal fell from 5.43 to 0.06 levels out of 255. Samples were four pixels either side of the line at y = 721.68 minus 0.814 times x, for x from 120 through 479, dropping the lowest 10 and highest 60 values on each side. In the upper right, the correlation of high-pass green samples after reprojecting the same sky directions 100 ms later rose from 0.016 to 0.947 at 33 s and from 0.007 to 0.946 at 81 s. These are frame comparisons, not a frame-rate benchmark.
+
+ArrivalTests checks both zooms on each frame size. MeshParityTests checks matching rays at threefold magnification, the recorded diagonal and the unchanged fixed-lens fixture. The diagonal was device-specific, so repeat the hardware check in C-12 even when WARP passes.

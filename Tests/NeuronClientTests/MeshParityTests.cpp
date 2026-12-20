@@ -252,16 +252,17 @@ constexpr float SKY_CELL_PIXELS = 18.9f; // 2.5 mm at the desktop's 7.56 px/mm
 }
 
 /// That sky, drawn by the game's renderer on _device as a frame draws its list.
-[[nodiscard]] std::vector<std::uint8_t> DrawSky(NeuronClient::GraphicsDevice& _device)
+[[nodiscard]] std::vector<std::uint8_t> DrawSky(NeuronClient::GraphicsDevice& _device, const NeuronClient::ViewBasis& _basis,
+                                                float _focalPixels, float _starFocalPixels)
 {
   NeuronClient::Renderer renderer;
   Assert::IsTrue(renderer.Create(_device), L"the renderer is made on WARP");
   NeuronClient::TextSystem text;
   Assert::IsTrue(text.Create(), L"the text system is made");
   NeuronClient::DrawList draw;
-  draw.SetViewBasis(SkyBasis());
+  draw.SetViewBasis(_basis);
   draw.FillBackdrop({0.0f, 0.0f, static_cast<float>(TexturedSlab::WIDTH_PIXELS), static_cast<float>(TexturedSlab::HEIGHT_PIXELS)},
-                    SKY_FOCAL_PIXELS, SKY_CELL_PIXELS, NeuronClient::Color{1.0f, 1.0f, 1.0f, 1.0f});
+                    _focalPixels, SKY_CELL_PIXELS, NeuronClient::Color{1.0f, 1.0f, 1.0f, 1.0f}, _starFocalPixels);
   draw.SetViewBasis({});
   return DrawOnWarp(_device, [&](const NeuronClient::FrameTarget& _frame)
                     { Assert::IsTrue(renderer.Record(_frame, draw, text), L"the renderer records the sky"); });
@@ -431,13 +432,67 @@ public:
     Assert::IsTrue(plume.meanLevels <= PLUME_LIMIT_LEVELS, figures.c_str());
   }
 
+  TEST_METHOD(ZoomingProjectsTheSameStarsOnWarp)
+  {
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true));
+    const auto wide = DrawSky(device, SkyBasis(), SKY_FOCAL_PIXELS, SKY_FOCAL_PIXELS);
+    const auto zoom = DrawSky(device, SkyBasis(), 3.0f * SKY_FOCAL_PIXELS, SKY_FOCAL_PIXELS);
+    // SkyBasis puts the axis at (264, 138). At triple magnification every third pixel centre coincides
+    // with a wide pixel centre. Bright peaks there must already be bright in the wide view.
+    constexpr std::size_t ROW = 4 * TexturedSlab::WIDTH_PIXELS;
+    std::size_t peaks = 0;
+    double difference = 0.0;
+    for (std::size_t y = 7; y + 6 < TexturedSlab::HEIGHT_PIXELS; y += 3)
+    {
+      for (std::size_t x = 7; x + 6 < TexturedSlab::WIDTH_PIXELS; x += 3)
+      {
+        const std::size_t at = y * ROW + x * 4 + 1;
+        const double around = 0.25 * (zoom[at - 24] + zoom[at + 24] + zoom[at - 6 * ROW] + zoom[at + 6 * ROW]);
+        if (zoom[at] > around + 18.0)
+        {
+          const std::size_t sameRay = (92 + y / 3) * ROW + (176 + x / 3) * 4 + 1;
+          difference += std::abs(static_cast<int>(wide[sameRay]) - zoom[at]);
+          ++peaks;
+        }
+      }
+    }
+    Assert::IsTrue(peaks >= 3 && difference / static_cast<double>(peaks) < 12.0, L"Stars stay on their celestial directions");
+  }
+
+  TEST_METHOD(TheHollinNebulaIsContinuousAcrossItsSharedCorners)
+  {
+    // A 480 by 300 window at (110, 290) of the 2878 by 1918 recording. The cloud's second octave
+    // crosses lattice y = 14 here. Average across the run of the diagonal to reject isolated stars.
+    NeuronClient::ViewBasis basis;
+    basis.right = {-0.680617f, 0.0f, 0.732639f};
+    basis.up = {0.242317f, 0.943720f, 0.225111f};
+    basis.toward = {-0.691407f, 0.330745f, -0.642312f};
+    basis.axisOffsetPixels = {1089.0f, 519.0f};
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true));
+    const auto sky = DrawSky(device, basis, 13'287.72f, 0.0f);
+    constexpr std::size_t ROW = 4 * TexturedSlab::WIDTH_PIXELS;
+    double step = 0.0;
+    for (std::size_t x = 90; x <= 360; ++x)
+    {
+      const auto y = static_cast<std::size_t>(std::lround(430.0 - 0.814 * static_cast<double>(x + 110)));
+      const std::size_t at = y * ROW + x * 4;
+      for (std::size_t channel = 0; channel < 3; ++channel)
+      {
+        step += static_cast<int>(sky[at + channel + 8 * ROW]) - sky[at + channel - 8 * ROW];
+      }
+    }
+    Assert::IsTrue(std::abs(step) / (271.0 * 3.0) < 2.0, L"No sharp brightness step along the cloud boundary");
+  }
+
   TEST_METHOD(TheGamesBackdropAndThePreviewDrawTheSkyAlike)
   {
     // D364: BackdropPS.hlsl as the game compiles it, run on WARP, against Tools/ScreenPreview/Render.py's mirror of it, which
     // MapMetrics.py measures: the clouds, their lanes, the stars and their crosses, and the dither.
     NeuronClient::GraphicsDevice device;
     Assert::IsTrue(device.Create(true), L"a WARP device");
-    const Difference sky = Compare(DrawSky(device), Preview(L"BackdropPreview.png"));
+    const Difference sky = Compare(DrawSky(device, SkyBasis(), SKY_FOCAL_PIXELS, 0.0f), Preview(L"BackdropPreview.png"));
     const std::wstring figures = std::format(L"MeshParity: the sky {:.3f} levels over {} pixels", sky.meanLevels, sky.pixels);
     Logger::WriteMessage(figures.c_str());
     Assert::IsTrue(sky.pixels > 100'000, figures.c_str());

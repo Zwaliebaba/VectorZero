@@ -59,7 +59,7 @@ void DrawList::FadeSince(const Mark& _mark, float _alpha) noexcept
   }
 }
 
-void DrawList::FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color)
+void DrawList::FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color, float _starFocalPixels)
 {
   if (_rect.Width() <= 0.0f || _rect.Height() <= 0.0f || _color.alpha <= 0.0f)
   {
@@ -74,6 +74,7 @@ void DrawList::FillBackdrop(const Rect& _rect, float _focalPixels, float _starCe
   // thickness, which a rectangle that fills itself does not need.
   shape.radius = std::max(_focalPixels, 1.0f);
   shape.thickness = std::max(_starCellPixels, 1.0f);
+  shape.padding = _starFocalPixels > 0.0f ? _starFocalPixels : shape.radius;
   shape.kind = ShapeKind::Backdrop;
   shape.color = {_color.red * _color.alpha, _color.green * _color.alpha, _color.blue * _color.alpha, _color.alpha};
   m_shapes.push_back(shape);

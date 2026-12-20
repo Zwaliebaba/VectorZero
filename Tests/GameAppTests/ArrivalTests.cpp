@@ -838,6 +838,40 @@ public:
     }
   }
 
+  TEST_METHOD(BothZoomsKeepTheStarGridFixedWhileChangingTheProjection)
+  {
+    using Kind = GameApp::ArrivalShotKind;
+    for (const NeuronClient::Size size : FRAMES)
+    {
+      for (const Kind kind : {Kind::HollinCrossing, Kind::BehindCommand})
+      {
+        ArrivalBench bench(size);
+        const std::size_t shot = ShotOf(kind);
+        float grid = 0.0f;
+        float first = 0.0f;
+        float last = 0.0f;
+        const std::int64_t from = ShotFrom(shot);
+        const std::int64_t until = ShotUntil(shot);
+        for (const std::int64_t at : {from, from + 1'000, (from + until) / 2, until - 1})
+        {
+          bench.StallTo(at);
+          const auto& shapes = bench.Draw().Shapes();
+          const auto sky = std::ranges::find(shapes, NeuronClient::ShapeKind::Backdrop, &NeuronClient::ShapeInstance::kind);
+          Assert::IsTrue(sky != shapes.end());
+          if (at == from)
+          {
+            first = sky->radius;
+            grid = sky->padding;
+          }
+          Assert::AreEqual(grid, sky->padding, 0.0f, L"The placement lens stays fixed");
+          last = sky->radius;
+        }
+        Assert::AreEqual(std::min(first, last), grid, 0.01f, L"The grid is anchored to the wide end");
+        Assert::IsTrue(std::abs(last - first) > 1.0f, L"The projection still zooms");
+      }
+    }
+  }
+
   TEST_METHOD(TheWreckIsNeverInTheFrameBehindCommand)
   {
     // D333: from behind Command the hero ship is the only speck: no corner of the wreck's hull is in the frame, nor near

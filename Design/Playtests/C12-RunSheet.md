@@ -42,8 +42,9 @@ About two minutes (D330, `Game/Station.md` section 5; ADR-073, "Amended, 17 Dece
 9. **The film's end and its words (Plan C-44; D351, D352, D353).** The cut to the whole station in place of the draw-back, and the station waking in order over 6.5 s. The premise's second line names StarWatch and breaks at its comma. "Your charter: restore the outpost." stands over the one control, on a plate of the control's width. Judge the look and the sound, and how the charter's line is drawn (D353).
 10. **The camera's moves (Plan C-45; D354).** One authored move a shot, eased from rest to rest, and a late follow where the camera follows the ship. Each move is the leader's reading and none has been seen on a GPU: judge each shot's move, whether it reads as operated, and its pace.
 11. **The engine seen (Plan C-46; D355).** The core's face with a hotter middle, a cooler rim and its fuel assemblies, seen from 65.2 to 79.6 s and from 104.8 to 119.2 s and white between; its light on the inside of the bell; and a faint plume while the engine burns, seen from the side for 1.7 s. The bell's inner wall is dark and ribbed (C-48) and a chamber stands behind its throat (C-52). The coolers, the light's reach and the plume's amount are the leader's readings: say what is wrong. The light's and the plume's cost on a GPU is unmeasured: read the frame times of step 8 through the burn, 87.2 to 97.2 s.
+12. **Sky continuity (ADR-052).** On the hardware adapter, inspect the upper-left violet cloud at film 26.4 s. Check that no straight diagonal divides it. Follow a small group of stars beside Hollin at 33 s and through the pullback at 81 s. The group should expand or contract smoothly around the camera axis, without stars exchanging places. Repeat with a drag and compare against the fixed lens at 88 s.
 
-Record: a line each for 1 to 7 and 9 to 11, per device, with the leader; the frame times go to ADR-073, "Not done here".
+Record: a line each for 1 to 7 and 9 to 12, per device, with the leader; the frame times go to ADR-073, "Not done here".
 
 ## 4. The station's frame times
 

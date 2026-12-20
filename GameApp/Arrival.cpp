@@ -554,7 +554,9 @@ ArrivalCamera::ArrivalCamera(const ArrivalView& _view, const Rect& _frame) noexc
           m_right[0] * m_forward[1] - m_right[1] * m_forward[0]};
   const double width = std::max(1.0, static_cast<double>(_frame.Width()));
   const double height = std::max(1.0, static_cast<double>(_frame.Height()));
-  m_focalPixels = static_cast<float>(height * 0.5 / std::tan(_view.fieldOfViewRadians * 0.5));
+  const auto focal = [height](double _field) { return static_cast<float>(height * 0.5 / std::tan(_field * 0.5)); };
+  m_focalPixels = focal(_view.fieldOfViewRadians);
+  m_starFocalPixels = _view.widestFieldRadians > 0.0 ? focal(_view.widestFieldRadians) : m_focalPixels;
   const std::array<double, 3> target = {m_eye[0] + m_forward[0], m_eye[1] + m_forward[1], m_eye[2] + m_forward[2]};
   m_clip =
     NeuronClient::MeshLookAt(m_eye, target, {0.0, 1.0, 0.0}, _view.fieldOfViewRadians, width / height, _view.nearMeters, _view.farMeters);
@@ -606,6 +608,7 @@ StationSky ArrivalCamera::Sky() const noexcept
   sky.basis.toward = narrow({-m_forward[0], -m_forward[1], -m_forward[2]});
   sky.basis.axisOffsetPixels = {0.0f, 0.0f}; // the camera's axis is the frame's middle
   sky.focalPixels = m_focalPixels;
+  sky.starFocalPixels = m_starFocalPixels;
   return sky;
 }
 
@@ -910,8 +913,10 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
     const double distance = WreckDistanceMeters(_turnRadians);
     view.eye = at(ship, 0.0, 0.0, -hollin[1] * distance);
     LookAlong(view, AtElevation(hollin, std::asin(hollin[1]) + CROSSING_HOLLIN_LOW_RADIANS));
-    view.fieldOfViewRadians =
-      2.0 * std::atan(std::tan(view.fieldOfViewRadians * 0.5) * (CROSSING_OPENS_WIDER + (1.0 - CROSSING_OPENS_WIDER) * moved));
+    // Fix the stars at the opening angle. Only their projection changes as the lens closes.
+    const double tangent = std::tan(view.fieldOfViewRadians * 0.5);
+    view.widestFieldRadians = 2.0 * std::atan(tangent * CROSSING_OPENS_WIDER);
+    view.fieldOfViewRadians = 2.0 * std::atan(tangent * (CROSSING_OPENS_WIDER + (1.0 - CROSSING_OPENS_WIDER) * moved));
     view.nearMeters = 20.0;
     break;
   }
@@ -946,6 +951,8 @@ ArrivalView ArrivalViewAt(const Arrival& _arrival, const StationPlan& _plan, dou
     const double lockOut = -static_cast<double>(SEAT_SHIP_OUT_METERS); // the lock's face, from the dock point
     view.eye = at(dock, lockOut + mount.outMeters, mount.sideMeters, mount.upMeters);
     // The lens: long as the shot opens, widened at a steady rate of magnification to the shot's own.
+    // The long lens sees a smaller patch of the same sky revealed by the wide lens.
+    view.widestFieldRadians = view.fieldOfViewRadians;
     const double wideHalf = view.fieldOfViewRadians * 0.5;
     // Long enough, on a frame wider than 16:9, that the ship stands in the middle of it with the wreck out of it.
     const double openHalf =

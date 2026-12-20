@@ -317,6 +317,7 @@ struct ArrivalView
   double fieldOfViewRadians = 0.6;
   double nearMeters = 2.0; // the depth the mesh pass draws between
   double farMeters = 6'000.0;
+  double widestFieldRadians = 0.0; // fixed star placement through a zoom, zero for a fixed lens
 };
 
 /// The arrival's camera on a frame (ADR-072): the clip transform the mesh pass draws with, where a point of the world is
@@ -370,6 +371,7 @@ private:
   std::array<double, 3> m_up = {0.0, 1.0, 0.0};
   NeuronClient::Point m_middle;
   float m_focalPixels = 1.0f;
+  float m_starFocalPixels = 1.0f;
 };
 
 /// The pose of the seat's ship (D302: "it is the small ship of the arrival") on the arrival's course: where its part

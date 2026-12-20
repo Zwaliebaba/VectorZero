@@ -79,7 +79,8 @@ struct ShapeInstance
   float radius = 0.0f;    // Box: the corner radius. Segment: half the line's width. Sphere: its radius.
   float thickness = 0.0f; // zero for a filled shape; otherwise the width of its outline. Sphere: the light's rightward part.
   ShapeKind kind = ShapeKind::Box;
-  float padding = 0.0f; // Sphere: light's upward part (toward sign from kind). GradientBox: bottom brightness.
+  float padding =
+    0.0f; // Sphere: light's upward part (toward sign from kind). GradientBox: bottom brightness. Backdrop: star grid focal length.
 
   std::array<float, 4> color = {}; // premultiplied
 };
@@ -248,8 +249,9 @@ public:
   void AddCorona(Point _center, float _radiusPixels, float _reachPixels, Color _color, float _strength, double _seconds);
   /// The 3D system view's nebula and starfield over _rect (ADR-045), seen through a camera whose focal
   /// length is _focalPixels and whose frame is the view basis in force, with a star in some cells of
-  /// _starCellPixels on a side (ADR-052). Drawn by the backdrop pipeline.
-  void FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color);
+  /// _starCellPixels on a side (ADR-052). Through a zoom, hold _starFocalPixels at the shortest focal length
+  /// so that the star grid stays fixed on the sky. Zero uses the camera's own focal length.
+  void FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color, float _starFocalPixels = 0.0f);
   /// A body's procedural surface seen from close above it (C-19, ADR-041), over _area: the eye stands _view.distanceRadii
   /// radii from the body's centre, straight above it along the frame's +y, and every pixel whose ray meets the sphere is
   /// the ground there, in _palette's colours laid out by _seed, lit from the ground's own normal by the light _lightRight,
