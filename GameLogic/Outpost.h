@@ -142,7 +142,7 @@ public:
     return m_extraWorks;
   }
 
-  /// The ground below the outpost, at home alone (C-58, ADR-085); nothing elsewhere.
+  /// The ground below the outpost, at home alone (C-58, ADR-086); nothing elsewhere.
   [[nodiscard]] const Ground* GroundOf() const noexcept
   {
     return m_ground.has_value() ? &*m_ground : nullptr;

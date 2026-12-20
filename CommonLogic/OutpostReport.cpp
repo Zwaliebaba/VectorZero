@@ -183,7 +183,7 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
   {
     return;
   }
-  // The ground below the home station, when the flag says it follows (C-58, ADR-085).
+  // The ground below the home station, when the flag says it follows (C-58, ADR-086).
   if (_archive.IsReading())
   {
     _state.ground = {};

@@ -42,7 +42,7 @@ struct ExtraWorks
 inline constexpr std::size_t EXTRA_WORKS_CAPACITY = 8;
 
 /// Where a field of the ground lies on the body's disc, in thousandths of its radius from the disc's
-/// centre (D379; C-58, ADR-085).
+/// centre (D379; C-58, ADR-086).
 struct FieldPlace
 {
   std::int32_t x = 0;
@@ -205,7 +205,7 @@ struct OutpostState
 /// is ignored (D131). Whether the stores hold its cost (GoodsShort) is the pools'
 /// question, asked after this one.
 ///
-/// At home, a new Mine or Ice works also takes a field of the ground (C-58, ADR-085): _field, or with
+/// At home, a new Mine or Ice works also takes a field of the ground (C-58, ADR-086): _field, or with
 /// none the free field nearest the foot. After StaffShort, NoSuchField, FieldTaken and PowerShort are
 /// asked of it, in that order. A field given with any other build is ignored, as a site is with
 /// Defences.

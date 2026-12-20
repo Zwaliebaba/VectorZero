@@ -139,7 +139,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - **The run's rate.** The owner took these on 20 December 2026 as where the model starts, and they are set from what it shows (C-56): half a day 100%, a day 90%, two days 80%, four days 65%, a week 50%.
 - **How exact a reading is** follows the Array's level: rich, fair or poor at Array 1, a figure from Array 2.
 
-**Built (C-58, ADR-085).** The home outpost stands on a ground of 12 fields. It is drawn from the run's seed on a stream of its own, so no draw the run makes moves.
+**Built (C-58, ADR-086).** The home outpost stands on a ground of 12 fields. It is drawn from the run's seed on a stream of its own, so no draw the run makes moves.
 - The foot stands on the field nearest the middle (D391), and the first expedition's Mine and Ice works stand on it and on the next nearest.
 - A field's richness drifts as section 6 has it and thins under a works, a step every six hours, by a quarter at most.
 - Command gives the power, and a works draws by its distance from the foot. A new works, a move of one and a move of the foot are refused when they would draw too much, by the client's rules before the order is sent and by the server's when it lands.
@@ -147,7 +147,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - The board shows power beside sites and staff.
 - Richness reaches output with the runs (C-59), and a field's reading reaches the seat with the looks (C-60).
 
-**The leader's readings (D396),** until the owner confirms them:
+**The leader's readings (D397),** until the owner confirms them:
 - a lifted save's ground is drawn from its generator as it was saved;
 - each works starts on the free field nearest the foot;
 - a station already over its power keeps working, and a move that draws less is always allowed;

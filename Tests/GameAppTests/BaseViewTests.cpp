@@ -787,6 +787,74 @@ public:
     }
   }
 
+  // A-15, as the owner chose on 20 December 2026: the card says why the raid ended. Raiders that
+  // reached Cradle wait for Cradle's word from after their arrival, and then the card says they came
+  // and left, or fought there, with no siege laid; raiders that turned away say so in the title; and
+  // raiders lost from view are not called over. The answer is told as done.
+  TEST_METHOD(ARaidThatIsOverSaysWhyItsRaidersStopped)
+  {
+    struct Case
+    {
+      const wchar_t* name;
+      CommonLogic::SituationEnd because;
+      CommonLogic::Response answer;
+      bool byOrder;
+      std::optional<bool> fought; // Cradle's word after the arrival, and whether it told of a fight
+      std::wstring_view title;    // empty: no card of the raid's end yet
+      std::wstring_view starts;
+      std::wstring_view ends;
+    };
+    using CommonLogic::Response;
+    using CommonLogic::SituationEnd;
+    const std::array<Case, 6> cases = {{
+      {L"reached and left", SituationEnd::Arrived, Response::StandTo, true, false, L"Raid on Cradle: over",
+       L"The raiders reached Cradle at ", L" and left; no siege was laid. Cradle raised the alert, by your order."},
+      {L"reached and fought", SituationEnd::Arrived, Response::Shadow, false, true, L"Raid on Cradle: over",
+       L"The raiders reached Cradle at ", L" and fought there; no siege was laid. Cradle sent a ship to scout them, by standing orders."},
+      {L"reached, no word yet", SituationEnd::Arrived, Response::StandTo, true, std::nullopt, L"", L"", L""},
+      {L"turned away", SituationEnd::TurnedAway, Response::CoverTheApproach, false, std::nullopt,
+       L"Raid on Cradle: over \u2014 turned away", L"The raiders turned away at ",
+       L", before Cradle. Cradle sent its guard out to meet them, by standing orders."},
+      {L"lost from view", SituationEnd::Lost, Response::StandTo, false, std::nullopt, L"Raid on Cradle: lost from view",
+       L"The raiders were lost from view at ", L", bound for Cradle. Cradle raised the alert, by standing orders."},
+      {L"not recorded", SituationEnd::Unrecorded, Response::StandTo, false, std::nullopt, L"Raid on Cradle: over",
+       L"No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at ", L" there."},
+    }};
+    for (const Case& raid : cases)
+    {
+      RaidBench bench;
+      const SimTime ended = bench.situation.opened + SimDuration::Hours(20);
+      CommonLogic::Situation inbound = bench.situation;
+      inbound.applied = raid.answer;
+      inbound.byOrder = raid.byOrder;
+      inbound.ended = ended;
+      inbound.endedBecause = raid.because;
+      bench.Hear(inbound);
+      if (raid.fought.has_value())
+      {
+        CommonLogic::SettlementReport word;
+        word.settlement = bench.cradle;
+        word.at = ended;
+        word.fought = *raid.fought;
+        CommonLogic::Message message;
+        message.payload = word;
+        bench.view.Receive(message, ended);
+      }
+      bench.later = ended + SimDuration::Minutes(5);
+
+      const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+      const bool told = std::ranges::any_of(items, [](const RailItem& _item) { return _item.title.starts_with(L"Raid on Cradle"); });
+      if (raid.title.empty())
+      {
+        Assert::IsFalse(told, raid.name);
+        continue;
+      }
+      const auto over = std::ranges::find(items, raid.title, &RailItem::title);
+      Assert::IsTrue(over != items.end() && over->section == RailSection::News, raid.name);
+      Assert::IsTrue(over != items.end() && over->detail.starts_with(raid.starts) && over->detail.ends_with(raid.ends), raid.name);
+    }
+  }
+
   // The scout reaches Cradle and lays siege, priced as the governor quotes buying it off (D63, D75):
   // the inbound situation ended, the siege open, and Cradle reporting it.
   static SimTime LaySiege(RaidBench& _bench, std::int64_t _priceTenths, CommonLogic::Situation& _siege, bool _answered = true)

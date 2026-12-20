@@ -316,7 +316,7 @@ public:
   std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
                                                                                  std::optional<std::int32_t> _site = std::nullopt);
 
-  // ── The ground (D379, D384, D385; C-58, ADR-085) ───────────────────────────────────────────────────
+  // ── The ground (D379, D384, D385; C-58, ADR-086) ───────────────────────────────────────────────────
 
   /// Moves the Mine or Ice works on _site at _outpost to _field of its ground (CommonLogic::
   /// MoveRefusalFor). It costs nothing, and makes nothing for WORKS_MOVE_MINUTES. When it is there; or,
@@ -672,7 +672,7 @@ private:
   /// takes effect, and a crew it frees starts the next build that waits.
   void FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _built);
   /// Gives _outpost, at home, its ground: drawn from a fork of the run's generator, its works on it as
-  /// the first expedition left them, and its first step a step from now (C-58, ADR-085).
+  /// the first expedition left them, and its first step a step from now (C-58, ADR-086).
   void GiveGround(std::uint32_t _outpost);
   /// A step of _outpost's ground, and the next one scheduled; and the moves done at _now ended.
   void FireGroundStep(std::uint32_t _outpost);

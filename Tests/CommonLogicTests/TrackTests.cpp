@@ -368,6 +368,54 @@ public:
     Assert::IsTrue(CommonLogic::IsInbound(track, anHourOn, arden, HALLA, HomeArray()),
                    L"A contact closing on its line was not read as inbound.");
   }
+
+  // A-15: why a contact no longer threatens, by the same rule. Inbound, it has no reason. At Halla it
+  // arrived; seen moving away, or at rest beyond a day's reach, it turned away; out of all cover it is
+  // lost, and so is a dark one whose last seen line no longer threatens, which says nothing of where
+  // it went.
+  TEST_METHOD(WhyAContactNoLongerThreatens)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    const double halfDaySeconds = CommonLogic::INBOUND_REACH_HOURS * 3'600.0 / 2.0;
+    const double reachMeters = G * halfDaySeconds * halfDaySeconds;
+    const Vec2 hallaVelocity = BodyVelocityAt(arden, HALLA, seen.InSeconds());
+    const auto because = [&](const CommonLogic::TrackReport& _report, SimTime _at)
+    {
+      CommonLogic::Track track;
+      track.readings.push_back({_report, seen});
+      const std::optional<CommonLogic::SituationEnd> why = CommonLogic::NotInboundBecause(track, _at, arden, HALLA, HomeArray());
+      Assert::AreEqual(!why.has_value(), CommonLogic::IsInbound(track, _at, arden, HALLA, HomeArray()));
+      return why;
+    };
+    const auto held = [&](Vec2 _offsetMeters, Vec2 _relativeVelocity)
+    {
+      CommonLogic::TrackReport report = ReportFromHalla(arden, seen, _offsetMeters);
+      report.velocityMetersPerSecond = hallaVelocity + _relativeVelocity;
+      return because(report, seen);
+    };
+    using CommonLogic::SituationEnd;
+
+    Assert::IsFalse(held({0.8 * reachMeters, 0.0}, {}).has_value());
+    Assert::IsTrue(held({}, {}) == SituationEnd::Arrived);
+    Assert::IsTrue(held({0.8 * reachMeters, 0.0}, {10'000.0, 0.0}) == SituationEnd::TurnedAway);
+    Assert::IsTrue(held({1.25 * reachMeters, 0.0}, {}) == SituationEnd::TurnedAway);
+
+    const auto dark = [&](double _distanceAu, double _speedAway)
+    {
+      CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {_distanceAu * AU, 0.0});
+      report.velocityMetersPerSecond = {_speedAway, 0.0};
+      report.accelerationMetersPerSecondSquared = {_speedAway > 0.0 ? G : -G, 0.0};
+      report.brightness = Brightness::HardBurn;
+      report.inView = false;
+      return report;
+    };
+    const SimTime anHourOn = seen + SimDuration::Hours(1);
+    Assert::IsTrue(because(dark(12.0, -1'000'000.0), anHourOn) == SituationEnd::Lost);
+    Assert::IsTrue(CommonLogic::AssessTrack(dark(9.0, 1'000'000.0), anHourOn, arden, HomeArray()).state == TrackState::Bounded);
+    Assert::IsTrue(because(dark(9.0, 1'000'000.0), anHourOn) == SituationEnd::Lost);
+    Assert::IsFalse(because(dark(9.0, -1'000'000.0), anHourOn).has_value());
+  }
 };
 
 } // namespace CommonLogicTests

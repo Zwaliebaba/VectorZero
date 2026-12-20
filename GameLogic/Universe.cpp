@@ -2558,7 +2558,7 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   {
     return;
   }
-  // Lifted from before the ground (C-58, ADR-085): the home is given the first expedition's.
+  // Lifted from before the ground (C-58, ADR-086): the home is given the first expedition's.
   if (_archive.IsReading() && version < WORKS_UNIVERSE_FORMAT)
   {
     for (std::uint32_t index = 0; index < m_outposts.size(); ++index)

@@ -21,7 +21,7 @@ namespace GameLogic
 {
 
 /// The stream the ground is drawn on: a fork of the run's generator, so that no draw the run makes
-/// moves (ADR-005, ADR-085).
+/// moves (ADR-005, ADR-086).
 inline constexpr std::uint64_t GROUND_STREAM = 0x47'52'4F'55'4E'44ULL;
 
 /// The goods of the ground, as an index: ore, which a Mine works, and ice, which an Ice works does.
@@ -65,7 +65,7 @@ struct WorksPlacement
   [[nodiscard]] friend bool operator==(const WorksPlacement&, const WorksPlacement&) noexcept = default;
 };
 
-/// The ground below the home station (D379, D384, D385, D391; C-58, ADR-085): its fields, the foot of
+/// The ground below the home station (D379, D384, D385, D391; C-58, ADR-086): its fields, the foot of
 /// the station's lifter, and the field each works stands on. Only the home has one (D392).
 ///
 /// It is drawn once, in integers, from its own stream. A field's richness drifts as a function of the

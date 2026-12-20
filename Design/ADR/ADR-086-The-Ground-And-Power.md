@@ -1,4 +1,4 @@
-# ADR-085 — The ground below the home station, and power
+# ADR-086 — The ground below the home station, and power
 
 Status: accepted, 20 December 2026, with C-58 (D379, D384, D385, D391). It is the second item to extend universe format 15 (`Game/Station-Work.md` 7.3), after ADR-084.
 

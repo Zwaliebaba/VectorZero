@@ -57,7 +57,7 @@ enum class EventKind : std::uint8_t
   OpportunityOffered = 33,     // subject: the opportunity: its light reaches the seat
   OpportunityExpires = 34,     // subject: the opportunity: unanswered, it is gone
   OpportunityAnswerLands = 35, // subject: the opportunity: the seat's taking reaches the region
-  GroundStep = 36,             // subject: the home outpost: its ground thins and recovers (C-58, ADR-085)
+  GroundStep = 36,             // subject: the home outpost: its ground thins and recovers (C-58, ADR-086)
   GroundMoveEnds = 37,         // subject: the home outpost: a works, or the foot, ends its move (C-58)
 };
 

@@ -172,6 +172,73 @@ public:
     Assert::AreEqual(std::size_t{2}, loaded.Find(ForceId{4})->readings.size());
   }
 
+  // A-15: why a situation ended is kept in the byte that said whether it had, as one more than its
+  // reason. Each reason survives a save; the byte a save from before the reason was kept holds, 1,
+  // reads as ended for a reason not recorded and writes back the same; a byte past the last reason
+  // is refused.
+  TEST_METHOD(WhyASituationEndedSurvivesASave)
+  {
+    const auto bytesOf = [](CommonLogic::Situation _situation)
+    {
+      auto written = NeuronCore::SaveArchive::ForWriting();
+      _situation.Serialize(written);
+      return written.Bytes();
+    };
+    const auto read = [](const std::vector<std::byte>& _bytes, CommonLogic::Situation& _situation)
+    {
+      auto reader = NeuronCore::SaveArchive::ForReading(_bytes);
+      _situation.Serialize(reader);
+      return reader.IsGood() && reader.AtEnd();
+    };
+
+    CommonLogic::Situation situation;
+    situation.id = 3;
+    situation.about = {CommonLogic::SituationKind::UnknownContactInbound, 2};
+    situation.contact = ForceId{1};
+    situation.opened = SimTime::Start() + SimDuration::Hours(2);
+    situation.applied = CommonLogic::Response::StandTo;
+    situation.byOrder = true;
+    situation.ended = SimTime::Start() + SimDuration::Hours(50);
+    for (std::uint8_t because = 0; because < CommonLogic::SITUATION_END_COUNT; ++because)
+    {
+      situation.endedBecause = static_cast<CommonLogic::SituationEnd>(because);
+      const std::vector<std::byte> bytes = bytesOf(situation);
+      CommonLogic::Situation loaded;
+      Assert::IsTrue(read(bytes, loaded));
+      Assert::IsTrue(loaded.ended == situation.ended && loaded.endedBecause == situation.endedBecause);
+      Assert::IsTrue(bytesOf(loaded) == bytes);
+    }
+
+    // The two encodings differ in one byte, which is where the reason is kept.
+    situation.endedBecause = CommonLogic::SituationEnd::Unrecorded;
+    const std::vector<std::byte> unrecorded = bytesOf(situation);
+    situation.endedBecause = CommonLogic::SituationEnd::Arrived;
+    const std::vector<std::byte> arrived = bytesOf(situation);
+    Assert::AreEqual(unrecorded.size(), arrived.size());
+    std::vector<std::size_t> differ;
+    for (std::size_t index = 0; index < arrived.size(); ++index)
+    {
+      if (unrecorded[index] != arrived[index])
+      {
+        differ.push_back(index);
+      }
+    }
+    Assert::AreEqual(std::size_t{1}, differ.size());
+    Assert::IsTrue(unrecorded[differ.front()] == std::byte{1} && arrived[differ.front()] == std::byte{2});
+
+    std::vector<std::byte> beyond = arrived;
+    beyond[differ.front()] = std::byte{CommonLogic::SITUATION_END_COUNT + 1};
+    CommonLogic::Situation refused;
+    Assert::IsFalse(read(beyond, refused));
+
+    // An open situation keeps 0 there, as it always did.
+    situation.ended.reset();
+    situation.endedBecause = CommonLogic::SituationEnd::Unrecorded;
+    const std::vector<std::byte> open = bytesOf(situation);
+    Assert::AreEqual(arrived.size() - sizeof(std::int64_t), open.size());
+    Assert::IsTrue(open[differ.front()] == std::byte{0});
+  }
+
   // Stage 4's records, each written, read and written again to the same bytes: a doctrine with a
   // standing answer, a situation, an order with its premise, and each new message.
   TEST_METHOD(StageFoursRecordsSurviveASave)

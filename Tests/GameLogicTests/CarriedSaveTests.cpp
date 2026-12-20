@@ -64,7 +64,7 @@ public:
   // Lifted, it saves as format 15, and loads again to the same state. B's own state started empty, so
   // B kept every byte; station work's outposts hold one module of each kind, so each outpost gains the
   // count of its works beyond the first, and each queued build its site (D392, ADR-084). The home gains
-  // the first expedition's ground, its first step and its report of it (C-58, ADR-085).
+  // the first expedition's ground, its first step and its report of it (C-58, ADR-086).
   TEST_METHOD(AStageASaveIsLiftedIntoFormat15)
   {
     const std::vector<std::byte> stageA = StageABytes();

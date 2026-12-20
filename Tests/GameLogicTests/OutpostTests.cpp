@@ -50,7 +50,7 @@ constexpr std::size_t SHIPS_TAIL_BYTES = std::size_t{4} * 8;
 constexpr std::size_t EXTRA_WORKS_COUNT_BYTES = 8;
 constexpr std::size_t BUILD_SITE_BYTES = 1;
 
-/// What an outpost's ground writes after the count of its works beyond the first (C-58, ADR-085): its
+/// What an outpost's ground writes after the count of its works beyond the first (C-58, ADR-086): its
 /// presence byte, and at home the count of its fields and each field, the foot and its move, the count
 /// of its works and each works with its move.
 [[nodiscard]] std::size_t GroundBytes(const GameLogic::Outpost& _outpost)
@@ -1082,7 +1082,7 @@ public:
     Assert::IsFalse(GameLogic::ModuleBuiltValue::Decode(-1).has_value());
   }
 
-  // C-58's acceptance (Station-Work 7.4, ADR-085): one seed gives the same ground on every run, drawn
+  // C-58's acceptance (Station-Work 7.4, ADR-086): one seed gives the same ground on every run, drawn
   // on a stream of its own. The foot stands on the field nearest the centre, the fields are numbered
   // from it, no two lie nearer than the spacing, and the first expedition's Mine and Ice works stand on
   // fields 0 and 1, plain in their goods.

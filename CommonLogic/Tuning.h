@@ -369,7 +369,7 @@ inline constexpr std::array<std::int32_t, 5> COMMAND_CREWS = {1, 1, 2, 2, 2};
 inline constexpr std::int32_t OUTPOST_FEWER_SITES = 2;
 inline constexpr std::int32_t OUTPOST_COMMAND_HIGHEST_LEVEL = 4;
 
-/// The ground below the home station (D379, D384, D385, D391; C-58, ADR-085). Its fields lie on the
+/// The ground below the home station (D379, D384, D385, D391; C-58, ADR-086). Its fields lie on the
 /// body's disc, no two nearer than the spacing, in thousandths of its radius. A field's mean richness
 /// in each good is drawn evenly between the two figures, then scaled by the rim's gain, so that it
 /// grows toward the rim and the disc as a whole is plain where a field lies at the plain distance; the

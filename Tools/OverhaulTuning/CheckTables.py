@@ -512,7 +512,7 @@ PAIRS = [
   Pair("Hollin's gravitational parameter (m^3/s^2), from Valen.h", 'T.HOLLIN_GRAVITATIONAL_PARAMETER',
        'Valen.h:HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED'),
   Pair('One AU (m), from Units.h', 'T.AU_METERS', 'Units.h:METERS_PER_AU'),
-  # Station work's ground and power (C-58, ADR-085): the W_ figures the build holds. Thousandths and tenths to
+  # Station work's ground and power (C-58, ADR-086): the W_ figures the build holds. Thousandths and tenths to
   # Tables' fractions and units.
   Pair('Ground: fields on the disc', 'T.W_FIELDS', 'GROUND_FIELDS'),
   Pair('Ground: the least spacing of two fields (radii)', 'T.W_FIELD_SPACING', 'GROUND_FIELD_SPACING_THOUSANDTHS',

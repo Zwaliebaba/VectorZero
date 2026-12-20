@@ -57,7 +57,7 @@ enum class BuildRefusal : std::uint8_t
   StaffShort,         // its staff would pass what Command and Habitat house (D98)
   GoodsShort,         // the region's stores do not hold its cost above their reserves (D45)
   Governed,           // the outpost is a governed colony's: the seat sets its governor's plan, not its builds (D101; SB.3)
-  // The ground below the home station (D379, D384; C-58, ADR-085), asked after StaffShort and before GoodsShort.
+  // The ground below the home station (D379, D384; C-58, ADR-086), asked after StaffShort and before GoodsShort.
   NoSuchField,  // the field given is not one of the ground's, or the outpost has no ground
   FieldTaken,   // a works stands on, or is queued for, the field given, or the foot already stands there
   PowerShort,   // the works would draw more power than Command gives the ground (D384)

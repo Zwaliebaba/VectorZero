@@ -484,7 +484,7 @@ void Outpost::Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format
       _archive.Fail();
     }
   }
-  // The ground below the home station (C-58, ADR-085), behind a presence byte.
+  // The ground below the home station (C-58, ADR-086), behind a presence byte.
   bool grounded = m_ground.has_value();
   _archive.Value(grounded);
   if (_archive.IsReading())
