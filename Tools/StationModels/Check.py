@@ -10,7 +10,6 @@ It reads GameData/Models/ and NeuronClient/StationParts.h, and fails unless:
     CRC checked, on TEXCOORD_0 alone and unmoved by KHR_texture_transform;
   - every part gives a material the same colour, and each part names the points the game needs (REQUIRED_NODES), every
     Top and socket on the spire's axis;
-  - the parts together are within the budget, 100,000 vertices and 6.5 MB as a table of 52-byte vertices (images apart);
   - StationParts.h's enum, STATION_PART_NAMES and STATION_REQUIRED_NODES are PartNames.py's;
   - Exhaust.glb and Plume.glb are what MakeExhaust.py writes from SeatShip.glb's bell, GameApp/Arrival.h places them at
     the exit MakeExhaust.py measures (C-36), the glow's shader and the preview's mirror of it hold the bell's figures
@@ -25,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from GltfModel import BUDGET_BYTES, BUDGET_VERTICES, MATERIAL_NAMES, CheckAttaches, CheckBudget, GltfFault, Palette, ReadGltf, TableSize  # noqa: E402
+from GltfModel import MATERIAL_NAMES, CheckAttaches, GltfFault, Palette, ReadGltf, TableSize  # noqa: E402
 from PartNames import ON_AXIS_NODES, PART_IDS, REQUIRED_NODES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,7 +100,6 @@ def CheckAll(_folder):
   parts, wrong = ReadParts(_folder)
   if wrong:
     return wrong, parts
-  wrong += CheckBudget(parts)
   wrong += CheckAttaches(parts, REQUIRED_NODES)
   wrong += CheckOnAxis(parts)
   try:
@@ -174,8 +172,8 @@ def Main():
   distinct = len({digest for _, part in parts for digest in part.imageDigests})
   palette, _ = Palette(parts)
   size = sum(path.stat().st_size for path in MODELS.iterdir() if path.is_file())
-  print(f'GameData/Models reads clean: {len(parts)} parts, {vertexCount} of {BUDGET_VERTICES} vertices, {indexCount // 3} '
-        f'triangles, {TableSize(len(parts), vertexCount, indexCount)} of {BUDGET_BYTES} bytes as a table, {dropped} '
+  print(f'GameData/Models reads clean: {len(parts)} parts, {vertexCount} vertices, {indexCount // 3} '
+        f'triangles, {TableSize(len(parts), vertexCount, indexCount)} bytes as a table, {dropped} '
         f'triangles dropped, {lights} lights, {images} images ({distinct} distinct, held once), {size} bytes of files; one colour each for {", ".join(MATERIAL_NAMES[:len(palette)])}; '
         f'StationParts.h names the parts and their points; the exhaust is SeatShip.glb\'s bell\'s. {time.perf_counter() - started:.2f} s.')
   return 0

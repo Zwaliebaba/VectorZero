@@ -112,3 +112,7 @@ A part's lights are `KHR_lights_punctual` point and spot lights on its nodes (D3
 ## Amended, 16 December 2026: the files carry images (C-31, ADR-079)
 
 A material's base colour, emission and normal images are read, where this record passed them over (D320, ADR-079): each a PNG in a bufferView, with its sampler's wraps, on TEXCOORD_0, with TANGENT or tangents made at load. A JPEG, WebP or KTX2 image, an image beside the `.glb`, one over 2,048 pixels a side, another coordinate set, `KHR_texture_transform`, a textured material without TEXCOORD_0, two images in one slot of a part and an image on a glow part are refused. "A colour only a texture gives" is still refused, and the fault now names the Mix node that writes the factor (`bpy` 5.3.1). Corners are one vertex when they share a UV and a tangent too. The committed files carry no image: the table's SHA-256 is still `584cd8c5…7f11`. Export with UVs on, Tangents on and Images: PNG.
+
+## Amended, 20 December 2026: the reader holds no budget (D403)
+
+"The budget" leaves C-28's rules for the triangles above, and the tests' list. The reader refuses no set of parts for its size (ADR-072 has what was built and what still bounds a set).

@@ -1,6 +1,6 @@
 # ADR-087 — Parts: a count at the home, made in the Shipyard's queue
 
-Status: accepted, 20 December 2026, with C-66 (D389, D393; the leader's readings D402). It extends universe format 15 in place, as C-58 to C-60 did (ADR-086), and adds to the outpost's report behind flags.
+Status: accepted, 20 December 2026, with C-66 (D389, D393; the leader's readings D404). It extends universe format 15 in place, as C-58 to C-60 did (ADR-086), and adds to the outpost's report behind flags.
 
 ## Context
 

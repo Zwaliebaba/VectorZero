@@ -380,3 +380,48 @@ The nine film cameras and rest view use ARRIVAL_SHOTS. ARRIVAL_CUES carries the 
 Window owns the idle arrow. Only the focused approach with a visible Skip rectangle requests it. The client releases the request on the first frame outside playback. Motion and focus messages restore the arrow without consuming the input or adjusting the system pointer count.
 
 The ARM64 Release WARP preview showed the empty collar, panel edges, dark windows and the separate ship at contact. A Windows smoke run skipped, activated and reopened a saved run. These checks leave hardware performance, physical touch, perceived sound and first-viewer recognition open.
+
+## Amended, 20 December 2026: the seat's ship's fittings (D402)
+
+On 20 December 2026 the owner said of the film that the ship looks too basic, and that the engine's close-up still exposes simple geometry and materials. The owner asked for tank retaining bands and attachment brackets, fuel and coolant conduits, reinforcement ribs on the bell, thermal insulation panels, subtle manufacturing markings and more variation in surface roughness. This amendment builds the first five in the ship's file and leaves the sixth open. No code of the build changes. Nothing of it has run on a GPU: its pictures and its figures are the software preview's, one sample a pixel.
+
+**What is built** (`Tools/StationModels/Edits/SeatShipFittings.py`, without Blender). The script lays these into `SeatShip.glb` and takes nothing out. The ship's frame has its tail toward +z and its roof toward +y.
+
+| Fitting | Material | Where and how large |
+|---|---|---|
+| Retaining bands | `truss` | Two a tank, over its struts at z 2.75 and 7.49: 0.26 m wide, 0.04 m proud of the barrel, 32 sides |
+| Tensioners and lugs | `panel` | A tensioner on each band, outboard toward the roof; a lug at either end of each tie rod |
+| Tie rods | `truss` | Two a band, 0.11 m across, from the band above and below the strut to the body's faces at 30 degrees either side of it, raked 0.55 m along the ship |
+| Fuel lines | `truss`, fittings `panel` | One a tank, 0.22 m across: out of a boss on the after dome's inboard side, through a valve with its actuator and two flanges, to a flange on the engine's block |
+| Pressurant lines | `truss`, saddles `panel` | One a tank, 0.1 m across, along its belly side on three saddles, into either dome |
+| Coolant manifold | `panel` | Round the bell's neck at z 11.78, 0.2 m thick: its outer side only, 24 sides |
+| Coolant lines | `truss`, couplings `panel` | A supply and a return to each radiator, 0.13 m across, 0.4 m apart, from the manifold forward over the skirt to the radiator's root |
+| Bell ribs | `truss` | 24 down the outer wall from z 12.2 to 14.93, 0.06 m wide, 0.04 m proud at the neck and 0.10 m at the lip, through the three hoops |
+| Insulation panels | `panel` | Two on each of the aft skirt's twelve faces, 0.05 m proud, the skirt's pale face left as the frame between them |
+| Markings | `hull`, the sheet's tiles | The caution hatch on a plate 0.66 m square on each tank's after end; the thermal grille as the top of the after panel on four of the skirt's faces; the access line on a patch a metre long on each tank's belly side |
+
+The pipes, rods, bands and ribs lie on a blank spot of the sheet, off its plain tile, so the shader's plating (D365) does not run its courses across a form 0.2 m thick. The insulation's tops lie on the plain tile and are plated. No lettered tile is laid mirrored: the script checks it with `Lettering.py`'s own test.
+
+**What does not move.** No vertex of the ship as it was. Nothing in `hull` is laid aft of the skirt, and no new face near the axis aft of it looks at the axis, so `MakeExhaust.py` measures the throat, the exit and the last wall it measured: the script computes that measure before and after and refuses to write if it differs. `MakeExhaust.py --check` finds nothing to write, so `Exhaust.glb` and `Plume.glb` are byte for byte the same, and so are the glow's figures in the shader and `SEAT_SHIP_NOZZLE_EXIT_METERS`. The ship's box is the same, so the hull's size, the berth and the lock's place are.
+
+**What it costs.** The file goes from 5,272 triangles to 8,940. As the table holds the set, it is 95,836 of the 100,000 vertices where it was 92,184, 108,936 triangles where it was 105,268, and 6,292,064 of the 6,500,000 bytes where it was 6,058,144: 96.8% of the bytes, with 4,164 vertices left. By area the ship is 57.1% `hull`, 22.1% `panel`, 15.7% `truss` and 4.0% `accent`; no accent was added, and its share fell from the 4.3% of D367 because the ship's area grew.
+
+**What the eye sees.** The frames were drawn from the same driver's draw lists, with the ship's file before and after, and the share of the frame that changes by 4 levels or more was measured at 1600 x 1000:
+
+| Shot | Film second | Share of the frame changed |
+|---|---|---|
+| 2, Hollin over the nose | 20 | 0.32% |
+| 6, into the bell | 64.5 | 1.57% |
+| 6 | 70 | 2.25% |
+| 6 | 75.5 | 2.89% |
+| 8, from the side | 106 | 0.05% |
+| 9, the core cooling | 110 | 2.57% |
+| 9 | 120 | 1.39% |
+
+At 75.5 s, the nearest the sixth shot comes, the hatch's plate of 0.66 m measures 45 x 44 px on the phone (780 x 1688), 99 x 97 px on the tablet (2560 x 1706) and 117 x 113 px on the desktop (3200 x 2000), and the frame changes by 2.14%, 3.09% and 2.90%. A rib's 0.06 m is an eleventh of the plate, so about 4 px on the phone by that scale.
+
+**Three things the pictures show that the owner should know.** The sixth shot looks up the bell from astern, so it shows the rods, the fuel and coolant lines, the skirt's panels, the hatches and the ribs as gussets round the lip; the bands and the ribs' length show in the second shot and the ninth. The hatch's letters are laid upright for the sixth shot, which sees the ship belly up, and stand upside down in the ninth. In the second shot, at one sample a pixel, the tie rods draw as broken lines: they are thinner than a pixel there. Whether they shimmer in motion was not seen; four samples a pixel (D360) is the cure the models review measured for the like.
+
+**Not done: roughness.** `MeshPS.hlsl` draws no highlight, and a file's `roughnessFactor` and `metallicFactor` are not read, so no finish differs from another by its shine. The fittings vary the ship's finish by value and relief alone: three materials where the stern had two, and the sheet's grille and hatch tiles with their relief. The models review's R5 tried a highlight and found it small on flat painted faces, black under full metal, and a form only on a hoop; D360 holds it as an option to be measured on the tablet. The fittings add the round forms where it showed. It is the owner's to say whether R5 is tried again on this ship.
+
+**Checked.** `Check.py` reads the 28 parts clean with the figures above. `TestCheck.py` passes every case, `Edits/TestEnclosed.py` passes its checks, and `Edits/Lettering.py` counts 634 triangles on lettered tiles and none to turn. `ArrivalTests`, `BaseStationTests` and `MeshParityTests` read the ship's box, the bell's figures, `Exhaust.glb` and `Plume.glb`, none of which changed; they were not run here, and neither was anything on Windows.

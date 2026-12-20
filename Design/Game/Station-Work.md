@@ -112,7 +112,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 
 **Built (C-66, ADR-087).** The home holds a count of parts. An order makes a batch: one part, for 2 materials and 3 hours, in the Shipyard's queue beside the ships. A batch takes a slot of the queue and no berth, and when it is done its parts join the count. A level from the fourth up at the home spends its parts when it is ordered. Without them it is refused as "Needs 1 part; 0 held. The Shipyard makes them." That refusal is asked after the others and before the goods. Away from home a batch is refused, and a colony's levels need none. A canceled batch gives back its goods, and a canceled build its parts, as D389 has it. No screen orders a batch until C-67; until then the Shipyard's queue names one "Parts, a batch of 1". The lift gives no parts. No scaffold that plays days builds a fourth level at home, so none of them, nor the newcomer's bench, waits on parts.
 
-**The leader's readings (D402),** until the owner confirms them:
+**The leader's readings (D404),** until the owner confirms them:
 - Command needs parts from its fourth level, as every module but Defences does;
 - parts are spent when the level is ordered, as its goods are, and the build holds no record of them: a cancel works out what it gave back from the level;
 - a batch is paid when it is ordered, as a ship is, and holds a slot of the queue while it waits;

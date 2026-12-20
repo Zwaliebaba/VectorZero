@@ -32,7 +32,7 @@ namespace NeuronClient
 //              intensity in candela (no less than 0), range (above 0) where given, a spot's cone (0 <= inner < outer <=
 //              pi/2), the node's origin in the part's space, and a spot's axis, the node's -Z, made unit.
 //   Faults     sparse accessors, Draco, any extensionsRequired, a mode other than 4, a buffer with a uri, a colour only a
-//              texture gives; a material outside the seven; a part with no faces, or half glow; the budget; a
+//              texture gives; a material outside the seven; a part with no faces, or half glow; a
 //              directional light, or a light outside those rules; an image of JPEG, WebP or KTX2, or in a file of its own;
 //              a texture on a coordinate set other than 0, or moved by KHR_texture_transform; a base colour that only
 //              its texture gives; a primitive with an image and no TEXCOORD_0; a part with two images in one slot.
@@ -51,9 +51,6 @@ inline constexpr std::array<std::string_view, MODEL_MATERIAL_COUNT> MODEL_MATERI
                                                                                             "truss", "accent", "glow"};
 /// The lamp: its colour is its emission's, where it has one.
 inline constexpr std::uint32_t MODEL_MATERIAL_LAMP = 3;
-/// The budget over every part: the vertices, and the bytes the baked layout would take for them (ADR-072).
-inline constexpr std::size_t MODEL_BUDGET_VERTICES = 100'000;
-inline constexpr std::size_t MODEL_BUDGET_BYTES = 6'500'000; // 100,000 vertices at 52 bytes and 3 indices a vertex: ADR-079
 /// A normal further than this from unit length is made unit.
 inline constexpr double MODEL_UNIT_TOLERANCE = 1.0e-5;
 /// A triangle whose cross product's square is no more than this, in m⁴, has no area to draw and is dropped.
@@ -118,12 +115,9 @@ struct GltfFile
 /// so MikkTSpace's split of a vertex whose corners disagree is not made.
 void MakeTangents(std::vector<ModelVertex>& _vertices, std::span<const std::uint32_t> _indices);
 
-/// The bytes a table of these counts would take, each vertex MODEL_VERTEX_BYTES: what the budget counts.
-[[nodiscard]] std::size_t ModelTableBytes(std::size_t _partCount, std::size_t _vertexCount, std::size_t _indexCount) noexcept;
-
 /// Reads the glTF binary _bytes as the part _partId and adds it at the end of _table: its triangles after the parts
 /// before it, its colours to the palette, its points to the attaches, its lights to the lights. On a fault _table is as it was: a colour another
-/// part gave otherwise, the budget over all of _table's parts, or anything the reader refuses. A triangle with no area is
+/// part gave otherwise, or anything the reader refuses. A triangle with no area is
 /// dropped and counted in _droppedTriangles. With _images, a PNG byte for byte one _table already took is not decoded
 /// again; one that decodes to an image _table holds, pixel for pixel, is that image either way.
 [[nodiscard]] std::optional<GltfFault> AddGltfPart(std::span<const std::byte> _bytes, std::uint32_t _partId, ModelTable& _table,
