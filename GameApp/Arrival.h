@@ -95,46 +95,73 @@ enum class ArrivalShotKind : std::uint8_t
   HollinOverNose, // 2. Hollin, full, over the ship's nose, then down to Cradle's limb
   HollinCrossing, // 3. a ship of the first expedition crosses Hollin's face
   StationAhead,   // 4. the station ahead, a shape that hides stars, from the ship
-  IntoTheBell,    // 5. close on the bell, riding ahead of the ship: the core's face warming to white (D333)
-  BehindCommand,  // 6. from behind and above Command: the white point of the throat, and the burn
-  Side,           // 7. from the side: the turn-over and the docking, the ship small against Command
-  UpTheBell,      // 8. docked: the core's face cooling to the dark, seen up the bell
+  EmptyLock,      // 5. on the station side, closing on the dark lock
+  IntoTheBell,    // 6. close on the bell, riding ahead of the ship: the core's face warming to white (D333)
+  BehindCommand,  // 7. from behind and above Command: the white point of the throat, and the burn
+  Side,           // 8. from the side: the turn-over and the docking, the ship small against Command
+  UpTheBell,      // 9. docked: the core's face cooling to the dark, seen up the bell
   WholeStation    // the film's last cut (D351): the whole station, dark, the limb at its foot, and the one control
 };
 
-/// A shot: from when it runs, on the arrival's clock from its first frame to its next shot; its lens, across the frame's
-/// shorter side, or up its height as C-36's camera behind Command was (shot 6 opens on a longer one and widens to it);
-/// and the premise's line it carries, with when it is laid in and when it has gone. A line fades in and out over ARRIVAL_LINE_FADE_MILLISECONDS
-/// within its time, and never stands over a cut.
+/// A camera cut on the film clock. The lens spans the shorter side unless measured up the height.
 struct ArrivalShot
 {
   ArrivalShotKind kind = ArrivalShotKind::Stars;
   std::int64_t fromMilliseconds = 0;
   double fieldDegrees = 36.0;
   bool fieldUpTheHeight = false;
+};
+
+/// Captions and narration share one timeline. A shot can hold more than one line.
+inline constexpr std::int64_t ARRIVAL_LINE_FADE_MILLISECONDS = 500;
+struct ArrivalCue
+{
   std::uint8_t line = 0; // 1 to 3, or 0 for none
   std::int64_t lineFromMilliseconds = 0;
   std::int64_t lineUntilMilliseconds = 0;
+
+  [[nodiscard]] constexpr std::int64_t FadeFrom() const noexcept
+  {
+    return lineUntilMilliseconds - ARRIVAL_LINE_FADE_MILLISECONDS;
+  }
 };
-inline constexpr std::int64_t ARRIVAL_LINE_FADE_MILLISECONDS = 500;
-/// The film's eight shots, in order, on the arrival's clock (D330, D333, D351), and after them the cut to the whole
+inline constexpr std::array<ArrivalCue, 3> ARRIVAL_CUES = {{
+  {1, ARRIVAL_DARK_MILLISECONDS, 8'500},
+  {2, 26'500, 32'000},
+  {3, 34'000, 40'000},
+}};
+
+[[nodiscard]] constexpr ArrivalCue ArrivalCueAt(std::int64_t _filmMilliseconds) noexcept
+{
+  for (const ArrivalCue& cue : ARRIVAL_CUES)
+  {
+    if (_filmMilliseconds >= cue.lineFromMilliseconds && _filmMilliseconds < cue.lineUntilMilliseconds)
+    {
+      return cue;
+    }
+  }
+  return {};
+}
+
+/// The film's nine shots, in order, on the arrival's clock (D330, D333, D351), and after them the cut to the whole
 /// station, where the film ends and the player takes over. The black is the first 1.2 s of the first. The core passes
 /// 500 K at 60.7 s and is white from 73.2 s; the burn begins at 87.2 s, cuts off at 97.2 s, the ship docks at 107.2 s,
 /// the side shot holds on it for 2 s more, and the film cuts to the whole station at 121.7 s, the core's face dark.
-inline constexpr std::size_t ARRIVAL_FILM_SHOTS = 8;
+inline constexpr std::size_t ARRIVAL_FILM_SHOTS = 9;
 inline constexpr std::array<ArrivalShot, ARRIVAL_FILM_SHOTS + 1> ARRIVAL_SHOTS = {{
-  {ArrivalShotKind::Stars, 0, 40.0, false, 1, ARRIVAL_DARK_MILLISECONDS, 8'500},
-  {ArrivalShotKind::HollinOverNose, 9'000, 10.0, false, 0, 0, 0},
-  {ArrivalShotKind::HollinCrossing, 26'000, 7.0, false, 2, 26'700, 32'000},
-  {ArrivalShotKind::StationAhead, 40'000, 6.0, false, 3, 41'000, 50'500},
-  {ArrivalShotKind::IntoTheBell, 64'000, 20.0, false, 0, 0, 0},
-  {ArrivalShotKind::BehindCommand, 76'000, 36.0, true, 0, 0, 0},
-  {ArrivalShotKind::Side, 95'500, 40.0, false, 0, 0, 0},
-  {ArrivalShotKind::UpTheBell, 109'200, 20.0, false, 0, 0, 0},
-  {ArrivalShotKind::WholeStation, ARRIVAL_DARK_MILLISECONDS + ARRIVAL_APPROACH_MILLISECONDS, 24.0, true, 0, 0, 0},
+  {ArrivalShotKind::Stars, 0, 40.0, false},
+  {ArrivalShotKind::HollinOverNose, 9'000, 10.0, false},
+  {ArrivalShotKind::HollinCrossing, 26'000, 7.0, false},
+  {ArrivalShotKind::StationAhead, 40'000, 6.0, false},
+  {ArrivalShotKind::EmptyLock, 51'000, 36.0, false},
+  {ArrivalShotKind::IntoTheBell, 64'000, 20.0, false},
+  {ArrivalShotKind::BehindCommand, 76'000, 36.0, true},
+  {ArrivalShotKind::Side, 95'500, 40.0, false},
+  {ArrivalShotKind::UpTheBell, 109'200, 20.0, false},
+  {ArrivalShotKind::WholeStation, ARRIVAL_DARK_MILLISECONDS + ARRIVAL_APPROACH_MILLISECONDS, 24.0, true},
 }};
 /// Where the wreck of the first expedition crosses Hollin's face in shot 3, on the arrival's clock, and how long it takes
-/// to cross through the disc's middle. It reaches the disc half a second after the shot's line has gone (D351).
+/// to cross through the disc's middle. It reaches the disc half a second after the second line has gone (D351).
 inline constexpr std::int64_t ARRIVAL_WRECK_CROSSES_MILLISECONDS = 35'000;
 inline constexpr std::int64_t ARRIVAL_WRECK_CROSSING_MILLISECONDS = 5'000;
 /// How long the whole station stands, dark, after the cut to it before the one control begins to come up, and how long
@@ -405,7 +432,7 @@ struct ArrivalPremiseVoice
   std::uint8_t line = 0; // 1 to 3 from that line's laying in until it begins to fade, or 0 for none
 };
 
-/// The line of the premise that may be spoken at _nowMilliseconds, from ARRIVAL_SHOTS on the film's clock: none from a
+/// The line of the premise that may be spoken at _nowMilliseconds, from ARRIVAL_CUES on the film's clock: none from a
 /// skip, since the film is then held at its last cut.
 [[nodiscard]] ArrivalPremiseVoice ArrivalPremiseVoiceAt(const Arrival& _arrival, std::int64_t _nowMilliseconds) noexcept;
 

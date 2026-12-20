@@ -545,6 +545,7 @@ bool Client::Redraw()
   m_draw.Clear();
   std::optional<NeuronClient::CpuScope> showEvent;
   showEvent.emplace("Client.Show");
+  std::optional<NeuronClient::Rect> playbackControl;
   m_ui.Begin({viewport, m_metrics, input, WallClock::MonotonicNow(), m_window.ReducedMotion(), m_attending}, m_draw);
   WorkbenchResult result;
   if (m_lightBench.has_value())
@@ -582,6 +583,15 @@ bool Client::Redraw()
       {
         result.redrawAfterSeconds = static_cast<double>(*due) / 1000.0;
       }
+      if (m_attending && m_arrival.has_value())
+      {
+        const ArrivalScreen& shown = *m_arrival;
+        const ArrivalPhase phase = shown.Phase(m_ui.Now());
+        if (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)
+        {
+          playbackControl = shown.Layout().skip;
+        }
+      }
     }
     else if (m_runHost.seat)
     {
@@ -618,6 +628,7 @@ bool Client::Redraw()
   }
   ShowLightFaults();
   m_ui.End();
+  m_window.UpdatePlaybackCursor(playbackControl);
   // The interface's and the reports' cues, from what this frame showed and did (D329).
   if (std::exchange(m_systemShown, false))
   {

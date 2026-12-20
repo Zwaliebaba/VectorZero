@@ -147,7 +147,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - The board shows power beside sites and staff.
 - Richness reaches output with the runs (C-59), and a field's reading reaches the seat with the looks (C-60).
 
-**The leader's readings (D397),** until the owner confirms them:
+**The leader's readings (D398),** until the owner confirms them:
 - a lifted save's ground is drawn from its generator as it was saved;
 - each works starts on the free field nearest the foot;
 - a station already over its power keeps working, and a move that draws less is always allowed;

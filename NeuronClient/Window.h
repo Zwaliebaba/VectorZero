@@ -142,7 +142,11 @@ public:
   /// Pixels per device-independent pixel on the monitor the window is on: 1.0 at 96 DPI.
   [[nodiscard]] float DpiScale() const noexcept;
 
+  /// During passive playback, hide an idle mouse only outside the active control. Pass no control to restore it.
+  void UpdatePlaybackCursor(const std::optional<Rect>& _control) noexcept;
+
 private:
+  void RestoreCursor() noexcept;
   static LRESULT CALLBACK WindowProc(HWND _handle, UINT _message, WPARAM _wParam, LPARAM _lParam) noexcept;
   [[nodiscard]] LRESULT HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam);
   [[nodiscard]] bool HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam);
@@ -169,6 +173,8 @@ private:
   bool m_resized = false;
   bool m_monitorChanged = false;
   InteractionMode m_interaction = InteractionMode::Touch;
+  std::uint64_t m_cursorActiveAt = 0;
+  bool m_cursorHidden = false;
   bool m_mouseCaptured = false;
   std::optional<Point> m_rightDragAt; // the right button is dragging the 3D view's turn and tilt (D200)
   std::vector<InputEvent> m_keysDown; // the keys pressed and not yet let go, to let go if the window loses the keyboard

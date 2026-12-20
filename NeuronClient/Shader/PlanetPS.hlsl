@@ -131,7 +131,10 @@ float3 Surface(float3 _n, float _palette, float3 _offset, float _radiusPixels, o
       lineae = max(lineae, (1.0 - smoothstep(0.0, footprint, offPlane)) * width / footprint);
     }
     const float fine = 1.0 - smoothstep(0.002, 0.008, abs(Fractal(q * 2.9 + float3(2.2, 8.1, 4.4)) - 0.5));
-    surface = lerp(surface, float3(0.55, 0.32, 0.20), saturate(lineae + fine * 0.45 * resolved));
+    // Raised frost along the edges of resolved faults around darker refrozen cores.
+    const float frost = lineae * (1.0 - lineae) * resolved;
+    surface = lerp(surface, float3(0.98, 0.99, 1.0), frost * 1.6);
+    surface = lerp(surface, float3(0.55, 0.32, 0.20), saturate(lineae * lineae + fine * 0.32 * resolved));
     _air = float3(0.62, 0.70, 0.82);
     _rim = 0.23;
   }
@@ -184,7 +187,10 @@ float3 Surface(float3 _n, float _palette, float3 _offset, float _radiusPixels, o
     const float bands = sin(latitude * 23.0 + _offset.x) * 0.58 + sin(latitude * 9.0 + _offset.y) * 0.42 + jet * resolved;
     surface = lerp(float3(0.96, 0.91, 0.81), float3(0.79, 0.59, 0.39), smoothstep(-0.40, 0.25, bands));
     surface = lerp(surface, float3(0.51, 0.40, 0.35), smoothstep(0.35, 0.94, bands));
-    surface *= 1.0 + (0.36 * jet + 0.10 * (detail - 0.5)) * resolved;
+    // Narrow banks of high cloud fold into the jet edges. Fade the fine structure on small discs.
+    const float wisps = sin(latitude * 116.0 + jet * 11.0 + turbulence * 6.0);
+    const float shear = 1.0 - smoothstep(0.05, 0.60, abs(bands - 0.24));
+    surface *= 1.0 + (0.46 * jet + 0.16 * (detail - 0.5) + 0.09 * shear * wisps) * resolved;
     [unroll] for (int storm = 0; storm < 3; ++storm)
     {
       const float3 key = _offset + float3((float)storm * 3.1, (float)storm * 1.7, (float)storm * 5.3);
@@ -192,13 +198,13 @@ float3 Surface(float3 _n, float _palette, float3 _offset, float _radiusPixels, o
                                      : normalize(float3(Hash(key) - 0.5, (Hash(key + float3(2.0, 0.0, 0.0)) - 0.5) * 0.9, 0.55));
       const float size = storm == 0 ? 1.47 : 0.45;
       const float3 apart = _n - eye;
-      const float oval = sqrt(dot(apart.xz, apart.xz) / (0.13 * 0.13) + apart.y * apart.y / (0.07 * 0.07)) / size + turbulence * 0.35;
-      const float3 stormColor = storm == 0 ? float3(0.84, 0.44, 0.26) * (1.0 + resolved * (jet * 0.45 + 0.08 * cos(oval * 13.0))) : float3(0.96, 0.93, 0.86);
+      const float oval = sqrt(dot(apart.xz, apart.xz) / (0.13 * 0.13) + apart.y * apart.y / (0.07 * 0.07)) / size + turbulence * 0.35 + resolved * (jet * 0.22 + wisps * 0.035);
+      const float3 stormColor = storm == 0 ? float3(0.84, 0.44, 0.26) * (1.0 + resolved * (jet * 0.45 + 0.12 * cos(oval * 13.0 + 4.0 * jet))) : float3(0.96, 0.93, 0.86);
       surface = lerp(surface, stormColor, (1.0 - smoothstep(0.55, 1.0, oval)) * 0.85);
       surface *= 1.0 - 0.18 * (smoothstep(0.85, 1.0, oval) - smoothstep(1.0, 1.25, oval));
     }
     _air = float3(0.85, 0.76, 0.60);
-    _rim = 0.26;
+    _rim = 0.26 + 0.06 * resolved;
     _minnaert = 0.9;
   }
   return surface;

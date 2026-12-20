@@ -51,14 +51,14 @@ constexpr NeuronClient::WidgetId SKIP_ID = NeuronClient::MakeId("arrival-skip");
 constexpr NeuronClient::WidgetId BRING_UP_ID = NeuronClient::MakeId("arrival-bring-up");
 
 /// The premise is no wider than this, and as wide as the frame less its gutters on a phone.
-constexpr double PREMISE_WIDTH_MILLIMETERS = 120.0;
-constexpr float PREMISE_EM_SHARE = 1.15f; // of the body's size
+constexpr double PREMISE_WIDTH_MILLIMETERS = 138.0;
+constexpr float PREMISE_EM_SHARE = 1.32f; // of the body's size
 /// The control is at least this wide.
-constexpr double CONTROL_WIDTH_MILLIMETERS = 52.0;
+constexpr double CONTROL_WIDTH_MILLIMETERS = 60.0;
 /// The charter stands on a plate, as a label laid over the world does on the base screen: the ice is behind it. Its
 /// words are set smaller than the control's, so that the plate is the control's width wherever they fit in it.
-constexpr float CHARTER_EM_SHARE = 0.85f; // of the body's size
-constexpr float CHARTER_PLATE_ALPHA = 0.82f;
+constexpr float CHARTER_EM_SHARE = 0.98f; // of the body's size
+constexpr float CHARTER_PLATE_ALPHA = 0.92f;
 constexpr double CHARTER_PLATE_CORNER_MILLIMETERS = 0.8;
 
 /// How bright Hollin is drawn, as the base screen draws it behind the station.
@@ -340,7 +340,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     {
       NeuronClient::MeshInstance hull;
       hull.part = static_cast<std::uint32_t>(*wreck);
-      hull.world = ArrivalWreckPose(turn, lockHeight, plan.geometry, now);
+      hull.world = ArrivalWreckPose(turn, lockHeight, plan.geometry, m_arrival.FilmMilliseconds(now));
       hull.lamp = 0.0f;
       hull.flags = NeuronClient::MESH_INSTANCE_MOVES;
       instances.push_back(hull);
@@ -475,22 +475,22 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     _ui.Draw().FadeSince(mark, 1.0f - standing);
   }
 
-  // The premise (D277, D309, D330): the shot's line, at the top under Skip, in the sky above what the shot shows. It fades
+  // The premise (D277, D309, D330): the active line, at the top under Skip, in the sky above what the shot shows. It fades
   // in and out within its time, and the first comes up out of the black with the stars. Once it has stood as long as its
   // words take to read, a look round fades it aside, so that it hides nothing the player turns to find.
-  const ArrivalShot& shot = ARRIVAL_SHOTS[m_arrival.ShotIndex(now)];
   const std::int64_t film = m_arrival.FilmMilliseconds(now);
+  const ArrivalCue cue = ArrivalCueAt(film);
   float premiseShare = 0.0f;
-  if (shot.line >= 1 && shot.line <= PREMISE_LINES.size() && film >= shot.lineFromMilliseconds && film < shot.lineUntilMilliseconds)
+  if (cue.line >= 1 && cue.line <= PREMISE_LINES.size())
   {
-    const std::int64_t in = film - shot.lineFromMilliseconds;
-    const std::int64_t left = shot.lineUntilMilliseconds - film;
+    const std::int64_t in = film - cue.lineFromMilliseconds;
+    const std::int64_t left = cue.lineUntilMilliseconds - film;
     premiseShare = Clamp01(static_cast<float>(std::min(in, left)) / static_cast<float>(ARRIVAL_LINE_FADE_MILLISECONDS));
-    if (shot.line == 1)
+    if (cue.line == 1)
     {
       premiseShare = std::min(premiseShare, skyShare);
     }
-    const std::int64_t reading = PREMISE_LINE_WORDS[shot.line - 1] * ARRIVAL_PREMISE_READING_MILLISECONDS / ARRIVAL_PREMISE_WORDS;
+    const std::int64_t reading = PREMISE_LINE_WORDS[cue.line - 1] * ARRIVAL_PREMISE_READING_MILLISECONDS / ARRIVAL_PREMISE_WORDS;
     if (in >= reading)
     {
       const double looked = std::max(std::abs(m_yaw.Radians()), std::abs(LookPitchRadians())) / ARRIVAL_PREMISE_ASIDE_RADIANS;
@@ -501,7 +501,7 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const bool whole = _ui.ReducedMotion() && phase == ArrivalPhase::Docked;
   if (whole || (premiseShare > 0.0f && (phase == ArrivalPhase::Dark || phase == ArrivalPhase::Approach)))
   {
-    const std::wstring_view line = whole ? PREMISE : PREMISE_LINES[shot.line - 1];
+    const std::wstring_view line = whole ? PREMISE : PREMISE_LINES[cue.line - 1];
     premiseShare = whole ? 1.0f : premiseShare;
     TextStyle style = _ui.Body();
     style.emPixels *= PREMISE_EM_SHARE;
@@ -509,7 +509,8 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const float gutter = std::max(spacing * 2.0f, _ui.Pixels(4.0));
     const float width = std::min(_area.Width() - 2.0f * gutter, _ui.Pixels(PREMISE_WIDTH_MILLIMETERS));
     const float left = (_area.left + _area.right - width) * 0.5f;
-    const float top = _area.top + spacing * 2.0f + target;
+    // Reduced motion shows the entire paragraph and has no Skip row to clear.
+    const float top = _area.top + spacing * 2.0f + (whole ? 0.0f : target);
     // A line is laid out in its parts, each under the last and wrapping as it must (D353).
     float bottom = top;
     for (std::wstring_view rest = line; !rest.empty();)

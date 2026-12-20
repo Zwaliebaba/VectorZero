@@ -354,14 +354,63 @@ LRESULT CALLBACK Window::WindowProc(HWND _handle, UINT _message, WPARAM _wParam,
   }
 }
 
+void Window::RestoreCursor() noexcept
+{
+  m_cursorActiveAt = GetTickCount64();
+  if (std::exchange(m_cursorHidden, false))
+  {
+    SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+  }
+}
+
+void Window::UpdatePlaybackCursor(const std::optional<Rect>& _control) noexcept
+{
+  constexpr std::uint64_t IDLE_MILLISECONDS = 1'500;
+  if (m_cursorActiveAt == 0 || !_control.has_value() || !m_focused || m_mouseCaptured || m_gestures.IsTracking())
+  {
+    RestoreCursor();
+    return;
+  }
+  if (GetTickCount64() - m_cursorActiveAt < IDLE_MILLISECONDS)
+  {
+    return;
+  }
+  POINT point = {};
+  RECT client = {};
+  if (!GetCursorPos(&point) || WindowFromPoint(point) != m_handle || !ScreenToClient(m_handle, &point) ||
+      !GetClientRect(m_handle, &client) || !PtInRect(&client, point) ||
+      _control->Contains({static_cast<float>(point.x), static_cast<float>(point.y)}))
+  {
+    RestoreCursor();
+    return;
+  }
+  if (!std::exchange(m_cursorHidden, true))
+  {
+    SetCursor(nullptr);
+  }
+}
+
 LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
 {
   switch (_message)
   {
+  case WM_SETCURSOR:
+    if (m_cursorHidden && LOWORD(_lParam) == HTCLIENT)
+    {
+      SetCursor(nullptr);
+      return TRUE;
+    }
+    break;
+
+  case WM_MOUSEMOVE:
+    RestoreCursor();
+    break;
+
   case WM_POINTERDOWN:
   case WM_POINTERUPDATE:
   case WM_POINTERUP:
   case WM_POINTERCAPTURECHANGED:
+    RestoreCursor();
     if (HandlePointer(_message, _wParam, _lParam))
     {
       return 0;
@@ -371,6 +420,7 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
   case WM_POINTERWHEEL:
   case WM_MOUSEWHEEL:
   {
+    RestoreCursor();
     InputEvent wheel;
     wheel.kind = InputKind::Wheel;
     wheel.position = ClientPoint(m_handle, _lParam);
@@ -454,6 +504,7 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
   case WM_SETFOCUS:
   case WM_KILLFOCUS:
     // The owner reads the change on its next pass through the loop; a redraw makes sure there is one.
+    RestoreCursor();
     m_focused = (_message == WM_SETFOCUS);
     m_redrawRequested = true;
     // A key held as the keyboard goes elsewhere is never let go here: it is let go now (M5).

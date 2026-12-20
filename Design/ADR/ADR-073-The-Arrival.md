@@ -357,3 +357,26 @@ The two amendments above left the chamber behind the throat as the owner's to ch
 **The tests.** `ArrivalTests` are 72, and all pass under the Linux stand-in. `TheCoresLightOnTheBellsWallIsADiscsToWithinThreeQuarters` holds the bound above, and replaces the test this record named for 0.92 to 1.36. `EngineGlowScene.h` aims the face's picture at the face's new place from the same eye, so `EngineFacePreview.png` was drawn again by `SlabGolden.py`. In that picture the face is smaller because it stands further from the eye. No other fixture changed.
 
 **Checked.** `Check.py` reads the 28 parts clean, with 90,219 vertices and 105,199 triangles, and 5,955,136 of the 6,500,000 bytes. `TestCheck.py` passes every case, and `MakeExhaust.py --check` finds nothing to write. Neither script was run through Blender.
+
+## Amended, 20 December 2026, for the arrival review (D397)
+
+This table supersedes the shot numbering and framing above. Earlier measured camera speeds and frame sizes describe the earlier cut.
+
+| Shot | Film seconds | Action |
+|---|---|---|
+| 1 | 0 to 9 | Stars. Line 1 at 1.2 to 8.5 |
+| 2 | 9 to 26 | Hollin over the nose |
+| 3 | 26 to 40 | Line 2 at 26.5 to 32, line 3 at 34 to 40. The wreck turns once a minute from film time zero, independent of process uptime |
+| 4 | 40 to 51 | Look past the ship toward the station. The original travel fits the shorter shot |
+| 5 | 51 to 64 | Move from 95 m out, 125 m to the side and 16 m above the dock point to 65, 90 and 2 m respectively. Centre the empty collar through a 36 degree lens |
+| 6 | 64 to 76 | Push into the bell |
+| 7 | 76 to 95.5 | Follow the burn from Command |
+| 8 | 95.5 to 109.2 | Close from 240 to 145 m. Preserve the turn, 107.2 s lock and hold |
+| 9 | 109.2 to 121.7 | Watch the core cool |
+| Rest | From 121.7 | The original whole station, charter, light climb and Outpost handoff |
+
+The nine film cameras and rest view use ARRIVAL_SHOTS. ARRIVAL_CUES carries the three ordered intervals. ArrivalCueAt includes the onset and excludes the end. The first and last 500 ms fade, with line one also limited by the sky. The look-away allowance stays tied to word count. Skip and reduced motion land outside the intervals. ADR-082 covers hearing.
+
+Window owns the idle arrow. Only the focused approach with a visible Skip rectangle requests it. The client releases the request on the first frame outside playback. Motion and focus messages restore the arrow without consuming the input or adjusting the system pointer count.
+
+The ARM64 Release WARP preview showed the empty collar, panel edges, dark windows and the separate ship at contact. A Windows smoke run skipped, activated and reopened a saved run. These checks leave hardware performance, physical touch, perceived sound and first-viewer recognition open.

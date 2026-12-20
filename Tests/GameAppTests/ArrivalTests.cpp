@@ -679,32 +679,27 @@ TEST_CLASS(ArrivalScreenTests)
 public:
   TEST_METHOD(ThePremiseIsToldInThreeLinesOneToAShotOnEveryDevice)
   {
-    // D309 and D330: the premise is told in the arrival on every device, as its three sentences, one to a quiet shot, at
+    // D309 and D330: the premise is told in the arrival on every device, as its three sentences, in separate intervals, at
     // the top under "Skip"; and never the whole of it at once while the film runs.
     for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
     {
       ArrivalBench bench(size);
       bench.StallTo(START + 500);
       Assert::IsFalse(bench.ShowsLine(LINES[0]), L"Black first");
-      for (std::size_t index = 0; index < GameApp::ARRIVAL_SHOTS.size(); ++index)
+      for (const GameApp::ArrivalCue& cue : GameApp::ARRIVAL_CUES)
       {
-        const GameApp::ArrivalShot& shot = GameApp::ARRIVAL_SHOTS[index];
-        if (shot.line == 0)
-        {
-          continue;
-        }
-        bench.StallTo(START + (shot.lineFromMilliseconds + shot.lineUntilMilliseconds) / 2);
+        bench.StallTo(START + (cue.lineFromMilliseconds + cue.lineUntilMilliseconds) / 2);
         for (std::size_t line = 0; line < LINES.size(); ++line)
         {
-          Assert::AreEqual(line + 1 == shot.line, bench.ShowsLine(LINES[line]), L"The shot's own line, and no other");
+          Assert::AreEqual(line + 1 == cue.line, bench.ShowsLine(LINES[line]), L"The active cue alone");
         }
         Assert::IsFalse(bench.Shows(PREMISE));
         Assert::IsTrue(bench.Shows(L"Skip"));
         Assert::IsFalse(bench.Shows(L"Bring the station up"), L"No control while the ship flies itself");
         const auto& layout = bench.screen.Layout();
         Assert::IsTrue(layout.premise.has_value() && layout.premise->left >= 0.0f && layout.premise->right <= size.width);
-        bench.StallTo(START + shot.lineUntilMilliseconds + FRAME_MILLISECONDS);
-        Assert::IsFalse(bench.ShowsLine(LINES[shot.line - 1]), L"Gone before the cut");
+        bench.StallTo(START + cue.lineUntilMilliseconds + FRAME_MILLISECONDS);
+        Assert::IsFalse(bench.ShowsLine(LINES[cue.line - 1]), L"Gone before the cut");
       }
     }
   }
@@ -715,12 +710,12 @@ public:
     // out. Each part is drawn on its own, the second under the first in the same column, and the break is never drawn.
     constexpr std::wstring_view FIRST = L"StarWatch sent an expedition before you,";
     constexpr std::wstring_view SECOND = L"and it never sent word home.";
-    const GameApp::ArrivalShot& shot = GameApp::ARRIVAL_SHOTS[2];
-    Assert::AreEqual(std::uint8_t{2}, shot.line);
+    const GameApp::ArrivalCue& cue = GameApp::ARRIVAL_CUES[1];
+    Assert::AreEqual(std::uint8_t{2}, cue.line);
     for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
     {
       ArrivalBench bench(size);
-      bench.StallTo(START + (shot.lineFromMilliseconds + shot.lineUntilMilliseconds) / 2);
+      bench.StallTo(START + (cue.lineFromMilliseconds + cue.lineUntilMilliseconds) / 2);
       const auto& texts = bench.Draw().Texts();
       const auto first = std::ranges::find(texts, FIRST, &NeuronClient::TextItem::text);
       const auto second = std::ranges::find(texts, SECOND, &NeuronClient::TextItem::text);
@@ -742,19 +737,15 @@ public:
     // fades in and out, and within its shot; each of the three is told once, in order. D352's second line has two words
     // more, and the pace is still D309's.
     std::uint8_t told = 0;
-    for (std::size_t index = 0; index < GameApp::ARRIVAL_SHOTS.size(); ++index)
+    for (const GameApp::ArrivalCue& cue : GameApp::ARRIVAL_CUES)
     {
-      const GameApp::ArrivalShot& shot = GameApp::ARRIVAL_SHOTS[index];
-      if (shot.line == 0)
-      {
-        continue;
-      }
-      Assert::AreEqual(static_cast<std::uint8_t>(told + 1), shot.line, L"In order, once each");
-      told = shot.line;
-      const std::int64_t reading = LINE_WORDS[shot.line - 1] * 8'000 / 29;
-      const std::int64_t whole = shot.lineUntilMilliseconds - shot.lineFromMilliseconds - 2 * GameApp::ARRIVAL_LINE_FADE_MILLISECONDS;
+      Assert::AreEqual(static_cast<std::uint8_t>(told + 1), cue.line, L"In order, once each");
+      told = cue.line;
+      const std::int64_t reading = LINE_WORDS[cue.line - 1] * 8'000 / 29;
+      const std::int64_t whole = cue.lineUntilMilliseconds - cue.lineFromMilliseconds - 2 * GameApp::ARRIVAL_LINE_FADE_MILLISECONDS;
       Assert::IsTrue(whole >= reading, L"Long enough to read");
-      Assert::IsTrue(START + shot.lineFromMilliseconds >= ShotFrom(index) && START + shot.lineUntilMilliseconds <= ShotUntil(index),
+      const std::size_t index = Arrival(START).ShotIndex(START + cue.lineFromMilliseconds);
+      Assert::IsTrue(START + cue.lineFromMilliseconds >= ShotFrom(index) && START + cue.lineUntilMilliseconds <= ShotUntil(index),
                      L"Never over a cut");
     }
     Assert::AreEqual(std::uint8_t{3}, told);
@@ -763,14 +754,14 @@ public:
 
   TEST_METHOD(TheShotsCoverTheFilmInOrderWithoutAGap)
   {
-    // D330, D333 and D351: the film is told in eight shots, and its last cut is to the whole station, where the control
+    // D330, D333 and D351: the film is told in nine shots, and its last cut is to the whole station, where the control
     // comes up: one shot at every moment from the first frame on, each after the last, and in D333's order.
     using Kind = GameApp::ArrivalShotKind;
-    constexpr std::array<Kind, 9> ORDER = {Kind::Stars,        Kind::HollinOverNose, Kind::HollinCrossing,
-                                           Kind::StationAhead, Kind::IntoTheBell,    Kind::BehindCommand,
-                                           Kind::Side,         Kind::UpTheBell,      Kind::WholeStation};
+    constexpr std::array<Kind, 10> ORDER = {Kind::Stars,     Kind::HollinOverNose, Kind::HollinCrossing, Kind::StationAhead,
+                                            Kind::EmptyLock, Kind::IntoTheBell,    Kind::BehindCommand,  Kind::Side,
+                                            Kind::UpTheBell, Kind::WholeStation};
     Assert::AreEqual(ORDER.size(), GameApp::ARRIVAL_SHOTS.size());
-    Assert::AreEqual(std::size_t{8}, GameApp::ARRIVAL_FILM_SHOTS, L"Eight shots of film");
+    Assert::AreEqual(std::size_t{9}, GameApp::ARRIVAL_FILM_SHOTS, L"Nine shots of film");
     Assert::AreEqual(AT_LOCK, ShotFrom(GameApp::ARRIVAL_FILM_SHOTS), L"And the cut to the whole station ends it");
     Assert::AreEqual(std::int64_t{0}, GameApp::ARRIVAL_SHOTS.front().fromMilliseconds, L"From the first frame");
     for (std::size_t index = 0; index < ORDER.size(); ++index)
@@ -835,8 +826,8 @@ public:
       Assert::IsTrue(first.has_value(), L"It crosses the disc");
       const double seconds = static_cast<double>(last - first.value_or(last)) / 1000.0;
       Assert::IsTrue(seconds >= 4.0 && seconds <= 6.0, L"In 4 to 6 s");
-      // D351: the shot's line has gone before the wreck is on the disc, and the crossing ends within the shot.
-      Assert::IsTrue(first.value_or(0) >= START + GameApp::ARRIVAL_SHOTS[crossing].lineUntilMilliseconds, L"The line gone first");
+      // D351: the second line has gone before the wreck is on the disc, and the crossing ends within the shot.
+      Assert::IsTrue(first.value_or(0) >= START + GameApp::ARRIVAL_CUES[1].lineUntilMilliseconds, L"The line gone first");
       Assert::IsTrue(last + 1'000 <= ShotUntil(crossing), L"And the crossing over a second before the cut");
       // And it is large enough to be known for a ship: its 45 m hull at least 6 mm long on every size, mid-crossing.
       const std::int64_t middle = START + GameApp::ARRIVAL_WRECK_CROSSES_MILLISECONDS;
@@ -1510,16 +1501,16 @@ public:
     for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
     {
       ArrivalBench bench(size);
-      std::size_t sampled = 0;
       for (std::int64_t at = FROM + 500; at < AT_LOCK; at += 500)
       {
         bench.StallTo(at);
         const GameApp::ArrivalLayout& layout = bench.screen.Layout();
+        const GameApp::ArrivalCue cue = GameApp::ArrivalCueAt(at - START);
+        Assert::AreEqual(cue.line != 0 && at > START + cue.lineFromMilliseconds, layout.premise.has_value());
         if (!layout.premise.has_value())
         {
           continue;
         }
-        ++sampled;
         const NeuronClient::Rect& premise = *layout.premise;
         Assert::IsTrue(premise.bottom < size.height * 0.4f, L"Near the top");
         for (const std::optional<NeuronClient::Rect>& found : {layout.shipBox, layout.stationBox})
@@ -1534,7 +1525,6 @@ public:
         }
         Assert::IsFalse(layout.wreck.has_value() && premise.Contains(layout.wreck.value_or(NeuronClient::Point{})), L"And of the wreck");
       }
-      Assert::IsTrue(sampled >= 40, L"Its three lines stand some 22 s in all");
     }
   }
 
@@ -1608,7 +1598,7 @@ public:
     // shot, measured here by one figure a shot: it pans across the stars, closes on the nose, closes its lens on Hollin,
     // falls back from the ship, closes on the bell, closes on the docking, and draws back from the ember. It is at rest
     // for the shot's first half second and its last second, it only goes one way, and its rate comes up from nothing
-    // and goes down to nothing without a jump. Shot 6's camera stands on the station and follows the ship: it has a
+    // and goes down to nothing without a jump. Shot 7's camera stands on the station and follows the ship: it has a
     // test of its own.
     const StartStation station;
     const Arrival arrival(START);
@@ -1636,6 +1626,7 @@ public:
       case Kind::IntoTheBell:
       case Kind::UpTheBell:
         return away({exit[3], exit[7], exit[11]}); // from the bell's exit
+      case Kind::EmptyLock:
       case Kind::Side:
         return away(dock); // from where the ship docks
       default:
@@ -1650,11 +1641,12 @@ public:
       double within;
     };
     // In metres. The camera falls back from 320 to 460 m behind the ship while it draws 14 to 18 m aside or 22 to 28 m
-    // above, and stands 240 and then 205 m from the point it looks at, 3.4 m and 5 m from where the ship docks.
-    constexpr std::array<Move, 5> MOVES = {{{Kind::HollinOverNose, 330.0, 270.0, 1e-6},
+    // above, and stands 240 and then 145 m from the point it looks at, 3.4 m and 5 m from where the ship docks.
+    constexpr std::array<Move, 6> MOVES = {{{Kind::HollinOverNose, 330.0, 270.0, 1e-6},
                                             {Kind::StationAhead, 320.5, 460.6, 0.3},
+                                            {Kind::EmptyLock, 157.82, 111.04, 0.02},
                                             {Kind::IntoTheBell, 34.0, 27.0, 1e-6},
-                                            {Kind::Side, 239.72, 205.27, 0.01},
+                                            {Kind::Side, 239.72, 145.30, 0.01},
                                             {Kind::UpTheBell, 27.0, 34.0, 1e-6}}};
     for (const NeuronClient::Size size : FRAMES)
     {
@@ -1744,7 +1736,7 @@ public:
 
   TEST_METHOD(BehindCommandTheCameraFollowsTheShipAMomentBehind)
   {
-    // D354: shot 6's camera stands still on the station and turns to follow the ship as a hand does. Once its lens is
+    // D354: shot 7's camera stands still on the station and turns to follow the ship as a hand does. Once its lens is
     // wide it looks, by a turn and a tilt that do not change, at where the ship was 250 ms before; so the ship itself
     // slips from there as it sweeps faster across the view through the burn, by a little, and never out of its part of
     // the frame (TheCutFromTheBellFindsTheShipWhereTheEyeWasThenTheLensWidensAndIsStillForTheBurn).
@@ -1864,6 +1856,9 @@ public:
     Assert::IsTrue(bench.Shows(PREMISE));
     Assert::IsTrue(bench.Shows(L"Bring the station up"));
     Assert::IsFalse(bench.Shows(L"Skip"));
+    const GameApp::ArrivalLayout& layout = bench.screen.Layout();
+    Assert::IsTrue(layout.premise.has_value() && layout.charter.has_value() && layout.premise->bottom < layout.charter->top,
+                   L"The full paragraph clears the charter on the narrow frame");
     bench.now += 60'000;
     Assert::IsFalse(bench.Frame().begun);
     NeuronClient::InputEvent enter;
@@ -2035,7 +2030,7 @@ public:
     // lock, and the control once it is up. The three seconds into the last hold the last cut, the beat after it and the
     // control's coming; those into the burn's and the lock's hold the burn's start and the docking. StallTo rests on this.
     static constexpr std::array<std::int64_t, 10> MOMENTS = {START + 5'000,  START + 20'000, START + 29'000, START + 35'000,
-                                                             START + 50'000, START + 77'000, BURN + 3'000,   CUT_OFF + 3'000,
+                                                             START + 58'000, START + 77'000, BURN + 3'000,   CUT_OFF + 3'000,
                                                              DOCKS + 1'000,  CONTROL + 500};
     constexpr std::int64_t FAST_FRAME_MILLISECONDS = 4;
     constexpr std::int64_t RUN_IN_MILLISECONDS = 3'000;
@@ -2074,8 +2069,9 @@ public:
     };
     const std::vector<Drawn> reference = drawnAt(FRAME_MILLISECONDS);
     Assert::IsTrue(reference[0].layout.premise.has_value() && reference[2].layout.premise.has_value() &&
-                     reference[4].layout.premise.has_value() && reference.back().layout.charter.has_value() &&
-                     reference[6].hearing.burn == 1.0f && reference[7].hearing.thrust > 0.0f && reference[8].hearing.docked,
+                     reference[3].layout.premise.has_value() && !reference[4].layout.premise.has_value() &&
+                     reference.back().layout.charter.has_value() && reference[6].hearing.burn == 1.0f &&
+                     reference[7].hearing.thrust > 0.0f && reference[8].hearing.docked,
                    L"The three lines, the burn, the thrusters, the lock and the control among the moments");
     for (const std::vector<Drawn>& other : {drawnAt(STALLED_FRAME_MILLISECONDS), drawnAt(FAST_FRAME_MILLISECONDS, RUN_IN_MILLISECONDS)})
     {
@@ -2151,8 +2147,8 @@ public:
     // A line is not moved before its words have been read; after, a look round fades it aside so that it hides nothing
     // the player turns to find (C-36, D330). The third line's shot: let go before it is laid in, the view has eased home,
     // STATION_HOLD and STATION_EASE on, before it has been read.
-    const GameApp::ArrivalShot& shot = GameApp::ARRIVAL_SHOTS[ShotOf(GameApp::ArrivalShotKind::StationAhead)];
-    const std::int64_t laid = START + shot.lineFromMilliseconds;
+    const GameApp::ArrivalCue& cue = GameApp::ARRIVAL_CUES[2];
+    const std::int64_t laid = START + cue.lineFromMilliseconds;
     const std::int64_t read = laid + LINE_WORDS[2] * 8'000 / 29;
     {
       ArrivalBench bench(SYSTEM_PHONE);
@@ -2498,7 +2494,7 @@ TEST_CLASS(ArrivalSoundsTests)
 public:
   TEST_METHOD(EachLineOfThePremiseMayBeSpokenFromItsLayingInUntilItFades)
   {
-    // D356: line 1 is laid in at 1.2 s and fades from 8.0 s, line 2 from 26.7 s to 31.5 s, line 3 from 41.0 s to 50.0 s.
+    // D356: line 1 is laid in at 1.2 s and fades from 8.0 s, line 2 from 26.5 s to 31.5 s, line 3 from 34.0 s to 39.5 s.
     const GameApp::Arrival arrival(START);
     const auto at = [&](std::int64_t _film) { return GameApp::ArrivalPremiseVoiceAt(arrival, START + _film); };
     Assert::AreEqual<int>(0, at(0).line, L"Nothing in the black");
@@ -2507,13 +2503,34 @@ public:
     Assert::AreEqual<int>(1, at(7'999).line, L"Still heard while the line stands");
     Assert::AreEqual<int>(0, at(8'000).line, L"Gone as the line fades");
     Assert::AreEqual<int>(0, at(20'000).line, L"Nothing over Hollin");
-    Assert::AreEqual<int>(2, at(26'700).line);
+    Assert::AreEqual<int>(2, at(26'500).line);
     Assert::AreEqual<int>(2, at(31'499).line);
     Assert::AreEqual<int>(0, at(31'500).line);
-    Assert::AreEqual<int>(3, at(41'000).line);
-    Assert::AreEqual<int>(3, at(49'999).line);
-    Assert::AreEqual<int>(0, at(50'000).line);
+    Assert::AreEqual<int>(3, at(34'000).line);
+    Assert::AreEqual<int>(3, at(39'499).line);
+    Assert::AreEqual<int>(0, at(39'500).line);
     Assert::AreEqual<int>(0, at(AT_LOCK - START).line, L"Nothing at the lock");
+  }
+
+  TEST_METHOD(TheCrossingCarriesTwoDistinctLinesWithSilenceBetweenThem)
+  {
+    const GameApp::Arrival arrival(START);
+    for (const GameApp::ArrivalCue& cue : GameApp::ARRIVAL_CUES)
+    {
+      for (const std::int64_t edge : {cue.lineFromMilliseconds, cue.FadeFrom(), cue.lineUntilMilliseconds})
+      {
+        for (std::int64_t film = edge - 1; film <= edge + 1; ++film)
+        {
+          const bool visible = film >= cue.lineFromMilliseconds && film < cue.lineUntilMilliseconds;
+          const bool spoken = visible && film < cue.FadeFrom();
+          Assert::AreEqual<int>(visible ? cue.line : 0, GameApp::ArrivalCueAt(film).line);
+          Assert::AreEqual<int>(spoken ? cue.line : 0, GameApp::ArrivalPremiseVoiceAt(arrival, START + film).line);
+        }
+      }
+    }
+    Assert::AreEqual<int>(0, GameApp::ArrivalCueAt(33'000).line);
+    Assert::AreEqual<int>(3, GameApp::ArrivalCueAt(GameApp::ARRIVAL_WRECK_CROSSES_MILLISECONDS).line);
+    Assert::AreEqual<int>(0, GameApp::ArrivalCueAt(41'000).line);
   }
 
   TEST_METHOD(ASkippedArrivalSpeaksNoMoreOfThePremise)
