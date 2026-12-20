@@ -677,6 +677,113 @@ std::vector<SiteOffer> BaseFeed::Offers(std::uint32_t _site, SimTime _now) const
   return offers;
 }
 
+std::vector<BoardRow> BaseFeed::Board(SimTime _now) const
+{
+  std::vector<BoardRow> rows;
+  if (!m_report.has_value())
+  {
+    return rows;
+  }
+  const CommonLogic::OutpostState& state = m_report->state;
+  const std::vector<ModuleAtSite> modules = Modules(state);
+  const std::int32_t command = state.Level(ModuleKind::Command);
+  // A new module is offered on the lowest free site, as a tap there would offer it.
+  std::uint32_t free = WALLS;
+  for (std::int32_t site = 0; site < state.Sites(); ++site)
+  {
+    if (!state.ModuleAt(site).has_value())
+    {
+      free = static_cast<std::uint32_t>(site);
+      break;
+    }
+  }
+  for (const ModuleKind kind : ALL_MODULE_KINDS)
+  {
+    BoardRow row;
+    row.kind = kind;
+    // Of several works, the one queued highest is the one the board raises (D383, D392).
+    std::int32_t raised = -1;
+    for (const ModuleAtSite& module : modules)
+    {
+      if (module.kind != kind)
+      {
+        continue;
+      }
+      if (module.level > 0)
+      {
+        row.standing.push_back(module.level);
+      }
+      const std::int32_t queued =
+        module.site == WALLS ? state.QueuedLevel(kind) : state.QueuedLevelAt(static_cast<std::int32_t>(module.site));
+      if (queued > raised && (module.site == WALLS || queued > 0))
+      {
+        raised = queued;
+        row.site = module.site;
+      }
+    }
+    if (raised <= 0 && kind != ModuleKind::Defenses)
+    {
+      row.site = free;
+    }
+    const std::int32_t highest = state.HighestLevelOf(kind);
+    const std::int32_t level = state.Level(kind);
+    const std::int32_t queued = state.QueuedLevel(kind);
+    if (queued < highest)
+    {
+      row.next = OfferFor(row.site, kind, _now);
+    }
+    for (std::int32_t at = 1; at <= highest; ++at)
+    {
+      BoardLevel step;
+      step.level = at;
+      // The gates in the order RefusalFor asks them.
+      if (at == 1 && command < CommonLogic::CommandLevelFor(kind))
+      {
+        step.lock = BuildRefusal::NotAllowedYet;
+      }
+      else if (!state.IsLevelResearched(kind, at))
+      {
+        step.lock = BuildRefusal::NotResearched;
+      }
+      else if (CommonLogic::AtHomeOnly(kind) && !state.atHome)
+      {
+        step.lock = BuildRefusal::NotAtHome;
+      }
+      else if (kind != ModuleKind::Command && at > CommonLogic::HighestLevelBesideCommand(command))
+      {
+        step.lock = BuildRefusal::TooFarAboveCommand;
+      }
+      if (at <= level)
+      {
+        step.step = BoardStep::Standing;
+        step.lock.reset();
+      }
+      else if (at <= queued)
+      {
+        step.step = BoardStep::Queued;
+        step.lock.reset();
+      }
+      else if (step.lock.has_value())
+      {
+        step.step = BoardStep::Locked;
+        if (step.lock == BuildRefusal::NotAllowedYet || step.lock == BuildRefusal::TooFarAboveCommand)
+        {
+          step.commandLevelNeeded = CommandFor(kind, at);
+        }
+      }
+      else if (at == queued + 1)
+      {
+        // A level held only by the one before it in the queue follows it, and is not waiting on anything.
+        const bool follows = row.next.has_value() && row.next->refusal == BuildRefusal::AlreadyQueued;
+        step.step = row.next.has_value() && row.next->Allowed() ? BoardStep::Now : follows ? BoardStep::Later : BoardStep::Waiting;
+      }
+      row.levels.push_back(step);
+    }
+    rows.push_back(std::move(row));
+  }
+  return rows;
+}
+
 std::vector<ShipOffer> BaseFeed::ShipOffers(SimTime _now) const
 {
   std::vector<ShipOffer> offers;
@@ -849,6 +956,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
 {
   BaseOrders orders;
   orders.offers = [this, _now](std::uint32_t _site) { return Offers(_site, _now); };
+  orders.board = [this, _now] { return Board(_now); };
   orders.shipOffers = [this, _now]() { return ShipOffers(_now); };
   orders.sendOptions = [this, _now](const SendRequest& _request) { return SendOptions(_request, _now); };
   orders.researchOffers = [this, _now]() { return ResearchOffers(_now); };

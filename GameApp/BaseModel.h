@@ -416,6 +416,40 @@ struct SiteOffer
   }
 };
 
+/// Where a level of a module stands on the board (Game/Station-Work.md, "The board").
+enum class BoardStep : std::uint8_t
+{
+  Standing, // built
+  Queued,   // in the build queue
+  Now,      // the next level, which can be queued now
+  Waiting,  // the next level, which nothing locks, but which cannot be queued now: the queue, a site, staff or goods
+  Later,    // nothing locks it, and it follows the level below it
+  Locked    // Command's level, research or the home holds it
+};
+
+/// One level of a module on the board, and what holds it where it is held.
+struct BoardLevel
+{
+  std::int32_t level = 0;
+  BoardStep step = BoardStep::Later;
+  std::optional<BuildRefusal> lock;    // for a locked level: NotAllowedYet, TooFarAboveCommand, NotResearched or NotAtHome
+  std::int32_t commandLevelNeeded = 0; // for NotAllowedYet and TooFarAboveCommand
+};
+
+/// One kind of module on the board: every level its table has (D287), what stands, and its next level
+/// as a site's sheet would offer it.
+struct BoardRow
+{
+  ModuleKind kind = ModuleKind::Command;
+  std::vector<std::int32_t> standing; // each of its modules' levels, the first first; of a works, each of several (D392)
+  std::vector<BoardLevel> levels;     // 1 to its highest
+  std::optional<SiteOffer> next;      // its next level, on the site it would go on; none at its highest
+  std::uint32_t site = WALLS;         // that site: its module's, a free one for a new module, WALLS for Defences
+};
+
+/// What holds _level, to follow "Level 5": "needs Command 3", "needs Freighter researched at the Lab".
+[[nodiscard]] std::wstring LockText(ModuleKind _kind, const BoardLevel& _level);
+
 /// The few words that say why _offer may not be queued: "Needs Command 2.", "The queue is full."
 [[nodiscard]] std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base);
 
@@ -573,6 +607,8 @@ struct BaseOrders
 
   /// Every module that could go on _site: its next level, allowed or not.
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;
+  /// Every kind of module and every level of it, as the board shows them.
+  std::function<std::vector<BoardRow>()> board;
   /// Queues the next level of _kind on _site. True when the model accepted it.
   std::function<bool(std::uint32_t, ModuleKind)> enqueue;
   /// Cancels the build of _kind in the queue, with D126's refund. True when there was one.
@@ -583,6 +619,10 @@ struct BaseOrders
   [[nodiscard]] std::vector<SiteOffer> Offers(std::uint32_t _site) const
   {
     return offers ? offers(_site) : std::vector<SiteOffer>{};
+  }
+  [[nodiscard]] std::vector<BoardRow> Board() const
+  {
+    return board ? board() : std::vector<BoardRow>{};
   }
   bool Enqueue(std::uint32_t _site, ModuleKind _kind) const
   {
