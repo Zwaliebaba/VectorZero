@@ -211,21 +211,21 @@ public:
                    L"Away no longer: the next line is spoken");
   }
 
-  TEST_METHOD(TheStationLitIsSpokenOnceAndPlaysOutPastTheArrival)
+  TEST_METHOD(TheCharterIsSpokenOnceAndPlaysOutPastTheArrival)
   {
-    // D370: Intro4.wav at the press that brings the light, once, and not stopped as the arrival ends.
+    // D373: Intro4.wav as the charter comes up at the lock, once, and not stopped as the arrival ends.
     GameApp::Soundscape sound;
     GameApp::ArrivalHearing hearing;
     sound.HearArrival(hearing);
-    Assert::IsTrue(sound.ArrivalVoicesNow().lit == 0, L"Not before the press");
-    hearing.lit = true;
+    Assert::IsTrue(sound.ArrivalVoicesNow().charter == 0, L"Not before the charter");
+    hearing.charter = true;
     sound.HearArrival(hearing);
-    const NeuronClient::VoiceId lit = sound.ArrivalVoicesNow().lit;
-    Assert::IsTrue(lit != 0 && sound.Engine().Playing(lit));
+    const NeuronClient::VoiceId charter = sound.ArrivalVoicesNow().charter;
+    Assert::IsTrue(charter != 0 && sound.Engine().Playing(charter));
     sound.HearArrival(hearing);
-    Assert::IsTrue(sound.ArrivalVoicesNow().lit == lit, L"Once");
+    Assert::IsTrue(sound.ArrivalVoicesNow().charter == charter, L"Once");
     sound.EndArrival();
-    Assert::IsTrue(sound.Engine().Playing(lit), L"Played out over the base screen");
+    Assert::IsTrue(sound.Engine().Playing(charter), L"Played out over the base screen");
   }
 
   TEST_METHOD(AShipUnderWayIsHeardOnItsThrustersOrItsDriveAndOneArrivingEndsOnTheClamps)

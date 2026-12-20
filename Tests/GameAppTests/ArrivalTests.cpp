@@ -2525,24 +2525,39 @@ public:
     Assert::AreEqual<int>(0, GameApp::ArrivalPremiseVoiceAt(arrival, START + 27'000).line, L"And no later line is spoken");
   }
 
-  TEST_METHOD(TheStationIsHeardLitFromThePressOn)
+  TEST_METHOD(TheCharterIsHeardFromItsComingUpPastThePress)
   {
-    // D370: the station's voice is due from the press that brings the light, and not before.
+    // D373: the charter's voice is due on the frame the charter is first drawn with the control at the lock, not before,
+    // and on past the press that brings the light.
+    ArrivalBench bench;
+    bench.StallTo(AT_LOCK - 1'000);
+    Assert::IsFalse(bench.screen.Hearing().charter, L"Not in the film");
+    static_cast<void>(bench.RunTo(AT_LOCK + GameApp::ARRIVAL_CONTROL_AFTER_MILLISECONDS));
+    Assert::IsFalse(bench.Shows(CHARTER));
+    Assert::IsFalse(bench.screen.Hearing().charter, L"Nor before the charter shows");
+    static_cast<void>(bench.RunTo(bench.now + FRAME_MILLISECONDS));
+    Assert::IsTrue(bench.Shows(CHARTER));
+    Assert::IsTrue(bench.screen.Hearing().charter, L"With it, on its first frame");
+    static_cast<void>(bench.RunTo(CONTROL + 100));
+    const std::optional<NeuronClient::Rect> control = bench.screen.Layout().bringUp;
+    Assert::IsTrue(control.has_value());
+    Assert::IsTrue(bench.TapAt(control.value_or(NeuronClient::Rect{}).Center()).begun);
+    Assert::IsTrue(bench.screen.Hearing().charter, L"On the press's own frame");
+    static_cast<void>(bench.RunTo(bench.now + 5'000));
+    Assert::IsTrue(bench.screen.Hearing().charter, L"And on");
+  }
+
+  TEST_METHOD(ASkippedArrivalHearsTheCharterAtOnce)
+  {
+    // D373: after a skip the control stands at once, and the charter with it.
     ArrivalBench bench;
     static_cast<void>(bench.RunTo(START + 2'000));
     NeuronClient::InputEvent escape;
     escape.kind = NeuronClient::InputKind::KeyDown;
     escape.key = NeuronClient::Key::Escape;
+    Assert::IsFalse(bench.screen.Hearing().charter, L"Not in the premise");
     static_cast<void>(bench.Frame({escape}));
-    Assert::IsFalse(bench.screen.Hearing().lit, L"Not at the lock");
-    NeuronClient::InputEvent enter = escape;
-    enter.key = NeuronClient::Key::Enter;
-    bench.now += FRAME_MILLISECONDS;
-    Assert::IsTrue(bench.Frame({enter}).begun);
-    Assert::IsTrue(bench.screen.Hearing().lit, L"On the press's own frame");
-    bench.now += FRAME_MILLISECONDS;
-    static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.screen.Hearing().lit, L"And on");
+    Assert::IsTrue(bench.screen.Hearing().charter, L"At the lock");
   }
 
   TEST_METHOD(AnArrivalStartedAtItsFirstFrameOpensOnTheBlack)

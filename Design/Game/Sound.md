@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** Nine decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, D337, D351, D356 and D361, taken or confirmed on 18 December 2026, and D370, taken on 20 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** Ten decisions stand on this page: D328, D329, D330 and D332, taken by the owner on 17 December 2026, D337, D351, D356 and D361, taken or confirmed on 18 December 2026, and D370 and D373, taken on 20 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -35,7 +35,7 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 | A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
 | The core's low flow while it warms, before the burn (C-44, D351) | `CoreFlow.wav` | `Arrival::WarmingShare`, placed at the bell's exit |
 | The premise's three lines spoken, each as it is laid in (D356) | `Intro1.wav`, `Intro2.wav`, `Intro3.wav` | `ArrivalPremiseVoiceAt`, plain on the voice bus (D361) |
-| The station brought up, spoken at the press (D370) | `Intro4.wav` | `ArrivalHearing::lit`, plain on the voice bus |
+| The charter, "Your charter: restore the outpost.", spoken as it comes up at the lock (D370, D373) | `Intro4.wav` | `ArrivalHearing::charter`, plain on the voice bus |
 | The arrival's thrusters, from the cut-off to the lock (C-40) | `ThrusterBrake.wav` | `Arrival::ThrustShare`, placed at the ship's belly |
 | The arrival's cooldown, from the cut-off until the core is cold (C-40) | `VentHiss.wav` | `Arrival::VentShare`, placed at the ship's two side vents |
 | The arrival's docking (C-40) | `DockClamp.wav` | `Arrival::DockedOnCourse`, placed at the lock |
@@ -90,13 +90,13 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **Decided (D361). The spoken word has a volume of its own,** by the owner's choice of 18 December 2026 on the leader's question in D356: a third bus, the voice's, with its own slider on the Settings page, under the effects' and over the mute. The premise plays plain on it, at its whole volume, not placed, since it is nobody's in the world. So a player who turns the music or the effects off still hears the story told, and one who wants it quieter than the ship can have it. The mute silences it with the rest. A settings file kept before it has no line for the voice, which then stands at its default, the whole. **Set aside:** the voice on the effects bus, the leader's reading of D356, which muted the story with the clicks; and on the music's, which muted it with the score.
 
-**Decided (D370). The station brought up is spoken,** by the owner's request of 20 December 2026: `Intro4.wav` plays once, plain on the voice bus, at the press that brings the light, and is left to play out over the light's climb and the base screen after it. It plays whether the climb is watched, skipped or left out for reduced motion, since the press is the player's own.
+**Decided (D370, as amended by D373). The charter is spoken,** by the owner's request of 20 December 2026: `Intro4.wav`, "Your charter: restore the outpost.", plays once, plain on the voice bus, on the frame the charter first comes up with the control at the lock, and is left to play out, past the press, over the light's climb and the base screen after it. After a skip, and under reduced motion, the control and the charter stand at once, and the voice with them. D370 had it at the press that brings the light; the owner heard it there, after the words, and set it with them (D373).
 
 **Decided (D370). The first line is spoken however long the launch takes.** The owner heard no `Intro1.wav` on Windows while `Intro2.wav` played. The arrival's clock started as the save was read, before the window, the device and the station were ready, so the film's first frame came after its black and the first line's first quarter of a second, and D356's reading that a voice begun later than that is never begun left the line silent. Now the film runs from its first frame drawn, so the black and the first line are seen and heard whole after any launch; and a line's voice begins on the first frame its line stands, however late. **A reading (D370):** a line laid in while the player was away, minimised or behind another window, is not spoken: back, they read it unspoken rather than hear it behind its words. A voice already begun is held by the quiet on losing attention (D329) as every sound is, resumes where it was, and still ends with its line. **Set aside:** D356's quarter of a second, which a launch's first frames, or any one slow frame, could outrun.
 
 **A reading (D356). A skipped arrival speaks nothing more,** and one landed by reduced motion speaks nothing: the premise stands whole at the lock as text (D331).
 
-**A reading (D356). The second and third lines are `Intro2.wav` and `Intro3.wav`.** A voice longer than its line is cut with the line's fade: line 1 gives a voice 6.8 s, line 2 4.8 s and line 3 9.0 s. As the owner supplied them, `Intro1.wav` is 2.59 s, `Intro2.wav` 4.75 s and `Intro3.wav` 3.16 s, so each is heard whole, the second with 50 ms to spare.
+**A reading (D356). The second and third lines are `Intro2.wav` and `Intro3.wav`.** A voice longer than its line is cut with the line's fade: line 1 gives a voice 6.8 s, line 2 4.8 s and line 3 9.0 s. As the owner supplied them, `Intro1.wav` is 2.59 s, `Intro2.wav` 4.75 s and `Intro3.wav` 4.05 s, so each is heard whole, the second with 50 ms to spare.
 
 ## 3. Open
 

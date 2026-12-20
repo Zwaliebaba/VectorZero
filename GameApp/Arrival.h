@@ -436,7 +436,9 @@ struct ArrivalHearing
   bool docked = false; // Arrival::DockedOnCourse
   // The premise spoken (D356), plain, not placed.
   ArrivalPremiseVoice premise;
-  bool lit = false; // the station brought up, from the press on: its voice is heard once (D370)
+  // The charter (D370 as amended by D373): due from the moment it comes up with the control at the lock, and on past the
+  // press; its voice is heard once.
+  bool charter = false;
 };
 
 /// What the arrival lets the player hear at _nowMilliseconds, with the camera of ArrivalViewAt for the same arguments.
