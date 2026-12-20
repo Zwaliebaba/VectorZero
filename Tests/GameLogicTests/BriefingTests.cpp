@@ -475,6 +475,7 @@ public:
 
     const CommonLogic::SeatBrief brief = GameLogic::BriefOf(week);
     std::vector<CommonLogic::DeskRegion> regions;
+    regions.reserve(brief.regions.size());
     for (const CommonLogic::BriefRegion& region : brief.regions)
     {
       regions.push_back({region.region, region.governor});
