@@ -96,7 +96,7 @@
 
 **What it trades (D33).** A third thing is held at the home, where D45 has two goods. It is held as staff is, as a count, so the stores, the raids and the convoys do not change.
 
-**The leader's reading,** until the owner confirms it: nothing takes parts in a raid; and a canceled batch, or a canceled build that needed parts, gives them back as D126 gives back goods.
+**Nothing takes parts in a raid:** the leader's reading, confirmed by the owner on 20 December 2026. **The leader's reading,** until the owner confirms it: a canceled batch, or a canceled build that needed parts, gives them back as D126 gives back goods.
 
 **Set aside:** taking the 12 as the rules give it, which the leader recommended; a busier ground; spares for long runs; probes for looks; a new Workshop module; Command making them; and parts as a third good in the pools.
 
@@ -256,7 +256,7 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
   - The count is saved with the outpost.
   - A batch is an entry in the Shipyard's queue beside the ships, and `CancelShip` takes it out by its place.
   - A level or a ship that needs parts the home does not hold is refused with `PartsShort`, appended, and asked before `GoodsShort`.
-  - The leader's reading (D389): the count is not taken in a raid, and a cancel gives parts back as D126 gives goods.
+  - The count is not taken in a raid (D389, confirmed). The leader's reading: a cancel gives parts back as D126 gives goods.
 - **A colony is untouched (D392).**
   - Its outpost holds one works of each kind at most. A second is refused with `NotAtHome`, which today keeps the Lab at home.
   - It has no ground. Its works run at the plain rate without a run (D375), and its builds need no parts.
