@@ -377,11 +377,8 @@
     <CopyFileToFolders Include="..\GameData\Audio\Intro3.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
-  </ItemGroup>
-  <ItemGroup>
     <CopyFileToFolders Include="..\GameData\Audio\Intro4.wav">
-      <FileType>Document</FileType>
-      <DestinationFolders Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">$(OutDir)GameData\Audio</DestinationFolders>
+      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

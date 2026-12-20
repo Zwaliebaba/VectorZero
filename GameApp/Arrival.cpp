@@ -1100,7 +1100,7 @@ ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _pla
   hearing.lock = ArrivalDockPoint(_turnRadians, _lockHeightMeters, _plan.geometry);
   hearing.docked = _arrival.DockedOnCourse(_nowMilliseconds);
   hearing.premise = ArrivalPremiseVoiceAt(_arrival, _nowMilliseconds);
-  hearing.lit = _arrival.RisingMilliseconds(_nowMilliseconds).has_value();
+  hearing.charter = _arrival.ControlShare(_nowMilliseconds) > 0.0f || _arrival.RisingMilliseconds(_nowMilliseconds).has_value();
   return hearing;
 }
 

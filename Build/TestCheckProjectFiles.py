@@ -7,7 +7,8 @@ The client half (NeuronClient, GameApp) never reaches the server half (NeuronSer
 the world lives. This copies the tree, plants each way the client half could reach GameLogic, one at a time, and runs
 the checker on each copy. It fails unless the untouched copy is clean and every planted copy is refused, for the
 reason planted. It also plants merge conflict markers in the plan, which the checker must refuse anywhere in the tree, and a model
-left out of the executable's copies or copied by a wildcard, and a sound left out of them.
+left out of the executable's copies or copied by a wildcard, and a sound left out of them or
+copied for one configuration only.
 """
 
 import pathlib
@@ -74,6 +75,12 @@ def PlantMissingSound(tree):
   path.write_bytes((text[:start] + text[end:]).encode('utf-8'))
 
 
+def PlantSoundForOneConfiguration(tree):
+  Edit(tree / 'VectorZero' / 'VectorZero.vcxproj',
+       '<CopyFileToFolders Include="..\\GameData\\Audio\\ShipEngine.wav">\r\n      <DestinationFolders>',
+       '<CopyFileToFolders Include="..\\GameData\\Audio\\ShipEngine.wav">\r\n      <DestinationFolders Condition="\'$(Configuration)|$(Platform)\'==\'Debug|ARM64\'">')
+
+
 def PlantModelWildcard(tree):
   Edit(tree / 'Tests' / 'NeuronClientTests' / 'NeuronClientTests.vcxproj', 'GameData\\Models\\ArrayTip.glb', 'GameData\\Models\\*.glb')
 
@@ -89,6 +96,7 @@ CASES = [
   ('a model the executable does not copy', PlantMissingModel, 'does not copy GameData/Models/ArrayTip.glb'),
   ('the models copied by a wildcard', PlantModelWildcard, 'by a wildcard; name each model'),
   ('a sound the executable does not copy', PlantMissingSound, 'does not copy GameData/Audio/ShipEngine.wav'),
+  ('a sound copied for one configuration only', PlantSoundForOneConfiguration, 'ShipEngine.wav to $(OutDir)GameData\\Audio for one configuration only'),
 ]
 
 
