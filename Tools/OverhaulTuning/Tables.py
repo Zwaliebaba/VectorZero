@@ -418,9 +418,9 @@ W_GROUND_STEP_MINUTES = 6 * MINUTES_PER_HOUR
 # ── Parts (D389): the plan's C-65 ──────────────────────────────────────────────────────────────────────────────────
 # At the home, a module's level from this one up needs parts, one at the first such level and one more at each level
 # after it. Defences need none, nor does any ship, so that the answer in person never waits on parts and the station
-# is never easier to sack (D375's first bound). A colony needs none (D389). Every figure is proposed on C-65's run.
-# D389 has a ship need parts too: the model's settler then waits on them, and the founding is later than day 21 in
-# three to six of the eight runs, and in one not by day 28 (Game/Station-Work.md, section 4). That is the owner's.
+# is never easier to sack (D375's first bound). A colony needs none (D389). The owner kept these as C-65 proposed them (D393): provisional, tuned at G0.
+# No ship needs parts, by the owner's choice (D393): with them the model's settler waits, and the founding falls on
+# day 22 or later in two runs of eight (Game/Station-Work.md, section 4).
 W_PARTS_FROM_LEVEL = 4
 W_PARTS_NOT_FOR = ('Defences',)
 W_PARTS_PER_SHIP = {}

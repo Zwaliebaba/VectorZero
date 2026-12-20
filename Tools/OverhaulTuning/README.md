@@ -117,7 +117,7 @@ The rules are decided. **Every figure is proposed and none is decided**; they ar
 - **The run** of each works, from the 14-hour half day to a week; an ended run makes nothing (D378, D386), and the home's own use of propellant stops when no works is on a run (D387).
 - **Looks** earned by the Array on the clock, spent on the ground or the sky (D379).
 - **Fields richer toward the rim**, thinned by a quarter at most, with the foot in the middle (D391); the works make what their field held at the last 6-hour ground event, as the build will (C-65).
-- **Parts** (D389), made one batch at a time in the Shipyard's queue beside the ships and held as a count at Cradle; a module's level from the fourth up needs them there. The table has no ship need parts, where D389 has the settlers and the freighter need them: the model's question to the owner (C-65).
+- **Parts** (D389), made one batch at a time in the Shipyard's queue beside the ships and held as a count at Cradle; a module's level from the fourth up needs them there. No ship needs parts (D393).
 
 **The player** keeps its greedy habits and gains these, which are the model's and no figure of the game:
 

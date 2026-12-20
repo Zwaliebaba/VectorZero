@@ -1,6 +1,6 @@
 # Vector:Zero: Station Work
 
-**Status.** Seventeen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391 and D392, taken by the owner on 20 December 2026. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The model has played parts and the ground of D391 (C-65, section 4), and two questions are the owner's before C-66 (section 6). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
+**Status.** Eighteen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391, D392 and D393, taken by the owner on 20 December 2026. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The model has played parts and the ground of D391 (C-65, section 4), and the owner has answered its two questions (D393). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
 
 ## 1. What is decided
 
@@ -85,9 +85,9 @@
 
 **Decided (D380, as amended by D389). Two things wait until station work has been played.** Producing items, but for parts, which come forward (D389). And a survey of another body reporting its ground. **Set aside:** a chain of items now; a survey's ground in the first build, and never.
 
-**Decided (D389). Parts come forward,** by the owner's choices of 20 December 2026, on the model's answer that a visit comes to about 12 actions where D376 asks about 20 (section 4).
+**Decided (D389, as amended by D393). Parts come forward,** by the owner's choices of 20 December 2026, on the model's answer that a visit comes to about 12 actions where D376 asks about 20 (section 4).
 
-- **What they are for: building.** At the home, a module's level from some level up needs parts, and so does a ship. Which level, and how many, are C-65's figures.
+- **What they are for: building.** At the home, a module's level from the fourth up needs parts. No ship needs them, and neither do Defences (D393).
 - **What makes them: the Shipyard.** A batch of parts waits in the Shipyard's queue beside the ships, so the yard's time is the choice.
 - **How they are held: a count at the home station.** Parts are not a good. They have no pool, no rate, no store and no reserve, and no freighter carries them. So D45's two goods stand, as staff left them (D98).
 - **A colony needs none.** Its builds keep today's rules (D375, D392).
@@ -99,6 +99,16 @@
 **Nothing takes parts in a raid:** the leader's reading, confirmed by the owner on 20 December 2026. **The leader's reading,** until the owner confirms it: a canceled batch, or a canceled build that needed parts, gives them back as D126 gives back goods.
 
 **Set aside:** taking the 12 as the rules give it, which the leader recommended; a busier ground; spares for long runs; probes for looks; a new Workshop module; Command making them; and parts as a third good in the pools.
+
+**Decided (D393). Parts are kept as C-65 proposed, and no ship needs them,** by the owner's choices of 20 December 2026 on the model's answer (section 4):
+
+- A module's level at the home, from the fourth up, needs one part, and one more for each level after it. Defences need none, so the answer in person never waits on parts (D375's first bound).
+- No ship needs parts. The settler is what the founding waits on, and with parts it falls on day 22 or later in two runs of eight.
+- The Shipyard makes one part a batch, for 2 materials and 3 hours. Like every figure of the tables, these are provisional and tuned at G0.
+
+Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 actions. D376's about 20 stands as decided; play is what measures it.
+
+**Set aside:** dropping parts and taking the visit of about 12; ships needing parts, as D389 first had it.
 
 ## 2. The tests of an act
 
@@ -218,13 +228,13 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 | Producing items (D380) | Parts now (D389). Other items after station work is played |
 | A survey of another body reporting its ground (D380) | After station work is played |
 
-**After C-65, before C-66 is written.** Both of section 7.6's conditions hold: parts add fewer than two actions to a visit, and parts that a ship needs take the founding past day 21.
+**After C-65.** Both of section 7.6's conditions held: parts add fewer than two actions to a visit, and parts that a ship needs take the founding past day 21. The owner answered on 20 December 2026 (D393).
 
-| Question | Choices | Recommended |
+| Question | Answered | |
 |---|---|---|
-| Parts add at most one action a visit, where D389 brought them forward to fill the gap to about 20 | Keep parts as tabled, for a choice of what to make before leaving and a visit of 12 to 14. Or drop parts, and take the visit of about 12 as the rules give it. Or look for the missing actions elsewhere | keep them as tabled: they are a choice and cost the founding nothing. But nothing tried reaches 20, the busier ground of C-56 included, and D376 is the owner's to keep or to set at what play measures |
-| Does a ship need parts (D389)? | Yes, as decided: settlers 2 and the freighter 1, and the founding is later than day 21 in two runs of eight. Or no ship needs parts | no ship: the settler is what the founding waits on |
-| Parts' figures | A module's level from the fourth up needs one part, and one more a level; one part a batch, for 2 materials and 3 hours | as tabled |
+| Parts add at most one action a visit, where D389 brought them forward to fill the gap to about 20 | Kept as tabled (D393) | |
+| Does a ship need parts (D389)? | No ship needs them (D393) | |
+| Parts' figures | As tabled (D393) | |
 
 **The figures the model was played on.** Proposed, and none decided. They are in `Tools/OverhaulTuning/Tables.py`, each name beginning `W_`, and the model sweeps each one.
 
@@ -285,7 +295,7 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 - **Parts are a count at the home (D389).**
   - The count is saved with the outpost.
   - A batch is an entry in the Shipyard's queue beside the ships, and `CancelShip` takes it out by its place.
-  - A level or a ship that needs parts the home does not hold is refused with `PartsShort`, appended, and asked before `GoodsShort`.
+  - A level that needs parts the home does not hold is refused with `PartsShort`, appended, and asked before `GoodsShort`. No ship needs parts (D393).
   - The count is not taken in a raid (D389, confirmed). The leader's reading: a cancel gives parts back as D126 gives goods.
 - **A colony is untouched (D392).**
   - Its outpost holds one works of each kind at most. A second is refused with `NotAtHome`, which today keeps the Lab at home.
@@ -302,7 +312,7 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 | C-58 | The ground: the fields from the run's seed, their drift and thinning, and the ground event; the foot in the middle (D391); power by Command's level and the draw by distance; orders to build on a field, to move a works and to move the foot; the lift gives the first expedition's ground. With its ADR | One seed gives the same fields on every run of the build. A works on the move, or under a moving foot, makes nothing. `PowerShort` is given before the build is sent. `CheckTables.py` holds the new figures of `Tuning.h` to `Tables.py` | C-57, C-65 |
 | C-59 | The runs: an order sets a works' run, and the rate is its level's, times its field's richness, times the run's. An ended run makes nothing. The home's own use of propellant stops with its works (D387). A colony keeps the plain rate | The rates of section 6, at every length. The scripted runs, the hosted run at Tessaly Reach (N-09) and the preview's scenarios set their runs, and the ADR's amendment lists every expectation that moved, as measured | C-58 |
 | C-60 | The looks: the Array earns them, its first effect in the core, and holds a day's worth. A look prospects a field, or `PointArray` spends one on the sky. A reading reaches the seat with its age and is kept | A reading's words follow the Array's level. The seat's readings and looks are in the save and the report | C-59 |
-| C-66 | Parts in the core: a batch in the Shipyard's queue, the count at home, `PartsShort` for a level or a ship, and D126's refund. With its ADR | The figures C-65 chose. A colony's builds are unchanged, test for test. The lift gives no parts | C-60, C-65 |
+| C-66 | Parts in the core: a batch in the Shipyard's queue, the count at home, `PartsShort` for a module's level from the fourth up, and D126's refund. No ship needs parts (D393). With its ADR | The figures C-65 chose. A colony's builds are unchanged, test for test. The lift gives no parts | C-60, C-65 |
 | C-61 | The ground's view: the body's disc with its fields, each reading and its age, the works, the foot and the power; the sheets that build, move and set a run; a look at the sky from the system map | Pictures on the three sizes for the owner | C-59, C-60 |
 | C-67 | Parts on screen: the Shipyard's sheet makes a batch, a site's sheet gives a level's parts beside its cost and says why not, and the board shows the count | Pictures on the three sizes for the owner | C-62, C-66 |
 | C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md` | The first sitting measured again against D50 | C-61, C-67 |
