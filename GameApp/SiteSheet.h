@@ -18,6 +18,7 @@ struct SiteSheetResult
   std::optional<ModuleKind> enqueue;                       // "Add to build queue" was pressed for this module
   std::optional<ModuleKind> cancel;                        // "Cancel build" was pressed for the build of this module (D126)
   std::optional<CommonLogic::ShipKind> orderShip;          // "Order" was pressed for a ship of this kind (SA.3)
+  bool orderParts = false;                                 // "Make" was pressed for a batch of parts (C-67)
   std::optional<std::uint32_t> cancelShip;                 // "Cancel" was pressed for the ship at this place in the queue
   std::optional<CommonLogic::ResearchItem> startResearch;  // "Research" was pressed for this item (ADR-031)
   std::optional<CommonLogic::ResearchItem> cancelResearch; // "Cancel" was pressed for this item of the Lab's queue

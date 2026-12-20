@@ -97,10 +97,12 @@ struct BaseShipQueueEntry
 };
 
 /// A ship the Shipyard could build now (SA.3), as the sheet offers it: what it costs and takes, when
-/// it would be done, and, when it may not be ordered, why, as the shared rules give it (ADR-034).
+/// it would be done, and, when it may not be ordered, why, as the shared rules give it (ADR-034). A
+/// batch of parts is offered as one too, at home (D389; C-67).
 struct ShipOffer
 {
   CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  std::int32_t parts = 0; // a batch of this many parts, where above none: its kind means nothing
   ModuleCost cost;
   CommonLogic::SimDuration duration;
   CommonLogic::SimTime finishes; // after the ships already queued
@@ -404,6 +406,7 @@ struct SiteOffer
   ModuleKind kind = ModuleKind::Command;
   std::int32_t level = 0;
   ModuleCost cost;
+  std::int32_t parts = 0; // from the fourth level up at home (D389; C-67)
   CommonLogic::SimDuration duration;
   std::optional<CommonLogic::SimTime> finishes; // when it would finish if queued now
   bool startsNow = false;                       // a crew is free for it
@@ -593,6 +596,7 @@ struct BaseOrders
   std::function<std::vector<ShipOffer>()> shipOffers;
   /// Orders a ship of _kind at the Shipyard. True when the order was sent.
   std::function<bool(CommonLogic::ShipKind)> orderShip;
+  std::function<bool()> orderParts; // a batch of parts at the home's Shipyard (C-67)
   /// Cancels the ship at _place in the Shipyard's queue, with D126's refund. True when sent.
   std::function<bool(std::uint32_t)> cancelShip;
   /// Every item of the tree, branch by branch, as the Lab could research it now, allowed or not
@@ -687,6 +691,10 @@ struct BaseOrders
   bool OrderShip(CommonLogic::ShipKind _kind) const
   {
     return orderShip ? orderShip(_kind) : false;
+  }
+  bool OrderParts() const
+  {
+    return orderParts ? orderParts() : false;
   }
   bool CancelShip(std::uint32_t _place) const
   {

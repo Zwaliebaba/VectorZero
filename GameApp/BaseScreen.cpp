@@ -934,7 +934,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const bool lab = site < _base.sites.size() && _base.sites[site].kind == ModuleKind::Lab;
     const std::vector<ResearchOffer> research = lab ? _orders.ResearchOffers() : std::vector<ResearchOffer>{};
     const SiteSheetResult sheet = m_sheet.Show(_ui, *sheetArea, _base, offers, ships, research);
-    result.refused = sheet.startResearch || sheet.cancelResearch || sheet.orderShip || sheet.cancelShip || sheet.enqueue || sheet.cancel;
+    result.refused = sheet.startResearch || sheet.cancelResearch || sheet.orderShip || sheet.orderParts || sheet.cancelShip ||
+                     sheet.enqueue || sheet.cancel;
     if (sheet.startResearch.has_value() && _orders.StartResearch(*sheet.startResearch))
     {
       result.queued = true;
@@ -944,6 +945,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       result.queued = true;
     }
     if (sheet.orderShip.has_value() && _orders.OrderShip(*sheet.orderShip))
+    {
+      result.queued = true;
+    }
+    if (sheet.orderParts && _orders.OrderParts())
     {
       result.queued = true;
     }
