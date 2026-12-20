@@ -241,7 +241,7 @@ private:
   [[nodiscard]] bool HoldConvoy(Universe& _universe, const CommonLogic::Order& _order);
   [[nodiscard]] bool SendFreighter(Universe& _universe, const CommonLogic::Order& _order);
   [[nodiscard]] bool StartBuild(Universe& _universe, const CommonLogic::Order& _order);
-  [[nodiscard]] bool PointArray(Universe& _universe, const CommonLogic::Order& _order);
+  [[nodiscard]] bool PointArray(Universe& _universe, const CommonLogic::Order& _order, std::optional<CommonLogic::BuildRefusal>& _refusal);
 
   [[nodiscard]] std::optional<Source> SourceFor(const Universe& _universe, std::uint32_t _pool) const;
   [[nodiscard]] std::optional<std::uint32_t> MaterialsPool(const Universe& _universe) const;

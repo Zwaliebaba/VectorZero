@@ -79,6 +79,52 @@ struct WorksPlace
   [[nodiscard]] friend bool operator==(const WorksPlace&, const WorksPlace&) noexcept = default;
 };
 
+/// The looks the home's Array holds (D379; C-60, ADR-086): how many, and what it has earned toward the
+/// next since _since, in milliseconds times its looks a day, so that a look is a day's milliseconds of it.
+/// What it holds at a later time is LooksAt's.
+struct Looks
+{
+  std::int32_t held = 0;
+  std::int64_t progress = 0;
+  SimTime since;
+
+  [[nodiscard]] friend bool operator==(const Looks&, const Looks&) noexcept = default;
+};
+
+/// What a look found on a field (D379; C-60): when it was taken, and its ore and its ice in thousandths
+/// of the plain rate. At Array 1 a reading is a word, held as the richness the word is taken for
+/// (READING_WORD_TAKEN_FOR_THOUSANDTHS), and figure is false; from Array 2 it is the field's figure.
+struct FieldReading
+{
+  SimTime taken;
+  bool figure = false;
+  std::int32_t oreThousandths = 0;
+  std::int32_t iceThousandths = 0;
+
+  [[nodiscard]] friend bool operator==(const FieldReading&, const FieldReading&) noexcept = default;
+};
+
+/// The words a reading at Array 1 is given (D379).
+enum class ReadingWord : std::uint8_t
+{
+  Poor,
+  Fair,
+  Rich
+};
+
+/// The word for a richness of _thousandths (READING_WORD_BELOW_THOUSANDTHS).
+[[nodiscard]] ReadingWord ReadingWordOf(std::int32_t _thousandths) noexcept;
+/// What a look at an Array of _arrayLevel tells of a richness of _thousandths: the figure from
+/// READING_FIGURE_ARRAY_LEVEL, and below it the richness its word is taken for.
+[[nodiscard]] std::int32_t ReadingOf(std::int32_t _thousandths, std::int32_t _arrayLevel) noexcept;
+
+/// The looks an Array of _arrayLevel earns a day, and the most it holds: none below level 1.
+[[nodiscard]] std::int32_t LooksPerDay(std::int32_t _arrayLevel) noexcept;
+[[nodiscard]] std::int32_t LooksHeldAtMost(std::int32_t _arrayLevel) noexcept;
+/// The looks _looks comes to at _now, earned by an Array of _arrayLevel since its time, to the most it
+/// holds; once full, it earns nothing until one is spent. _now is not before _looks.since.
+[[nodiscard]] Looks LooksAt(const Looks& _looks, std::int32_t _arrayLevel, SimTime _now) noexcept;
+
 /// The ground below the home station as the rules of its builds and moves read it (D379, D384): where
 /// its fields lie, which one the foot stands on, and which field each works holds. A colony has none
 /// (D392): its fieldCount is 0. What each field holds is the server's, and the seat learns it only by a
@@ -91,6 +137,8 @@ struct GroundState
   bool footMoving = false; // the foot is on the move to its field, and every works makes nothing
   std::array<WorksPlace, WORKS_CAPACITY> works{};
   std::int32_t worksCount = 0;
+  Looks looks;                                                               // the Array's (C-60)
+  std::array<std::optional<FieldReading>, GROUND_FIELD_CAPACITY> readings{}; // each field's last, by its index
 
   [[nodiscard]] bool Has() const noexcept
   {
@@ -235,6 +283,11 @@ struct OutpostState
 /// built there on a ground, and NoSuchRun when _run is not one of RUN_MINUTES, in that order. Nothing
 /// when it may. A run may be set while another is going, which it ends, and while the works moves.
 [[nodiscard]] std::optional<BuildRefusal> RunRefusalFor(const OutpostState& _state, std::int32_t _site, std::int32_t _run) noexcept;
+
+/// Why a look may not be spent on _field at _now (D379; C-60): NoSuchField when the outpost has no
+/// ground or _field is not one of its fields, and NoLooks when its Array holds none then, in that order.
+/// Nothing when it may.
+[[nodiscard]] std::optional<BuildRefusal> ProspectRefusalFor(const OutpostState& _state, std::int32_t _field, SimTime _now) noexcept;
 
 /// The site an order to build _kind carries when the player taps _tapped (nothing for the walls): a
 /// new module's site, and none for an upgrade, as D85 has it; but a works' always, since the home may

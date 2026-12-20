@@ -138,6 +138,42 @@ void SerializeGround(NeuronCore::SaveArchive& _archive, GroundState& _ground)
       return;
     }
   }
+  // The Array's looks, and each field's last reading (C-60, D379).
+  auto held = static_cast<std::int8_t>(_ground.looks.held);
+  _archive.Value(held);
+  _ground.looks.held = std::int32_t{held};
+  _archive.Value(_ground.looks.progress);
+  _ground.looks.since.Serialize(_archive);
+  if (_ground.looks.held < 0 || _ground.looks.held > LooksHeldAtMost(static_cast<std::int32_t>(LOOKS_PER_DAY.size())) ||
+      _ground.looks.progress < 0 || _ground.looks.progress >= SimDuration::Days(1).InMilliseconds())
+  {
+    _archive.Fail();
+    return;
+  }
+  for (std::size_t index = 0; index < fields; ++index)
+  {
+    std::optional<FieldReading>& reading = _ground.readings[index];
+    bool has = reading.has_value();
+    _archive.Value(has);
+    if (has && !reading.has_value())
+    {
+      reading.emplace();
+    }
+    else if (!has)
+    {
+      reading.reset();
+      continue;
+    }
+    reading->taken.Serialize(_archive);
+    _archive.Value(reading->figure);
+    _archive.Value(reading->oreThousandths);
+    _archive.Value(reading->iceThousandths);
+    if (reading->oreThousandths < 0 || reading->iceThousandths < 0)
+    {
+      _archive.Fail();
+      return;
+    }
+  }
 }
 
 void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)

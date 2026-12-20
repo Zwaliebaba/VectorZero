@@ -92,6 +92,7 @@ Ground Ground::Drawn(NeuronCore::Random _random, CommonLogic::SimTime _now)
   Ground ground;
   ground.m_foot = 0;
   ground.m_steppedAt = _now;
+  ground.m_looks.since = _now;
   for (std::size_t index = 0; index < places.size(); ++index)
   {
     GroundField field;
@@ -119,6 +120,7 @@ Ground Ground::Drawn(NeuronCore::Random _random, CommonLogic::SimTime _now)
     }
     ground.m_fields.push_back(field);
   }
+  ground.m_readings.assign(ground.m_fields.size(), std::nullopt);
   return ground;
 }
 
@@ -288,7 +290,45 @@ CommonLogic::GroundState Ground::State() const noexcept
     const WorksPlacement& placed = m_works[index];
     state.works[index] = {placed.site, placed.field, placed.movingUntil.has_value(), placed.run, placed.runUntil};
   }
+  state.looks = m_looks;
+  for (std::size_t index = 0; index < static_cast<std::size_t>(state.fieldCount) && index < m_readings.size(); ++index)
+  {
+    state.readings[index] = m_readings[index];
+  }
   return state;
+}
+
+void Ground::RaiseArray(std::int32_t _from, std::int32_t _to, CommonLogic::SimTime _now)
+{
+  m_looks = CommonLogic::LooksAt(m_looks, _from, _now);
+  if (_from < 1 && _to >= 1)
+  {
+    m_looks.held = CommonLogic::LooksPerDay(_to) * CommonLogic::LOOKS_AT_FIRST_DAY_THOUSANDTHS / static_cast<std::int32_t>(THOUSAND);
+    m_looks.progress = 0;
+  }
+}
+
+bool Ground::SpendLook(std::int32_t _arrayLevel, CommonLogic::SimTime _now)
+{
+  m_looks = CommonLogic::LooksAt(m_looks, _arrayLevel, _now);
+  if (m_looks.held < 1)
+  {
+    return false;
+  }
+  --m_looks.held;
+  return true;
+}
+
+void Ground::Read(std::int32_t _field, std::int32_t _arrayLevel, CommonLogic::SimTime _now)
+{
+  if (_field < 0 || static_cast<std::size_t>(_field) >= m_readings.size())
+  {
+    return;
+  }
+  m_readings[static_cast<std::size_t>(_field)] = CommonLogic::FieldReading{
+    _now, _arrayLevel >= CommonLogic::READING_FIGURE_ARRAY_LEVEL,
+    CommonLogic::ReadingOf(SteppedRichnessThousandths(_field, GoodOf(CommonLogic::ModuleKind::Mine)), _arrayLevel),
+    CommonLogic::ReadingOf(SteppedRichnessThousandths(_field, GoodOf(CommonLogic::ModuleKind::IceWorks)), _arrayLevel)};
 }
 
 void Ground::Serialize(NeuronCore::SaveArchive& _archive)
@@ -346,6 +386,35 @@ void Ground::Serialize(NeuronCore::SaveArchive& _archive)
     placed.run = std::int32_t{run};
     SerializeOptionalTime(_archive, placed.runUntil);
   }
+
+  // The Array's looks, and each field's last reading (C-60, ADR-086).
+  auto held = static_cast<std::int8_t>(m_looks.held);
+  _archive.Value(held);
+  m_looks.held = std::int32_t{held};
+  _archive.Value(m_looks.progress);
+  m_looks.since.Serialize(_archive);
+  if (_archive.IsReading())
+  {
+    m_readings.assign(m_fields.size(), std::nullopt);
+  }
+  for (std::optional<CommonLogic::FieldReading>& reading : m_readings)
+  {
+    bool has = reading.has_value();
+    _archive.Value(has);
+    if (!has)
+    {
+      reading.reset();
+      continue;
+    }
+    if (!reading.has_value())
+    {
+      reading.emplace();
+    }
+    reading->taken.Serialize(_archive);
+    _archive.Value(reading->figure);
+    _archive.Value(reading->oreThousandths);
+    _archive.Value(reading->iceThousandths);
+  }
 }
 
 bool Ground::IsConsistent(CommonLogic::SimTime _now) const
@@ -386,7 +455,15 @@ bool Ground::IsConsistent(CommonLogic::SimTime _now) const
       return false;
     }
   }
-  return true;
+  // The looks at a time not after now, and a reading for each field at most, each taken by now.
+  if (m_looks.held < 0 || m_looks.progress < 0 || m_looks.progress >= CommonLogic::SimDuration::Days(1).InMilliseconds() ||
+      _now < m_looks.since || m_readings.size() != m_fields.size())
+  {
+    return false;
+  }
+  return std::ranges::all_of(
+    m_readings, [_now](const std::optional<CommonLogic::FieldReading>& _reading)
+    { return !_reading.has_value() || (_reading->taken <= _now && _reading->oreThousandths >= 0 && _reading->iceThousandths >= 0); });
 }
 
 } // namespace GameLogic

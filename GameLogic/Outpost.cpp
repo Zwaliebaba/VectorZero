@@ -577,7 +577,9 @@ bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
         return false;
       }
     }
-    if (works != m_ground->Placements().size() || !m_ground->IsConsistent(_now))
+    // The Array holds no more looks than its level allows (C-60).
+    if (works != m_ground->Placements().size() || !m_ground->IsConsistent(_now) ||
+        m_ground->LooksHeld().held > CommonLogic::LooksHeldAtMost(Level(CommonLogic::ModuleKind::Array)))
     {
       return false;
     }

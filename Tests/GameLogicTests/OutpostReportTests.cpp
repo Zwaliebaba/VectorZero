@@ -131,6 +131,17 @@ struct Home
     return Send(request);
   }
 
+  /// Sends the seat's order to spend a look of the Array on _field (C-60).
+  [[nodiscard]] const CommonLogic::OrderRecord& Prospect(std::int32_t _field)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::Prospect;
+    request.recipient = start.region;
+    request.outpost = start.outpost;
+    request.pool = static_cast<std::uint32_t>(_field + 1);
+    return Send(request);
+  }
+
   [[nodiscard]] const CommonLogic::OrderRecord& Cancel(ModuleKind _kind)
   {
     CommonLogic::OrderRequest request;
@@ -397,6 +408,36 @@ public:
     Assert::IsTrue(home.SetRun(0, 0).refusal == BuildRefusal::NoWorksThere);
     Assert::IsTrue(home.SetRun(3, 0).refusal == BuildRefusal::NoWorksThere);
     Assert::IsTrue(CommonLogic::RunRefusalFor(home.Report().state, 3, 0) == BuildRefusal::NoWorksThere);
+  }
+
+  TEST_METHOD(AProspectOrderReadsAFieldOrIsRefusedWithItsReason)
+  {
+    Home home;
+    // C-60: with no Array there is no look to spend, as the client's rules say before it is sent.
+    Assert::IsTrue(CommonLogic::ProspectRefusalFor(home.Report().state, 5, home.now) == BuildRefusal::NoLooks);
+    Assert::IsTrue(home.Prospect(5).refusal == BuildRefusal::NoLooks);
+    Assert::IsTrue(home.Prospect(40).refusal == BuildRefusal::NoSuchField);
+
+    // A new Array starts with half a day of looks, and one spent reads the field as Array 1 tells it.
+    Assert::IsFalse(home.Build(ModuleKind::Array, 3).refusal.has_value());
+    home.Wait(CommonLogic::BuildDuration(ModuleKind::Array, 1) + SimDuration::Seconds(1));
+    Assert::AreEqual(1, home.Report().state.Level(ModuleKind::Array));
+    Assert::AreEqual(4, CommonLogic::LooksAt(home.Report().state.ground.looks, 1, home.now).held);
+    const CommonLogic::OrderRecord& read = home.Prospect(5);
+    Assert::IsFalse(read.refusal.has_value() || read.lapsed);
+    home.Wait(SimDuration::Seconds(1));
+    const CommonLogic::GroundState& ground = home.Report().state.ground;
+    Assert::AreEqual(3, CommonLogic::LooksAt(ground.looks, 1, home.now).held);
+    const std::optional<CommonLogic::FieldReading>& reading = ground.readings[5];
+    Assert::IsTrue(reading.has_value());
+    const CommonLogic::FieldReading told = reading.value_or(CommonLogic::FieldReading{});
+    Assert::IsFalse(told.figure, L"Array 1 gives a word");
+    for (const std::int32_t value : {told.oreThousandths, told.iceThousandths})
+    {
+      Assert::IsTrue(std::ranges::find(CommonLogic::READING_WORD_TAKEN_FOR_THOUSANDTHS, value) !=
+                     CommonLogic::READING_WORD_TAKEN_FOR_THOUSANDTHS.end());
+    }
+    Assert::IsFalse(ground.readings[4].has_value(), L"only the field looked at is read");
   }
 
   TEST_METHOD(AMoveOrderIsRefusedWithItsReason)

@@ -542,6 +542,15 @@ PAIRS = [
   Pair('Runs: the length of each, in minutes', '[run[1] for run in T.W_RUNS]', 'RUN_MINUTES', lambda _v: list(_v)),
   Pair("Runs: the share of a level's rate on each", '[run[2] for run in T.W_RUNS]', 'RUN_RATE_THOUSANDTHS',
        lambda _v: [value / 1000 for value in _v]),
+  # The looks (C-60): what the Array earns, holds and starts with, and a reading's words at Array 1.
+  Pair("Looks a day by the Array's level", 'T.W_LOOKS_PER_DAY', 'LOOKS_PER_DAY', lambda _v: list(_v)),
+  Pair('Looks the Array holds, in days', 'T.W_LOOKS_HELD_DAYS', 'LOOKS_HELD_DAY_THOUSANDTHS', lambda _v: _v / 1000),
+  Pair("Looks a new Array starts with, in days", 'T.W_LOOKS_AT_FIRST_DAYS', 'LOOKS_AT_FIRST_DAY_THOUSANDTHS',
+       lambda _v: _v / 1000),
+  Pair("A reading's words at Array 1: (below, word, taken for)", 'T.W_READING_WORDS',
+       ['READING_WORD_BELOW_THOUSANDTHS', 'READING_WORD_TAKEN_FOR_THOUSANDTHS'],
+       lambda _b, _t: tuple(zip([value / 1000 for value in _b] + [math.inf], ('poor', 'fair', 'rich'),
+                                [value / 1000 for value in _t]))),
   Pair('The speed of light (m/s), from Units.h', 'T.LIGHT_METERS_PER_SECOND',
        'Units.h:SPEED_OF_LIGHT_METERS_PER_SECOND'),
   # The start.
