@@ -1,6 +1,6 @@
 # Vector:Zero: Station Work
 
-**Status.** Fourteen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387 and D388, taken by the owner on 20 December 2026; D381, of the same day, is on `Game/Stage-A.md` 2.8. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-64 of [the plan](../Plan.md). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
+**Status.** Seventeen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391 and D392, taken by the owner on 20 December 2026. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
 
 ## 1. What is decided
 
@@ -54,11 +54,13 @@
 
 **Set aside:** the ground as a list of fields, alone or first; and a budget for each.
 
-**Decided (D383). A station may hold several Mines and several Ice works.** Each takes a build site of the station and stands on a field of its own. A further one costs what the first did, level for level, and no cap is set on their number: the sites, the staff and the power are what limit it (D388). **Set aside:** one Mine fielding several heads, as EVE's extractor does, which the leader recommended because the build holds one module of each kind (section 5); a cost that rises with each; and a cap by Command's level, or of three.
+**Decided (D383, as amended by D392). The home station may hold several Mines and several Ice works.** Each takes a build site of the station and stands on a field of its own. A further one costs what the first did, level for level, and no cap is set on their number: the sites, the staff and the power are what limit it (D388). **Set aside:** one Mine fielding several heads, as EVE's extractor does, which the leader recommended because the build holds one module of each kind (section 5); a cost that rises with each; and a cap by Command's level, or of three.
+
+**Decided (D392). Only at the home station.** A colony holds one Mine and one Ice works at most, as every station holds one of every other kind. Its governor's plan does not change. That keeps D375's second bound, a colony's works at today's plain rate, and the visit does not grow with the empire (D10). **Set aside:** several at every station, with a governor that builds them.
 
 **Decided (D384). Power, and the foot.**
 
-- The station's lifter comes down at one place on the ground: **the foot**. It stands where the first expedition put it.
+- The station's lifter comes down at one place on the ground: **the foot**. It stands where the first expedition put it, in the middle of the disc (D391).
 - The station gives the ground a fixed amount of **power**, which rises with Command's level. Power is a cap and not a good, as staff is (D98).
 - A Mine or an Ice works draws power by its distance from the foot. So the player builds more of them close by, or fewer further away.
 - **The foot can be moved, as a build:** it costs materials and hours, and the works make nothing meanwhile.
@@ -73,7 +75,30 @@
 
 **Set aside:** change by working alone; and ice that drifts where ore does not.
 
-**Decided (D380). Two things wait until station work has been played.** Producing items: an item is a third good, where D45 has two and D98 set a third aside. And a survey of another body reporting its ground. **Set aside:** one item now, spares; a chain of items now; a survey's ground in the first build, and never.
+**Decided (D391). Three figures of the ground,** by the owner's choices of 20 December 2026 on section 6's questions, each the leader's recommendation:
+
+- **Far ground is worth the power.** A field's mean richness grows toward the rim, so fewer works further away can beat more close by, and D384's choice has two answers. How much richer is C-65's figure.
+- **A field thins by a quarter at most,** where the model had half. A player who never prospects keeps about 80% (section 4).
+- **The first expedition put the foot in the middle of the disc.**
+
+**Set aside:** a richness that does not follow the distance; thinning by half; and the foot off the middle, which would make moving it an early choice.
+
+**Decided (D380, as amended by D389). Two things wait until station work has been played.** Producing items, but for parts, which come forward (D389). And a survey of another body reporting its ground. **Set aside:** a chain of items now; a survey's ground in the first build, and never.
+
+**Decided (D389). Parts come forward,** by the owner's choices of 20 December 2026, on the model's answer that a visit comes to about 12 actions where D376 asks about 20 (section 4).
+
+- **What they are for: building.** At the home, a module's level from some level up needs parts, and so does a ship. Which level, and how many, are C-65's figures.
+- **What makes them: the Shipyard.** A batch of parts waits in the Shipyard's queue beside the ships, so the yard's time is the choice.
+- **How they are held: a count at the home station.** Parts are not a good. They have no pool, no rate, no store and no reserve, and no freighter carries them. So D45's two goods stand, as staff left them (D98).
+- **A colony needs none.** Its builds keep today's rules (D375, D392).
+
+**Why.** The owner's choice between three ways to fill the visit. Parts add a choice where a busier ground adds taps. A visit plans what to make before the player leaves, and the materials go to parts or to builds.
+
+**What it trades (D33).** A third thing is held at the home, where D45 has two goods. It is held as staff is, as a count, so the stores, the raids and the convoys do not change.
+
+**The leader's reading,** until the owner confirms it: nothing takes parts in a raid; and a canceled batch, or a canceled build that needed parts, gives them back as D126 gives back goods.
+
+**Set aside:** taking the 12 as the rules give it, which the leader recommended; a busier ground; spares for long runs; probes for looks; a new Workshop module; Command making them; and parts as a third good in the pools.
 
 ## 2. The tests of an act
 
@@ -151,7 +176,7 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 
 ## 5. What it costs, and where it can fail
 
-- **It is about the size of a stage.** By the pull requests of stage B and of the station's screens, C-56 to C-64 are some nine pull requests and 8,000 to 10,000 lines: an estimate from measured neighbours, and not a measure.
+- **It is about the size of a stage.** By the pull requests of stage B and of the station's screens, C-56 to C-64 are some nine pull requests and 8,000 to 10,000 lines: an estimate from measured neighbours, and not a measure. Parts (D389) add three items, C-65 to C-67, so eleven pull requests are left after C-56.
 - **Several Mines change what a station is in the build.** The core holds one level and one site for each kind of module (`CommonLogic/OutpostState.h`), and the save, the outpost's report, the build's refusals, staffing, the hints, the governor's plan and the model all read that. C-57 changes it before anything else is built on it.
 - **The Array gives nothing in the core today.** Its reach by level is tabled and not built, and the order that points an array reaches only another region (`CommonLogic/Order.h`, `PointArray`). Looks are built new.
 - **The tables move.** Output now depends on the field, the power and the run, and the model has the home at about twice today's by week 4 (section 4). Every figure tuned on a fixed rate is tuned again. Founding by day 28 is G1B's pass (D141); the model keeps it, by a week.
@@ -161,16 +186,18 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 
 ## 6. Open, for the owner
 
-**The model's answer to section 7's first test is yes and no.** A busy player founds by day 28. A visit does not reach 20 actions. So one question comes back before any of the core is written:
+**The model's answer to section 7's first test was yes and no.** A busy player founds by day 28, and a visit does not reach 20 actions. The owner answered on 20 December 2026:
 
-| Question | Choices | Recommended |
-|---|---|---|
-| A visit of about 12 actions and 6 to 9 minutes, where D376 asks about 20 and 15 | Take the 12 as what the rules give, and let the first play with station work measure it. Or a busier ground, for 13 to 18 and a faster home. Or bring one item of D380 forward, which adds a choice where the others add taps | the first: the missing eight would be looks and runs, and the owner asked for depth and not for taps |
-| More close by, or fewer further away, has one answer as figured | Leave it. Or make far ground worth the power: fields that grow richer toward the rim | the second, in C-58's figures |
-| The foot is never moved from the middle | Leave it as a rule seldom used. Or have the expedition land off the middle | the owner's |
-| A player who never prospects falls to 60% | A field thins by half at most, as figured. Or by a quarter, for 80% | a quarter |
-| Producing items (D380) | after station work is played | decided then |
-| A survey of another body reporting its ground (D380) | after station work is played | yes |
+| Question | Answered |
+|---|---|
+| A visit of about 12 actions and 6 to 9 minutes, where D376 asks about 20 and 15 | Parts come forward (D389) |
+| More close by, or fewer further away, has one answer as figured | Far ground is richer (D391) |
+| The foot is never moved from the middle | The foot stays in the middle (D391) |
+| A player who never prospects falls to 60% | A field thins by a quarter at most (D391) |
+| Producing items (D380) | Parts now (D389). Other items after station work is played |
+| A survey of another body reporting its ground (D380) | After station work is played |
+
+**Still open.** Parts' figures, which C-65 proposes: the level from which a module needs parts, the parts for each level and each ship, and a batch's cost, size and hours. The owner hears again after C-65 if parts take any pattern's founding past day 21, or add fewer than two actions to a visit (section 7.6).
 
 **The figures the model was played on.** Proposed, and none decided. They are in `Tools/OverhaulTuning/Tables.py`, each name beginning `W_`, and the model sweeps each one.
 
@@ -178,9 +205,9 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 |---|---|---|
 | The run's rates | 100%, 90%, 80%, 65%, 50%: the owner's start | not swept; the absence above is their test |
 | Fields | 12 on the disc, no two nearer than 0.4 of its radius | 8 give a visit two to four actions fewer; 18 give one or two more |
-| A field's richness | a mean between 0.7 and 1.3 of plain in each good; the expedition's two are 1.0 | |
+| A field's richness | a mean between 0.7 and 1.3 of plain in each good; the expedition's two are 1.0. Growing toward the rim (D391), by C-65's figure | |
 | Drift | 0.2 either way about the mean, over 14 to 28 days | with none, about 5% less is made; at 0.35, about 5% more |
-| Thinning and recovery | 4% of its richness a day at a full-rate run, and 4% back a day at rest; half at most | at 8% the moves double, to one a day, and 12% less is made |
+| Thinning and recovery | 4% of its richness a day at a full-rate run, and 4% back a day at rest; a quarter at most (D391), where the model played half | at 8% the moves double, to one a day, and 12% less is made |
 | A move | 6 hours | 2 hours add 1% to 3% to the output, and 12 take 7% to 8% |
 | Power by Command's level | 10, 15, 21, 27, 34 | a fifth less holds the home to three Mines and Ice works and founds on day 23; a third more changes little |
 | What a Mine or an Ice works draws | 3, and 6 more for each radius of the disc from the foot | not swept |
@@ -191,10 +218,87 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 
 ## 7. How it is built
 
-**Proposed.** The order is the plan's, items C-56 to C-64, and three things fix it:
+**Proposed: the implementation plan.** It covers items C-57 to C-67 of [the plan](../Plan.md), in the order of 7.5. It takes the owner's choices of 20 December 2026 (D389, D390, D391, D392) and the code as it stands on main after #286. The choices of 7.3 are the leader's, and each is written into the ADR of the item that makes it. Every figure is proposed until the model and the build have measured it.
 
-1. **The model first.** It runs without the build, and it says whether a busy player still founds by day 28 and whether a visit reaches 20 actions. If it says no, the rules come back to the owner before any of the core is written. It has run (C-56), and said yes to the first and no to the second: section 6.
-2. **The core before the screens, one rule a pull request.** The build's tests run only in CI on Windows, so each step must stand green before the next is laid on it: several Mines, then the ground, then the runs, then the looks.
-3. **The board is free of the rest.** It reads only what is built today, and can be made at any time.
+### 7.1 What fixes the order
 
-A save from before station work is carried forward with the first expedition's ground: one Mine and one Ice works on their fields, each on a run that has just begun.
+1. **The model before the rules it plays.** C-56 has played the ground and the runs. C-65 plays parts, and the ground again on the build's step, before C-58 and C-66 are written.
+2. **The core before the screens, one rule a pull request.** The build's tests run only in CI on Windows, so each step must stand green before the next is laid on it.
+3. **The save opens once.** C-57 opens universe format 15, and C-58, C-59, C-60 and C-66 extend it in place, as B extended format 14 (SB.2, D142). No build is cut between them, so no player's save is ever written in a half-made format. The lift from format 14, and from 13 through it, is written by C-57, and each later item grows it.
+4. **The board is free of the rest.** It reads only what is built today, and can be made at any time.
+
+### 7.2 What the code assumes today
+
+- **One module of each kind.** These are all arrays by kind, or code that reads one:
+  - `ModuleLevels` and `ModuleSites` (`CommonLogic/OutpostState.h`), and the outpost's own levels and sites (`GameLogic/Outpost.h`).
+  - The outpost's save: ten levels, ten sites, then the queue, each build named by its kind.
+  - The outpost's report on the wire (`OutpostReport.cpp`).
+  - The `ModuleBuilt` event, whose value is the kind.
+  - `Outpost::IsConsistent`, which rejects a kind queued twice.
+  - `RefusalFor`, which refuses a second level of a kind while one is queued.
+- **Output has one seam.** `Universe::SharesOf` gives an outpost's Mine term, its Ice works term and its own use of propellant, from `Level(Mine)` and `Level(IceWorks)`. `UpdateOutput` sets the pools' rates from it when a build finishes, and the load check compares the held shares with it.
+- **The client already draws by site.** `BaseSnapshot.sites` is indexed by site, and `OutpostCues` and `SiteSheet` read a site's kind and level. Mines and Ice works have no model in the 3D station: they stand on the surface (`BaseStation.cpp`, `StandsOnSurface`). Where `BaseFeed`, the hints and the screen preview's driver look for a module, they look by kind.
+- **The tests.** 23 test files, and about 105 test methods, build levels or sites by kind, or read them by kind for a Mine or an Ice works. `OutpostTests.cpp` holds the most.
+- **The Array gives nothing in the core.** `PointArray` points the home's array at a region for a day.
+- **The home starts** with Command, Mine 1 on site 1 and Ice works 1 on site 2 (`StartingOutpost.cpp`). There is no Shipyard until the player builds one.
+
+### 7.3 What the build chooses
+
+- **Works, apart from the modules.** A Mine and an Ice works become *works*. An outpost holds a list of them, each with its kind, its level and its site; from C-58 on, also its field, its run and its move. The other eight kinds stay in the arrays by kind, unchanged. `Level(Mine)` stays, and means the highest Mine's level, so the gates, the hints and a colony's governor read as they do today. Output sums over the works. `Outpost::Desc` still takes a Mine's level by kind and makes one works of it, so the tests that build a station that way stand unchanged. **Set aside:** every module keyed by its site. It is cleaner, but it rewrites the eight kinds that do not need it, and every test that names them.
+- **An order names a works by its site.** `Build` and `CancelBuild` already carry `outpostSite`. For a works it also names the works to upgrade or cancel, so no byte of an order moves. A queued build and its `ModuleBuilt` event carry the site. The new orders take values of `OrderKind` after 22: set a run, move a works, move the foot, prospect a field, and make parts. Each takes the places on disk that it does not use, as `SetPlan` does (ADR-056).
+- **The ground draws on a stream of its own.** The fields are made from the run's seed, on a stream apart from the run's one generator. No draw the run makes today moves, so every scripted run stays bit for bit until it sets a run (ADR-005).
+- **Integers, and steps.** Richness is held in thousandths, a field's place in thousandths of the disc's radius, and power in tenths.
+  - The drift is a function of the clock, and is not stored. Thinning is stored for each field.
+  - The pools' rates stay constant between events. A ground event every 6 hours (proposed) rates the home's works again through `UpdateOutput`. So do a run's start and end, a move, a build and the foot.
+  - C-65 plays the model on that step before C-58's figures are fixed.
+- **Power is worked out, and not held.** Command's level gives the cap, and the works' draws are summed. A build or a move that would pass the cap is refused with a new `BuildRefusal`, `PowerShort`, appended after `Governed`.
+- **Parts are a count at the home (D389).**
+  - The count is saved with the outpost.
+  - A batch is an entry in the Shipyard's queue beside the ships, and `CancelShip` takes it out by its place.
+  - A level or a ship that needs parts the home does not hold is refused with `PartsShort`, appended, and asked before `GoodsShort`.
+  - The leader's reading (D389): the count is not taken in a raid, and a cancel gives parts back as D126 gives goods.
+- **A colony is untouched (D392).**
+  - Its outpost holds one works of each kind at most. A second is refused with `NotAtHome`, which today keeps the Lab at home.
+  - It has no ground. Its works run at the plain rate without a run (D375), and its builds need no parts.
+  - Its governor's plan does not change.
+
+### 7.4 The items
+
+| Item | What it builds | Done when | Needs |
+|---|---|---|---|
+| C-65 | The model plays parts: the level from which a module needs them, parts for each level and each ship, and a batch's cost, size and hours. It plays the ground again on 7.3's 6-hour step, with fields richer toward the rim and thinning of a quarter at most (D391) | It prints, for every pattern, the actions a visit, the founding day and the parts made and spent. The figures go to section 6. Every pattern founds by day 21, or the owner hears that one does not before C-66 is written | |
+| C-57 | Several works in the core, at the home only (D392): the list, the queue and the event by site, the refusals, staffing, the hints by the highest level, output summed in `SharesOf`, format 15 and its lift, the report on the wire, and two surface works drawn on their sites. With its ADR | A station with one of each behaves as today, test for test. A second Mine is built, upgraded, canceled, finished and lowered by its site, and a second at a colony is refused. A format-14 save loads to the same state and the same rates | C-56 |
+| C-62 | The board: every module and level, what stands, what can be built now, what is locked and by what, and sites and staff as counts used and held | Pictures on the three sizes for the owner. Power joins it with C-58 | |
+| C-58 | The ground: the fields from the run's seed, their drift and thinning, and the ground event; the foot in the middle (D391); power by Command's level and the draw by distance; orders to build on a field, to move a works and to move the foot; the lift gives the first expedition's ground. With its ADR | One seed gives the same fields on every run of the build. A works on the move, or under a moving foot, makes nothing. `PowerShort` is given before the build is sent. `CheckTables.py` holds the new figures of `Tuning.h` to `Tables.py` | C-57, C-65 |
+| C-59 | The runs: an order sets a works' run, and the rate is its level's, times its field's richness, times the run's. An ended run makes nothing. The home's own use of propellant stops with its works (D387). A colony keeps the plain rate | The rates of section 6, at every length. The scripted runs, the hosted run at Tessaly Reach (N-09) and the preview's scenarios set their runs, and the ADR's amendment lists every expectation that moved, as measured | C-58 |
+| C-60 | The looks: the Array earns them, its first effect in the core, and holds a day's worth. A look prospects a field, or `PointArray` spends one on the sky. A reading reaches the seat with its age and is kept | A reading's words follow the Array's level. The seat's readings and looks are in the save and the report | C-59 |
+| C-66 | Parts in the core: a batch in the Shipyard's queue, the count at home, `PartsShort` for a level or a ship, and D126's refund. With its ADR | The figures C-65 chose. A colony's builds are unchanged, test for test. The lift gives no parts | C-60, C-65 |
+| C-61 | The ground's view: the body's disc with its fields, each reading and its age, the works, the foot and the power; the sheets that build, move and set a run; a look at the sky from the system map | Pictures on the three sizes for the owner | C-59, C-60 |
+| C-67 | Parts on screen: the Shipyard's sheet makes a batch, a site's sheet gives a level's parts beside its cost and says why not, and the board shows the count | Pictures on the three sizes for the owner | C-62, C-66 |
+| C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md` | The first sitting measured again against D50 | C-61, C-67 |
+| C-64 | The logs and the gates: the run's log and `Tools/G0Report` name the new orders and print the actions a visit; D116's line for a visit's length leaves the report (D381); both gates of `MvpPlan.md` section 15 and `Playtests/C12-RunSheet.md` written for station work | The report reads a log of the new build | C-63 |
+
+### 7.5 The order, and what may run side by side
+
+1. **C-65, C-57 and C-62 together.** They are the tools, the core and the screens, and they touch different files.
+2. **C-58**, once C-57 and C-65 are in.
+3. **C-59, then C-60, then C-66.** Each extends the outpost's save, so they go one after another. C-61's drawing of the disc can start beside C-59, on C-58's ground.
+4. **C-61 and C-67 together.**
+5. **C-63, then C-64.**
+6. **Then C-12's runs and measures** on x64 and on the tablet (G-01, D382), **the cut**, C-13, and **G0's first day** (D390).
+
+Each item is one pull request. A core item may go to a build session on the owner's model, with the leader's brief, review and merge (`CLAUDE.md`). C-57 to C-60 and C-66 touch the save, so the leader reviews their lift with a save of the owner's sitting.
+
+### 7.6 Where the owner is asked again
+
+- **After C-65,** before C-66 is written, if parts take any pattern's founding past day 21, or add fewer than two actions to a visit.
+- **After C-62, C-61 and C-67:** the pictures on the three sizes.
+- **After C-63:** the first sitting, measured again.
+
+### 7.7 What can go wrong
+
+- **C-59 changes every run longer than 14 hours.** A works with no run set makes nothing once its run ends. Every scripted run, the hosted run, the preview's scenarios and every test that runs for days will see the home's output change. Each sets its runs, and nothing is set by a standing order to hide it (D386).
+- **The lift.** A format-14 save has no ground, no runs and no parts. The lift gives it the first expedition's ground, with its works on their fields, each on a run that has just begun (a day's run, proposed), and no parts. It is tried on a save of the owner's sitting.
+- **Several works on the surface.** Where a second Mine stands on the station's ground, beside the first, is not yet worked out in `BaseStation.cpp`. C-57 places it, and pictures show it.
+- **The model's player never misreads, and plays parts greedily.** C-65's figures are a first table, and G0 tunes them (D339).
+- **The size.** Section 5's estimate was some nine pull requests and 8,000 to 10,000 lines. With parts, eleven pull requests are left after C-56. That is an estimate, not a measure.
