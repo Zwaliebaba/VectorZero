@@ -165,6 +165,8 @@ SHIPS = {
 FOUNDING_MINUTES = 2 * MINUTES_PER_DAY     # Tuning.h FOUND_BUILD_DAYS
 
 # ── The layout (D107) and the flight rules (MvpPlan 3.3) ─────────────────────────────────────────────────────────
+# The game's g is 9.81 (CommonLogic/Units.h). The model keeps the standard 9.80665 that its printed figures were
+# made with, a minute in a week's flight; CheckTables.py lists the pair as known apart until they are printed again.
 G_METERS_PER_SECOND_SQUARED = 9.80665
 AU_METERS = 1.495978707e11
 LIGHT_METERS_PER_SECOND = 299_792_458.0
@@ -353,3 +355,52 @@ MINE_CURVES = {
   'flat': [6, 7, 8, 8, 9, 9, 10, 10],
 }
 B_MINE_CURVE = 'flatter'                   # the owner's choice on SB.1's run (D214)
+
+
+# ══ Station work (D372 to D386): the plan's C-56 ═════════════════════════════════════════════════════════════════
+# The rules are the owner's of 20 December 2026. Every figure below is proposed on C-56's run for the owner to set,
+# and none is decided; the runs' rates alone are the owner's, as where the model starts. `Model.py --station-work`
+# plays them (StationWork.py), on stage B's player, to the end of day 28.
+
+# ── The runs (D376, D384): name, length, and the share of its level's rate a works makes on it ───────────────────
+W_RUNS = (('half a day', 14 * MINUTES_PER_HOUR, 1.00),
+          ('a day', 1 * MINUTES_PER_DAY, 0.90),
+          ('two days', 2 * MINUTES_PER_DAY, 0.80),
+          ('four days', 4 * MINUTES_PER_DAY, 0.65),
+          ('a week', 7 * MINUTES_PER_DAY, 0.50))
+
+# ── The ground (D377): fields on the body's disc, drawn once by a pinned generator ───────────────────────────────
+# Distances are in radii of the disc. Each field has a richness in ore and one in ice, as a share of a level's rate:
+# 1.0 is the plain rate of today. The first expedition's two fields are fair, 1.0, in the good they are worked for.
+W_FIELDS = 12
+W_GROUND_SEED = 377
+W_FIELD_SPACING = 0.40                     # no two fields nearer than this
+W_RICHNESS_MEANS = (0.7, 1.3)              # a field's mean richness in each good, drawn evenly between these
+
+# ── The ground moves (D383) ──────────────────────────────────────────────────────────────────────────────────────
+# Drift: each richness swings about its mean, a triangle wave of this reach and a period drawn between these.
+W_DRIFT_REACH = 0.2
+W_DRIFT_PERIOD_DAYS = (14, 28)
+# Working: a works on a run at 100% thins its field's good by this share of its richness a day, and less on a longer
+# run in proportion to the run's rate; a field that is not worked wins it back at its own rate.
+W_THIN_PER_DAY = 0.04
+W_RECOVER_PER_DAY = 0.04
+W_THIN_MOST = 0.5                          # a field is never thinned by more than this share
+W_MOVE_MINUTES = 6 * MINUTES_PER_HOUR      # a Mine or an Ice works moved to another field makes nothing this long
+
+# ── Power and the foot (D382) ────────────────────────────────────────────────────────────────────────────────────
+# Command's level gives the power; a works draws a fixed part and a part by its distance from the foot.
+W_POWER = [10, 15, 21, 27, 34]
+W_POWER_AT_THE_FOOT = 3.0
+W_POWER_PER_RADIUS = 6.0
+W_FOOT_AT = 'centre'                       # where the expedition put the foot: the field nearest the disc's centre
+W_FOOT_COST = (20, 0)                      # moving the foot, a build: materials and propellant
+W_FOOT_MINUTES = 12 * MINUTES_PER_HOUR     # and every works makes nothing meanwhile
+
+# ── Looks (D377) ─────────────────────────────────────────────────────────────────────────────────────────────────
+W_LOOKS_PER_DAY = [8, 10, 12, 14]          # by the Array's level
+W_LOOKS_HELD_DAYS = 1.0                    # the Array holds a day of looks; more are not earned
+W_LOOKS_AT_FIRST_DAYS = 0.5                # a new Array starts with half a day of them, for the first sitting
+# A reading at Array 1 is one of three words, and a figure from Array 2 (Game/Station-Work.md, section 3):
+# (richness below which the word applies, the word, the richness a player takes it for).
+W_READING_WORDS = ((0.85, 'poor', 0.7), (1.15, 'fair', 1.0), (math.inf, 'rich', 1.3))

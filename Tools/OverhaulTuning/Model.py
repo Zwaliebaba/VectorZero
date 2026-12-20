@@ -1,9 +1,10 @@
 """Plays the overhaul's first 14 days greedily against the provisional tables, and checks them. See README.md.
 
-usage: python3 Model.py [--pattern keen|normal|busy] [--order rushed|balanced] [--visits] [--tables] [--no-upkeep]
-                        [--stage a|b]
+usage: python3 Model.py [--pattern keen|normal|busy|uneven] [--order rushed|balanced] [--visits] [--tables]
+                        [--no-upkeep] [--stage a|b] [--station-work]
 
---stage b plays on to the end of day 21 with stage B's rules (StageB.py, SB.1).
+--stage b plays on to the end of day 28 with stage B's rules (StageB.py, SB.1).
+--station-work plays stage B's player with the home station worked by hand (StationWork.py, C-56).
 
 Deterministic: there is no randomness anywhere, so a run prints the same thing every time.
 """
@@ -49,12 +50,14 @@ PATTERNS = {
   'normal': [(8, 0), (12, 30), (18, 0), (22, 30)],
   'busy': [(8, 0), (20, 0)],
 }
+# Played by station work alone (StationWork.py): two visits a day that are not twelve hours apart (D384).
+OTHER_PATTERNS = {'uneven': [(8, 0), (22, 0)]}
 
 
 def Visits(pattern, end=END):
   times = [START + minute for minute in range(FIRST_SESSION_MINUTES + 1)]
   for day in range(1, DayOf(end) + 1):
-    for hour, minute in PATTERNS[pattern]:
+    for hour, minute in {**PATTERNS, **OTHER_PATTERNS}[pattern]:
       t = At(day, hour, minute)
       if START + FIRST_SESSION_MINUTES + HOUR <= t < end:
         times.append(t)
@@ -88,6 +91,8 @@ def Accepts(own, enemy):
 
 
 class Run:
+  MODULES = T.MODULES                 # the modules a run may build; station work adds further Mines and Ice works
+
   def __init__(self, pattern, order, upkeep=True, end=END):
     self.pattern = pattern
     self.order = ORDERS[order]
@@ -335,7 +340,7 @@ class Run:
       kinds.add(kind)
     staff = 0
     for each in kinds:
-      if T.MODULES[each].staffed:
+      if self.MODULES[each].staffed:
         level = self.Projected(name, each) + (1 if each == kind else 0)
         staff += T.StaffFor(level)
     return staff
@@ -352,11 +357,11 @@ class Run:
     return len(kinds - {'Defences'})
 
   def MaxCommand(self, name):
-    return T.VEIL_COMMAND_MAX_LEVEL if name == 'Veil' else T.MODULES['Command'].maxLevel
+    return T.VEIL_COMMAND_MAX_LEVEL if name == 'Veil' else self.MODULES['Command'].maxLevel
 
   def Allowed(self, name, kind):
     """The next level of this kind at this settlement, if it may be queued now, else None."""
-    module = T.MODULES[kind]
+    module = self.MODULES[kind]
     settlement = self.settlements[name]
     command = settlement['modules']['Command']
     level = self.Projected(name, kind) + 1
@@ -467,7 +472,7 @@ class Run:
     (ml, _), (pl, _) = self.Store()
     nearFull = self.materials + 1.5 * materialsRate >= ml or self.propellant + 1.5 * max(propellantRate, 0) >= pl
     housingLeft = self.Housing(name) - self.StaffAfter(name)
-    for kind in T.MODULES:
+    for kind in self.MODULES:
       if name != 'Cradle' and kind in ('Array', 'Shipyard'):
         continue  # the greedy player keeps one Array and one Shipyard, at home
       level = self.Allowed(name, kind)
@@ -558,12 +563,12 @@ class Run:
       lastSlot = len(settlement['queue']) == self.Slots(name) - 1
       coverNeeded = gap - (self.QueueEnds(name) - t)
       for priority, kind, level in candidates:
-        cost = T.MODULES[kind].Cost(level)
+        cost = self.MODULES[kind].Cost(level)
         if lastSlot and coverNeeded > 0 and gap >= 6 * HOUR and priority >= 6:
           # Before a long gap, the last slot goes to the build that best covers it.
-          priority = 6 + abs(T.MODULES[kind].BuildMinutes(level) - coverNeeded) / DAY
+          priority = 6 + abs(self.MODULES[kind].BuildMinutes(level) - coverNeeded) / DAY
         else:
-          priority = priority + T.MODULES[kind].BuildMinutes(level) / (100 * DAY)
+          priority = priority + self.MODULES[kind].BuildMinutes(level) / (100 * DAY)
         urgent = priority < 5
         options.append((priority, 'build', f'{name}: {kind} {level}', cost,
                         lambda name=name, kind=kind, level=level, urgent=urgent: self.StartBuild(name, kind, level,
@@ -590,7 +595,7 @@ class Run:
   def Cancel(self, name, item):
     """Cancels a module build (D126): all of its cost back while it waits, half once under way, rounded down to whole
     tenths of each good; the refund fills the stores only to their limits, and what does not fit is lost (D127)."""
-    cost = T.MODULES[item['kind']].Cost(item['level'])
+    cost = self.MODULES[item['kind']].Cost(item['level'])
     share = 1.0 if item['end'] is None else 0.5
     refund = [math.floor(c * share * 10) / 10 for c in cost]
     self.settlements[name]['queue'].remove(item)
@@ -611,7 +616,7 @@ class Run:
     below the level Defences need, and the Shipyard while it is below the level a guard ship needs."""
     cradle = self.settlements['Cradle']['modules']
     keep = {'Defences'}
-    if cradle['Command'] < T.MODULES['Defences'].commandLevel:
+    if cradle['Command'] < self.MODULES['Defences'].commandLevel:
       keep.add('Command')
     if cradle.get('Shipyard', 0) < T.SHIPS['Guard ship']['shipyard']:
       keep.add('Shipyard')
@@ -630,7 +635,7 @@ class Run:
     (ml, mr), (pl, pr) = self.Store()
     for _, item in self.Cancellable():
       share = 1.0 if item['end'] is None else 0.5
-      refund = [math.floor(c * share * 10) / 10 for c in T.MODULES[item['kind']].Cost(item['level'])]
+      refund = [math.floor(c * share * 10) / 10 for c in self.MODULES[item['kind']].Cost(item['level'])]
       m, p = min(m + refund[0], ml - mr), min(p + refund[1], pl - pr)
     if m < cost[0] or p < cost[1]:
       return False
@@ -666,7 +671,7 @@ class Run:
       cradle = [each for each in self.Cancellable() if each[0] == 'Cradle']
       if cradle:
         decisions.append(('cancel', self.Cancel(*cradle[0])))
-    if len(queue) < self.Slots('Cradle') and self.Fund(T.MODULES['Defences'].Cost(level), decisions):
+    if len(queue) < self.Slots('Cradle') and self.Fund(self.MODULES['Defences'].Cost(level), decisions):
       self.StartBuild('Cradle', 'Defences', level, urgent=True)
       decisions.append(('build', f'Cradle: Defences {level}'))
     else:
@@ -690,7 +695,7 @@ class Run:
 
   def StartBuild(self, name, kind, level, urgent=False):
     """Queues a build. An urgent one goes ahead of every build still waiting; what is under way carries on."""
-    module = T.MODULES[kind]
+    module = self.MODULES[kind]
     self.Pay(module.Cost(level), kind)
     queue = self.settlements[name]['queue']
     item = {'kind': kind, 'level': level, 'minutes': module.BuildMinutes(level), 'end': None}
@@ -843,8 +848,11 @@ class Run:
     return sum(level for settlement in self.settlements.values() for level in settlement['modules'].values())
 
   # ── The run ──────────────────────────────────────────────────────────────────────────────────────────────────
+  def VisitTimes(self):
+    return Visits(self.pattern, self.end)
+
   def Play(self):
-    times = Visits(self.pattern, self.end)
+    times = self.VisitTimes()
     for index, t in enumerate(times):
       self.AdvanceTo(t)
       nextVisit = times[index + 1] if index + 1 < len(times) else self.end
@@ -1116,13 +1124,27 @@ def Checks(summaries):
 
 def Main():
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-  parser.add_argument('--pattern', choices=list(PATTERNS), help='print one pattern only, visit by visit')
+  parser.add_argument('--pattern', choices=list(PATTERNS) + list(OTHER_PATTERNS),
+                      help='print one pattern only, visit by visit; uneven is station work\'s alone')
   parser.add_argument('--order', choices=list(ORDERS), default='balanced')
   parser.add_argument('--visits', action='store_true', help='print every visit and every day')
   parser.add_argument('--tables', action='store_true', help='print the tables as Markdown, and stop')
   parser.add_argument('--no-upkeep', action='store_true', help='play without upkeep on strength (D45)')
-  parser.add_argument('--stage', choices=['a', 'b'], default='a', help='a: the first 14 days; b: to day 21 (SB.1)')
+  parser.add_argument('--stage', choices=['a', 'b'], default='a', help='a: the first 14 days; b: to day 28 (SB.1)')
+  parser.add_argument('--station-work', action='store_true',
+                      help='stage B\'s player with the home station worked by hand, to day 28 (C-56)')
   arguments = parser.parse_args()
+  if arguments.station_work:
+    sys.modules.setdefault('Model', sys.modules[__name__])   # one module, as for stage B below
+    import StationWork
+    runs = StationWork.Checks(upkeep=not arguments.no_upkeep)
+    if arguments.visits:
+      for run in runs:
+        if arguments.pattern in (None, run.pattern) and run.orderName == arguments.order:
+          PrintVisits(run)
+    StationWork.Absence()
+    StationWork.Sweeps()
+    return 0
   if arguments.stage == 'b':
     # Run as a script, this module is __main__, and StageB's "import Model" would load a second copy of it: StageB
     # would add its decisions' taps to that copy's TAPS, and PrintVisits here would not find them. One module, then.

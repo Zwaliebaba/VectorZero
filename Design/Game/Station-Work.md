@@ -1,6 +1,6 @@
 # Vector:Zero: Station Work
 
-**Status.** Fourteen decisions stand on this page, D372, D373, D374, D375, D376, D377, D378, D380, D381, D382, D383, D384, D385 and D386, taken by the owner on 20 December 2026; D379, of the same day, is on `Game/Stage-A.md` 2.8. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-64 of [the plan](../Plan.md), and no figure on this page is measured.
+**Status.** Fourteen decisions stand on this page, D372, D373, D374, D375, D376, D377, D378, D380, D381, D382, D383, D384, D385 and D386, taken by the owner on 20 December 2026; D379, of the same day, is on `Game/Stage-A.md` 2.8. Everything under **Proposed** is the leader's and is no rule until the owner takes it. Nothing here is built. Its build is items C-56 to C-64 of [the plan](../Plan.md). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
 
 ## 1. What is decided
 
@@ -114,44 +114,86 @@ One view of every module and level: what stands, what can be built now, and what
 
 ### A visit, on paper
 
-A station of day 5, with one Mine and one Ice works: two runs set, something moved every few days, four looks, two builds, one ship, one research, two or three offers and one answer. That is 14 to 16 actions, short of D374's 20, and each Mine or Ice works more adds a run to set. It is the leader's count and not a measure; C-56 has the model print it.
+The leader's count for a station of day 5, with one Mine and one Ice works, was 14 to 16 actions. The model's is lower: 9 to 14 at two visits a day, against D374's about 20 (section 4).
 
-**The first sitting.** The station starts with Mine 1 and Ice works 1 standing where the first expedition left them, each on a run. Its first looks prospect the ground, and its first acts move them and set their runs. That is the work that fills the first sitting's waits of 8 to 21 minutes.
+**The first sitting.** The station starts with Mine 1 and Ice works 1 standing where the first expedition left them, each on a run. Its first looks prospect the ground, and its first acts move them and set their runs. That is the work that fills the first sitting's waits of 8 to 21 minutes. In the model the first sitting has four looks and no move: the Array is the third thing built, and at Array 1 no field in reach reads rich.
 
 **Set aside:** a bare service tap for each module, which the owner's word on depth answers; one control that sets every run, which is the two clicks again; and upkeep paid in goods, which D161 keeps out of B.
 
-## 4. What the figures give
+## 4. What the model shows (C-56)
 
-**By arithmetic, on the run's rates of section 3, at a field of plain richness.**
+**How it was played.** `Tools/OverhaulTuning/Model.py --station-work` plays stage B's greedy player to the end of day 28 with the home station worked by hand, on the figures of section 6. Eight runs: the keen, normal and busy patterns and an uneven one, 08:00 and 22:00, each with the rushed and the balanced order of research. "Today" is the same player without station work. The player never hesitates and never forgets, and a visit's minutes are the model's guess: 60 seconds to read, 30 a decision, 1.5 a tap.
 
-- A player who comes every twelve hours and sets half-day runs: 100%.
-- A player away two days who set a two-day run: 80%.
-- A player away two days who left a half-day run: 100% for 12 hours and nothing for 36, which is 25%.
-- **A player who comes at 08:00 and at 22:00** loses nothing: the half-day run lasts 14 hours (D384). At a strict twelve it would lose two hours in every 24, about 8%.
+| | Today | With station work |
+|---|---|---|
+| A visit at two a day: actions, the mean of a week | 2.4 to 4.6 | 9 to 14 |
+| The same, in parts: choices, offers, runs and moves, looks | | 0.4 to 3.0, 2, 2.5 to 5.4, 3.7 to 5.0 |
+| The same visit's minutes | 3 to 6 at most | 6 to 9, and 12 at most |
+| A visit at four a day: actions | 1.4 to 2.1 | 6 to 8 |
+| A day's actions, at every pattern | | 17 to 31 |
+| Founded at Marrow | day 19 to day 23 | day 18 to day 21 |
+| The home's works make a day, days 22 to 28, materials and propellant | 12 to 13, and 5 to 6 | 18 to 36, and 7 to 16 |
+
+**What it says.**
+
+- **A visit is about 12 actions, and not 20.** That is three to four times today's. Two of the twelve are choices, as today. The rest are two offers, three to five runs and moves, and four to five looks. More of the same does not close the gap: half as many looks again add one action a visit in week 1 and nothing after, and a busier ground of 18 fields, with the power for six or seven Mines and Ice works, brings a visit to 13 to 18.
+- **The founding holds.** All eight runs found by day 21, a week inside G1B's pass at day 28 (D141), and one to three days sooner than today.
+- **The home makes about twice today's by week 4,** because it holds four or five Mines and Ice works where it held two. Every figure tuned on today's rate moves with it.
+- **A tended station makes 86% to 108% of its plain rate.** The ground gives or takes up to 14%, and three to six parts in a hundred are lost to works on the move. No run ends on any player at 14 hours. At 12 hours the uneven player makes 97% where it made 104%, and founds two days later, which is what D384 bought.
+- **Prospecting is not a choice.** A player who sets its runs and never looks at the ground makes 63% and 59%, builds no further Mine, and founds on day 25 or 26: a worked field thins to half in twelve days. With the most a field thins set at a quarter, it makes 80% and 77%.
+- **An absence of four days costs what the run says.** A busy player away on days 15 to 18 who set a week's run makes 59% and 48% over them. One who left the half-day run makes 12% and 11%. The propellant store never falls in either: 15 on leaving, and 37 or 32 on return (D385).
+- **More Mines close by beats fewer further away.** The player who keeps its power for the next Mine founds two and a half days before the one who spends it on richer ground. A field is at most a third richer than plain, and a further Mine is a whole Mine. As figured, D382's choice has one answer.
+- **The foot is never moved.** From the middle of the disc no other place is a quarter better. Put at the rim by the expedition, it is moved once in one run of two, and the founding is about four days later.
+- **Today's sites are enough.** A further Mine takes the site a Depot or a Dock would have, and the home still holds four or five by day 28.
+- **By the classes of P-01, setting a run, moving and looking are upkeep.** The share of visits worth making stays where it was (D264). Station work gives the hands something to do; it does not give a visit a reason.
+
+**What the model cannot say.** Whether the work is wanted, which is G0's. What a look at the sky is worth: the scripted raids are sighted at launch whatever the player does, so the model spends one look each half day on the sky and counts it. And what a real player does with a ground it has to read: the model's player never misreads.
 
 ## 5. What it costs, and where it can fail
 
 - **It is about the size of a stage.** By the pull requests of stage B and of the station's screens, C-56 to C-64 are some nine pull requests and 8,000 to 10,000 lines: an estimate from measured neighbours, and not a measure.
 - **Several Mines change what a station is in the build.** The core holds one level and one site for each kind of module (`CommonLogic/OutpostState.h`), and the save, the outpost's report, the build's refusals, staffing, the hints, the governor's plan and the model all read that. C-57 changes it before anything else is built on it.
 - **The Array gives nothing in the core today.** Its reach by level is tabled and not built, and the order that points an array reaches only another region (`CommonLogic/Order.h`, `PointArray`). Looks are built new.
-- **The tables move.** Output now depends on the field, the power and the run, so every figure tuned on a fixed rate is tuned again. Founding by day 28 is G1B's pass (D141), and the settler already waits 2 d 8 h to 9 d 8 h on propellant (`Game/Outpost-Modules.md` 3.1).
+- **The tables move.** Output now depends on the field, the power and the run, and the model has the home at about twice today's by week 4 (section 4). Every figure tuned on a fixed rate is tuned again. Founding by day 28 is G1B's pass (D141); the model keeps it, by a week.
 - **G0's returns read differently.** A player who returns because a run has ended returns unasked by anyone, and still not freely. The answer to "Did you want this visit?" (D264) is what tells the two apart.
 - **It can become the chore it copies.** In EVE the upkeep of a colony is widely called a chore, and long runs are how players avoid it. Whether the work is wanted is G0's to say.
 - **Hand work is the opposite of the standing word** (the second statement). The run is what keeps it intent set in advance, and it is kept to the home station.
 
 ## 6. Open, for the owner
 
-| Question | When | Recommended |
+**The model's answer to section 7's first test is yes and no.** A busy player founds by day 28. A visit does not reach 20 actions. So one question comes back before any of the core is written:
+
+| Question | Choices | Recommended |
 |---|---|---|
-| The figures: how many fields, their richness and drift, how fast a field thins and recovers, the power Command gives and what distance draws, how long a move takes, how many looks a day | C-56 | set from the model |
+| A visit of about 12 actions and 6 to 9 minutes, where D374 asks about 20 and 15 | Take the 12 as what the rules give, and let the first play with station work measure it. Or a busier ground, for 13 to 18 and a faster home. Or bring one item of D378 forward, which adds a choice where the others add taps | the first: the missing eight would be looks and runs, and the owner asked for depth and not for taps |
+| More close by, or fewer further away, has one answer as figured | Leave it. Or make far ground worth the power: fields that grow richer toward the rim | the second, in C-58's figures |
+| The foot is never moved from the middle | Leave it as a rule seldom used. Or have the expedition land off the middle | the owner's |
+| A player who never prospects falls to 60% | A field thins by half at most, as figured. Or by a quarter, for 80% | a quarter |
 | Producing items (D378) | after station work is played | decided then |
 | A survey of another body reporting its ground (D378) | after station work is played | yes |
+
+**The figures the model was played on.** Proposed, and none decided. They are in `Tools/OverhaulTuning/Tables.py`, each name beginning `W_`, and the model sweeps each one.
+
+| Figure | Proposed | What the sweep shows |
+|---|---|---|
+| The run's rates | 100%, 90%, 80%, 65%, 50%: the owner's start | not swept; the absence above is their test |
+| Fields | 12 on the disc, no two nearer than 0.4 of its radius | 8 give a visit two to four actions fewer; 18 give one or two more |
+| A field's richness | a mean between 0.7 and 1.3 of plain in each good; the expedition's two are 1.0 | |
+| Drift | 0.2 either way about the mean, over 14 to 28 days | with none, about 5% less is made; at 0.35, about 5% more |
+| Thinning and recovery | 4% of its richness a day at a full-rate run, and 4% back a day at rest; half at most | at 8% the moves double, to one a day, and 12% less is made |
+| A move | 6 hours | 2 hours add 1% to 3% to the output, and 12 take 7% to 8% |
+| Power by Command's level | 10, 15, 21, 27, 34 | a fifth less holds the home to three Mines and Ice works and founds on day 23; a third more changes little |
+| What a Mine or an Ice works draws | 3, and 6 more for each radius of the disc from the foot | not swept |
+| The foot's move | 20 materials and 12 hours | never bought from the middle |
+| Sites | today's: 6, 7, 8, 9, 10 | more are not needed. The model's player does worse with more, by its own habit of keeping power back while a site stands free, which says nothing of the rule |
+| Looks a day by the Array's level | 8, 10, 12, 14, held up to a day's worth; a new Array starts with half a day's | half as many cost two actions a visit and no output; more are not spent |
+| A reading's words at Array 1 | poor below 0.85, rich from 1.15, fair between | not swept |
 
 ## 7. How it is built
 
 **Proposed.** The order is the plan's, items C-56 to C-64, and three things fix it:
 
-1. **The model first.** It runs without the build, and it says whether a busy player still founds by day 28 and whether a visit reaches 20 actions. If it says no, the rules come back to the owner before any of the core is written.
+1. **The model first.** It runs without the build, and it says whether a busy player still founds by day 28 and whether a visit reaches 20 actions. If it says no, the rules come back to the owner before any of the core is written. It has run (C-56), and said yes to the first and no to the second: section 6.
 2. **The core before the screens, one rule a pull request.** The build's tests run only in CI on Windows, so each step must stand green before the next is laid on it: several Mines, then the ground, then the runs, then the looks.
 3. **The board is free of the rest.** It reads only what is built today, and can be made at any time.
 

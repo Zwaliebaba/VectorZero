@@ -4,7 +4,7 @@ A deterministic model of the overhaul's first 14 days. A greedy player follows t
 
 **Every value it plays is provisional, for the owner's review; tuned on G0.** The model only shows whether the tables hang together. It does not say whether the game is fun, and it never stands in for G0.
 
-This is a development tool under `Tools/`. It never ships and never links into the game (AGENTS.md R14), and it reads nothing from the game's code. The values in `CommonLogic/Tuning.h` that it shares are copied by hand and named where they are used.
+This is a development tool under `Tools/`. It never ships and never links into the game (AGENTS.md R14), and the model reads nothing from the game's code. The values in `CommonLogic/Tuning.h` that it shares are copied by hand, and `CheckTables.py` holds the copies to the header (below).
 
 ## What it needs
 
@@ -19,6 +19,8 @@ python3 Tools/OverhaulTuning/Model.py --tables            # the tables, as the M
 python3 Tools/OverhaulTuning/Model.py --no-upkeep         # the same, without upkeep on strength
 python3 Tools/OverhaulTuning/Model.py --stage b           # stage B (SB.1): on to the end of day 28, then the owner's settings
 python3 Tools/OverhaulTuning/Model.py --stage b --tables  # B's chosen figures
+python3 Tools/OverhaulTuning/Model.py --station-work      # station work (C-56): B's player with the home worked by hand
+python3 Tools/OverhaulTuning/CheckTables.py               # holds Tables.py to CommonLogic/Tuning.h
 ```
 
 `--visits` adds two listings:
@@ -36,6 +38,8 @@ There is no randomness, so a run prints the same thing every time.
 | `Model.py` | The player, the clock and the checks |
 | `StageB.py` | Stage B (SB.1): the colony, its governor, the freighter, the requests and B's raid, played on from A's player |
 | `Classes.py` | The classes of a visit (P-01), printed by `--stage b` beside D158's count of empty visits |
+| `StationWork.py` | Station work (C-56): the ground, the runs, power and the foot, and the looks, played on from B's player |
+| `CheckTables.py` | Holds `Tables.py` to `CommonLogic/Tuning.h`, pair by pair; CI runs it, and `TestCheckTables.py` plants the faults it must report |
 
 Change a value in `Tables.py`, then run `Model.py` again.
 
@@ -100,3 +104,38 @@ B's figures are at the end of `Tables.py`, each marked chosen or copied. What B 
 **The classes of a visit** (P-01) are printed under each run's line of empty visits, week by week: a threat answered (T), an outcome read (N), a live choice (C), upkeep (U), offers only (F) and empty (E), with the share worth making (T, N or C) and the longest runs of visits empty or offers only, and not worth making. The rule is the review's of 14 December 2026, carried unchanged into `Classes.py`, where it is written out. It is measured beside D158 and is never a criterion (D264).
 
 What it does not model, beyond A's list: the colony's daily summary (D145) and its fading, a second settlement in Marrow's group, the governor's replacement (D113, SB.7), convoy escort and any raid on a convoy (D149), and the home's siege past its start.
+
+## Station work (C-56)
+
+`--station-work` plays stage B's player to the end of day 28 with the home station worked by hand, as `Design/Game/Station-Work.md` decides it (D372 to D386). It takes about a minute. Stage A's and stage B's output are unchanged by it.
+
+The rules are decided. **Every figure is proposed and none is decided**; they are at the end of `Tables.py`, each name beginning `W_`. What it adds, at Cradle alone (D373):
+
+- **The ground** is 12 fields on the body's disc, drawn once by a pinned generator, each with a richness in ore and in ice. A worked field thins, a rested one recovers, and every richness drifts about its mean (D377, D383).
+- **Several Mines and Ice works**, each on one of today's sites and on a field of its own, at the first one's cost (D381, D386).
+- **Power** from Command's level, drawn by each works by its distance from the foot, and the foot moved for materials and hours (D382).
+- **The run** of each works, from the 14-hour half day to a week; an ended run makes nothing (D376, D384), and the home's own use of propellant stops when no works is on a run (D385).
+- **Looks** earned by the Array on the clock, spent on the ground or the sky (D377).
+
+**The player** keeps its greedy habits and gains these, which are the model's and no figure of the game:
+
+1. It looks at the sky once each half day, and spends its other looks on the fields a works could stand on, then on those beyond the power's reach, the longest unread first.
+2. It moves a works to a free field read 15% richer than its own is now. It does not act on a reading more than three days old.
+3. It builds a further works on a field read fair or better: an Ice works while the Mines make more than twice what the Ice works do, else a Mine. Its stance is `more`: it keeps the power for its next works while a site stands free. `fewer` spends the power on distance.
+4. It sets a new run on every works whose run would end by its next visit: the shortest that lasts until then.
+5. Once a day it weighs moving the foot, and moves it for a ground read a quarter richer.
+
+It prints, for the keen, normal and busy patterns and for `uneven` (08:00 and 22:00), both orders:
+
+- a visit's actions by week against D374's about 20, split into choices, offers, runs and moves, and looks, with the classes of P-01 beside them;
+- the founding's day at Marrow, with station work and without;
+- what the works made of their plain rate, and where the rest went;
+- the home's output and its works at days 14 and 28;
+- an absence of four days, foreseen and not, with the propellant store over it;
+- each figure swept on the two patterns that visit twice a day.
+
+What it does not model: a look at the sky has no effect, because the scripted raids are sighted at launch whatever the player does; a works is never taken down; and Veil keeps today's plain rate, D373 being read as Cradle's alone.
+
+## The check on the tables
+
+`CheckTables.py` reads `CommonLogic/Tuning.h` (and `Units.h` and `Valen.h` where a value lives there) as text and compares it with `Tables.py`, pair by pair, with each unit conversion written out. It exits 1 on a mismatch, on a constant it cannot read, and on a value in `Tables.py` that is in no pair and in neither list of what is not checked. Two pairs are listed as known apart, each with its reason quoted from the files: stage A's Mine curve, which the game replaced with stage B's, and g, which the model holds at 9.80665 and the game at 9.81. The `W_` figures are not checked: the game does not hold them yet.
