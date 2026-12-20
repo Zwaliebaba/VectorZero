@@ -11,7 +11,7 @@
 
 **How to read it.** The work is in five bands, in order. An item's letter is its band: **N** now, in documents and tools; **C** before G0's build is cut; **G** at the gates; **A** after G1B; **S** the stage after B. *Reaches* says what an item touches: documents, tools, screens, or the core and the save. *State* is open, in work, or done with its pull request. The pull request that does an item changes its State here. A new item takes the next number in its band; numbers are not reused.
 
-**The one constraint that orders everything.** G0's newcomer plays stages A and B as one run on one build (D237). Once that build is cut, nothing that changes the save or the first week's rules goes in (`MvpPlan.md:17`). So work either goes in before the cut or waits until G1B has closed; there is no place between the two gates.
+**The one constraint that orders everything.** Stages A and B are played as one run on one build (D237), by the owner alone (D372). Once that build is cut, nothing that changes the save or the first week's rules goes in (`MvpPlan.md:17`). So work either goes in before the cut or waits until G1B has closed; there is no place between the two gates.
 
 ## 1. Where the tree stands
 
@@ -126,7 +126,7 @@ None of these changes the save. C-14 to C-27 are the base as a station in 3D, wh
 | C-52 | The seat's ship's hull rebuilt narrowing forward, and a chamber behind its bell's throat, on the owner's answers to the pictures | D366; D357, D355 | the models' tools | C-51 | done (ADR-073 and ADR-047 amended; D367): the chamber built by `Edits/SeatShipChamber.py`, which the owner passed on its picture; the hull by `Edits/SeatShipHull.py`, from the review's block-out `SeatSigned`, mapped and wound as an asset, the bell, the tanks and the arrival's engine figures kept. Checked by the models' checker, the suites that read the ship under the Linux stand-in, and in the software preview. Nothing has run on a GPU. |
 | C-53 | The Guard's accent moved, on the owner's word | D368; D366, D357 | the models' tools | C-51 | done (no ADR: the palette is the files'): `Edits/GuardAccent.py` moved the two flank walls, 88 triangles and 904.8 m2, from `accent` to `hull` on the sheet's plain tile. Checked by the models' checker and in the software preview. Nothing has run on a GPU. Not in it: the Guard's form (the review's H10) |
 | C-54 | The radiators as slats on a manifold, on the owner's request | D369; D366 | the models' tools | C-51 | done (no ADR: the build's code is unchanged): `Edits/RadiatorSlats.py` split 32 boards in 11 parts into slats, took out the spars that crossed 20 of them for a manifold pipe, and took out again the 184 faces it laid where nothing sees them; 1,726 vertices more. Checked by the models' checker, Enclosed.py and in the software preview. Nothing has run on a GPU. Not in it: the review's blind test, "solar panel or radiator?" |
-| C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:16`, `:17`; D142, D237 | the build | all of band C's code; G0's day 0 and its fixes, then a newcomer found (D339) | open |
+| C-13 | The cut: the build G0 is played on is fixed, and SB.2's fixture is written by it | `MvpPlan.md:17`; D142, D237, D372 | the build | all of band C's code; G0's day 0 and its fixes (D339) | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
 
@@ -136,13 +136,15 @@ Nothing goes into the build between G0's first day and G1B's close.
 
 **Decided (D339). The owner's runs are made at G0,** by the owner's choice of 18 December 2026: band C's code is finished first, and C-12's runs and measures are taken at G0, on band C's finished build, as part of G-01, not as a step of band C. The figures C-14, C-30, C-31 and C-33 wait on go into the build at their present values until then.
 
-**Decided (D339). The owner's own sitting is G0's day 0,** on x64 and on the tablet, before the newcomer plays, by the owner's confirmation of 18 December 2026 of the leader's reading. What it finds may still go into the build, and a fix that changes the first week's save means SB.2's fixture is written again. The newcomer is found after day 0, and the build is cut, C-13, once day 0's fixes are in and a newcomer is found. G0's first day, from which nothing goes in, is the newcomer's.
+**Decided (D339). The owner's own sitting is G0's day 0,** on x64 and on the tablet, before the run starts, by the owner's confirmation of 18 December 2026 of the leader's reading. What it finds may still go into the build, and a fix that changes the first week's save means SB.2's fixture is written again. The build is cut, C-13, once day 0's fixes are in. G0's first day, from which nothing goes in, is the first day of the owner's run. The owner plans day 0 before the end of December 2026.
+
+**Decided (D372). The gates are played by the owner alone,** by the owner's choice of 20 December 2026. No newcomer is found, so the cut no longer waits for one, and what only a newcomer could answer is dropped: G0's second pass condition, two questions of its debrief, and one of the three answers for the aim (`Game/Stage-A.md`, 2.8).
 
 | Item | What | Read for | State |
 |---|---|---|---|
-| G-01 | G0: week 1, the owner and at least one newcomer on the hints alone; the owner's runs of C-12 first, on day 0 (D339) | Its pass and change of course (`MvpPlan.md:170`); the lines of D264; C-12's measures | open |
+| G-01 | G0: week 1, played by the owner alone (D372); the owner's runs of C-12 first, on day 0 (D339) | Its pass and change of course (`MvpPlan.md:170`); the lines of D264; C-12's measures | open |
 | G-02 | G0's debrief | Q-12, the hints after the first sitting (D252); whether the tutorial comes next (D174); "what did you want to find out?"; the siege's tuning (D172); SB.1's retune | open |
-| G-03 | G1B: the same run to day 28 | Its pass; D158; who was away between day 24 and day 26 (D267); whether the freighter earned its place; the three answers for the aim | open |
+| G-03 | G1B: the same run to day 28 | Its pass; D158; who was away between day 24 and day 26 (D267); whether the freighter earned its place; the two answers for the aim | open |
 | G-04 | G1B's close | The owner answers Q-13 to Q-20 and the story's open points. Bands A and S are then put in order on the answers | open |
 
 ## 6. Band A: after G1B

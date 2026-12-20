@@ -21,7 +21,7 @@
 
 **Amended (D352).** The arrival's words say who sent the ruler and why the station is brought up: the premise's second line names StarWatch (section 3), and one line stands over the one control, "Your charter: restore the outpost." (`Game/Station.md` section 5). Both are text, and change neither the save nor a rule.
 
-**Why.** After the cut nothing that changes the save or the first week's rules goes in (`MvpPlan.md:17`), and text changes neither. G0 then says whether the premise makes a newcomer curious, before thirty records are written on it.
+**Why.** After the cut nothing that changes the save or the first week's rules goes in (`MvpPlan.md:17`), and text changes neither. G0 was then to say whether the premise makes a newcomer curious, before thirty records are written on it; with the gates played by the owner alone it does not (D372; section 7).
 
 ## 2. What the design already fixes
 
@@ -115,14 +115,14 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 
 ## 7. How it is measured
 
-- **At G0.** If no newcomer, unprompted, names the first expedition or what killed it in answer to the debrief's question, the premise has not landed. The change of course is to rewrite the premise or move its line before A-05 is built.
+- **At G0.** Not measured. The measure was a newcomer who, unprompted, names the first expedition or what killed it in answer to the debrief's question, with the premise rewritten or its line moved before A-05 if none did. The gates are played by the owner alone (D372), who wrote the premise, so A-05 is built on a premise no reader has been tested on.
 - **After G1B.** Of the discoveries found, how many were opened; visits to the chronicle; and whether a player's own order follows a lead, read from the origin C-01 logs for every order.
 - None of these is a pass criterion of a gate unless the owner makes it one.
 
 ## 8. What it costs, and where it can fail
 
 - **It runs out.** Thirty-two records are read once. The story gives the first weeks a reason to look outward. It is not what brings a player back in month six: that stays the work of the rules and of D48's honours, and of the measure P-01 asks for.
-- **One writer.** Each system that ships needs a set of its own. Across a universe that is the cost the design refused twice (`Stage-A.md:108`, `:271`). The bound proposed is one set for each system that ships, and none before it does.
+- **One writer.** Each system that ships needs a set of its own. Across a universe that is the cost the design refused twice (`Stage-A.md:108`, `:281`). The bound proposed is one set for each system that ships, and none before it does.
 - **Text is skipped** in a visit of two minutes. Hence fifty words, placed where the player already reads.
 - **It can turn into pressure.** A count of records found, or a lead that lapses, would bring back what statement 4 forbids. Rule 2 of section 4 is there to stop it.
 - **A shared universe.** With more than one ruler under a star, a discovery is either each ruler's own or the first finder's. The first fits D274. The second makes it an honour (D48), and gives late arrivals nothing to find.

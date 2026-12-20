@@ -238,7 +238,7 @@ The owner gave no reason, so none is written. `Outpost-Modules.md` 3.1's figures
 
 **Decided (D116). Gate G0, "the first week", for A.**
 
-- **Pass:** each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three. And a newcomer finishes the first session, D50's three things in flight and one standing answer, with only the hints in the game.
+- **Pass:** each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three. The second condition, that a newcomer finishes the first session with only the hints in the game, was dropped when the owner chose to play the gates alone (D372).
 - **Change course:** if the median visit is longer than 10 minutes by day 4, the median of day 4's own visits (D168), the build queue and the rail are revisited before B. Visit length is measured, but it is not a pass criterion.
 
 **Set aside:** visit length as a pass criterion; and "every visit ends with something in motion and a next-news time" as a criterion, which the owner did not choose.
@@ -251,9 +251,19 @@ The owner gave no reason, so none is written. `Outpost-Modules.md` 3.1's figures
 
 **Set aside:** no teaching, with testers told in person; and designing the tutorial first.
 
-**Decided (D119). G0 is played by the owner and at least one newcomer** who has not read the design. "Finishes the first session with only the hints" is judged on the newcomer.
+**Decided (D372). G0 and G1B are played by the owner alone,** by the owner's choice of 20 December 2026. No newcomer is found, and the build is cut once day 0's fixes are in (`Plan.md`, section 5). What only someone who has not read the design can answer is dropped, and is not held for a later player:
 
-**Set aside:** two or more newcomers; and the owner alone.
+- G0's second pass condition, the first session finished on the hints alone (D116);
+- questions 12 and 13 of G0's debrief, on the hints and on old light (`MvpPlan.md`, section 15);
+- "What will you do next week?" at G1B's debrief, so that the aim after B is chosen on two answers (`Game/After-Stage-B.md`, section 3).
+
+The scripted newcomer of SA.7 (ADR-042) is then the only evidence that the hints carry a first session.
+
+**What it gives up.** No part of the run tests whether someone who has not read the design understands the game. The one player's return on 5 days of 7 is the developer's return to their own build. D174's condition for the tutorial is not tested at G0, and neither is the story's premise on a reader (`Game/Story.md`, section 7).
+
+**A reading.** D50's first session stays provisional on the owner's first sitting at G0, which is the test of it that still exists (D271; `GameDesign.md`, 2.2).
+
+**Set aside:** a newcomer found before the cut, as D119 and D339 had it; the newcomer's items held open for a player who starts at day 1 on the same build, as D159 allows; and two or more newcomers.
 
 The tasks for A are in `MvpPlan.md` 2.1 (D124), and those proposed for B in 2.2.
 
@@ -472,7 +482,7 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 **Superseded (D173). The art direction was to be decided after G0,** in a pass between G0 and stage B. The owner pulled that pass ahead of G0 on 9 December 2026 (D206), and closed what was left of it on 15 December (D301): the art direction is the design system of 9 December and the station in 3D.
 
-**Decided (D174). The new tutorial stays parked until after G0.** If SA.7's hints do not carry newcomers through the first session (D50), the tutorial comes next, shaped by what G0 showed. Section 4's item 3 has that stage.
+**Decided (D174). The new tutorial stays parked until after G0.** If SA.7's hints do not carry newcomers through the first session (D50), the tutorial comes next, shaped by what G0 showed. Section 4's item 3 has that stage. With no newcomer at G0 (D372) that condition is not tested there, and whether the tutorial comes next is the owner's to say at G0's debrief.
 
 **Why.** G0 judges the first session with only the hints (D116), so G0 is what shows whether a tutorial is needed, and what it has to teach.
 
@@ -500,4 +510,4 @@ G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk a
 
 Item 3 of the overhaul's open list, `Archive/Overhaul.md` section 4, moved here under its number.
 
-3. **The new tutorial,** redesigned for the new interaction (D87). Parked until after G0; it comes next if SA.7's hints do not carry newcomers through the first session (D174).
+3. **The new tutorial,** redesigned for the new interaction (D87). Parked until after G0; it comes next if SA.7's hints do not carry newcomers through the first session (D174), which G0 no longer tests (D372).

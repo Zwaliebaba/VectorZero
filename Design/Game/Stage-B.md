@@ -174,7 +174,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 
 **Set aside:** no change of course, as D141 alone gave.
 
-**Decided (D159). G1B is played by G0's players, on their own saves** (D142). A player who missed G0 starts at day 1 on B's build.
+**Decided (D159). G1B is played by G0's players, on their own saves** (D142). A player who missed G0 starts at day 1 on B's build. With D372 the gates' one player is the owner.
 
 **Why.** D142 makes B the continuation of A's run.
 

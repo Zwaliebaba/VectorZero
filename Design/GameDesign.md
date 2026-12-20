@@ -79,7 +79,7 @@ Open: the arc from outpost to empire. The visit, the first day and the empty vis
 
 **Why.** The first session decides whether there is a second. Without a queue the best first week is played every ten minutes. And a game that says when it does not need the player is keeping the promise of its fourth test.
 
-**Provisional** until a first session has been built and played by someone who has not read this document. G0's newcomer is that test (`MvpPlan.md`, section 15).
+**Provisional** until a first session has been built and played. It was to be played by someone who has not read this document; the gates are played by the owner alone (D372), so the test that still exists is the owner's first sitting at G0 (`MvpPlan.md`, section 15), by the leader's reading.
 
 **Amended (D78, [Game/Stage-A.md](Game/Stage-A.md)).** The overhaul designs this first session: the run begins as one small outpost, and the outpost-first early game is designed together with the new interaction.
 
