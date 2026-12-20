@@ -10,7 +10,7 @@
 
 **What it does not change.** Nothing after day 28 is a gate's evidence, and no rule changes on day 29. Nothing is built for the days after 28 before G1B closes: G0 and G1B are played on one build, and nothing goes into it between G0's first day and G1B's close (`Plan.md`, section 5).
 
-**Decided (D279). What a tester is told,** in the brief, before the run starts: "The run does not end on day 28. Nothing after day 28 is judged. The stage after this one takes you somewhere." The brief names neither aim, so that the answer to "What will you do next week?" at G1B's debrief is unprompted (section 3).
+**Decided (D279). What a tester is told,** in the brief, before the run starts: "The run does not end on day 28. Nothing after day 28 is judged. The stage after this one takes you somewhere." The brief names neither aim, so that the answer to "What will you do next week?" at G1B's debrief is unprompted (section 3). The gates are played by the owner alone (D372), so nobody is briefed for them and that question is not asked.
 
 **Left out.** P-14 also drew a line on the colony's summary, "The run goes on. Ahead: the base that raided Marrow, and Tessaly Reach." It names both aims, as the brief now does not, and the plan has no item for it.
 
@@ -38,15 +38,16 @@
 
 **Proposed, as a reading for the owner.** Under the wreck the two aims no longer weigh the same. The base carries the story's open question; Tessaly carries none. A player who follows the story is drawn to the base, so the story leans the choice there before G1B has given its answers. That is a bias in the evidence, not a reason: the three answers below are read as they come, and a player who names Tessaly unprompted counts for more because nothing in the story sent them there. Tessaly's part in the story has since been decided (D346). As worked out on 18 December 2026 the story gives both a part, in an order: the base says who the raiders are, and the Reach where they come from (`Game/Story-Arc.md`, section 4). None of it is in the build G1B is played on, so the three answers stay unprompted.
 
-## 3. The three answers G1B is made to give
+## 3. The two answers G1B is made to give
 
-**Decided (D268), from P-14.** The choice is made when G1B closes (Q-13), on three answers. They are measured, and none is a pass criterion of G1B (`MvpPlan.md`, section 15).
+**Decided (D268), from P-14.** The choice is made when G1B closes (Q-13), on two answers, three until D372. They are measured, and none is a pass criterion of G1B (`MvpPlan.md`, section 15).
 
 1. **Whether players changed anything at the colony between the raid's sighting and its landing.** Read from the logs: the raid on Marrow launches at 10:00 on day 24 and lands at 22:38 on day 26 (D213). It is read beside who was away in those days (D267).
-2. **What they answer to "What will you do next week?"** Asked at G1B's debrief, unprompted, before any question that names the base or Tessaly Reach.
-3. **Their week 4's visits holding a decision that is not a stream card,** beside the model's 9 to 15 of 28.
+2. **Their week 4's visits holding a decision that is not a stream card,** beside the model's 9 to 15 of 28.
 
-**How they are read,** as P-14 set the test. If players name the base, conquest leads. If they call the raid a formality and name a place, reach leads. If they name nothing, neither is the pull, and this page is wrong.
+**Dropped (D372).** The third answer was what players say to "What will you do next week?" at G1B's debrief, unprompted. It needs a player who does not know the two aims, and the gates are played by the owner alone.
+
+**How they are read.** P-14 set the test on what players name: the base, and conquest leads; a place, with the raid called a formality, and reach leads; nothing, and neither is the pull. That was the dropped answer's to give. **A reading:** the two that are left say whether the colony's raid moved the player to act, and whether week 4 held decisions of the player's own; which aim they favour is the owner's to judge at G1B's close.
 
 ## 4. Set aside for this stage's opening
 
@@ -60,6 +61,6 @@ The stage is band S of `Plan.md`. Its aim and gate are S-01, which waits for G1B
 
 | Question | When | Recommended |
 |---|---|---|
-| The aim: the base, Tessaly Reach, or both in an order, and the gate that tests it (Q-13) | G1B's close | chosen on the three answers; the leader's lean, no more than that, is the base first, since it is the first use of D40's operations |
+| The aim: the base, Tessaly Reach, or both in an order, and the gate that tests it (Q-13) | G1B's close | chosen on the two answers; the leader's lean, no more than that, is the base first, since it is the first use of D40's operations |
 | Whether anything raids again after day 28 | G1B's close | nothing, until the aim is chosen (section 4) |
 | The rate of upkeep (D161) and the age's length | with the stage after B | left open |

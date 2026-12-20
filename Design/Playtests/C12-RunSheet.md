@@ -16,7 +16,7 @@
 
 ## 1. The order of the sitting
 
-Take them in order, section 5 after the first launch's checks, since it takes the machine over; section 10 is on the `--dev` run, and section 11 comes last. A fault is fixed in the build before the newcomer plays (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md:45`).
+Take them in order, section 5 after the first launch's checks, since it takes the machine over; section 10 is on the `--dev` run, and section 11 comes last. A fault is fixed in the build before it is cut (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md:45`).
 
 ## 2. The first launch
 
@@ -168,4 +168,4 @@ Asked for by `MvpPlan.md:14` and `:81`.
 | The models' corrections, the two switches and the plating | ADR-072; Plan C-47 to C-54 |
 | C-40's sounds: place, level, and the world events' list | ADR-082, "Amended, 18 December 2026 (C-40)"; `Game/Sound.md` section 2 |
 
-Anything wrong goes to the leader, who fixes it before the newcomer plays (D339).
+Anything wrong goes to the leader, who fixes it before the build is cut (D339).
