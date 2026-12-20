@@ -2504,14 +2504,10 @@ public:
     Assert::AreEqual<int>(0, at(0).line, L"Nothing in the black");
     Assert::AreEqual<int>(0, at(1'199).line);
     Assert::AreEqual<int>(1, at(1'200).line, L"As the first line is laid in");
-    Assert::IsTrue(at(1'200).mayBegin);
-    Assert::IsTrue(at(1'200 + GameApp::ARRIVAL_PREMISE_VOICE_LATE_MILLISECONDS - 1).mayBegin);
-    Assert::IsFalse(at(1'200 + GameApp::ARRIVAL_PREMISE_VOICE_LATE_MILLISECONDS).mayBegin, L"Too late to begin");
     Assert::AreEqual<int>(1, at(7'999).line, L"Still heard while the line stands");
     Assert::AreEqual<int>(0, at(8'000).line, L"Gone as the line fades");
     Assert::AreEqual<int>(0, at(20'000).line, L"Nothing over Hollin");
     Assert::AreEqual<int>(2, at(26'700).line);
-    Assert::IsTrue(at(26'700).mayBegin);
     Assert::AreEqual<int>(2, at(31'499).line);
     Assert::AreEqual<int>(0, at(31'500).line);
     Assert::AreEqual<int>(3, at(41'000).line);
@@ -2527,6 +2523,40 @@ public:
     arrival.Skip(START + 3'000);
     Assert::AreEqual<int>(0, GameApp::ArrivalPremiseVoiceAt(arrival, START + 3'000).line, L"The skip ends the line's voice");
     Assert::AreEqual<int>(0, GameApp::ArrivalPremiseVoiceAt(arrival, START + 27'000).line, L"And no later line is spoken");
+  }
+
+  TEST_METHOD(TheStationIsHeardLitFromThePressOn)
+  {
+    // D370: the station's voice is due from the press that brings the light, and not before.
+    ArrivalBench bench;
+    static_cast<void>(bench.RunTo(START + 2'000));
+    NeuronClient::InputEvent escape;
+    escape.kind = NeuronClient::InputKind::KeyDown;
+    escape.key = NeuronClient::Key::Escape;
+    static_cast<void>(bench.Frame({escape}));
+    Assert::IsFalse(bench.screen.Hearing().lit, L"Not at the lock");
+    NeuronClient::InputEvent enter = escape;
+    enter.key = NeuronClient::Key::Enter;
+    bench.now += FRAME_MILLISECONDS;
+    Assert::IsTrue(bench.Frame({enter}).begun);
+    Assert::IsTrue(bench.screen.Hearing().lit, L"On the press's own frame");
+    bench.now += FRAME_MILLISECONDS;
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Hearing().lit, L"And on");
+  }
+
+  TEST_METHOD(AnArrivalStartedAtItsFirstFrameOpensOnTheBlack)
+  {
+    // D370: a launch can take seconds after its arrival is made before it draws; the client starts the film at the
+    // first frame drawn, so the black and the first line are not spent while it cannot draw.
+    ArrivalBench bench;
+    bench.now = START + 5'000;
+    bench.screen.StartAt(bench.now);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Phase(bench.now) == ArrivalPhase::Dark);
+    Assert::AreEqual<int>(0, bench.screen.Hearing().premise.line, L"Still the black");
+    bench.StallTo(START + 5'000 + 1'200);
+    Assert::AreEqual<int>(1, bench.screen.Hearing().premise.line, L"The first line 1.2 s after the first frame");
   }
 
   TEST_METHOD(TheThrustersFireFromTheCutOffToTheLockWholeForTheTurnsTwoPushes)

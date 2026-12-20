@@ -49,6 +49,13 @@ public:
   {
   }
 
+  /// Before its first frame: the arrival begins at _startMilliseconds instead, so that the time a launch takes before it
+  /// can draw is not taken from the black and the first line (D370).
+  void StartAt(std::int64_t _startMilliseconds) noexcept
+  {
+    m_arrival = Arrival(_startMilliseconds);
+  }
+
   /// The baked table of the station's parts and the ship's (ADR-072). Until it is given, nothing of either is drawn. The
   /// table must outlive the screen.
   void SetStation(const NeuronClient::ModelTable* _table) noexcept

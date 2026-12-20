@@ -1053,7 +1053,7 @@ ArrivalPremiseVoice ArrivalPremiseVoiceAt(const Arrival& _arrival, std::int64_t 
   {
     return {};
   }
-  return {shot.line, film < shot.lineFromMilliseconds + ARRIVAL_PREMISE_VOICE_LATE_MILLISECONDS};
+  return {shot.line};
 }
 
 ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _plan, double _turnRadians, float _lockHeightMeters,
@@ -1100,6 +1100,7 @@ ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _pla
   hearing.lock = ArrivalDockPoint(_turnRadians, _lockHeightMeters, _plan.geometry);
   hearing.docked = _arrival.DockedOnCourse(_nowMilliseconds);
   hearing.premise = ArrivalPremiseVoiceAt(_arrival, _nowMilliseconds);
+  hearing.lit = _arrival.RisingMilliseconds(_nowMilliseconds).has_value();
   return hearing;
 }
 

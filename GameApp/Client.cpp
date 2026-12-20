@@ -335,6 +335,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   if (OpensOnArrival(resumed, static_cast<bool>(m_runHost.seat)))
   {
     m_arrival.emplace(WallClock::MonotonicNow());
+    m_arrivalDrawn = false;
     m_runBegun = false;
   }
   else
@@ -875,6 +876,7 @@ void Client::ShowDeveloperControls()
       m_savePolicy.reset();
       m_ui.ResetMotion();
       m_arrival.emplace(WallClock::MonotonicNow());
+      m_arrivalDrawn = false;
       m_arrival->SetStation(&m_stationTable);
       m_devOpen = false;
       m_devStatus = L"A new run began.";
@@ -1097,6 +1099,12 @@ std::optional<std::int64_t> Client::ShowArrival()
     return std::nullopt;
   }
   ArrivalScreen& arrival = *m_arrival;
+  // The film runs from its first frame drawn (D370): a launch can take seconds after the save is read before it can draw,
+  // and those seconds would otherwise come out of the black, the first line and its voice.
+  if (!std::exchange(m_arrivalDrawn, true))
+  {
+    arrival.StartAt(m_ui.Now());
+  }
   SeatFeed seat = m_runHost.seat();
   seat.system = &SystemOf(seat);
   const ArrivalResult result = arrival.Show(m_ui, m_ui.Bounds(), ArrivalBase(seat), m_ui.Now());

@@ -33,6 +33,7 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
   {
     m_premiseVoices[line] = m_engine.Load(_audioFolder / PREMISE_VOICE_SOUND_FILES[line]);
   }
+  m_litVoice = m_engine.Load(_audioFolder / LIT_VOICE_SOUND_FILE);
   m_shipThrusters = m_engine.Load(_audioFolder / SHIP_THRUSTERS_SOUND_FILE);
   m_shipDrive = m_engine.Load(_audioFolder / SHIP_DRIVE_SOUND_FILE);
   m_berthClamp = m_engine.Load(_audioFolder / BERTH_CLAMP_SOUND_FILE);
@@ -146,15 +147,23 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
   }
   voices.ventsDying = voices.ventsDying || (_hearing.docked && voices.vents[0] != 0);
 
-  // The premise spoken (D356): a line's voice begins as the line is laid in, once, and dies away with the line's fade, or
-  // at once on a skip. One that missed its moment stays silent rather than be heard behind its words.
+  // The premise spoken (D356): a line's voice begins on the first frame the line stands, once, and dies away with the
+  // line's fade, or at once on a skip. A frame late, as a launch's first frames can be, it still begins (D370).
   const ArrivalPremiseVoice& premise = _hearing.premise;
   if (voices.premiseLine != premise.line)
   {
     stop(voices.premise, ARRIVAL_LINE_FADE_MILLISECONDS);
     voices.premiseLine = 0;
   }
-  if (premise.line >= 1 && premise.line <= m_premiseVoices.size() && premise.mayBegin && voices.premise == 0)
+  const bool premiseLine = premise.line >= 1 && premise.line <= m_premiseVoices.size();
+  // Back from away, a line laid in meanwhile is read unspoken rather than heard behind its words; one begun before the
+  // player left was held with every sound, and goes on.
+  if (m_away && premiseLine && voices.premiseLine != premise.line)
+  {
+    voices.premiseSpoken[premise.line - 1u] = true;
+  }
+  m_away = m_away && !m_engine.Attending();
+  if (premiseLine && voices.premise == 0)
   {
     const std::size_t index = premise.line - 1u;
     if (!voices.premiseSpoken[index])
@@ -163,6 +172,12 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
       voices.premiseLine = premise.line;
       voices.premise = m_engine.Play(m_premiseVoices[index], NeuronClient::AudioBus::Voice, PREMISE_VOICE_VOLUME, false);
     }
+  }
+
+  // The station brought up, spoken (D370): once, at the press, and left to play out.
+  if (_hearing.lit && voices.lit == 0)
+  {
+    voices.lit = m_engine.Play(m_litVoice, NeuronClient::AudioBus::Voice, LIT_VOICE_VOLUME, false);
   }
 
   // The clamps, once, as the ship docks on its course.
@@ -281,6 +296,7 @@ void Soundscape::Apply(const Settings& _settings)
 void Soundscape::SetAttending(bool _attending)
 {
   m_engine.SetAttending(_attending);
+  m_away = m_away || !_attending;
 }
 
 void Soundscape::Play(const CuePlay& _cues)
@@ -311,6 +327,7 @@ void Soundscape::EndArrival()
       m_engine.Stop(voice, ARRIVAL_END_MILLISECONDS);
     }
   }
+  // The station's voice is not stopped: it was begun at the press, and plays out over the base screen (D370).
   voices = ArrivalVoices{};
   m_clamped = false;
 }

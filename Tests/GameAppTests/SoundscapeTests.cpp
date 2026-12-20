@@ -140,30 +140,30 @@ public:
 
   TEST_METHOD(EachLineOfThePremiseIsSpokenOnceAndEndsWithItsLine)
   {
-    // D356: a line's voice begins as the line is laid in, is the same voice while it stands, and ends as it fades.
+    // D356: a line's voice begins on the first frame the line stands, is the same voice while it stands, and ends as it
+    // fades. That frame may come late, as a launch's first frames can (D370): it still begins.
     GameApp::Soundscape sound;
     GameApp::ArrivalHearing hearing;
     sound.HearArrival(hearing);
     Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Silence in the black");
-    hearing.premise = {1, true};
+    hearing.premise = {1};
     sound.HearArrival(hearing);
     const NeuronClient::VoiceId first = sound.ArrivalVoicesNow().premise;
     Assert::IsTrue(first != 0 && sound.Engine().Playing(first), L"The first line spoken as it is laid in");
     Assert::AreEqual<int>(1, sound.ArrivalVoicesNow().premiseLine);
     sound.HearArrival(hearing);
     Assert::IsTrue(sound.ArrivalVoicesNow().premise == first, L"Not begun again on the next frame");
-    hearing.premise = {1, false};
     sound.HearArrival(hearing);
     Assert::IsTrue(sound.ArrivalVoicesNow().premise == first, L"Heard on while the line stands");
 
     hearing.premise = {};
     sound.HearArrival(hearing);
     Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Ended as the line fades");
-    hearing.premise = {1, true};
+    hearing.premise = {1};
     sound.HearArrival(hearing);
     Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"A line is spoken once");
 
-    hearing.premise = {2, true};
+    hearing.premise = {2};
     sound.HearArrival(hearing);
     const NeuronClient::VoiceId second = sound.ArrivalVoicesNow().premise;
     Assert::IsTrue(second != 0 && second != first, L"The second line its own voice");
@@ -171,17 +171,61 @@ public:
     Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Ended with the arrival");
   }
 
-  TEST_METHOD(ALineWhoseMomentWasMissedIsNotSpoken)
+  TEST_METHOD(ALineLaidInWhileThePlayerWasAwayIsNotSpoken)
   {
-    // Back at the game after its line was laid in, the player hears no voice behind the words (D356).
+    // D370: back at the game after a line was laid in, the player reads it unspoken rather than hears it behind its words.
     GameApp::Soundscape sound;
     GameApp::ArrivalHearing hearing;
-    hearing.premise = {3, false};
     sound.HearArrival(hearing);
-    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0);
+    sound.SetAttending(false);
+    sound.SetAttending(true);
+    hearing.premise = {2};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Laid in while away");
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0, L"Nor begun on the frames after");
     hearing.premise = {};
     sound.HearArrival(hearing);
-    Assert::IsTrue(sound.ArrivalVoicesNow().premise == 0);
+    hearing.premise = {3};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise != 0, L"The next line, laid in with the player there, is spoken");
+  }
+
+  TEST_METHOD(ALineBegunBeforeThePlayerLeftGoesOn)
+  {
+    // Held with every sound while the player is away (D329), the same voice goes on when they are back.
+    GameApp::Soundscape sound;
+    GameApp::ArrivalHearing hearing;
+    hearing.premise = {1};
+    sound.HearArrival(hearing);
+    const NeuronClient::VoiceId first = sound.ArrivalVoicesNow().premise;
+    Assert::IsTrue(first != 0);
+    sound.SetAttending(false);
+    sound.HearArrival(hearing);
+    sound.SetAttending(true);
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise == first);
+    hearing.premise = {2};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().premise != 0 && sound.ArrivalVoicesNow().premise != first,
+                   L"Away no longer: the next line is spoken");
+  }
+
+  TEST_METHOD(TheStationLitIsSpokenOnceAndPlaysOutPastTheArrival)
+  {
+    // D370: Intro4.wav at the press that brings the light, once, and not stopped as the arrival ends.
+    GameApp::Soundscape sound;
+    GameApp::ArrivalHearing hearing;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().lit == 0, L"Not before the press");
+    hearing.lit = true;
+    sound.HearArrival(hearing);
+    const NeuronClient::VoiceId lit = sound.ArrivalVoicesNow().lit;
+    Assert::IsTrue(lit != 0 && sound.Engine().Playing(lit));
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().lit == lit, L"Once");
+    sound.EndArrival();
+    Assert::IsTrue(sound.Engine().Playing(lit), L"Played out over the base screen");
   }
 
   TEST_METHOD(AShipUnderWayIsHeardOnItsThrustersOrItsDriveAndOneArrivingEndsOnTheClamps)
