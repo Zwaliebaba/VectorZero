@@ -72,6 +72,7 @@ struct Situation
   std::optional<Response> applied; // what was done, by doctrine or by order
   bool byOrder = false;
   std::optional<SimTime> ended;
+  SituationEnd endedBecause = SituationEnd::Unrecorded; // why it ended, once it has (A-15)
 
   std::optional<ConvoyPassage> convoy; // convoy threatened: the convoy's passage
 

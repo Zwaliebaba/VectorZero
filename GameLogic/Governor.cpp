@@ -310,6 +310,34 @@ void Governor::Assess(Universe& _universe)
     soonest(now + SimDuration::Minutes(CommonLogic::REASSESS_INTERVAL_MINUTES));
   }
 
+  // Why an inbound situation no longer stands, as the loop above judged it (A-15): the settlement
+  // said its contact was there, or the track no longer threatens, or it is unknown no longer.
+  const auto whyEnded = [&](const Situation& _situation)
+  {
+    if (_situation.about.kind != SituationKind::UnknownContactInbound || !_situation.contact.has_value())
+    {
+      return CommonLogic::SituationEnd::Resolved;
+    }
+    const CommonLogic::Track* track = view.Find(*_situation.contact);
+    if (track == nullptr)
+    {
+      return CommonLogic::SituationEnd::Lost;
+    }
+    const BodyId body{static_cast<std::uint16_t>(_situation.about.subject)};
+    const CommonLogic::SettlementReading* reading = view.FindSettlement(body);
+    if (reading != nullptr && reading->report.at >= track->Current().report.lightLeft &&
+        std::ranges::binary_search(reading->report.contacts, track->contact))
+    {
+      return CommonLogic::SituationEnd::Arrived;
+    }
+    if (!threat(*track))
+    {
+      return CommonLogic::SituationEnd::Resolved; // known to be no enemy: no raid
+    }
+    // Still inbound, it no longer stands because a shadow named it.
+    return CommonLogic::NotInboundBecause(*track, now, system, body, view.Cover()).value_or(CommonLogic::SituationEnd::Identified);
+  };
+
   // End what no longer stands; raise what is new.
   for (Situation& situation : m_situations)
   {
@@ -321,6 +349,7 @@ void Governor::Assess(Universe& _universe)
                                             { return _wanted.about == situation.about && _wanted.contact == situation.contact; });
     if (!stands)
     {
+      situation.endedBecause = whyEnded(situation);
       End(_universe, situation);
     }
   }

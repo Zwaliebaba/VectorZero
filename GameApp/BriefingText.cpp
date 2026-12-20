@@ -95,6 +95,13 @@ struct RaidEnding
   return _situation.byOrder ? L"your order" : L"standing orders";
 }
 
+/// The inbound situation a raid's card names as its last (A-15), if it names one.
+[[nodiscard]] const CommonLogic::Situation* LastInboundOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed) noexcept
+{
+  const CommonLogic::SituationReading* reading = _card.lastInbound.has_value() ? ReadingAt(_feed, *_card.lastInbound) : nullptr;
+  return reading != nullptr ? &reading->report.situation : nullptr;
+}
+
 [[nodiscard]] std::wstring CardTitleOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed)
 {
   const std::wstring region = RegionName(_feed, _card.region);
@@ -109,6 +116,15 @@ struct RaidEnding
     {
       return std::format(L"Raid on {}: over \u2014 {} lost", region,
                          BodyName(*_feed.system, last[_card.lastTransmission].transmission.settlement));
+    }
+    const bool held = !_card.sacked && !EndingOf(_card, _feed).boughtOff;
+    if (held && _card.endedBecause == CommonLogic::SituationEnd::Lost)
+    {
+      return std::format(L"Raid on {}: lost from view", region);
+    }
+    if (held && _card.endedBecause == CommonLogic::SituationEnd::TurnedAway)
+    {
+      return std::format(L"Raid on {}: over \u2014 turned away", region);
     }
     return std::format(L"Raid on {}: over{}", region,
                        _card.sacked ? L" \u2014 sacked" : (EndingOf(_card, _feed).boughtOff ? L" \u2014 bought off" : L""));
@@ -238,6 +254,50 @@ std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed
   if (ending.siege != nullptr)
   {
     return std::format(L"The siege of {} was lifted.", place(*ending.siege)) + answered(ending.siege) + ended;
+  }
+
+  // A-15: no siege, and the seat knows why the raid's last inbound situation ended. The answer is told
+  // as done, at the place the raiders made for.
+  const CommonLogic::Situation* lastInbound = LastInboundOf(_card, _feed);
+  if (lastInbound != nullptr && lastInbound->ended.has_value())
+  {
+    const std::wstring where = place(*lastInbound);
+    std::wstring done;
+    if (lastInbound->applied.has_value())
+    {
+      switch (*lastInbound->applied)
+      {
+      case Response::StandTo:
+        done = std::format(L" {} raised the alert, by {}.", where, ChosenBy(*lastInbound));
+        break;
+      case Response::Shadow:
+        done = std::format(L" {} sent a ship to scout them, by {}.", where, ChosenBy(*lastInbound));
+        break;
+      case Response::CoverTheApproach:
+        done = std::format(L" {} sent its guard out to meet them, by {}.", where, ChosenBy(*lastInbound));
+        break;
+      default:
+        done = answered(lastInbound);
+        break;
+      }
+    }
+    switch (_card.endedBecause)
+    {
+    case CommonLogic::SituationEnd::Arrived:
+      if (_card.placeWord.has_value())
+      {
+        return std::format(L"The raiders reached {} at {}{}; no siege was laid.", where, when(*_card.placeWord),
+                           _card.fought ? L" and fought there" : L" and left") +
+               done;
+      }
+      break;
+    case CommonLogic::SituationEnd::TurnedAway:
+      return std::format(L"The raiders turned away at {}, before {}.", when(*lastInbound->ended), where) + done;
+    case CommonLogic::SituationEnd::Lost:
+      return std::format(L"The raiders were lost from view at {}, bound for {}.", when(*lastInbound->ended), where) + done;
+    default:
+      break;
+    }
   }
   return L"No siege had been heard." + answered(ending.inbound) + ended;
 }

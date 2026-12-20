@@ -68,7 +68,29 @@ void Situation::Serialize(NeuronCore::SaveArchive& _archive)
                       }
                     });
   _archive.Value(byOrder);
-  SerializeOptional(_archive, ended, [&](SimTime& _time) { _time.Serialize(_archive); });
+  // Whether it ended, and why, in the one byte that said only whether (A-15, ADR-084): 0 open, and
+  // one more than its SituationEnd once ended. A save from before the reason was kept holds 1 there,
+  // Unrecorded, so it still reads, and writes back the same byte.
+  std::uint8_t ending = ended.has_value() ? static_cast<std::uint8_t>(static_cast<std::uint8_t>(endedBecause) + 1) : std::uint8_t{0};
+  _archive.Value(ending);
+  if (_archive.IsReading())
+  {
+    ended.reset();
+    endedBecause = SituationEnd::Unrecorded;
+    if (ending > SITUATION_END_COUNT)
+    {
+      _archive.Fail();
+    }
+    else if (ending > 0 && _archive.IsGood())
+    {
+      endedBecause = static_cast<SituationEnd>(ending - 1);
+      ended.emplace();
+    }
+  }
+  if (ended.has_value())
+  {
+    ended->Serialize(_archive);
+  }
   SerializeOptional(_archive, convoy,
                     [&](ConvoyPassage& _passage)
                     {

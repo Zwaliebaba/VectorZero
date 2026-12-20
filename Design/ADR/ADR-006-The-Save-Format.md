@@ -433,6 +433,8 @@ Written with SB.2 (ADR-054), on 10 December 2026. B's build writes format 14 and
 
 **Extended by D260 (ADR-057, 12 December 2026).** A supply rule's days, in the rule and in a `SetSupplyRule` order, also take 0 (`SUPPLY_RULE_LIFTED_DAYS`), a rule lifted. No byte moves and every earlier save still loads. A save holding a lifted rule is refused by a build from before it, as a widened range is ("What comes next").
 
+**Extended by A-15 (ADR-084, 20 December 2026).** A situation's byte that said whether it had ended, 0 or 1, now holds 0 for an open situation and one more than its `SituationEnd` for an ended one, 1 to 6. Every earlier save still loads, its ended situations reading as `Unrecorded` and writing back byte 1. A save holding 2 or more is refused by a build from before it, as a widened range is ("What comes next").
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

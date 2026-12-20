@@ -77,6 +77,17 @@ struct BriefingCard
   /// RaidOver: when its last situation ended, there.
   std::optional<SimTime> ended;
 
+  /// RaidOver: the inbound situation that ended last, as an index into the view's Situations(), and
+  /// why it ended as the seat came to know it (A-15): its governor's reason, or, for a contact a
+  /// shadow named, what the seat's own track of it showed after.
+  std::optional<std::size_t> lastInbound;
+  SituationEnd endedBecause = SituationEnd::Unrecorded;
+
+  /// RaidOver, a raider that arrived: when its place's word from after the arrival was sent, there,
+  /// and whether that word told of a fight.
+  std::optional<SimTime> placeWord;
+  bool fought = false;
+
   /// RaidOver: its siege ended in a sack at home, the raiders leaving with what they took (D167).
   /// lastTransmission is then the sack's, and the sack is not a card of its own.
   bool sacked = false;

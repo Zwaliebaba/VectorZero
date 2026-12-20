@@ -12,6 +12,7 @@
 #include "HostedRun.h"
 #include "Ids.h"
 #include "Ledger.h"
+#include "Module.h"
 #include "Order.h"
 #include "PlaceView.h"
 #include "RulersDesk.h"
@@ -455,6 +456,66 @@ public:
     Assert::IsTrue(over != briefing.cards.end() && over->group == BriefingGroup::HandledForYou);
     Assert::IsTrue(std::ranges::find(over->situations, Held(siege)) != over->situations.end());
     Assert::IsTrue(Held(over->ended) >= Held(ended));
+    Assert::IsFalse(std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::Raid; }));
+  }
+
+  // A-15: a guard ship at Cradle, dug in behind Defences 1, turns the scout home without a siege
+  // (D122). The seat's situation for the unknown ships ends because they arrived, and the raid is
+  // over only on Cradle's word from after the arrival, which says no raider stayed and no fight was
+  // fought: one card, over, that knows when that word was sent.
+  TEST_METHOD(ARaidTurnedHomeAtCradleIsOverOnCradlesWord)
+  {
+    GameLogic::FirstWeek week = GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, 1);
+    Assert::AreEqual(1, week.universe.OrderBuild(week.start.outpost, CommonLogic::ModuleKind::Defenses).value_or(0));
+    static_cast<void>(week.universe.AddForce(GameLogic::PLAYER_EMPIRE, 1, week.cradle));
+    const CommonLogic::ForceId scout = week.raiders.raids[GameLogic::FIRST_WEEK_SCOUT];
+    const std::optional<CommonLogic::Flight>& flight = week.universe.Truth().ForceAt(scout).flight;
+    Assert::IsTrue(flight.has_value());
+    const SimTime arrival = flight.has_value() ? flight->arrival : SimTime{};
+
+    const CommonLogic::SeatBrief brief = GameLogic::BriefOf(week);
+    std::vector<CommonLogic::DeskRegion> regions;
+    for (const CommonLogic::BriefRegion& region : brief.regions)
+    {
+      regions.push_back({region.region, region.governor});
+    }
+    const auto read = [&]()
+    {
+      CommonLogic::DeskInputs inputs;
+      inputs.now = week.universe.Now();
+      inputs.seat = {week.cradle, std::nullopt};
+      inputs.regions = regions;
+      return CommonLogic::ReadBriefing(week.universe.View(week.seat), week.universe.Truth().System(), inputs);
+    };
+    const auto raidOver = [](const CommonLogic::Briefing& _briefing)
+    { return std::ranges::count(_briefing.cards, CardKind::RaidOver, &BriefingCard::kind); };
+
+    static_cast<void>(week.universe.AdvanceTo(arrival - SimDuration::Minutes(5)));
+    Assert::AreEqual(std::ptrdiff_t{0}, raidOver(read()), L"the scout is still coming");
+
+    static_cast<void>(week.universe.AdvanceTo(arrival + SimDuration::Hours(6)));
+    const CommonLogic::PlaceView& view = week.universe.View(week.seat);
+    const auto inbound =
+      std::ranges::find_if(view.Situations(),
+                           [&](const CommonLogic::SituationReading& _reading)
+                           {
+                             return _reading.report.situation.about.kind == CommonLogic::SituationKind::UnknownContactInbound &&
+                                    _reading.report.situation.contact == scout;
+                           });
+    Assert::IsTrue(inbound != view.Situations().end() && inbound->report.situation.ended.has_value());
+    Assert::IsTrue(inbound != view.Situations().end() && inbound->report.situation.endedBecause == CommonLogic::SituationEnd::Arrived);
+    const CommonLogic::SettlementReading* word = view.FindSettlement(week.cradle);
+    Assert::IsTrue(word != nullptr && !word->report.siegeSince.has_value() && word->report.contacts.empty() && !word->report.fought);
+
+    const CommonLogic::Briefing briefing = read();
+    Assert::IsTrue(GroupsInOrder(briefing));
+    Assert::AreEqual(std::ptrdiff_t{1}, raidOver(briefing));
+    const auto over = std::ranges::find(briefing.cards, CardKind::RaidOver, &BriefingCard::kind);
+    Assert::IsTrue(over != briefing.cards.end() && over->group == BriefingGroup::HandledForYou);
+    Assert::IsTrue(over != briefing.cards.end() && over->endedBecause == CommonLogic::SituationEnd::Arrived && !over->fought);
+    Assert::IsTrue(over != briefing.cards.end() && word != nullptr && over->placeWord == word->report.at);
+    Assert::IsTrue(over != briefing.cards.end() && over->lastInbound.has_value() &&
+                   &view.Situations()[Held(over->lastInbound)] == &*inbound);
     Assert::IsFalse(std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::Raid; }));
   }
 

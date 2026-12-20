@@ -6,6 +6,7 @@
 #include "Desk.h"
 #include "Ledger.h"
 #include "Order.h"
+#include "Track.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -176,8 +177,11 @@ void FoldRaids(const PlaceView& _view, std::vector<BriefingCard>& _cards, std::v
 /// Folds the "Handled for you" cards of each raid that is over into one card (UIDesignSystem.md 6.2). A
 /// raid is one story (D163): once every inbound situation of its contact has ended, a siege it laid at
 /// one of its places carries it on. The siege's card stands for the raid, and names its contact; the
-/// raid's ended arrivals are held back, and it is over only when the siege ends.
-void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions, std::vector<BriefingCard>& _handled)
+/// raid's ended arrivals are held back, and it is over only when the siege ends. A raider that reached
+/// its last place, or that a shadow named on its way there, holds it back too, until the place's word
+/// from after that is heard (A-15).
+void FoldRaidsOver(const PlaceView& _view, const StarSystem& _system, SimTime _now, std::vector<BriefingCard>& _decisions,
+                   std::vector<BriefingCard>& _handled)
 {
   const std::span<const SituationReading> readings = _view.Situations();
   const auto situationOf = [&](const BriefingCard& _card) -> const SituationReading*
@@ -199,8 +203,10 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
     }
   }
 
-  for (const auto& [region, contact] : raids)
+  for (const auto& raid : raids)
   {
+    const PlaceId region = raid.first;
+    const ForceId contact = raid.second;
     // Over when every inbound situation the contact raised in the region has ended, wherever it is.
     std::vector<std::uint32_t> places;
     std::optional<SimTime> first;
@@ -227,6 +233,70 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
       continue;
     }
 
+    // Its arrivals are held back, while the raid waits for a siege's end or a place's word.
+    const auto holdBack = [&]()
+    {
+      std::erase_if(_handled,
+                    [&](const BriefingCard& _card)
+                    {
+                      const SituationReading* reading = situationOf(_card);
+                      return reading != nullptr && reading->report.region == region &&
+                             reading->report.situation.about.kind == SituationKind::UnknownContactInbound &&
+                             reading->report.situation.contact == contact;
+                    });
+    };
+
+    // A-15: the inbound situation that ended last, and why, as the seat knows it. A contact a shadow
+    // named is followed on the seat's own track until it arrives, turns away or is lost. One that
+    // arrived has the last word from its place: until the place's word from after the arrival is
+    // heard, the raid is not over.
+    std::optional<std::size_t> lastInbound;
+    for (std::size_t index = 0; index < readings.size(); ++index)
+    {
+      const SituationReading& reading = readings[index];
+      const Situation& situation = reading.report.situation;
+      if (reading.report.region == region && situation.about.kind == SituationKind::UnknownContactInbound && situation.contact == contact &&
+          situation.ended == last)
+      {
+        if (!lastInbound.has_value() || situation.endedBecause == SituationEnd::Arrived)
+        {
+          lastInbound = index;
+        }
+      }
+    }
+    SituationEnd because = SituationEnd::Unrecorded;
+    const SettlementReading* word = nullptr;
+    if (lastInbound.has_value())
+    {
+      const Situation& situation = readings[*lastInbound].report.situation;
+      const BodyId place{static_cast<std::uint16_t>(situation.about.subject)};
+      because = situation.endedBecause;
+      if (because == SituationEnd::Identified)
+      {
+        const Track* track = _view.Find(contact);
+        const std::optional<SituationEnd> seen = track == nullptr ? std::optional<SituationEnd>(SituationEnd::Lost)
+                                                                  : NotInboundBecause(*track, _now, _system, place, _view.Cover());
+        if (!seen.has_value())
+        {
+          holdBack();
+          continue;
+        }
+        because = *seen;
+      }
+      if (because == SituationEnd::Arrived)
+      {
+        // The word that ends it says the raiders have gone, or that they lay siege.
+        word = _view.FindSettlement(place);
+        const bool there = word != nullptr && std::ranges::binary_search(word->report.contacts, contact);
+        if (word == nullptr || (word->report.at < *situation.ended && !there) || (there && !word->report.siegeSince.has_value()))
+        {
+          holdBack();
+          continue;
+        }
+        last = std::max(*last, word->report.at);
+      }
+    }
+
     // A siege standing at one of its places when it arrived, laid by it or joined: the raid goes on
     // until it ends (D163).
     std::vector<std::size_t> sieges;
@@ -251,6 +321,12 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
         }
       }
     }
+    if (word != nullptr && word->report.siegeSince.has_value() && sieges.empty() && endedSieges.empty())
+    {
+      // The place's word tells of a siege its governor has not yet reported as a situation.
+      holdBack();
+      continue;
+    }
     if (!sieges.empty())
     {
       const auto ofSiege = [&](const BriefingCard& _card)
@@ -269,14 +345,7 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
           }
         }
       }
-      std::erase_if(_handled,
-                    [&](const BriefingCard& _card)
-                    {
-                      const SituationReading* reading = situationOf(_card);
-                      return reading != nullptr && reading->report.region == region &&
-                             reading->report.situation.about.kind == SituationKind::UnknownContactInbound &&
-                             reading->report.situation.contact == contact;
-                    });
+      holdBack();
       continue;
     }
     if (siegeEnded.has_value())
@@ -339,6 +408,13 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
     folded.region = region;
     folded.contact = contact;
     folded.ended = last;
+    folded.lastInbound = lastInbound;
+    folded.endedBecause = because;
+    if (word != nullptr)
+    {
+      folded.placeWord = word->report.at;
+      folded.fought = word->report.fought;
+    }
     if (sack.has_value())
     {
       folded.sacked = transmissions[*sack].transmission.plundered;
@@ -498,7 +574,7 @@ Briefing ReadBriefing(const PlaceView& _view, const StarSystem& _system, const D
   }
 
   FoldRaids(_view, decisions, handled);
-  FoldRaidsOver(_view, decisions, handled);
+  FoldRaidsOver(_view, _system, _inputs.now, decisions, handled);
 
   std::vector<BriefingCard> needsYou;
   std::vector<BriefingCard> yoursToChange;
