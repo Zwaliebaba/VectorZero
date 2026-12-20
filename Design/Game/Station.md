@@ -10,11 +10,11 @@ The owner ruled on the plan on 15 December 2026, and four decisions stand from t
 
 **Set aside:** a spire standing on the ice; every module in orbit, which D193 does not allow a mine; the home alone as a station.
 
-**Decided (D297). The station and the ships are models.** Blender scripts in the repository build each part, and a tool bakes them into the build. The bodies stay procedural. It amends D181's "no image assets". The leader recommended a kit of parts generated in the game's own code, and the owner chose models.
+**Decided (D297). The station and the ships are models.** They are files the owner edits and the game reads (D316, below); Blender scripts in the repository built each part first. The bodies stay procedural. It amends D181's "no image assets". The leader recommended a kit of parts generated in the game's own code, and the owner chose models.
 
-**Set aside:** the kit in code; a solid marched in the pixel shader; models made by hand or bought. Hand work may replace a scripted part later, through the same baker.
+**Set aside:** the kit in code; a solid marched in the pixel shader; models made by hand or bought. Hand work has since taken over from the scripts: the files are the owner's (D316).
 
-**Decided (D316). The models are files the owner edits, and the game reads them.** Each of the 26 parts is a file in `GameData/Models/`, a glTF 2.0 binary since D317. The owner edits a part by hand in Blender and exports it over its file, and the game reads the files from beside the executable at every launch (ADR-076). A file that cannot be read stops the launch with its name and line, as a station that cannot be read did before (D308). The scripts wrote the files once, on 16 December 2026, the same geometry byte for byte, and are kept under `Tools/StationModels/Seed/` as a record; run again, they would overwrite the owner's edits. An edit changes a part's shape and not the assembly: the module heights, the Dock's berths and Command's lock stay numbers in the code. **Set aside:** OBJ files baked into the executable as before; `.blend` files baked by Blender; keeping the scripts as the source beside the files. *Amended by D317.*
+**Decided (D316). The models are files the owner edits, and the game reads them.** Each part is a file in `GameData/Models/`, a glTF 2.0 binary since D317. The owner edits a part by hand in Blender and exports it over its file, and the game reads the files from beside the executable at every launch (ADR-076). A file that cannot be read stops the launch with its name and line, as a station that cannot be read did before (D308). The scripts wrote the files once, on 16 December 2026, the same geometry byte for byte, and are kept under `Tools/StationModels/Seed/` as a record; run again, they would overwrite the owner's edits. An edit changes a part's shape and not the assembly: the module heights, the Dock's berths and Command's lock stay numbers in the code. **Set aside:** OBJ files baked into the executable as before; `.blend` files baked by Blender; keeping the scripts as the source beside the files. *Amended by D317.*
 
 **Decided (D317). The files are glTF 2.0, and the surfaces' colours are theirs.** Each part is one `.glb`, exported from Blender, in place of the OBJ files of D316. The six surfaces take their colours from the files: hull, panel, glass, truss and accent from a material's base colour, and the lamp from its emission. A material's colour is the same in every part that uses it, so the station keeps one palette, and a file that disagrees stops the launch with both names. The Shield's glow keeps the colour of the [O III] line in the code (D193); its material in a file only marks the part as glow. The colours no longer follow the interface's theme. The places ships dock or stand at, such as the Dock's berths and Command's lock, are named empties in the files. **Set aside:** OBJ with colours read from one shared material file, which Blender's exporter does not write; the glow's colour from the files, which would let it leave the physics.
 
@@ -24,7 +24,7 @@ The owner ruled on the plan on 15 December 2026, and four decisions stand from t
 
 **Set aside:** the player's own station, sent ahead; leaving it unsaid; flying the ship by hand; opening already docked.
 
-**Decided (D299). The station is built before G0's build is cut.** C-12's runs and the cut wait for it, and the runs are made once, on the build that is cut. The leader recommended building it after the cut, as the art pass's answer, because the first sitting is G0's subject and the pipeline was not yet measured. The owner chose to cut with it.
+**Decided (D299). The station is built before G0's build is cut.** The cut waits for it. C-12's runs are made once, on the build with the station, at G0's day 0 and before the cut (D339). The leader recommended building it after the cut, as the art pass's answer, because the first sitting is G0's subject and the pipeline was not yet measured. The owner chose to cut with it.
 
 ## 3. The station
 
@@ -193,13 +193,11 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **Set aside (D351):** an authored pull-back from the ember to the whole station, which must travel 450 m and turn 97 degrees, so it is either a move of some seven seconds that delays the control or the whip it replaces, and D330 has no move carry the camera from one job to the next; a clamp seen closing at the lock, since the parts are the owner's files (D316) and carry no moving clamp, and one half a metre long would be 2 px on the phone from the side shot's 230 m; and a sound for the lights, where the music enters (D330).
 
-**A reading. The thrusters' time may grow** so that the tail still swings clear of Command, and D327's figures for the course change with it. ADR-073 carries the figures as they are built and measured.
-
 **Set aside:** about 90 seconds, and about three minutes; no wreck, a wreck in the film alone, and a wreck a ship can be sent to before the cut, which would be a new rule and a change to the save; a storyboard now with the build after the cut, and the design alone with no date; the background's loop under the whole film, and two pieces of music; and the core's cooling left unseen.
 
 ## 6. How it is drawn
 
-**From Blender to the build.** *Amended by D316: the parts are now files the owner edits and the game reads at launch, and what follows is how they were first made.* A script under `Tools/` builds each part in Blender: a section for each module and level, the collar, the trusses, the four hulls. It needs no hand work, so a part is a diff that can be reviewed. A baker turns the parts into one table of positions, normals and a material index, in the game's own layout, and the build compiles that in as it compiles shaders. The baked table is committed, so the Windows build needs no Blender. The executable reads no model format, so R14 stands: Blender is a tool and never ships.
+**From Blender to the build.** The parts are `.glb` files in `GameData/Models/`, which the owner edits in Blender and the game reads at every launch with its own loader (D316, D317; ADR-076, ADR-077). They were first written by scripts, kept as a record under `Tools/StationModels/Seed/`, and until D316 a baker compiled them into the build as one table. R14 stands: Blender is a tool and never ships.
 
 **Materials, no textures.** A part's faces carry one of a few materials: hull, panel, glass, lamp, truss, accent and the Shield's glow, coloured by the files since D317. Light does the rest. Textures can come later without changing the layout. *Amended by D317, D319 and D320: the colours are the files', the lamps light, and the parts carry textures, which add to the layout.*
 
@@ -226,13 +224,13 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **The renderer gains** a depth buffer and one lit pipeline for triangles. The planet, the star and the text stay as they are, and the station is drawn over the body's disc.
 
-**Decided (D307). The station's views have the system map's sky.** Behind the station, on the base screen, in the developer bench and in the arrival, the stars are the system map's, laid on the sky by direction (D223, ADR-052), in place of the base screen's flat field. They stay fixed to the sky, so they move as the camera turns or glides to the Dock (D302) and in the arrival's free look, and never with the screen. They are faint, and dimmer while a sunlit moon or station fills the view, as an eye or a camera sees them at 1.3% of Earth's light (D193). **Set aside:** stars in the bench alone, which leaves the base screen's flat field to slide with the screen once the camera moves; and more or brighter stars, which the light out here does not allow.
+**Decided (D307). The station's views have the system map's sky.** Behind the station, on the base screen and in the arrival, the stars are the system map's, laid on the sky by direction (D223, ADR-052), in place of the base screen's flat field. They stay fixed to the sky, so they move as the camera turns or glides to the Dock (D302) and in the arrival's free look, and never with the screen. They are faint, and dimmer while a sunlit moon or station fills the view, as an eye or a camera sees them at 1.3% of Earth's light (D193). **Set aside:** stars in the bench alone, which leaves the base screen's flat field to slide with the screen once the camera moves; and more or brighter stars, which the light out here does not allow.
 
 **Decided (D312). Light is shown as it is.** The 3D passes light in linear terms, and what they draw is encoded to sRGB on its way to the screen. This covers the station, the ships, the bodies, the limb and the Shield's glow, on the base screen, in the arrival and on the system map. Until now a lit value went to the display unencoded, so whatever lay in shadow or in low light showed several times darker than it is. The ice in low sun read 9 of 255 where it should read about 38, and the backlit station's fill of 6 percent read near black. The interface, its panels, text and marks, keeps its colours exactly. Shadows and terminators come up on every 3D view, the base screen's approved look among them, so the owner sees before and after. **Set aside:** leaving it as it was; and doing it in the art pass after the cut. **Confirmed the same day:** C-25 keeps the far discs' look, the system map's planets and Hollin, because their palettes were tuned in display space; the owner had them re-authored for linear light before the cut, as C-27, rather than left to the art pass or kept as tuned art.
 
-**The pipeline's cost is not known.** ADR-045's figures are estimates, and this adds depth and lit triangles on the ARM64 tablet. An ADR's figures are measured, so the first step is a spike on the device, and the ADR is written from its figures.
+**The pipeline's cost on the devices is not yet known.** C-14's spike is built and ADR-072 is written from it, with the Shield's figures on x64 measured. The rest of x64 and the ARM64 tablet wait on the owner's runs at G0's day 0 (D339).
 
-**Previews on Linux.** Blender renders the parts for the owner's approval. The screen's preview draws the baked table with a small software rasterizer, as it mirrors the shaders today.
+**Previews on Linux.** Blender renders the parts for the owner's approval. The screen's preview draws the parts' files with a small software rasterizer, as it mirrors the shaders today.
 
 **Frames at rest.** Today the screen does not redraw to animate. The station keeps that: it draws when something changes or is dragged, and stops a few frames after it settles (ADR-072).
 
@@ -250,13 +248,11 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 
 **Other bases** (D296). An outpost on Veil and the colony at Marrow use the same parts, shorter: fewer collars, and Command stops at 4 (D314).
 
-**Tests and previews.** `BaseViewTests` reads marks from the layout and taps their centres, so its 86 tests should hold if the layout's meaning holds. The 53 preview scenarios of the base are remade, and their phone taps at fixed pixels move.
+**Tests and previews.** `BaseViewTests` reads marks from the layout and taps their centres, and the preview's scenarios of the base are drawn from the station.
 
 ## 9. Risks, and what is open
 
-- **The cut waits on a pipeline not yet measured.** C-14 goes first and alone for that reason. If its figures are bad on the tablet, the fallback is the station drawn once to a texture and redrawn only on change, and the owner hears before C-16 starts.
-- **The look disappoints.** Scripted parts can read as crates on a pole. The owner sees renders at C-15 and approves shapes before the screen is built on them.
-- **Reach on a phone.** Ten callouts beside a spire at 70 mm are tight. If they do not fit at 9 mm, the phone keeps a list beside a smaller spire.
+- **The pipeline is not yet measured on the tablet.** C-14 went first and alone for that reason. If its figures are bad on the tablet at G0's day 0, the fallback is the station drawn once to a texture and redrawn only on change.
 - **G0 measures a longer opening.** The arrival adds about two minutes before the first build since D330. `Tools/G0Report` must still read the first sitting as it does, and C-39's tests hold that it does.
 
 **Decided (D302). The shapes' direction.** From C-15's first renders, the owner approved the stacked spire, its order from the mast to the keel (Array, Lab, Command, Dock, Habitat, Shipyard, Depot, the keel), and levels shown as a count of tanks, rings, dishes and arms. Under D193 the leader returned three corrections the same day: no wings or fins on a hull, a fission reactor at the keel in place of solar arrays, which would gather 18 W/m² out here, and radiators where heat is made.
@@ -281,5 +277,3 @@ The ship is never eased, sped up or slowed for the picture; the lenses' jobs, th
 **A reading, in D357.** `truss` is darker, (0.24, 0.245, 0.25) where it was (0.352, 0.353, 0.35), the middle value between hull and panel: the review's, applied by the leader in every file without a question to the owner. And the Trader's accent became `truss`, where the review left it between `panel` and `truss`. In the build frame: the gantries stand 2.8 m further out than the old cage's faces, which opens the gates to 30 m; each has two braces that cross, in two layers, where the old face had two that met at a node half way up; and each lamp housing shows a strip on its outer and its inner face, eight lit faces for the review's four strips, so that one is seen from either side. Its lamps burn at the station's share, a quarter while it recovers (D284).
 
 **Open, for the owner:** the lit look on the device, from C-14, in C-12's runs; and with it, D360's three switches: the lit rooms beside the look as built, the frame time at four samples, and what the depth drawn first saves.
-
-**The pages that follow the build.** `Game/System-Map-Look.md` 2.15 and `Game/Playtest-8-December.md` 2.17, `UIDesignSystem.md` 7 and 10 and `Game/Story.md` carry a line for the decisions above and describe today's build until the station replaces it; each is rewritten in the pull request that changes what it describes. ADR-041, ADR-047 and ADR-050 gain their amendments the same way, and the pipeline gets an ADR of its own at C-14.

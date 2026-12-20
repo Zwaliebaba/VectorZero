@@ -1,6 +1,6 @@
 # ADR-061 — The seat hears of a request
 
-Status: accepted for review, 11 December 2026. The logic half of SB.6's rail cards: how a governor's request reaches the seat's view, and how the seat drafts the order the request asks for. The cards themselves follow.
+Status: accepted for review, 11 December 2026. The logic half of SB.6's rail cards: how a governor's request reaches the seat's view, and how the seat drafts the order the request asks for. The cards themselves are ADR-062.
 
 ## Context
 

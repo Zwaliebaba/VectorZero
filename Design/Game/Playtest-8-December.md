@@ -56,13 +56,13 @@ Hollin's period is 25.2 years and Marrow's 27.9, so their synodic period is 262 
 
 **Saves.** The save holds the system's kind, not its groups, and the loader rebuilds Valen with `MakeValen`. A first week already under way therefore takes Marrow's new orbit when it is loaded, and the format does not change.
 
-**Decided (D186). The system map is tilted only.** The Tilted and Flat switch is removed from the system map's controls, which keep the framing menu, zoom and recenter. This amends D178. The owner gave no reason, so none is written.
+**Decided (D186). The system map is tilted only.** The Tilted and Flat switch is removed from the system map's controls, which kept zoom and recenter; the framing menu went with D219. The rule is D178's now (`System-Map-Look.md` 2.15). The owner gave no reason, so none is written.
 
-**Decided (D187). Every zoom on the system map keeps the middle of the map fixed, in and out.** This covers the + and − buttons, the keys, the wheel and a pinch. The owner's report: zooming in kept what was in the middle, but zooming out did not, and the sun drifted towards the lower right.
+**Superseded (D187, overruled by D219). On 8 December every zoom on the system map kept the middle of the map fixed, in and out.** Since D219 a pinch zooms about the fingers, and since D220 and D323 the wheel about the cursor; the buttons and the keys still zoom about the middle (`System-Map.md` 2.19). The owner's report that day: zooming in kept what was in the middle, but zooming out did not, and the sun drifted towards the lower right.
 
 **The cause.** The buttons and the keys already zoomed about the middle. The wheel and a pinch zoomed about the pointer, as the Desk's map does (S5.2). Zooming out about a pointer at the lower right draws everything towards it. Once the view reached D176's widest, one and a half times the inner system, each further notch still moved the centre as if the view had widened, and the screen then held the width about the moved centre. The view therefore slid on with nothing zooming: measured at 838, 1,611 and 2,385 pixels after successive notches on the tablet.
 
-On the system map the wheel and a pinch now zoom about the middle. A pinch's two-finger drag still pans. At the widest the view stops, and the centre does not move. The Desk's map is unchanged.
+The fix of that day made the wheel and a pinch zoom about the middle, and stopped the view at its widest with the centre still.
 
 **Decided (D190). D184's research step queues a second item.** It becomes: research the settler ship, and queue a second item, the guard ship. The Lab queues two (`Outpost-Modules.md` 3.1, research), and a waiting item counts as in flight (ADR-038). So at the standing-answer step, the survey ship's flight and the two items make three things in flight, as D50 asks. Without the second item, SA.7's scripted newcomer had two: every 8 to 21 minute build of the steps before had landed (ADR-042, measured). D184's order otherwise stands.
 
@@ -74,7 +74,7 @@ The guard ship is the second item because a newcomer at Lab 1 can afford any tie
 2. Hollin's label yielding;
 3. a smaller margin, derived.
 
-The first works. On the system map, a body's label whose four places (right, left, above, below) are all taken now tries above, then below, once more, each moved on past the marks it would cover. On the tablet Marrow's label stands above its mark, clear of Hollin's planet and of the Tessaly pointer's box and leader line. The margin stays at a quarter. The Desk's map and the other users of the placer are unchanged. The phone stays as it was: on its narrow map Marrow's label is left off and its mark keeps its target.
+The first works. On the system map, a body's label whose four places (right, left, above, below) are all taken now tries above, then below, once more, each moved on past the marks it would cover. On the tablet Marrow's label stands above its mark, clear of Hollin's planet and of the Tessaly pointer's box and leader line. The margin stays at a quarter. The other users of the placer are unchanged. The phone stays as it was: on its narrow map Marrow's label is left off and its mark keeps its target.
 
 **Decided: everything the game shows follows the right physics.** This is the owner's principle, given with D193, and a decision in its own right. **Amended (D328):** sound is an exception. The arrival's engine is heard from where it is, though in vacuum nothing would carry it (`Game/Sound.md`). **Amended (D355):** the arrival's burn is seen as a plume, the second exception (`Game/Station.md` section 5).
 
@@ -122,8 +122,7 @@ The star on the system map is drawn by a pixel shader of its own, from noise, wi
 - **Its surface** darkens toward the limb, as a real star's does, and reddens from white-yellow at the centre to deep orange at the edge.
 - **Fine cells of granulation** boil slowly over it. Faint spots turn with it, and bright faculae show near the limb.
 - **A corona** is added round it: a steep glow from the limb, and softer streamers that drift.
-- **The star and its corona are the same size at every framing,** so the star still reads as the system's light zoomed out past Tessaly.
-- **Labels near it sit on all but opaque plates,** so the corona never washes out their text.
+- **The star's size follows the size rule every disc follows** (D200, `System-Map-Look.md` 2.18). On 8 December it was one size at every framing.
 
 **The planets are lit from it.**
 - **On the map,** each planet's terminator faces the star where the star is drawn.
@@ -216,7 +215,7 @@ This amends D181's "land, ocean and cloud". ADR-041 holds the engineering.
 - **A far place is drawn where its known orbit puts it now,** with what is on it as last reported. Its light would show it up to 78,000 km behind (Tessaly, 4.8 light-hours), which is invisible at the map's scale.
 - **Orbits are circles.** Distant moons' real paths loop under the solar tide, by about 28,000 km over three weeks at Marrow (ADR-044).
 - **Groups do not pull on one another.** Hollin would perturb Tessaly over centuries.
-- **Map sizes are a convention ordered by true radius (D199).** Every disc is drawn from its body's true radius by one compressed, strictly increasing curve, so a larger body is always drawn larger, but not in true proportion: at true scale every moon would be invisible. Marks of ships and contacts are symbols. Labels sit where they fit. Nothing is computed from any of these sizes.
+- **Map sizes are a convention ordered by true radius (D199).** Every disc is drawn from its body's true radius by one compressed, strictly increasing curve (D200's size rule, `System-Map-Look.md` 2.18), so a larger body is always drawn larger, but not in true proportion: at true scale every moon would be invisible. Marks of ships and contacts are symbols. Labels sit where they fit. Nothing is computed from any of these sizes.
 - **The system is flat for now.** Inclinations of 0 to 7° come after G1 (D59; GameDesign 3.4).
 
 Audit item 9, Hollin's picture, is closed by D196.
@@ -237,20 +236,11 @@ ADR-041 holds the engineering.
 
 **Why.** The group's mark stands for the group, and a group seen as one world from afar is seen as its giant.
 
-**Decided (D197). The sun scales with the zoom, clamped.** In the owner's words, a sun of one size at every framing is "not nice": it should get smaller as the map zooms out. D189 had drawn it at a fixed 9 mm.
-
-- **Its radius follows the map's scale.** It is 9 mm at the home framing, the inner system the map opens on. It halves when the view is twice as wide, and doubles when the view is half as wide.
-- **It is clamped,** to a floor of 2 mm and a cap of 18 mm.
-  - The cap was picked from the previews. One step of + from the inner system reaches it. At 24 mm the sun swamped a phone's map and crowded the tablet's labels.
-  - In the system screen the map widens to at most 1.5 times the inner system (D176), so the sun is never smaller than 6 mm there. The floor binds only on the Desk's map, which zooms out further.
-- **Its corona scales with it,** so the glow never dwarfs a small sun.
-- **Everything that keeps clear of the sun uses the same size:** labels, marks and the room left round it.
-- **Planet marks stay fixed in size.** That was not part of the request. *Superseded by D199, below: every disc is sized by true radius.*
-- **The surface still boils** at four frames a second, as D189 has it.
+**Superseded (D197, overruled by D200). The sun scales with the zoom.** In the owner's words, a sun of one size at every framing is "not nice": it should get smaller as the map zooms out. D189 had drawn it at a fixed 9 mm. D197 scaled it with the zoom between a floor of 2 mm and a cap of 18 mm, measured from a home framing that D219 removed. The sun now follows the size rule every disc follows, with no cap (D200, `System-Map-Look.md` 2.18).
 
 ADR-043 holds the engineering.
 
-**Why.** On a map whose scale changes, an object that keeps its size reads as part of the chrome, not the system. Clamping keeps the sun visible far out, and keeps it from crowding the map close in.
+**Why.** On a map whose scale changes, an object that keeps its size reads as part of the chrome, not the system.
 
 **Set aside:**
 
@@ -259,12 +249,12 @@ ADR-043 holds the engineering.
 
 **Decided (D198). The defence module is called the Shield.** One name on every screen: "Shield" where none is built, "Shield 1", "Shield 2" and up once it is, and "A shield round the base, which fights on its own" as its description. The research that opens Shield 2 and up, Dug-in defences, is called Hardened shield. D54's "inside the walls" becomes "behind the shield", in what the player reads and in the design's prose; the rule is unchanged. Only text changes: the code keeps `ModuleKind::Defenses` and its `walls` fields, and the save and the logs' column names are as they were. The overhaul's decisions before D198 (D131 to D137, and `Outpost-Modules.md` section 3's measurements) keep "Defences", "the walls" and "Dug-in defences" as they were written; they mean the Shield and Hardened shield.
 
-**Decided (D199). Map disc sizes are ordered by true radius.** The owner spotted the problem at the home framing. The map drew Marrow, a moon, about four times larger than Hollin, its primary of 8 Jupiter masses:
+**Decided (D200, which keeps D199's radii). Map disc sizes are ordered by true radius.** The owner spotted the problem at the home framing. The map drew Marrow, a moon, about four times larger than Hollin, its primary of 8 Jupiter masses:
 - Hollin was a group mark at a fixed 4.5 or 9 mm (D176).
 - Marrow was a body disc of up to 22 mm, shrunk only to keep clear of its neighbours.
 - D197's floor had the same flaw: a 2 mm sun would have been smaller than Hollin's 9 mm mark.
 
-**Every body and the star has a true radius in the model.** These are proposed for the owner's review:
+**Every body and the star has a true radius in the model.** The owner adopted these with D200:
 
 | Body | Radius | Why |
 |---|---|---|
@@ -277,45 +267,7 @@ ADR-043 holds the engineering.
 
 The raiders' base, a small captured moon, would be about 250 km. It is not in the client's map of the system, so its radius is not modelled yet. Arden's bodies have none, and are drawn at a stand-in of 1,000 km.
 
-**One rule sizes every disc,** the star's and every body's:
-- It is a compressed, strictly increasing curve of the true radius: the radius to the power 0.3.
-- That is multiplied by the map's zoom: the home framing's width over the view's, as D197 defined it.
-- The result is softly capped at 18 mm.
-
-Why 0.3. Valen is 8.9 times Hollin's radius and Hollin 46 times Cradle's. To the power 0.3 those become 1.9 and 3.2. So the sun reads clearly larger than the giant, and the giant clearly larger than its moons, and the moons are still seen. At the power 1, true proportion, a moon would be a hundredth of a millimetre.
-
-**Sizes in millimetres at each zoom.** The zoom is 1 at the home framing. It is 0.67 at the system screen's widest, and 2 after one step of +. It is held between 0.2 and 6, and 6 is also where it sits for the home group's framing and closer.
-
-| | far out (0.2) | widest (0.67) | home (1) | one step in (2) | close in (6) |
-|---|---|---|---|---|---|
-| Valen | 2.0 | 6.3 | 9.0 | 14.4 | 18.0 |
-| Hollin | 1.0 | 3.4 | 5.0 | 9.3 | 16.9 |
-| Veil | 0.4 | 1.2 | 1.8 | 3.6 | 9.8 |
-| Cradle | 0.3 | 1.1 | 1.6 | 3.2 | 8.9 |
-| Tessaly Reach | 0.3 | 1.0 | 1.5 | 2.9 | 8.2 |
-| Marrow | 0.3 | 1.0 | 1.5 | 2.9 | 8.2 |
-
-**The order always holds.**
-- The floor is the zoom being held, not a floor on each disc. Far out every disc shrinks by the same factor, so no primary and moon are flattened to one size.
-- The cap is a hyperbolic tangent, so two discs near it keep their order.
-
-**This replaces the old size rules:**
-- D176's fixed size for a group drawn as one world;
-- D197's fixed planet marks;
-- the shrinking of each body to keep clear of its neighbours.
-
-**What the new rules do:**
-- **A group with a modelled primary,** as Hollin, is drawn as one world only when all its moons are within a target of its centre. It is drawn there, at the primary's size.
-- **Otherwise the primary is drawn at its centre,** and the moons apart round it.
-- **Discs that meet keep their sizes.** On a phone, Cradle and Veil meet each other and Hollin's disc in the home group's framing. One factor applied to everything was set aside: Marrow sits close beside Hollin at the home framing, so it would have shrunk the sun there too.
-- **Taps keep a target of at least half of 9 mm** whatever a disc's drawn size.
-- **Labels and obstacles use the drawn sizes.**
-- **On a phone the zoom is held to 2, not 6.** This is the owner's answer to the crowded Hollin group.
-  - The phone's home-group framing also has half again as much room round the moons' rings.
-  - Hollin, its moons and their labels then fit on the narrow map.
-  - The far places' pointers at the edge keep clear of Hollin's disc, as they keep clear of the sun.
-  - At the phone's held zoom Hollin is 9.3 mm, and Veil and Cradle are 3.6 and 3.2 mm.
-  - Everywhere else the same rule applies.
+**One rule sizes every disc,** the star's and every body's. The rule of 8 December, the true radius to the power 0.3 times the map's zoom with a soft cap of 18 mm, was replaced the same day by D200's rule with no cap: (R/R☉)^0.42 times the cube root of the map's scale. `System-Map-Look.md` 2.18 has it, with the sizes at each scale; D199's table of sizes and its phone zoom are in git.
 
 ADR-043 and ADR-040 hold the engineering.
 
