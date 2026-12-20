@@ -277,11 +277,17 @@ TrackReport ReportAt(const TrackReport& _report, SimTime _now, const StarSystem&
 
 bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, BodyId _settlement, std::span<const SensorCover> _cover)
 {
+  return !NotInboundBecause(_track, _now, _system, _settlement, _cover).has_value();
+}
+
+std::optional<SituationEnd> NotInboundBecause(const Track& _track, SimTime _now, const StarSystem& _system, BodyId _settlement,
+                                              std::span<const SensorCover> _cover)
+{
   const TrackReport& seen = _track.Current().report;
   const TrackAssessment assessment = AssessTrack(seen, _now, _system, _cover);
   if (assessment.state == TrackState::Lost)
   {
-    return false;
+    return SituationEnd::Lost;
   }
   // A bounded contact is judged where its last seen line has carried it, not at the nearest point of
   // its circle: the circle grows without end, and would in time bring a contact sitting at its own
@@ -291,12 +297,23 @@ bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, Bod
   {
     report.positionMeters = assessment.positionMeters;
   }
-  if (IsAt(report, _system, _settlement) || MovingAway(report, _system, _settlement))
+  if (IsAt(report, _system, _settlement))
   {
-    return false;
+    return SituationEnd::Arrived;
   }
-  return EarliestArrival(report, _system, _settlement) - _now < SimDuration::Hours(INBOUND_REACH_HOURS) ||
-         CourseLeadsInto(report, _system, _settlement, _now);
+  // A dark contact is judged on the line it was last seen on, which may carry it past the settlement
+  // while it brakes unseen: that it no longer threatens says only that it was lost from view.
+  const SituationEnd notBound = assessment.state == TrackState::Held ? SituationEnd::TurnedAway : SituationEnd::Lost;
+  if (MovingAway(report, _system, _settlement))
+  {
+    return notBound;
+  }
+  if (EarliestArrival(report, _system, _settlement) - _now < SimDuration::Hours(INBOUND_REACH_HOURS) ||
+      CourseLeadsInto(report, _system, _settlement, _now))
+  {
+    return std::nullopt;
+  }
+  return notBound; // bound elsewhere, or no longer within reach
 }
 
 } // namespace CommonLogic
