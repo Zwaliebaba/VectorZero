@@ -270,6 +270,14 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
   }
   ChamberlainHint hint = ModuleHint(_kind, _state, module);
   hint.waiting = _state.QueuedLevel(module) > _state.Level(module);
+  // A level from the fourth up at home that only lacks parts: the Shipyard makes them first (D389; C-66), a
+  // wait while it cannot.
+  if (!hint.waiting && RefusalFor(_state, module, SiteFor(_state, module)) == BuildRefusal::PartsShort)
+  {
+    hint.point = HintPoint::Parts;
+    hint.site = _state.SiteOf(ModuleKind::Shipyard).value_or(NO_SITE);
+    hint.waiting = PartsRefusalFor(_state).has_value();
+  }
   return hint;
 }
 
@@ -432,7 +440,10 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
   const std::optional<ChamberlainHint> need = CharterNeed(_view, _system, _home, _now);
   if (need.has_value() && need->waiting && _home.state.Level(ModuleKind::IceWorks) < CHARTER_ICE_WORKS_LEVEL)
   {
-    if (const ChamberlainHint ice = NextLevel(HintKind::Charter, _home.state, ModuleKind::IceWorks); !ice.waiting)
+    // Parts already being made for it are waited for, as the level itself would be.
+    const bool making = std::ranges::any_of(_home.ships, [](const QueuedShipReport& _ship) { return _ship.parts > 0; });
+    if (const ChamberlainHint ice = NextLevel(HintKind::Charter, _home.state, ModuleKind::IceWorks);
+        !ice.waiting && !(ice.point == HintPoint::Parts && making))
     {
       return ice;
     }

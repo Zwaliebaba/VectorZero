@@ -283,10 +283,10 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
     SiteOffer refused;
     refused.kind = order.module;
     refused.refusal = record.refusal;
-    refused.commandLevelNeeded =
-      CommandFor(order.module, m_report->state.NextLevel(order.module, order.outpostSite != CommonLogic::NO_SITE
-                                                                         ? std::optional<std::int32_t>{order.outpostSite}
-                                                                         : std::nullopt));
+    // The level it would have been, by the outpost as last heard, so that what it lacked reads against it.
+    refused.level = m_report->state.NextLevel(
+      order.module, order.outpostSite != CommonLogic::NO_SITE ? std::optional<std::int32_t>{order.outpostSite} : std::nullopt);
+    refused.commandLevelNeeded = CommandFor(order.module, refused.level);
     RailItem news;
     news.section = RailSection::News;
     news.title = std::format(L"{} was not built", ModuleLabel(order.module));

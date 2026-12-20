@@ -50,8 +50,10 @@ The first three after `NoSuchOutpost` are `CommonLogic::PartsRefusalFor`, which 
 
 **Scaffolds.** `Outpost::Desc` gains `parts`, so a test gives an outpost a count as it starts, as it gives its levels.
 
+**The hints.** D261's charter raises the Ice Works to level 4 while it waits, and that level now needs a part. Where the next level a hint wants is refused only for want of parts, the hint points at a batch at the Shipyard instead (`HintPoint::Parts`, appended), on the Shipyard's site. It waits while the Shipyard cannot make one, and the charter's own wait is shown while a batch is in the queue. Once the part is held, the level is hinted again. The rail says "Make parts for the Ice works". Its tap opens the Shipyard's sheet, which orders a batch from C-67.
+
 **The client's words,** until C-67 shows parts:
-- `PartsShort` reads "Needs 1 part; 0 held. The Shipyard makes them.";
+- `PartsShort` reads "Needs 1 part; 0 held. The Shipyard makes them.", and the log's line for a refused build reads it against the level the build was for;
 - `NotAtHome` reads "Parts are made at the home settlement only.";
 - the Shipyard's queue names a batch "Parts, a batch of 1";
 - the order reads "Make parts" on the map's transit and "parts ordered" in the seat's lines;
@@ -62,8 +64,12 @@ The first three after `NoSuchOutpost` are `CommonLogic::PartsRefusalFor`, which 
 - **The figures.** `CheckTables.py` pairs `PARTS_FROM_LEVEL`, `PARTS_BATCH`, the part's cost and the batch's minutes with `Tables.py`'s `W_PARTS_*`: 117 pairs hold.
 - **The save.** Each outpost grows by 4 bytes, and a batch in the queue by 4 more. Stage A's save lifts to 7,525 bytes, against 7,521 with C-60: 4 for its one outpost.
 - **The report.** A report without parts or a batch keeps its bytes. The home's count adds 4 bytes, and each batch 4. `AReportCarriesThePartsAndABatch` measures the 8.
+- **The newcomer** (`ChamberlainHintTests::ANewcomerOnTheHintsFoundsAColonyByDayTwentyEight`, the bench's seed and stream):
+  - with C-60, before parts, it founds on day 22 at 08:54;
+  - with parts and no hint for them it founds on day 24 at 20:13. The charter's hint points at Ice Works 4, the run refuses it for want of a part, and the hint points at it again at every visit;
+  - with the parts hint it founds on day 22 at 08:54 again, to the second.
 - **Linux, with g++:**
-  - the logic suites run 557 tests with none failing;
+  - the logic suites run 558 tests with none failing;
   - the app suite runs 530 with one failing, `LaunchOptionsTests.WithNoArgumentsTheRunLivesInLocalAppData`, on Linux only, as before.
 
 ## Tests that moved
@@ -73,12 +79,13 @@ Three scaffolds of `OutpostTests` build a fourth level at home, and are now give
 - `StaffingRefusesPastTheHabitatCap` gets 1, for Mine 4;
 - `SmallStepsGiveTheSameOutpostAsOneLeap` gets 1, for Command 4.
 
-`TheOutpostSurvivesASave` finds the end of the outpost 4 bytes earlier. No other expectation moved. The newcomer's bench and the scaffolds that play days never reach a fourth level at home.
+`TheOutpostSurvivesASave` finds the end of the outpost 4 bytes earlier. No other expectation moved. The newcomer's bench raises the Ice Works to level 4 (D261), so it makes a part first, and founds when it did before parts. No other scaffold that plays days reaches a fourth level at home.
 
 New tests:
 - `OutpostTests`: `AFourthLevelAtHomeNeedsPartsTheShipyardMakes`, `ABatchOfPartsIsRefusedWithItsReason`, `PartsComeBackAsGoodsDo` and `PartsAndABatchSurviveASave`;
 - `OutpostReportTests`: `AnOrderForPartsQueuesABatchOrIsRefusedWithItsReason`. The rule check that every report test runs now asks `PartsRefusalFor` against `Universe::PartsRefusalAt`;
-- `OutpostStateTests`: `PartsRulesComeInTheirOrder` and `AReportCarriesThePartsAndABatch`.
+- `OutpostStateTests`: `PartsRulesComeInTheirOrder` and `AReportCarriesThePartsAndABatch`;
+- `ChamberlainHintTests`: `TheCharterMakesThePartsTheIceWorksNeed`.
 
 ## What it forecloses
 

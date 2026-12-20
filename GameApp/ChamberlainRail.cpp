@@ -139,6 +139,13 @@ void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& 
                    : _hint.module == ModuleKind::IceWorks ? std::wstring(L"More propellant: the settler and its flight take it from home.")
                                                           : std::wstring(L"A settler needs a higher Shipyard to be built.");
     break;
+  case HintPoint::Parts:
+    // A level from the fourth up at home needs parts, which the Shipyard makes (D389; C-66).
+    _item.title = _hint.waiting ? std::wstring(L"The Shipyard cannot make parts now")
+                                : std::format(L"Make parts for the {}", ModuleLabel(_hint.module));
+    _item.detail = L"Its next level needs parts, and the Shipyard makes them.";
+    _item.jump = SiteJump(_hint, _feed);
+    break;
   case HintPoint::Research:
     _item.title = _hint.waiting ? std::format(L"The {} is being researched", Lower(CommonLogic::ResearchName(_hint.research)))
                                 : std::format(L"Research the {}", Lower(CommonLogic::ResearchName(_hint.research)));
