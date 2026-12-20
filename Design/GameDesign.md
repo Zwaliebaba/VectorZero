@@ -37,9 +37,7 @@ The concept is the owner's, stated on 3 December 2026: a universe that obeys rea
 4. **The game waits for you.** A player never has to act urgently at night, and being at the screen at the right hour buys nothing a standing order could not have bought. A few short visits a day is the best way to play, not the least one can get away with.
 5. **Few rules, each doing several jobs.** A rule stays only if it can be explained in a sentence, creates a decision for the player, and is cheap for the server to work out for everyone.
 
-What players say to each other is free (D15), so among allies the third statement is a promise about the screen and not about what a player can learn.
-
-**Traded against (D372, D373).** Station work trades against the fourth and the fifth statements, for the home station alone: an untended station makes less, and tending is not always a decision. What each trade buys is on `Game/Station-Work.md`, section 1.
+What players say to each other is free (D15), so among allies the third statement is a promise about the screen and not about what a player can learn. **Traded against (D372, D373).** Station work trades against the fourth and the fifth statements, for the home station alone: an untended station makes less, and tending is not always a decision. What each trade buys is on `Game/Station-Work.md`, section 1.
 
 **What the game is not.** Not a tactics game: no battle is steered. Not a simulator: physics is kept where it makes a decision. Not a contest of attendance. Not a game of elimination. Not a programming game. And not, today, a massively multiplayer game (D34).
 

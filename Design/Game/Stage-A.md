@@ -32,7 +32,7 @@ Before the overhaul, the build started in month 3 with the empire already built 
 
 ### 2.2 What is kept
 
-**Decided (D80). Short visits are the one commitment held as hard.** A visit takes 5 to 10 minutes at any empire size, and nothing urgent happens at night (D10, and the fourth test of D33). *Amended on 20 December 2026: a visit is about 15 minutes, twice a day (D374), and an untended home station makes less (D373), which trades against the fourth test where this held it as hard. The leader's reading is that the night stays held: a tended station is whole for half a day (`Game/Station-Work.md`, section 1).* The owner was offered three other commitments to hold as hard, that every fact carries its age, that standing orders lead and that the game is touch-first, and left all three open for trade. The owner then decided two of them: the age of a fact, drawn instead of written (D81), and touch-first (D83). Whether standing orders lead stays open for trade.
+**Decided (D80). Short visits are the one commitment held as hard.** A visit takes 5 to 10 minutes at any empire size, and nothing urgent happens at night (D10, and the fourth test of D33). *Amended on 20 December 2026: a visit is about 15 minutes, twice a day (D374), and an untended home station makes less (D373), which trades against the fourth test where this held it as hard. The night stays held: the shortest run is half a day (D376; `Game/Station-Work.md`, section 1).* The owner was offered three other commitments to hold as hard, that every fact carries its age, that standing orders lead and that the game is touch-first, and left all three open for trade. The owner then decided two of them: the age of a fact, drawn instead of written (D81), and touch-first (D83). Whether standing orders lead stays open for trade.
 
 **It changes how the five tests of D33 are held, and not what they say.** D33 already makes them tests and not laws (D8). For the overhaul one of them, the fourth, is held as hard through D10; the third, every fact carries its age, is kept by D81 in a drawn form; and standing orders leading (the second test, with D7) is one the overhaul may trade against, saying so when it does. D33's text stands.
 
@@ -239,7 +239,7 @@ The owner gave no reason, so none is written. `Outpost-Modules.md` 3.1's figures
 **Decided (D116). Gate G0, "the first week", for A.**
 
 - **Pass:** each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three. And a newcomer finishes the first session, D50's three things in flight and one standing answer, with only the hints in the game.
-- **Change course:** if the median visit is longer than 10 minutes by day 4, the median of day 4's own visits (D168), the build queue and the rail are revisited before B. Visit length is measured, but it is not a pass criterion. *Open since D374, which sets a visit at about 15 minutes: what replaces the 10 minutes is the owner's to choose before the cut (`Game/Station-Work.md`, section 6).*
+- **Change course:** none on a visit's length. Until 20 December 2026 a median visit longer than 10 minutes on day 4 sent the build queue and the rail back before B. **Decided (D379). G0's line for a visit's length is dropped.** By the owner's choice of 20 December 2026, since D374 sets a visit at about 15 minutes. A visit's length is still measured, printed by day, and read at the debrief; no change of course hangs on it. **Set aside:** over 20 minutes as the fault, with under 8 reported, which the leader recommended; and over 20 alone.
 
 **Set aside:** visit length as a pass criterion; and "every visit ends with something in motion and a next-news time" as a criterion, which the owner did not choose.
 
@@ -274,7 +274,7 @@ The owner decided these on 7 December 2026, after the model of `Outpost-Modules.
 **Decided (D121, D373). Attendance does not pay beyond keeping the home station tended.**
 
 - An untended home station makes less until the player returns (D373; `Game/Station-Work.md`). Until 20 December 2026 this read "Attendance does not pay, and that is accepted", and followed pillar 4; D373 trades against that pillar.
-- **A reading, until the owner confirms it:** a tended station is whole for half a day, so two visits a day is still enough, and extra visits are for pleasure, not advantage.
+- The shortest run of a Mine or an Ice works is half a day (D376), so two visits a day is still enough, and extra visits are for pleasure, not advantage.
 - D10's rhythm is twice a day (D374).
 - An opportunity expires later than the longest gap between a busy player's visits.
 
@@ -423,7 +423,7 @@ The answer is the one at the place struck, the siege's where there was one. "By 
 
 The owner answered these on 7 December 2026, while development was paused short of G0. They are the points the building of stage A could not settle, each recorded where it arose and listed in `MvpPlan.md`'s section "Paused". The Whys of D164 to D166 in `System-Map-Look.md` 2.13 were confirmed with them. The logs' run clock was found not to be a design question, and is a fix among the next steps there. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.
 
-**Decided (D168). D116's "the median visit is longer than 10 minutes by day 4" means the median of the visits on day 4 itself.** `Tools/G0Report` prints it as day 4 on its line of medians a day, and says that is the criterion.
+**Decided (D168). D116's "the median visit is longer than 10 minutes by day 4" means the median of the visits on day 4 itself.** `Tools/G0Report` prints it as day 4 on its line of medians a day, and says that is the criterion. *The line is dropped by D379, and the report follows with the plan's C-64.*
 
 **Why.** By day 4 the novelty is gone, so the question is whether visits are still long. Days 1 to 3 are long anyway, from learning the game.
 
