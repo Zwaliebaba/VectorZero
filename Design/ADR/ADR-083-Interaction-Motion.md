@@ -1,6 +1,6 @@
 # ADR-083 — Interaction motion
 
-Accepted for implementation with D331. The immediate-mode UI resolves events against the last displayed targets. A changing list can put another command at the same coordinates before release.
+Status: accepted, 17 December 2026, for implementation with D331. The immediate-mode UI resolves events against the last displayed targets. A changing list can put another command at the same coordinates before release.
 
 ## Decision
 

@@ -110,7 +110,7 @@ D125 says the trader's ship is visible on the map. D140 puts that with SA.8's ma
 - **Either way the Governor changes.** It treats every contact it cannot name as a threat: an unknown contact inbound raises `UnknownContactInbound`, and with it a settlement threatened and the standing answers. And it adds every inbound track's band to the enemy's strength when it weighs sending its reserve, named or not. A trader inbound to Cradle would raise the alarm and weigh against the guard. So the region and the seat must know the trader for what it is, as a shadow's identification names a contact, from the moment it is called, and the strength the Governor weighs must count only contacts that may be hostile.
 - **The map** draws it as a trader, not a raider: the client needs the kind of contact, or its identification, to mark it.
 
-The choice between a neutral force and a second kind of contact is SA.8's, with its ADR.
+The choice between a neutral force and a second kind of contact is SA.8's, with its ADR. *Done since: SA.8 chose the neutral force (ADR-037, "The trader's ship as a contact").*
 
 ### Events and the save
 

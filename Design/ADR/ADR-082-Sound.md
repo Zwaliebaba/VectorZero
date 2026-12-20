@@ -45,8 +45,8 @@ A file that is missing or refused is silent and named to the debugger in a line 
 
 - **Hearing it.** `AudioEngine.cpp` has not been compiled by MSVC or run; the owner's run is the first listen, on the desktop and on the tablet.
 - **Its cost**, the engine thread's CPU and the files' memory, on either device.
-- **Event sounds in the game.** The engine plays them, placed or not; which events have one is the owner's to choose (`Game/Sound.md`).
-- **The thrusters, the cooldown's vents and the docking**, which make no sound yet.
+- **Event sounds in the game.** The engine plays them, placed or not; which events have one is the owner's to choose (`Game/Sound.md`). The cues were built by C-38 and the placed world events by C-40, below.
+- **The thrusters, the cooldown's vents and the docking**, which make no sound yet. Built by C-40, below.
 - **A volume setting or a mute**, and what the game does when it loses the player's attention: it plays on. Built by C-38, below.
 
 Amends ADR-073's "Not done here", which left sound out.

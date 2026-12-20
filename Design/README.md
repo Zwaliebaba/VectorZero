@@ -4,7 +4,7 @@ How the documents under `Design/` are kept: what each holds and where it stands,
 
 ## 1. The map
 
-Every document has a status, given here as it stood on 17 December 2026. A status is the document's; a statement inside a document has a state of its own (section 3).
+Every document has a status, given here as it stood on 20 December 2026. A status is the document's; a statement inside a document has a state of its own (section 3).
 
 - **Live:** kept current. A rule, the plan, or a record that is still being filled in is read here.
 - **Record:** what was done or found. It is not rewritten, and it stays in place because a live page, the plan, the log or the code still reads from it.
@@ -18,7 +18,7 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 | [GameDesign.md](GameDesign.md) | What the game is: its statements, sections 1 to 11, and the glossary | Live. Its sections 5 to 7 are on a page under `Game/` (D292) and its log is in files of its own (D295); a pointer stands at each old heading |
 | [Game/](Game/) | Topic pages: [Story.md](Game/Story.md), [Story-Arc.md](Game/Story-Arc.md), the story worked out (D343, D344, D345, D346, D347, D348, D349, D350), [After-Stage-B.md](Game/After-Stage-B.md), [Sound.md](Game/Sound.md), [Words.md](Game/Words.md), the game's words, section 11 of `UIDesignSystem.md` (D341), and pages moved whole from the documents above and kept under their numbers: [Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.md), `GameDesign.md` 5 to 7; and the overhaul's decisions, outpost first with a visual 4X interaction, moved whole from `Archive/Overhaul.md` (D335): [Stage-A.md](Game/Stage-A.md), its sections 1, 2.1 to 2.11, 2.14 and 2.16; [Stage-B.md](Game/Stage-B.md), 2.12; [System-Map-Look.md](Game/System-Map-Look.md), 2.13, 2.15 and 2.18; [Playtest-8-December.md](Game/Playtest-8-December.md), 2.17; [System-Map.md](Game/System-Map.md), 2.19; and [Outpost-Modules.md](Game/Outpost-Modules.md), section 3. The open items of its section 4 that still stand are on the pages they concern. A page moved whole is held to one read, 25,000 tokens, not the 6,000 of a page written new (D292) | Live. A new topic of the stages after B gets its page here (D273). More rows of the log name `Stage-A.md` as their Home than any other page |
 | [UIDesignSystem.md](UIDesignSystem.md) | What the game looks like and how it is handled: tokens, type, motion, the Outpost | Live |
-| [Game/Station.md](Game/Station.md) | The base as a station in 3D, and the arrival as a film: in orbit, dark until the player brings it up, with ships at its dock (D296, D297, D298, D299, D330). Sections 2 to 7 and 9 of the station's plan, moved whole under their numbers (D335) | Live. Its decisions stand. Its build is the plan's items C-14 to C-39, each done or built, with C-40 and the owner's measures on the devices still to come |
+| [Game/Station.md](Game/Station.md) | The base as a station in 3D, and the arrival as a film: in orbit, dark until the player brings it up, with ships at its dock (D296, D297, D298, D299, D330). Sections 2 to 7 and 9 of the station's plan, moved whole under their numbers (D335) | Live. Its decisions stand. Its build is the plan's items from C-14 on, each done or built; the owner's measures on the devices are still to come, at G0's day 0 (D339) |
 
 ### The decisions and the plan
 
@@ -33,12 +33,14 @@ Every document has a status, given here as it stood on 17 December 2026. A statu
 | Page | What it holds | Status |
 |---|---|---|
 | [ADR/](ADR/) | How the build does it: one engineering decision a file, with measured figures (`AGENTS.md` section 6) | Live. ADR-001 to ADR-083, with ADR-027 reserved for the tutorial. By their own Status lines 53 are accepted, 24 accepted for review, 3 accepted for their design with cost figures open until the owner's measure (ADR-078, ADR-079, ADR-080), and 2 draft until the owner's measures on the devices (ADR-072, ADR-073) |
-| [Playtests/C12-RunSheet.md](Playtests/C12-RunSheet.md) | The owner's runs before the cut, step by step | Live. Open: it is the plan's C-12 |
+| [Playtests/C12-RunSheet.md](Playtests/C12-RunSheet.md) | The owner's sitting on G0's day 0, step by step | Live. Open: it is the plan's C-12, made within G-01, before the cut (D339) |
 | [Playtests/SystemMapHardware.md](Playtests/SystemMapHardware.md) | The system map's hardware pass, H1 to H9 | Live. No result is recorded yet |
 | [Playtests/Rules1-Checks.md](Playtests/Rules1-Checks.md) | The rules' headless checks and how each was measured | Live. The Home of D56 and D285, and the tests cite its figures. The four files under `Playtests/Rules1-Checks/` are what the reruns of 5 and 6 December wrote: a record |
-| [Mockups/](Mockups/) | Previews of the Arrival, the Outpost and the System Map, as the game draws them | Live. Eleven pictures rendered on 17 December 2026. A picture is replaced when its screen changes; older artwork is in git (`Mockups/README.md`) |
+| [Mockups/](Mockups/) | Previews of the Arrival, the Outpost and the System Map, as the game draws them | Live. Eleven pictures, dated in `Mockups/README.md`. A picture is replaced when its screen changes; older artwork is in git (`Mockups/README.md`) |
 | [Reviews/2026-12-04/](Reviews/2026-12-04/) | The review board of 4 December | Record, answered (D33 to D56). It keeps its summary, its backlog and its closure table (D273, D292) |
 | [Reviews/2026-12-14/](Reviews/2026-12-14/) | The review of 14 December: its summary, its proposals, its backlog, the review of the documents, the seats, the challenge and the evidence | Record, not yet answered: Q-12 to Q-20 wait for the gates (D276), and the plan, the checker and a tool still cite its files. It is kept whole until it is answered, and then keeps three files (D273) |
+| [Reviews/2026-12-18-Models/](Reviews/2026-12-18-Models/README.md) | The review of the 27 models of 18 December: six deliverables, the seats' reports, the challenge and the evidence | Record, answered in part: D357, D358, D359 and D360 took its first group, and D362, D363, D365, D366, D367, D368 and D369 the owner's choices on its pictures, built as the plan's C-47 to C-54; the rest of its backlog waits for the owner. A tool and two ADRs cite its evidence. Its pictures that no document names were removed on 20 December 2026 (D371) |
+| [Reviews/2026-12-20-Exploration/](Reviews/2026-12-20-Exploration/README.md) | The expert review of the game's design of 20 December, and its companion design for exploration and discovery | Proposed. Nothing in it is decided, and nothing cites it; it asks that the gates stay as they are |
 
 ### The archive
 
@@ -109,4 +111,6 @@ It reads `AGENTS.md`, `CLAUDE.md` and every page under `Design/`, the archive am
 - **No rule is read from the archive.** A rule that an obsolete document still holds is carried to a live page first. `Interface.md` waited for that, and was archived on 18 December 2026 (D335).
 - **An obsolete document that nothing needs is removed,** and stays in git. `SystemMapRedesignPrompt.md`, the prompt the System Map's redesign was built from on 17 December 2026, went that way.
 
-Two kinds of record do not go to the archive. A review's record stays under `Reviews/`, and is cut to three files once it is answered (D273). An ADR stays under `ADR/` whatever becomes of what it records, because the checker holds every ADR number cited to a file there.
+Two kinds of record do not go to the archive. A review's record stays under `Reviews/`, and is cut to three files once it is answered (D273). Before that, a review's pictures that no document names are removed, and stay in git (D371, below).
+
+**Decided (D371), with a reading. A review's pictures that no document names are removed.** The owner's instruction of 20 December 2026 was to remove the review prints that no longer add value. Which those are is the leader's reading: a picture under `Reviews/` stays while a Markdown file names it, in the review or outside it, and one named only by a file list or a render log goes, whether or not the review is answered. The review's `README.md` says what went and the commit that holds it. The models review of 18 December lost 721 of its 1,104 pictures by it, 145 MB of 282 MB; the review of 14 December lost none, since a document names each of its ten. An ADR stays under `ADR/` whatever becomes of what it records, because the checker holds every ADR number cited to a file there.

@@ -20,9 +20,9 @@
 
 ### The raiders' base
 
-**What is built.** The raiders' base in Valen is a small captured moon of Hollin, at 0.5 AU, unknown to the seat when the run starts (D193). Every scripted raid of weeks 1 to 4 is launched from it (D213). By D47's first stage a raiders' base can be found and struck, and another is seeded farther out when it falls (`GameDesign.md:776`).
+**What is built.** The raiders' base in Valen is a small captured moon of Hollin, at 0.5 AU, unknown to the seat when the run starts (D193). Every scripted raid of weeks 1 to 4 is launched from it (D213). By D47's first stage a raiders' base can be found and struck, and another is seeded farther out when it falls (`Game/Command-Economy-And-The-MMO.md:381`).
 
-**What it would be.** The first operation a player drafts (D40, S-02 of the plan): an aim, a force and thrust, an end, dated expectations. The player risks only what they chose to send (D11). It reopens D150's set-aside, "a raiders' base that can be found and struck, as Arden's is" (`Stage-B.md:108`).
+**What it would be.** The first operation a player drafts (D40, S-02 of the plan): an aim, a force and thrust, an end, dated expectations. The player risks only what they chose to send (D11). It reopens D150's set-aside, "a raiders' base that can be found and struck, as Arden's is" (`Stage-B.md:112`).
 
 **Through the wreck.** The raiders killed the first expedition and still live off its wrecks (D277). Their base is where they live, so it is where the question the premise left open is answered: who the raiders are, and why they stay. D344 decides the answer, the enemy of an old war, and ring 3 is proposed as where the ruler learns it (`Game/Story-Arc.md`, section 4).
 
@@ -30,13 +30,13 @@
 
 **What is built.** The far group Tessaly, at 34.8 AU and 4 h 49 min of light. A settler takes 30 d 19 h at 0.3 g, and even a 1 g ship 16 d 20 h (`Stage-B.md:49`). It was the governed colony of D107 and the mockups, until D144 founded B's colony at Marrow and kept Tessaly for later.
 
-**What it would be.** Reach: a colony a month's flight away, governed where the light delay is hours. It is also where open question 18 is asked, by a headless run with a governed colony there, the delay on and off (D272, N-09 of the plan). That run's result is part of Tessaly's case.
+**What it would be.** Reach: a colony a month's flight away, governed where the light delay is hours. It is also where open question 18 was asked, by a headless run with a governed colony there, the delay on and off (N-09 of the plan): the delay changed no answer to a governor's request, only when it is answered (D285). That result is part of Tessaly's case.
 
 **Through the wreck.** The premise gives Tessaly Reach no part. Premise A made it the first ruler's colony at the end of the collectors' chain; the wreck, as decided, says nothing about it (`Game/Story.md`, section 9). By D346, the owner's confirmation of 18 December 2026 of the leader's reading, the Reach is where a door into the Dark stands, and ring 4 is told there (`Game/Story-Arc.md`, section 2).
 
 ### What the premise does to the choice
 
-**Proposed, as a reading for the owner.** Under the wreck the two aims no longer weigh the same. The base carries the story's open question; Tessaly carries none. A player who follows the story is drawn to the base, so the story leans the choice there before G1B has given its answers. That is a bias in the evidence, not a reason: the three answers below are read as they come, and a player who names Tessaly unprompted counts for more because nothing in the story sent them there. If the owner wants Tessaly to carry the story too, it needs a part in it, and that is an open point of the story's (`Game/Story.md`, section 9), not of this page. As worked out on 18 December 2026 the story gives both a part, in an order: the base says who the raiders are, and the Reach where they come from (`Game/Story-Arc.md`, section 4). None of it is in the build G1B is played on, so the three answers stay unprompted.
+**Proposed, as a reading for the owner.** Under the wreck the two aims no longer weigh the same. The base carries the story's open question; Tessaly carries none. A player who follows the story is drawn to the base, so the story leans the choice there before G1B has given its answers. That is a bias in the evidence, not a reason: the three answers below are read as they come, and a player who names Tessaly unprompted counts for more because nothing in the story sent them there. Tessaly's part in the story has since been decided (D346). As worked out on 18 December 2026 the story gives both a part, in an order: the base says who the raiders are, and the Reach where they come from (`Game/Story-Arc.md`, section 4). None of it is in the build G1B is played on, so the three answers stay unprompted.
 
 ## 3. The three answers G1B is made to give
 
@@ -54,7 +54,7 @@
 
 ## 5. What the stage needs, in the plan
 
-The stage is band S of `Plan.md`. Its aim and gate are S-01, which waits for G1B's close and for the headless run at Tessaly Reach (N-09). The first operation is S-02, and the story's rings 3 and 4 are S-04, written with whichever aim is chosen. The producer's estimate for a stage of this size is ten to fifteen pull requests.
+The stage is band S of `Plan.md`. Its aim and gate are S-01, which waits for G1B's close; the headless run at Tessaly Reach is made (N-09). The first operation is S-02, and the story's rings 3 and 4 are S-04, written with whichever aim is chosen. The producer's estimate for a stage of this size is ten to fifteen pull requests.
 
 ## 6. Open, for the owner
 

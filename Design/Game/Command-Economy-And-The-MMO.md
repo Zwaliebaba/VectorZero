@@ -65,7 +65,7 @@ A guard taken behind the shield costs nothing until it is lost. Time spent and p
 
 **Later, not decided: a cell that splits, and postures.** Any answer could be split once along the one thing its situation turns on; or one stance could fill a whole row, with single answers overridden. Both are answers to scope when regions multiply. Postures have a known price: one probe then reads the whole row.
 
-**Decided (D56). Relief is offered as two answers.** *Relieve at once* leaves on the sighting: it arrives first and fights dug in, and a feint can draw it off. *Relieve when the clock starts* cannot be baited, and it fights without the advantage of being dug in. The governor's default is the second. Confirmed by the owner on the scripted nights' measure of 14 December 2026 (D281): neither answer is best on every night, so the choice is real (`Playtests/Rules1-Checks.md`, "Relief on the scripted nights").
+**Decided (D56). Relief is offered as two answers.** *Relieve at once* leaves on the sighting: it arrives first and fights dug in, and a feint can draw it off. *Relieve when the clock starts* cannot be baited, and it fights without the advantage of being dug in. The governor's default is the second. Confirmed by the owner on the scripted nights' measure of 14 December 2026: neither answer is best on every night, so the choice is real (`Playtests/Rules1-Checks.md`, "Relief on the scripted nights").
 
 **Why.** Each has a named price, and which is right depends on whether the ruler fears a feint or a close fight more. That is a choice of doctrine, which is what the catalogue is for (D7).
 
@@ -122,7 +122,7 @@ What the player hears depends on distance. A near region reports every event. A 
 
 **What it costs.** It is another layer to design. And it sets a requirement: a governor has to be at least as effective as managing by hand, or players will manage by hand anyway. For war that means relief has to be a standing answer (D41).
 
-**How it plays.** A morning in month 3, with an empire of three regions. The desk opens on two operations in motion and when their next word is due. The home region shows three live situations the player decides. A region 20 light-minutes away shows one situation an order can still reach, offered with responses; doctrine handled the rest. A region 5 light-hours away sends one summary ("yesterday: two raids handled, one mine sacked, output 92%") and one request from its governor for reinforcements, which arrives as an operation already drafted. That is about six items, the same as in week 2.
+**How it plays.** A morning in month 3, with an empire of three regions. The Operations panel opens on two operations in motion and when their next word is due. The home region shows three live situations the player decides. A region 20 light-minutes away shows one situation an order can still reach, offered with responses; doctrine handled the rest. A region 5 light-hours away sends one summary ("yesterday: two raids handled, one mine sacked, output 92%") and one request from its governor for reinforcements, which arrives as an operation already drafted. That is about six items, the same as in week 2.
 
 **Decided (D51). Growth changes what the ruler decides, not how much.**
 
@@ -137,9 +137,9 @@ What the player hears depends on distance. A near region reports every event. A 
 
 **Set aside: no structure**, leaving the delay alone to discourage distant management. The best way to play would become queueing dozens of delayed orders a day, and when the tedious way is the best way, players do it and hate it.
 
-**Open.** How regions are formed and changed (a region is one bound group, D37; whether it may span more is open); what a development policy contains (proposed and not decided: one dial, grow, arm or ship, and one supply rule, "keep so many days and send the rest to region X"); at what distance reports turn into summaries, and what a summary holds beyond the stores, which every region sends daily (D60); what a governor may ask of the player; and whether a governor's settlement serves as the successor seat (`GameDesign.md` 4.3).
+**Open.** How regions are formed and changed (a region is one bound group, D37; whether it may span more is open); at what distance reports turn into summaries, and what a summary holds beyond the stores, which every region sends daily (D60); and whether a governor's settlement serves as the successor seat (`GameDesign.md` 4.3). Answered for Valen: what a development policy contains (D110, below) and what a governor may ask of the player (D114, below).
 
-**Amended (D110, D112, [Stage-A.md](Stage-A.md)).** For the overhaul, a governor's plan is a dial of grow or arm, a supply rule that alone says what leaves the colony, and one named project the governor works towards.
+**Amended (D110, [Stage-A.md](Stage-A.md)).** For the overhaul, a governor's plan is a dial of grow or arm, a supply rule that alone says what leaves the colony, and one named project the governor works towards.
 
 **At Valen (D114, D145, D152; `Stage-B.md` 2.12).** What the player hears depends on governance, not distance: a governed colony reports as a far region does, whatever its distance, with the daily summary and anything that has a clock at once (D145). A governor may ask for reinforcements, goods, a change of project, or leave to found inside its own group, each as a drafted operation; its temperament shapes how readily (D114). The home group is not governed: its settlements stay hand-run after the charter (D152).
 
@@ -225,10 +225,10 @@ Two rules, decided with D11, make a loss the player did not see feel fair:
 
 **How it plays.** In week 8 the player founds an outpost 5 light-hours out. The screen says "cannot be relieved: help 17 days away", and the player accepts that. On a Tuesday at 02:00 ships arrive with their drives off, and the siege clock starts. At 07:00 the player reads: "Unknown ships at 40,000 km, no drive signature. Doctrine applied: holding." An order can still reach the outpost with fourteen hours of its clock left; nothing the player owns can reach it in seventeen days. If they are raiders, the next report is the sack: the stores above the reserve are gone and the outpost is dark for a week. If they are an empire's, the player chooses how it ends, and on Wednesday reads the last transmission: "Stores destroyed. Crew away in the tender. Transmission ends." The crew is saved, home is untouched, and the player may never learn who did it.
 
-**Decided (D42). The response budget; D12 with a unit; and what plunder takes.**
+**Decided (D42). The response budget; the yardstick with a unit; and what plunder takes.**
 
 - **The response budget.** Each settlement displays three figures: the shortest warning a dark approach could give (D52), its siege clock (D14), and how long help needs to arrive, counting the time for the report to reach the seat and the order to return. They are reduced to one line: "holds without you", "needs you within 11 hours", or "cannot be relieved: help 17 days". The line is shown for an attacker who is seen coming and for one who is not.
-- **D12, restated.** One attack that could not be answered costs at most about a week of the output of the region it struck, forces included. It is still a tuning target and not a rule of the game, and it is held by structure where it can be.
+- **The yardstick.** One attack that could not be answered costs at most about a week of the output of the region it struck, forces included. It is still a tuning target and not a rule of the game, and it is held by structure where it can be.
 - **Plunder.** A completed siege takes half of what the store holds above its reserve (6.1), as cargo (6.2).
 - **A second yardstick, for absence,** whose figure is to be set: two weeks away costs at most about so many weeks.
 
@@ -237,8 +237,6 @@ Two rules, decided with D11, make a loss the player did not see feel fair:
 **What it costs.** Nearly every holding far from help will read "cannot be relieved". That is honest, and it is a reason to give extending a reward (6), not to hide the figure.
 
 **Forces.** A squadron lost in one night is worth more than a week of its region's output. The guard behind the shield (D54, 7.2) is what brings forces under the yardstick: a guard that would lose is not destroyed in the night, and its owner decides its fate in the morning.
-
-**Decided (D12), as first worded on 3 December: one bad night costs at most about a week of progress.** Restated above by D42.
 
 **Set aside: everything can be lost.** It gives the highest stakes, but the strong eat the weak and casual players leave after their first bad night.
 
@@ -264,7 +262,7 @@ The goal is that a player never has to act urgently at night (`GameDesign.md` 1)
 
 **Decided (D54). The guard behind the shield.** A guard that would hold the field still prevents the siege. A guard that would not is taken inside instead of being destroyed. It is lost with the settlement or, at a home, when the home is plundered. Before that it may sally, without the advantage of being dug in, or leave.
 
-**Why.** Awake at the moment a neighbour's drives light, a player could move a guard out of the way for almost nothing; asleep, a guard that stood against double its strength was gone by morning, and it is worth more than the week of D12. This is D13's own argument taken one step further: it does not make the guard safe, it moves the guard's fate into the defender's waking hours. And of the two candidates it is the kinder to the attacker: a guard that withdraws escapes whole, while a guard inside is part of the prize unless its owner acts.
+**Why.** Awake at the moment a neighbour's drives light, a player could move a guard out of the way for almost nothing; asleep, a guard that stood against double its strength was gone by morning, and it is worth more than the week of D42. This is D13's own argument taken one step further: it does not make the guard safe, it moves the guard's fate into the defender's waking hours. And of the two candidates it is the kinder to the attacker: a guard that withdraws escapes whole, while a guard inside is part of the prize unless its owner acts.
 
 **What it costs.** One more rule on the defender's side, in a design where the rules already favour the defender, and defenders may sit in port. Hence the limits of 6.2: one lever on a siege's length, and no further protection outside the home.
 
@@ -284,7 +282,7 @@ Held in reserve: slow battles, in which every engagement lasts half a day or a d
 
 **At Valen's bases (D135, D136, D163, D167, D172; `Stage-A.md` 2.11).** These hold for the overhaul's bases, and not for Arden's settlements above. A base's Defences defend it with their dug-in points even when no ship stands there; with no guard the walls are the defender, and with a guard the two add up (D135). Each dug-in point the walls lose takes a level of Defences with it, rebuilt at its normal cost and time, and with a guard and the walls together the losses fall on the ships first (D136). A raid is one story: its inbound card gives way to the siege's, and the raid is over only when the siege ends, beaten off, sacked or paid off (D163). After a sack the raiders leave with their plunder, and the siege ends with it: one sack (D167). A home's siege clock is 7 days, and is tuned from G0's logs (D172).
 
-**Open.** What happens during a siege and what each side can do; how its length grows with the size of the settlement; after how long a home is plundered; and quiet hours. A siege clock restarts when the besieger leaves or is driven off (D41).
+**Open.** What happens during a siege and what each side can do; how its length grows with the size of the settlement; and quiet hours. After how long a home is plundered is answered for Valen's bases, above (D167, D172). A siege clock restarts when the besieger leaves or is driven off (D41).
 
 ### 7.3 Talk outside the game, and second accounts
 

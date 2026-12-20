@@ -4,15 +4,15 @@
 
 **How to read it.** Every statement is in one of the states of `Design/README.md` section 3. Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168, D169, D170, D171, D172, D173 and D174 (2.14).
+**History: paused, 7 December 2026.** The owner paused development with stage A short of its gate G0; `MvpPlan.md`'s section "Paused" is the record of where the tree stood. The owner's readings it listed are answered by D168, D169, D170, D171, D172, D173 and D174 (2.14). Stage A is on main, and `Plan.md` says what comes next.
 
-**Mockups.** Static mockups of the overhaul were in [Design/Mockups/Overhaul/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/Overhaul/); only the far colony's is kept, the rest superseded by D200, D201 and the UI review (removed on 10 December 2026; in git at `78e941f`, see [Design/Mockups/README.md](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/README.md)). They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from the overhaul's pages, the pages are right.
+**Mockups.** Static mockups of the overhaul were in [Design/Mockups/Overhaul/](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/Overhaul/); they were superseded by D200, D201 and the UI review, and removed on 10 December 2026 (in git at `78e941f`, see [Design/Mockups/README.md](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/README.md)). They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from the overhaul's pages, the pages are right.
 
 ## 1. What the overhaul is, and why
 
 The owner asked on 7 December 2026 to move the game from today's mainly text- and list-driven screens to a more visual interaction on a traditional 4X setup, in which the player starts with a small outpost that grows over time.
 
-Today's build starts in month 3 with the empire already built (D31), and is read on lists and two written clocks (D49, as amended by D58). The game the design describes begins as one small outpost (section 1 of `GameDesign.md`), whose first session D23 and D50 decided, and which the MVP did not build. The overhaul builds that start, and redesigns the interaction around it.
+Before the overhaul, the build started in month 3 with the empire already built (D31), and was read on lists and two written clocks (D49). The game the design describes begins as one small outpost (section 1 of `GameDesign.md`), whose first session D23 and D50 decided, and which the MVP had not built. The overhaul builds that start, and redesigns the interaction around it.
 
 ## 2. The decisions
 
@@ -66,7 +66,7 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 
 **Set aside:** a fixed threshold of light-time; and the player's choice for each colony.
 
-**Decided (D84). Progression is module levels plus a small research list.** A short list of about 10 to 20 items unlocks modules, ship types and better thrust, with one research queue beside the build queue. Its contents are open (`Outpost-Modules.md` section 4).
+**Decided (D84). Progression is module levels plus a small research list.** A short list of about 10 to 20 items unlocks modules, ship types and better thrust, with one research queue beside the build queue. Its contents are D108's, below; its levels, costs and times are provisional (`Outpost-Modules.md` 3.1).
 
 **Set aside:** module levels only, which was the recommendation, for the cost of content and the length of a visit; and a full branching tree.
 
@@ -75,8 +75,6 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 **Recommended because** of the fifth test of D33: a percentage adds balancing and changes no decision.
 
 **Set aside:** mostly unlocks, plus a few upgrades that can be explained; and a mixed classic tree.
-
-**Proposed, then settled by D108:** examples of items. The settler ship; low-thrust drives (D22); running dark; a long-range array; dug-in defences; convoy escorts; a governor's charter (D90).
 
 **Decided (D89). Research happens at home, in a lab module.** It runs live at the home base, and its queue is set by hand there. It adds a Lab to the modules (`Outpost-Modules.md` section 3).
 
@@ -89,7 +87,7 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 - **Drive:** Low-thrust drive, then Hard-burn drive, then Running dark. It decides fast and expensive against slow and cheap (D22), and whether to be seen.
 - **Guard:** Guard ship, then Dug-in defences, then Convoy escort, then the Relief standing order. It decides what to defend, and with what.
 
-Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). The charter is third in Reach, so a player who rushes it reaches it by the end of week 1 (D96), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in `Outpost-Modules.md` 3.1 and tuned on G0.
+Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). The charter is third in Reach, so a player who rushes it reaches it in the first hours of day 8 (D96, measured), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in `Outpost-Modules.md` 3.1 and tuned on G0.
 
 **Set aside:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
 
@@ -105,7 +103,7 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 
 **Set aside:** the dial and the supply rule only, with the governor choosing every build; and an ordered list of builds, which means more taps, with every change delayed.
 
-**Decided (D111). A governor has a temperament, chosen at the charter.** Cautious, steady or bold: a preset of the doctrine defaults the colony starts with, such as its accepted odds and what the governor asks for. It reuses doctrine, so it is cheap, and it gives each colony a character.
+**Decided (D111). A governor has a temperament, chosen when the settler is sent, and again for each replacement.** Cautious, steady or bold: a preset of the doctrine defaults the colony starts with, such as its accepted odds and what the governor asks for. It reuses doctrine, so it is cheap, and it gives each colony a character.
 
 **Set aside:** identical governors; and named characters with traits and loyalty, a richer story but much more content.
 
@@ -140,13 +138,13 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Set aside:** always opening on the base, with the map one tap away; and always opening on the map.
 
-**Decided (D92). The event rail replaces the Briefing's "what needs me, and by when?".** It is a compact strip of cards along the edge of whichever view is open: decisions first, then news, then what is due. A card jumps to the place it concerns. The base and the map stay the main thing on screen.
+**Decided (D92). The event rail replaces the Briefing's "what needs me, and by when?".** *It is the Operations panel since D208 (`UIDesignSystem.md` 6.2), and that is its name in these pages.* It is a compact strip of cards along the edge of whichever view is open: decisions first, then news, then what is due. A card jumps to the place it concerns. The base and the map stay the main thing on screen.
 
 **Recommended because** this answer is what keeps a visit to 5–10 minutes (D10). Without it, the player hunts across planets for what changed.
 
 **Set aside:** markers on the map and the base only, with no list; and keeping a restyled Briefing page as a tab.
 
-**Decided (D100). Tapping a body on the system map zooms into its planet screen.** The planet screen is D85's base view for that body. Back zooms out. *Amended by D177 (`System-Map-Look.md` 2.15): a tap selects the body and shows its card; "View base" zooms.*
+**Decided (D177). Tapping a body on the system map selects it and shows its card; "View base" zooms into its planet screen.** The planet screen is D85's base view for that body. Back zooms out. The rule is on `System-Map-Look.md` 2.15.
 
 **Recommended because** it reads well on touch, and is cheap with D59's orthographic view.
 
@@ -180,7 +178,7 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Set aside:** the recommended curve, which ran from minutes to hours to about a day at the top; and a faster curve that stays within a few hours.
 
-**Decided (D96). The governor's charter (D90) can be researched by the end of week 1.** The near game hands over to the governed far game before the near moons run out of things to do.
+**Decided (D96). The governor's charter (D90) can be researched by the end of week 1.** Measured on the rerun, a rushed charter lands in the first hours of day 8, no later, so research costs were not retuned for it. The near game hands over to the governed far game before the near moons run out of things to do.
 
 **Set aside:** weeks 2 to 3; and the first days.
 
@@ -225,7 +223,7 @@ The owner gave no reason, so none is written. `Outpost-Modules.md` 3.1's figures
 
 **Decided (D86). Arden in month 3 stays, as a test scenario.** The new game starts at an outpost. The Arden month-3 scenario remains, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. It changes where a new run begins, which D31 set at month 3 for the MVP.
 
-**Decided (D87). The work in flight on today's screens is on hold.** The tutorial build (MvpPlan S4.20, `Archive/Tutorial.md`) and G1's play half stay on hold. Nothing new is built on today's screens until the new interaction is decided, and the tutorial is then redesigned for it. G1's sweeps go on, on the Arden scenario (D86).
+**Decided (D87). The tutorial designed for the retired screens is retired with them.** The tutorial build (MvpPlan S4.20, `Archive/Tutorial.md`) and G1's play half were put on hold on 7 December 2026, with nothing new built on the old screens; SA.9 then retired those screens. A new tutorial is parked until after G0 (D174, 2.14). G1's sweeps go on, on the Arden scenario (D86).
 
 ### 2.8 The first playable
 
@@ -245,7 +243,7 @@ The owner gave no reason, so none is written. `Outpost-Modules.md` 3.1's figures
 
 **Set aside:** visit length as a pass criterion; and "every visit ends with something in motion and a next-news time" as a criterion, which the owner did not choose.
 
-**Decided (D117). The list screens are retired when A's screens replace them.** What goes: the Briefing, the order composer, the regions, what's coming, the drill, and the capture of the native dashboard. They stay until A's base view and rail are playable, and then go in one change, with the application smoke test in CI moved onto the new screens. Arden's G1 sweeps run headless and are unaffected (D86).
+**Done (D117). The list screens were retired when A's screens replaced them.** SA.9 retired them in one change on 8 December 2026: the Briefing, the order composer, the regions, what's coming, the drill, and the capture of the native dashboard, with the application smoke test in CI moved onto the new screens. Arden's G1 sweeps run headless and are unaffected (D86).
 
 **Set aside:** retiring them now, which leaves no playable build until A lands; and keeping them for players as a list mode.
 
@@ -284,16 +282,16 @@ The owner decided these on 7 December 2026, after the model of `Outpost-Modules.
 
 **Decided (D122). The day-3 contact is a scout, beatable with warning.**
 
-- It is weaker than one guard ship.
+- It has one point of strength, whole, as GameLogic holds points: one guard ship dug in at Cradle makes it refuse battle at 3:2 and go home.
 - A player who answers it in person, with the day of warning, always holds.
 - The first raid that can really hurt comes later, in week 2.
 
 **Set aside:** a real test decided by the order of research; and a scout that only watches.
 
-**Decided (D123). Scale is retuned in B, not now.**
+**Decided (D214). Scale was retuned in B, not in A.**
 
 - A's figures stand, because A has no war beyond the scout.
-- The price of strength, or the Mine curve, is set when B is planned, against Arden's fight rules.
+- The retune is D214's flatter Mine curve, for the whole game: Mine 1 to 8 make 6, 8, 9, 10, 11, 12, 13 and 14 materials a day, and a point of strength stays at Arden's 20 materials (`Outpost-Modules.md` 3.1).
 - The model measured about 32 materials a day by day 14, against Arden Home's 10.
 
 **Set aside:** lowering Mine output now; and raising the price of strength.
@@ -302,7 +300,7 @@ The owner decided these on 7 December 2026, after the model of `Outpost-Modules.
 
 The owner decided these on 7 December 2026.
 
-**Decided (D124). Stage A's plan is adopted.** The tasks of `MvpPlan.md` 2.1, SA.1 to SA.10, and then gate G0, are the plan for stage A (D115).
+**Done (D124). Stage A was built to its plan:** the tasks of `MvpPlan.md` 2.1, SA.1 to SA.10 (D115). Every one is on main, and gate G0 is `Plan.md`'s G-01.
 
 **Decided (D125). A trader's offer in stage A works by a trader's ship calling.** Accepting an offer (D120) brings a trader's ship to Cradle, and the goods change hands when it docks, hours later. The ship is visible on the map.
 
@@ -345,7 +343,7 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Why.** Every base can always dig in, and site planning stays about the economy.
 
-**Decided (D132). The charter's timing (D108) is decided after the rerun.** Research costs are retuned only if a rushed charter still lands after day 8.
+**Decided (D96). The charter's timing (D108) stands on the rerun.** A rushed charter lands in the first hours of day 8, no later, so research costs were not retuned.
 
 **Decided (D133). Defences 1 needs no research, and only Command 1.** Every base can build its first level of Defences at any time, from the start; the Dug-in defences research unlocks level 2 and up, which also need whatever Command level the tables set. The Dock keeps its own rule, Command 2.
 
@@ -363,17 +361,15 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Why.** Stage A tests whether the player digs in. How hard a raid hurts belongs to B's retune of scale (D123).
 
-**Decided (D138). The first week is the default launch now.** A plain launch of VectorZero.exe starts, or restores, the first week in `%LOCALAPPDATA%\VectorZero\FirstWeek`, on the base view and its rail, as `--base` did. The Ruler's Desk moves behind `--desk`, with its own folder, its screens and the drill. `--base` is still accepted, and changes nothing. `--dev` still reaches the Briefing and the old screens. This brings D117's switch of the default forward; SA.9 still retires the old screens and the drill.
+**Decided (D138). The first week is the default launch.** A plain launch of VectorZero.exe starts, or restores, the first week in `%LOCALAPPDATA%\VectorZero\FirstWeek`, on the base view and its Operations panel. `--base` is still accepted, and changes nothing. The Ruler's Desk, which this decision first kept behind `--desk`, was retired with its screens and the drill by SA.9 on 8 December 2026 (D117); a launch runs the first week only.
 
-**Amended by SA.9 (D117), 8 December 2026.** The old screens and the drill are retired, and with them `--desk` and the Ruler's Desk's launch. `--dev` no longer reaches the Briefing or the old screens, and a launch runs the first week only. `--base` is still accepted and changes nothing.
-
-**Why.** The owner wants to play the new game by default now, even though the rail's raid cards and the ship orders are still to come.
+**Why.** The owner wanted to play the new game by default at once, ahead of the retirement of the old screens.
 
 **Decided (D139). The trader's ship starts near Hollin, in the home group.** A trader's offer, taken, sends a trader's ship from the home bound group, so that it docks at Cradle within hours, as D125 says: from Veil, 3 h 33 at 1 g. The offer still arises at Marrow. *Amended by D195: with Cradle and Veil real moons the leg depends on the date, 3 h 38 to 11 h 58 at 1 g over the first three weeks (measured): still hours.*
 
 **Why.** From Marrow, where the offer arises, the ship took more than two days to dock, which is not D125's "hours later".
 
-**Decided (D140). The trader's ship becomes visible on the map with SA.8's map work, not before.** Until then the ship is not seen, and a trade shows on the rail as news when the ship docks. ADR-032 holds the plan: a neutral trader empire or a new kind of contact, with the Governor changed so that a trader is no threat.
+**Decided (D140). The trader's ship becomes visible on the map with SA.8's map work, not before.** SA.8 has landed: the ship is a contact, flying with a force of a neutral trader empire (ADR-037, "The trader's ship as a contact").
 
 **Why.** Making the ship a contact touches the sensors, the tracks and the Governor's threats, which is more than the hooks of stage A should carry; SA.8 builds the map it is seen on.
 
@@ -408,8 +404,6 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 - The raiders leave after a set number of sacks.
 - The siege goes on until it is answered: beaten off or paid off.
-
-**Noted, not decided: the length of a home's 7-day siege is left to G0's tuning.** Whether a week under siege is too long for stage A is a question for the measured play of G0, not for the model now. D172 (2.14) has since decided so.
 
 **Decided (D293). The card of a raid that is over says how it ended and who answered, and claims no more than the seat has heard.** These are the owner's choices of 14 December 2026. The title is "Raid on Cradle: over", with " — sacked" (D167), " — Veil lost" or " — bought off" when its siege ended so. The sentence, by case:
 - **No siege heard:** "No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at 09:42 there."
@@ -476,14 +470,7 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 **Set aside:** shortening it before G0.
 
-**Decided (D173). The art direction under procedural drawing is decided after G0,** in a pass between G0 and stage B, with mockups for the owner. Section 4's item 2 has that stage.
-
-**Why.** G0 tests whether people come back, not how the game looks, and the base and map are procedural placeholders until then.
-
-**Set aside:**
-
-- Deciding it before G0.
-- Deciding it with B.
+**Superseded (D173). The art direction was to be decided after G0,** in a pass between G0 and stage B. The owner pulled that pass ahead of G0 on 9 December 2026 (D206), and closed what was left of it on 15 December (D301): the art direction is the design system of 9 December and the station in 3D.
 
 **Decided (D174). The new tutorial stays parked until after G0.** If SA.7's hints do not carry newcomers through the first session (D50), the tutorial comes next, shaped by what G0 showed. Section 4's item 3 has that stage.
 
