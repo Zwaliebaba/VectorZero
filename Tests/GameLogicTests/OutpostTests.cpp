@@ -43,6 +43,10 @@ constexpr std::size_t RESEARCH_COUNT_BYTES = 8;
 // count of research (ADR-032): the count of the Shipyards, the one Shipyard's empty queue, and the
 // counts of the ships and surveys.
 constexpr std::size_t SHIPS_TAIL_BYTES = std::size_t{4} * 8;
+// From format 15 an outpost ends with the count of its works beyond the first of their kinds, and each
+// queued build with its site (D392, ADR-084).
+constexpr std::size_t EXTRA_WORKS_COUNT_BYTES = 8;
+constexpr std::size_t BUILD_SITE_BYTES = 1;
 
 /// What research orders add at the very end of a save, after the count of research: each place's
 /// research reading, a presence byte and the reading (ADR-031, "research orders").
@@ -120,7 +124,8 @@ struct Game
 
 /// An outpost at the levels given, its region's stores holding _materials and _propellant units.
 [[nodiscard]] Game MakeOutpost(const GameLogic::ModuleLevels& _levels, std::int64_t _materials = 150, std::int64_t _propellant = 60,
-                               std::int32_t _fewerSites = 0, std::int32_t _commandHighestLevel = 5)
+                               std::int32_t _fewerSites = 0, std::int32_t _commandHighestLevel = 5,
+                               CommonLogic::SettlementKind _settlementKind = CommonLogic::SettlementKind::Home)
 {
   Game outpost;
   GameLogic::Universe& universe = outpost.universe;
@@ -130,8 +135,7 @@ struct Game
   outpost.start.propellant = universe.AddPool(_propellant * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Propellant);
   const bool assigned = universe.AssignPool(outpost.start.region, outpost.start.materials) &&
                         universe.AssignPool(outpost.start.region, outpost.start.propellant);
-  const std::optional<GameLogic::SettlementId> settlement =
-    universe.AddSettlement(EMPIRE, body, outpost.start.region, CommonLogic::SettlementKind::Home, {});
+  const std::optional<GameLogic::SettlementId> settlement = universe.AddSettlement(EMPIRE, body, outpost.start.region, _settlementKind, {});
   if (!assigned || !settlement.has_value())
   {
     throw std::logic_error("The outpost's settlement was refused.");
@@ -883,7 +887,7 @@ public:
 
     const NeuronCore::SaveArchive written = outpost.universe.Save();
     const std::vector<std::byte>& bytes = written.Bytes();
-    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{14});
+    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{15});
     const GameLogic::Universe loaded = SaveAndLoad(outpost.universe);
     Assert::IsTrue(loaded.Save().Bytes() == bytes);
     Assert::IsTrue(loaded.Outposts()[outpost.start.outpost] == outpost.Outpost());
@@ -902,20 +906,20 @@ public:
     earlier[FORMAT_OFFSET] = std::byte{11};
     Assert::IsFalse(Loads(earlier));
 
-    // The outposts end with the last build of the queue, the Depot under way: its time of being done,
-    // moved a millisecond, no longer matches its pending event. After it comes the count of research,
-    // then the places' research readings.
+    // The outposts end with the last build of the queue, the Depot under way, and its site, then the
+    // count of works beyond the first: its time of being done, moved a millisecond, no longer matches its
+    // pending event. After it comes the count of research, then the places' research readings.
     const std::size_t readings = ResearchReadingsBytes(outpost.universe);
+    const std::size_t outpostEnd = bytes.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - EXTRA_WORKS_COUNT_BYTES;
     std::vector<std::byte> moved = bytes;
-    const std::size_t done = moved.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 8;
+    const std::size_t done = outpostEnd - BUILD_SITE_BYTES - 8;
     moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
     Assert::IsFalse(Loads(moved));
 
     // Before the queue's count and its one build, the sites: the Depot's, moved onto Command's site
     // 0, is refused.
     std::vector<std::byte> shared = bytes;
-    const std::size_t depotSite =
-      shared.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
+    const std::size_t depotSite = outpostEnd - 14 - BUILD_SITE_BYTES - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
     Assert::IsTrue(shared[depotSite] == std::byte{3});
     shared[depotSite] = std::byte{0};
     Assert::IsFalse(Loads(shared));
@@ -928,6 +932,108 @@ public:
     std::vector<std::byte> before = bytes;
     before.resize(before.size() - readings);
     Assert::IsTrue(Loads(before));
+  }
+
+  // C-57's acceptance (D392, Station-Work 7.4): at home a second Mine goes on the free site the player
+  // tapped, and is built, upgraded, canceled and finished by its site, saved and loaded on the way. The
+  // Mines' output is summed, and the kind's level is the highest.
+  TEST_METHOD(ASecondMineIsBuiltUpgradedCanceledAndFinishedByItsSite)
+  {
+    Game outpost = MakeOutpost(Levels(1, 1, 1)); // Command on 0, Mine on 1, Ice works on 2; full stores
+    const auto mined = [&] { return outpost.universe.Truth().SettlementAt(outpost.start.settlement).shares[0].ratePerDayTenths; };
+    Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(1), mined());
+
+    const std::int64_t materials = outpost.Materials();
+    Assert::AreEqual(1, outpost.OrderAt(ModuleKind::Mine, 3).value_or(0));
+    Assert::AreEqual(materials - CommonLogic::BuildCost(ModuleKind::Mine, 1).materialsTenths, outpost.Materials());
+    Assert::AreEqual(std::size_t{1}, outpost.Outpost().Extras().size());
+    Assert::IsTrue(outpost.Outpost().ModuleAt(3) == ModuleKind::Mine);
+    Assert::AreEqual(3, outpost.Outpost().Queue()[0].site);
+    Assert::IsTrue(outpost.Outpost().IsConsistent(outpost.universe.Now()));
+    outpost.universe = SaveAndLoad(outpost.universe);
+
+    static_cast<void>(outpost.universe.AdvanceTo(*outpost.Outpost().Queue()[0].done));
+    Assert::IsTrue(outpost.Outpost().Queue().empty());
+    Assert::IsTrue(outpost.Outpost().LevelsOf(ModuleKind::Mine) == std::vector<std::int32_t>{1, 1});
+    Assert::AreEqual(2 * CommonLogic::MineMaterialsPerDayTenths(1), mined());
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Mine, std::nullopt), BuildRefusal::SiteNeeded), L"two Mines: name one");
+
+    // The second's next level, under way, and the first's, waiting for the one crew.
+    Assert::AreEqual(2, outpost.OrderAt(ModuleKind::Mine, 3).value_or(0));
+    Assert::AreEqual(2, outpost.OrderAt(ModuleKind::Mine, 1).value_or(0));
+    Assert::IsTrue(outpost.Outpost().Queue()[0].done.has_value() && outpost.Outpost().Queue()[0].site == 3);
+    Assert::IsFalse(outpost.Outpost().Queue()[1].done.has_value());
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Mine, 3), BuildRefusal::AlreadyQueued));
+    outpost.At(SimDuration::Minutes(5));
+    GameLogic::Universe saved = SaveAndLoad(outpost.universe);
+    Assert::IsTrue(saved.Outposts()[outpost.start.outpost] == outpost.Outpost());
+
+    // Canceled under way by its site: half back, and the first's starts.
+    Assert::IsTrue(Refunded(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Mine, 3),
+                            CommonLogic::CancelRefund(ModuleKind::Mine, 2, true)));
+    Assert::AreEqual(std::size_t{1}, outpost.Outpost().Queue().size());
+    Assert::AreEqual(1, outpost.Outpost().Queue()[0].site);
+    Assert::IsTrue(outpost.Outpost().Queue()[0].done.has_value());
+    Assert::IsTrue(
+      Refused(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Mine, 3), CommonLogic::CancelRefusal::NotQueued));
+    static_cast<void>(outpost.universe.AdvanceTo(*outpost.Outpost().Queue()[0].done));
+    Assert::IsTrue(outpost.Outpost().LevelsOf(ModuleKind::Mine) == std::vector<std::int32_t>{2, 1});
+    Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::Mine));
+    Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(2) + CommonLogic::MineMaterialsPerDayTenths(1), mined());
+
+    // The saved run, its second Mine's build under way, finishes it by its site as the original would have.
+    static_cast<void>(saved.AdvanceTo(SimTime::Start() + SimDuration::Days(1)));
+    Assert::IsTrue(saved.Outposts()[outpost.start.outpost].LevelsOf(ModuleKind::Mine) == std::vector<std::int32_t>{2, 2});
+  }
+
+  // D392: a second works stands at home only. Away from home a Mine on a free site is refused, and the
+  // one that stands is raised as before.
+  TEST_METHOD(ASecondWorksAwayFromHomeIsRefused)
+  {
+    Game outpost = MakeOutpost(Levels(1, 1, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Outpost);
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Mine, 3), BuildRefusal::NotAtHome));
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::IceWorks, 4), BuildRefusal::NotAtHome));
+    Assert::AreEqual(2, outpost.OrderAt(ModuleKind::Mine, std::nullopt).value_or(0));
+    Assert::IsTrue(outpost.Outpost().Extras().empty());
+  }
+
+  // D392: a works beyond the first is lowered by its site, and when the first goes, the one on the
+  // lowest site takes its place.
+  TEST_METHOD(AWorksIsLoweredByItsSiteAndTheNextTakesTheFirstsPlace)
+  {
+    GameLogic::Outpost::Desc desc{GameLogic::SettlementId{0}, 0, 5, Levels(2, 1, 1)};
+    desc.extraWorks = {{ModuleKind::Mine, 2, 5}, {ModuleKind::Mine, 1, 4}};
+    GameLogic::Outpost outpost(desc);
+    Assert::IsTrue(outpost.IsConsistent(SimTime::Start()));
+    Assert::AreEqual(4, outpost.Extras()[0].site, L"in the order of their sites");
+    Assert::AreEqual(2, outpost.Level(ModuleKind::Mine));
+    Assert::IsTrue(outpost.LevelsOf(ModuleKind::Mine) == std::vector<std::int32_t>{1, 1, 2});
+
+    Assert::IsFalse(outpost.Lower(ModuleKind::Mine, 2, 5), L"not below its level");
+    Assert::IsTrue(outpost.Lower(ModuleKind::Mine, 1, 5));
+    Assert::IsTrue(outpost.LevelsOf(ModuleKind::Mine) == std::vector<std::int32_t>{1, 1, 1});
+    Assert::IsTrue(outpost.Lower(ModuleKind::Mine, 0));
+    Assert::IsTrue(outpost.SiteOf(ModuleKind::Mine) == 4);
+    Assert::IsFalse(outpost.ModuleAt(1).has_value());
+    Assert::AreEqual(std::size_t{1}, outpost.Extras().size());
+    Assert::IsTrue(outpost.IsConsistent(SimTime::Start()));
+    Assert::IsTrue(outpost.Lower(ModuleKind::Mine, 0, 5));
+    Assert::IsTrue(outpost.Extras().empty());
+    Assert::IsTrue(outpost.IsConsistent(SimTime::Start()));
+  }
+
+  // What a ModuleBuilt event carries (D392): the kind alone for the first module of its kind, as every
+  // save before several works has it, and above it the site of a works beyond the first.
+  TEST_METHOD(AModuleBuiltEventNamesAWorksBeyondTheFirstBySite)
+  {
+    Assert::AreEqual(std::int64_t{1}, GameLogic::ModuleBuiltValue{ModuleKind::Mine, std::nullopt}.Encode());
+    const std::int64_t second = GameLogic::ModuleBuiltValue{ModuleKind::IceWorks, 6}.Encode();
+    const std::optional<GameLogic::ModuleBuiltValue> decoded = GameLogic::ModuleBuiltValue::Decode(second);
+    Assert::IsTrue(decoded.has_value() && decoded->kind == ModuleKind::IceWorks && decoded->site == 6);
+    Assert::IsFalse(GameLogic::ModuleBuiltValue::Decode(1).value_or(GameLogic::ModuleBuiltValue{}).site.has_value());
+    Assert::IsFalse(GameLogic::ModuleBuiltValue::Decode(GameLogic::ModuleBuiltValue{ModuleKind::Depot, 3}.Encode()).has_value());
+    Assert::IsFalse(GameLogic::ModuleBuiltValue::Decode(CommonLogic::MODULE_KIND_COUNT).has_value());
+    Assert::IsFalse(GameLogic::ModuleBuiltValue::Decode(-1).has_value());
   }
 };
 

@@ -92,6 +92,29 @@ const BaseQueueEntry* BaseSnapshot::QueuedOn(std::uint32_t _site) const noexcept
   return found == queue.end() ? nullptr : &*found;
 }
 
+std::wstring LockText(ModuleKind _kind, const BoardLevel& _level)
+{
+  if (_level.lock == BuildRefusal::NotAllowedYet || _level.lock == BuildRefusal::TooFarAboveCommand)
+  {
+    return std::format(L"needs Command {}", _level.commandLevelNeeded);
+  }
+  if (_level.lock == BuildRefusal::NotResearched)
+  {
+    const std::optional<CommonLogic::ResearchItem> item = CommonLogic::ResearchNeededFor(_kind, _level.level);
+    if (!item.has_value())
+    {
+      return L"needs research first";
+    }
+    const std::string_view name = CommonLogic::ResearchName(*item);
+    return std::format(L"needs {} researched at the Lab", std::wstring(name.begin(), name.end()));
+  }
+  if (_level.lock == BuildRefusal::NotAtHome)
+  {
+    return L"stands only at the home settlement";
+  }
+  return {};
+}
+
 std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
 {
   if (_offer.standsOnSite.has_value())
@@ -122,7 +145,8 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
     return std::format(L"Needs {} researched at the Lab.", std::wstring(name.begin(), name.end()));
   }
   case BuildRefusal::NotAtHome:
-    return L"A Lab stands only at the home settlement.";
+    return CommonLogic::IsWorks(_offer.kind) ? std::format(L"A second {} stands only at the home settlement.", ModuleLabel(_offer.kind))
+                                             : std::format(L"A {} stands only at the home settlement.", ModuleLabel(_offer.kind));
   case BuildRefusal::AlreadyQueued:
     return L"A level of it is already in the queue.";
   case BuildRefusal::QueueFull:

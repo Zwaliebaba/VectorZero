@@ -19,6 +19,21 @@ enum class SituationKind : std::uint8_t
 
 inline constexpr std::uint8_t SITUATION_KIND_COUNT = 5;
 
+/// Why a situation ended, as its governor judged it from its own view when it ended it (A-15). The
+/// values are saved, in the byte that says whether the situation has ended, so they are never
+/// renumbered.
+enum class SituationEnd : std::uint8_t
+{
+  Unrecorded = 0, // ended in a save written before the reason was kept
+  Arrived = 1,    // its contact was at the settlement, or the settlement said it was there
+  TurnedAway = 2, // its contact moved away, or was no longer bound for the settlement within reach
+  Identified = 3, // a shadow named its contact an enemy, unknown no longer, while it was still inbound
+  Lost = 4,       // its contact's track went out of all cover, or dark on a line that no longer threatens
+  Resolved = 5    // any other end: what raised it no longer holds, as when its contact is known to be no enemy
+};
+
+inline constexpr std::uint8_t SITUATION_END_COUNT = 6;
+
 /// The fifteen responses, three to each situation, in the order of section 13's table. The values
 /// are saved, so they are never renumbered.
 enum class Response : std::uint8_t

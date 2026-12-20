@@ -358,7 +358,7 @@ The two amendments above left the chamber behind the throat as the owner's to ch
 
 **Checked.** `Check.py` reads the 28 parts clean, with 90,219 vertices and 105,199 triangles, and 5,955,136 of the 6,500,000 bytes. `TestCheck.py` passes every case, and `MakeExhaust.py --check` finds nothing to write. Neither script was run through Blender.
 
-## Amended, 20 December 2026, for the arrival review (D389)
+## Amended, 20 December 2026, for the arrival review (D397)
 
 This table supersedes the shot numbering and framing above. Earlier measured camera speeds and frame sizes describe the earlier cut.
 

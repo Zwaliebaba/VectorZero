@@ -1,6 +1,6 @@
 # Vector:Zero: the base as a station in 3D, and the arrival
 
-**Status.** D389 updates the opening in section 5. Sections 2 to 7 and 9 of the plan for the station, `Archive/3DPlan.md`, moved here whole on 18 December 2026 and kept under their numbers (D335), so that the plan's section 5 and section 5 here name the same text. The plan's brief, its section 1 and its order of work, section 8, are a record in `Archive/3DPlan.md`, which says where each section went.
+**Status.** D397 updates the opening in section 5. Sections 2 to 7 and 9 of the plan for the station, `Archive/3DPlan.md`, moved here whole on 18 December 2026 and kept under their numbers (D335), so that the plan's section 5 and section 5 here name the same text. The plan's brief, its section 1 and its order of work, section 8, are a record in `Archive/3DPlan.md`, which says where each section went.
 
 The owner ruled on the plan on 15 December 2026, and four decisions stand from that day: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9; D303 places a module by its family, in section 3; D330 makes the arrival a film of about two minutes, D333 and D334 settle its warm-up and its wreck, D338 confirms how it is looked round and how its wreck is lit, D351 confirms its polish, D352 gives it the owner's words for who sent the ruler and why the station is brought up, and D353 breaks the second of its lines at its comma, in section 5. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
 
@@ -108,7 +108,7 @@ A later launch opens on the lit station while the empire is one bound group, and
 
 - **It is told in cuts.** Each shot's camera is operated (D354, below), with a long lens or a wide one as the shot needs; no move has to carry the camera from one job to the next. The lens is the camera's, so D193 holds.
 - **One true course, in real time.** The ship coasts in at the speed its burn begins at, then brakes, turns over and docks as D327 has it. No cut skips time.
-- **The premise has three lines (D389).** The first stands over the stars. The next two share the crossing, with a pause between them.
+- **The premise has three lines (D397).** The first stands over the stars. The next two share the crossing, with a pause between them.
 - **The shots, in order:**
   1. Black, then the stars, which the camera pans slowly across, and the first line.
   2. Hollin, full, over the ship's nose, which points back the way it came since it flies tail first; the camera closes on the ship and tilts down to Cradle's limb.
@@ -140,7 +140,7 @@ A later launch opens on the lit station while the empire is one bound group, and
 - **The core's low flow is heard while it warms.** It is the ship's first sound, placed at the bell as the engine is (D328): near silence from the empty lock, present close on the bell, near silence again from behind Command, and gone under the engine as that lights. Before it only the premise is heard, spoken (D356), and the music still waits for the lights (D330).
 - **The station wakes in the order its power reaches things.** Command first, where the ship is docked, alone for a beat; then the keel, the works on the ice and the collars' outlines, each within a second of the last; then the lit station stands a second and a half before the base screen takes over. The run still begins at the press.
 
-**Implemented for the introduction review (D389).** The second line clears at 32 s. From 34 to 40 s the line about dark ships accompanies the wreck, which turns with the film clock. The station approach opens in silence. The side camera moves closer continuously through docking. A cut still resets a drag. The flight, heat, press and handoff keep their clocks.
+**Implemented for the introduction review (D397).** The second line clears at 32 s. From 34 to 40 s the line about dark ships accompanies the wreck, which turns with the film clock. The station approach opens in silence. The side camera moves closer continuously through docking. A cut still resets a drag. The flight, heat, press and handoff keep their clocks.
 
 During the approach the Windows arrow rests out of sight after 1.5 seconds over passive content. Movement, a press, focus changes, Skip and the docked controls restore it. The premise and charter use larger lettering and the charter has a darker backing. Judge legibility, the new angle and the mix in C-12. The review records the earlier cut.
 

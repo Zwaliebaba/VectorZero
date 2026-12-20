@@ -770,7 +770,7 @@ public:
 
     const NeuronCore::SaveArchive written = week.universe.Save();
     const std::vector<std::byte>& bytes = written.Bytes();
-    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{14});
+    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{15});
     const GameLogic::Universe loaded = SaveAndLoad(week.universe);
     Assert::IsTrue(loaded.Save().Bytes() == bytes);
     Assert::IsTrue(loaded.Truth().SystemOf() == CommonLogic::SystemKind::ValenWithSplint);
@@ -809,7 +809,7 @@ public:
       9.1 * CommonLogic::METERS_PER_AU, CommonLogic::VALEN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED, 0.0);
     static_cast<void>(old.AddLoneBody("Old base", orbit));
     const std::vector<std::byte> current = old.Save().Bytes();
-    Assert::IsTrue(current[FORMAT_OFFSET] == std::byte{14});
+    Assert::IsTrue(current[FORMAT_OFFSET] == std::byte{15});
     constexpr std::string_view NAME = "Old base";
     const auto named = std::ranges::search(current, std::as_bytes(std::span(NAME)));
     Assert::IsFalse(named.empty());

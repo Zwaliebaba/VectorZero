@@ -33,6 +33,15 @@ SHOTS = {
   'd-base-run-two': ('base-run', 'desktop', ['tap:+ Build', 'tap:Shipyard', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2']),
   't-base-run-two': ('base-run', 'tablet', ['site:3', 'tap:Shipyard', 'tap:Add to build queue', 'site:walls', 'tap:Add to build queue', 'advance:2']),
   'p-base-run-two': ('base-run', 'phone', ['at:90,572', 'tap:Shipyard', 'tap:Add to build queue', 'at:90,710', 'tap:Add to build queue', 'advance:2']),
+  # D392: a second Mine on a free site at home, standing a step out from the first on the surface.
+  'd-base-second-mine': ('base-run', 'desktop', ['tap:+ Build', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
+  't-base-second-mine': ('base-run', 'tablet', ['site:3', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
+  'p-base-second-mine': ('base-run', 'phone', ['at:90,572', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
+  # The board (Station-Work 7.4, C-62): every module and level, opened from the sites and the staff.
+  'd-base-board': ('base-run', 'desktop', ['tap:Build sites']),
+  't-base-board': ('base-week1', 'tablet', ['tap:Build sites']),
+  'p-base-board': ('base-run', 'phone', ['line:Command 1']),
+  't-system-board': ('system-run', 'tablet', ['tap:Build sites']),
   'p-topbar-stores': ('topbar-stores', 'phone', []),
   't-topbar-stores': ('topbar-stores', 'tablet', []),
   'd-system-two': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),

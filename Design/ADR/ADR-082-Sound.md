@@ -262,7 +262,7 @@ The owner heard `Intro2.wav` and no `Intro1.wav` on Windows, with nothing named 
 
 **Not done here.** Hearing it.
 
-## Amended, 20 December 2026, for the arrival review (D389)
+## Amended, 20 December 2026, for the arrival review (D397)
 
 ADR-073 gives the revised shot order. ArrivalPremiseVoiceAt reads the same cue as the caption. The three voice windows now run from 1.2 to 8.0, 26.5 to 31.5 and 34.0 to 39.5 seconds. The second recording lasts 4.754 s. A frame 200 ms late still leaves about 46 ms before its fade. The third voice ends before the station view. D373 still controls Intro4.
 

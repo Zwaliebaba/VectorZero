@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** D389 updates the arrival timing and mix. The earlier decisions are D328, D329, D330 and D332, taken by the owner on 17 December 2026, D337, D351, D356 and D361, taken or confirmed on 18 December 2026, and D370 and D373, taken on 20 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** D397 updates the arrival timing and mix. The earlier decisions are D328, D329, D330 and D332, taken by the owner on 17 December 2026, D337, D351, D356 and D361, taken or confirmed on 18 December 2026, and D370 and D373, taken on 20 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -98,7 +98,7 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **A reading (D356). The second and third lines are `Intro2.wav` and `Intro3.wav`.** A voice longer than its line is cut with the line's fade: line 1 gives a voice 6.8 s, line 2 5.0 s and line 3 5.5 s. As the owner supplied them, `Intro1.wav` is 2.59 s, `Intro2.wav` 4.75 s and `Intro3.wav` 4.05 s, so each is heard whole, the second with about 246 ms to spare on an on-time frame.
 
-**Arrival mix (D389).** The second line begins at 26.5 s and the third at 34 s. The core first sounds far away across the empty lock. The braking engine rises and falls over 350 ms. The two rotation pushes stand out above quieter braking and the hiss recedes faster than the heat. Contact at 107.2 s produces one impact with two successive jaws seating. The charter still speaks on reveal and music waits for activation.
+**Arrival mix (D397).** The second line begins at 26.5 s and the third at 34 s. The core first sounds far away across the empty lock. The braking engine rises and falls over 350 ms. The two rotation pushes stand out above quieter braking and the hiss recedes faster than the heat. Contact at 107.2 s produces one impact with two successive jaws seating. The charter still speaks on reveal and music waits for activation.
 
 ## 3. Open
 

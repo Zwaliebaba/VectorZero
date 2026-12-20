@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Catalogue.h"
 #include "Ids.h"
 #include "Message.h"
 #include "Sensing.h"
@@ -114,5 +115,12 @@ struct TrackAssessment
 /// its last seen line has carried it, not at the nearest point of its circle (C-08).
 [[nodiscard]] bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, BodyId _settlement,
                              std::span<const SensorCover> _cover);
+
+/// Why the contact of _track does not threaten _settlement at _now, by IsInbound's rule, or none while
+/// it does (A-15): Lost out of all cover; Arrived when it is at the settlement; TurnedAway when it is
+/// moving away, or could no longer arrive within reach and is not burning on a course into the group,
+/// as seen in view. A dark contact that no longer threatens by its last seen line is Lost.
+[[nodiscard]] std::optional<SituationEnd> NotInboundBecause(const Track& _track, SimTime _now, const StarSystem& _system,
+                                                            BodyId _settlement, std::span<const SensorCover> _cover);
 
 } // namespace CommonLogic

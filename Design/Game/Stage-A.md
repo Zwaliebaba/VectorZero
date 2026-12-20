@@ -415,19 +415,24 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 - The raiders leave after a set number of sacks.
 - The siege goes on until it is answered: beaten off or paid off.
 
-**Decided (D293). The card of a raid that is over says how it ended and who answered, and claims no more than the seat has heard.** These are the owner's choices of 14 December 2026. The title is "Raid on Cradle: over", with " — sacked" (D167), " — Veil lost" or " — bought off" when its siege ended so. The sentence, by case:
-- **No siege heard:** "No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at 09:42 there."
+**Decided (D293, D396). The card of a raid that is over says how it ended, why its raiders stopped and who answered, and claims no more than the seat has heard.** These are the owner's choices of 14 and 20 December 2026. The title is "Raid on Cradle: over", with " — sacked" (D167), " — Veil lost", " — bought off" or " — turned away" when it ended so. Raiders lost from view make it "Raid on Cradle: lost from view", which is not called over. The sentence, by case:
+- **Reached and left (D396):** "The raiders reached Cradle at 09:42 and left; no siege was laid. Cradle raised the alert, by your order." Where Cradle's word tells of a fight: "… and fought there; no siege was laid."
+- **Turned away (D396):** "The raiders turned away at 09:12, before Cradle.", then the answer.
+- **Lost from view (D396):** "The raiders were lost from view at 09:12, bound for Cradle.", then the answer.
 - **A siege lifted, with help sent:** "The siege of Cradle was lifted; help went, by your order. It ended at …"
 - **A siege lifted, without:** "The siege of Cradle was lifted. Hold out at Cradle, by standing orders. It ended at …"
 - **Bought off:** "Bought off at Cradle, by standing orders. It ended at …", with no amount, since the price paid is set when the word lands.
 - **A sack at home:** D167's sentence, then "Hold out at Cradle, by standing orders."
 - **A settlement fallen or scuttled:** "Veil fell at 14:10 there." or "Veil was scuttled at …", then the answer. Its last transmission is told on this card, not a card of its own, as D167's sack is.
+- **No reason recorded:** a raid whose situations ended in a save from before D396 keeps "No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at 09:42 there."
 
-The answer is the one at the place struck, the siege's where there was one. "By your order" is said when the seat's order chose it, "by standing orders" when doctrine did. No line claims a fight or an arrival: what fought is in no report (A-08).
+The answer is the one at the place struck, the siege's where there was one. "By your order" is said when the seat's order chose it, "by standing orders" when doctrine did. In D396's three cases the answer to unknown ships is told as done: "Cradle raised the alert", "Cradle sent a ship to scout them", "Cradle sent its guard out to meet them". A fight is told only where Cradle's word says one was fought; what fought is in no report (A-08).
 
-**Why.** Every raid's card read "Standing orders met it", even when the player's own order had answered, and said nothing of how the raid ended.
+**When a raid is over (D396).** A governor says why each situation ended: its contact arrived, turned away, was named by a shadow or was lost from view. A raid whose raiders arrived is over only when the place's word from after the arrival is heard. A word that tells of a siege carries the raid on (D163); a word with no raider there and no siege ends it. A raid whose raiders a shadow named waits on the seat's own track of them, until they arrive, turn away or are lost. Until then nothing of the raid's end is news, and its ended arrivals wait, as they do under a siege. Three points are the leader's readings, confirmed by the owner on 20 December 2026: that wait itself; a dark contact whose last seen line no longer threatens is lost from view, not turned away; and a contact known to be no enemy is no raid.
 
-**Noted, not decided: a raid can be called over before a siege is heard.** A raid is over when its inbound situations have ended, and a raider that reaches the approach ends them about half an hour before it docks. A guard's shadow that identifies it can end the last one sooner. Between those hours the seat's view holds nothing that says the raider is still coming, so "No siege had been heard" is worded to stay true. The fix is a reason in the situation report for each situation's end (A-15), which reaches the save.
+**Why.** Every raid's card read "Standing orders met it", even when the player's own order had answered, and said nothing of how the raid ended. Then, in the owner's play of 20 December 2026, a scout reached a guarded Cradle and went home (D122), and its card read "No siege had been heard. Raise the alert at Cradle, by your order." It did not say whether the raid had taken place. The scout's situation ends in the minute it docks, and Cradle's word comes in the same minute; the card did not wait for that word (ADR-085).
+
+**Set aside (D396):** Cradle's word naming the raiders that came and went, so that the card could say they turned back for the guard. It needs more bytes in the save and in the report, and it is A-08's.
 
 ### 2.14 The readings left by stage A
 

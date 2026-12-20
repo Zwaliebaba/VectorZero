@@ -266,6 +266,6 @@ Hollin's strength was fitted to its full disc instead, with Minnaert's law, beca
 
 The disc radius already carried by the quad controls grain and crater contrast. The close ray pass uses its focal length for fully resolved detail. Ice faults share the terrain warp and widen to a pixel as their contrast falls. A rust basin and its lip fit in one noise cell. The giant's storm stays at a fixed latitude and longitude in the body frame, so it can turn into shadow. Only the gas palette receives extra twilight. No texture, clock, instance field or additional draw pass is needed. ScreenPreview mirrors these calculations in Render.py.
 
-## Amended, 20 December 2026, for the arrival review (D389)
+## Amended, 20 December 2026, for the arrival review (D397)
 
 Hollin uses the existing latitude, jet and turbulence fields to fold finer wisps into the cloud boundaries and break up storm edges. The extra variation and rim fade out on small discs. Cradle has a lighter frost shoulder around darker faults. Render.py mirrors both surfaces. The reported diagonal was inconclusive in offscreen captures at 9.5 and 26.4 seconds. The sky pass stays unchanged pending hardware comparison.
