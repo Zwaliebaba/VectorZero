@@ -1212,6 +1212,21 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     }
     break;
   }
+  case CommonLogic::OrderKind::SetRun:
+  {
+    // A works at home is set on the run the seat chose (C-59, D378); a refusal says why, as a build's does.
+    const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
+    const auto run = static_cast<std::int32_t>(std::min(_order.pool, static_cast<std::uint32_t>(CommonLogic::RUN_LENGTHS)));
+    const std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> set =
+      !ours ? std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::NoSuchOutpost}
+            : _universe.SetRun(_order.outpost, _order.outpostSite, run);
+    if (!set.has_value())
+    {
+      refusal = set.error();
+      lapsed = true;
+    }
+    break;
+  }
   case CommonLogic::OrderKind::CancelBuild:
   {
     const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;

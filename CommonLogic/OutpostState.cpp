@@ -436,6 +436,20 @@ std::optional<BuildRefusal> FootRefusalFor(const OutpostState& _state, std::int3
   return std::nullopt;
 }
 
+std::optional<BuildRefusal> RunRefusalFor(const OutpostState& _state, std::int32_t _site, std::int32_t _run) noexcept
+{
+  const std::optional<ModuleKind> kind = _state.ModuleAt(_site);
+  if (!kind.has_value() || !IsWorks(*kind) || _state.LevelAt(_site) < 1 || !_state.ground.FieldOf(_site).has_value())
+  {
+    return BuildRefusal::NoWorksThere;
+  }
+  if (_run < 0 || static_cast<std::size_t>(_run) >= RUN_LENGTHS)
+  {
+    return BuildRefusal::NoSuchRun;
+  }
+  return std::nullopt;
+}
+
 std::int64_t WholeSquareRoot(std::int64_t _value) noexcept
 {
   if (_value < 1)

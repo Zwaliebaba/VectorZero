@@ -51,6 +51,9 @@
     <ClInclude Include="StageASave.h">
       <Filter>Scenario</Filter>
     </ClInclude>
+    <ClInclude Include="Tending.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ChamberlainHintTests.cpp">

@@ -2,6 +2,7 @@
 
 #include "ChamberlainHint.h"
 #include "GovernorRequest.h"
+#include "Ground.h"
 #include "HostedRun.h"
 #include "Message.h"
 #include "Module.h"
@@ -13,10 +14,13 @@
 #include "RequestDraft.h"
 #include "ResearchReport.h"
 #include "RunLog.h"
+#include "SaveArchive.h"
 #include "SeatBrief.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "Tending.h"
 #include "Tuning.h"
+#include "Universe.h"
 #include "Valen.h"
 
 #include <algorithm>
@@ -84,6 +88,14 @@ public:
       systemKind = run.Brief().system;
       system = CommonLogic::MakeSystem(systemKind);
     }
+  }
+
+  /// The runs set, and the works moved, as a player does at a visit (C-59): SetRunsOfSeat and
+  /// Prospect, until a hint points at them (C-63).
+  void SetRuns(SimTime _nextVisit)
+  {
+    SetRunsOfSeat(run, _nextVisit);
+    GameLogicTests::Prospect(run);
   }
 
   /// Answers each request the seat has heard and not answered, as its card on the rail offers (ADR-062):
@@ -1015,10 +1027,13 @@ public:
         }
         const SimTime start = SimTime::Start() + SimDuration::Hours(hoursIn);
         const SimTime end = start + visitLength;
+        const auto at = std::ranges::find(VISIT_HOURS, hour);
+        const std::int32_t toNext = at + 1 != VISIT_HOURS.end() ? *(at + 1) - hour : 24 - hour + VISIT_HOURS.front();
         bench.run.CatchUp(start);
         bench.FollowTheBrief();
         bench.Act();
         bench.AnswerRequests();
+        bench.SetRuns(start + SimDuration::Hours(toNext));
         bench.run.CatchUp(start + SimDuration::Minutes(5));
         bench.Act();
         bench.AnswerRequests();

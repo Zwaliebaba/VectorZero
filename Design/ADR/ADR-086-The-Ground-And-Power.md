@@ -1,6 +1,6 @@
 # ADR-086 — The ground below the home station, and power
 
-Status: accepted, 20 December 2026, with C-58 (D379, D384, D385, D391). It is the second item to extend universe format 15 (`Game/Station-Work.md` 7.3), after ADR-084.
+Status: accepted, 20 December 2026, with C-58 (D379, D384, D385, D391). It is the second item to extend universe format 15 (`Game/Station-Work.md` 7.3), after ADR-084. Extended by C-59, the runs (D375, D378, D386, D387; the leader's readings D400), below.
 
 ## Context
 
@@ -91,8 +91,51 @@ What a field holds is not sent. The seat learns it only by a look (C-60). A colo
 - `OutpostTests::TheOutpostSurvivesASave` finds the outpost's end before its ground (`GroundBytes`).
 - `CarriedSaveTests::AStageASaveIsLiftedIntoFormat15` counts the home's ground. Its size is a bound, since the lift adds the ground's bytes, its step and the report's message.
 
+## Extended by C-59: the runs
+
+**The runs.** `RUN_MINUTES` (14 hours, a day, two, four and seven days) and `RUN_RATE_THOUSANDTHS` (1000, 900, 800, 650, 500) are in `Tuning.h`. Each Mine and Ice works that stands on a ground holds its run's index and when it ends in its placement. The first expedition's works, and a works just built, start on `FIRST_RUN`, the half-day run. A lifted save's start on `LIFTED_RUN`, a day.
+
+**Output.** `SharesOf` gives a working works at home its level's plain rate, times its field's richness at the ground's last step (`SteppedRichnessThousandths`), times its run's rate, rounded to the nearest tenth. The ground keeps the time of its last step, so the rate does not move between steps. A works makes nothing with no run going, on the move, or under a moving foot. The home's use of propellant (D387) is in its shares only while one of its works makes something: the share stays, at 0, so the settlement always holds three. A colony has no ground and keeps the plain rate.
+
+**Thinning** at each step is `GROUND_THIN_PER_DAY_THOUSANDTHS` over the steps of a day, times the run's rate, rounded down: 10, 9, 8, 6 and 5 thousandths. A field whose works makes nothing recovers as one at rest.
+
+**The order and the event.** `SetRun` (25) names the outpost, the works' site and, in `pool`, the run's index; the Governor clamps the index, so an out-of-range one is refused. `RunRefusalFor` refuses `NoWorksThere` where no works stands on the ground at that site, then `NoSuchRun`, the last `BuildRefusal`. A run may be set again while one goes, or while the works moves; it starts from the order. `RunEnds` (38) carries the end it was scheduled for, so the end of a run set again ends nothing. The run's log names them `set-run` and `run-ends`.
+
+**Format 15, extended in place.** The ground writes the time of its last step (eight bytes) after the foot's move. Each works then writes its run (one signed byte, −1 for none) and when it ends (a presence byte, then eight bytes). The report carries the same two for each works.
+
+**The lift** gives the home's works a day's run from the load. The end of `Serialize` rates the lifted home's works again before the load is checked. That changes its stores' rates, and a store's change is reported (ADR-034), so the lift sends one report besides C-58's.
+
+### Measured
+
+- **The figures.** `CheckTables.py` pairs `W_RUNS`' lengths and rates with `RUN_MINUTES` and `RUN_RATE_THOUSANDTHS`: 109 pairs hold.
+- **The ground on disk** grows from 506 bytes to 534 with two works on their runs: 8 for the last step, and 10 for each works.
+- **The report.** The home's report grows from 376 bytes to 396 (`OutpostReportTests`), 10 for each works.
+- **Stage A's save** lifts to 7,405 bytes in format 15, against 6,357 with C-58 alone. That is 1,048 more:
+  - 28 for the ground and 20 for its report;
+  - 116 for four more events, the two runs' ends and two of the stores' alarms;
+  - 884 for the report the re-rating sends.
+  It loads again to the same state hash and bytes.
+- **The newcomer** (`ChamberlainHintTests::ANewcomerOnTheHintsFoundsAColonyByDayTwentyEight`, seed and stream of the hosted run):
+  - before the runs it founded on day 22 at 20:23;
+  - setting runs at each visit, and nothing else, it does not found by day 28, nor by day 42: both first fields drift down and thin, to about 0.6 of the plain rate by day 17, and the founding fails when the raid on the colony comes;
+  - moving a works whose field makes less than 85% of its plain rate to a field 15% better, as the model's player does with its looks, it founds on day 22 at 08:54. The bench reads the fields from the run's own save until the looks (C-60) and a hint for the move (C-63).
+- **Linux, with g++:** the logic suites run 545 tests with none failing; the app suite runs 529 with one failing, `LaunchOptionsTests.WithNoArgumentsTheRunLivesInLocalAppData`, on Linux only, as before. CI's Windows jobs are the record.
+
+### Tests that moved
+
+Every scaffold that plays days now sets its runs twice a day (`Tests/GameLogicTests/Tending.h`: `TendTo`, `SetRunsUntil`; and for a hosted run `SetRunsOfSeat` and `Prospect`), and so do the preview's newcomer and its colony at Marrow.
+- `OutpostTests::AFullStoreIsReadableAndARefundStopsAtItsLimit`: 15 hours give 1,475 materials and 595 propellant, against 1,477 and 596.
+- `OutpostTests::ADepotRaisesTheLimitAndTheReserve` is tended for 20 days, and holds 713 propellant against 799.
+- `OutpostTests::ASecondMineIsBuiltUpgradedCanceledAndFinishedByItsSite`, `AWorksOnTheMoveMakesNothing` and `TheFootMovesAsABuild` compare with what each works makes on its field and run (`MadeAt`).
+- `OutpostTests::CancelingABuildUnderWayGivesBackHalfAndFreesItsCrew` counts the idle events after its advance.
+- `CarriedSaveTests::AFormat14SaveLoadsToTheSameStateAndRates` expects the plain rate times the richness times a day's run.
+- `ShipTests::FoundingOnVeilTakesTwoDaysAndSharesThePool` compares with the home settlement's shares.
+- `SupplyTests::ASurplusUnderARuleShipsRatherThanIsLost` plays both homes tended, hour by hour, until the unruled store has been full for two days. That is hour 627, where a week did before, and the ruled home has shipped 300 by hour 257.
+- `TessalyTests`' counts do not move.
+- New: `OutpostTests::ARunMakesItsShareAndNothingOnceItEnds`, `ARunSetAgainStartsAgainAndANewWorksStartsOnTheHalfDayRun`, `AFieldThinsByItsRunsRate` and `ARunIsRefusedWithItsReason`; `OutpostReportTests::ARunOrderSetsTheRunOrIsRefusedWithItsReason`.
+
 ## What it forecloses
 
 - A ground holds at most `GROUND_FIELD_CAPACITY` (16) fields in `GroundState`, and a station `WORKS_CAPACITY` (10) works. A field and a site are each one signed byte on disk.
 - The ground is drawn once. A survey of another body's ground waits (D380).
-- C-59 rates output by richness and by the run, and scales thinning by the run's rate. C-60 sends a field's reading to the seat. Both extend format 15 in place, and no build is cut between them.
+- A run is one of five lengths, held as a signed byte on disk and on the wire. C-60 sends a field's reading to the seat, and extends format 15 in place too; no build is cut between them.

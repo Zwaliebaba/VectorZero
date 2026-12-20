@@ -31,6 +31,7 @@
 #include "SimTime.h"
 #include "Temperament.h"
 #include "TemperamentPreset.h"
+#include "Tending.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
@@ -240,27 +241,36 @@ struct Game
     }
     for (int hour = 0; hour < 24 * 10 && universe.Colonies().empty(); ++hour)
     {
-      static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Hours(1)));
+      TendTo(universe, game.outpost, universe.Now() + SimDuration::Hours(1));
     }
     if (universe.Colonies().empty())
     {
       throw std::logic_error("The colony was not founded on Marrow.");
     }
+    // The player leaves the home's works on a week's run (C-59).
+    SetRunsUntil(universe, game.outpost, universe.Now() + SimDuration::Days(7));
     return game;
   }
+  // The home's works are kept on their runs meanwhile, as a player's visits keep them (C-59).
   const auto lands = universe.SendShip(0, game.marrow, ShipErrand::Found, _temperament);
-  if (!lands.has_value() || !universe.AdvanceTo(*lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS)) || universe.Colonies().empty())
+  if (lands.has_value())
+  {
+    TendTo(universe, game.outpost, *lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS));
+  }
+  if (!lands.has_value() || universe.Colonies().empty())
   {
     throw std::logic_error("The colony was not founded on Marrow.");
   }
   if (_guardAtHome)
   {
-    if (!universe.AdvanceTo(FirstWeekTime(20, 12)) || !universe.OrderShip(game.outpost, ShipKind::Guard).has_value() ||
+    TendTo(universe, game.outpost, FirstWeekTime(20, 12));
+    if (!universe.OrderShip(game.outpost, ShipKind::Guard).has_value() ||
         !universe.AdvanceTo(universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Guard)))
     {
       throw std::logic_error("The guard ship was refused.");
     }
   }
+  SetRunsUntil(universe, game.outpost, universe.Now() + SimDuration::Days(7));
   return game;
 }
 

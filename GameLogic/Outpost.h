@@ -132,9 +132,15 @@ public:
   /// beyond it in the order of their sites; one for a kind that is not a works (D392).
   [[nodiscard]] std::vector<std::int32_t> LevelsOf(CommonLogic::ModuleKind _kind) const;
 
-  /// The levels of every works of _kind that makes something now, as LevelsOf gives them, less those
-  /// on the move or under a foot that moves (D384).
-  [[nodiscard]] std::vector<std::int32_t> WorkingLevelsOf(CommonLogic::ModuleKind _kind) const;
+  /// A works that makes something now: its site and its level as built.
+  struct Working
+  {
+    std::int32_t site = CommonLogic::NO_SITE;
+    std::int32_t level = 0;
+  };
+  /// Every works of _kind that makes something now, in LevelsOf's order: at home, less those with no
+  /// run going (D378), on the move or under a foot that moves (D384).
+  [[nodiscard]] std::vector<Working> WorkingOf(CommonLogic::ModuleKind _kind) const;
 
   /// The works beyond the first of their kinds, in the order of their sites (D392).
   [[nodiscard]] std::span<const Works> Extras() const noexcept

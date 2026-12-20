@@ -328,6 +328,11 @@ public:
   /// makes nothing for FOOT_MOVE_MINUTES. When it is there; or, with nothing paid or moved, why not.
   std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> MoveFoot(std::uint32_t _outpost, std::int32_t _field);
 
+  /// Sets the Mine or Ice works on _site at _outpost on _run, an index into RUN_MINUTES (D378;
+  /// CommonLogic::RunRefusalFor). It starts now and ends any run that was going; the works makes its
+  /// run's share of its rate until it ends, and nothing after. When it ends; or, with nothing set, why not.
+  std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> SetRun(std::uint32_t _outpost, std::int32_t _site, std::int32_t _run);
+
   // ── Ships and founding (D97, D125; SA.3, ADR-032) ─────────────────────────────────────────────────
 
   /// Whether _empire has the research _kind needs (D108, ResearchNeededFor): the Settler ship item
@@ -672,11 +677,16 @@ private:
   /// takes effect, and a crew it frees starts the next build that waits.
   void FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _built);
   /// Gives _outpost, at home, its ground: drawn from a fork of the run's generator, its works on it as
-  /// the first expedition left them, and its first step a step from now (C-58, ADR-086).
-  void GiveGround(std::uint32_t _outpost);
-  /// A step of _outpost's ground, and the next one scheduled; and the moves done at _now ended.
+  /// the first expedition left them, each that stands on _run from now, and its first step a step from
+  /// now (C-58, C-59, ADR-086).
+  void GiveGround(std::uint32_t _outpost, std::int32_t _run);
+  /// Starts _run on the works on _site at _outpost's ground, and schedules its end (D378): the time it ends.
+  CommonLogic::SimTime StartRun(std::uint32_t _outpost, std::int32_t _site, std::int32_t _run);
+  /// A step of _outpost's ground, the works rated again, and the next one scheduled; and the moves, and
+  /// the runs, done at _now ended.
   void FireGroundStep(std::uint32_t _outpost);
   void FireGroundMoveEnds(std::uint32_t _outpost);
+  void FireRunEnds(std::uint32_t _outpost);
   /// Sends the empire's seats the report of every outpost of _region (ADR-034).
   void ReportOutposts(CommonLogic::PlaceId _region);
   /// Sends _empire's seats the report of every outpost of every region it holds one in: what its

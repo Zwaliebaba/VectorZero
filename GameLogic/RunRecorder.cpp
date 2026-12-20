@@ -629,6 +629,8 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "ground-step";
   case EventKind::GroundMoveEnds:
     return "ground-move-ends";
+  case EventKind::RunEnds:
+    return "run-ends";
   }
   return "?";
 }

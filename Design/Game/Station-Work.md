@@ -154,6 +154,21 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - neither move takes a crew or can be canceled, and the foot stands at once where it goes in the reckoning of power;
 - only a works that stands can be moved.
 
+**Built (C-59, ADR-086).** An order sets a Mine's or an Ice works' run. While the run goes, the works makes its level's rate, times its field's richness at the ground's last step, times the run's rate. Once the run ends it makes nothing, and neither does a works on the move or under a moving foot.
+- The home uses its propellant, 10 a day (D387), only while one of its works makes something.
+- Thinning goes with the run's rate, and a field whose works makes nothing wins back as one at rest.
+- A colony has no ground, and keeps today's plain rate.
+- The report carries each works' run and when it ends. No control sets a run on screen until C-61. The scripted runs, the hosted run's bench and the preview's newcomer set their runs at each visit.
+- A newcomer who sets runs and does nothing else does not found a colony by day 28, nor by day 42, on the bench's seed. Its two first fields drift down and thin, to about 0.6 of the plain rate by day 17. The settler is sent on day 21, and the founding fails when the raid on the colony comes. Moving a works off a thinned field to a richer one founds on day 22 at 08:54, against day 22 at 20:23 before the runs. So a newcomer must be shown the move: until the looks (C-60) and a hint for it (C-63), the bench reads the fields from the run's own save.
+
+**The leader's readings (D400),** until the owner confirms them:
+- the first expedition's works, and a works just built, start on the half-day run, and a lifted save's start on a day's;
+- output is rounded to the nearest tenth, at the richness of the ground's last step;
+- thinning by the run's rate is rounded down at each step, to 10, 9, 8, 6 and 5 thousandths a step;
+- a run set again starts from the order, and the end of the run it replaced ends nothing;
+- a run may be set while the works moves, and while its run goes;
+- the newcomer's bench prospects from the run's save until the looks and the hint.
+
 ### The sky
 
 A look at the sky is pointed at a group or a body, and the answer comes back with its age. A look is also where a lead of the story can be found (`Game/Story.md`, section 4), in place of a new order for it.
