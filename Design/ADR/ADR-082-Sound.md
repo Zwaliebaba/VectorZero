@@ -261,3 +261,9 @@ The owner heard `Intro2.wav` and no `Intro1.wav` on Windows, with nothing named 
 **Tests.** `ArrivalSoundsTests`: the charter not heard in the film, nor at the lock before it is drawn, heard on its first drawn frame, on the press's frame and after; and after a skip at once. Heard from the press only, as D370 had it, three of these fail. `SoundscapeArrivalTests`: the charter's voice played once and not stopped with the arrival.
 
 **Not done here.** Hearing it.
+
+## Amended, 20 December 2026, for the arrival review (D389)
+
+ADR-073 gives the revised shot order. ArrivalPremiseVoiceAt reads the same cue as the caption. The three voice windows now run from 1.2 to 8.0, 26.5 to 31.5 and 34.0 to 39.5 seconds. The second recording lasts 4.754 s. A frame 200 ms late still leaves about 46 ms before its fade. The third voice ends before the station view. D373 still controls Intro4.
+
+The empty lock moves the ear kilometres from the warming bell before the close view at 64 s. The engine and low flow crossfade over 350 ms and cutoff takes 350 ms. Squaring the thruster share leaves braking at 36 percent of either push. The vent share is also squared before its terminal fade. The regenerated loops stagger the valves and remove the periodic swell shared by the vents. DockClamp keeps one trigger and its 1.2 s duration. Frame resonances at 143 and 226 Hz carry the impact above the bass, followed by the jaws at 180 and 290 ms. Earlier distance and level measurements refer to the old framing.

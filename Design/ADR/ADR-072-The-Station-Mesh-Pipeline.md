@@ -451,3 +451,7 @@ The models review of 18 December 2026 found 62.7% of the solid surface on the sh
 **Seen and not cured.** The bell's throat plate, a flat disc, carries a cross of grooves until the core lights. The side tanks' round ends carry lines that run as planes through them. The plates take no notice of the panel lines the base colour image paints on other tiles.
 
 **Checked.** `Tools/ScreenPreview/SlabGolden.py` wrote the test pictures again: the textured slab's and its lit rooms' changed, 594 pixels of 144,000 by at most 7 levels in the first, since the slab has faces in that corner of its own image. `MeshParityTests` compares the game's WARP pass with them by a mean over the picture, so it holds the two shaders together only loosely on this term. The shaders were not compiled where the change was made; CI's build is the first. Nothing has run on a GPU, and its cost on the tablet is not measured: the review counted 40 to 60 operations a plated pixel.
+
+## Amended, 20 December 2026, for the arrival review (D389)
+
+The textured hull, panels and glazing return a broad share of the existing planetary fill. The camera axis from perspective clip w approximates the view direction across each face. The return grows at grazing angles and vanishes with the fill. The coating is independent of power. Plate variation is 9 percent and groove darkening 47 percent, with the existing footprint filter. The preview uses the same calculation. Maps, shadows, hot cells, plume and lamp timing are unchanged.
