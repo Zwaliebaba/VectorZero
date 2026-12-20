@@ -2055,6 +2055,38 @@ public:
                                           snapshot.rail, [](const RailItem& _item) { return _item.title == L"Lab was not built"; })));
   }
 
+  TEST_METHOD(AFourthLevelAtHomeShowsItsPartsAndWhyNot)
+  {
+    // C-67: a level from the fourth up at home carries its parts on the site's sheet, and is refused
+    // for want of them, in words that say what it needs and holds.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const auto mine = static_cast<std::size_t>(ModuleKind::Mine);
+    const auto command = static_cast<std::size_t>(ModuleKind::Command);
+    report.state.levels[command] = 3;
+    report.state.queuedLevels[command] = 3;
+    report.state.levels[mine] = 3;
+    report.state.queuedLevels[mine] = 3;
+    const std::int32_t site = report.state.sites[mine];
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const std::vector<GameApp::SiteOffer> offers = feed.Offers(static_cast<std::uint32_t>(site), report.asOf);
+    const auto offer = std::ranges::find(offers, ModuleKind::Mine, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(offer != offers.end());
+    Assert::AreEqual(4, offer->level);
+    Assert::AreEqual(1, offer->parts);
+    Assert::IsTrue(offer->refusal == CommonLogic::BuildRefusal::PartsShort);
+    Assert::AreEqual(std::wstring(L"Needs 1 part; 0 held. The Shipyard makes them."),
+                     GameApp::RefusalText(*offer, feed.Snapshot(report.asOf)));
+
+    report.state.parts = 1;
+    feed.Read(report, report.asOf);
+    const std::vector<GameApp::SiteOffer> held = feed.Offers(static_cast<std::uint32_t>(site), report.asOf);
+    const auto next = std::ranges::find(held, ModuleKind::Mine, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(next != held.end() && next->refusal != CommonLogic::BuildRefusal::PartsShort);
+    Assert::AreEqual(1, feed.Snapshot(report.asOf).parts);
+  }
+
   TEST_METHOD(TheShipyardOffersItsShipsByTheSharedRules)
   {
     // SA.3, ADR-034: a Shipyard 1 with a survey ship under way. The sheet's offers are the shared
@@ -2074,8 +2106,12 @@ public:
     Assert::AreEqual(report.state.Berths(), snapshot.berths);
 
     const std::vector<GameApp::ShipOffer> offers = feed.ShipOffers(report.asOf);
-    Assert::AreEqual(std::size_t{4}, offers.size());
+    Assert::AreEqual(std::size_t{5}, offers.size());
     Assert::IsTrue(offers[0].kind == CommonLogic::ShipKind::Survey && offers[0].Allowed());
+    // At home a batch of parts is offered last, by the same rules (C-67).
+    Assert::IsTrue(offers[4].parts == 1 && offers[4].Allowed());
+    Assert::IsTrue(offers[4].cost == CommonLogic::PartsBatchCost(1));
+    Assert::IsTrue(offers[4].finishes == report.ships[0].finishes + CommonLogic::PartsBatchDuration());
     // The freighter is B's (SB.4): Shipyard 3 builds it.
     Assert::IsTrue(offers[3].kind == CommonLogic::ShipKind::Freighter && !offers[3].Allowed());
     // A new ship is done after the one under way.
@@ -2096,6 +2132,9 @@ public:
     Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::BuildShip && sent[0].shipKind == CommonLogic::ShipKind::Survey);
     Assert::IsTrue(sent[0].recipient == report.region && sent[0].outpost == report.outpost);
     Assert::IsTrue(sent[1].kind == CommonLogic::OrderKind::CancelShip && sent[1].shipPlace == 0);
+    Assert::IsTrue(orders.OrderParts());
+    Assert::IsTrue(sent[2].kind == CommonLogic::OrderKind::BuildParts && sent[2].recipient == report.region &&
+                   sent[2].outpost == report.outpost);
 
     // A ship refused where the order landed is news, with why.
     CommonLogic::OrderRecord record;

@@ -139,6 +139,11 @@ BoardSheetResult BoardSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     budgets += std::format(L" · Power {} of {}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths));
   }
+  // The parts the home holds, which its levels from the fourth up spend (C-67).
+  if (_base.home)
+  {
+    budgets += std::format(L" · Parts {}", _base.parts);
+  }
   y += _ui.Label({inner.left, y, inner.right, inner.bottom}, budgets, body, theme.text);
   y += spacing * 0.5f;
 

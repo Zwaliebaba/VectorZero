@@ -614,6 +614,7 @@ SiteOffer BaseFeed::OfferFor(std::uint32_t _site, ModuleKind _kind, SimTime _now
   offer.level = state.NextLevel(_kind, site);
   const std::int32_t shown = std::min(offer.level, state.HighestLevelOf(_kind));
   offer.cost = CommonLogic::BuildCost(_kind, shown);
+  offer.parts = CommonLogic::PartsFor(_kind, shown, state.atHome);
   offer.duration = CommonLogic::BuildDuration(_kind, shown);
   offer.gives = Gives(_kind, shown);
   offer.staffHoused = state.StaffHoused();
@@ -833,6 +834,23 @@ std::vector<ShipOffer> BaseFeed::ShipOffers(SimTime _now) const
     }
     offers.push_back(offer);
   }
+  // At home, a batch of parts for the levels from the fourth up (D389; C-67), refused as the server
+  // refuses it: the shared rules, then the stores.
+  if (report.state.atHome)
+  {
+    ShipOffer batch;
+    batch.parts = std::max(1, CommonLogic::PartsBatchSize(report.state.Level(ModuleKind::Shipyard)));
+    batch.cost = CommonLogic::PartsBatchCost(batch.parts);
+    batch.duration = CommonLogic::PartsBatchDuration();
+    batch.finishes = free + batch.duration;
+    batch.refusal = CommonLogic::PartsRefusalFor(report.state);
+    if (!batch.refusal.has_value() && (materials.amountTenths - materials.reserveTenths < batch.cost.materialsTenths ||
+                                       propellant.amountTenths - propellant.reserveTenths < batch.cost.propellantTenths))
+    {
+      batch.refusal = CommonLogic::ShipRefusal::GoodsShort;
+    }
+    offers.push_back(batch);
+  }
   return offers;
 }
 
@@ -1034,6 +1052,14 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.shipKind = _kind;
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
+  };
+  orders.orderParts = [_orders, region, outpost]()
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::BuildParts;
+    request.recipient = region;
+    request.outpost = outpost;
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   orders.sendShip =

@@ -46,6 +46,12 @@ SHOTS = {
   't-base-board': ('base-week1', 'tablet', ['tap:Build sites']),
   'p-base-board': ('base-run', 'phone', ['line:Command 1']),
   't-system-board': ('system-run', 'tablet', ['tap:Build sites']),
+  # Parts on screen (Station-Work 7.4, C-67): the Shipyard's batch, opened from the hint; Ice Works 5's parts; the count.
+  'd-shipyard-parts': ('system-run-charter-settler', 'desktop', ['tap:Build a settler']),
+  't-shipyard-parts': ('system-run-charter-settler', 'tablet', ['tap:Build a settler']),
+  'p-shipyard-parts': ('system-run-charter-settler', 'phone', ['seek:Build a settler', 'tap:Build a settler']),
+  't-site-parts': ('system-run-charter-settler', 'tablet', ['at:1716,1428']),
+  't-board-parts': ('system-run-charter-settler', 'tablet', ['tap:Build sites']),
   'p-topbar-stores': ('topbar-stores', 'phone', []),
   't-topbar-stores': ('topbar-stores', 'tablet', []),
   'd-system-two': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
