@@ -25,6 +25,7 @@
 #include "OpportunityRail.h"
 #include "Order.h"
 #include "OutcomeRail.h"
+#include "OutpostCues.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "RaidHours.h"
@@ -55,6 +56,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <optional>
 #include <stdexcept>
@@ -1931,6 +1933,47 @@ public:
     Assert::AreEqual(static_cast<std::int32_t>(free), sent.front().outpostSite);
   }
 
+  TEST_METHOD(AWorksCarriesItsRunAndIsSetOnOneByItsSite)
+  {
+    // C-59, D378: the report's run reaches the works' site, which reads idle once it has ended, and the seat sets
+    // another by the works' site, refused before it is sent where the server would refuse it.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.outpost = 4;
+    report.region = CommonLogic::PlaceId{2};
+    const std::optional<std::int32_t> mine = report.state.SiteOf(ModuleKind::Mine);
+    Assert::IsTrue(mine.has_value());
+    const auto site = static_cast<std::uint32_t>(*mine);
+    const CommonLogic::SimTime ends = report.asOf + CommonLogic::SimDuration::Hours(14);
+    report.state.ground.fieldCount = 2;
+    report.state.ground.works[0] = {*mine, 0, false, CommonLogic::FIRST_RUN, ends};
+    report.state.ground.worksCount = 1;
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+
+    const GameApp::BaseSnapshot going = feed.Snapshot(report.asOf);
+    Assert::IsTrue(going.sites[site].run.has_value() && going.sites[site].run->until == ends);
+    Assert::IsFalse(going.sites[0].run.has_value()); // Command is no works
+    Assert::IsTrue(GameApp::FacilityStateOf(going, site) == GameApp::FacilityState::Operational);
+    Assert::IsTrue(GameApp::FacilityStateOf(feed.Snapshot(ends), site) == GameApp::FacilityState::Idle);
+
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, ends);
+    Assert::IsTrue(orders.SetRun(site, 4));
+    Assert::IsFalse(orders.SetRun(0, CommonLogic::FIRST_RUN));                                 // NoWorksThere
+    Assert::IsFalse(orders.SetRun(site, static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS))); // NoSuchRun
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SetRun && sent[0].recipient == CommonLogic::PlaceId{2} && sent[0].outpost == 4);
+    Assert::AreEqual(*mine, sent[0].outpostSite);
+    Assert::AreEqual(4u, sent[0].pool);
+  }
+
   // The board (Game/Station-Work.md, C-62): every kind and each level its table has, and what holds each.
   TEST_METHOD(TheBoardShowsEveryLevelAndWhatHoldsIt)
   {
@@ -3060,6 +3103,48 @@ public:
       Assert::IsFalse(harness.Screen().SheetSite().has_value());
       Assert::IsTrue(harness.Fixture().Snapshot().QueuedOn(free) != nullptr);
       Assert::IsTrue(harness.Shows(L"Shipyard 1"));
+    }
+  }
+
+  TEST_METHOD(AnIdleWorksSheetOpensOnItsRunAndSetsOne)
+  {
+    // C-59, D378: until the ground's view (C-61), a works' run is set from its site's sheet, the next level a tab away.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
+    {
+      BaseHarness harness(viewport);
+      const GameApp::BaseSnapshot base = harness.Fixture().Snapshot();
+      const auto found = std::ranges::find(base.sites, std::optional<ModuleKind>{ModuleKind::Mine}, &GameApp::BaseSite::kind);
+      Assert::IsTrue(found != base.sites.end());
+      const auto mine = static_cast<std::uint32_t>(found - base.sites.begin());
+      harness.AmendBase([mine](GameApp::BaseSnapshot& _base)
+                        { _base.sites[mine].run = GameApp::WorksRun{CommonLogic::FIRST_RUN, std::nullopt, false}; });
+      std::vector<std::pair<std::uint32_t, std::int32_t>> set;
+      harness.Amend(
+        [&set](GameApp::BaseOrders& _orders)
+        {
+          _orders.setRun = [&set](std::uint32_t _site, std::int32_t _run)
+          {
+            set.emplace_back(_site, _run);
+            return true;
+          };
+        });
+      static_cast<void>(harness.Frame());
+      static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[mine].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == mine);
+      Assert::IsTrue(harness.Shows(L"Run ended · makes nothing")); // the site's label
+      Assert::IsTrue(harness.Shows(std::format(L"Site {} · run ended", mine + 1)));
+      Assert::IsTrue(harness.Shows(L"RUN ENDED"));
+      Assert::IsTrue(harness.Shows(L"Half a day · 100%") && harness.Shows(L"A week · 50%"));
+
+      const GameApp::BaseScreenResult result = harness.Tap(L"Set");
+      Assert::IsTrue(result.queued);
+      Assert::AreEqual(std::size_t{1}, set.size());
+      Assert::AreEqual(mine, set.front().first);
+      Assert::AreEqual(CommonLogic::FIRST_RUN, set.front().second);
+      Assert::IsTrue(harness.Screen().SheetSite() == mine); // the sheet stays, as a ship's order leaves it
+
+      static_cast<void>(harness.Tap(L"Upgrade"));
+      Assert::IsTrue(harness.ShowsStarting(L"Upgrade to"));
     }
   }
 

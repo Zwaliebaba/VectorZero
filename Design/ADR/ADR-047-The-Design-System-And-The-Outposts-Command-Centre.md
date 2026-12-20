@@ -116,7 +116,8 @@ The state is worked out from the `GoodReading`'s own fields, so no new figure cr
 - Planned;
 - Building;
 - Operational;
-- OutputLost: a standing Mine or Ice works whose store is `Losing`.
+- OutputLost: a standing Mine or Ice works whose store is `Losing`;
+- Idle: a standing works at home whose run has ended at the snapshot's time (D406), before OutputLost is asked. Its edge is drawn in `needs`, its label's status reads "Run ended · makes nothing", and its work's light is out, as for output lost.
 
 **`FacilityOutline` returns the shape as the corners of a convex polygon,** and `DrawFacilityMark` draws it:
 - a dark halo 16% larger, so the edge reads on lit ice;

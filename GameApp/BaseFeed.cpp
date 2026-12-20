@@ -538,6 +538,19 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
       snapshot.sites[module.site] = {module.kind, module.level};
     }
   }
+  // A works that stands on the home's ground carries its run (C-59, D378): the site sheet sets it, and
+  // the site reads idle once it has ended.
+  for (const CommonLogic::WorksPlace& works : state.ground.Works())
+  {
+    if (works.site >= 0 && static_cast<std::size_t>(works.site) < snapshot.sites.size())
+    {
+      BaseSite& site = snapshot.sites[static_cast<std::size_t>(works.site)];
+      if (site.kind.has_value() && CommonLogic::IsWorks(*site.kind))
+      {
+        site.run = WorksRun{works.run, works.runUntil, works.moving};
+      }
+    }
+  }
   for (const CommonLogic::QueuedBuildReport& build : m_report->queue)
   {
     snapshot.queue.push_back({SiteOfBuild(state, build), build.kind, build.level, CommonLogic::BuildDuration(build.kind, build.level),
@@ -997,6 +1010,22 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   orders.cancel = [cancelAt = orders.cancelAt](ModuleKind _kind) { return cancelAt(WALLS, _kind); };
+  // A works at home is set on a run by its site (C-59, D378), refused before it is sent by the rules the
+  // server applies when it lands.
+  orders.setRun = [this, _orders, region, outpost](std::uint32_t _site, std::int32_t _run)
+  {
+    if (!m_report.has_value() || CommonLogic::RunRefusalFor(m_report->state, static_cast<std::int32_t>(_site), _run).has_value())
+    {
+      return false;
+    }
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::SetRun;
+    request.recipient = region;
+    request.outpost = outpost;
+    request.outpostSite = static_cast<std::int32_t>(_site);
+    request.pool = static_cast<std::uint32_t>(_run);
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
+  };
   // The Shipyard's orders (SA.3, ADR-034).
   orders.orderShip = [_orders, region, outpost](CommonLogic::ShipKind _kind)
   {

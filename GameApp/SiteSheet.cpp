@@ -209,6 +209,21 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     }
   }
 
+  // A works at home has its run and its next level, a tab each (C-59, D378); its run first, and it stays
+  // while the next level is queued, as the Lab's research does.
+  if (!walls && held.kind.has_value() && CommonLogic::IsWorks(*held.kind) && held.run.has_value())
+  {
+    const std::array<std::wstring_view, 2> tabs = {L"Run", L"Upgrade"};
+    const Rect tabRow = {page.left, y, page.right, y + _ui.TargetPixels()};
+    static_cast<void>(_ui.Choice(NeuronClient::MakeId("site-sheet-tab"), tabRow, tabs, m_tab));
+    y = tabRow.bottom + spacing;
+    if (m_tab == 0)
+    {
+      ShowRun(_ui, {page.left, y, page.right, page.bottom}, _base, *held.run, result);
+      return closed();
+    }
+  }
+
   // The footer, for the sheet's one action: cancelling a queued build, or queueing this one.
   // A governed colony's sites are its governor's (D101, SB.9): the sheet says what stands and is queued,
   // and offers neither a build nor a cancel.
@@ -430,6 +445,67 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       y += _ui.Label({_area.left + glyph * 1.6f, y, _area.right, _area.bottom}, ShipRefusalText(offer, _base), _ui.Body(), theme.text);
     }
     y += spacing;
+  }
+}
+
+void SiteSheet::ShowRun(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const WorksRun& _run, SiteSheetResult& _result)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
+  const float smallHeight = _ui.Measure(L"0", smallBold, _area.Width()).height;
+  const float target = _ui.TargetPixels();
+  const float buttonWidth = std::min(_area.Width() * 0.3f, _ui.Pixels(BUTTON_WIDTH_MILLIMETERS));
+  float y = _area.top;
+
+  // Where its run stands: going, and when it ends; or ended, and the works makes nothing (D378).
+  const bool goes = _run.GoesAt(_base.now);
+  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, goes ? L"ON A RUN" : L"RUN ENDED", smallBold, theme.mutedText);
+  y += smallHeight * 1.3f;
+  std::wstring state = goes ? std::format(L"On a run of {}: it ends {}, in {}.", RunLengthWords(_run.run),
+                                          ClockText(*_run.until, _base.now, _base.startSinceMonday), DurationText(*_run.until - _base.now))
+                            : std::wstring(L"Its run has ended, and it makes nothing until you set another.");
+  if (_run.moving)
+  {
+    state += L" It is moving to another field, and makes nothing meanwhile.";
+  }
+  float stateLeft = _area.left;
+  if (!goes)
+  {
+    // What needs the player: a caution shape and the words, as a refusal is drawn.
+    const float glyph = smallBold.emPixels;
+    _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
+                  {_area.left, y + (smallHeight - glyph) * 0.5f, _area.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
+    stateLeft += glyph * 1.6f;
+  }
+  y += _ui.Label({stateLeft, y, _area.right, _area.bottom}, state, _ui.Body(), theme.text) + spacing;
+
+  // The runs, each with its share of the works' rate and when it would end if set now (Game/Station-Work.md, section 3).
+  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, L"SET A RUN", smallBold, theme.mutedText);
+  y += smallHeight * 1.3f;
+  y += _ui.Label({_area.left, y, _area.right, _area.bottom},
+                 L"A short run makes more an hour and thins its field faster. A long run makes less an hour and needs no visit. "
+                 L"Each makes the share shown of the works' rate.",
+                 _ui.Body(), theme.mutedText) +
+       spacing * 0.5f;
+  for (std::size_t run = 0; run < CommonLogic::RUN_LENGTHS && y + target <= _area.bottom; ++run)
+  {
+    const Rect row = {_area.left, y, _area.right, y + target};
+    std::wstring name =
+      std::format(L"{} · {}%", RunLengthWords(static_cast<std::int32_t>(run)), CommonLogic::RUN_RATE_THOUSANDTHS[run] / 10);
+    name[0] = static_cast<wchar_t>(std::towupper(static_cast<wint_t>(name[0])));
+    const CommonLogic::SimTime ends = _base.now + CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[run]);
+    const std::wstring detail = L"ends " + ClockText(ends, _base.now, _base.startSinceMonday);
+    const float textRight = row.right - buttonWidth - spacing;
+    _ui.LabelLine({row.left, row.top, textRight, row.top + row.Height() * 0.5f}, name, smallBold, theme.text);
+    _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, textRight, row.bottom}, detail, smallRegular, theme.mutedText);
+    if (_ui.Button(NeuronClient::MakeId("site-sheet-set-run", static_cast<std::uint64_t>(run)),
+                   {row.right - buttonWidth, row.top, row.right, row.bottom}, L"Set", NeuronClient::Emphasis::Secondary))
+    {
+      _result.setRun = static_cast<std::int32_t>(run);
+    }
+    y = row.bottom + spacing * 0.5f;
   }
 }
 

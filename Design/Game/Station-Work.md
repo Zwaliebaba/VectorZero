@@ -169,7 +169,14 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - The home uses its propellant, 10 a day (D387), only while one of its works makes something.
 - Thinning goes with the run's rate, and a field whose works makes nothing wins back as one at rest.
 - A colony has no ground, and keeps today's plain rate.
-- The report carries each works' run and when it ends. No control sets a run on screen until C-61. The scripted runs, the hosted run's bench and the preview's newcomer set their runs at each visit.
+- The report carries each works' run and when it ends. The scripted runs, the hosted run's bench and the preview's newcomer set their runs at each visit.
+
+**Decided (D406). Until the ground's view, a works' run is set from its site's sheet.** C-59 left no control to set a run, so a played Mine made nothing from 14 hours after it was built, with nothing on screen to say why; the owner found it in play on 20 December 2026 and chose this slice of C-61 the same day.
+- A Mine's or an Ice works' sheet at home has two tabs, as the Shipyard's and the Lab's have: **Run**, first, and **Upgrade**. Run says whether its run goes and when it ends, or that it has ended and the works makes nothing, and lists the five runs, each with its share of the rate and when it would end if set now, and **Set**.
+- A works whose run has ended is idle: its label reads "Run ended · makes nothing", its sheet's line "Site 2 · run ended", its mark's edge is drawn in `needs`, and its light on the station is out.
+- The order is C-59's. The client refuses it before it is sent where the server would.
+- C-61 keeps the ground's view, its sheets that build and move, and a sheet that sets a run there. It decides whether this tab stays beside them.
+- **Set aside:** a run that renews itself (D386), and all of C-61 at once.
 - A newcomer who sets runs and does nothing else does not found a colony by day 28, nor by day 42, on the bench's seed. Its two first fields drift down and thin, to about 0.6 of the plain rate by day 17. The settler is sent on day 21, and the founding fails when the raid on the colony comes. Moving a works off a thinned field to a richer one founds on day 22 at 08:54, against day 22 at 20:23 before the runs. So a newcomer must be shown the move: until the looks (C-60) and a hint for it (C-63), the bench reads the fields from the run's own save.
 
 **The leader's readings (D400),** until the owner confirms them:

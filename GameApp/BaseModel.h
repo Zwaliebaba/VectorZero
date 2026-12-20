@@ -50,11 +50,27 @@ inline constexpr std::uint32_t WALLS = std::numeric_limits<std::uint32_t>::max()
 /// An amount held in tenths, as a person reads it: whole units without a decimal, "12.5" with one.
 [[nodiscard]] std::wstring UnitsText(std::int64_t _tenths);
 
+/// The run of a works on the home's ground, as the seat last heard it (C-59, D378): the one last set, an
+/// index into RUN_MINUTES, and when it ends while it goes; and whether the works is on the move.
+struct WorksRun
+{
+  std::int32_t run = CommonLogic::NO_RUN;
+  std::optional<CommonLogic::SimTime> until;
+  bool moving = false;
+
+  /// Whether the run goes at _now. Once it has ended the works makes nothing until another is set.
+  [[nodiscard]] bool GoesAt(CommonLogic::SimTime _now) const noexcept
+  {
+    return until.has_value() && _now < *until;
+  }
+};
+
 /// One build site of a base (D85): free, or holding a module at a level.
 struct BaseSite
 {
   std::optional<ModuleKind> kind;
   std::int32_t level = 0;
+  std::optional<WorksRun> run; // a Mine's or an Ice works' at home; nothing for any other module
 };
 
 /// One build of the queue: the next level of a module, on its site. A build under way has the time
@@ -619,6 +635,9 @@ struct BaseOrders
   std::function<bool(ModuleKind)> cancel;
   /// Cancels the build of _kind on _site, which names a works among several (D392); without it, cancel.
   std::function<bool(std::uint32_t, ModuleKind)> cancelAt;
+  /// Sets the works on _site on the run _run, an index into RUN_MINUTES (OrderKind::SetRun; C-59, D378).
+  /// True when the order was sent.
+  std::function<bool(std::uint32_t, std::int32_t)> setRun;
 
   [[nodiscard]] std::vector<SiteOffer> Offers(std::uint32_t _site) const
   {
@@ -639,6 +658,10 @@ struct BaseOrders
   bool CancelAt(std::uint32_t _site, ModuleKind _kind) const
   {
     return cancelAt ? cancelAt(_site, _kind) : Cancel(_kind);
+  }
+  bool SetRun(std::uint32_t _site, std::int32_t _run) const
+  {
+    return setRun ? setRun(_site, _run) : false;
   }
   [[nodiscard]] std::optional<AnswerOffer> AnswerOfferFor(std::uint32_t _situation) const
   {
