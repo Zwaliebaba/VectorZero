@@ -188,6 +188,8 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
     return L"It is on the move.";
   case BuildRefusal::NoSuchRun:
     return L"There is no run of that length.";
+  case BuildRefusal::NoLooks:
+    return L"The Array has no look to spend.";
   }
   return {};
 }

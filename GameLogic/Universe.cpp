@@ -475,6 +475,8 @@ void Universe::GiveGround(std::uint32_t _outpost, std::int32_t _run)
 {
   // Each home its own stream, so that two empires' homes stand on grounds of their own.
   m_outposts[_outpost].SetGround(Ground::Drawn(m_random.Forked(GROUND_STREAM + _outpost), m_now));
+  // An Array that stands already, in a lifted save, starts with half a day's looks (C-60).
+  m_outposts[_outpost].GroundOf()->RaiseArray(0, m_outposts[_outpost].Level(CommonLogic::ModuleKind::Array), m_now);
   static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GROUND_STEP_MINUTES),
                                      EventKind::GroundStep, _outpost, 0));
   // The works that stand are each on a run, as the first expedition, or the lift, left them (C-59).
@@ -518,6 +520,46 @@ std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> Universe::SetRun(
   UpdateOutput(_outpost);
   ReportOutposts(RegionOf(m_outposts[_outpost]));
   return until;
+}
+
+std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> Universe::Prospect(std::uint32_t _outpost, std::int32_t _field)
+{
+  if (_outpost >= m_outposts.size())
+  {
+    return std::unexpected(CommonLogic::BuildRefusal::NoSuchOutpost);
+  }
+  if (const std::optional<CommonLogic::BuildRefusal> refusal =
+        CommonLogic::ProspectRefusalFor(StateOf(m_outposts[_outpost]), _field, m_now))
+  {
+    return std::unexpected(*refusal);
+  }
+  Ground* const ground = m_outposts[_outpost].GroundOf();
+  const std::int32_t level = m_outposts[_outpost].Level(CommonLogic::ModuleKind::Array);
+  if (ground == nullptr || !ground->SpendLook(level, m_now))
+  {
+    return std::unexpected(CommonLogic::BuildRefusal::NoLooks);
+  }
+  ground->Read(_field, level, m_now);
+  ReportOutposts(RegionOf(m_outposts[_outpost]));
+  return m_now;
+}
+
+bool Universe::SpendSkyLook(CommonLogic::PlaceId _region)
+{
+  for (std::uint32_t index = 0; index < m_outposts.size(); ++index)
+  {
+    Ground* const ground = m_outposts[index].GroundOf();
+    if (ground != nullptr && RegionOf(m_outposts[index]) == _region)
+    {
+      if (!ground->SpendLook(m_outposts[index].Level(CommonLogic::ModuleKind::Array), m_now))
+      {
+        return false;
+      }
+      ReportOutposts(_region);
+      return true;
+    }
+  }
+  return true;
 }
 
 std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> Universe::MoveWorks(std::uint32_t _outpost, std::int32_t _site,
@@ -842,11 +884,18 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _
   // Command's sites, staff, slots and crews, Habitat's staff and the tiers the Lab opens (SA.2,
   // ADR-031) are read from the levels as they stand, and so are the Shipyard's ships and the Dock's
   // berths (SA.3). What the Array gives comes with the later tasks of stage A (ADR-029).
+  case CommonLogic::ModuleKind::Array:
+    // The home's Array earns looks from its new level, and a new one starts with half a day's (C-60).
+    if (Ground* const ground = m_outposts[_outpost].GroundOf(); ground != nullptr)
+    {
+      const std::int32_t level = m_outposts[_outpost].Level(kind);
+      ground->RaiseArray(level - 1, level, m_now);
+    }
+    break;
   case CommonLogic::ModuleKind::Command:
   case CommonLogic::ModuleKind::Habitat:
   case CommonLogic::ModuleKind::Lab:
   case CommonLogic::ModuleKind::Shipyard:
-  case CommonLogic::ModuleKind::Array:
   case CommonLogic::ModuleKind::Dock:
     break;
   }

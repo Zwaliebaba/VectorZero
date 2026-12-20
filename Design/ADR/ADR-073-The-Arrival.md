@@ -381,7 +381,7 @@ Window owns the idle arrow. Only the focused approach with a visible Skip rectan
 
 The ARM64 Release WARP preview showed the empty collar, panel edges, dark windows and the separate ship at contact. A Windows smoke run skipped, activated and reopened a saved run. These checks leave hardware performance, physical touch, perceived sound and first-viewer recognition open.
 
-## Amended, 20 December 2026: the seat's ship's fittings (D401)
+## Amended, 20 December 2026: the seat's ship's fittings (D402)
 
 On 20 December 2026 the owner said of the film that the ship looks too basic, and that the engine's close-up still exposes simple geometry and materials. The owner asked for tank retaining bands and attachment brackets, fuel and coolant conduits, reinforcement ribs on the bell, thermal insulation panels, subtle manufacturing markings and more variation in surface roughness. This amendment builds the first five in the ship's file and leaves the sixth open. No code of the build changes. Nothing of it has run on a GPU: its pictures and its figures are the software preview's, one sample a pixel.
 

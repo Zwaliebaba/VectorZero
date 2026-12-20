@@ -76,6 +76,6 @@ The owner's models (PR #218, D316: the files are the source) give the hull and t
 
 **The owner's files read clean**, in `Check.py` and in `GltfModelTests.EveryCommittedFileReadsClean`: 26 parts, 72,868 of 100,000 vertices, 53,840 triangles, 4,436,480 of 6,500,000 bytes, 0 triangles dropped, 85 lights, one colour each for the six materials. Their images are base colour alone, on the hull and the panel of 25 parts (ArrayTip and ShieldCoil the panel's alone; the Shield's field none); no emission or normal map. [Design/Mockups/Station/OwnerModels-t-base-start.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/Station/OwnerModels-t-base-start.png) and `OwnerModels-t-dock-rest.png` are the preview's base screen with them; `OwnerModels-Settler.png` is `Render.py`'s Settler close.
 
-## Amended, 20 December 2026: no budget of vertices or bytes (D402)
+## Amended, 20 December 2026: no budget of vertices or bytes (D403)
 
 The amendment above set the models' bytes at 6,500,000 and kept the vertices at 100,000. Both are gone (ADR-072). The images' own budget is still to be set from the owner's measure, and an image is still at most 2,048 pixels a side.

@@ -1,6 +1,6 @@
 # ADR-086 — The ground below the home station, and power
 
-Status: accepted, 20 December 2026, with C-58 (D379, D384, D385, D391). It is the second item to extend universe format 15 (`Game/Station-Work.md` 7.3), after ADR-084. Extended by C-59, the runs (D375, D378, D386, D387; the leader's readings D400), below.
+Status: accepted, 20 December 2026, with C-58 (D379, D384, D385, D391). It is the second item to extend universe format 15 (`Game/Station-Work.md` 7.3), after ADR-084. Extended by C-59, the runs (D375, D378, D386, D387; the leader's readings D400), and by C-60, the looks (D379; the leader's readings D401), below.
 
 ## Context
 
@@ -134,8 +134,47 @@ Every scaffold that plays days now sets its runs twice a day (`Tests/GameLogicTe
 - `TessalyTests`' counts do not move.
 - New: `OutpostTests::ARunMakesItsShareAndNothingOnceItEnds`, `ARunSetAgainStartsAgainAndANewWorksStartsOnTheHalfDayRun`, `AFieldThinsByItsRunsRate` and `ARunIsRefusedWithItsReason`; `OutpostReportTests::ARunOrderSetsTheRunOrIsRefusedWithItsReason`.
 
+## Extended by C-60: the looks
+
+**What the Array earns.** `LOOKS_PER_DAY` (8, 10, 12, 14 by the Array's level), `LOOKS_HELD_DAY_THOUSANDTHS` (a day's worth) and `LOOKS_AT_FIRST_DAY_THOUSANDTHS` (half a day's) are in `Tuning.h`. They are the Array's first effect in the core.
+
+**The looks are the ground's.** `CommonLogic::Looks` holds how many there are, and what has been earned toward the next since a time. That is counted in milliseconds times the looks a day, so a look is a day's milliseconds of it. `LooksAt` brings it to a later time, and the server and the seat ask it the same question:
+- the count is exact, however often it is asked, though a day does not divide into fourteen;
+- it stops while the Array holds all it may, and goes on from the moment one is spent;
+- no event marks a look earned.
+
+A raised Array first counts what it earned at its old level. A new one starts with half a day's looks, and so does an Array standing in a lifted save. Only the home has a ground, so only the home's Array earns looks.
+
+**A reading.** `Universe::Prospect` spends a look on a field, and `Ground::Read` reads both its goods. A reading is taken from what the field held at the ground's last step, as output is. At Array 1 it is a word: poor, fair or rich, held as the richness the word is taken for. So the seat never holds the figure. From Array 2 it is the figure. Each field keeps its last reading, with the time it was taken.
+
+**The order and the sky.** `Prospect` (26) names the outpost and the field, as the field plus one in `pool`. `ProspectRefusalFor` refuses `NoSuchField`, then `NoLooks`, the last `BuildRefusal`. `PointArray` at the home spends a look on the sky, and is refused `NoLooks` when none is held (`Universe::SpendSkyLook`). A region with no ground points its array as before, and spends nothing. The run's log names the order `prospect`.
+
+**Format 15, extended in place.** After its works, the ground writes:
+- the looks: the count (one signed byte), what has been earned toward the next (eight) and its time (eight);
+- for each field a presence byte, then its reading: the time, whether it is a figure (one), and the ore and the ice (four each).
+
+The report carries the same.
+
+### Measured
+
+- **The figures.** `CheckTables.py` pairs the four looks' figures and the reading's words with `Tables.py`: 113 pairs hold.
+- **The ground on disk** grows by 29 bytes with no reading, from 534 to 563 with two works, and by 17 for each reading.
+- **The report.** The home's report grows from 396 bytes to 425.
+- **Stage A's save** lifts to 7,521 bytes, against 7,405 with C-59: 29 for the ground, and 29 in each of the three reports the lifted save holds.
+- **Linux, with g++:**
+  - the logic suites run 550 tests with none failing;
+  - the app suite runs 529 with one failing, `LaunchOptionsTests.WithNoArgumentsTheRunLivesInLocalAppData`, on Linux only, as before.
+
+### Tests that moved
+
+No expectation moved. `OutpostTests`' `GroundBytes` counts the looks and the readings. New tests:
+- `OutpostTests::AnArrayEarnsItsLooksAndHoldsADaysWorth`, `AProspectReadsAFieldAsTheArrayTellsIt` and `AProspectIsRefusedWithItsReason`;
+- `OutpostReportTests::AProspectOrderReadsAFieldOrIsRefusedWithItsReason`;
+- `OutpostStateTests::LooksAreEarnedExactlyAndAReadingFollowsTheArraysLevel`.
+
 ## What it forecloses
 
 - A ground holds at most `GROUND_FIELD_CAPACITY` (16) fields in `GroundState`, and a station `WORKS_CAPACITY` (10) works. A field and a site are each one signed byte on disk.
 - The ground is drawn once. A survey of another body's ground waits (D380).
-- A run is one of five lengths, held as a signed byte on disk and on the wire. C-60 sends a field's reading to the seat, and extends format 15 in place too; no build is cut between them.
+- A run is one of five lengths, and the looks held at most 127, each a signed byte on disk and on the wire. A reading is a field's last only: no history of the ground is kept.
+- Looks are the home's alone. A colony's Array earns none, and its pointing costs nothing.

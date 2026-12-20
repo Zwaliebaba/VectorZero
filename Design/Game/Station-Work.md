@@ -169,6 +169,16 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - a run may be set while the works moves, and while its run goes;
 - the newcomer's bench prospects from the run's save until the looks and the hint.
 
+**Built (C-60, ADR-086).** The home's Array earns looks: 8, 10, 12 or 14 a day by its level, up to a day's worth, and a new Array starts with half a day's. A look spent on a field reads its ore and its ice: a word at Array 1, poor, fair or rich, and a figure from Array 2. The field keeps the reading with its time, and the seat holds it from the outpost's report. Pointing the home's array at the sky spends a look too. With none held, either order is refused as "The Array has no look to spend." No screen shows a reading until C-61. The newcomer still builds no Array before C-63's hints, so its bench reads the fields from the run's save.
+
+**The leader's readings (D401),** until the owner confirms them:
+- looks are the home's alone, with its ground; a colony's Array earns none and points its array as before, at no cost;
+- a look is earned the moment it is due, with none lost to rounding; nothing is earned while the Array is full, and earning goes on from the moment one is spent;
+- a raised Array keeps what it earned at its old level, and an Array standing in a lifted save starts with half a day's;
+- a reading is what the field held at the ground's last step, as output is; at Array 1 the seat is told only the word;
+- any field may be read, near or far, and a field keeps only its last reading;
+- the seat works out the looks it holds now from the report, since no event marks one earned.
+
 ### The sky
 
 A look at the sky is pointed at a group or a body, and the answer comes back with its age. A look is also where a lead of the story can be found (`Game/Story.md`, section 4), in place of a new order for it.

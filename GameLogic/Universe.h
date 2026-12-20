@@ -332,6 +332,13 @@ public:
   /// CommonLogic::RunRefusalFor). It starts now and ends any run that was going; the works makes its
   /// run's share of its rate until it ends, and nothing after. When it ends; or, with nothing set, why not.
   std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> SetRun(std::uint32_t _outpost, std::int32_t _site, std::int32_t _run);
+  /// Spends a look of _outpost's Array on _field (D379; C-60, ADR-086; CommonLogic::ProspectRefusalFor):
+  /// the field is read now, as the Array's level tells it, and its reading reaches the seat with the
+  /// outpost's report. When it was read; or, with nothing spent, why not.
+  std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> Prospect(std::uint32_t _outpost, std::int32_t _field);
+  /// Spends a look on the sky for _region's array (D379; C-60): at the home, a look of its Array, and
+  /// false when it holds none; a region with no ground spends none, as before the looks.
+  bool SpendSkyLook(CommonLogic::PlaceId _region);
 
   // ── Ships and founding (D97, D125; SA.3, ADR-032) ─────────────────────────────────────────────────
 

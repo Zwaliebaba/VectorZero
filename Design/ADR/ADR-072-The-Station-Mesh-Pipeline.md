@@ -456,7 +456,7 @@ The models review of 18 December 2026 found 62.7% of the solid surface on the sh
 
 The textured hull, panels and glazing return a broad share of the existing planetary fill. The camera axis from perspective clip w approximates the view direction across each face. The return grows at grazing angles and vanishes with the fill. The coating is independent of power. Plate variation is 9 percent and groove darkening 47 percent, with the existing footprint filter. The preview uses the same calculation. Maps, shadows, hot cells, plume and lamp timing are unchanged.
 
-## Amended, 20 December 2026: the models have no budget (D402)
+## Amended, 20 December 2026: the models have no budget (D403)
 
 "The budget for everything together is 100,000 vertices and 3 MB" was this record's, written with the draft and never measured. Its bytes had one reason, a large array literal's compile time, which went when the table left the executable (ADR-076). ADR-079 raised the bytes to 6,500,000 for the 52-byte vertex and kept the vertices (D322), and D357 took the hidden faces out of the files before raising it. On 20 December 2026 the owner ruled that the budget is not needed and is removed completely.
 

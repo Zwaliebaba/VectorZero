@@ -450,6 +450,78 @@ std::optional<BuildRefusal> RunRefusalFor(const OutpostState& _state, std::int32
   return std::nullopt;
 }
 
+std::optional<BuildRefusal> ProspectRefusalFor(const OutpostState& _state, std::int32_t _field, SimTime _now) noexcept
+{
+  if (!_state.ground.Has() || _field < 0 || _field >= _state.ground.fieldCount)
+  {
+    return BuildRefusal::NoSuchField;
+  }
+  if (LooksAt(_state.ground.looks, _state.Level(ModuleKind::Array), _now).held < 1)
+  {
+    return BuildRefusal::NoLooks;
+  }
+  return std::nullopt;
+}
+
+ReadingWord ReadingWordOf(std::int32_t _thousandths) noexcept
+{
+  if (_thousandths < READING_WORD_BELOW_THOUSANDTHS[0])
+  {
+    return ReadingWord::Poor;
+  }
+  return _thousandths < READING_WORD_BELOW_THOUSANDTHS[1] ? ReadingWord::Fair : ReadingWord::Rich;
+}
+
+std::int32_t ReadingOf(std::int32_t _thousandths, std::int32_t _arrayLevel) noexcept
+{
+  if (_arrayLevel >= READING_FIGURE_ARRAY_LEVEL)
+  {
+    return _thousandths;
+  }
+  return READING_WORD_TAKEN_FOR_THOUSANDTHS[static_cast<std::size_t>(ReadingWordOf(_thousandths))];
+}
+
+std::int32_t LooksPerDay(std::int32_t _arrayLevel) noexcept
+{
+  if (_arrayLevel < 1)
+  {
+    return 0;
+  }
+  return LOOKS_PER_DAY[static_cast<std::size_t>(std::min<std::int32_t>(_arrayLevel, static_cast<std::int32_t>(LOOKS_PER_DAY.size())) - 1)];
+}
+
+std::int32_t LooksHeldAtMost(std::int32_t _arrayLevel) noexcept
+{
+  return LooksPerDay(_arrayLevel) * LOOKS_HELD_DAY_THOUSANDTHS / 1000;
+}
+
+Looks LooksAt(const Looks& _looks, std::int32_t _arrayLevel, SimTime _now) noexcept
+{
+  const std::int64_t perDay = LooksPerDay(_arrayLevel);
+  const std::int32_t most = LooksHeldAtMost(_arrayLevel);
+  Looks looks = _looks;
+  looks.since = _now;
+  if (perDay == 0 || looks.held >= most)
+  {
+    // Nothing is earned with no Array, nor while it holds all it may.
+    looks.held = std::min(looks.held, most);
+    looks.progress = perDay == 0 ? looks.progress : 0;
+    return looks;
+  }
+  const std::int64_t day = SimDuration::Days(1).InMilliseconds();
+  const std::int64_t progress = _looks.progress + (_now - _looks.since).InMilliseconds() * perDay;
+  const std::int64_t earned = progress / day;
+  if (earned >= most - looks.held)
+  {
+    looks.held = most;
+    looks.progress = 0;
+    return looks;
+  }
+  looks.held += static_cast<std::int32_t>(earned);
+  looks.progress = progress % day;
+  return looks;
+}
+
 std::int64_t WholeSquareRoot(std::int64_t _value) noexcept
 {
   if (_value < 1)
