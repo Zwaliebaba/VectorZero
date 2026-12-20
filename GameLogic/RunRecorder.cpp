@@ -139,12 +139,15 @@ namespace
     }
     break;
   case EventKind::ModuleBuilt:
-    if (_event.subject < _universe.Outposts().size() && _event.value >= 0 && _event.value < CommonLogic::MODULE_KIND_COUNT)
+    if (const std::optional<ModuleBuiltValue> built = ModuleBuiltValue::Decode(_event.value);
+        _event.subject < _universe.Outposts().size() && built.has_value())
     {
+      // The level of the module built: of a works, the one on its site (D392).
       const Outpost& outpost = _universe.Outposts()[_event.subject];
-      const auto kind = static_cast<CommonLogic::ModuleKind>(_event.value);
+      const std::int32_t site = outpost.BuildSite(built->kind, built->site);
+      const std::int32_t level = site == NO_SITE ? outpost.Level(built->kind) : outpost.State().LevelAt(site);
       return {BodyName(system, world.SettlementAt(outpost.SettlementOf()).body),
-              std::format("outpost {}: {} {} built", _event.subject, CommonLogic::ModuleName(kind), outpost.Level(kind))};
+              std::format("outpost {}: {} {} built", _event.subject, CommonLogic::ModuleName(built->kind), level)};
     }
     break;
   case EventKind::ShipBuilt:

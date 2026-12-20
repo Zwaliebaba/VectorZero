@@ -1189,7 +1189,10 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
   case CommonLogic::OrderKind::CancelBuild:
   {
     const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
-    lapsed = !ours || _universe.ColonyOf(m_region) != nullptr || !_universe.CancelBuild(_order.outpost, _order.module).has_value();
+    // A works among several is named by its site (D392).
+    const std::optional<std::int32_t> site =
+      _order.outpostSite == CommonLogic::NO_SITE ? std::nullopt : std::optional<std::int32_t>{_order.outpostSite};
+    lapsed = !ours || _universe.ColonyOf(m_region) != nullptr || !_universe.CancelBuild(_order.outpost, _order.module, site).has_value();
     break;
   }
   case CommonLogic::OrderKind::BuildShip:

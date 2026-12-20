@@ -99,6 +99,9 @@
     <ClInclude Include="EventRail.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="BoardSheet.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="SiteSheet.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -315,6 +318,9 @@
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="EventRail.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="BoardSheet.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="SiteSheet.cpp">

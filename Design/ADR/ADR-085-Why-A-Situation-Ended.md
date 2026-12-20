@@ -1,6 +1,6 @@
-# ADR-084 — Why a situation ended
+# ADR-085 — Why a situation ended
 
-Status: accepted for review, 20 December 2026. The plan's A-15, brought forward by the owner on 20 December 2026 and built by D394. Amends ADR-006 ("Extended by A-15").
+Status: accepted for review, 20 December 2026. The plan's A-15, brought forward by the owner on 20 December 2026 and built by D396. Amends ADR-006 ("Extended by A-15").
 
 ## Context
 
@@ -8,7 +8,7 @@ A governor ended a situation by stamping a time on it, and nothing else (`Govern
 
 `Game/Stage-A.md` 2.11 had noted that a raid could be called over about half an hour before its raider docked. This was not reproduced. A Linux build of the logic with g++ 13 ran the first week minute by minute, with and without a guard at Cradle and under each of the three answers to unknown ships. Every scout and week-2 raid ended its inbound situation in the minute it docked. Cradle's word came in the same minute, and the seat heard both a minute later. The figures in this ADR come from that build, not from the shipped MSVC build. The card was wrong because it did not wait for Cradle's word, not because the situation ended early.
 
-The situation is saved twice over: in each governor's list, and in the seats' views and in the messages in flight, as `SituationReport`. Format 14 has left the repository, because the owner is playing on it. So the change must not set aside the owner's run.
+The situation is saved twice over: in each governor's list, and in the seats' views and in the messages in flight, as `SituationReport`. Formats 14 and 15 (C-57, ADR-084) have left the repository, and the owner plays on them. So the change must not set aside the owner's run, in either format.
 
 ## Decision
 
@@ -23,7 +23,7 @@ The situation is saved twice over: in each governor's list, and in the seats' vi
 | 5 | `Lost`: out of all cover, or dark on a line that no longer threatens |
 | 6 | `Resolved`: any other end, such as a contact known to be no enemy, or any situation not about a contact |
 
-This is ADR-006's second means, a byte widened past the values it held. Every earlier save reads, and a situation ended in it reads as `Unrecorded` and writes back byte 1, so a lifted or reloaded save keeps its bytes. A build from before this change refuses a save holding 2 or more, as a widened range always is. No format number changes.
+This is ADR-006's second means, a byte widened past the values it held. Every earlier save reads, and a situation ended in it reads as `Unrecorded` and writes back byte 1, so a lifted or reloaded save keeps its bytes. A build from before this change refuses a save holding 2 or more, as a widened range always is. No format number changes, in 14 or 15.
 
 **The governor judges the reason when it ends the situation,** by the same rule that stopped it standing. The `Wanted` loop of `Governor::Assess` is not touched. The ending loop asks, in order:
 - whether the settlement's word names the contact (`Arrived`);

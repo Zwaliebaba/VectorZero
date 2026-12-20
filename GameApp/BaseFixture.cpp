@@ -272,7 +272,19 @@ BaseSnapshot BaseFixture::Snapshot() const
 
 std::vector<SiteOffer> BaseFixture::Offers(std::uint32_t _site) const
 {
-  return m_feed.Offers(_site, m_now);
+  std::vector<SiteOffer> offers = m_feed.Offers(_site, m_now);
+  // The fixture holds one module of each kind (ADR-030): a second works is shown as the first's (D392).
+  const CommonLogic::OutpostState state = State();
+  for (SiteOffer& offer : offers)
+  {
+    const std::optional<std::int32_t> site = CommonLogic::OrderSiteFor(
+      state, offer.kind, _site != WALLS ? std::optional<std::int32_t>{static_cast<std::int32_t>(_site)} : std::nullopt);
+    if (state.TargetOf(offer.kind, site).extra)
+    {
+      offer.standsOnSite = static_cast<std::uint32_t>(state.SiteOf(offer.kind).value_or(0));
+    }
+  }
+  return offers;
 }
 
 bool BaseFixture::Enqueue(std::uint32_t _site, ModuleKind _kind)
@@ -280,8 +292,9 @@ bool BaseFixture::Enqueue(std::uint32_t _site, ModuleKind _kind)
   const CommonLogic::OutpostState state = State();
   const bool isNew = state.QueuedLevel(_kind) == 0;
   const std::optional<std::int32_t> site =
-    isNew && _site != WALLS ? std::optional<std::int32_t>{static_cast<std::int32_t>(_site)} : std::nullopt;
-  if (CommonLogic::RefusalFor(state, _kind, site).has_value())
+    CommonLogic::OrderSiteFor(state, _kind, _site != WALLS ? std::optional<std::int32_t>{static_cast<std::int32_t>(_site)} : std::nullopt);
+  // The fixture holds one module of each kind (ADR-030): it builds no works beyond the first (D392).
+  if (CommonLogic::RefusalFor(state, _kind, site).has_value() || state.TargetOf(_kind, site).extra)
   {
     return false;
   }
@@ -329,6 +342,7 @@ BaseOrders BaseFixture::Orders()
 {
   BaseOrders orders;
   orders.offers = [this](std::uint32_t _site) { return Offers(_site); };
+  orders.board = [this] { return m_feed.Board(m_now); };
   orders.enqueue = [this](std::uint32_t _site, ModuleKind _kind) { return Enqueue(_site, _kind); };
   orders.cancel = [this](ModuleKind _kind) { return Cancel(_kind); };
   return orders;

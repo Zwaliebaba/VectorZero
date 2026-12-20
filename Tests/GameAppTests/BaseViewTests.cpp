@@ -3,6 +3,7 @@
 #include "AnswerComparison.h"
 #include "BaseFeed.h"
 #include "BaseFixture.h"
+#include "BoardSheet.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
 #include "BodyCard.h"
@@ -328,7 +329,7 @@ public:
     Assert::AreEqual(std::int64_t{10}, command.front().cost.propellantTenths);
     Assert::IsTrue(command.front().duration == SimDuration::Minutes(950));
 
-    // The Dock needs Command 2, and a free site does not take a second Mine.
+    // The Dock needs Command 2, and the fixture, which holds one of each (ADR-030), takes no second Mine.
     for (const ModuleKind kind : {ModuleKind::Dock, ModuleKind::Mine})
     {
       const auto offer = std::ranges::find(offers, kind, &GameApp::SiteOffer::kind);
@@ -1838,11 +1839,94 @@ public:
     Assert::AreEqual(std::size_t{3}, sent.size());
     Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::Build && sent[0].module == ModuleKind::Lab && sent[0].outpostSite == 3);
     Assert::IsTrue(sent[0].recipient == CommonLogic::PlaceId{2} && sent[0].outpost == 4);
-    Assert::AreEqual(CommonLogic::NO_SITE, sent[1].outpostSite); // an upgrade stays on its own site
+    Assert::AreEqual(1, sent[1].outpostSite); // a works names its site, so the first is told from a second (D392)
     Assert::IsTrue(sent[2].kind == CommonLogic::OrderKind::CancelBuild && sent[2].module == ModuleKind::Lab);
     // C-01: the base's own sheets are the player's.
     Assert::IsTrue(
       std::ranges::all_of(origins, [](CommonLogic::OrderOrigin _origin) { return _origin == CommonLogic::OrderOrigin::Player; }));
+  }
+
+  TEST_METHOD(AFreeSiteAtHomeOffersASecondWorks)
+  {
+    // D392: at the home settlement a free site takes a second Mine, at the first's cost, and its order names the site.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const CommonLogic::OutpostReport report = fixture.Report();
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const std::uint32_t free = FreeSite(feed.Snapshot(report.asOf));
+    const std::vector<GameApp::SiteOffer> offers = feed.Offers(free, report.asOf);
+    const auto mine = std::ranges::find(offers, ModuleKind::Mine, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(mine != offers.end() && mine->Allowed());
+    Assert::AreEqual(1, mine->level);
+    Assert::IsTrue(mine->cost == CommonLogic::BuildCost(ModuleKind::Mine, 1));
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    Assert::IsTrue(feed.Orders(seat, report.asOf).Enqueue(free, ModuleKind::Mine));
+    Assert::AreEqual(static_cast<std::int32_t>(free), sent.front().outpostSite);
+  }
+
+  // The board (Game/Station-Work.md, C-62): every kind and each level its table has, and what holds each.
+  TEST_METHOD(TheBoardShowsEveryLevelAndWhatHoldsIt)
+  {
+    BaseFixture fixture(BaseFixture::Moment::WeekOne);
+    const std::vector<GameApp::BoardRow> board = fixture.Orders().Board();
+    Assert::AreEqual(GameApp::ALL_MODULE_KINDS.size(), board.size());
+    const auto rowOf = [&board](ModuleKind _kind) { return *std::ranges::find(board, _kind, &GameApp::BoardRow::kind); };
+    for (const GameApp::BoardRow& row : board)
+    {
+      Assert::AreEqual(static_cast<std::size_t>(CommonLogic::HighestLevel(row.kind)), row.levels.size(),
+                       std::wstring(GameApp::ModuleLabel(row.kind)).c_str());
+    }
+
+    // Mine 3 stands, Mine 4 is queued, 5 follows it, and 6 is past Command 2's reach.
+    const GameApp::BoardRow mine = rowOf(ModuleKind::Mine);
+    Assert::IsTrue(mine.standing == std::vector<std::int32_t>{3});
+    Assert::IsTrue(mine.levels[2].step == GameApp::BoardStep::Standing && mine.levels[3].step == GameApp::BoardStep::Queued);
+    Assert::IsTrue(mine.levels[4].step == GameApp::BoardStep::Later);
+    Assert::IsTrue(mine.levels[5].step == GameApp::BoardStep::Locked && mine.levels[5].lock == GameApp::BuildRefusal::TooFarAboveCommand);
+    Assert::AreEqual(3, mine.levels[5].commandLevelNeeded);
+    const BaseSnapshot snapshot = fixture.Snapshot();
+    Assert::AreEqual(std::wstring(L"Level 4 is in the queue. Level 6 needs Command 3."), GameApp::BoardRowText(mine, snapshot));
+
+    // Command 3 can be queued now; a new Depot waits on a site; the Shipyard's third level on research.
+    Assert::IsTrue(rowOf(ModuleKind::Command).levels[2].step == GameApp::BoardStep::Now);
+    const GameApp::BoardRow depot = rowOf(ModuleKind::Depot);
+    Assert::IsTrue(depot.standing.empty() && depot.levels[0].step == GameApp::BoardStep::Waiting);
+    Assert::IsTrue(depot.next.has_value() && depot.next->refusal == GameApp::BuildRefusal::NoFreeSite);
+    const GameApp::BoardRow shipyard = rowOf(ModuleKind::Shipyard);
+    Assert::IsTrue(shipyard.levels[2].step == GameApp::BoardStep::Locked &&
+                   shipyard.levels[2].lock == GameApp::BuildRefusal::NotResearched);
+    Assert::AreEqual(std::wstring(L"Level 3 needs Freighter researched at the Lab."), GameApp::BoardRowText(shipyard, snapshot));
+  }
+
+  TEST_METHOD(TheBoardShowsEachOfSeveralWorks)
+  {
+    // D392: a second Mine stands on its own site, and the board names both and raises the higher.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.state.levels[static_cast<std::size_t>(ModuleKind::Mine)] = 2;
+    report.state.queuedLevels[static_cast<std::size_t>(ModuleKind::Mine)] = 2;
+    report.state.extraWorks[0] = {ModuleKind::Mine, 1, 1, 3};
+    report.state.extraWorksCount = 1;
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const std::vector<GameApp::BoardRow> board = feed.Board(report.asOf);
+    const GameApp::BoardRow mine = *std::ranges::find(board, ModuleKind::Mine, &GameApp::BoardRow::kind);
+    Assert::IsTrue(mine.standing == std::vector<std::int32_t>{2, 1});
+    Assert::AreEqual(std::wstring(L"Mine 2 · 1"), GameApp::BoardRowName(mine));
+    Assert::AreEqual(1u, mine.site);
+    Assert::IsTrue(mine.next.has_value() && mine.next->level == 3);
+    // A colony's Lab is locked to the home settlement.
+    report.state.atHome = false;
+    feed.Read(report, report.asOf);
+    const std::vector<GameApp::BoardRow> away = feed.Board(report.asOf);
+    const GameApp::BoardRow lab = *std::ranges::find(away, ModuleKind::Lab, &GameApp::BoardRow::kind);
+    Assert::IsTrue(lab.levels[0].step == GameApp::BoardStep::Locked && lab.levels[0].lock == GameApp::BuildRefusal::NotAtHome);
   }
 
   TEST_METHOD(ARefusedBuildIsNewsWithItsReason)

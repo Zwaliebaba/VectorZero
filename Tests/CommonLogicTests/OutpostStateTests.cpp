@@ -112,7 +112,11 @@ public:
     Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Lab, std::nullopt) == BuildRefusal::SiteNeeded);
     Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Lab, 6) == BuildRefusal::SiteOutOfRange);
     Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Lab, 2) == BuildRefusal::SiteOccupied);
-    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Mine, 4) == BuildRefusal::NotItsSite);
+    // A Mine on a free site is a second works: at home it may be built, and elsewhere it may not (D392).
+    Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Mine, 4).has_value());
+    CommonLogic::OutpostState away = state;
+    away.atHome = false;
+    Assert::IsTrue(CommonLogic::RefusalFor(away, ModuleKind::Mine, 4) == BuildRefusal::NotAtHome);
 
     CommonLogic::OutpostState queued = state;
     queued.queuedLevels[static_cast<std::size_t>(ModuleKind::Mine)] = 2;
@@ -336,6 +340,99 @@ public:
     const CommonLogic::OutpostReading* reading = view.FindOutpost(2);
     Assert::IsTrue(reading != nullptr && reading->report == later);
     Assert::IsTrue(view.FindOutpost(1) == nullptr);
+  }
+
+  // D392: at home a second works stands on a site of its own. The kind's level is the highest of its
+  // works, each site answers for the works on it, and an order names a works by its site.
+  TEST_METHOD(ASecondMineAnswersByItsSite)
+  {
+    CommonLogic::OutpostState state = Start();
+    state.extraWorks[0] = {ModuleKind::Mine, 1, 1, 4};
+    state.extraWorksCount = 1;
+    Assert::AreEqual(1, state.Level(ModuleKind::Mine));
+    Assert::AreEqual(2, state.CountOf(ModuleKind::Mine));
+    Assert::AreEqual(1, state.CountOf(ModuleKind::IceWorks));
+    Assert::IsTrue(state.ModuleAt(4) == ModuleKind::Mine);
+    Assert::AreEqual(1, state.LevelAt(4));
+    Assert::AreEqual(0, state.LevelAt(3));
+    Assert::IsTrue(state.SiteOf(ModuleKind::Mine) == 1, L"the first's");
+    Assert::AreEqual(4, state.SitesUsed());
+    Assert::AreEqual(2 + CommonLogic::StaffFor(ModuleKind::Mine, 1), state.StaffNeeded());
+
+    Assert::IsTrue(state.TargetOf(ModuleKind::Mine, 4) == CommonLogic::BuildTarget{1, 1, 4, true, true});
+    Assert::IsTrue(state.TargetOf(ModuleKind::Mine, 1) == CommonLogic::BuildTarget{1, 1, 1, false, true});
+    Assert::IsTrue(state.TargetOf(ModuleKind::Mine, 3) == CommonLogic::BuildTarget{0, 0, 3, true, true}, L"a third");
+    Assert::IsFalse(state.TargetOf(ModuleKind::Mine, std::nullopt).named);
+    Assert::AreEqual(2, state.NextLevel(ModuleKind::Mine, 4));
+    Assert::AreEqual(1, state.NextLevel(ModuleKind::Mine, 3));
+
+    Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Mine, 4).has_value());
+    Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Mine, 1).has_value());
+    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Mine, std::nullopt) == BuildRefusal::SiteNeeded);
+    Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::IceWorks, std::nullopt).has_value(), L"one Ice works, named alone");
+    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Mine, 2) == BuildRefusal::SiteOccupied);
+
+    // The second's next level queued: it is refused again, and the first is not.
+    state.extraWorks[0].queuedLevel = 2;
+    state.queueLength = 1;
+    Assert::AreEqual(2, state.QueuedLevel(ModuleKind::Mine));
+    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Mine, 4) == BuildRefusal::AlreadyQueued);
+    Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Mine, 1).has_value());
+  }
+
+  // The site an order carries for a tap (D85, D392): a works' always, a new module's, and none for an
+  // upgrade of any other kind.
+  TEST_METHOD(AnOrderCarriesAWorksSiteAlways)
+  {
+    CommonLogic::OutpostState state = Start();
+    state.extraWorks[0] = {ModuleKind::Mine, 1, 1, 4};
+    state.extraWorksCount = 1;
+    Assert::IsTrue(CommonLogic::OrderSiteFor(state, ModuleKind::Mine, 1) == 1);
+    Assert::IsTrue(CommonLogic::OrderSiteFor(state, ModuleKind::Mine, 4) == 4);
+    Assert::IsTrue(CommonLogic::OrderSiteFor(state, ModuleKind::Mine, 3) == 3, L"a third on a free site, at home");
+    Assert::IsTrue(CommonLogic::OrderSiteFor(state, ModuleKind::Lab, 3) == 3);
+    Assert::IsFalse(CommonLogic::OrderSiteFor(state, ModuleKind::Command, 0).has_value());
+    Assert::IsFalse(CommonLogic::OrderSiteFor(state, ModuleKind::Defenses, std::nullopt).has_value());
+
+    // Away from home, a free site's Mine is the one that stands.
+    CommonLogic::OutpostState away = Start();
+    away.atHome = false;
+    Assert::IsTrue(CommonLogic::OrderSiteFor(away, ModuleKind::Mine, 3) == 1);
+    Assert::IsTrue(CommonLogic::OrderSiteFor(away, ModuleKind::Mine, 1) == 1);
+  }
+
+  // A report carries the works beyond the first, and the site of a build of one, behind flags: the
+  // bytes they add are theirs alone, and it reads back as it was written (D392, ADR-065's way).
+  TEST_METHOD(AReportCarriesASecondWorksAndItsBuild)
+  {
+    const auto bytesOf = [](CommonLogic::OutpostReport _report)
+    {
+      auto writer = NeuronCore::SaveArchive::ForWriting();
+      _report.Serialize(writer);
+      return writer.Bytes();
+    };
+    const CommonLogic::OutpostReport plain = Report();
+    CommonLogic::OutpostReport original = plain;
+    original.state.extraWorks[0] = {ModuleKind::Mine, 1, 2, 4};
+    original.state.extraWorks[1] = {ModuleKind::IceWorks, 0, 1, 5};
+    original.state.extraWorksCount = 2;
+    CommonLogic::QueuedBuildReport second = original.queue.front();
+    second.site = 4;
+    original.queue.push_back(second);
+
+    const std::vector<std::byte> written = bytesOf(original);
+    auto reader = NeuronCore::SaveArchive::ForReading(written);
+    CommonLogic::OutpostReport restored;
+    restored.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+    Assert::IsTrue(restored == original);
+
+    // The same report with the build but no site, and no works beyond the first, is shorter by the
+    // count and the two works, and the build's site.
+    constexpr std::size_t WORKS_BYTES = 1 + 4 + 4 + 1;
+    CommonLogic::OutpostReport unflagged = plain;
+    unflagged.queue.push_back(plain.queue.front());
+    Assert::AreEqual(bytesOf(unflagged).size() + 1 + 2 * WORKS_BYTES + 1, written.size());
   }
 };
 

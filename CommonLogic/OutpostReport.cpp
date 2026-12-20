@@ -75,8 +75,17 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
   _archive.Value(_state.queueLength);
   _archive.Value(_state.fewerSites);
   _archive.Value(_state.commandHighestLevel);
-  // The gates of research (SA.2, ADR-031): whether at home, and what the empire has researched.
-  _archive.Value(_state.atHome);
+  // The gates of research (SA.2, ADR-031): whether at home, and what the empire has researched. A
+  // bit of the same byte says the works beyond the first of their kinds follow the state (D392), so
+  // that an outpost with one of each is written as it always was.
+  std::uint8_t homeByte =
+    static_cast<std::uint8_t>((_state.atHome ? std::uint8_t{1} : std::uint8_t{0}) | (_state.extraWorksCount > 0 ? EXTRA_WORKS_FLAG : 0));
+  _archive.Value(homeByte);
+  if ((homeByte & ~(std::uint8_t{1} | EXTRA_WORKS_FLAG)) != 0)
+  {
+    _archive.Fail();
+  }
+  _state.atHome = (homeByte & std::uint8_t{1}) != 0;
   for (bool& researched : _state.researched)
   {
     _archive.Value(researched);
@@ -88,19 +97,66 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
   {
     _archive.Fail();
   }
+  // The works beyond the first of their kinds, when the flag says they follow (D392).
+  if (_archive.IsReading())
+  {
+    _state.extraWorks = {};
+    _state.extraWorksCount = 0;
+  }
+  if ((homeByte & EXTRA_WORKS_FLAG) == 0)
+  {
+    return;
+  }
+  auto count = static_cast<std::uint8_t>(_state.extraWorksCount);
+  _archive.Value(count);
+  if (count == 0 || count > _state.extraWorks.size())
+  {
+    _archive.Fail();
+    return;
+  }
+  _state.extraWorksCount = count;
+  for (std::size_t index = 0; index < count; ++index)
+  {
+    ExtraWorks& works = _state.extraWorks[index];
+    _archive.Value(works.kind);
+    _archive.Value(works.level);
+    _archive.Value(works.queuedLevel);
+    auto site = static_cast<std::int8_t>(works.site);
+    _archive.Value(site);
+    works.site = std::int32_t{site};
+    if (!IsWorks(works.kind) || works.site < 0)
+    {
+      _archive.Fail();
+      return;
+    }
+  }
 }
 
 } // namespace
 
 void QueuedBuildReport::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  _archive.Value(kind);
+  // A build of a works beyond the first of its kind carries its site, behind the kind byte's top bit
+  // (D392).
+  std::uint8_t kindByte = static_cast<std::uint8_t>(static_cast<std::uint8_t>(kind) | (site != NO_SITE ? BUILD_SITE_FLAG : 0));
+  _archive.Value(kindByte);
+  kind = static_cast<ModuleKind>(kindByte & static_cast<std::uint8_t>(~BUILD_SITE_FLAG));
   _archive.Value(level);
   SerializeOptionalTime(_archive, done);
   finishes.Serialize(_archive);
   _archive.Value(refund.materialsTenths);
   _archive.Value(refund.propellantTenths);
-  if (static_cast<std::uint8_t>(kind) >= MODULE_KIND_COUNT)
+  if ((kindByte & BUILD_SITE_FLAG) != 0)
+  {
+    auto onDisk = static_cast<std::int8_t>(site);
+    _archive.Value(onDisk);
+    site = std::int32_t{onDisk};
+  }
+  else if (_archive.IsReading())
+  {
+    site = NO_SITE;
+  }
+  if (static_cast<std::uint8_t>(kind) >= MODULE_KIND_COUNT || ((kindByte & BUILD_SITE_FLAG) != 0 && (!IsWorks(kind) || site < 0)))
   {
     _archive.Fail();
   }

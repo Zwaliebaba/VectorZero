@@ -5,8 +5,10 @@
 #include "ShipKind.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace CommonLogic
 {
@@ -20,6 +22,40 @@ using ModuleLevels = std::array<std::int32_t, MODULE_KIND_COUNT>;
 /// nor queued, and always for Defences, which take no site (D131).
 using ModuleSites = std::array<std::int32_t, MODULE_KIND_COUNT>;
 inline constexpr std::int32_t NO_SITE = -1;
+
+/// A works beyond the first of its kind at an outpost, which stands only at home (D383, D392): its
+/// kind, its level as built and as its queue will bring it, and its site. The first works of each
+/// kind is held as every other module is, in the arrays by kind, so that an outpost with one of each
+/// reads as it always has; a second, and any after it, is held here.
+struct ExtraWorks
+{
+  ModuleKind kind = ModuleKind::Mine;
+  std::int32_t level = 0;       // as built
+  std::int32_t queuedLevel = 0; // as it will stand once the queue is done
+  std::int32_t site = NO_SITE;
+
+  [[nodiscard]] friend bool operator==(const ExtraWorks&, const ExtraWorks&) noexcept = default;
+};
+
+/// The most works beyond the first of their kinds an outpost may hold: every site of Command's
+/// highest level but its own and the first works' (COMMAND_SITES).
+inline constexpr std::size_t EXTRA_WORKS_CAPACITY = 8;
+
+/// The module an order to build names at an outpost (D85, D392): its level as built and as its queue
+/// will bring it, both 0 for a new one, and its site, NO_SITE for Defences and for a new module whose
+/// order gave none. Every kind but a works names the one of its kind. A works is named by its site: the
+/// one of its kind that stands on it or is queued for it, or a new one beyond the first when none does;
+/// with no site given, the one of its kind if it stands alone, and none (named false) if several do.
+struct BuildTarget
+{
+  std::int32_t level = 0;
+  std::int32_t queuedLevel = 0;
+  std::int32_t site = NO_SITE;
+  bool extra = false; // a works beyond the first of its kind, standing or new
+  bool named = true;
+
+  [[nodiscard]] friend bool operator==(const BuildTarget&, const BuildTarget&) noexcept = default;
+};
 
 /// What the rules of an outpost's builds read of it (SA.1, ADR-029, ADR-034): its levels, the levels
 /// its queue will bring them to, where each module stands, how long its queue is and what its body
@@ -39,11 +75,30 @@ struct OutpostState
   ResearchedItems researched{};     // the empire's, which open the gated levels (ResearchNeededFor)
   std::int32_t shipQueueLength = 0; // the ships its Shipyard's queue holds, the one under way first (SA.3)
   std::int32_t berthsUsed = 0;      // its ships that last, wherever they are, and those its Shipyard is to build (D97)
+  // The works beyond the first of their kinds, in the order of their sites; the slots past the count
+  // stay as they are made (D392).
+  std::array<ExtraWorks, EXTRA_WORKS_CAPACITY> extraWorks{};
+  std::int32_t extraWorksCount = 0;
 
+  /// The level _kind stands at, and will once the queue is done: of a works, the highest of its kind.
   [[nodiscard]] std::int32_t Level(ModuleKind _kind) const noexcept;
   [[nodiscard]] std::int32_t QueuedLevel(ModuleKind _kind) const noexcept;
+  /// The site _kind stands on or is queued for: of a works, the first's.
   [[nodiscard]] std::optional<std::int32_t> SiteOf(ModuleKind _kind) const noexcept;
+  /// The module that stands on, or is queued for, _site, a works beyond the first included.
   [[nodiscard]] std::optional<ModuleKind> ModuleAt(std::int32_t _site) const noexcept;
+  /// The level of the module on _site, as built and as it will stand once the queue is done; 0 for a
+  /// free site.
+  [[nodiscard]] std::int32_t LevelAt(std::int32_t _site) const noexcept;
+  [[nodiscard]] std::int32_t QueuedLevelAt(std::int32_t _site) const noexcept;
+  /// The works beyond the first of their kinds (D392).
+  [[nodiscard]] std::span<const ExtraWorks> Extras() const noexcept;
+  /// How many works of _kind stand or are queued: 0 or 1 for a kind that is not a works.
+  [[nodiscard]] std::int32_t CountOf(ModuleKind _kind) const noexcept;
+  /// The module an order for _kind on _site names (BuildTarget).
+  [[nodiscard]] BuildTarget TargetOf(ModuleKind _kind, std::optional<std::int32_t> _site) const noexcept;
+  /// The level an order for _kind on _site would queue: the next of the module it names.
+  [[nodiscard]] std::int32_t NextLevel(ModuleKind _kind, std::optional<std::int32_t> _site) const noexcept;
 
   /// The sites Command's built level gives the body, and how many are built on or queued for:
   /// Defences take none (D131).
@@ -74,6 +129,13 @@ struct OutpostState
 /// question, asked after this one.
 [[nodiscard]] std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _kind,
                                                      std::optional<std::int32_t> _site) noexcept;
+
+/// The site an order to build _kind carries when the player taps _tapped (nothing for the walls): a
+/// new module's site, and none for an upgrade, as D85 has it; but a works' always, since the home may
+/// hold several (D392). For a works that is the tapped site when a works of _kind stands on it, or
+/// when it is free and the outpost may build another there; otherwise the site of the one that stands.
+[[nodiscard]] std::optional<std::int32_t> OrderSiteFor(const OutpostState& _state, ModuleKind _kind,
+                                                       std::optional<std::int32_t> _tapped) noexcept;
 
 /// Why the Shipyard of an outpost in _state may not take an order for a ship of _kind, leaving its
 /// cost aside: the first of ShipRefusal's reasons that applies, from NotBuiltHere to NoFreeBerth, in
