@@ -30,7 +30,7 @@
 
 **Why.** The owner's choice between three. The others were the design now and the build after G1B, and one part alone, the looks, before the cut.
 
-**Decided (D381). What the owner played is G0's day 0.** The owner's own sitting has been made, and what it found is station work: D339 has day 0's findings go into the build, and this is one. The runs and measures of C-12 on x64 and on the tablet are still owed, on the build with station work, and the newcomer's week follows the cut. **Set aside:** the play as a trial and no gate, which the leader recommended; and G0 closed on it.
+**Decided (D381). What the owner played is G0's day 0.** The owner's own sitting has been made, and what it found is station work: D339 has day 0's findings go into the build, and this is one. The runs and measures of C-12 on x64 and on the tablet are still owed, on the build with station work. The gates are then the owner's alone (D372). **Set aside:** the play as a trial and no gate, which the leader recommended; and G0 closed on it.
 
 **Decided (D377). A run, in place of a run-down.** Every working module runs what the player set, and makes nothing when that ends.
 

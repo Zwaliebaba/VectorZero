@@ -12,15 +12,15 @@
 
 **Every measure below is on a Release build.** Plug the tablet in, set Windows' power mode to Best performance on both machines, close other programs, and leave the display at its own resolution and refresh rate (`Tools/StationModels/README.md` section 7). Note the device, build, resolution and refresh rate with each figure.
 
-**An old save.** A `Run.sav` this build cannot read is renamed `Run.sav.unreadable-<format>`, with a line in `Launch.log`, and a new first week starts (`MvpPlan.md:81`, ADR-006). A save it can read is resumed, without the arrival.
+**An old save.** A `Run.sav` this build cannot read is renamed `Run.sav.unreadable-<format>`, with a line in `Launch.log`, and a new first week starts (`MvpPlan.md`, "Paused, 7 December 2026": "The owner's to-dos"; ADR-006). A save it can read is resumed, without the arrival.
 
 ## 1. The order of the sitting
 
-Take them in order, section 5 after the first launch's checks, since it takes the machine over; section 10 is on the `--dev` run, and section 11 comes last. A fault is fixed in the build before the newcomer plays (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md:45`).
+Take them in order, section 5 after the first launch's checks, since it takes the machine over; section 10 is on the `--dev` run, and section 11 comes last. A fault is fixed in the build before it is cut (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md`, "Paused, 7 December 2026": SB.2).
 
 ## 2. The first launch
 
-Asked for by `MvpPlan.md:14` and `:81`.
+Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 
 1. Start from an empty run folder, so that the game opens on the arrival (D298): rename `%LOCALAPPDATA%\VectorZero\FirstWeek` if it exists, then launch with no options. A folder that holds a saved run resumes it, and the arrival never plays.
 2. Read the launch's timeline in Visual Studio's output window and write down the milliseconds to the first Present on each device. CI's WARP figure is 458 ms in Release; neither of your machines is measured (ADR-081). Check that the window is dark from the moment it opens, with no white screen.
@@ -128,7 +128,7 @@ Start the run from the developer page's new run. It opens on the arrival (D315):
 
 ## 10. Stage B's parts built but not run
 
-`MvpPlan.md:54` to `:64` mark these built and tested but never run on a device. Reach them on the `--dev` run of section 9, at the developer speed. Check that each does what its ADR says:
+`MvpPlan.md`, "Paused, 7 December 2026", under "Begun", marks these built and tested but never run on a device. Reach them on the `--dev` run of section 9, at the developer speed. Check that each does what its ADR says:
 
 | Part | What to see | ADR |
 |---|---|---|
@@ -142,7 +142,7 @@ Start the run from the developer page's new run. It opens on the arrival (D315):
 
 ## 11. The first week, on x64 and on the tablet
 
-Asked for by `MvpPlan.md:14` and `:81`.
+Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 
 1. Start from an empty run folder, as in section 2, and play it in real time, visiting when the game says the next news comes. One run per device is the plan.
 2. Run `python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"` (Python 3.11 or later) and send the leader its output, with anything that looked wrong, the device and the day.
@@ -163,9 +163,9 @@ Asked for by `MvpPlan.md:14` and `:81`.
 | The arrival's lines and its frame times; the launch timeline | ADR-073, "Not done here"; ADR-081 |
 | The sound, the phone gear's width and the cost | ADR-082, "Not done here"; Plan C-37, C-38 |
 | The motion and press timings | ADR-083, "Consequences" |
-| A line for each part of stage B | `MvpPlan.md:54` to `:64` |
+| A line for each part of stage B | `MvpPlan.md`, "Paused, 7 December 2026": "Begun" |
 | The film's end, the charter's line, the camera's moves and the engine seen | ADR-073; Plan C-44, C-45, C-46 |
 | The models' corrections, the two switches and the plating | ADR-072; Plan C-47 to C-54 |
 | C-40's sounds: place, level, and the world events' list | ADR-082, "Amended, 18 December 2026 (C-40)"; `Game/Sound.md` section 2 |
 
-Anything wrong goes to the leader, who fixes it before the newcomer plays (D339).
+Anything wrong goes to the leader, who fixes it before the build is cut (D339).

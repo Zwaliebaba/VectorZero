@@ -6,12 +6,12 @@
 
 **Decided (D274). The story is a mystery that play uncovers.** It is a short premise and a fixed set of written discoveries. What the game already has delivers them: a survey, a raid's report, a derelict, a trade, a research done, a founding. The chronicle (D48) keeps them.
 
-**Why.** In the owner's words on 14 December 2026: "There are now actions, but no story." The design holds the same gap as an open question, what draws an empire outward (`GameDesign.md:485`). The review of that day found offers that lead nowhere (P-02) and a run with no aim after day 28 (P-14). A mystery gives the move outward a reason that is not a yield.
+**Why.** In the owner's words on 14 December 2026: "There are now actions, but no story." The design holds the same gap as an open question, what draws an empire outward (`GameDesign.md`, section 11, question 14). The review of that day found offers that lead nowhere (P-02) and a run with no aim after day 28 (P-14). A mystery gives the move outward a reason that is not a yield.
 
 **Set aside:**
 
-- A written campaign of missions in order. It needs the player at a set place at a set hour, which statement 4 refuses (`GameDesign.md:37`), and it ends.
-- Characters with voices. The design set them aside once for their cost (`Stage-A.md:108`), and one developer would write all of it.
+- A written campaign of missions in order. It needs the player at a set place at a set hour, which statement 4 refuses (`GameDesign.md`, section 1, "Pillars"), and it ends.
+- Characters with voices. The design set them aside once for their cost (`Stage-A.md` 2.3, under D111), and one developer would write all of it.
 
 **Decided (D275). Before G0's build is cut the story adds text only:** a premise at the first sitting, one planted question, and one question in the debrief. The discoveries and the chronicle are designed after G1B, with the aim of the stage after B (D268).
 
@@ -21,21 +21,21 @@
 
 **Amended (D352).** The arrival's words say who sent the ruler and why the station is brought up: the premise's second line names StarWatch (section 3), and one line stands over the one control, "Your charter: restore the outpost." (`Game/Station.md` section 5). Both are text, and change neither the save nor a rule.
 
-**Why.** After the cut nothing that changes the save or the first week's rules goes in (`MvpPlan.md:17`), and text changes neither. G0 then says whether the premise makes a newcomer curious, before thirty records are written on it.
+**Why.** After the cut nothing that changes the save or the first week's rules goes in (`MvpPlan.md`, "Paused, 7 December 2026"), and text changes neither. G0 was then to say whether the premise makes a newcomer curious, before thirty records are written on it; with the gates played by the owner alone it does not (D372; section 7).
 
 ## 2. What the design already fixes
 
 | Fixed | Where |
 |---|---|
-| The star Valen; Hollin, a gas giant; Cradle, where the run starts; Veil, the near moon; Marrow, where B's colony is founded, and Splint beside it; Tessaly Reach, far out. They are working names and can change | D107, D144, D248; `Stage-A.md:212`, `:214` |
-| The player is the ruler. The chamberlain shares the ruler's delay, never knows more than the ruler does, and never decides anything | D67; `GameDesign.md:90`; `Archive/Tutorial.md:289` |
-| Raiders sack and leave. Only an empire captures | `Command-Economy-And-The-MMO.md:197` |
-| They take half of what the store holds above its reserve | `MvpPlan.md:719` |
+| The star Valen; Hollin, a gas giant; Cradle, where the run starts; Veil, the near moon; Marrow, where B's colony is founded, and Splint beside it; Tessaly Reach, far out. They are working names and can change | D107, D144, D248; `Stage-A.md` 2.6 |
+| The player is the ruler. The chamberlain shares the ruler's delay, never knows more than the ruler does, and never decides anything | D67; `GameDesign.md` 2.2; `Archive/Tutorial.md:289` |
+| Raiders sack and leave. Only an empire captures | `Command-Economy-And-The-MMO.md` 6.2 |
+| They take half of what the store holds above its reserve | `MvpPlan.md`, section 13 |
 | They can be paid: 20 materials the first time in a region, double each time after, and they leave at once | `GameApp/PlainWords.cpp:45` |
-| A base of theirs can be found and struck, and another is seeded farther out when it falls | `Command-Economy-And-The-MMO.md:381` |
-| Their base in Valen is a small captured moon of Hollin, unknown to the seat when the run starts | D193; `Playtest-8-December.md:268`, `System-Map-Look.md:220` |
+| A base of theirs can be found and struck, and another is seeded farther out when it falls | `Command-Economy-And-The-MMO.md` 7.5 |
+| Their base in Valen is a small captured moon of Hollin, unknown to the seat when the run starts | D193; `Playtest-8-December.md` 2.17, under D200's radii; `System-Map-Look.md` 2.18, "Reading true distances across the range" |
 | The world offers derelicts and bodies worth claiming | D120; `GameApp/OpportunityRail.cpp:61`, `:63` |
-| An honour grants nothing. The chronicle records named operations and every last transmission | D48; `Command-Economy-And-The-MMO.md:417`, `:418` |
+| An honour grants nothing. The chronicle records named operations and every last transmission | D48; `Command-Economy-And-The-MMO.md` 7.6 |
 
 **Where it is silent.** Before the premise, nothing in the design or in the build said whose the derelicts were or what happened before day 1, so the premise contradicts nothing. The premise (D277) now says both. Why the ruler is at Valen is said by D343, and who the raiders are and why they stay by D344 (`Game/Story-Arc.md`, section 1). Who the trader is stays unsaid.
 
@@ -56,11 +56,11 @@
 **What it explains that is already built:**
 
 - The derelicts the stream offers are the expedition's ships (D120). Taking one costs propellant and gives materials (`ADR/ADR-033-The-First-Weeks-Scenario.md:102`): it is salvage, which is what the raiders live on too.
-- Raiders sack and leave, and only an empire captures (`Command-Economy-And-The-MMO.md:197`). They live on what they take, not on what they hold.
+- Raiders sack and leave, and only an empire captures (`Command-Economy-And-The-MMO.md` 6.2). They live on what they take, not on what they hold.
 - They can be paid off with goods, and leave at once (`GameApp/PlainWords.cpp:45`). They want what a store holds, not the ground it stands on.
 - Their base is a small moon of Hollin, unknown to the seat when the run starts (D193). They were here before the ruler came.
 
-**What it does not explain.** Three things that premise A gave a place have none under the wreck: why a raiders' base that falls is seeded again farther out (`Command-Economy-And-The-MMO.md:381`), the bodies worth claiming, and Tessaly Reach. Nothing is lost by it, since no rule reads the story, but the two aims of D268 no longer come with a meaning from the premise. The story as worked out proposes one for the base seeded again and for Tessaly Reach (`Game/Story-Arc.md`, sections 4 and 5).
+**What it does not explain.** Three things that premise A gave a place have none under the wreck: why a raiders' base that falls is seeded again farther out (`Command-Economy-And-The-MMO.md` 7.5), the bodies worth claiming, and Tessaly Reach. Nothing is lost by it, since no rule reads the story, but the two aims of D268 no longer come with a meaning from the premise. The story as worked out proposes one for the base seeded again and for Tessaly Reach (`Game/Story-Arc.md`, sections 4 and 5).
 
 **Its weak point, and how the answer meets it.** As first written, the wreck promised a danger the game would then have to build: whatever killed the expedition would have to come for the player too, with a rule and content the design does not have. The owner's answer makes the killer the raiders, so the danger is the one already built and nothing is added.
 
@@ -115,14 +115,14 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 
 ## 7. How it is measured
 
-- **At G0.** If no newcomer, unprompted, names the first expedition or what killed it in answer to the debrief's question, the premise has not landed. The change of course is to rewrite the premise or move its line before A-05 is built.
+- **At G0.** Not measured. The measure was a newcomer who, unprompted, names the first expedition or what killed it in answer to the debrief's question, with the premise rewritten or its line moved before A-05 if none did. The gates are played by the owner alone (D372), who wrote the premise, so A-05 is built on a premise no reader has been tested on.
 - **After G1B.** Of the discoveries found, how many were opened; visits to the chronicle; and whether a player's own order follows a lead, read from the origin C-01 logs for every order.
 - None of these is a pass criterion of a gate unless the owner makes it one.
 
 ## 8. What it costs, and where it can fail
 
 - **It runs out.** Thirty-two records are read once. The story gives the first weeks a reason to look outward. It is not what brings a player back in month six: that stays the work of the rules and of D48's honours, and of the measure P-01 asks for.
-- **One writer.** Each system that ships needs a set of its own. Across a universe that is the cost the design refused twice (`Stage-A.md:108`, `:271`). The bound proposed is one set for each system that ships, and none before it does.
+- **One writer.** Each system that ships needs a set of its own. Across a universe that is the cost the design refused twice (`Stage-A.md` 2.3, under D111, and 2.9). The bound proposed is one set for each system that ships, and none before it does.
 - **Text is skipped** in a visit of two minutes. Hence fifty words, placed where the player already reads.
 - **It can turn into pressure.** A count of records found, or a lead that lapses, would bring back what statement 4 forbids. Rule 2 of section 4 is there to stop it.
 - **A shared universe.** With more than one ruler under a star, a discovery is either each ruler's own or the first finder's. The first fits D274. The second makes it an honour (D48), and gives late arrivals nothing to find.
