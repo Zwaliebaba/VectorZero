@@ -494,6 +494,8 @@ def CheckGameDataCopies(project, root):
       destination = element.find(f'{MSBUILD}DestinationFolders')
       if destination is None or destination.text != destination_folder:
         Problem(where, f'copies {path.name} somewhere other than {destination_folder}')
+      elif destination.get('Condition') is not None:
+        Problem(where, f'copies {path.name} to {destination_folder} for one configuration only; the others leave it behind')
     if not copied:
       continue
     on_disk = {path.name for path in (ROOT / directory).glob(pattern)}

@@ -33,7 +33,7 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
   {
     m_premiseVoices[line] = m_engine.Load(_audioFolder / PREMISE_VOICE_SOUND_FILES[line]);
   }
-  m_litVoice = m_engine.Load(_audioFolder / LIT_VOICE_SOUND_FILE);
+  m_charterVoice = m_engine.Load(_audioFolder / CHARTER_VOICE_SOUND_FILE);
   m_shipThrusters = m_engine.Load(_audioFolder / SHIP_THRUSTERS_SOUND_FILE);
   m_shipDrive = m_engine.Load(_audioFolder / SHIP_DRIVE_SOUND_FILE);
   m_berthClamp = m_engine.Load(_audioFolder / BERTH_CLAMP_SOUND_FILE);
@@ -174,10 +174,10 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
     }
   }
 
-  // The station brought up, spoken (D370): once, at the press, and left to play out.
-  if (_hearing.lit && voices.lit == 0)
+  // The charter spoken (D373): once, as it comes up at the lock, and left to play out.
+  if (_hearing.charter && voices.charter == 0)
   {
-    voices.lit = m_engine.Play(m_litVoice, NeuronClient::AudioBus::Voice, LIT_VOICE_VOLUME, false);
+    voices.charter = m_engine.Play(m_charterVoice, NeuronClient::AudioBus::Voice, CHARTER_VOICE_VOLUME, false);
   }
 
   // The clamps, once, as the ship docks on its course.
