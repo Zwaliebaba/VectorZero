@@ -186,6 +186,7 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 | S-05 | A figure for "attendance does not pay" and for absence, printed by the model | Q-14 | N-08 | open |
 | S-06 | Quiet hours, and then whether the game may send one notice | P-22; Q-20 | | open |
 | S-07 | What stage B left out by decision, weighed again: several colonies (D143), upkeep (D161), the escort (D149) | F2-14 | S-01 | open |
+| S-08 | Real height: bodies on orbits inclined 0 to 7°, and ships flying straight lines in three dimensions. Height changes distance, and through it travel time and light delay, and nothing else. It was decided for "after G1", a gate whose play half was put on hold (D87); the leader's reading is that it falls here, since it changes the core and the save, which the cut fixes until G1B closes, and every flight time the stages were tuned on | D59; `GameDesign.md` 3.4 and 4.2 | G-04; the model's flight times run again | open |
 
 ## 8. The decisions still to come
 
