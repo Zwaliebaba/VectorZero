@@ -59,10 +59,11 @@ enum class OrderKind : std::uint8_t
   MoveWorks = 23,      // a governor: the home's Mine or Ice works on a site moves to a field of the ground (C-58, D384)
   MoveFoot = 24,       // a governor: the home's foot moves to a field of the ground, as a build (C-58, D384)
   SetRun = 25,         // a governor: the home's Mine or Ice works on a site is set on a run (C-59, D378)
-  Prospect = 26        // a governor: a look of the home's Array is spent on a field of its ground (C-60, D379)
+  Prospect = 26,       // a governor: a look of the home's Array is spent on a field of its ground (C-60, D379)
+  BuildParts = 27      // a governor: the home's Shipyard queues a batch of parts (C-66, D389)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 27;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 28;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -102,7 +103,7 @@ struct OrderRequest
   bool hold = true;                          // HoldConvoy: hold it, or let it go
   std::uint32_t pool = 0;                  // SendFreighter: the store it loads from; Build, Move*, Prospect: the field + 1; SetRun: the run
   PlaceId toward{};                        // PointArray: the region it is pointed at
-  std::uint32_t outpost = 0;               // Build, CancelBuild, MoveWorks, MoveFoot, SetRun, Prospect: which outpost
+  std::uint32_t outpost = 0;               // Build, CancelBuild, MoveWorks, MoveFoot, SetRun, Prospect, BuildParts: which outpost
   ModuleKind module = ModuleKind::Command; // Build, CancelBuild: which module
   std::int32_t outpostSite = NO_SITE;      // Build: the site a new module goes on (D85); MoveWorks, SetRun: the works' site
   ShipKind shipKind = ShipKind::Survey;    // BuildShip: the kind of ship

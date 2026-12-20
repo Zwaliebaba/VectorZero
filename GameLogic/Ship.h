@@ -79,8 +79,14 @@ struct Ship
 /// A ship in a Shipyard's queue (SA.3): the one being built carries its completion, the others wait.
 struct ShipOrder
 {
-  CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey; // a ship's; Survey for a batch
   std::optional<EventHandle> completion;
+  std::int32_t parts = 0; // a batch of parts, when more than none, which takes no berth (D389; C-66)
+
+  [[nodiscard]] bool IsBatch() const noexcept
+  {
+    return parts > 0;
+  }
 
   [[nodiscard]] friend bool operator==(const ShipOrder&, const ShipOrder&) noexcept = default;
 

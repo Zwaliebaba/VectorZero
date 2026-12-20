@@ -979,6 +979,9 @@ constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
     return "building";
   case HintPoint::Send:
     return _hint.waiting ? "goods" : "found";
+  case HintPoint::Parts:
+    name = "parts";
+    break;
   default:
     return {};
   }
@@ -1060,6 +1063,9 @@ constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
       case HintPoint::Research:
         request.kind = CommonLogic::OrderKind::StartResearch;
         request.research = hint.research;
+        break;
+      case HintPoint::Parts:
+        request.kind = CommonLogic::OrderKind::BuildParts;
         break;
       default:
         // Nothing to send: it waits, or looks, or decides on a sheet the newcomer does not open.

@@ -80,7 +80,8 @@ enum class HintPoint : std::uint8_t
   Situation, // the `situation`-th of the view's Situations(), to answer it
   Contact,   // the contact `contact` on the map
   Request,   // the governor's request `request`, from the colony on `to`, to answer it
-  Outpost    // the planet screen of the player's base on `to`
+  Outpost,   // the planet screen of the player's base on `to`
+  Parts      // a batch of parts at the home outpost's Shipyard on `site`, for the next level of `module` (D389; C-66)
 };
 
 /// One hint shown, and what it points at. Only the fields its point names are set.

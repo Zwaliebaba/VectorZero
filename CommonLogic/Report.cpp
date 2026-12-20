@@ -157,7 +157,7 @@ void SerializeBuildRefusal(NeuronCore::SaveArchive& _archive, std::optional<Buil
     _researchRefusal =
       refused && research ? std::optional<ResearchRefusal>{static_cast<ResearchRefusal>(reason - RESEARCH_REFUSAL_BASE)} : std::nullopt;
   }
-  if ((!research && reason > static_cast<std::uint8_t>(BuildRefusal::NoLooks)) ||
+  if ((!research && reason > static_cast<std::uint8_t>(BuildRefusal::PartsShort)) ||
       (research && (!refused || reason - RESEARCH_REFUSAL_BASE > static_cast<std::uint8_t>(ResearchRefusal::GoodsShort))))
   {
     _archive.Fail();
@@ -170,7 +170,7 @@ void OrderResult::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(lapsed);
   SerializeBuildRefusal(_archive, refusal, researchRefusal);
   // A ship order refused when it landed, and why (SA.3, ADR-034).
-  SerializeRefusal(_archive, shipRefusal, ShipRefusal::GoodsShort);
+  SerializeRefusal(_archive, shipRefusal, ShipRefusal::NotAtHome);
   SerializeRefusal(_archive, sendRefusal, SendRefusal::NotAColony);
 }
 

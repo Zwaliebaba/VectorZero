@@ -190,6 +190,11 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
     return L"There is no run of that length.";
   case BuildRefusal::NoLooks:
     return L"The Array has no look to spend.";
+  case BuildRefusal::PartsShort:
+  {
+    const std::int32_t needed = CommonLogic::PartsFor(_offer.kind, _offer.level, true);
+    return std::format(L"Needs {} {}; {} held. The Shipyard makes them.", needed, needed == 1 ? L"part" : L"parts", _base.parts);
+  }
   }
   return {};
 }
@@ -328,6 +333,8 @@ std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base)
     }
     return std::format(L"Needs {} propellant above the reserve; {} spare.", UnitsText(_offer.cost.propellantTenths), UnitsText(propellant));
   }
+  case ShipRefusal::NotAtHome:
+    return L"Parts are made at the home settlement only.";
   }
   return {};
 }

@@ -381,8 +381,8 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     const std::wstring when = entry.UnderWay()
                                 ? std::format(L"Done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday))
                                 : std::format(L"queued · ends {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
-    _ui.LabelLine({row.left, row.top, row.right - buttonWidth - spacing, row.top + row.Height() * 0.5f}, ShipLabel(entry.kind), smallBold,
-                  theme.text);
+    const std::wstring label = entry.parts > 0 ? std::format(L"Parts, a batch of {}", entry.parts) : ShipLabel(entry.kind);
+    _ui.LabelLine({row.left, row.top, row.right - buttonWidth - spacing, row.top + row.Height() * 0.5f}, label, smallBold, theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, row.right - buttonWidth - spacing, row.bottom}, when,
                   Small(_ui, NeuronClient::FontWeight::Regular), theme.mutedText);
     if (_ui.Button(NeuronClient::ChildId(NeuronClient::MakeId("site-sheet-cancel-ship", static_cast<std::uint64_t>(entry.kind)),

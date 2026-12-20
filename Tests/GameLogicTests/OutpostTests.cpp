@@ -50,6 +50,8 @@ constexpr std::size_t SHIPS_TAIL_BYTES = std::size_t{4} * 8;
 // queued build with its site (D392, ADR-084).
 constexpr std::size_t EXTRA_WORKS_COUNT_BYTES = 8;
 constexpr std::size_t BUILD_SITE_BYTES = 1;
+// After its ground, an outpost ends with the parts it holds (C-66).
+constexpr std::size_t PARTS_BYTES = 4;
 
 /// What an outpost's ground writes after the count of its works beyond the first (C-58, ADR-086): its
 /// presence byte, and at home the count of its fields and each field, the foot and its move, the count
@@ -163,7 +165,7 @@ struct Game
 /// An outpost at the levels given, its region's stores holding _materials and _propellant units.
 [[nodiscard]] Game MakeOutpost(const GameLogic::ModuleLevels& _levels, std::int64_t _materials = 150, std::int64_t _propellant = 60,
                                std::int32_t _fewerSites = 0, std::int32_t _commandHighestLevel = 5,
-                               CommonLogic::SettlementKind _settlementKind = CommonLogic::SettlementKind::Home)
+                               CommonLogic::SettlementKind _settlementKind = CommonLogic::SettlementKind::Home, std::int32_t _parts = 0)
 {
   Game outpost;
   GameLogic::Universe& universe = outpost.universe;
@@ -179,7 +181,9 @@ struct Game
     throw std::logic_error("The outpost's settlement was refused.");
   }
   outpost.start.settlement = *settlement;
-  const std::optional<std::uint32_t> added = universe.AddOutpost({*settlement, _fewerSites, _commandHighestLevel, _levels});
+  GameLogic::Outpost::Desc desc{*settlement, _fewerSites, _commandHighestLevel, _levels};
+  desc.parts = _parts;
+  const std::optional<std::uint32_t> added = universe.AddOutpost(desc);
   if (!added.has_value())
   {
     throw std::logic_error("The outpost was refused.");
@@ -489,7 +493,8 @@ public:
   // No module stands more than three levels above Command; Command's own highest is its body's.
   TEST_METHOD(AModuleStandsAtMostThreeLevelsAboveCommand)
   {
-    Game outpost = MakeOutpost(Levels(1, 3, 4));
+    // Mine 4 and Mine 5 need a part and two (C-66).
+    Game outpost = MakeOutpost(Levels(1, 3, 4), 150, 60, 0, 5, CommonLogic::SettlementKind::Home, 3);
     Assert::IsTrue(Refused(outpost.Order(ModuleKind::IceWorks), BuildRefusal::TooFarAboveCommand));
     Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
     outpost.At(CommonLogic::BuildDuration(ModuleKind::Mine, 4));
@@ -547,7 +552,7 @@ public:
   TEST_METHOD(StaffingRefusesPastTheHabitatCap)
   {
     // Mine 3 and Ice works 3 need two staff each, Depot 2 and the Lab one: all six of Command 1's.
-    Game outpost = MakeOutpost(Levels(1, 3, 3, 2, 0, 1));
+    Game outpost = MakeOutpost(Levels(1, 3, 3, 2, 0, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Home, 1);
     Assert::AreEqual(6, outpost.Outpost().StaffNeeded());
     Assert::AreEqual(6, outpost.Outpost().StaffHoused());
     // Depot 3 needs a second staff.
@@ -934,8 +939,9 @@ public:
   // Visits catch up in many small steps rather than one: that must not change the state either.
   TEST_METHOD(SmallStepsGiveTheSameOutpostAsOneLeap)
   {
-    Game leap = MakeOutpost(Levels(3, 1, 1));
-    Game steps = MakeOutpost(Levels(3, 1, 1));
+    // Command 4 needs a part (C-66).
+    Game leap = MakeOutpost(Levels(3, 1, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Home, 1);
+    Game steps = MakeOutpost(Levels(3, 1, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Home, 1);
     for (Game* outpost : {&leap, &steps})
     {
       for (const ModuleKind kind : {ModuleKind::Mine, ModuleKind::IceWorks, ModuleKind::Command, ModuleKind::Depot})
@@ -984,12 +990,12 @@ public:
     Assert::IsFalse(Loads(earlier));
 
     // The outposts end with the last build of the queue, the Depot under way, and its site, then the
-    // count of works beyond the first and the ground: its time of being done, moved a millisecond, no
+    // count of works beyond the first, the ground and the parts: its time of being done, moved a millisecond, no
     // longer matches its pending event. After it comes the count of research, then the places' research
     // readings.
     const std::size_t readings = ResearchReadingsBytes(outpost.universe);
-    const std::size_t outpostEnd =
-      bytes.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - EXTRA_WORKS_COUNT_BYTES - GroundBytes(outpost.Outpost());
+    const std::size_t outpostEnd = bytes.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - EXTRA_WORKS_COUNT_BYTES -
+                                   GroundBytes(outpost.Outpost()) - PARTS_BYTES;
     std::vector<std::byte> moved = bytes;
     const std::size_t done = outpostEnd - BUILD_SITE_BYTES - 8;
     moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
@@ -1484,6 +1490,111 @@ public:
     Assert::IsTrue(colony.Outpost().GroundOf() == nullptr);
     Assert::AreEqual(0, colony.Outpost().State().PowerHeldTenths());
     Assert::IsFalse(CommonLogic::RefusalFor(colony.Outpost().State(), ModuleKind::Depot, 3).has_value());
+  }
+
+  // Parts (C-66, D389, D393): at home a module's level from the fourth up needs parts, one and one
+  // more a level after it, and Defences none. The Shipyard makes them in batches, each an entry of its
+  // queue beside the ships, which takes a slot and no berth.
+  TEST_METHOD(AFourthLevelAtHomeNeedsPartsTheShipyardMakes)
+  {
+    Assert::AreEqual(0, CommonLogic::PartsFor(ModuleKind::Mine, 3, true));
+    Assert::AreEqual(1, CommonLogic::PartsFor(ModuleKind::Mine, 4, true));
+    Assert::AreEqual(2, CommonLogic::PartsFor(ModuleKind::Command, 5, true));
+    Assert::AreEqual(0, CommonLogic::PartsFor(ModuleKind::Defenses, 5, true));
+    Assert::AreEqual(0, CommonLogic::PartsFor(ModuleKind::Mine, 4, false));
+
+    Game home = MakeOutpost(Levels(2, 3, 1, 0, 0, 0, 1));
+    const std::int64_t materials = home.Materials();
+    Assert::IsTrue(Refused(home.Order(ModuleKind::Mine), BuildRefusal::PartsShort));
+    Assert::AreEqual(materials, home.Materials());
+    Assert::IsTrue(home.Outpost().Queue().empty());
+
+    // A batch of one part costs 2 materials and takes 3 hours.
+    const std::int32_t berths = home.universe.BerthsUsed(home.start.outpost);
+    Assert::IsTrue(home.universe.OrderParts(home.start.outpost).value_or(9) == 0);
+    Assert::AreEqual(materials - 20, home.Materials());
+    Assert::AreEqual(std::size_t{1}, home.universe.ShipQueue(home.start.outpost).size());
+    Assert::AreEqual(berths, home.universe.BerthsUsed(home.start.outpost));
+    home.At(SimDuration::Hours(3) - SimDuration::Milliseconds(1));
+    Assert::AreEqual(0, home.Outpost().Parts());
+    home.At(SimDuration::Hours(3));
+    Assert::AreEqual(1, home.Outpost().Parts());
+    Assert::IsTrue(home.universe.ShipQueue(home.start.outpost).empty());
+    Assert::IsTrue(home.universe.Ships().empty());
+
+    // Mine 4 spends it.
+    Assert::IsTrue(home.Order(ModuleKind::Mine).value_or(0) == 4);
+    Assert::AreEqual(0, home.Outpost().Parts());
+  }
+
+  // A batch is made at home alone, by a Shipyard with a free slot, from the stores above their
+  // reserves; a colony's levels need none (D389).
+  TEST_METHOD(ABatchOfPartsIsRefusedWithItsReason)
+  {
+    using CommonLogic::ShipRefusal;
+    const auto refused = [](const std::expected<std::size_t, ShipRefusal>& _result, ShipRefusal _why)
+    { return !_result.has_value() && _result.error() == _why; };
+    Game home = MakeOutpost(Levels(2, 1, 1, 0, 0, 0, 1));
+    Assert::IsTrue(refused(home.universe.OrderParts(7), ShipRefusal::NoSuchOutpost));
+    Assert::IsTrue(home.universe.OrderParts(home.start.outpost).has_value());
+    Assert::IsTrue(home.universe.OrderParts(home.start.outpost).has_value());
+    Assert::IsTrue(refused(home.universe.OrderParts(home.start.outpost), ShipRefusal::QueueFull));
+
+    Game noYard = MakeOutpost(Levels(2, 1, 1));
+    Assert::IsTrue(refused(noYard.universe.OrderParts(noYard.start.outpost), ShipRefusal::ShipyardTooLow));
+    Game poor = MakeOutpost(Levels(2, 1, 1, 0, 0, 0, 1), 1);
+    Assert::IsTrue(refused(poor.universe.OrderParts(poor.start.outpost), ShipRefusal::GoodsShort));
+
+    Game colony = MakeOutpost(Levels(2, 3, 1, 0, 0, 0, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Outpost);
+    Assert::IsTrue(refused(colony.universe.OrderParts(colony.start.outpost), ShipRefusal::NotAtHome));
+    Assert::IsTrue(colony.Order(ModuleKind::Mine).value_or(0) == 4);
+  }
+
+  // A canceled batch, or a canceled build that needed parts, gives them back as D126 gives back
+  // goods: all of them while it waits, and half, rounded down, once it is under way (D389).
+  TEST_METHOD(PartsComeBackAsGoodsDo)
+  {
+    // Command 2 has one crew: the Ice works is under way, and Mine 5, for two parts, waits.
+    Game home = MakeOutpost(Levels(2, 4, 1, 0, 0, 0, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Home, 4);
+    Assert::IsTrue(home.Order(ModuleKind::IceWorks).has_value());
+    Assert::IsTrue(home.Order(ModuleKind::Mine).value_or(0) == 5);
+    Assert::AreEqual(2, home.Outpost().Parts());
+    Assert::IsTrue(home.universe.CancelBuild(home.start.outpost, ModuleKind::Mine, std::nullopt).has_value());
+    Assert::AreEqual(4, home.Outpost().Parts());
+    // Under way, it gives back one of its two.
+    Assert::IsTrue(home.universe.CancelBuild(home.start.outpost, ModuleKind::IceWorks, std::nullopt).has_value());
+    Assert::IsTrue(home.Order(ModuleKind::Mine).value_or(0) == 5);
+    Assert::AreEqual(1, home.Outpost().BuildsUnderWay());
+    Assert::IsTrue(home.universe.CancelBuild(home.start.outpost, ModuleKind::Mine, std::nullopt).has_value());
+    Assert::AreEqual(3, home.Outpost().Parts());
+
+    // A batch gives back its cost: all of it while it waits, and half under way.
+    const std::int64_t materials = home.Materials();
+    Assert::IsTrue(home.universe.OrderParts(home.start.outpost).has_value());
+    Assert::IsTrue(home.universe.OrderParts(home.start.outpost).has_value());
+    Assert::IsTrue(home.universe.CancelShip(home.start.outpost, 1).value_or(CommonLogic::ModuleCost{}).materialsTenths == 20);
+    Assert::IsTrue(home.universe.CancelShip(home.start.outpost, 0).value_or(CommonLogic::ModuleCost{}).materialsTenths == 10);
+    Assert::AreEqual(materials - 10, home.Materials());
+    Assert::AreEqual(3, home.Outpost().Parts());
+  }
+
+  // The parts held, and a batch in the Shipyard's queue, survive a save, and the loaded game goes on
+  // as the original does (C-66).
+  TEST_METHOD(PartsAndABatchSurviveASave)
+  {
+    Game home = MakeOutpost(Levels(2, 1, 1, 0, 0, 0, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Home, 2);
+    Assert::IsTrue(home.universe.OrderParts(home.start.outpost).has_value());
+    Assert::IsTrue(home.universe.OrderParts(home.start.outpost).has_value());
+    const GameLogic::Universe loaded = SaveAndLoad(home.universe);
+    Assert::IsTrue(loaded.Save().Bytes() == home.universe.Save().Bytes());
+    Assert::AreEqual(2, loaded.Outposts()[home.start.outpost].Parts());
+    Assert::IsTrue(loaded.ShipQueue(home.start.outpost)[1].parts == 1);
+
+    GameLogic::Universe resumed = loaded;
+    home.At(SimDuration::Hours(6));
+    static_cast<void>(resumed.AdvanceTo(SimTime::Start() + SimDuration::Hours(6)));
+    Assert::AreEqual(home.universe.StateHash(), resumed.StateHash());
+    Assert::AreEqual(4, resumed.Outposts()[home.start.outpost].Parts());
   }
 };
 

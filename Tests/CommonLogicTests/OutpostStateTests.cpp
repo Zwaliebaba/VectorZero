@@ -279,6 +279,43 @@ public:
     Assert::AreEqual(CommonLogic::Berths(1, 0), state.Berths());
   }
 
+  // C-66, D389: a batch of parts is made at home, by a Shipyard with a free slot, and takes no berth.
+  // A level from the fourth up at home needs its parts, asked last of the shared rules, and a cancel
+  // gives them back as D126 gives back goods.
+  TEST_METHOD(PartsRulesComeInTheirOrder)
+  {
+    using CommonLogic::ShipRefusal;
+    CommonLogic::OutpostState state = Start();
+    state.atHome = false;
+    Assert::IsTrue(CommonLogic::PartsRefusalFor(state) == ShipRefusal::NotAtHome);
+    state.atHome = true;
+    Assert::IsTrue(CommonLogic::PartsRefusalFor(state) == ShipRefusal::ShipyardTooLow);
+    state.levels[static_cast<std::size_t>(ModuleKind::Shipyard)] = 1;
+    state.berthsUsed = state.Berths();
+    Assert::IsFalse(CommonLogic::PartsRefusalFor(state).has_value());
+    state.shipQueueLength = CommonLogic::SHIPYARD_QUEUE_SLOTS;
+    Assert::IsTrue(CommonLogic::PartsRefusalFor(state) == ShipRefusal::QueueFull);
+
+    CommonLogic::OutpostState home = Start();
+    home.researched.fill(true);
+    home.levels[static_cast<std::size_t>(ModuleKind::Mine)] = 3;
+    home.queuedLevels[static_cast<std::size_t>(ModuleKind::Mine)] = 3;
+    Assert::IsTrue(CommonLogic::RefusalFor(home, ModuleKind::Mine, 1) == BuildRefusal::PartsShort);
+    home.parts = 1;
+    Assert::IsFalse(CommonLogic::RefusalFor(home, ModuleKind::Mine, 1).has_value());
+    home.parts = 0;
+    home.atHome = false;
+    Assert::IsFalse(CommonLogic::RefusalFor(home, ModuleKind::Mine, 1).has_value());
+
+    Assert::AreEqual(2, CommonLogic::PartsRefund(2, false));
+    Assert::AreEqual(1, CommonLogic::PartsRefund(2, true));
+    Assert::AreEqual(0, CommonLogic::PartsRefund(1, true));
+    Assert::IsTrue(CommonLogic::PartsBatchCost(1) == CommonLogic::ModuleCost{20, 0});
+    Assert::IsTrue(CommonLogic::PartsBatchCancelRefund(1, true) == CommonLogic::ModuleCost{10, 0});
+    Assert::AreEqual(0, CommonLogic::PartsBatchSize(0));
+    Assert::AreEqual(1, CommonLogic::PartsBatchSize(1));
+  }
+
   TEST_METHOD(AReportOfAnUnknownShipIsRefused)
   {
     CommonLogic::OutpostReport original = Report();
@@ -434,6 +471,51 @@ public:
     CommonLogic::OutpostReport unflagged = plain;
     unflagged.queue.push_back(plain.queue.front());
     Assert::AreEqual(bytesOf(unflagged).size() + 1 + 2 * WORKS_BYTES + 1, written.size());
+  }
+
+  // C-66: the parts the home holds, and a batch in the Shipyard's queue, ride behind flags: a report
+  // without them is written as before, and one with them reads back as it was written.
+  TEST_METHOD(AReportCarriesThePartsAndABatch)
+  {
+    const auto bytesOf = [](CommonLogic::OutpostReport _report)
+    {
+      auto writer = NeuronCore::SaveArchive::ForWriting();
+      _report.Serialize(writer);
+      return writer.Bytes();
+    };
+    const CommonLogic::OutpostReport plain = Report();
+    CommonLogic::OutpostReport original = plain;
+    original.state.parts = 3;
+    CommonLogic::QueuedShipReport batch;
+    batch.parts = 1;
+    batch.finishes = original.asOf + CommonLogic::PartsBatchDuration();
+    batch.refund = CommonLogic::PartsBatchCost(1);
+    original.ships.push_back(batch);
+
+    const std::vector<std::byte> written = bytesOf(original);
+    auto reader = NeuronCore::SaveArchive::ForReading(written);
+    CommonLogic::OutpostReport restored;
+    restored.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+    Assert::IsTrue(restored == original);
+
+    // Without the parts, and with a ship in the batch's place, it is shorter by the two counts.
+    CommonLogic::OutpostReport unflagged = plain;
+    batch.parts = 0;
+    unflagged.ships.push_back(batch);
+    Assert::AreEqual(bytesOf(unflagged).size() + 4 + 4, written.size());
+
+    // A batch of no parts, flagged, is refused: its count follows its kind byte.
+    batch.parts = 1;
+    auto entryWriter = NeuronCore::SaveArchive::ForWriting();
+    batch.Serialize(entryWriter);
+    std::vector<std::byte> empty = entryWriter.Bytes();
+    Assert::IsTrue(empty[0] == std::byte{CommonLogic::PARTS_BATCH_FLAG} && empty[1] == std::byte{1});
+    empty[1] = std::byte{0};
+    auto refusing = NeuronCore::SaveArchive::ForReading(empty);
+    CommonLogic::QueuedShipReport refused;
+    refused.Serialize(refusing);
+    Assert::IsFalse(refusing.IsGood());
   }
 
   // D379, C-60: an Array earns its looks exactly, however often it is asked, though a day does not

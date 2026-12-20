@@ -117,6 +117,20 @@ ModuleCost CancelRefund(ModuleKind _kind, std::int32_t _level, bool _underWay) n
   return {cost.materialsTenths * UNDER_WAY_REFUND_PERCENT / 100, cost.propellantTenths * UNDER_WAY_REFUND_PERCENT / 100};
 }
 
+std::int32_t PartsFor(ModuleKind _kind, std::int32_t _level, bool _atHome) noexcept
+{
+  if (!_atHome || _kind == ModuleKind::Defenses || _level < PARTS_FROM_LEVEL)
+  {
+    return 0;
+  }
+  return _level - PARTS_FROM_LEVEL + 1;
+}
+
+std::int32_t PartsRefund(std::int32_t _parts, bool _underWay) noexcept
+{
+  return _underWay ? static_cast<std::int32_t>(_parts * UNDER_WAY_REFUND_PERCENT / 100) : _parts;
+}
+
 std::int32_t CommandLevelFor(ModuleKind _kind) noexcept
 {
   return _kind == ModuleKind::Dock ? DOCK_COMMAND_LEVEL : 1;

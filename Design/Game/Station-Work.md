@@ -110,6 +110,17 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 
 **Set aside:** dropping parts and taking the visit of about 12; ships needing parts, as D389 first had it.
 
+**Built (C-66, ADR-087).** The home holds a count of parts. An order makes a batch: one part, for 2 materials and 3 hours, in the Shipyard's queue beside the ships. A batch takes a slot of the queue and no berth, and when it is done its parts join the count. A level from the fourth up at the home spends its parts when it is ordered. Without them it is refused as "Needs 1 part; 0 held. The Shipyard makes them." That refusal is asked after the others and before the goods. Away from home a batch is refused, and a colony's levels need none. A canceled batch gives back its goods, and a canceled build its parts, as D389 has it. No screen orders a batch until C-67; until then the Shipyard's queue names one "Parts, a batch of 1". The lift gives no parts. D261's charter raises the Ice Works to level 4, so where a level the hints want lacks only parts, the hint points at a batch at the Shipyard first. Without that hint the newcomer's bench founded on day 24, since the hint kept pointing at a level the run refused; with it, the bench founds on day 22 at 08:54, as it did before parts. No other scaffold that plays days reaches a fourth level at home.
+
+**The leader's readings (D404),** until the owner confirms them:
+- Command needs parts from its fourth level, as every module but Defences does;
+- parts are spent when the level is ordered, as its goods are, and the build holds no record of them: a cancel works out what it gave back from the level;
+- a batch is paid when it is ordered, as a ship is, and holds a slot of the queue while it waits;
+- a batch is refused at a colony first (`NotAtHome`), then without a Shipyard, then with the queue full, then for want of goods;
+- the count goes on the report only while the home holds parts, so that a report without parts keeps its bytes;
+- a scaffold may give an outpost parts as it starts, as it gives its levels; the lift gives none;
+- where the next level a hint wants is refused only for parts, the hint points at a batch at the Shipyard, waits while the Shipyard cannot make one, and shows the charter's own wait while a batch is in the queue.
+
 ## 2. The tests of an act
 
 **Proposed.** Four tests for any act of station work:

@@ -207,7 +207,8 @@ struct OutpostState
   // stay as they are made (D392).
   std::array<ExtraWorks, EXTRA_WORKS_CAPACITY> extraWorks{};
   std::int32_t extraWorksCount = 0;
-  GroundState ground{}; // the home's alone (D379, D392)
+  GroundState ground{};   // the home's alone (D379, D392)
+  std::int32_t parts = 0; // the parts the home holds, a count (D389; C-66); a colony holds none
 
   /// The level _kind stands at, and will once the queue is done: of a works, the highest of its kind.
   [[nodiscard]] std::int32_t Level(ModuleKind _kind) const noexcept;
@@ -301,5 +302,10 @@ struct OutpostState
 /// that order. Nothing when it may. Whether the stores hold its cost (GoodsShort) is the pools'
 /// question, asked after this one, as a module's is (ADR-034).
 [[nodiscard]] std::optional<ShipRefusal> ShipRefusalFor(const OutpostState& _state, ShipKind _kind) noexcept;
+
+/// Why the Shipyard of an outpost in _state may not take a batch of parts (D389; C-66), leaving its
+/// cost aside: NotAtHome, ShipyardTooLow when it has no Shipyard, and QueueFull, in that order. A
+/// batch takes a slot of the queue and no berth. Nothing when it may.
+[[nodiscard]] std::optional<ShipRefusal> PartsRefusalFor(const OutpostState& _state) noexcept;
 
 } // namespace CommonLogic

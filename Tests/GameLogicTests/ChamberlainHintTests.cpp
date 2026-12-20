@@ -207,6 +207,9 @@ public:
         request.kind = CommonLogic::OrderKind::StartResearch;
         request.research = hint.research;
         break;
+      case HintPoint::Parts:
+        request.kind = CommonLogic::OrderKind::BuildParts;
+        break;
       case HintPoint::Situation:
       case HintPoint::ShipQueue:
       case HintPoint::Contact:
@@ -773,6 +776,44 @@ public:
     bench.HearHome();
     charter = bench.Expect(HintKind::Charter);
     Assert::IsTrue(charter.point == HintPoint::Research && charter.waiting, L"At the charter's level: no more");
+  }
+
+  // D261 and D389: the Ice Works' fourth level needs a part at home, so the charter points at a batch at
+  // the Shipyard first, waits while one is made, and raises the Ice Works once the part is held (C-66).
+  TEST_METHOD(TheCharterMakesThePartsTheIceWorksNeed)
+  {
+    StageBBench bench;
+    bench.home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::Freighter)] = true;
+    bench.home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::GovernorsCharter)] = false;
+    bench.SetLevel(ModuleKind::IceWorks, CommonLogic::CHARTER_ICE_WORKS_LEVEL - 1);
+    bench.SetLevel(ModuleKind::Habitat, CommonLogic::HighestLevel(ModuleKind::Habitat));
+    bench.home.state.sites[static_cast<std::size_t>(ModuleKind::Habitat)] = 4;
+    CommonLogic::Order start;
+    start.kind = CommonLogic::OrderKind::StartResearch;
+    start.recipient = StageBBench::HOME;
+    start.research = CommonLogic::ResearchItem::GovernorsCharter;
+    bench.Record(start);
+    bench.HearHome();
+    Assert::IsTrue(CommonLogic::RefusalFor(bench.home.state, ModuleKind::IceWorks, 3) == CommonLogic::BuildRefusal::PartsShort,
+                   L"The fixture: Ice Works 4 wants a part");
+    ChamberlainHint charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Parts && charter.module == ModuleKind::IceWorks && !charter.waiting);
+    Assert::AreEqual(1, charter.site, L"On the Shipyard's site");
+
+    CommonLogic::QueuedShipReport batch;
+    batch.kind = CommonLogic::ShipKind::Survey;
+    batch.parts = 1;
+    bench.home.ships.push_back(batch);
+    bench.HearHome();
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Research && charter.waiting, L"A batch being made: the charter's own wait");
+
+    bench.home.ships.clear();
+    bench.home.state.parts = 1;
+    bench.HearHome();
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Module && charter.module == ModuleKind::IceWorks && !charter.waiting,
+                   L"The part held: the Ice Works rise");
   }
 
   // D261: a level the rules of the queue refuse for want of staff points at a Habitat on a free site,

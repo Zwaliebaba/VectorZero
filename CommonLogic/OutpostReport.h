@@ -60,10 +60,11 @@ struct StoreReport
 /// give back (D126). Its place in the queue is its index in the report's list.
 struct QueuedShipReport
 {
-  ShipKind kind = ShipKind::Survey;
-  std::optional<SimTime> done; // under way: when the Shipyard finishes it
+  ShipKind kind = ShipKind::Survey; // a ship's; Survey for a batch
+  std::optional<SimTime> done;      // under way: when the Shipyard finishes it
   SimTime finishes;
   ModuleCost refund;
+  std::int32_t parts = 0; // a batch of parts, when more than none (D389; C-66)
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 
@@ -88,6 +89,10 @@ inline constexpr std::uint8_t BUILD_SITE_FLAG = 0x80;
 inline constexpr std::uint8_t EXTRA_WORKS_FLAG = 0x02;
 // A bit of the at-home byte: the ground below the home station follows the state (C-58, ADR-086).
 inline constexpr std::uint8_t GROUND_FLAG = 0x04;
+// A bit of the at-home byte: the parts the home holds follow the state, when it holds any (C-66).
+inline constexpr std::uint8_t PARTS_FLAG = 0x08;
+// A queued ship's kind byte's top bit: the entry is a batch of parts, whose count follows (C-66).
+inline constexpr std::uint8_t PARTS_BATCH_FLAG = 0x80;
 
 /// One ship whose berth the outpost holds (D97), as the report gives it (SA.3, ADR-034): the
 /// universe's index for it, which a SendShip order names, its kind and where it is.

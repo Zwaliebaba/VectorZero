@@ -1265,6 +1265,21 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     }
     break;
   }
+  case CommonLogic::OrderKind::BuildParts:
+  {
+    // The home's Shipyard takes a batch of parts beside its ships, if the rules allow it now; a
+    // refusal says why, as a ship's does (C-66, D389).
+    const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
+    const std::expected<std::size_t, CommonLogic::ShipRefusal> ordered =
+      ours ? _universe.OrderParts(_order.outpost)
+           : std::expected<std::size_t, CommonLogic::ShipRefusal>{std::unexpect, CommonLogic::ShipRefusal::NoSuchOutpost};
+    if (!ordered.has_value())
+    {
+      shipRefusal = ordered.error();
+      lapsed = true;
+    }
+    break;
+  }
   case CommonLogic::OrderKind::CancelShip:
   {
     const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
