@@ -164,6 +164,41 @@ std::int32_t Outpost::QueuedLevel(CommonLogic::ModuleKind _kind) const noexcept
   return level;
 }
 
+std::vector<std::int32_t> Outpost::WorkingLevelsOf(CommonLogic::ModuleKind _kind) const
+{
+  const std::size_t index = IndexOf(_kind);
+  std::vector<std::int32_t> levels;
+  const auto working = [&](std::int32_t _site) { return !m_ground.has_value() || !m_ground->MakesNothing(_site); };
+  if (index < m_levels.size() && working(m_sites[index]))
+  {
+    levels.push_back(m_levels[index]);
+  }
+  for (const Works& works : m_extraWorks)
+  {
+    if (works.kind == _kind && working(works.site))
+    {
+      levels.push_back(works.level);
+    }
+  }
+  return levels;
+}
+
+void Outpost::SetGround(Ground _ground)
+{
+  m_ground = std::move(_ground);
+  for (const CommonLogic::ModuleKind kind : {CommonLogic::ModuleKind::Mine, CommonLogic::ModuleKind::IceWorks})
+  {
+    if (FirstQueuedLevel(kind) > 0)
+    {
+      static_cast<void>(m_ground->Place(kind, m_sites[IndexOf(kind)]));
+    }
+  }
+  for (const Works& works : m_extraWorks)
+  {
+    static_cast<void>(m_ground->Place(works.kind, works.site));
+  }
+}
+
 std::vector<std::int32_t> Outpost::LevelsOf(CommonLogic::ModuleKind _kind) const
 {
   const std::size_t index = IndexOf(_kind);
@@ -199,6 +234,10 @@ CommonLogic::OutpostState Outpost::State() const noexcept
     const QueuedBuild* const queued = QueuedAt(works.kind, works.site);
     state.extraWorks[static_cast<std::size_t>(state.extraWorksCount++)] = {works.kind, works.level,
                                                                            queued != nullptr ? queued->level : works.level, works.site};
+  }
+  if (m_ground.has_value())
+  {
+    state.ground = m_ground->State();
   }
   return state;
 }
@@ -243,10 +282,15 @@ std::int32_t Outpost::HighestLevelOf(CommonLogic::ModuleKind _kind) const noexce
   return State().HighestLevelOf(_kind);
 }
 
-std::int32_t Outpost::Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent)
+std::int32_t Outpost::Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent,
+                              std::optional<std::int32_t> _field)
 {
   const CommonLogic::BuildTarget target = State().TargetOf(_kind, _site);
   QueuedBuild build{_kind, target.queuedLevel + 1, std::nullopt, CommonLogic::TakesSite(_kind) ? target.site : NO_SITE};
+  if (m_ground.has_value() && CommonLogic::IsWorks(_kind) && build.level == 1)
+  {
+    static_cast<void>(m_ground->Place(_kind, build.site, _field));
+  }
   if (target.extra && target.queuedLevel == 0)
   {
     // A works of a kind that stands already: a works beyond the first, on a site of its own (D392).
@@ -294,6 +338,10 @@ std::optional<QueuedBuild> Outpost::Cancel(CommonLogic::ModuleKind _kind, std::o
   const QueuedBuild build = *found;
   const bool extra = IsExtra(build);
   m_queue.erase(found);
+  if (m_ground.has_value() && CommonLogic::IsWorks(_kind) && build.level == 1)
+  {
+    m_ground->Remove(build.site);
+  }
   if (build.level == 1 && extra)
   {
     std::erase_if(m_extraWorks, [&](const Works& _works) { return _works.site == build.site; });
@@ -351,6 +399,10 @@ bool Outpost::Lower(CommonLogic::ModuleKind _kind, std::int32_t _level, std::opt
     if (_level == 0)
     {
       m_extraWorks.erase(works);
+      if (m_ground.has_value())
+      {
+        m_ground->Remove(site);
+      }
     }
     return true;
   }
@@ -361,6 +413,10 @@ bool Outpost::Lower(CommonLogic::ModuleKind _kind, std::int32_t _level, std::opt
   m_levels[index] = _level;
   if (_level == 0)
   {
+    if (m_ground.has_value() && CommonLogic::IsWorks(_kind))
+    {
+      m_ground->Remove(site);
+    }
     m_sites[index] = NO_SITE;
     Promote(_kind);
   }
@@ -428,6 +484,21 @@ void Outpost::Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format
       _archive.Fail();
     }
   }
+  // The ground below the home station (C-58, ADR-086), behind a presence byte.
+  bool grounded = m_ground.has_value();
+  _archive.Value(grounded);
+  if (_archive.IsReading())
+  {
+    m_ground.reset();
+    if (grounded && _archive.IsGood())
+    {
+      m_ground.emplace();
+    }
+  }
+  if (m_ground.has_value())
+  {
+    m_ground->Serialize(_archive);
+  }
 }
 
 bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
@@ -474,6 +545,38 @@ bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
         FirstQueuedLevel(works.kind) == 0 || works.site < 0 || works.site >= Sites() || std::ranges::count(m_sites, works.site) != 0 ||
         (index > 0 && m_extraWorks[index - 1].site >= works.site) ||
         (works.level > 0 && command < CommonLogic::CommandLevelFor(works.kind)))
+    {
+      return false;
+    }
+  }
+
+  // On the ground, every works that stands or is queued, of its kind on its site, and nothing else
+  // (C-58).
+  if (m_ground.has_value())
+  {
+    std::size_t works = 0;
+    for (const CommonLogic::ModuleKind kind : {CommonLogic::ModuleKind::Mine, CommonLogic::ModuleKind::IceWorks})
+    {
+      if (FirstQueuedLevel(kind) > 0)
+      {
+        const WorksPlacement* const placed = m_ground->PlacementAt(m_sites[IndexOf(kind)]);
+        works += 1;
+        if (placed == nullptr || placed->kind != kind)
+        {
+          return false;
+        }
+      }
+    }
+    for (const Works& extra : m_extraWorks)
+    {
+      const WorksPlacement* const placed = m_ground->PlacementAt(extra.site);
+      works += 1;
+      if (placed == nullptr || placed->kind != extra.kind)
+      {
+        return false;
+      }
+    }
+    if (works != m_ground->Placements().size() || !m_ground->IsConsistent(_now))
     {
       return false;
     }

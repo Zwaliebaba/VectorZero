@@ -356,6 +356,11 @@ std::optional<std::uint32_t> Universe::AddOutpost(const Outpost::Desc& _desc)
   const auto index = static_cast<std::uint32_t>(m_outposts.size());
   m_outposts.push_back(std::move(outpost));
   m_shipyards.emplace_back();
+  // The home station stands on its ground (D379; C-58).
+  if (m_world.SettlementAt(_desc.settlement).kind == CommonLogic::SettlementKind::Home)
+  {
+    GiveGround(index);
+  }
   UpdateOutput(index);
   UpdateStores(region);
   UpdateDugIn(index);
@@ -364,7 +369,8 @@ std::optional<std::uint32_t> Universe::AddOutpost(const Outpost::Desc& _desc)
 }
 
 std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
-                                                                  std::optional<std::int32_t> _site) const
+                                                                  std::optional<std::int32_t> _site,
+                                                                  std::optional<std::int32_t> _field) const
 {
   if (_outpost >= m_outposts.size())
   {
@@ -373,7 +379,7 @@ std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t 
   const Outpost& outpost = m_outposts[_outpost];
   // The rules, the gates of research among them, are CommonLogic's, so that the client reads them
   // from its report (ADR-031, ADR-034).
-  if (const std::optional<CommonLogic::BuildRefusal> refusal = CommonLogic::RefusalFor(StateOf(outpost), _kind, _site))
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = CommonLogic::RefusalFor(StateOf(outpost), _kind, _site, _field))
   {
     return refusal;
   }
@@ -392,9 +398,10 @@ std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t 
 }
 
 std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
-                                                                            std::optional<std::int32_t> _site, bool _urgent)
+                                                                            std::optional<std::int32_t> _site, bool _urgent,
+                                                                            std::optional<std::int32_t> _field)
 {
-  if (const std::optional<CommonLogic::BuildRefusal> refusal = BuildRefusalAt(_outpost, _kind, _site))
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = BuildRefusalAt(_outpost, _kind, _site, _field))
   {
     return std::unexpected(*refusal);
   }
@@ -403,7 +410,7 @@ std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std:
   const CommonLogic::PlaceId region = RegionOf(outpost);
   Pay(StoreOf(region, CommonLogic::Resource::Materials).value_or(0), cost.materialsTenths);
   Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), cost.propellantTenths);
-  const std::int32_t level = outpost.Enqueue(_kind, _site, _urgent);
+  const std::int32_t level = outpost.Enqueue(_kind, _site, _urgent, _field);
   outpost.StartWaiting(_outpost, m_now, m_queue);
   ReportOutposts(region);
   return level;
@@ -462,6 +469,92 @@ Universe::CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind, std
   outpost.StartWaiting(_outpost, m_now, m_queue);
   ReportOutposts(region);
   return refund;
+}
+
+void Universe::GiveGround(std::uint32_t _outpost)
+{
+  // Each home its own stream, so that two empires' homes stand on grounds of their own.
+  m_outposts[_outpost].SetGround(Ground::Drawn(m_random.Forked(GROUND_STREAM + _outpost)));
+  static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GROUND_STEP_MINUTES),
+                                     EventKind::GroundStep, _outpost, 0));
+}
+
+std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> Universe::MoveWorks(std::uint32_t _outpost, std::int32_t _site,
+                                                                                   std::int32_t _field)
+{
+  Ground* const ground = _outpost < m_outposts.size() ? m_outposts[_outpost].GroundOf() : nullptr;
+  if (ground == nullptr)
+  {
+    return std::unexpected(_outpost < m_outposts.size() ? CommonLogic::BuildRefusal::NoWorksThere
+                                                        : CommonLogic::BuildRefusal::NoSuchOutpost);
+  }
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = CommonLogic::MoveRefusalFor(StateOf(m_outposts[_outpost]), _site, _field))
+  {
+    return std::unexpected(*refusal);
+  }
+  const CommonLogic::SimTime until = m_now + CommonLogic::SimDuration::Minutes(CommonLogic::WORKS_MOVE_MINUTES);
+  ground->Move(_site, _field, until);
+  static_cast<void>(m_queue.Schedule(m_now, until, EventKind::GroundMoveEnds, _outpost, until.InMilliseconds()));
+  UpdateOutput(_outpost);
+  ReportOutposts(RegionOf(m_outposts[_outpost]));
+  return until;
+}
+
+std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> Universe::MoveFoot(std::uint32_t _outpost, std::int32_t _field)
+{
+  Ground* const ground = _outpost < m_outposts.size() ? m_outposts[_outpost].GroundOf() : nullptr;
+  if (ground == nullptr)
+  {
+    return std::unexpected(_outpost < m_outposts.size() ? CommonLogic::BuildRefusal::NoSuchField
+                                                        : CommonLogic::BuildRefusal::NoSuchOutpost);
+  }
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = CommonLogic::FootRefusalFor(StateOf(m_outposts[_outpost]), _field))
+  {
+    return std::unexpected(*refusal);
+  }
+  // The foot's move is paid as a build is, above the reserves (D45, D384).
+  const CommonLogic::PlaceId region = RegionOf(m_outposts[_outpost]);
+  const std::int64_t materials = std::int64_t{CommonLogic::FOOT_MOVE_MATERIALS} * CommonLogic::TENTHS_PER_UNIT;
+  const std::int64_t propellant = std::int64_t{CommonLogic::FOOT_MOVE_PROPELLANT} * CommonLogic::TENTHS_PER_UNIT;
+  const auto canPay = [&](CommonLogic::Resource _resource, std::int64_t _priceTenths)
+  {
+    const std::optional<std::uint32_t> store = StoreOf(region, _resource);
+    return _priceTenths <= 0 || (store.has_value() && CanPayAboveReserve(*store, _priceTenths));
+  };
+  if (!canPay(CommonLogic::Resource::Materials, materials) || !canPay(CommonLogic::Resource::Propellant, propellant))
+  {
+    return std::unexpected(CommonLogic::BuildRefusal::GoodsShort);
+  }
+  Pay(StoreOf(region, CommonLogic::Resource::Materials).value_or(0), materials);
+  Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), propellant);
+  const CommonLogic::SimTime until = m_now + CommonLogic::SimDuration::Minutes(CommonLogic::FOOT_MOVE_MINUTES);
+  ground->MoveFoot(_field, until);
+  static_cast<void>(m_queue.Schedule(m_now, until, EventKind::GroundMoveEnds, _outpost, until.InMilliseconds()));
+  UpdateOutput(_outpost);
+  ReportOutposts(region);
+  return until;
+}
+
+void Universe::FireGroundStep(std::uint32_t _outpost)
+{
+  Ground* const ground = _outpost < m_outposts.size() ? m_outposts[_outpost].GroundOf() : nullptr;
+  if (ground == nullptr)
+  {
+    return;
+  }
+  ground->Step();
+  static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GROUND_STEP_MINUTES),
+                                     EventKind::GroundStep, _outpost, 0));
+}
+
+void Universe::FireGroundMoveEnds(std::uint32_t _outpost)
+{
+  Ground* const ground = _outpost < m_outposts.size() ? m_outposts[_outpost].GroundOf() : nullptr;
+  if (ground != nullptr && ground->EndMoves(m_now))
+  {
+    UpdateOutput(_outpost);
+    ReportOutposts(RegionOf(m_outposts[_outpost]));
+  }
 }
 
 std::optional<std::uint32_t> Universe::HomeOutpostOf(CommonLogic::EmpireId _empire) const
@@ -2005,12 +2098,13 @@ std::vector<Share> Universe::SharesOf(const Outpost& _outpost) const
   const std::uint32_t propellant = StoreOf(region, CommonLogic::Resource::Propellant).value_or(0);
   // Every works of a kind adds its level's rate (D392).
   std::int64_t mined = 0;
-  for (const std::int32_t level : _outpost.LevelsOf(CommonLogic::ModuleKind::Mine))
+  // A works on the move, or under a foot that moves, makes nothing (D384).
+  for (const std::int32_t level : _outpost.WorkingLevelsOf(CommonLogic::ModuleKind::Mine))
   {
     mined += CommonLogic::MineMaterialsPerDayTenths(level);
   }
   std::int64_t melted = 0;
-  for (const std::int32_t level : _outpost.LevelsOf(CommonLogic::ModuleKind::IceWorks))
+  for (const std::int32_t level : _outpost.WorkingLevelsOf(CommonLogic::ModuleKind::IceWorks))
   {
     melted += CommonLogic::IceWorksPropellantPerDayTenths(level);
   }
@@ -2318,6 +2412,11 @@ std::optional<Universe> Universe::Load(NeuronCore::SaveArchive& _archive)
   for (std::uint32_t outpost = 0; outpost < universe.m_outposts.size(); ++outpost)
   {
     universe.UpdateDugIn(outpost);
+    // A lifted home reports the ground it was given (C-58).
+    if (universe.m_loadedFormat < WORKS_UNIVERSE_FORMAT && universe.m_outposts[outpost].GroundOf() != nullptr)
+    {
+      universe.ReportOutposts(universe.RegionOf(universe.m_outposts[outpost]));
+    }
   }
   return universe;
 }
@@ -2459,6 +2558,18 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   {
     return;
   }
+  // Lifted from before the ground (C-58, ADR-086): the home is given the first expedition's.
+  if (_archive.IsReading() && version < WORKS_UNIVERSE_FORMAT)
+  {
+    for (std::uint32_t index = 0; index < m_outposts.size(); ++index)
+    {
+      const SettlementId settlement = m_outposts[index].SettlementOf();
+      if (settlement.index < m_world.SettlementCount() && m_world.SettlementAt(settlement).kind == CommonLogic::SettlementKind::Home)
+      {
+        GiveGround(index);
+      }
+    }
+  }
 
   // Universe format 12 as SA.3 extends it: the Shipyards' queues, one for each outpost, the ships and
   // the surveys (ADR-032).
@@ -2508,7 +2619,8 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty() || !m_passages.empty();
   if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : colonies)
   {
-    if (version < UNIVERSE_FORMAT)
+    // Stage A's saves hold no colonies (SB.2).
+    if (version <= STAGE_A_UNIVERSE_FORMAT)
     {
       _archive.Fail();
       return;
@@ -2605,6 +2717,8 @@ bool Universe::IsConsistent() const
   OpportunityStream::PendingEvents opportunityEvents = m_stream.NoEventsYet();
   // For each empire's research, the completions pending of the item under way.
   std::vector<std::uint8_t> researchDone(m_research.size(), 0);
+  // For each outpost on its ground, its next step pending (C-58).
+  std::vector<std::uint8_t> groundSteps(m_outposts.size(), 0);
   const auto governorIndex = [this](std::uint32_t _subject) -> std::optional<std::size_t>
   {
     const auto found =
@@ -2805,6 +2919,12 @@ bool Universe::IsConsistent() const
       case EventKind::OpportunityExpires:
       case EventKind::OpportunityAnswerLands:
         return m_stream.Count(_event, opportunityEvents);
+      // Each ground has its one next step pending; a move's end is of a ground (C-58).
+      case EventKind::GroundStep:
+        return _event.subject < groundSteps.size() && m_outposts[_event.subject].GroundOf() != nullptr &&
+               ++groundSteps[_event.subject] == 1;
+      case EventKind::GroundMoveEnds:
+        return _event.subject < m_outposts.size() && m_outposts[_event.subject].GroundOf() != nullptr;
       }
       return false;
     });
@@ -2815,11 +2935,13 @@ bool Universe::IsConsistent() const
                                 std::ranges::all_of(m_supplyRules, [&](const SupplyRule& _rule)
                                                     { return _rule.region.index < looks.size() && looks[_rule.region.index] == 1; });
   const bool everyRouteIsDue = std::ranges::all_of(routesDue, [](std::uint32_t _count) { return _count == 1; });
+  const bool everyGroundSteps = std::ranges::all_of(std::views::iota(std::size_t{0}, m_outposts.size()), [&](std::size_t _index)
+                                                    { return (m_outposts[_index].GroundOf() != nullptr) == (groundSteps[_index] == 1); });
   const bool everyRequestIsHeard =
     std::ranges::all_of(std::views::iota(std::size_t{0}, m_requests.size()), [&](std::size_t _index)
                         { return (m_requests[_index].state == CommonLogic::RequestState::OnItsWay) == (requestsHeard[_index] == 1); });
   if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyColonyLooks || !everyRouteIsDue || !everyRequestIsHeard ||
-      (traderCalls == 1) != !m_traderPorts.empty() || deliveries != m_world.MessagesInFlight() ||
+      !everyGroundSteps || (traderCalls == 1) != !m_traderPorts.empty() || deliveries != m_world.MessagesInFlight() ||
       ordersDone != m_world.OrdersBeingCarriedOut())
   {
     return false;
@@ -2897,8 +3019,10 @@ bool Universe::IsConsistent() const
         return false;
       }
     }
-    // Works beyond the first of their kinds stand at home only (D392).
-    if (!outpost.Extras().empty() && m_world.SettlementAt(outpost.SettlementOf()).kind != CommonLogic::SettlementKind::Home)
+    // Works beyond the first of their kinds stand at home only (D392), and the home alone stands on
+    // its ground (C-58).
+    const bool home = m_world.SettlementAt(outpost.SettlementOf()).kind == CommonLogic::SettlementKind::Home;
+    if ((!outpost.Extras().empty() && !home) || (outpost.GroundOf() != nullptr) != home)
     {
       return false;
     }
@@ -3404,6 +3528,12 @@ void Universe::Fire(const Event& _event)
   case EventKind::OpportunityAnswerLands:
     m_stream.Land(*this, _event.subject);
     return;
+  case EventKind::GroundStep:
+    FireGroundStep(_event.subject);
+    return;
+  case EventKind::GroundMoveEnds:
+    FireGroundMoveEnds(_event.subject);
+    return;
   }
 }
 
@@ -3728,6 +3858,8 @@ void Universe::FirePool(const Event& _event)
   case EventKind::OpportunityOffered:
   case EventKind::OpportunityExpires:
   case EventKind::OpportunityAnswerLands:
+  case EventKind::GroundStep:
+  case EventKind::GroundMoveEnds:
     break;
   }
 }

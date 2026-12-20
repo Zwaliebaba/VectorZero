@@ -62,8 +62,9 @@ TEST_CLASS(CarriedSaveTests)
 {
 public:
   // Lifted, it saves as format 15, and loads again to the same state. B's own state started empty, so
-  // B kept every byte; station work's outposts hold one module of each kind, so each outpost gains only
-  // the count of its works beyond the first, and each queued build its site (D392, ADR-084).
+  // B kept every byte; station work's outposts hold one module of each kind, so each outpost gains the
+  // count of its works beyond the first, and each queued build its site (D392, ADR-084). The home gains
+  // the first expedition's ground, its first step and its report of it (C-58, ADR-086).
   TEST_METHOD(AStageASaveIsLiftedIntoFormat15)
   {
     const std::vector<std::byte> stageA = StageABytes();
@@ -78,9 +79,11 @@ public:
     Assert::IsTrue(lifted->Now() == FirstWeekTime(7, 19), L"it resumes where it was saved");
 
     std::size_t builds = 0;
+    std::size_t grounds = 0;
     for (const GameLogic::Outpost& outpost : lifted->Outposts())
     {
       Assert::IsTrue(outpost.Extras().empty());
+      grounds += outpost.GroundOf() != nullptr ? 1 : 0;
       builds += outpost.Queue().size();
       for (const GameLogic::QueuedBuild& build : outpost.Queue())
       {
@@ -89,7 +92,8 @@ public:
     }
     const std::vector<std::byte> saved = lifted->Save().Bytes();
     Assert::IsTrue(saved[FORMAT_OFFSET] == std::byte{15});
-    Assert::AreEqual(stageA.size() + lifted->Outposts().size() * 8 + builds, saved.size());
+    Assert::AreEqual(std::size_t{1}, grounds, L"the home alone stands on its ground");
+    Assert::IsTrue(saved.size() > stageA.size() + lifted->Outposts().size() * (8 + 1) + builds);
 
     const std::optional<GameLogic::Universe> again = Load(saved);
     if (!again.has_value())

@@ -63,6 +63,9 @@
     <ClInclude Include="Outpost.h">
       <Filter>Outpost</Filter>
     </ClInclude>
+    <ClInclude Include="Ground.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClInclude Include="RaidPlan.h">
       <Filter>Scenario</Filter>
     </ClInclude>
@@ -126,6 +129,9 @@
       <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="Outpost.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
+    <ClCompile Include="Ground.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
     <ClInclude Include="Ship.h">

@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "Ground.h"
 #include "Module.h"
 #include "Outpost.h"
 #include "Pool.h"
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -47,6 +49,27 @@ constexpr std::size_t SHIPS_TAIL_BYTES = std::size_t{4} * 8;
 // queued build with its site (D392, ADR-084).
 constexpr std::size_t EXTRA_WORKS_COUNT_BYTES = 8;
 constexpr std::size_t BUILD_SITE_BYTES = 1;
+
+/// What an outpost's ground writes after the count of its works beyond the first (C-58, ADR-086): its
+/// presence byte, and at home the count of its fields and each field, the foot and its move, the count
+/// of its works and each works with its move.
+[[nodiscard]] std::size_t GroundBytes(const GameLogic::Outpost& _outpost)
+{
+  constexpr std::size_t COUNT = 8;
+  constexpr std::size_t TIME = 8;
+  constexpr std::size_t FIELD = 4 + 4 + GameLogic::GROUND_GOODS * (4 + 4 + 4 + 4);
+  const GameLogic::Ground* const ground = _outpost.GroundOf();
+  if (ground == nullptr)
+  {
+    return 1;
+  }
+  std::size_t bytes = 1 + COUNT + ground->Fields().size() * FIELD + 1 + 1 + (ground->FootMovingUntil().has_value() ? TIME : 0) + COUNT;
+  for (const GameLogic::WorksPlacement& placed : ground->Placements())
+  {
+    bytes += 4 + (placed.movingUntil.has_value() ? TIME : 0);
+  }
+  return bytes;
+}
 
 /// What research orders add at the very end of a save, after the count of research: each place's
 /// research reading, a presence byte and the reading (ADR-031, "research orders").
@@ -157,6 +180,25 @@ struct Game
                                                        std::int32_t _shipyard = 0)
 {
   return {_command, _mine, _iceWorks, _depot, _habitat, _lab, _shipyard, 0, 0, 0};
+}
+
+[[nodiscard]] bool MoveRefused(const std::expected<SimTime, BuildRefusal>& _result, BuildRefusal _why)
+{
+  return !_result.has_value() && _result.error() == _why;
+}
+
+/// The first field of the home's ground, from field 2, that _allowed lets a works or the foot go to.
+template <typename Allowed>
+[[nodiscard]] std::optional<std::int32_t> FirstFieldWhere(const CommonLogic::OutpostState& _state, Allowed _allowed)
+{
+  for (std::int32_t field = 2; field < _state.ground.fieldCount; ++field)
+  {
+    if (_allowed(field))
+    {
+      return field;
+    }
+  }
+  return std::nullopt;
 }
 
 [[nodiscard]] bool Refused(const std::expected<std::int32_t, BuildRefusal>& _result, BuildRefusal _why)
@@ -907,10 +949,12 @@ public:
     Assert::IsFalse(Loads(earlier));
 
     // The outposts end with the last build of the queue, the Depot under way, and its site, then the
-    // count of works beyond the first: its time of being done, moved a millisecond, no longer matches its
-    // pending event. After it comes the count of research, then the places' research readings.
+    // count of works beyond the first and the ground: its time of being done, moved a millisecond, no
+    // longer matches its pending event. After it comes the count of research, then the places' research
+    // readings.
     const std::size_t readings = ResearchReadingsBytes(outpost.universe);
-    const std::size_t outpostEnd = bytes.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - EXTRA_WORKS_COUNT_BYTES;
+    const std::size_t outpostEnd =
+      bytes.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - EXTRA_WORKS_COUNT_BYTES - GroundBytes(outpost.Outpost());
     std::vector<std::byte> moved = bytes;
     const std::size_t done = outpostEnd - BUILD_SITE_BYTES - 8;
     moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
@@ -939,7 +983,9 @@ public:
   // Mines' output is summed, and the kind's level is the highest.
   TEST_METHOD(ASecondMineIsBuiltUpgradedCanceledAndFinishedByItsSite)
   {
-    Game outpost = MakeOutpost(Levels(1, 1, 1)); // Command on 0, Mine on 1, Ice works on 2; full stores
+    // Command on 0, Mine on 1, Ice works on 2; full stores. Command 2 gives the ground the power for a
+    // third works (C-58), and still has one crew.
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
     const auto mined = [&] { return outpost.universe.Truth().SettlementAt(outpost.start.settlement).shares[0].ratePerDayTenths; };
     Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(1), mined());
 
@@ -1034,6 +1080,161 @@ public:
     Assert::IsFalse(GameLogic::ModuleBuiltValue::Decode(GameLogic::ModuleBuiltValue{ModuleKind::Depot, 3}.Encode()).has_value());
     Assert::IsFalse(GameLogic::ModuleBuiltValue::Decode(CommonLogic::MODULE_KIND_COUNT).has_value());
     Assert::IsFalse(GameLogic::ModuleBuiltValue::Decode(-1).has_value());
+  }
+
+  // C-58's acceptance (Station-Work 7.4, ADR-086): one seed gives the same ground on every run, drawn
+  // on a stream of its own. The foot stands on the field nearest the centre, the fields are numbered
+  // from it, no two lie nearer than the spacing, and the first expedition's Mine and Ice works stand on
+  // fields 0 and 1, plain in their goods.
+  TEST_METHOD(OneSeedGivesTheSameGround)
+  {
+    const Game first = MakeStart();
+    const Game second = MakeStart();
+    const GameLogic::Ground* const ground = first.Outpost().GroundOf();
+    Assert::IsTrue(ground != nullptr && second.Outpost().GroundOf() != nullptr);
+    Assert::IsTrue(*ground == *second.Outpost().GroundOf());
+
+    const std::span<const GameLogic::GroundField> fields = ground->Fields();
+    Assert::AreEqual(static_cast<std::size_t>(CommonLogic::GROUND_FIELDS), fields.size());
+    Assert::AreEqual(0, ground->Foot());
+    const auto fromCenter = [](const GameLogic::GroundField& _field) { return CommonLogic::FieldDistance({}, _field.place); };
+    const auto fromFoot = [&](const GameLogic::GroundField& _field) { return CommonLogic::FieldDistance(fields[0].place, _field.place); };
+    for (std::size_t index = 0; index < fields.size(); ++index)
+    {
+      Assert::IsTrue(fromCenter(fields[index]) <= 1000 && fromCenter(fields[0]) <= fromCenter(fields[index]));
+      Assert::IsTrue(index == 0 || fromFoot(fields[index - 1]) <= fromFoot(fields[index]));
+      for (std::size_t other = 0; other < index; ++other)
+      {
+        Assert::IsTrue(CommonLogic::FieldDistance(fields[other].place, fields[index].place) >=
+                       CommonLogic::GROUND_FIELD_SPACING_THOUSANDTHS);
+      }
+    }
+    Assert::AreEqual(1000, fields[0].waves[GameLogic::GoodOf(ModuleKind::Mine)].meanThousandths);
+    Assert::AreEqual(1000, fields[1].waves[GameLogic::GoodOf(ModuleKind::IceWorks)].meanThousandths);
+    const CommonLogic::OutpostState state = first.Outpost().State();
+    Assert::IsTrue(state.ground.FieldOf(1) == 0 && state.ground.FieldOf(2) == 1, L"Mine on site 1, field 0; Ice works on site 2, field 1");
+  }
+
+  // D385: a worked field thins by a quarter at most, a step of the ground every six hours, and its
+  // richness drifts about its mean by the reach.
+  TEST_METHOD(AWorkedFieldThinsAndARestedOneRecovers)
+  {
+    Game outpost = MakeStart();
+    const auto thin = [&](std::size_t _field, std::size_t _good)
+    { return outpost.Outpost().GroundOf()->Fields()[_field].thinThousandths[_good]; };
+    const std::size_t ore = GameLogic::GoodOf(ModuleKind::Mine);
+    const std::size_t ice = GameLogic::GoodOf(ModuleKind::IceWorks);
+    outpost.At(SimDuration::Minutes(CommonLogic::GROUND_STEP_MINUTES) - SimDuration::Minutes(1));
+    Assert::AreEqual(0, thin(0, ore));
+    outpost.At(SimDuration::Minutes(CommonLogic::GROUND_STEP_MINUTES));
+    Assert::AreEqual(10, thin(0, ore));
+    Assert::AreEqual(10, thin(1, ice));
+    Assert::AreEqual(0, thin(0, ice));
+    Assert::AreEqual(0, thin(2, ore));
+    outpost.At(SimDuration::Days(8));
+    Assert::AreEqual(CommonLogic::GROUND_THIN_MOST_THOUSANDTHS, thin(0, ore));
+    const std::int32_t richness = outpost.Outpost().GroundOf()->RichnessThousandths(0, ore, outpost.universe.Now());
+    Assert::IsTrue(richness >= 800 * 3 / 4 && richness <= 1200 * 3 / 4);
+  }
+
+  // D384: Command gives the ground its power, and a works draws by its distance from the foot. A works
+  // that would draw more than is given is refused, by the client's rules as by the server's.
+  TEST_METHOD(AWorksThatWouldDrawTooMuchPowerIsRefused)
+  {
+    Game outpost = MakeStart();
+    const CommonLogic::OutpostState state = outpost.universe.OutpostReportOf(outpost.start.outpost).state;
+    Assert::AreEqual(CommonLogic::POWER_BY_COMMAND_TENTHS[0], state.PowerHeldTenths());
+    const std::int32_t apart = CommonLogic::FieldDistance(state.ground.fields[0], state.ground.fields[1]);
+    Assert::AreEqual(2 * CommonLogic::POWER_AT_THE_FOOT_TENTHS + CommonLogic::POWER_PER_RADIUS_TENTHS * apart / 1000,
+                     state.PowerUsedTenths());
+    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Mine, 3) == BuildRefusal::PowerShort);
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Mine, 3), BuildRefusal::PowerShort));
+    Assert::IsTrue(outpost.Outpost().Queue().empty());
+    const Game two = MakeOutpost(Levels(2, 1, 1));
+    Assert::AreEqual(CommonLogic::POWER_BY_COMMAND_TENTHS[1], two.Outpost().State().PowerHeldTenths());
+  }
+
+  // A new works takes the field its order names, or the free one nearest the foot; one taken, or one
+  // the ground does not have, is refused.
+  TEST_METHOD(ABuildTakesTheFieldItNames)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    const CommonLogic::OutpostState state = outpost.universe.OutpostReportOf(outpost.start.outpost).state;
+    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Mine, 3, 0) == BuildRefusal::FieldTaken);
+    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Mine, 3, 40) == BuildRefusal::NoSuchField);
+    const std::optional<std::int32_t> field =
+      FirstFieldWhere(state, [&](std::int32_t _field) { return !CommonLogic::RefusalFor(state, ModuleKind::Mine, 3, _field).has_value(); });
+    Assert::IsTrue(field.has_value(), L"Command 2 powers a third works on some field");
+    Assert::AreEqual(1, outpost.universe.OrderBuild(outpost.start.outpost, ModuleKind::Mine, 3, false, field).value_or(0));
+    Assert::IsTrue(outpost.Outpost().State().ground.FieldOf(3) == field);
+    Assert::IsTrue(outpost.Outpost().IsConsistent(outpost.universe.Now()));
+    Assert::IsTrue(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Mine, 3).has_value());
+    Assert::IsFalse(outpost.Outpost().State().ground.FieldOf(3).has_value(), L"a canceled works leaves its field");
+  }
+
+  // C-58's acceptance: a works on the move makes nothing until it is there, and costs nothing.
+  TEST_METHOD(AWorksOnTheMoveMakesNothing)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    const auto mined = [&] { return outpost.universe.Truth().SettlementAt(outpost.start.settlement).shares[0].ratePerDayTenths; };
+    const CommonLogic::OutpostState state = outpost.Outpost().State();
+    const std::optional<std::int32_t> field =
+      FirstFieldWhere(state, [&](std::int32_t _field) { return !CommonLogic::MoveRefusalFor(state, 1, _field).has_value(); });
+    Assert::IsTrue(field.has_value());
+    Assert::IsTrue(MoveRefused(outpost.universe.MoveWorks(outpost.start.outpost, 1, 1), BuildRefusal::FieldTaken));
+    Assert::IsTrue(MoveRefused(outpost.universe.MoveWorks(outpost.start.outpost, 3, *field), BuildRefusal::NoWorksThere));
+    Assert::IsTrue(MoveRefused(outpost.universe.MoveWorks(outpost.start.outpost, 0, *field), BuildRefusal::NoWorksThere));
+    Assert::IsTrue(MoveRefused(outpost.universe.MoveWorks(outpost.start.outpost, 1, 40), BuildRefusal::NoSuchField));
+
+    const std::int64_t materials = outpost.Materials();
+    const std::expected<SimTime, BuildRefusal> there = outpost.universe.MoveWorks(outpost.start.outpost, 1, *field);
+    Assert::IsTrue(there.has_value() && *there == SimTime::Start() + SimDuration::Minutes(CommonLogic::WORKS_MOVE_MINUTES));
+    Assert::AreEqual(materials, outpost.Materials());
+    Assert::AreEqual(std::int64_t{0}, mined());
+    Assert::IsTrue(MoveRefused(outpost.universe.MoveWorks(outpost.start.outpost, 1, 0), BuildRefusal::Moving));
+    outpost.universe = SaveAndLoad(outpost.universe);
+
+    outpost.At(SimDuration::Minutes(CommonLogic::WORKS_MOVE_MINUTES));
+    Assert::AreEqual(CommonLogic::MineMaterialsPerDayTenths(1), mined());
+    Assert::IsTrue(outpost.Outpost().State().ground.FieldOf(1) == field);
+    Assert::IsFalse(outpost.Outpost().State().ground.works[0].moving);
+  }
+
+  // D384: the foot moves as a build, for its materials and its hours, and every works makes nothing
+  // meanwhile.
+  TEST_METHOD(TheFootMovesAsABuild)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    const auto rates = [&]
+    {
+      const std::vector<GameLogic::Share>& shares = outpost.universe.Truth().SettlementAt(outpost.start.settlement).shares;
+      return std::pair{shares[0].ratePerDayTenths, shares[1].ratePerDayTenths};
+    };
+    const CommonLogic::OutpostState state = outpost.Outpost().State();
+    Assert::IsTrue(MoveRefused(outpost.universe.MoveFoot(outpost.start.outpost, 0), BuildRefusal::FieldTaken));
+    const std::optional<std::int32_t> field =
+      FirstFieldWhere(state, [&](std::int32_t _field) { return !CommonLogic::FootRefusalFor(state, _field).has_value(); });
+    Assert::IsTrue(field.has_value());
+
+    const std::int64_t materials = outpost.Materials();
+    Assert::IsTrue(outpost.universe.MoveFoot(outpost.start.outpost, *field).has_value());
+    Assert::AreEqual(materials - CommonLogic::FOOT_MOVE_MATERIALS * CommonLogic::TENTHS_PER_UNIT, outpost.Materials());
+    Assert::IsTrue(rates() == std::pair{std::int64_t{0}, std::int64_t{0}});
+    Assert::IsTrue(MoveRefused(outpost.universe.MoveFoot(outpost.start.outpost, 0), BuildRefusal::Moving));
+    outpost.At(SimDuration::Minutes(CommonLogic::FOOT_MOVE_MINUTES) - SimDuration::Minutes(1));
+    Assert::IsTrue(rates() == std::pair{std::int64_t{0}, std::int64_t{0}});
+    outpost.At(SimDuration::Minutes(CommonLogic::FOOT_MOVE_MINUTES));
+    Assert::IsTrue(rates() == std::pair{CommonLogic::MineMaterialsPerDayTenths(1), CommonLogic::IceWorksPropellantPerDayTenths(1)});
+    Assert::AreEqual(*field, outpost.Outpost().GroundOf()->Foot());
+  }
+
+  // A colony stands on no ground: its works keep today's plain rate (D392).
+  TEST_METHOD(AColonyHasNoGround)
+  {
+    const Game colony = MakeOutpost(Levels(1, 1, 1), 150, 60, 0, 5, CommonLogic::SettlementKind::Outpost);
+    Assert::IsTrue(colony.Outpost().GroundOf() == nullptr);
+    Assert::AreEqual(0, colony.Outpost().State().PowerHeldTenths());
+    Assert::IsFalse(CommonLogic::RefusalFor(colony.Outpost().State(), ModuleKind::Depot, 3).has_value());
   }
 };
 

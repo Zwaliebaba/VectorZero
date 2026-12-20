@@ -58,6 +58,81 @@ template <typename T> void SerializeItems(NeuronCore::SaveArchive& _archive, std
   }
 }
 
+// The works beyond the first of their kinds (D392). False when the bytes cannot be one.
+bool SerializeExtraWorks(NeuronCore::SaveArchive& _archive, OutpostState& _state)
+{
+  auto count = static_cast<std::uint8_t>(_state.extraWorksCount);
+  _archive.Value(count);
+  if (count == 0 || count > _state.extraWorks.size())
+  {
+    _archive.Fail();
+    return false;
+  }
+  _state.extraWorksCount = count;
+  for (std::size_t index = 0; index < count; ++index)
+  {
+    ExtraWorks& works = _state.extraWorks[index];
+    _archive.Value(works.kind);
+    _archive.Value(works.level);
+    _archive.Value(works.queuedLevel);
+    auto site = static_cast<std::int8_t>(works.site);
+    _archive.Value(site);
+    works.site = std::int32_t{site};
+    if (!IsWorks(works.kind) || works.site < 0)
+    {
+      _archive.Fail();
+      return false;
+    }
+  }
+  return true;
+}
+
+// The ground as the rules read it: its fields, the foot, and each works' site and field (C-58).
+void SerializeGround(NeuronCore::SaveArchive& _archive, GroundState& _ground)
+{
+  auto fields = static_cast<std::uint8_t>(_ground.fieldCount);
+  _archive.Value(fields);
+  if (fields == 0 || fields > _ground.fields.size())
+  {
+    _archive.Fail();
+    return;
+  }
+  _ground.fieldCount = fields;
+  for (std::size_t index = 0; index < fields; ++index)
+  {
+    _archive.Value(_ground.fields[index].x);
+    _archive.Value(_ground.fields[index].y);
+  }
+  auto foot = static_cast<std::int8_t>(_ground.foot);
+  _archive.Value(foot);
+  _ground.foot = std::int32_t{foot};
+  _archive.Value(_ground.footMoving);
+  auto works = static_cast<std::uint8_t>(_ground.worksCount);
+  _archive.Value(works);
+  if (_ground.foot < 0 || _ground.foot >= _ground.fieldCount || works > _ground.works.size())
+  {
+    _archive.Fail();
+    return;
+  }
+  _ground.worksCount = works;
+  for (std::size_t index = 0; index < works; ++index)
+  {
+    WorksPlace& placed = _ground.works[index];
+    auto site = static_cast<std::int8_t>(placed.site);
+    auto field = static_cast<std::int8_t>(placed.field);
+    _archive.Value(site);
+    _archive.Value(field);
+    _archive.Value(placed.moving);
+    placed.site = std::int32_t{site};
+    placed.field = std::int32_t{field};
+    if (placed.site < 0 || placed.field < 0 || placed.field >= _ground.fieldCount)
+    {
+      _archive.Fail();
+      return;
+    }
+  }
+}
+
 void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
 {
   for (std::int32_t& level : _state.levels)
@@ -79,9 +154,10 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
   // bit of the same byte says the works beyond the first of their kinds follow the state (D392), so
   // that an outpost with one of each is written as it always was.
   std::uint8_t homeByte =
-    static_cast<std::uint8_t>((_state.atHome ? std::uint8_t{1} : std::uint8_t{0}) | (_state.extraWorksCount > 0 ? EXTRA_WORKS_FLAG : 0));
+    static_cast<std::uint8_t>((_state.atHome ? std::uint8_t{1} : std::uint8_t{0}) | (_state.extraWorksCount > 0 ? EXTRA_WORKS_FLAG : 0) |
+                              (_state.ground.Has() ? GROUND_FLAG : 0));
   _archive.Value(homeByte);
-  if ((homeByte & ~(std::uint8_t{1} | EXTRA_WORKS_FLAG)) != 0)
+  if ((homeByte & ~(std::uint8_t{1} | EXTRA_WORKS_FLAG | GROUND_FLAG)) != 0)
   {
     _archive.Fail();
   }
@@ -103,32 +179,18 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
     _state.extraWorks = {};
     _state.extraWorksCount = 0;
   }
-  if ((homeByte & EXTRA_WORKS_FLAG) == 0)
+  if ((homeByte & EXTRA_WORKS_FLAG) != 0 && !SerializeExtraWorks(_archive, _state))
   {
     return;
   }
-  auto count = static_cast<std::uint8_t>(_state.extraWorksCount);
-  _archive.Value(count);
-  if (count == 0 || count > _state.extraWorks.size())
+  // The ground below the home station, when the flag says it follows (C-58, ADR-086).
+  if (_archive.IsReading())
   {
-    _archive.Fail();
-    return;
+    _state.ground = {};
   }
-  _state.extraWorksCount = count;
-  for (std::size_t index = 0; index < count; ++index)
+  if ((homeByte & GROUND_FLAG) != 0)
   {
-    ExtraWorks& works = _state.extraWorks[index];
-    _archive.Value(works.kind);
-    _archive.Value(works.level);
-    _archive.Value(works.queuedLevel);
-    auto site = static_cast<std::int8_t>(works.site);
-    _archive.Value(site);
-    works.site = std::int32_t{site};
-    if (!IsWorks(works.kind) || works.site < 0)
-    {
-      _archive.Fail();
-      return;
-    }
+    SerializeGround(_archive, _state.ground);
   }
 }
 

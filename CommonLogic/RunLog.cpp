@@ -38,7 +38,7 @@ constexpr std::array<std::string_view, ORDER_KIND_COUNT> ORDER_KIND_WORDS = {
   "ask-for-detail", "set-standing-answer", "set-accepted-odds",   "answer",         "operation",       "hold-convoy", "send-freighter",
   "build-strength", "build-sensor",        "point-array",         "build",          "cancel-build",    "build-ship",  "cancel-ship",
   "send-ship",      "take-opportunity",    "decline-opportunity", "start-research", "cancel-research", "set-plan",    "set-supply-rule",
-  "answer-request", "send-cargo"};
+  "answer-request", "send-cargo",          "move-works",          "move-foot"};
 
 constexpr std::array<std::string_view, ORDER_ORIGIN_COUNT> ORDER_ORIGIN_WORDS = {"player", "offer", "request", "report", "hint"};
 

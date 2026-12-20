@@ -625,6 +625,10 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "opportunity-expires";
   case EventKind::OpportunityAnswerLands:
     return "opportunity-answer-lands";
+  case EventKind::GroundStep:
+    return "ground-step";
+  case EventKind::GroundMoveEnds:
+    return "ground-move-ends";
   }
   return "?";
 }

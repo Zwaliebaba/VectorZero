@@ -41,6 +41,78 @@ struct ExtraWorks
 /// highest level but its own and the first works' (COMMAND_SITES).
 inline constexpr std::size_t EXTRA_WORKS_CAPACITY = 8;
 
+/// Where a field of the ground lies on the body's disc, in thousandths of its radius from the disc's
+/// centre (D379; C-58, ADR-086).
+struct FieldPlace
+{
+  std::int32_t x = 0;
+  std::int32_t y = 0;
+
+  [[nodiscard]] friend bool operator==(const FieldPlace&, const FieldPlace&) noexcept = default;
+};
+
+/// No field: a works with none, or an order that names none, whose works goes on the free field
+/// nearest the foot (DefaultField).
+inline constexpr std::int32_t NO_FIELD = -1;
+
+/// The most fields a ground holds, and the most works an outpost holds: the first of each kind and
+/// those beyond (D392).
+inline constexpr std::size_t GROUND_FIELD_CAPACITY = 16;
+inline constexpr std::size_t WORKS_CAPACITY = EXTRA_WORKS_CAPACITY + 2;
+
+/// A Mine or an Ice works on the ground: the site it stands on, or is queued for, and its field; and
+/// whether it is on the move to that field, making nothing (D384).
+struct WorksPlace
+{
+  std::int32_t site = NO_SITE;
+  std::int32_t field = NO_FIELD;
+  bool moving = false;
+
+  [[nodiscard]] friend bool operator==(const WorksPlace&, const WorksPlace&) noexcept = default;
+};
+
+/// The ground below the home station as the rules of its builds and moves read it (D379, D384): where
+/// its fields lie, which one the foot stands on, and which field each works holds. A colony has none
+/// (D392): its fieldCount is 0. What each field holds is the server's, and the seat learns it only by a
+/// look (C-60).
+struct GroundState
+{
+  std::array<FieldPlace, GROUND_FIELD_CAPACITY> fields{};
+  std::int32_t fieldCount = 0;
+  std::int32_t foot = NO_FIELD;
+  bool footMoving = false; // the foot is on the move to its field, and every works makes nothing
+  std::array<WorksPlace, WORKS_CAPACITY> works{};
+  std::int32_t worksCount = 0;
+
+  [[nodiscard]] bool Has() const noexcept
+  {
+    return fieldCount > 0;
+  }
+  /// The works, in the order of their sites.
+  [[nodiscard]] std::span<const WorksPlace> Works() const noexcept;
+  /// The field the works on _site holds.
+  [[nodiscard]] std::optional<std::int32_t> FieldOf(std::int32_t _site) const noexcept;
+  /// Whether a works stands on _field, or is queued for it.
+  [[nodiscard]] bool IsTaken(std::int32_t _field) const noexcept;
+  /// What a works on _field draws while the foot stands on _foot, in tenths (D384): POWER_AT_THE_FOOT and
+  /// POWER_PER_RADIUS for each radius of the disc between them.
+  [[nodiscard]] std::int32_t DrawTenths(std::int32_t _field, std::int32_t _foot) const noexcept;
+  /// What every works draws while the foot stands on _foot.
+  [[nodiscard]] std::int32_t DrawnTenths(std::int32_t _foot) const noexcept;
+  /// The free field nearest the foot, the lowest first among those as near: where a works goes when its
+  /// order names none. NO_FIELD when every field is taken.
+  [[nodiscard]] std::int32_t DefaultField() const noexcept;
+
+  [[nodiscard]] friend bool operator==(const GroundState&, const GroundState&) noexcept = default;
+};
+
+/// The whole square root of _value, rounded down; 0 for a value below 1. The ground's distances are
+/// worked out with it, so that the server and the client agree to the thousandth (ADR-005).
+[[nodiscard]] std::int64_t WholeSquareRoot(std::int64_t _value) noexcept;
+
+/// How far apart two fields lie, in thousandths of the disc's radius.
+[[nodiscard]] std::int32_t FieldDistance(FieldPlace _from, FieldPlace _to) noexcept;
+
 /// The module an order to build names at an outpost (D85, D392): its level as built and as its queue
 /// will bring it, both 0 for a new one, and its site, NO_SITE for Defences and for a new module whose
 /// order gave none. Every kind but a works names the one of its kind. A works is named by its site: the
@@ -79,6 +151,7 @@ struct OutpostState
   // stay as they are made (D392).
   std::array<ExtraWorks, EXTRA_WORKS_CAPACITY> extraWorks{};
   std::int32_t extraWorksCount = 0;
+  GroundState ground{}; // the home's alone (D379, D392)
 
   /// The level _kind stands at, and will once the queue is done: of a works, the highest of its kind.
   [[nodiscard]] std::int32_t Level(ModuleKind _kind) const noexcept;
@@ -116,6 +189,10 @@ struct OutpostState
   [[nodiscard]] bool IsLevelResearched(ModuleKind _kind, std::int32_t _level) const noexcept;
   /// The berths Command and the Dock give at their built levels (D97).
   [[nodiscard]] std::int32_t Berths() const noexcept;
+  /// The power Command's built level gives the ground, and what its works draw, in tenths (D384): both
+  /// 0 without a ground.
+  [[nodiscard]] std::int32_t PowerHeldTenths() const noexcept;
+  [[nodiscard]] std::int32_t PowerUsedTenths() const noexcept;
 
   [[nodiscard]] friend bool operator==(const OutpostState&, const OutpostState&) noexcept = default;
 };
@@ -127,8 +204,24 @@ struct OutpostState
 /// gated (D133). Defences take no site: no site reason applies to them, and a site given with them
 /// is ignored (D131). Whether the stores hold its cost (GoodsShort) is the pools'
 /// question, asked after this one.
-[[nodiscard]] std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _kind,
-                                                     std::optional<std::int32_t> _site) noexcept;
+///
+/// At home, a new Mine or Ice works also takes a field of the ground (C-58, ADR-086): _field, or with
+/// none the free field nearest the foot. After StaffShort, NoSuchField, FieldTaken and PowerShort are
+/// asked of it, in that order. A field given with any other build is ignored, as a site is with
+/// Defences.
+[[nodiscard]] std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _kind, std::optional<std::int32_t> _site,
+                                                     std::optional<std::int32_t> _field = std::nullopt) noexcept;
+
+/// Why the works on _site may not be moved to _field (D384): NoWorksThere when no Mine or Ice works
+/// stands built there, NoSuchField, Moving while it is on the move, FieldTaken, and PowerShort when it
+/// would draw more than it does and more than the ground is given, in that order. Nothing when it may.
+[[nodiscard]] std::optional<BuildRefusal> MoveRefusalFor(const OutpostState& _state, std::int32_t _site, std::int32_t _field) noexcept;
+
+/// Why the foot may not be moved to _field (D384): NoSuchField, Moving while it is on the move,
+/// FieldTaken where it stands, and PowerShort when the works would draw more than they do and more than
+/// the ground is given, in that order. Nothing when it may. Whether the stores hold the move's cost
+/// (GoodsShort) is the pools' question, asked after this one.
+[[nodiscard]] std::optional<BuildRefusal> FootRefusalFor(const OutpostState& _state, std::int32_t _field) noexcept;
 
 /// The site an order to build _kind carries when the player taps _tapped (nothing for the walls): a
 /// new module's site, and none for an upgrade, as D85 has it; but a works' always, since the home may

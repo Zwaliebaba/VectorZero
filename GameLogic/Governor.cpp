@@ -50,6 +50,14 @@ constexpr std::int64_t BUY_OFF_PRICE_CEILING_TENTHS = std::int64_t{1} << 50;
 
 /// Where a band of strength puts a burning contact, never under a point; a dark one shows nothing
 /// until it brakes (section 13).
+/// The field an order names on the home's ground: its pool, less one; nothing for 0 (C-58).
+[[nodiscard]] std::optional<std::int32_t> FieldOf(const CommonLogic::Order& _order) noexcept
+{
+  // A field past the ground's is refused as no such field.
+  return _order.pool == 0 ? std::nullopt
+                          : std::optional<std::int32_t>{static_cast<std::int32_t>(std::min<std::uint32_t>(_order.pool, 1000) - 1)};
+}
+
 [[nodiscard]] std::int32_t BandPoints(const CommonLogic::TrackReport& _report) noexcept
 {
   if (_report.brightness == CommonLogic::Brightness::Coasting)
@@ -1178,10 +1186,28 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
       !ours ? std::expected<std::int32_t, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::NoSuchOutpost}
       : _universe.ColonyOf(m_region) != nullptr
         ? std::expected<std::int32_t, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::Governed}
-        : _universe.OrderBuild(_order.outpost, _order.module, site);
+        : _universe.OrderBuild(_order.outpost, _order.module, site, false, FieldOf(_order));
     if (!built.has_value())
     {
       refusal = built.error();
+      lapsed = true;
+    }
+    break;
+  }
+  case CommonLogic::OrderKind::MoveWorks:
+  case CommonLogic::OrderKind::MoveFoot:
+  {
+    // The home's ground (C-58, D384): a works, or the foot, moves to the field the seat chose, if the
+    // rules allow it now; a refusal says why, as a build's does.
+    const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
+    const std::int32_t field = FieldOf(_order).value_or(CommonLogic::NO_FIELD);
+    const std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal> moved =
+      !ours ? std::expected<CommonLogic::SimTime, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::NoSuchOutpost}
+      : _order.kind == CommonLogic::OrderKind::MoveWorks ? _universe.MoveWorks(_order.outpost, _order.outpostSite, field)
+                                                         : _universe.MoveFoot(_order.outpost, field);
+    if (!moved.has_value())
+    {
+      refusal = moved.error();
       lapsed = true;
     }
     break;

@@ -55,10 +55,12 @@ enum class OrderKind : std::uint8_t
   SetPlan = 19,        // a colony's governor: the plan it builds and keeps by (D101, D110, SB.5)
   SetSupplyRule = 20,  // a governor: the region's supply rule, the plan's keepDays and sendTo (D148, SB.4)
   AnswerRequest = 21,  // a colony's governor: the seat's answer to its request, which it marks answered (D114, SB.6)
-  SendCargo = 22       // a governor: a freighter of the region's base carries a cargo to a settlement of another region (SB.6)
+  SendCargo = 22,      // a governor: a freighter of the region's base carries a cargo to a settlement of another region (SB.6)
+  MoveWorks = 23,      // a governor: the home's Mine or Ice works on a site moves to a field of the ground (C-58, D384)
+  MoveFoot = 24        // a governor: the home's foot moves to a field of the ground, as a build (C-58, D384)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 23;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 25;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -96,11 +98,11 @@ struct OrderRequest
   BodyId site{};                                     // BuildStrength, BuildSensor: where; SendFreighter: where it goes
   std::uint32_t convoy = 0;                          // HoldConvoy
   bool hold = true;                                  // HoldConvoy: hold it, or let it go
-  std::uint32_t pool = 0;                            // SendFreighter: the store it loads from
+  std::uint32_t pool = 0;                            // SendFreighter: the store it loads from; Build, Move*: the field + 1
   PlaceId toward{};                                  // PointArray: the region it is pointed at
-  std::uint32_t outpost = 0;                         // Build, CancelBuild: which outpost
+  std::uint32_t outpost = 0;                         // Build, CancelBuild, MoveWorks, MoveFoot: which outpost
   ModuleKind module = ModuleKind::Command;           // Build, CancelBuild: which module
-  std::int32_t outpostSite = NO_SITE;                // Build: the site a new module goes on (D85)
+  std::int32_t outpostSite = NO_SITE;                // Build: the site a new module goes on (D85); MoveWorks: the works' site
   ShipKind shipKind = ShipKind::Survey;              // BuildShip: the kind of ship
   std::uint32_t ship = 0;                            // SendShip: the ship, as its outpost's report names it
   std::uint32_t shipPlace = 0;                       // CancelShip: its place in the Shipyard's queue
