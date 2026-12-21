@@ -212,6 +212,8 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - **Set aside:** heads placed on the ground; links that carry ore from the works to the foot; and keeping the disc inside the sheet.
 
 **Built (C-61).** The ground has a view. It opens from Power in the outpost's stats and from the power in the board's head.
+
+**Decided (D417). A Mine's or an Ice works' sheet opens the ground.** Its third tab, Ground, beside Run and Upgrade, opens the ground on the field the works stands on, and Power carries the chevron that says it opens something. The owner found in play that tapping the Mine gave only its sheet, with no way to the ground, and that Power read as a figure. On the phone, whose stats are one line without power, the tab is the way in from the station. **Set aside:** a works that opens the ground in place of its sheet, with its next level moved there; and the chevron alone.
 - **The surface.** In landscape it takes the middle of the screen. It is the body's own ground seen from above, dimmed so that the marks read over it.
 - **A read field** carries two translucent patches with a rim: its ore in rust over it, and its ice in cyan at its upper right. Each is wider and brighter by its word, poor, fair or rich, and dimmer as the reading ages.
 - **An unread field** is a dark node in a ring of dots.

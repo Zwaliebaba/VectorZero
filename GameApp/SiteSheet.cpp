@@ -210,13 +210,20 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   }
 
   // A works at home has its run and its next level, a tab each (C-59, D378); its run first, and it stays
-  // while the next level is queued, as the Lab's research does.
+  // while the next level is queued, as the Lab's research does. A third tab opens the ground on the works'
+  // own field (D417): it holds nothing of its own, so the sheet goes back to the run.
   if (!walls && held.kind.has_value() && CommonLogic::IsWorks(*held.kind) && held.run.has_value())
   {
-    const std::array<std::wstring_view, 2> tabs = {L"Run", L"Upgrade"};
+    const std::array<std::wstring_view, 3> tabs = {L"Run", L"Upgrade", L"Ground"};
     const Rect tabRow = {page.left, y, page.right, y + _ui.TargetPixels()};
     static_cast<void>(_ui.Choice(NeuronClient::MakeId("site-sheet-tab"), tabRow, tabs, m_tab));
     y = tabRow.bottom + spacing;
+    if (m_tab == 2)
+    {
+      m_tab = 0;
+      result.ground = true;
+      return closed();
+    }
     if (m_tab == 0)
     {
       ShowRun(_ui, {page.left, y, page.right, page.bottom}, _base, *held.run, result);

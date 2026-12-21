@@ -23,6 +23,7 @@ struct SiteSheetResult
   std::optional<CommonLogic::ResearchItem> startResearch;  // "Research" was pressed for this item (ADR-031)
   std::optional<CommonLogic::ResearchItem> cancelResearch; // "Cancel" was pressed for this item of the Lab's queue
   std::optional<std::int32_t> setRun;                      // "Set" was pressed for this run, an index into RUN_MINUTES (D378)
+  bool ground = false;                                     // the Ground tab was pressed: the ground, on this works' field
 };
 
 /// The sheet a tapped build site opens (SA.5, D85): on a free site, a choice of module; on a built
@@ -30,7 +31,8 @@ struct SiteSheetResult
 /// against the pool, how long it takes and when it would be done, the staff it needs against what is
 /// housed (D98), and what it gives. A module that cannot be built is shown dimmed with the reason. A
 /// site whose build is in the queue shows when it is done and what cancelling it gives back (D126).
-/// A works at home has a tab for its run beside its next level (C-59, D378). Every figure on it is the
+/// A works at home has a tab for its run beside its next level (C-59, D378), and one that opens the ground on
+/// its field (D417). Every figure on it is the
 /// base model's (SiteOffer) or the rules' (RUN_MINUTES); the sheet works none out.
 class SiteSheet
 {
@@ -72,7 +74,8 @@ private:
   std::optional<std::int64_t> m_inspectedAt;
   std::size_t m_choice = 0;            // the offer shown, by index
   std::optional<ModuleKind> m_opensOn; // the module to choose once the offers are known (C-04)
-  std::size_t m_tab = 0;               // on a built Shipyard, Lab or works at home: 0 its ships, research or run, 1 its next level
+  std::size_t m_tab = 0;               // on a built Shipyard, Lab or works at home: 0 its ships, research or run, 1 its next level;
+                                       // on a works, 2 opens its ground and goes back to 0
   std::size_t m_firstBranch = 0;       // the research tab's first branch shown, when they do not all fit (C-04)
 };
 
