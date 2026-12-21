@@ -65,6 +65,10 @@ SHOTS = {
   't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
   'p-ground-read': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', 'tap:Look', 'tap:6', 'tap:Look', 'tap:5', 'tap:Look', 'advance:1', 'tap:10']),
   't-ground-start': ('system-run', 'tablet', ['tap:Power']),
+  # D417: a works' sheet's Ground tab beside Run and Upgrade, and the ground it opens on the works' own field.
+  't-works-tabs': ('system-run', 'tablet', ['site:1']),
+  't-works-ground': ('system-run', 'tablet', ['site:1', 'tap:Ground']),
+  'p-works-ground': ('system-run', 'phone', ['site:1', 'tap:Ground']),
   # The ground's firsts (C-63): each hint on the rail where it first shows, and its tap, which opens the ground on its field.
   't-first-run': ('system-run-first-run', 'tablet', []),
   't-first-look': ('system-run-first-look', 'tablet', []),

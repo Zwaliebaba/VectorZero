@@ -1008,6 +1008,19 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       m_sheet.Close();
       m_selected.reset();
     }
+    // The works' Ground tab (D417): the ground, on the field the works stands on.
+    if (sheet.ground)
+    {
+      const GroundView ground = _orders.Ground();
+      const auto field =
+        std::ranges::find_if(ground.fields, [site](const GroundField& _field)
+                             { return _field.works.has_value() && _field.works->site == static_cast<std::int32_t>(site); });
+      OpenGround();
+      if (field != ground.fields.end())
+      {
+        m_ground.Select(field->index);
+      }
+    }
   }
   else if (sheetArea.has_value() && answering.has_value())
   {
@@ -1538,7 +1551,9 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   if (_base.powerHeldTenths > 0)
   {
     const float power = y;
-    row(L"Power", std::format(L"{} / {}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths)), false);
+    // It opens the ground, so it carries the chevron the standing orders' line does (D313, D417).
+    const std::wstring_view opens = _base.foundingEnds == std::nullopt ? L" ›" : L"";
+    row(L"Power", std::format(L"{} / {}{}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths), opens), false);
     if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-ground"), {inner.left, power, inner.right, y}))
     {
       OpenGround();
@@ -3106,7 +3121,9 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   if (_base.powerHeldTenths > 0)
   {
     const float power = y;
-    row(L"Power", std::format(L"{} / {}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths)));
+    // It opens the ground, so it carries the chevron the standing orders' line does (D313, D417).
+    const std::wstring_view opens = _base.foundingEnds == std::nullopt ? L" ›" : L"";
+    row(L"Power", std::format(L"{} / {}{}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths), opens));
     if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-ground"), {_area.left, power, _area.right, y}))
     {
       OpenGround();

@@ -3360,6 +3360,68 @@ public:
     }
   }
 
+  TEST_METHOD(AWorksSheetsGroundTabOpensTheGroundOnItsField)
+  {
+    // D417: a works' sheet has a Ground tab beside Run and Upgrade, which opens the ground on the field the
+    // works stands on; and the power, which opens the ground too, carries a chevron.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
+    {
+      BaseHarness harness(viewport);
+      const GameApp::BaseSnapshot base = harness.Fixture().Snapshot();
+      const auto found = std::ranges::find(base.sites, std::optional<ModuleKind>{ModuleKind::Mine}, &GameApp::BaseSite::kind);
+      Assert::IsTrue(found != base.sites.end());
+      const auto mine = static_cast<std::uint32_t>(found - base.sites.begin());
+      harness.AmendBase(
+        [mine](GameApp::BaseSnapshot& _base)
+        {
+          _base.sites[mine].run = GameApp::WorksRun{CommonLogic::FIRST_RUN, std::nullopt, false};
+          _base.powerUsedTenths = 86;
+          _base.powerHeldTenths = 100;
+        });
+      harness.Amend(
+        [mine](GameApp::BaseOrders& _orders)
+        {
+          _orders.ground = [mine]
+          {
+            GameApp::GroundView view;
+            for (std::int32_t index = 0; index < 8; ++index)
+            {
+              GameApp::GroundField field;
+              field.index = index;
+              field.place = {(index * 100) - 400, 0};
+              if (index == 5)
+              {
+                field.works = GameApp::GroundWorks{ModuleKind::Mine, static_cast<std::int32_t>(mine), 1};
+              }
+              view.fields.push_back(field);
+            }
+            view.powerUsedTenths = 86;
+            view.powerHeldTenths = 100;
+            return view;
+          };
+        });
+      static_cast<void>(harness.Frame());
+      // The phone's stats are one line, with no power in it: there the board and this tab open the ground.
+      Assert::IsTrue(viewport.width < BASE_TABLET.width || harness.Shows(L"8.6 / 10 ›"), L"The power opens the ground, and says so");
+      static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[mine].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == mine);
+      Assert::IsTrue(harness.Shows(L"Run") && harness.Shows(L"Upgrade") && harness.Shows(L"Ground"));
+
+      static_cast<void>(harness.Tap(L"Ground"));
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.Screen().SheetSite().has_value(), L"The ground takes the site sheet's place");
+      Assert::IsTrue(harness.Shows(L"Field 6"), L"The ground opens on the works' own field");
+
+      // Closed, and back on the site, its sheet opens on the run again, not on the Ground tab.
+      static_cast<void>(harness.TapClose("ground-sheet"));
+      Assert::IsFalse(harness.Shows(L"Field 6"));
+      Assert::IsTrue(mine < harness.Screen().Layout().siteMarks.size());
+      static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[mine].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == mine);
+      Assert::IsTrue(harness.Shows(L"Half a day · 100%"));
+    }
+  }
+
   TEST_METHOD(AnOfferOpensItsSheetWhereTheSiteSheetStands)
   {
     // ADR-033: an offer's card opens the offer sheet; with nothing heard of it, the sheet closes.
