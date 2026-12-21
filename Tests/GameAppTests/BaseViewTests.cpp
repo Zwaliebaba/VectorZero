@@ -1067,8 +1067,45 @@ public:
     bench.view.Receive(ended, *siege.ended);
     bench.later = *siege.ended + SimDuration::Hours(1);
     const std::optional<GameApp::RaidTag> spent = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
-    Assert::IsTrue(spent.has_value() && spent->spent && spent->line.empty());
+    Assert::IsTrue(spent.has_value() && spent->spent); // what it then does is ARaidThatIsOverSaysWhatItsShipsDo's (D413)
     Assert::AreEqual(std::wstring(L"RAIDERS"), spent.value_or(GameApp::RaidTag{}).name, L"The siege it laid named it");
+  }
+
+  TEST_METHOD(ARaidThatIsOverSaysWhatItsShipsDo)
+  {
+    // D413: once its raid is over, a contact in sight says what it does against the place it raided,
+    // from what the sensor sees: at it, holding off it, or leaving it. Closing on it again, it keeps
+    // the contact's own words, and so does one out of sight.
+    namespace Cl = CommonLogic;
+    const auto lineFor = [](Cl::Vec2 _offsetMeters, Cl::Vec2 _velocity, Cl::Vec2 _acceleration, bool _inView = true)
+    {
+      RaidBench bench;
+      bench.situation.ended = bench.seen + SimDuration::Hours(48);
+      bench.Hear(bench.situation);
+      const SimTime at = *bench.situation.ended + SimDuration::Hours(2);
+      const Cl::Vec2 cradleAt = bench.valen.BodyPositionAt(bench.cradle, at.InSeconds());
+      const Cl::Vec2 cradleVelocity = bench.valen.BodyPositionAt(bench.cradle, at.InSeconds() + 1.0) - cradleAt;
+      Cl::TrackReport track;
+      track.contact = RaidBench::SCOUT;
+      track.inView = _inView;
+      track.lightLeft = at;
+      track.positionMeters = cradleAt + _offsetMeters;
+      track.velocityMetersPerSecond = cradleVelocity + _velocity;
+      track.accelerationMetersPerSecondSquared = _acceleration;
+      track.brightness = _acceleration.Length() > 0.0 ? Cl::Brightness::HardBurn : Cl::Brightness::Coasting;
+      bench.view.Receive(track, at + SimDuration::Seconds(1));
+      bench.later = at + SimDuration::Minutes(1);
+      const std::optional<GameApp::RaidTag> tag = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
+      Assert::IsTrue(tag.has_value() && tag->spent);
+      return tag.value_or(GameApp::RaidTag{}).line;
+    };
+    const Cl::Vec2 still{};
+    Assert::AreEqual(std::wstring(L"holding 32,543 km off Cradle"), lineFor({32'543'000.0, 0.0}, still, still));
+    Assert::AreEqual(std::wstring(L"at Cradle"), lineFor(still, still, still));
+    Assert::AreEqual(std::wstring(L"leaving Cradle"), lineFor({1.0e8, 0.0}, {5'000.0, 0.0}, still));
+    Assert::AreEqual(std::wstring(L"leaving Cradle"), lineFor(still, still, {9.81, 0.0}), L"Burning away from where it was docked");
+    Assert::AreEqual(std::wstring(), lineFor({1.0e8, 0.0}, {-5'000.0, 0.0}, still), L"Closing again: the contact's own words");
+    Assert::AreEqual(std::wstring(), lineFor({32'543'000.0, 0.0}, still, still, false), L"Out of sight: how it went dark");
   }
 
   TEST_METHOD(UnknownShipsAreRaidersOnceASightingNamesThem)
