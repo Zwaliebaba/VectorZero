@@ -1248,7 +1248,12 @@ public:
     {
       const SimTime at = SimTime::Start() + SimDuration::Hours(visit * 8);
       bench.run.CatchUp(at);
-      const CommonLogic::OutpostState& state = bench.run.View().Outposts().front().report.state;
+      const std::span<const CommonLogic::OutpostReading> outposts = bench.run.View().Outposts();
+      if (outposts.empty())
+      {
+        continue;
+      }
+      const CommonLogic::OutpostState& state = outposts.front().report.state;
       const CommonLogic::GroundState& ground = state.ground;
       for (const ChamberlainHint& hint : CommonLogic::PendingHintsAt(bench.run.View(), bench.system, at))
       {
