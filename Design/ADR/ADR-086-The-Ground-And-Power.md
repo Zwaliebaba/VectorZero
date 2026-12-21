@@ -181,7 +181,7 @@ No expectation moved. `OutpostTests`' `GroundBytes` counts the looks and the rea
 ### Measured
 
 - **The order** is 0 bytes larger on the wire and in the save: no field moved or was added.
-- **The newcomer bench** (`ChamberlainHintTests`) founds its colony on day 20 at 08:54, against day 22 at 08:54 with C-61's bench, which read the save. Its first sitting is done 29 minutes in, the longest wait 7 minutes.
+- **The newcomer bench** (`ChamberlainHintTests`) founds its colony on day 22 at 08:54, as C-61's bench did, which read the save. The run's clock says +20d 13:54; the day is the player's calendar, day 1 the run's first evening. Its first sitting is done 29 minutes in, the longest wait 7 minutes.
 - **Linux, with g++:**
   - the logic suites run 560 tests with none failing;
   - the app suite runs 538 with one failing, `LaunchOptionsTests.WithNoArgumentsTheRunLivesInLocalAppData`, on Linux only, as before.

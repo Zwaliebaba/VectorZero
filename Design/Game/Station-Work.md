@@ -262,7 +262,7 @@ A tap on each opens the ground on its field. The scripted newcomer of ADR-042 se
 **Measured (C-63).**
 - **The first sitting** is unchanged by D262's test: done 29 minutes in, with no wait over 7 minutes.
 - **The ground's firsts come after the first sitting.** The newcomer bench first shows the run at 8 hours and the move at 3 days 8 hours. The look is pending from day 1 and first shown at day 3: the first session's hints hold both places on the rail until then.
-- **The founding.** A newcomer on the hints founds its colony on day 20 at 08:54. Before station work it founded on day 22 at 20:23; with C-61's bench, which read the save, on day 22 at 08:54.
+- **The founding.** A newcomer on the hints founds its colony on day 22 at 08:54, the same moment as C-61's bench, which read the save; before station work it founded on day 22 at 20:23. Taught by the hints, from its own view, it does as well as the bench that read the save.
 
 **The leader's readings (D409),** until the owner confirms them:
 - a run's hint shows 12 hours ahead, which a player who comes twice a day would not be back before (D376);
@@ -434,7 +434,7 @@ A tap on each opens the ground on its field. The scripted newcomer of ADR-042 se
 | C-66 | Parts in the core: a batch in the Shipyard's queue, the count at home, `PartsShort` for a module's level from the fourth up, and D126's refund. No ship needs parts (D393). With its ADR | The figures C-65 chose. A colony's builds are unchanged, test for test. The lift gives no parts | C-60, C-65 |
 | C-61 | The ground's view: the body's disc with its fields, each reading and its age, the works, the foot and the power; the sheets that build, move and set a run. The look at the sky moved to C-63 (D408) | Pictures on the three sizes for the owner | C-59, C-60 |
 | C-67 | Parts on screen: the Shipyard's sheet makes a batch, a site's sheet gives a level's parts beside its cost and says why not, and the board shows the count | Pictures on the three sizes for the owner | C-62, C-66 |
-| C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; a look at the sky from the system map, its order naming a group or a body (D408); D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md`. Built: the three ground hints, the body's card points the Array, and the newcomer tends the ground from its view (D409) | The first sitting measured again against D50: 29 minutes, no wait over 7; the colony founded on day 20 | C-61, C-67 |
+| C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; a look at the sky from the system map, its order naming a group or a body (D408); D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md`. Built: the three ground hints, the body's card points the Array, and the newcomer tends the ground from its view (D409) | The first sitting measured again against D50: 29 minutes, no wait over 7; the colony founded on day 22 | C-61, C-67 |
 | C-64 | The logs and the gates: the run's log and `Tools/G0Report` name the new orders and print the actions a visit; D116's line for a visit's length leaves the report (D381); both gates of `MvpPlan.md` section 15 and `Playtests/C12-RunSheet.md` written for station work | The report reads a log of the new build | C-63 |
 
 **C-57's readings (D394).** The leader's, until the owner confirms them, made in building C-57 (ADR-084):
