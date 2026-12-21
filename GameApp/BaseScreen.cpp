@@ -2554,6 +2554,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // below, and as much everywhere as the planets' night side keeps (ADR-041).
   NeuronClient::MeshScene scene;
   scene.clip = camera.Clip();
+  // Reflections need the eye even when there is no Shield to supply it.
+  const auto& eye = camera.Eye();
+  scene.eye = {static_cast<float>(eye[0]), static_cast<float>(eye[1]), static_cast<float>(eye[2]), 0.0f};
   scene.starToward = worldLight;
   scene.starColor = LinearFromDisplay(STATION_STAR_COLOR);
   const StationFill fill = StationIceFill(scene.starToward);

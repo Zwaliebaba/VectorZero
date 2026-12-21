@@ -5,12 +5,11 @@ old UVs above the pressure dome and bell. A spare tile holds the engine collar. 
 needs the matching relief. The other materials continue to use the station sheets. All distances are metres.
 """
 
-import io
 import sys
 
 import numpy as np
-from PIL import Image
 
+from FinishSheet import Fade, Noise, Sheet, Store
 from Glb import Glb
 from SeatShipBell import EXIT, EXIT_INNER, LIP, PART, WALL_FROM
 from SeatShipFittings import DOME_FROM, SKIRT_FROM, SKIRT_TO, TANK_AXIS, TANK_END
@@ -22,24 +21,6 @@ SPAN = TILE - 2 * BORDER
 DOME_RADIUS = DOME_FROM[1]
 LIP_START = 392
 LIP_END = 456
-
-
-def Fade(_low, _high, _value):
-  t = np.clip((_value - _low) / (_high - _low), 0, 1)
-  return t * t * (3 - 2 * t)
-
-
-def Noise(_x, _y, _columns, _rows, _seed):
-  """Smooth, repeatable patches on a cylinder, periodic around the circumference."""
-  grid = np.random.default_rng(_seed).uniform(-1, 1, (_rows, _columns))
-  u, v = _x * _columns, _y * _rows
-  x, y = np.floor(u).astype(int), np.floor(v).astype(int)
-  across, down = Fade(0, 1, u - x), Fade(0, 1, v - y)
-
-  def Row(_row):
-    return grid[_row % _rows, x % _columns] * (1 - across) + grid[_row % _rows, (x + 1) % _columns] * across
-
-  return Row(y) * (1 - down) + Row(y + 1) * down
 
 
 def Dome(_u, _v):
@@ -93,22 +74,6 @@ def Collar(_u, _v):
   tile = 0.5 + 0.5 * np.sin(np.floor(angle * 48) * (2 * np.pi * 17 / 48))
   tone = 219 - 187 * heat + 13 * soot + 12 * grain + 21 * tile - 32 * seam
   return tone[..., None] - (4 * heat * (1 - heat))[..., None] * [0, 19, 38]
-
-
-def Sheet(_image):
-  # The hull uses only the upper two rows of the common sheet. Leave their coordinates intact.
-  with Image.open(io.BytesIO(_image)) as image:
-    return np.array(image.resize((2 * TILE, 2 * TILE), Image.Resampling.LANCZOS))
-
-
-def Store(_part, _name, _pixels):
-  buffer = io.BytesIO()
-  Image.fromarray(np.clip(np.rint(_pixels), 0, 255).astype(np.uint8)).save(buffer, format='PNG')
-  document = _part.document
-  document['textures'].append({'source': len(_part.images)})
-  document['images'].append({'name': _name, 'mimeType': 'image/png'})
-  _part.images.append(buffer.getvalue())
-  return {'index': len(document['textures']) - 1}
 
 
 def Domes(_hull):

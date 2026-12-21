@@ -65,13 +65,14 @@ def Mapping(_primitive):
   return mapped, alongU, alongV, normal, tile, np.sqrt(np.abs(det) / area) * SHEET_TEXELS
 
 
-def Mirrored(_primitive, _aft=False):
+def Mirrored(_primitive, _sheet=''):
   """Which triangles lie whole on a lettered tile, closely enough to be read, and are mapped mirrored."""
   mapped, alongU, alongV, normal, tile, texels = Mapping(_primitive)
   # SeatShipMaterials keeps only the top two rows of the common sheet at half resolution.
   # The lower half holds the unlettered pressure dome and nozzle, spanning several old tiles.
-  if _aft:
+  if _sheet in ('Aft finishes', 'Station jackets'):
     texels *= 0.5
+  if _sheet == 'Aft finishes':
     mapped &= tile < 2 * TILES
   lettered = mapped & np.isin(tile, list(LETTERED)) & (texels >= LEAST_TEXELS_A_METER)
   return lettered & (np.einsum('ij,ij->i', np.cross(alongU, alongV), normal) > 0.0), lettered
@@ -97,11 +98,11 @@ def Islands(_triangles, _chosen):
   return list(groups.values())
 
 
-def Turn(_primitive, _aft=False):
+def Turn(_primitive, _sheet=''):
   """Turns the primitive's mirrored lettered islands, and says of each: its tile, its triangles and which way."""
   if 'TEXCOORD_0' not in _primitive.attributes:
     return []
-  mirrored, _ = Mirrored(_primitive, _aft)
+  mirrored, _ = Mirrored(_primitive, _sheet)
   if not mirrored.any():
     return []
   _, alongU, alongV, normal, tile, _ = Mapping(_primitive)
@@ -169,13 +170,13 @@ def Main():
       if 'TEXCOORD_0' not in primitive.attributes:
         continue
       color = part.document['materials'][primitive.material].get('pbrMetallicRoughness', {}).get('baseColorTexture')
-      aft = False
+      sheet = ''
       if color is not None:
         source = part.document['textures'][color['index']]['source']
-        aft = part.document['images'][source].get('name') == 'Aft finishes'
-      lettered += int(Mirrored(primitive, aft)[1].sum())
+        sheet = part.document['images'][source].get('name', '')
+      lettered += int(Mirrored(primitive, sheet)[1].sum())
       islands = {}
-      for tile, count, way, facing in Turn(primitive, aft):
+      for tile, count, way, facing in Turn(primitive, sheet):
         changed = True
         turned += count
         found = islands.setdefault((tile, way, facing), [0, 0])
@@ -183,7 +184,7 @@ def Main():
         found[1] += count
       for (tile, way, facing), (count, triangles) in islands.items():
         print(f'{path.stem}, {names[primitive.material]}: {tile}, {count} island{'' if count == 1 else 's'} of {triangles} triangles facing {facing}, was mirrored {way}')
-      assert not Mirrored(primitive, aft)[0].any(), f'{path.stem}: a lettered tile is still mirrored'
+      assert not Mirrored(primitive, sheet)[0].any(), f'{path.stem}: a lettered tile is still mirrored'
     if write and changed:
       part.Write(path)
   print(f'{"Written" if write else "Counted, nothing written"}: {turned} of {lettered} triangles on lettered tiles turned.')
