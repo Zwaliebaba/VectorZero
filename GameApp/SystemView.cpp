@@ -1328,6 +1328,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const std::vector<CommonLogic::BodyId> offered = OpenOfferPlaces(_feed);
   std::vector<Mark> marks;
   std::vector<std::optional<CommonLogic::Flight>> plans;
+  std::vector<std::pair<std::uint32_t, FlightEnds>> fleetCourses; // a fleet ship in flight, by its id: its course (D411)
   std::vector<CommonLogic::BodyId> settlements;
   for (const CommonLogic::BriefRegion& region : brief.regions)
   {
@@ -1373,12 +1374,13 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     plans.push_back(place.flight);
   }
   // The seat's survey ships, settlers and freighters, from its bases' last reports, carried along the
-  // flights those reports gave (SB.8, D251). A guard ship is the force above.
+  // flights those reports gave (SB.8, D251), and where one is docked away from its base (D411). A guard
+  // ship is the force above.
   for (const CommonLogic::OutpostReading& base : view.Outposts())
   {
     for (const CommonLogic::ShipReport& ship : base.report.fleet)
     {
-      const std::optional<FleetShipPlace> place = PlaceFleetShip(ship, base.report.asOf, system, _feed.now);
+      const std::optional<FleetShipPlace> place = PlaceFleetShip(ship, base.report.body, base.report.asOf, system, _feed.now);
       if (!place.has_value())
       {
         continue;
@@ -1394,11 +1396,17 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       // landed and no report says so, not heard since (D93).
       mark.line = place->unheard              ? L"not heard since " + ClockText(base.report.asOf, _feed.now, _feed.startSinceMonday)
                   : place->flight.has_value() ? BoundLine(system, place->bound, ship.ends.value_or(place->flight->arrival), _feed)
+                  : place->docked             ? L"docked at " + Widen(system.BodyAt(place->bound).name)
                                               : std::wstring(L"your ship");
       mark.priority = place->flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
       mark.bound = place->flight.has_value() ? std::optional<CommonLogic::BodyId>{place->bound} : std::nullopt;
       marks.push_back(std::move(mark));
       plans.push_back(place->flight);
+      if (place->flight.has_value())
+      {
+        // Its course from where it left to where it lands, as a guard ship's journey is drawn (D411).
+        fleetCourses.emplace_back(ship.ship, EndsOf(*place->flight, system, seconds));
+      }
     }
   }
   double fastest = 0.0;
@@ -2262,6 +2270,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     const bool chosen = m_selected.has_value() && m_selected->kind == MapMarkKind::OwnForce && m_selected->index == journey.force.index;
     paint.Line(journey.ends.fromMeters, journey.ends.toMeters, chosen ? 2.6f : 1.5f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.55f));
+  }
+  for (const auto& [ship, ends] : fleetCourses)
+  {
+    const bool chosen = m_selected.has_value() && m_selected->kind == MapMarkKind::Fleet && m_selected->index == ship;
+    paint.Line(ends.fromMeters, ends.toMeters, chosen ? 2.6f : 1.5f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.55f));
   }
   for (const TrackDrawn& track : tracks)
   {

@@ -135,11 +135,24 @@ OwnForcePlace PlaceOwnForce(const CommonLogic::ForceReading& _reading, std::opti
   return place;
 }
 
-std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _ship, CommonLogic::SimTime _reportAsOf,
-                                             const CommonLogic::StarSystem& _system, CommonLogic::SimTime _now)
+std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _ship, CommonLogic::BodyId _home,
+                                             CommonLogic::SimTime _reportAsOf, const CommonLogic::StarSystem& _system,
+                                             CommonLogic::SimTime _now)
 {
-  if (_ship.status != CommonLogic::ShipStatus::Flying || !_ship.departs.has_value() || _ship.kind == CommonLogic::ShipKind::Guard ||
-      _ship.kind == CommonLogic::ShipKind::Trader)
+  if (_ship.kind == CommonLogic::ShipKind::Guard || _ship.kind == CommonLogic::ShipKind::Trader)
+  {
+    return std::nullopt;
+  }
+  if (_ship.status == CommonLogic::ShipStatus::Docked && _ship.body != _home && _ship.body.index < _system.BodyCount())
+  {
+    // Docked away from its base: at the body it is docked at, where the map would otherwise lose it (D411).
+    FleetShipPlace place;
+    place.bound = _ship.body;
+    place.docked = true;
+    place.positionMeters = _system.BodyPositionAt(_ship.body, _now.InSeconds());
+    return place;
+  }
+  if (_ship.status != CommonLogic::ShipStatus::Flying || !_ship.departs.has_value())
   {
     return std::nullopt;
   }

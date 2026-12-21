@@ -50,6 +50,7 @@
 #include <format>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <span>
@@ -2742,6 +2743,78 @@ public:
     Assert::IsTrue(line.starts_with(L"to Marrow · lands "), line.c_str());
     Assert::IsTrue(line.ends_with(GameApp::ClockText(lands, bench.now, CommonLogic::RunStartSinceMonday(bench.brief.system))),
                    line.c_str());
+  }
+
+  // D411: a survey ship in flight is drawn on its course, from where it left to where it lands, as a
+  // guard ship's journey is, and brighter once chosen; one docked away from its base keeps its mark
+  // there, "docked at Veil", while one docked at its base has none.
+  TEST_METHOD(AShipOfYoursIsDrawnOnItsCourseAndWhereItIsDockedAway)
+  {
+    const auto course = [](const SystemBench& _bench, float _radius, float _alpha)
+    {
+      return std::ranges::count_if(_bench.Drawn().Shapes(),
+                                   [&](const NeuronClient::ShapeInstance& _shape)
+                                   {
+                                     return _shape.kind == NeuronClient::ShapeKind::Segment && std::abs(_shape.radius - _radius) < 1e-4f &&
+                                            std::abs(_shape.color[3] - _alpha) < 1e-4f &&
+                                            std::hypot(_shape.x1 - _shape.x0, _shape.y1 - _shape.y0) > 8.0f;
+                                   });
+    };
+    const auto shipTag = [](const SystemBench& _bench)
+    {
+      const auto& tags = _bench.screen.Map().Scene().tags;
+      const auto tag =
+        std::ranges::find_if(tags, [](const GameApp::SceneTag& _tag) { return _tag.mark.has_value() && _tag.name == L"SURVEY SHIP"; });
+      return tag != tags.end() ? std::optional<std::wstring>{tag->line} : std::nullopt;
+    };
+    const auto bench = [](CommonLogic::ShipStatus _status, bool _away)
+    {
+      auto made = std::make_unique<SystemBench>(SYSTEM_TABLET);
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = made->cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = made->now;
+      const CommonLogic::SimTime left = made->now - SimDuration::Hours(1);
+      const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+        made->valen, made->cradle, made->veil, left, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+      Assert::IsTrue(flight.has_value() && flight->arrival > made->now, L"an hour into a flight of hours");
+      CommonLogic::ShipReport ship{5,
+                                   CommonLogic::ShipKind::Survey,
+                                   _status,
+                                   _away ? made->veil : made->cradle,
+                                   made->veil,
+                                   flight.has_value() ? std::optional<SimTime>{flight->arrival} : std::nullopt,
+                                   CommonLogic::ShipErrand::Survey};
+      if (_status == CommonLogic::ShipStatus::Flying)
+      {
+        ship.departs = left;
+      }
+      report.fleet = {ship};
+      made->Hear(report, made->now);
+      made->OnTheMap();
+      return made;
+    };
+
+    const std::unique_ptr<SystemBench> home = bench(CommonLogic::ShipStatus::Docked, false);
+    Assert::IsFalse(shipTag(*home).has_value(), L"docked at its base: the ships strip lists it");
+    const auto baseline = course(*home, 0.75f, 0.55f);
+
+    const std::unique_ptr<SystemBench> flying = bench(CommonLogic::ShipStatus::Flying, false);
+    Assert::AreEqual(baseline + 1, course(*flying, 0.75f, 0.55f), L"its course, drawn");
+    flying->screen.ChooseMark({GameApp::MapMarkKind::Fleet, 5, {}});
+    static_cast<void>(flying->Frame());
+    static_cast<void>(flying->Frame());
+    Assert::AreEqual(baseline, course(*flying, 0.75f, 0.55f), L"chosen, its course is no longer the faint one");
+    Assert::IsTrue(course(*flying, 1.3f, 1.0f) >= 1, L"and is drawn bright");
+
+    const std::unique_ptr<SystemBench> away = bench(CommonLogic::ShipStatus::Docked, true);
+    away->screen.ChooseMark({GameApp::MapMarkKind::Fleet, 5, {}});
+    static_cast<void>(away->Frame());
+    static_cast<void>(away->Frame());
+    const std::optional<std::wstring> line = shipTag(*away);
+    Assert::IsTrue(line.has_value() && *line == L"docked at Veil", line.value_or(L"no tag").c_str());
+    Assert::AreEqual(baseline, course(*away, 0.75f, 0.55f), L"docked: no course");
   }
 
   // C-03, P-03: on a phone, the folded panel's bar gives the count and when the next news is due, and the
