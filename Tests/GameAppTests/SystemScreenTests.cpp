@@ -2875,7 +2875,8 @@ public:
     const std::unique_ptr<SystemBench> out = bench(shadow);
     Assert::AreEqual(baseline + 1, course(*out), L"its course out, drawn");
     const std::wstring shadowing = tagOf(*out, 3, L"shadowing ");
-    Assert::IsTrue(shadowing == L"shadowing ERRAND · back " + GameApp::ClockText(shadow->lands, now, start), shadowing.c_str());
+    Assert::IsTrue(shadowing == L"shadowing ERRAND · back " + GameApp::ClockText(shadow.value_or(CommonLogic::Trip{}).lands, now, start),
+                   shadowing.c_str());
 
     // A scout of Veil nine hours out, braking for home.
     const std::optional<CommonLogic::Trip> scout =
@@ -2884,7 +2885,8 @@ public:
     const std::unique_ptr<SystemBench> home = bench(scout);
     Assert::AreEqual(baseline + 1, course(*home), L"its course home, drawn");
     const std::wstring scouting = tagOf(*home, 3, L"scouting ");
-    Assert::IsTrue(scouting == L"scouting Veil · back " + GameApp::ClockText(scout->lands, now, start), scouting.c_str());
+    Assert::IsTrue(scouting == L"scouting Veil · back " + GameApp::ClockText(scout.value_or(CommonLogic::Trip{}).lands, now, start),
+                   scouting.c_str());
 
     // Heard to have rejoined its guard, the shadow is reported at no strength, and is no ship.
     const std::unique_ptr<SystemBench> rejoined = bench(shadow);

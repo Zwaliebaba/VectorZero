@@ -132,7 +132,8 @@ void SerializeAway(NeuronCore::SaveArchive& _archive, std::optional<T>& _value, 
   _serializeValue(*_value);
   if (present == AWAY_ON_TRIP)
   {
-    if (_archive.IsReading())
+    // Written only with a trip; read into a new one.
+    if (!_trip.has_value())
     {
       _trip.emplace();
     }

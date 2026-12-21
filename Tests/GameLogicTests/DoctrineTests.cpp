@@ -247,9 +247,12 @@ struct ShadowOut
   const ForceId shadow{static_cast<std::uint16_t>(forces + 1)};
   for (int second = 0; second < 3'600; ++second)
   {
-    if (universe.Truth().ForceCount() > shadow.index && universe.Truth().ForceAt(shadow).trip.has_value())
+    if (universe.Truth().ForceCount() > shadow.index)
     {
-      return {raider, shadow, *universe.Truth().ForceAt(shadow).trip};
+      if (const std::optional<CommonLogic::Trip>& trip = universe.Truth().ForceAt(shadow).trip; trip.has_value())
+      {
+        return {raider, shadow, *trip};
+      }
     }
     static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(1)));
   }
@@ -409,7 +412,8 @@ public:
     const CommonLogic::Trip& trip = out.trip;
     const CommonLogic::StarSystem& system = universe.System();
     Assert::IsTrue(trip.kind == CommonLogic::TripKind::Shadow && trip.subject == out.raider.index && trip.home == PALE_HARBOR);
-    Assert::IsTrue(universe.Truth().ForceAt(out.shadow).shadowing->back == trip.lands);
+    const auto& shadowing = universe.Truth().ForceAt(out.shadow).shadowing;
+    Assert::IsTrue(shadowing.has_value() && shadowing->back == trip.lands);
     Assert::AreEqual(std::int64_t{0}, (trip.passes - trip.departure).InMilliseconds() % SimDuration::Minutes(1).InMilliseconds());
 
     const double passes = trip.passes.InSeconds();
