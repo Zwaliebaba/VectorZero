@@ -106,9 +106,10 @@ class ReportTests(unittest.TestCase):
     self.assertAlmostEqual(5 / 3, self.report.first_three_mean)
     self.assertAlmostEqual(4 / 3, self.report.last_three_mean)
 
-  def test_both_readings_of_the_median_by_day_four(self) -> None:
+  def test_the_median_length_and_the_mean_actions_are_read_by_day(self) -> None:
+    # D381: the median is measured by day and no longer a criterion; C-64: the actions a visit beside it.
     self.assertEqual([840, 1260, 600, None, 900, 1800, 450], self.report.median_by_day)
-    self.assertEqual(720, self.report.median_first_four)
+    self.assertEqual([3.5, 0.5, 3, None, 0, 1, 1.5], self.report.actions_by_day)
 
   def test_the_first_session_is_placed_in_its_visit(self) -> None:
     self.assertEqual('+0d 00:20:00.000 Mon 19:20, in visit 1', self.report.first_session)
@@ -129,7 +130,7 @@ class ReportTests(unittest.TestCase):
     second = Report.Measure(FIXTURE, 2)
     self.assertEqual([0] * 7, second.per_day)
     self.assertEqual(0, second.returned)
-    self.assertIsNone(second.median_first_four)
+    self.assertEqual([None] * 7, second.actions_by_day)
 
   def test_empty_visits_are_those_with_no_decision(self) -> None:
     self.assertEqual(2, self.report.empty)
@@ -140,9 +141,9 @@ class ReportTests(unittest.TestCase):
     with contextlib.redirect_stdout(output):
       Report.PrintWeeks(FIXTURE)
     lines = output.getvalue().splitlines()
-    self.assertEqual('   1       6 of 7       9      2       9           0           0       -       -     -         -     0        0'
+    self.assertEqual('   1       6 of 7       9      2      1.7       9           0           0       -       -     -         -     0        0'
                      '        0        0', lines[2])
-    self.assertEqual('   4       0 of 7       0      0       0           0           0       -       -     -         -     0        0'
+    self.assertEqual('   4       0 of 7       0      0        -       0           0           0       -       -     -         -     0        0'
                      '        0        0', lines[5])
     self.assertEqual('Colony founded, which G1B asks for by day 28: not yet', lines[8])
 
@@ -162,7 +163,7 @@ class ReportTests(unittest.TestCase):
       output = io.StringIO()
       with contextlib.redirect_stdout(output):
         Report.PrintWeeks(run)
-      self.assertEqual('   2       2 of 7       2      0       2           0           0       -       -     -         -     2        1'
+      self.assertEqual('   2       2 of 7       2      0      2.5       2           0           0       -       -     -         -     2        1'
                        '        1        1', output.getvalue().splitlines()[3])
 
   def test_a_request_answered_once_the_run_stopped_counting_is_left_out(self) -> None:
@@ -267,10 +268,39 @@ class ReportTests(unittest.TestCase):
       with contextlib.redirect_stdout(output):
         Report.PrintWeeks(run)
       lines = output.getvalue().splitlines()
-      self.assertEqual('   1       6 of 7       9      2       9           0           0      15       -     -        15     0        0'
+      self.assertEqual('   1       6 of 7       9      2      1.7       9           0           0      15       -     -        15     0        0'
                        '        0        0', lines[2])
-      self.assertEqual('   2       2 of 7       2      0       2           0           0       5     20%   80%         0     0        0'
+      self.assertEqual('   2       2 of 7       2      0      2.5       2           0           0       5     20%   80%         0     0        0'
                        '        0        0', lines[3])
+
+  def test_orders_are_counted_by_kind_with_station_works_named(self) -> None:
+    # C-64: every kind logged, the most first, and station work's own by name, a kind not sent at 0.
+    with tempfile.TemporaryDirectory() as folder:
+      run = Path(folder)
+      WeekTwo(run, [])
+      WriteOrders(run, [
+        Order('+8d 00:31:00.000 Tue 19:31', 'set-run', 'player', 1),
+        Order('+8d 00:32:00.000 Tue 19:32', 'prospect', 'hint', 2),
+        Order('+8d 00:35:00.000 Tue 19:35', 'set-run', 'player', 3),
+        Order('+9d 01:02:00.000 Wed 20:02', 'move-works', 'hint', 4),
+        Order('+9d 01:05:00.000 Wed 20:05', 'build', 'player', 5),
+      ])
+      report = Report.Measure(run, 2)
+      self.assertEqual({'set-run': 2, 'build': 1, 'move-works': 1, 'prospect': 1}, report.kinds)
+      self.assertEqual('Orders by kind: set-run 2, build 1, move-works 1, prospect 1. Station work: set-run 2, prospect 1, '
+                       'move-works 1, move-foot 0, build-parts 0, point-array 0.', Report.KindsLine(report))
+    self.assertEqual('Orders by kind: not logged (no Orders.csv).', Report.KindsLine(self.report))
+
+  def test_each_visit_is_printed_with_its_actions(self) -> None:
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+      Report.Print(FIXTURE, self.report)
+    lines = output.getvalue().splitlines()
+    self.assertEqual('Visit  Day  Local start                 Length       Actions', lines[3])
+    self.assertTrue(lines[4].endswith('        5'), lines[4])
+    self.assertIn('Mean actions a visit a day: day 1 3.5, day 2 0.5, day 3 3.0, day 4 -, day 5 0.0, day 6 1.0, day 7 1.5. '
+                  'D376 sets about 20; measured, not a criterion.', lines)
+    self.assertFalse(any('criterion of D116' in line for line in lines), 'D381 drops the line for a visit\'s length')
 
   def test_a_week_logged_in_part_says_so(self) -> None:
     # Two of week 2's five orders came before Orders.csv was written: the split is of the three logged.

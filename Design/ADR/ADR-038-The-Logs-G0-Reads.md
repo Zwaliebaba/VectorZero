@@ -174,6 +174,19 @@ The run host hands the origin to the recorder and never to `Universe::Submit`. S
 
 **Tests.** `SeatReadingTests`' `AVisitsCsvUnderAnotherHeaderIsSetAside`: a file in another header is set aside whole and the two visits after it are numbered 3 and 4. `VisitLogTests` and `RunLogTests` pin the new header and rows. `TestReport.py`'s `test_a_visits_file_set_aside_is_read_with_the_new_one` splits the fixture's week across an older-header `Visits-old.csv` and a new `Visits.csv`, and reads the same week from the two as from one.
 
+## Extended by C-64: the actions a visit and the orders by kind (21 December 2026)
+
+D376 sets a visit at about 15 minutes and about 20 actions, and D381 drops D116's line for a visit's length. Station work (`Game/Station-Work.md`) adds six orders a player sends by hand: `set-run`, `prospect`, `move-works`, `move-foot`, `build-parts` and `point-array`. The run's log already names each in `Orders.csv`'s `kind` (`CommonLogic::OrderKindWord`, which `RunLogTests`' `EachOrderKindAndOriginHasItsOwnWord` covers for all 28 kinds), so nothing the game writes changes. The report changes:
+- **The actions a visit.** Each visit's row prints its `actions_taken`, and a line prints their mean on each day of the week, against D376's about 20, measured and not a criterion. `--weeks` adds the week's mean as a column. A mean and not a median: a visit's actions are few and lumpy, and a median of 2, 3 and 11 hides the visit that did the work.
+- **The orders by kind.** A line prints the week's orders by `kind`, most first, then the six of station work by name, each with its count, nought included, so a week without a look reads as one.
+- **A visit's length.** The median a day is still printed, labelled measured and not a criterion (D381). The median over the first four days, printed beside the old criterion since D168, is not.
+
+`Report` loses `median_first_four` and gains `actions_by_day` and `kinds`; `ReadOrderOrigins` becomes `ReadOrders`, which keeps each row's kind beside its visit and origin.
+
+**Measured,** on a run of the newcomer bench of ADR-042 through day 28, three visits a day, logged by its own build. The report reads it whole. Week 1 to week 4 hold 3.8, 4.0, 3.7 and 3.9 actions a visit, and station work is most of them: in week 1, 35 looks, 25 runs set and 1 move of 72 orders; in week 4, 37 looks and 28 runs of 81. The bench never moves its foot, builds parts once and never points the Array at the sky. It is a scripted newcomer doing what the hints teach and no more, so its count is a floor and not a forecast of a player's: the model's is 9 to 14 a visit (`Game/Station-Work.md`, "A visit, on paper").
+
+**Tests.** `TestReport.py`'s median test becomes `test_the_median_length_and_the_mean_actions_are_read_by_day`, which reads the fixture's actions a day as 3.5, 0.5, 3, none, 0, 1 and 1.5, and the week lines gain their actions, 1.7, none and 2.5. `test_orders_are_counted_by_kind_with_station_works_named` reads the fixture's kinds, the six named with their noughts. `test_each_visit_is_printed_with_its_actions` reads a visit's row.
+
 ## What it forecloses
 
 - Counting G0's returns by the run's clock.

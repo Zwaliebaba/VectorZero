@@ -1,6 +1,6 @@
 # G0's day 0: the owner's runs (C-12)
 
-**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11, rewritten on 18 December 2026, and carried past C-44 to C-54 on 20 December 2026. By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, before the newcomer plays, and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in and a newcomer is found. The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 12 collects them.
+**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11, rewritten on 18 December 2026, carried past C-44 to C-54 on 20 December 2026, and written for station work, C-56 to C-67, on 21 December 2026 (C-64). By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, on the build with station work (D382), and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in; the gates are then the owner's alone (D372). The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 12 collects them.
 
 ## 0. The builds
 
@@ -145,15 +145,18 @@ Start the run from the developer page's new run. It opens on the arrival (D315):
 
 Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 
-1. Start from an empty run folder, as in section 2, and play it in real time, visiting when the game says the next news comes. One run per device is the plan.
-2. Run `python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"` (Python 3.11 or later) and send the leader its output, with anything that looked wrong, the device and the day.
+1. Start from an empty run folder, as in section 2, and play it in real time, visiting when the game says the next news comes. One run per device is the plan. The week holds the station's work: each works' run is set before it ends, the ground is read with the Array's looks, and a works or the foot moves when a field reads richer. Its hints come after the first session's (ADR-086, "Extended by C-63").
+2. Run `python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"` (Python 3.11 or later) and send the leader its output, with anything that looked wrong, the device and the day. It prints the mean actions a visit by day, against D376's about 20, and the orders by kind, the station's work named. Once the run reaches day 28, send `--weeks` too.
 3. Say what the models' load took on the tablet, from the launch's timeline: ADR-076 and ADR-077 have only CI's x64 figures ("Not measured").
+4. **The ground's view on the device (C-61).** Open it from Power in the outpost's stats, on the tablet in landscape and in portrait, and on x64 in a window as narrow as a phone. Judge whether a field is hit by a finger the first time, whether the five run chips fit in a row, and whether a reading's patches read over the ground and its age shows. Take `--frame-log` with the ground open, as section 4 does.
+5. **The sky look (C-63).** From a far body's card on the system map, point the Array there, and see the answer come back with its age.
 
 ## 12. What the leader needs back
 
 | What | Where it goes |
 |---|---|
 | G0Report's output, for each device | `MvpPlan.md` section 15 |
+| The ground's view and the sky look on the device; the station's work in the report | `Game/Station-Work.md`, "The ground", "The sky" and "A visit, on paper"; D408, D409 |
 | The H table filled in | `Playtests/SystemMapHardware.md`, the Result column |
 | The red: `#DB7272` or keep | D207's row, `UIDesignSystem.md` |
 | The lit look; lines for the 3D view, the night fill and the stats column | `Game/Station.md` section 9; ADR-045, ADR-047 |
