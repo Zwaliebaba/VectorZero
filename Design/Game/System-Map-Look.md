@@ -268,6 +268,13 @@ At the full system the inner moons sit on Hollin's disc (D236). Tessaly Reach is
   - No image, and no third-party art (R14 and the owner's content rule).
   - The backdrop is fixed to the camera's turn, not its pan, so it reads as far away.
 - **The grid is dropped.** A faint radial scale on the plane can come back if play shows a need for one.
+- **The player's ships are drawn as hulls, and their courses in full (D412, after D411).**
+  - A ship is a small hull in the accent, with a soft halo so it reads against the backdrop: fins, a body, a tapered nose and a light along its spine.
+  - In flight its nose points along its course while it accelerates and coasts, and turns about once it brakes, as the drive flies it from rest to rest. While it burns, its drive's plume reaches out behind it: white-hot at the nozzle in `focus`, a glow beyond in `motion`. An outline, with no plume, is a ship presumed or not heard since (D93).
+  - Its course: a faint glow along the whole of it, dashed where the ship has flown, bright ahead of it, a short tick across it where the drive turns, and a ring where it lands. Chosen, it is brighter and wider.
+  - A ship at a body is parked on a short orbit beside the body's disc, up and to the right, its orbit's trail fading behind it, so that the disc stays in sight; each further ship there stands a step farther round. Its tag stands beside it, not over the disc.
+  - Each colour is a theme token (AC-20): amber keeps meaning "requires attention" (D223), so the plume is not amber.
+  - Nothing moves while the map is still: the plume does not flicker, so the map draws no frames that its ships' motion does not ask for.
 - **Tags are compact:**
   - a thin bar;
   - the name in capitals, about 2.9 mm;

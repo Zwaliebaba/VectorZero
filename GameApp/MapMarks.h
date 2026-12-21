@@ -100,6 +100,24 @@ inline constexpr NeuronClient::Color MARK_TRADER_COLOR = NeuronClient::DEFAULT_T
 /// Draws a mark of _shape, _radius about _center.
 void DrawMarkShape(NeuronClient::DrawList& _draw, MarkShape _shape, NeuronClient::Point _center, float _radius, NeuronClient::Color _color);
 
+/// The drive's plume, theme tokens as every overlay colour is (AC-20): white-hot at the nozzle in
+/// `focus`, and the glow beyond it in `motion`, what is under way (D412).
+inline constexpr NeuronClient::Color ENGINE_CORE_COLOR = NeuronClient::DEFAULT_THEME.focus;
+inline constexpr NeuronClient::Color ENGINE_GLOW_COLOR = NeuronClient::DEFAULT_THEME.motion;
+
+/// How one of the player's ships is drawn on the map (D412).
+struct ShipGlyph
+{
+  NeuronClient::Point nose = {0.0f, -1.0f}; // the way its nose points, in the window: a unit vector
+  bool burning = false;                     // its drive is lit: a plume from the stern
+  bool hollow = false;                      // its outline alone: presumed, or not heard since (D93)
+};
+
+/// Draws one of the player's ships as a hull about _center, _radius from its middle to its stern: a
+/// soft halo, then its plume while it burns, then the hull, its nose along _glyph.nose (D412).
+void DrawShipGlyph(NeuronClient::DrawList& _draw, NeuronClient::Point _center, float _radius, NeuronClient::Color _color,
+                   const ShipGlyph& _glyph);
+
 /// What is written beside a track's mark: its state's word and how old it is. "Held · seen 4 min
 /// ago", "Held · stops Tue 14:05", "On rails · dark 3 h 12 min", "Bounded · dark 5 h 0 min",
 /// "Lost since Tue 02:00".
@@ -128,12 +146,13 @@ struct OwnForcePlace
                                           CommonLogic::SimTime _now);
 
 /// Where the seat believes one of its ships that does not fly as a force is: a survey ship, a settler
-/// or a freighter on its convoy (SB.8, D251).
+/// or a freighter on its convoy (SB.8, D251), or one its base reports docked away from it (D411).
 struct FleetShipPlace
 {
   CommonLogic::Vec2 positionMeters;
   std::optional<CommonLogic::Flight> flight; // the flight its base last reported, until it should have landed
-  CommonLogic::BodyId bound;                 // where that flight lands
+  CommonLogic::BodyId bound;                 // where that flight lands, or where it is docked
+  bool docked = false;                       // the report has it docked at `bound`, away from its base (D411)
   // Its flight should be over and the report is from before it landed: where it is now, the report
   // did not cover, and it is drawn as an outline, "not heard since" (D93).
   bool unheard = false;
@@ -141,10 +160,12 @@ struct FleetShipPlace
 
 /// One ship of a base's report at _now, carried along its flight planned again from where and when
 /// it left, as a force's is (MvpPlan 3.5). Once the flight should be over it is at its end, and before
-/// it leaves, where it waits. Nothing for a ship the report has docked or founding, a guard ship,
-/// which is drawn as the force it flies as, or a report with no departure.
-[[nodiscard]] std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _ship, CommonLogic::SimTime _reportAsOf,
-                                                           const CommonLogic::StarSystem& _system, CommonLogic::SimTime _now);
+/// it leaves, where it waits. A ship the report has docked away from its base's body, _home, is at the
+/// body it is docked at (D411). Nothing for a ship docked at _home or founding, a guard ship, which is
+/// drawn as the force it flies as, or a flying ship whose report has no departure.
+[[nodiscard]] std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _ship, CommonLogic::BodyId _home,
+                                                           CommonLogic::SimTime _reportAsOf, const CommonLogic::StarSystem& _system,
+                                                           CommonLogic::SimTime _now);
 
 /// How far a governed colony has faded at _now, from none of a far place's fade to all of it (D250):
 /// none while its report is on time, that is while a summary sent a day after its newest report

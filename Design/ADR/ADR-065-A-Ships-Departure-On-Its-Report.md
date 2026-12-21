@@ -25,6 +25,14 @@ A docked or founding ship, a guard ship (drawn as its force) and a report withou
 - It takes a tap and opens an own ship's card.
 - `MapSubject::Kind::Ship` is what the map reports was chosen.
 
+## Amended by D411
+
+The owner chose on 21 December 2026, after a played survey ship landed at Veil and left the map, that such a ship is drawn as a guard ship is in two more ways:
+- **Its course.** In flight, a line from where it left to where it lands, between the flight's ends as `EndsOf` gives them, as a force's journey is drawn: brighter and wider once it is chosen.
+- **Docked away.** `PlaceFleetShip` takes the body of the ship's base. A ship the report has docked at another body is placed there, `FleetShipPlace::docked`, with no flight, and its tag reads "docked at Veil". A ship docked at its base still gives no mark, and a founding settler none.
+
+Neither changes the report or the save: a docked ship's body was already in it. `MapMarksTests` and `SystemScreenTests::AShipOfYoursIsDrawnOnItsCourseAndWhereItIsDockedAway` hold both.
+
 ## What it forecloses
 
 - `ShipStatus` keeps below 0x80 for as long as the flag rides on its byte. Another field added to `ShipReport` would need a flag of its own, or a format that no longer lifts stage A's save.

@@ -465,6 +465,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
   - An open offer or an own ship bound there shows on the tag.
   - This restores D176 and ADR-040's age stamp, which the 3D tag dropped (SystemScene.cpp:371-374).
 - **A home-group body with no survey** reads "Live · not surveyed", not "No report yet" (D81).
+- **A survey ship, a settler or a freighter** is drawn as a guard ship is (D251, D411). In flight, its course is drawn from where it left to where it lands, brighter once it is chosen, and its tag reads "to Veil · lands 23:06". Docked away from its base, its mark stays at that body, "docked at Veil", and takes a tap to its card. Docked at its base it has no mark, as the ships strip lists it there; a settler founding is its settlement.
 - **A contact's tag** reads in words and time: "in sight · could reach Cradle Thu 20:45", or the dark states' plain words with "dark 3 h". Today it reads "CONTACT 1 / Held". A contact of a raid the seat has heard is named UNKNOWN SHIPS until a sighting or a siege names it, then RAIDERS (D399), and its line keeps the hour: "inbound for Cradle · Day 4 09:42", then "besieging Cradle" (D284). The contact's card wraps the line under its name, so a long one is read whole.
 
 **M45. Precision.**
