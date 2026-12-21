@@ -1,6 +1,6 @@
 # Vector:Zero: Station Work
 
-**Status.** Eighteen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391, D392 and D393, taken by the owner on 20 December 2026, and D394 holds the leader's readings in building C-57 until the owner confirms them. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. C-57, several works in the core, is built (ADR-084), and so is C-62, the board, for sites and staff; the rest is not. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The model has played parts and the ground of D391 (C-65, section 4), and the owner has answered its two questions (D393). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
+**Status.** Eighteen decisions stand on this page, D374, D375, D376, D377, D378, D379, D380, D382, D383, D384, D385, D386, D387, D388, D389, D391, D392 and D393, taken by the owner on 20 December 2026, and D394 holds the leader's readings in building C-57, confirmed by the owner as they stand on 21 December 2026. D381, of the same day, is on `Game/Stage-A.md` 2.8, and D390 is in `Plan.md` section 5. Everything under **Proposed** is the leader's and is no rule until the owner takes it. C-57, several works in the core, is built (ADR-084), and so is C-62, the board, for sites and staff; the rest is not. Its build is items C-56 to C-67 of [the plan](../Plan.md), in the order of section 7. The model has played parts and the ground of D391 (C-65, section 4), and the owner has answered its two questions (D393). The pacing model has played it (C-56, section 4): its figures are the model's, on a greedy player, and none is measured on a build or decided.
 
 ## 1. What is decided
 
@@ -112,7 +112,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 
 **Built (C-66, ADR-087).** The home holds a count of parts. An order makes a batch: one part, for 2 materials and 3 hours, in the Shipyard's queue beside the ships. A batch takes a slot of the queue and no berth, and when it is done its parts join the count. A level from the fourth up at the home spends its parts when it is ordered. Without them it is refused as "Needs 1 part; 0 held. The Shipyard makes them." That refusal is asked after the others and before the goods. Away from home a batch is refused, and a colony's levels need none. A canceled batch gives back its goods, and a canceled build its parts, as D389 has it. No screen orders a batch until C-67; until then the Shipyard's queue names one "Parts, a batch of 1". The lift gives no parts. D261's charter raises the Ice Works to level 4, so where a level the hints want lacks only parts, the hint points at a batch at the Shipyard first. Without that hint the newcomer's bench founded on day 24, since the hint kept pointing at a level the run refused; with it, the bench founds on day 22 at 08:54, as it did before parts. No other scaffold that plays days reaches a fourth level at home.
 
-**The leader's readings (D404),** until the owner confirms them:
+**The leader's readings (D404),** confirmed by the owner as they stand on 21 December 2026:
 - Command needs parts from its fourth level, as every module but Defences does;
 - parts are spent when the level is ordered, as its goods are, and the build holds no record of them: a cancel works out what it gave back from the level;
 - a batch is paid when it is ordered, as a ship is, and holds a slot of the queue while it waits;
@@ -123,7 +123,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 
 **Built (C-67).** Parts are on screen. The Shipyard's sheet at home has a section "Parts · 0 held" above the ships, with one row, "A batch of 1 part": its cost, its time and when it would end, and Make, or why not. A level that needs parts shows them beside its goods on its site's sheet, as "2 of 0", and its refusal says "Needs 2 parts; 0 held. The Shipyard makes them." The board's head names the parts at home. The parts hint of C-66 now opens a sheet that can make them.
 
-**The leader's readings (D405),** until the owner confirms them:
+**The leader's readings (D405),** confirmed by the owner as they stand on 21 December 2026:
 - the batch sits above the ships, in its own section, so that the row a hint points at is never below the fold on a phone;
 - its button says Make where a ship's says Order;
 - a level's parts take a third box beside the goods, shown only where the level needs any;
@@ -166,7 +166,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - The board shows power beside sites and staff.
 - Richness reaches output with the runs (C-59), and a field's reading reaches the seat with the looks (C-60).
 
-**The leader's readings (D398),** until the owner confirms them:
+**The leader's readings (D398),** confirmed by the owner as they stand on 21 December 2026:
 - a lifted save's ground is drawn from its generator as it was saved;
 - each works starts on the free field nearest the foot;
 - a station already over its power keeps working, and a move that draws less is always allowed;
@@ -187,7 +187,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - **Set aside:** a run that renews itself (D386), and all of C-61 at once.
 - A newcomer who sets runs and does nothing else does not found a colony by day 28, nor by day 42, on the bench's seed. Its two first fields drift down and thin, to about 0.6 of the plain rate by day 17. The settler is sent on day 21, and the founding fails when the raid on the colony comes. Moving a works off a thinned field to a richer one founds on day 22 at 08:54, against day 22 at 20:23 before the runs. So a newcomer must be shown the move: until the looks (C-60) and a hint for it (C-63), the bench reads the fields from the run's own save.
 
-**The leader's readings (D400),** until the owner confirms them:
+**The leader's readings (D400),** confirmed by the owner as they stand on 21 December 2026:
 - the first expedition's works, and a works just built, start on the half-day run, and a lifted save's start on a day's;
 - output is rounded to the nearest tenth, at the richness of the ground's last step;
 - thinning by the run's rate is rounded down at each step, to 10, 9, 8, 6 and 5 thousandths a step;
@@ -197,7 +197,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 
 **Built (C-60, ADR-086).** The home's Array earns looks: 8, 10, 12 or 14 a day by its level, up to a day's worth, and a new Array starts with half a day's. A look spent on a field reads its ore and its ice: a word at Array 1, poor, fair or rich, and a figure from Array 2. The field keeps the reading with its time, and the seat holds it from the outpost's report. Pointing the home's array at the sky spends a look too. With none held, either order is refused as "The Array has no look to spend." No screen shows a reading until C-61. The newcomer still builds no Array before C-63's hints, so its bench reads the fields from the run's save.
 
-**The leader's readings (D401),** until the owner confirms them:
+**The leader's readings (D401),** confirmed by the owner as they stand on 21 December 2026:
 - looks are the home's alone, with its ground; a colony's Array earns none and points its array as before, at no cost;
 - a look is earned the moment it is due, with none lost to rounding; nothing is earned while the Array is full, and earning goes on from the moment one is spent;
 - a raised Array keeps what it earned at its old level, and an Array standing in a lifted save starts with half a day's;
@@ -227,7 +227,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - **A fix.** With every site taken, a new works on a field was offered as the next level of the works already built, and could be refused as "Needs 0 parts". It is now refused for the site.
 - **Pictures** on the three sizes are the owner's.
 
-**The leader's readings (D408),** until the owner confirms them:
+**The leader's readings (D408),** confirmed by the owner as they stand on 21 December 2026:
 - a figure of Array 2 is drawn by its word too, and the words stand beside it in the sheet;
 - a reading's glow halves over its first three days and holds there;
 - a patch keeps within half the least distance between fields;
@@ -244,7 +244,7 @@ A look at the sky is pointed at a group or a body, and the answer comes back wit
 
 One view of every module and level: what stands, what can be built now, and what is locked and by what. The gates are built already: Command's level for the sites, the queue, the crews and how high a module may go; the Lab's for a tier; the Shipyard's for a hull; and the staff a module needs (`Game/Outpost-Modules.md` 3.1). The board shows the three budgets of the ground as counts used and held: sites, staff and power. It lists only what has a rule, as the Lab does (D287).
 
-**Built (C-62).** The board is a sheet named "Modules" in the place of a site's sheet. It opens from the sites and the staff in the outpost's stats, and on a phone from the stats' one line. Its head gives sites, staff and power as counts used and held; power joined them with C-58. Each kind of module has a row: its name and the levels it stands at ("Mine 3 · 1"), a chip for each level its table has, and a line that says what holds its next level and its first locked level ("Level 4 is in the queue. Level 6 needs Command 3."). A chip is filled where a level stands, amber while queued, ringed where it can be queued now, outlined while it waits or follows, and dim where it is locked. A row whose next level can be queued now opens its site's sheet on that level. Rows that do not fit are paged. **The leader's readings (D395),** until the owner confirms them: where the board opens, its name, the six steps of a level and their chips, a works' next level as its highest one's, a row that opens its site's sheet, and paging in place of scrolling.
+**Built (C-62).** The board is a sheet named "Modules" in the place of a site's sheet. It opens from the sites and the staff in the outpost's stats, and on a phone from the stats' one line. Its head gives sites, staff and power as counts used and held; power joined them with C-58. Each kind of module has a row: its name and the levels it stands at ("Mine 3 · 1"), a chip for each level its table has, and a line that says what holds its next level and its first locked level ("Level 4 is in the queue. Level 6 needs Command 3."). A chip is filled where a level stands, amber while queued, ringed where it can be queued now, outlined while it waits or follows, and dim where it is locked. A row whose next level can be queued now opens its site's sheet on that level. Rows that do not fit are paged. **The leader's readings (D395),** confirmed by the owner as they stand on 21 December 2026: where the board opens, its name, the six steps of a level and their chips, a works' next level as its highest one's, a row that opens its site's sheet, and paging in place of scrolling.
 
 ### A visit, on paper
 
@@ -264,7 +264,7 @@ A tap on each opens the ground on its field. The scripted newcomer of ADR-042 se
 - **The ground's firsts come after the first sitting.** The newcomer bench first shows the run at 8 hours and the move at 3 days 8 hours. The look is pending from day 1 and first shown at day 3: the first session's hints hold both places on the rail until then.
 - **The founding.** A newcomer on the hints founds its colony on day 22 at 08:54, the same moment as C-61's bench, which read the save; before station work it founded on day 22 at 20:23. Taught by the hints, from its own view, it does as well as the bench that read the save.
 
-**The leader's readings (D409),** until the owner confirms them:
+**The leader's readings (D409),** confirmed by the owner as they stand on 21 December 2026:
 - a run's hint shows 12 hours ahead, which a player who comes twice a day would not be back before (D376);
 - the first run comes before the first session's builds, since a works whose run has ended makes nothing, and the look and the move after them;
 - a move's hint asks 115%, the newcomer's own rule;
@@ -276,7 +276,7 @@ A tap on each opens the ground on its field. The scripted newcomer of ADR-042 se
 
 **Measured (C-64).** The newcomer bench, through day 28, takes 3.8 to 4.0 actions a visit in each week, and station work is most of them: 61 of week 1's 72 orders, 65 of week 4's 81. It never moves its foot and never looks at the sky. A floor, from a player who does what the hints teach and no more; the model's 9 to 14 is the player who reads the ground well. The gap from either to D376's 20 is what G0 reads.
 
-**The leader's readings (D410),** until the owner confirms them:
+**The leader's readings (D410),** confirmed by the owner as they stand on 21 December 2026:
 - the actions a visit are printed as a mean, since a median of a few lumpy counts hides the visit that did the work;
 - the median visit over the first four days, printed beside D116's old line since D168, is no longer printed;
 - G0's debrief gains question 19, whether the station's work felt like choices or upkeep and whether a run's end brought a wanted visit, and G1B's gains question 6, whether it kept its place once the colony needed the player too. The debriefs are the owner's (D188); these follow from section 5's "whether the work is wanted is G0's to say";
@@ -447,7 +447,7 @@ A tap on each opens the ground on its field. The scripted newcomer of ADR-042 se
 | C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; a look at the sky from the system map, its order naming a group or a body (D408); D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md`. Built: the three ground hints, the body's card points the Array, and the newcomer tends the ground from its view (D409) | The first sitting measured again against D50: 29 minutes, no wait over 7; the colony founded on day 22 | C-61, C-67 |
 | C-64 | The logs and the gates: the run's log and `Tools/G0Report` name the new orders and print the actions a visit; D116's line for a visit's length leaves the report (D381); both gates of `MvpPlan.md` section 15 and `Playtests/C12-RunSheet.md` written for station work. Built: the report prints the actions a visit and the orders by kind, and the gates and the run sheet read station work (D410) | The report reads a log of the new build: the bench's run through day 28, 3.8 to 4.0 actions a visit | C-63 |
 
-**C-57's readings (D394).** The leader's, until the owner confirms them, made in building C-57 (ADR-084):
+**C-57's readings (D394).** The leader's, made in building C-57 and confirmed by the owner as they stand on 21 December 2026 (ADR-084):
 - An order to build or cancel a Mine or an Ice works names its site, an upgrade too, so that a second is told from the first. Other kinds keep D85's rule.
 - The first works of a kind keeps its place in the core, and a second is held beside it. When the first goes, the one on the lowest site takes its place.
 - On the station's ground, a further works stands half a step farther out on its callout's side than the one before it.
