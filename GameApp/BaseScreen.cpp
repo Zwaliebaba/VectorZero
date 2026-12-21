@@ -1011,12 +1011,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     // The works' Ground tab (D417): the ground, on the field the works stands on.
     if (sheet.ground)
     {
-      const GroundView ground = _orders.Ground();
+      const GroundView below = _orders.Ground();
       const auto field =
-        std::ranges::find_if(ground.fields, [site](const GroundField& _field)
+        std::ranges::find_if(below.fields, [site](const GroundField& _field)
                              { return _field.works.has_value() && _field.works->site == static_cast<std::int32_t>(site); });
       OpenGround();
-      if (field != ground.fields.end())
+      if (field != below.fields.end())
       {
         m_ground.Select(field->index);
       }
