@@ -158,6 +158,9 @@
     <ClCompile Include="SweepTests.cpp">
       <Filter>Doctrine</Filter>
     </ClCompile>
+    <ClCompile Include="TripTests.cpp">
+      <Filter>Operations</Filter>
+    </ClCompile>
     <ClCompile Include="UniverseTests.cpp">
       <Filter>Universe</Filter>
     </ClCompile>

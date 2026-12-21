@@ -11,6 +11,7 @@
 #include "SaveArchive.h"
 #include "Settlement.h"
 #include "SimTime.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Universe.h"
 #include "Vec2.h"
@@ -344,7 +345,7 @@ public:
   }
 
   // Scout: the guard passes Ashfall without braking, sees the raider there, and is back at Vesper
-  // Works four times the time it took to pass. It always comes back, so it pays for both legs.
+  // Works when its trip lands (D414). It always comes back, so it pays for both legs.
   TEST_METHOD(AScoutPassesItsTargetAndComesBack)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
@@ -358,7 +359,9 @@ public:
     Assert::IsTrue(MomentsOf(sent.preview) ==
                    std::vector<OperationMoment>{OperationMoment::Leaves, OperationMoment::Acts, OperationMoment::Returns});
     const SimTime left = sent.preview.expected[0].at;
-    Assert::IsTrue(sent.preview.expected[2].at == left + (sent.preview.expected[1].at - left) * CommonLogic::SCOUT_AWAY_FACTOR);
+    const std::optional<CommonLogic::Trip> trip =
+      CommonLogic::PlanScoutTrip(universe.System(), VESPER_WORKS, ASHFALL, left, CommonLogic::MILLI_G_PER_G);
+    Assert::IsTrue(trip.has_value() && sent.preview.expected[1].at == trip->passes && sent.preview.expected[2].at == trip->lands);
     Assert::AreEqual(HARD_BURN_TENTHS_PER_POINT * 2 * 3, sent.preview.propellantTenths);
 
     static_cast<void>(universe.AdvanceTo(sent.preview.expected[1].at));
@@ -373,6 +376,47 @@ public:
     Assert::IsTrue(seen != nullptr && seen->identification.strengthPoints == 2);
     Assert::IsTrue(universe.Truth().DockedAt(desk.vesperGuard, end) == VESPER_WORKS);
     Assert::AreEqual(sent.preview.propellantTenths, ChargedFrom(universe, control.universe, desk.vesperPropellant));
+  }
+
+  // A scout's trip (D414): it leaves on the course the preview planned, passes Ashfall where Ashfall is
+  // at full speed, and is home when the trip lands, unseen and untouchable all the while: its truth
+  // stays at Vesper Works, where no one meets it. The seat hears its course with its departure.
+  TEST_METHOD(AScoutFliesItsTripOutAndHome)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const SeatId seat = SeatAt(universe, VESPER_WORKS);
+    const Sent sent = Send(universe, seat, OperationTo(desk.vesperGuardCommand, Aim::Scout, ASHFALL));
+    const SimTime left = sent.preview.expected[0].at;
+    static_cast<void>(universe.AdvanceTo(left));
+
+    const GameLogic::Force& guard = universe.Truth().ForceAt(desk.vesperGuard);
+    Assert::IsTrue(guard.trip.has_value());
+    const CommonLogic::Trip trip = guard.trip.value_or(CommonLogic::Trip{});
+    Assert::IsTrue(trip.kind == CommonLogic::TripKind::Scout && trip.subject == ASHFALL.index && trip.home == VESPER_WORKS);
+    Assert::IsTrue(trip.departure == left && trip.passes == sent.preview.expected[1].at && trip.lands == sent.preview.expected[2].at);
+    Assert::IsTrue(guard.scoutingUntil == trip.lands);
+    Assert::IsTrue(trip.OutboundAccelerationMetersPerSecondSquared() <= trip.HomeAccelerationMetersPerSecondSquared());
+    const double passes = trip.passes.InSeconds();
+    Assert::AreEqual(0.0, Distance(trip.PositionAt(universe.System(), passes), universe.System().BodyPositionAt(ASHFALL, passes)), 1.0);
+
+    // Away, it is where it left for everyone else: not docked, in no one's way, and seen at its body.
+    const SimTime middle = trip.TurnsForHome();
+    static_cast<void>(universe.AdvanceTo(middle));
+    Assert::IsFalse(universe.Truth().DockedAt(desk.vesperGuard, middle).has_value());
+    Assert::IsTrue(universe.Truth().ForcesAt(VESPER_WORKS, universe.Truth().ForceAt(desk.vesperGuard).empire, middle).empty());
+    Assert::AreEqual(0.0,
+                     Distance(universe.Truth().ForcePositionAt(desk.vesperGuard, middle.InSeconds()),
+                              universe.System().BodyPositionAt(VESPER_WORKS, middle.InSeconds())),
+                     1e-6);
+    const CommonLogic::ForceReading* heard = universe.View(seat).FindForce(desk.vesperGuard);
+    Assert::IsTrue(heard != nullptr && heard->report.trip == trip);
+
+    static_cast<void>(universe.AdvanceTo(trip.lands - SimDuration::Milliseconds(1)));
+    Assert::IsFalse(universe.Truth().DockedAt(desk.vesperGuard, universe.Now()).has_value());
+    static_cast<void>(universe.AdvanceTo(trip.lands));
+    Assert::IsTrue(universe.Truth().DockedAt(desk.vesperGuard, trip.lands) == VESPER_WORKS);
+    Assert::IsFalse(universe.Truth().ForceAt(desk.vesperGuard).trip.has_value());
   }
 
   // Found: Vesper's governor pays 40 materials, a founding ship flies from Vesper Works, and two

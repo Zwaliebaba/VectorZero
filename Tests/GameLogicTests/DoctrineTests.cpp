@@ -12,11 +12,13 @@
 #include "SimTime.h"
 #include "Situation.h"
 #include "Track.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
 #include "World.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cmath>
@@ -223,6 +225,74 @@ struct Payment
   return _duration.InSeconds() / 60.0;
 }
 
+/// The Pale shadows a raider of 3 bound for Pale Harbor from Ashfall, as AShadowSplitsOffLooksAndRejoins
+/// has it, and the run is advanced until the shadow has left on its trip (D414).
+struct ShadowOut
+{
+  ForceId raider;
+  ForceId shadow;
+  CommonLogic::Trip trip;
+};
+[[nodiscard]] ShadowOut ShadowLeaves(GameLogic::RulersDesk& _desk)
+{
+  GameLogic::Universe& universe = _desk.universe;
+  if (!universe.SetDoctrine(_desk.pale, Standing(Response::Shadow)))
+  {
+    throw std::logic_error("The doctrine was not set.");
+  }
+  const std::size_t forces = universe.Truth().ForceCount();
+  const ForceId raider = RaiderArriving(universe, 3, ASHFALL, PALE_HARBOR, SimTime::Start() + SimDuration::Hours(30));
+  static_cast<void>(AppliedBy(universe, _desk.pale, About(SituationKind::UnknownContactInbound, PALE_HARBOR),
+                              ArrivalOf(universe, raider) - SimDuration::Minutes(1)));
+  const ForceId shadow{static_cast<std::uint16_t>(forces + 1)};
+  for (int second = 0; second < 3'600; ++second)
+  {
+    if (universe.Truth().ForceCount() > shadow.index && universe.Truth().ForceAt(shadow).trip.has_value())
+    {
+      return {raider, shadow, *universe.Truth().ForceAt(shadow).trip};
+    }
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(1)));
+  }
+  throw std::logic_error("No shadow left.");
+}
+
+/// The bytes of _trip as a save holds them (ADR-006, ADR-088).
+[[nodiscard]] std::vector<std::byte> TripBytes(CommonLogic::Trip _trip)
+{
+  NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForWriting();
+  _trip.Serialize(archive);
+  return archive.Bytes();
+}
+
+/// _bytes as a build from before D414 wrote them: every copy of _trip taken out, a shadow's presence
+/// byte of 2 set back to 1, and a force report's byte that says a trip follows set back to 0. The
+/// shadow it is for is a force of its own, which has no flight. How many copies were taken out.
+[[nodiscard]] std::size_t WithoutTrip(std::vector<std::byte>& _bytes, const CommonLogic::Trip& _trip)
+{
+  constexpr std::size_t SHADOWING_BYTES = 2 + 2 + 2 + 8; // of, contact, region and back, before the trip
+  const std::vector<std::byte> trip = TripBytes(_trip);
+  std::size_t taken = 0;
+  for (auto found = std::ranges::search(_bytes, trip); !found.empty(); found = std::ranges::search(_bytes, trip))
+  {
+    const auto at = static_cast<std::size_t>(found.begin() - _bytes.begin());
+    if (_bytes[at - 1] == std::byte{2})
+    {
+      _bytes[at - 1] = std::byte{0}; // a force report's: no flight, and now no trip
+    }
+    else if (_bytes[at - SHADOWING_BYTES - 1] == std::byte{2})
+    {
+      _bytes[at - SHADOWING_BYTES - 1] = std::byte{1}; // the shadow's own: away on its timer alone
+    }
+    else
+    {
+      throw std::logic_error("A trip was found where none goes.");
+    }
+    _bytes.erase(found.begin(), found.end());
+    ++taken;
+  }
+  return taken;
+}
+
 } // namespace
 
 // MvpPlan S4.4: the catalogue of section 13 as data.
@@ -325,6 +395,167 @@ public:
 
     static_cast<void>(universe.AdvanceTo(back + SimDuration::Seconds(1)));
     Assert::IsFalse(universe.Truth().ForceAt(shadow).shadowing.has_value());
+  }
+
+  // The shadow's trip (D414): it burns out at the raider from Pale Harbor's frame and passes where the
+  // raider truly is at the meeting, minute-rounded as the meeting is, never above 1 g; it is at rest at
+  // twice the gap at twice the time, and home when the flight home lands, rest to rest at 1 g. That is
+  // when it is back: not a millisecond before.
+  TEST_METHOD(AShadowFliesItsTripPastTheContactAndHome)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ShadowOut out = ShadowLeaves(desk);
+    const CommonLogic::Trip& trip = out.trip;
+    const CommonLogic::StarSystem& system = universe.System();
+    Assert::IsTrue(trip.kind == CommonLogic::TripKind::Shadow && trip.subject == out.raider.index && trip.home == PALE_HARBOR);
+    Assert::IsTrue(universe.Truth().ForceAt(out.shadow).shadowing->back == trip.lands);
+    Assert::AreEqual(std::int64_t{0}, (trip.passes - trip.departure).InMilliseconds() % SimDuration::Minutes(1).InMilliseconds());
+
+    const double passes = trip.passes.InSeconds();
+    Assert::AreEqual(0.0, Distance(trip.PositionAt(system, passes), universe.Truth().ForcePositionAt(out.raider, passes)), 1.0);
+    const double g = CommonLogic::AccelerationMetersPerSecondSquared(CommonLogic::MILLI_G_PER_G);
+    Assert::IsTrue(trip.OutboundAccelerationMetersPerSecondSquared() <= g);
+    Assert::AreEqual(trip.OutboundAccelerationMetersPerSecondSquared() * (passes - trip.departure.InSeconds()),
+                     trip.SpeedOutMetersPerSecondAt(passes), 1e-6);
+    const double turns = trip.TurnsForHome().InSeconds();
+    Assert::AreEqual(2.0 * trip.passMeters, trip.DistanceOutMetersAt(turns), 1e-3);
+    Assert::AreEqual(0.0, trip.SpeedOutMetersPerSecondAt(turns), 1e-9);
+    Assert::IsTrue(trip.lands == trip.TurnsForHome() + SimDuration::SecondsRoundedUp(2.0 * std::sqrt(2.0 * trip.passMeters / g)));
+    Assert::IsTrue(trip.lands <= trip.departure + (trip.passes - trip.departure) * std::int64_t{4});
+    Assert::AreEqual(
+      0.0, Distance(trip.PositionAt(system, trip.lands.InSeconds()), system.BodyPositionAt(PALE_HARBOR, trip.lands.InSeconds())), 1e-6);
+    Assert::IsTrue(trip.PhaseAt(passes - 1.0) == CommonLogic::TripPhase::Accelerating &&
+                   trip.PhaseAt(passes) == CommonLogic::TripPhase::Braking &&
+                   trip.PhaseAt(turns) == CommonLogic::TripPhase::HomeAccelerating &&
+                   trip.PhaseAt(trip.lands.InSeconds() - 1.0) == CommonLogic::TripPhase::HomeBraking &&
+                   trip.PhaseAt(trip.lands.InSeconds()) == CommonLogic::TripPhase::Landed);
+
+    static_cast<void>(universe.AdvanceTo(trip.lands - SimDuration::Milliseconds(1)));
+    Assert::IsTrue(universe.Truth().ForceAt(out.shadow).shadowing.has_value());
+    static_cast<void>(universe.AdvanceTo(trip.lands));
+    Assert::IsFalse(universe.Truth().ForceAt(out.shadow).shadowing.has_value());
+    Assert::IsFalse(universe.Truth().ForceAt(out.shadow).trip.has_value());
+  }
+
+  // On its trip the shadow is unseen and untouchable, as it always was (D414): no one's sensor sees it
+  // move, for its truth stays at Pale Harbor, and it is neither docked there nor in the way of anyone.
+  TEST_METHOD(AShadowOnItsTripIsUnseenAndUntouchable)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ShadowOut out = ShadowLeaves(desk);
+    for (const SimTime at : {out.trip.passes, out.trip.TurnsForHome(), out.trip.lands - SimDuration::Seconds(1)})
+    {
+      static_cast<void>(universe.AdvanceTo(at));
+      const GameLogic::World& truth = universe.Truth();
+      Assert::IsFalse(truth.DockedAt(out.shadow, at).has_value());
+      Assert::AreEqual(
+        0.0, Distance(truth.ForcePositionAt(out.shadow, at.InSeconds()), universe.System().BodyPositionAt(PALE_HARBOR, at.InSeconds())),
+        1e-6);
+      Assert::IsTrue(truth.ForceStateAt(out.shadow, at.InSeconds()).phase == CommonLogic::DrivePhase::Docked);
+      const std::vector<ForceId> present = truth.ForcesAt(PALE_HARBOR, PLAYER_EMPIRE, at);
+      const std::vector<ForceId> hostile = truth.HostilesAt(PALE_HARBOR, RAIDER_EMPIRE, at);
+      Assert::IsTrue(std::ranges::find(present, out.shadow) == present.end());
+      Assert::IsTrue(std::ranges::find(hostile, out.shadow) == hostile.end());
+    }
+  }
+
+  // The seat hears the shadow leave from Pale Harbor's report, carried by the Pale, with its course,
+  // which it could not work out itself (D414): Pale Harbor's light takes some five hours to the court
+  // ship at Vesper Works, so it hears late, but of the moment it left. Once it has landed, it hears
+  // that it is back, of the moment it landed, with no course.
+  TEST_METHOD(TheSeatHearsTheShadowLeaveOnItsCourseAndLand)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ShadowOut out = ShadowLeaves(desk);
+    static_cast<void>(universe.AdvanceTo(out.trip.passes));
+    Assert::IsTrue(universe.View(desk.seat).FindForce(out.shadow) == nullptr);
+
+    static_cast<void>(universe.AdvanceTo(out.trip.lands));
+    const CommonLogic::ForceReading* left = universe.View(desk.seat).FindForce(out.shadow);
+    Assert::IsTrue(left != nullptr && left->report.trip == out.trip && left->asOf == out.trip.departure);
+    Assert::IsTrue(left != nullptr && left->received > out.trip.passes);
+
+    static_cast<void>(universe.AdvanceTo(out.trip.lands + SimDuration::Hours(12)));
+    const CommonLogic::ForceReading* landed = universe.View(desk.seat).FindForce(out.shadow);
+    Assert::IsTrue(landed != nullptr && !landed->report.trip.has_value() && landed->report.strengthPoints == 0);
+    Assert::IsTrue(landed != nullptr && landed->asOf == out.trip.lands);
+  }
+
+  // A shadow away saves with its trip and loads to the same bytes, and the loaded run brings it home at
+  // the same moment as the one it was saved from (ADR-006, ADR-088).
+  TEST_METHOD(AShadowAwaySavesWithItsTrip)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ShadowOut out = ShadowLeaves(desk);
+    static_cast<void>(universe.AdvanceTo(out.trip.passes + SimDuration::Minutes(5)));
+    const std::vector<std::byte> written = universe.Save().Bytes();
+    auto reader = NeuronCore::SaveArchive::ForReading(written);
+    std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
+    Assert::IsTrue(loaded.has_value());
+    if (!loaded.has_value())
+    {
+      return;
+    }
+    Assert::IsTrue(loaded->Truth().ForceAt(out.shadow).trip == out.trip);
+    Assert::IsTrue(loaded->Save().Bytes() == written);
+
+    const SimTime after = out.trip.lands + SimDuration::Hours(2);
+    static_cast<void>(universe.AdvanceTo(after));
+    static_cast<void>(loaded->AdvanceTo(after));
+    Assert::AreEqual(universe.StateHash(), loaded->StateHash());
+    Assert::IsTrue(loaded->Save().Bytes() == universe.Save().Bytes());
+  }
+
+  // A save of the current format from before D414, with a shadow away, still loads: the shadow has no
+  // course and is back on its stored timer, as it was then, and the run saves its bytes again
+  // unchanged (ADR-006's in-place extension, ADR-088).
+  TEST_METHOD(ASaveFromBeforeTripsBringsItsShadowHomeOnItsTimer)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ShadowOut out = ShadowLeaves(desk);
+    static_cast<void>(universe.AdvanceTo(out.trip.passes + SimDuration::Minutes(5)));
+    std::vector<std::byte> before = universe.Save().Bytes();
+    // The shadow's own, and its report in the Pale's view, in the seat's, and in their settlement readings.
+    Assert::IsTrue(WithoutTrip(before, out.trip) >= 3);
+
+    auto reader = NeuronCore::SaveArchive::ForReading(before);
+    std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
+    Assert::IsTrue(loaded.has_value());
+    if (!loaded.has_value())
+    {
+      return;
+    }
+    const GameLogic::Force& shadow = loaded->Truth().ForceAt(out.shadow);
+    Assert::IsFalse(shadow.trip.has_value());
+    Assert::IsTrue(shadow.shadowing.has_value() && shadow.shadowing->back == out.trip.lands);
+    Assert::IsTrue(loaded->Save().Bytes() == before);
+
+    static_cast<void>(loaded->AdvanceTo(out.trip.lands - SimDuration::Milliseconds(1)));
+    Assert::IsTrue(loaded->Truth().ForceAt(out.shadow).shadowing.has_value());
+    static_cast<void>(loaded->AdvanceTo(out.trip.lands));
+    Assert::IsFalse(loaded->Truth().ForceAt(out.shadow).shadowing.has_value());
+  }
+
+  // The trip is planned once, as the shadow leaves: two runs of the same seed and the same orders fly
+  // the same trip and save the same bytes, before it lands and after.
+  TEST_METHOD(AShadowsTripIsTheSameOnEveryRun)
+  {
+    GameLogic::RulersDesk first = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::RulersDesk second = GameLogic::MakeRulersDesk(SEED, STREAM);
+    const ShadowOut one = ShadowLeaves(first);
+    const ShadowOut two = ShadowLeaves(second);
+    Assert::IsTrue(one.trip == two.trip);
+    for (const SimTime at : {one.trip.TurnsForHome(), one.trip.lands + SimDuration::Hours(1)})
+    {
+      static_cast<void>(first.universe.AdvanceTo(at));
+      static_cast<void>(second.universe.AdvanceTo(at));
+      Assert::IsTrue(first.universe.Save().Bytes() == second.universe.Save().Bytes());
+    }
   }
 
   // Shadow needs a guard to split from; Farpoint has none, and the default applies.

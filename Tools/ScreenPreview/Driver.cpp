@@ -30,6 +30,8 @@
 #include "StarSystem.h"
 #include "SystemScreen.h"
 #include "TopBar.h"
+#include "Track.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Ui.h"
 
@@ -794,6 +796,12 @@ struct RunSystemScene
   GameApp::SystemScreen screen;
   CommonLogic::StarSystem system = CommonLogic::MakeSystem(run.Brief().system);
   std::int64_t wallMilliseconds = 1'000'000;
+  // Forces the seat is told of on top of the run's view, for a scene the first week has none for
+  // (D414): the view and the brief are copied each frame, each report told as its trip left.
+  std::vector<CommonLogic::ForceReport> heard;
+  std::vector<CommonLogic::BriefForce> heardNames;
+  CommonLogic::PlaceView heardView;
+  CommonLogic::SeatBrief heardBrief;
 
   Screen MakeScreen()
   {
@@ -807,6 +815,19 @@ struct RunSystemScene
       GameApp::SeatFeed seat;
       seat.view = &run.View();
       seat.brief = &run.Brief();
+      if (!heard.empty())
+      {
+        heardView = run.View();
+        heardBrief = run.Brief();
+        for (const CommonLogic::ForceReport& report : heard)
+        {
+          const CommonLogic::SimTime told = report.trip.has_value() ? report.trip->departure : now;
+          heardView.Receive(report, told, told);
+        }
+        heardBrief.forces.insert(heardBrief.forces.end(), heardNames.begin(), heardNames.end());
+        seat.view = &heardView;
+        seat.brief = &heardBrief;
+      }
       seat.system = &system;
       seat.location = run.SeatNow();
       seat.now = now;
@@ -1193,7 +1214,8 @@ void Usage()
     stderr,
     "usage: Driver "
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
-    "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|system-run-frame|base-run-offers|base-run-traded|"
+    "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
+    "frame|base-run-offers|base-run-traded|"
     "system-run-offers|system-run-colony|system-run-day14|system-run-charter-<step>|system-run-first-<run|look|move>|base-run-requests|"
     "topbar-stores|"
     "base-shield-1..5|base-shield-struck|"
@@ -1486,7 +1508,7 @@ int Run(int _argc, char** _argv)
     now = *reached;
   }
   else if (scenario == "base-run" || scenario == "base-run-scout" || scenario == "base-run-assault" || scenario == "system-run" ||
-           scenario == "system-run-scout")
+           scenario == "system-run-scout" || scenario == "system-run-shadow" || scenario == "system-run-scout-home")
   {
     // The first week as the default launch opens on it (ADR-035, D138): a minute in; on day 3 at
     // 10:10, six minutes after the scout is sighted; or on day 5 at 10:40, as it reaches Cradle.
@@ -1494,9 +1516,11 @@ int Run(int _argc, char** _argv)
     {
       return 1;
     }
-    now = scenario == "base-run" || scenario == "system-run"               ? Minutes(1)
-          : scenario == "base-run-scout" || scenario == "system-run-scout" ? GameLogic::FirstWeekTime(3, 10, 10)
-                                                                           : GameLogic::FirstWeekTime(5, 10, 40);
+    now = scenario == "base-run" || scenario == "system-run" ? Minutes(1)
+          : scenario == "base-run-scout" || scenario == "system-run-scout" || scenario == "system-run-shadow" ||
+              scenario == "system-run-scout-home"
+            ? GameLogic::FirstWeekTime(3, 10, 10)
+            : GameLogic::FirstWeekTime(5, 10, 40);
     run.CatchUp(now);
   }
   else if (scenario == "arrival")
@@ -1769,6 +1793,40 @@ int Run(int _argc, char** _argv)
   else if (scenario.starts_with("system-run"))
   {
     runSystem.emplace(run, now);
+    if (scenario == "system-run-shadow" || scenario == "system-run-scout-home")
+    {
+      // The first week has no guard (D414): one of two told of on top, away on its trip from Cradle. A
+      // shadow left an hour and 40 minutes ago to pass the raiders' scout 20 minutes from now; a scout
+      // left for Veil 9 hours ago, and is braking for home.
+      const CommonLogic::StarSystem& system = runSystem->system;
+      const CommonLogic::BodyId home = run.View().Outposts().front().report.body;
+      std::optional<CommonLogic::Trip> trip;
+      std::string name;
+      if (scenario == "system-run-shadow" && !run.View().Tracks().empty())
+      {
+        const CommonLogic::Track& track = run.View().Tracks().front();
+        const CommonLogic::TrackReport& seen = track.Current().report;
+        const CommonLogic::SimTime passes = now + CommonLogic::SimDuration::Minutes(20);
+        const double since = (passes - seen.lightLeft).InSeconds();
+        const CommonLogic::Vec2 passPoint = seen.positionMeters + seen.velocityMetersPerSecond * since;
+        trip = CommonLogic::PlanTrip(system, CommonLogic::TripKind::Shadow, track.contact.index, home,
+                                     now - CommonLogic::SimDuration::Minutes(100), passes, passPoint, CommonLogic::MILLI_G_PER_G);
+        name = "shadow";
+      }
+      else if (scenario == "system-run-scout-home")
+      {
+        trip = CommonLogic::PlanScoutTrip(system, home, system.FindBody("Veil").value_or(CommonLogic::BodyId{}),
+                                          now - CommonLogic::SimDuration::Hours(9), CommonLogic::MILLI_G_PER_G);
+        name = "scout";
+      }
+      if (!trip.has_value())
+      {
+        return 1;
+      }
+      const CommonLogic::ForceId force{900};
+      runSystem->heard.push_back({force, 1, home, std::nullopt, trip});
+      runSystem->heardNames.push_back({force, CommonLogic::PlaceId{0xFFFF}, name});
+    }
     screen = runSystem->MakeScreen();
   }
   else if (scenario.starts_with("base-run"))

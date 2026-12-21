@@ -127,11 +127,10 @@ inline constexpr std::int64_t TURN_BACK_MARGIN_SECONDS = 1;
 /// Stand to: what the settlement makes, in percent, until the situation ends.
 inline constexpr std::int64_t STAND_TO_OUTPUT_PERCENT = 75;
 
-/// Shadow: the strength that splits off the guard, how long it looks for the contact before it
-/// turns back, and how many times its outbound flight it is away: out, braking, and back at 1 g.
+/// Shadow: the strength that splits off the guard, and how long it looks for the contact before it
+/// turns back. It is back when its trip lands (D414).
 inline constexpr std::int32_t SHADOW_POINTS = 1;
 inline constexpr std::int64_t SHADOW_SEARCH_HOURS = 24;
-inline constexpr std::int64_t SHADOW_AWAY_FACTOR = 4;
 
 /// Evacuate and scuttle is carried out this long before the clock runs out.
 inline constexpr std::int64_t SCUTTLE_WINDOW_HOURS = 6;
@@ -191,10 +190,6 @@ inline constexpr std::int64_t SUMMARY_INTERVAL_HOURS = 24;
 /// The three thrusts an operation may fly at: the columns of section 12's tables, and the three
 /// buttons of the order composer (MvpPlan 3.10).
 inline constexpr std::array<std::int32_t, 3> OPERATION_THRUSTS_MILLI_G = {1'000, 300, 100};
-
-/// A scout passes its target without braking, and is back where it left this many times the time
-/// it took to reach the target: out, braking, and back, as a shadow is (section 13).
-inline constexpr std::int64_t SCOUT_AWAY_FACTOR = 4;
 
 /// Found: what an outpost costs from its region's materials, how long it takes to build once the
 /// founding ship is there, and what it adds to its region's propellant each day (section 12).

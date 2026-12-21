@@ -153,6 +153,9 @@
     <ClInclude Include="Track.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
+    <ClInclude Include="Trip.h">
+      <Filter>Flight</Filter>
+    </ClInclude>
     <ClInclude Include="Tuning.h">
       <Filter>Tuning</Filter>
     </ClInclude>
@@ -283,6 +286,9 @@
     </ClCompile>
     <ClCompile Include="Track.cpp">
       <Filter>Knowledge</Filter>
+    </ClCompile>
+    <ClCompile Include="Trip.cpp">
+      <Filter>Flight</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

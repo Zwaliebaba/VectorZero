@@ -11,6 +11,7 @@
 #include "Units.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -95,6 +96,47 @@ template <typename T> void SerializeOptional(NeuronCore::SaveArchive& _archive, 
   if (_value.has_value())
   {
     _serializeValue(*_value);
+  }
+}
+
+// A shadow's and a scout's presence byte: away on its stored timer alone, as every one was before
+// D414, or on a trip, whose bytes follow its own (ADR-006, ADR-088).
+constexpr std::uint8_t AWAY_ON_TIMER = 1;
+constexpr std::uint8_t AWAY_ON_TRIP = 2;
+
+/// SerializeOptional for a shadow's or a scout's state, whose presence byte is 2 when _trip goes with
+/// it: then the trip follows it. On reading, _trip is set only by a byte of 2.
+template <typename T>
+void SerializeAway(NeuronCore::SaveArchive& _archive, std::optional<T>& _value, std::optional<CommonLogic::Trip>& _trip,
+                   auto&& _serializeValue)
+{
+  const bool onTrip = _value.has_value() && _trip.has_value();
+  auto present = static_cast<std::uint8_t>(onTrip ? AWAY_ON_TRIP : _value.has_value() ? AWAY_ON_TIMER : 0);
+  _archive.Value(present);
+  if (_archive.IsReading())
+  {
+    _value.reset();
+    if (present > AWAY_ON_TRIP)
+    {
+      _archive.Fail();
+    }
+    if (present != 0 && _archive.IsGood())
+    {
+      _value.emplace();
+    }
+  }
+  if (!_value.has_value())
+  {
+    return;
+  }
+  _serializeValue(*_value);
+  if (present == AWAY_ON_TRIP)
+  {
+    if (_archive.IsReading())
+    {
+      _trip.emplace();
+    }
+    _trip->Serialize(_archive);
   }
 }
 
@@ -273,6 +315,7 @@ CommonLogic::ForceReport World::ForceReportOf(ForceId _force) const
   {
     report.flight = CommonLogic::FlightPlan{force.flight->to, force.flight->departure, force.flight->profile};
   }
+  report.trip = force.trip;
   return report;
 }
 
@@ -1680,14 +1723,14 @@ void World::SetOperationOdds(ForceId _force, std::optional<CommonLogic::Accepted
   m_forces.at(_force.index).odds = _odds;
 }
 
-bool World::SendScout(ForceId _force, SimTime _back, SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue)
+bool World::SendScout(ForceId _force, const CommonLogic::Trip& _trip, SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue)
 {
   if (_force.index >= m_forces.size())
   {
     return false;
   }
   const std::optional<CommonLogic::BodyId> at = DockedAt(_force, _now);
-  if (!at.has_value())
+  if (!at.has_value() || _trip.home != *at)
   {
     return false;
   }
@@ -1695,7 +1738,8 @@ bool World::SendScout(ForceId _force, SimTime _back, SimTime _now, std::int32_t 
   // It leaves from where it is docked, which is where it comes back to; the flight it arrived on,
   // if any, stays as it was, so that it is docked there again once it is back.
   Force& force = m_forces[_force.index];
-  force.scoutingUntil = _back;
+  force.scoutingUntil = _trip.lands;
+  force.trip = _trip;
   force.inside = false;
   force.covering = false;
 
@@ -1717,6 +1761,7 @@ void World::ScoutReturns(ForceId _force, SimTime _now, std::int32_t _delayScaleH
   }
   Force& force = m_forces[_force.index];
   force.scoutingUntil.reset();
+  force.trip.reset();
   const std::optional<CommonLogic::BodyId> at = DockedAt(_force, _now);
   if (at.has_value() && !HostilesAt(*at, force.empire, _now).empty())
   {
@@ -1773,7 +1818,7 @@ void World::Point(CommonLogic::SensorId _sensor, CommonLogic::GroupId _group, Si
 }
 
 std::optional<ForceId> World::SendShadow(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, ForceId _contact, PlaceId _region,
-                                         SimTime _now, EventQueue& _queue)
+                                         SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue)
 {
   const std::vector<ForceId> guard = ForcesAt(_body, _empire, _now);
   if (guard.empty() || _contact.index >= m_forces.size())
@@ -1796,8 +1841,17 @@ std::optional<ForceId> World::SendShadow(CommonLogic::BodyId _body, CommonLogic:
       break;
     }
   }
-  const SimDuration outbound = meets.value_or(giveUp) - _now;
-  const SimTime back = _now + SimDuration::Milliseconds(outbound.InMilliseconds() * CommonLogic::SHADOW_AWAY_FACTOR);
+  // Its trip passes where the contact truly is at the meeting, or, unmet, where it is at the search's
+  // end, as far towards it as 1 g takes it (D414). It is back when the trip lands.
+  const SimTime passes = meets.value_or(giveUp);
+  const std::optional<CommonLogic::Trip> trip =
+    CommonLogic::PlanTrip(m_system, CommonLogic::TripKind::Shadow, _contact.index, _body, _now, passes,
+                          ForcePositionAt(_contact, passes.InSeconds()), CommonLogic::MILLI_G_PER_G);
+  if (!trip.has_value())
+  {
+    return std::nullopt;
+  }
+  const SimTime back = trip->lands;
 
   // A point splits off the first force of the guard; a force of a single point goes itself.
   const ForceId of = guard.front();
@@ -1808,11 +1862,18 @@ std::optional<ForceId> World::SendShadow(CommonLogic::BodyId _body, CommonLogic:
     shadow = AddForce(_empire, CommonLogic::SHADOW_POINTS, _body);
   }
   m_forces[shadow.index].shadowing = Force::Shadowing{of, _contact, _region, back};
+  m_forces[shadow.index].trip = trip;
   if (meets.has_value())
   {
     static_cast<void>(_queue.Schedule(_now, *meets, EventKind::ShadowMeets, shadow.index, meets->InMilliseconds()));
   }
   static_cast<void>(_queue.Schedule(_now, back, EventKind::ShadowReturns, shadow.index, back.InMilliseconds()));
+
+  // The settlement tells its region the shadow has left, and its course: the seat cannot work out where
+  // the contact truly was (D414).
+  const std::array<ForceId, 2> involved = {std::ranges::min(of, shadow, {}, &ForceId::index),
+                                           std::ranges::max(of, shadow, {}, &ForceId::index)};
+  ReportFromSettlement(_body, false, involved, _now, _delayScaleHundredths, _queue);
   return shadow;
 }
 
@@ -1846,7 +1907,9 @@ void World::ShadowReturns(ForceId _shadow, SimTime _back, SimTime _now, std::int
     return;
   }
   const ForceId of = shadow.shadowing->of;
+  const bool hadCourse = shadow.trip.has_value();
   shadow.shadowing.reset();
+  shadow.trip.reset();
   const CommonLogic::BodyId body = shadow.body;
 
   // It rejoins the force it came from if that is still there and nothing hostile is; otherwise it
@@ -1856,11 +1919,18 @@ void World::ShadowReturns(ForceId _shadow, SimTime _back, SimTime _now, std::int
   {
     m_forces[of.index].strengthPoints += shadow.strengthPoints;
     shadow.strengthPoints = 0;
-    return;
   }
-  if (!quiet)
+  else if (!quiet)
   {
     Engage(body, _shadow, _now, _delayScaleHundredths, _queue, _random);
+    return;
+  }
+  // One whose seat heard it leave on its course hears that it has landed (D414).
+  if (hadCourse)
+  {
+    const std::array<ForceId, 2> involved = {std::ranges::min(of, _shadow, {}, &ForceId::index),
+                                             std::ranges::max(of, _shadow, {}, &ForceId::index)};
+    ReportFromSettlement(body, false, involved, _now, _delayScaleHundredths, _queue);
   }
 }
 
@@ -2123,15 +2193,31 @@ void World::Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format)
     _archive.Value(force.cargoMaterialsTenths);
     _archive.Value(force.cargoPropellantTenths);
     _archive.Value(force.covering);
-    SerializeOptional(_archive, force.shadowing,
-                      [&](Force::Shadowing& _shadowing)
-                      {
-                        _archive.Value(_shadowing.of.index);
-                        _archive.Value(_shadowing.contact.index);
-                        _archive.Value(_shadowing.region.index);
-                        _shadowing.back.Serialize(_archive);
-                      });
-    SerializeOptional(_archive, force.scoutingUntil, [&](SimTime& _time) { _time.Serialize(_archive); });
+    // A trip goes with the shadowing or the scouting it belongs to (D414).
+    std::optional<CommonLogic::Trip> shadowTrip;
+    std::optional<CommonLogic::Trip> scoutTrip;
+    if (!_archive.IsReading() && force.trip.has_value())
+    {
+      (force.trip->kind == CommonLogic::TripKind::Shadow ? shadowTrip : scoutTrip) = force.trip;
+    }
+    SerializeAway(_archive, force.shadowing, shadowTrip,
+                  [&](Force::Shadowing& _shadowing)
+                  {
+                    _archive.Value(_shadowing.of.index);
+                    _archive.Value(_shadowing.contact.index);
+                    _archive.Value(_shadowing.region.index);
+                    _shadowing.back.Serialize(_archive);
+                  });
+    SerializeAway(_archive, force.scoutingUntil, scoutTrip, [&](SimTime& _time) { _time.Serialize(_archive); });
+    if (_archive.IsReading())
+    {
+      if (shadowTrip.has_value() && scoutTrip.has_value())
+      {
+        _archive.Fail();
+        return;
+      }
+      force.trip = shadowTrip.has_value() ? shadowTrip : scoutTrip;
+    }
   }
 
   if (!SerializeCount(_archive, m_sensors, SENSOR_BYTES))
@@ -2288,6 +2374,19 @@ bool World::IsConsistent(SimTime _now) const
         (!forceExists(force.shadowing->of) || !forceExists(force.shadowing->contact) || !placeExists(force.shadowing->region)))
     {
       return false;
+    }
+    // A trip leaves from the force's body and lands when the shadow or the scout it is is back (D414).
+    if (force.trip.has_value())
+    {
+      const CommonLogic::Trip& trip = *force.trip;
+      const bool shadow = trip.kind == CommonLogic::TripKind::Shadow;
+      const std::optional<SimTime> back =
+        shadow ? (force.shadowing.has_value() ? std::optional{force.shadowing->back} : std::nullopt) : force.scoutingUntil;
+      if (trip.home != force.body || back != trip.lands || trip.departure > _now ||
+          (shadow ? !forceExists(ForceId{trip.subject}) : trip.subject >= bodies))
+      {
+        return false;
+      }
     }
   }
 

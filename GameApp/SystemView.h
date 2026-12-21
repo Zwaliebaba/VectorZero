@@ -358,6 +358,7 @@ private:
     ScenePriority priority = ScenePriority::HomeGroup; // where its tag and pointer stand in the order (M44, M50)
     std::optional<CommonLogic::BodyId> bound;          // an own ship in flight: where to
     std::optional<CommonLogic::Flight> flight;         // an own ship in flight: its flight, for its heading and its burn (D412)
+    std::optional<CommonLogic::Trip> trip;             // an own ship away shadowing or scouting: its trip, as a flight (D414)
     std::optional<CommonLogic::BodyId> dockedAt;       // an own ship at a body: it is drawn parked beside it (D412)
     // An own ship parked beside its body's disc: the parking orbit's centre and radius in the window,
     // and where on it the ship stands, an angle (D412).

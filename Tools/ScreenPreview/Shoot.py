@@ -248,6 +248,14 @@ SHOTS = {
   # The phone turned to landscape on the map (M53, H5), and the star off the desktop's view (M50).
   'p-map-rotated': ('system-run', 'phone', ['tap:System map', 'settle', 'resize:1688x780', 'settle']),
   'd-map-valen-offscreen': ('system-run', 'desktop', ['tap:System map', 'settle', 'pan:-2200,0', 'settle']),
+  # D414: a shadow out towards the raiders' scout, burning, and a scout of Veil braking for home, each on
+  # its trip with its tag.
+  'd-system-shadow-out': ('system-run-shadow', 'desktop', ['tap:System map', 'settle']),
+  't-system-shadow-out': ('system-run-shadow', 'tablet', ['tap:System map', 'settle']),
+  'p-system-shadow-out': ('system-run-shadow', 'phone', ['tap:System map', 'settle']),
+  'd-system-scout-home': ('system-run-scout-home', 'desktop', ['tap:System map', 'settle']),
+  't-system-scout-home': ('system-run-scout-home', 'tablet', ['tap:System map', 'settle']),
+  'p-system-scout-home': ('system-run-scout-home', 'phone', ['tap:System map', 'settle']),
 }
 
 

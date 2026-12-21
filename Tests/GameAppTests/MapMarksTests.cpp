@@ -14,6 +14,7 @@
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "Track.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Units.h"
 
@@ -207,6 +208,37 @@ public:
     const std::vector<CommonLogic::OrderRecord> orders = {OrderTo(CommonLogic::PlaceId{7}, At(2))};
     Assert::IsTrue(GameApp::PlaceOwnForce(reading, CommonLogic::PlaceId{7}, orders, arden, during).presumed);
     Assert::IsFalse(GameApp::PlaceOwnForce(reading, std::nullopt, orders, arden, during).presumed);
+  }
+
+  // D414: a force heard to leave on a trip, a shadow's or a scout's, is carried along it and not along
+  // any flight its report holds, until the trip lands; then it is home, where it left from.
+  TEST_METHOD(AnOwnForceOnATripIsCarriedAlongItUntilItLands)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const CommonLogic::BodyId halla = Body(arden, "Halla");
+    const CommonLogic::BodyId vesper = Body(arden, "Vesper Works");
+    const std::optional<CommonLogic::Trip> trip = CommonLogic::PlanScoutTrip(arden, halla, vesper, At(2), CommonLogic::MILLI_G_PER_G);
+    Assert::IsTrue(trip.has_value());
+    const CommonLogic::Trip planned = trip.value_or(CommonLogic::Trip{});
+    CommonLogic::ForceReading reading;
+    reading.report.force = CommonLogic::ForceId{4};
+    reading.report.strengthPoints = 1;
+    reading.report.body = halla;
+    reading.report.trip = planned;
+    reading.asOf = At(2);
+    reading.received = At(2);
+
+    for (const SimTime at : {planned.passes, planned.TurnsForHome() + SimDuration::Minutes(1)})
+    {
+      const GameApp::OwnForcePlace away = GameApp::PlaceOwnForce(reading, std::nullopt, {}, arden, at);
+      Assert::IsTrue(away.trip == planned);
+      Assert::IsFalse(away.flight.has_value());
+      Assert::AreEqual(0.0, CommonLogic::Distance(away.positionMeters, planned.PositionAt(arden, at.InSeconds())), 1e-3);
+    }
+    const GameApp::OwnForcePlace home = GameApp::PlaceOwnForce(reading, std::nullopt, {}, arden, planned.lands);
+    Assert::IsFalse(home.trip.has_value() || home.flight.has_value());
+    Assert::IsTrue(home.dockedAt == halla);
+    Assert::AreEqual(0.0, CommonLogic::Distance(home.positionMeters, arden.BodyPositionAt(halla, planned.lands.InSeconds())), 1e-3);
   }
 
   // SB.8, D251: a ship of a base's report that flies as no force is carried along its flight, planned

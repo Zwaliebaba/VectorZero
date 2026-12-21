@@ -131,6 +131,19 @@ OwnForcePlace PlaceOwnForce(const CommonLogic::ForceReading& _reading, std::opti
   {
     place.dockedAt = flight->to;
   }
+  if (report.trip.has_value() && _now < report.trip->lands)
+  {
+    // Away on its trip, as the report heard it leave (D414): no flight is carried while it is.
+    place.trip = report.trip;
+    place.flight.reset();
+    place.positionMeters = report.trip->PositionAt(_system, _now.InSeconds());
+    place.dockedAt = report.trip->home;
+  }
+  else if (report.trip.has_value())
+  {
+    place.positionMeters = _system.BodyPositionAt(report.trip->home, _now.InSeconds());
+    place.dockedAt = report.trip->home;
+  }
   place.presumed = _command.has_value() && IsPresumed(*_command, _orders, _now);
   return place;
 }
