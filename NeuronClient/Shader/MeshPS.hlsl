@@ -17,6 +17,7 @@ cbuffer Scene : register(b0)
   float4 g_fillColor;    // the fill on a face looking straight down; the fourth, its square term
   float4 g_ambient;
   float4 g_materials[6]; // hull, panel, glass, lamp, truss, accent
+  float4 g_eye;          // camera position, as in MeshGlowPS
 };
 
 cbuffer Instance : register(b1)
@@ -141,7 +142,9 @@ struct MeshVertex
 static const uint MATERIAL_PANEL = 1;
 static const uint MATERIAL_GLASS = 2;
 static const uint MATERIAL_LAMP = 3;
+static const uint MATERIAL_TRUSS = 4;
 static const uint MATERIAL_LAST = 5;
+static const uint MESH_INSTANCE_HIGHLIGHTS = 8;
 
 // A lit lamp is its own colour whatever falls on it, and a lit window shows a share of the lamps' colour. The light they
 // give round them is the lamps' lights' (ADR-078), which took the place of a share of the lamps' colour on every lit face.
@@ -307,12 +310,60 @@ float StarShadow(float3 _world, float3 _face)
   return lit / float(side * side);
 }
 
+// A bounded reflection lobe. A broad, low peak for paint, a tighter one for glass and bare metal.
+// Its strength follows the light's existing visibility and incidence, including shadow maps. Dark
+// heat protection reflects less than exposed metal. The matte panel lining catches a broad warm return.
+struct Finish
+{
+  float3 reflection;
+  float focus;
+  float peak;
+};
+
+Finish SurfaceFinish(uint _material, float3 _base, float3 _world, float3 _normal)
+{
+  Finish result = (Finish)0;
+  if (((g_lightCount >> 16) & MESH_INSTANCE_HIGHLIGHTS) != 0 && _material != MATERIAL_LAMP)
+  {
+    const float3 eye = g_eye.xyz - _world;
+    const float3 view = eye * rsqrt(max(dot(eye, eye), 1.0e-8));
+    result.reflection = reflect(-view, _normal);
+    const float grazing = 1.0 - saturate(dot(view, _normal));
+    result.focus = 3.5;
+    result.peak = 0.135;
+    if (_material == MATERIAL_TRUSS)
+    {
+      result.focus = 12.0;
+      result.peak = 0.68 * saturate(4.0 * _base.g);
+    }
+    else if (_material == MATERIAL_PANEL)
+    {
+      result.focus = 2.0;
+      result.peak = 0.065;
+    }
+    else if (_material == MATERIAL_GLASS)
+    {
+      result.focus = 22.0;
+      result.peak = 0.38;
+    }
+    result.peak *= 1.0 + 0.8 * grazing * grazing;
+  }
+  return result;
+}
+
+float Highlight(Finish _finish, float3 _toward)
+{
+  const float width = 1.0 + _finish.focus * (1.0 - saturate(dot(_finish.reflection, _toward)));
+  return _finish.peak / (width * width);
+}
+
 // The lamps' lights on a face at _world with _normal, which a normal map may have turned from the face's own, _face:
 // each by the inverse square, faded to nothing at its reach, by its cone, by the angle it meets _normal at, and by its
 // map, which is looked up from the face's own. A light behind the face gives nothing, whatever the normal map says.
-float3 LampLight(float3 _world, float3 _normal, float3 _face)
+float3 LampLight(float3 _world, float3 _normal, float3 _face, Finish _finish, out float3 _reflected)
 {
   float3 sum = float3(0.0, 0.0, 0.0);
+  _reflected = sum;
   const uint count = min(g_lightCount & 0xFFFF, MESH_LIGHTS_PER_PART);
   [loop] for (uint index = 0; index < count; ++index)
   {
@@ -344,7 +395,12 @@ float3 LampLight(float3 _world, float3 _normal, float3 _face)
     {
       continue;
     }
-    sum += light.color * (strength * Shadow(light, _world, _face));
+    const float3 incident = light.color * (strength * Shadow(light, _world, _face));
+    sum += incident;
+    if (_finish.peak > 0.0)
+    {
+      _reflected += incident * Highlight(_finish, unit);
+    }
   }
   return sum;
 }
@@ -500,7 +556,17 @@ float4 main(MeshVertex _vertex) : SV_Target
     starFacing *= StarShadow(_vertex.world, face);
   }
   const float3 light = g_ambient.rgb + g_starColor.rgb * starFacing + g_fillColor.rgb * fill;
-  float3 color = base * (light + LampLight(_vertex.world, normal, face));
+  const Finish finish = SurfaceFinish(material, base, _vertex.world, normal);
+  float3 reflected;
+  const float3 lamps = LampLight(_vertex.world, normal, face, finish, reflected);
+  float3 color = base * (light + lamps);
+  if (finish.peak > 0.0)
+  {
+    // The planet subtends a wide cone. Soften its reflection across the limb.
+    const float ground = smoothstep(-0.3, 0.8, dot(finish.reflection, g_fillToward.xyz));
+    color += reflected + g_starColor.rgb * (starFacing * Highlight(finish, g_starToward.xyz));
+    color += g_fillColor.rgb * (fill * ground * finish.peak);
+  }
   // A broad reflection of the ice on coated metal and dark glass, strongest at grazing angles.
   // Only the ground contributes to it, so unpowered windows stay dark away from the planet.
   if (material <= MATERIAL_GLASS && (look.images & (1u << (first + SLOT_BASE_COLOR))) != 0)

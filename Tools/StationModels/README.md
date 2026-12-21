@@ -279,6 +279,8 @@ python3 Tools/StationModels/TexturedPart.py                 # with bpy: the text
 python3 Tools/StationModels/Render.py Textured --out /tmp/VectorZeroStationModels
 ```
 
+**The arriving ship (ADR-089).** `Edits/SeatShipMaterials.py --write` records the edit of the fitted D402 ship and needs NumPy and Pillow. Its embedded `Aft finishes` image keeps the hull lettering in its upper half and reserves the lower half for the tank ends and bell. Keep this image name when exporting so that `Edits/Lettering.py` checks the correct tiles. The hull also reads `Dome relief`. The truss uses white on the plain tile except at the bell. The rest of the ship retains the station sheets.
+
 **How the game draws them.** Base colour and emission are `R8G8B8A8_UNORM_SRGB`, read as light; a normal map is `R8G8B8A8_UNORM`. Each has its full chain of mipmaps, made at load: a colour's averaged in linear light, a normal map's averaged and made unit again. A vertex is 52 bytes: position, normal, material, UV and tangent. A part without images draws exactly as before them.
 
 ### Measuring their cost, on the tablet and on the desktop

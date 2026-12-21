@@ -432,6 +432,30 @@ public:
     Assert::IsTrue(plume.meanLevels <= PLUME_LIMIT_LEVELS, figures.c_str());
   }
 
+  TEST_METHOD(MaterialHighlightsFollowTheEyeAndNeedLight)
+  {
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true));
+    const auto table = SlabTable(false);
+    auto scene = TexturedSlab::Scene(table);
+    const auto look = TexturedSlab::Toward(32.0, 24.0);
+    for (std::size_t axis = 0; axis < look.size(); ++axis)
+    {
+      scene.eye[axis] = static_cast<float>(34.0 * look[axis]);
+    }
+    auto part = TexturedSlab::Instance();
+    const auto plain = DrawPass(device, table, scene, part);
+    part.flags = NeuronClient::MESH_INSTANCE_HIGHLIGHTS;
+    const auto finish = DrawPass(device, table, scene, part);
+    Assert::IsTrue(finish != plain, L"On a lit surface the finish catches the star");
+    scene.eye[0] = -scene.eye[0];
+    Assert::IsTrue(finish != DrawPass(device, table, scene, part), L"The reflection moves with the viewer");
+    scene.starColor = {};
+    const auto dark = DrawPass(device, table, scene, part);
+    part.flags = 0;
+    Assert::IsTrue(dark == DrawPass(device, table, scene, part), L"The finish adds no light of its own");
+  }
+
   TEST_METHOD(ZoomingProjectsTheSameStarsOnWarp)
   {
     NeuronClient::GraphicsDevice device;
