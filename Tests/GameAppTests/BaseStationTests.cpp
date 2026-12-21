@@ -203,6 +203,10 @@ public:
                                                           {std::nullopt, 0}}),
                                                   GameApp::StationGeometryOf(&StationTable()));
     const std::vector<NeuronClient::MeshInstance> station = GameApp::StationInstances(StationTable(), plan, 0.0);
+    for (const NeuronClient::MeshInstance& instance : station)
+    {
+      Assert::IsTrue((instance.flags & NeuronClient::MESH_INSTANCE_HIGHLIGHTS) != 0);
+    }
     // README section 4: Command 3 is a core, two decks and a roof; Habitat 2 two rings; Dock 2 two hubs and two arms;
     // Depot 3 two tiers and three tanks; and the Array, past the four its parts show, four masts and a head.
     Assert::AreEqual(std::size_t{1}, CountOf(station, StationPart::CommandCore));

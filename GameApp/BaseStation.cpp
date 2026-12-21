@@ -696,6 +696,12 @@ std::vector<MeshInstance> StationInstances(const ModelTable& _table, const Stati
       }
     }
   }
+  // The station's solids catch the star even before power returns. Visiting hulls and the
+  // Shield are appended separately and keep their own finishes.
+  for (MeshInstance& instance : station)
+  {
+    instance.flags |= NeuronClient::MESH_INSTANCE_HIGHLIGHTS;
+  }
   return station;
 }
 

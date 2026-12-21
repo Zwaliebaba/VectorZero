@@ -4060,6 +4060,8 @@ public:
       const GameApp::BaseLayout& layout = harness.Screen().Layout();
       Assert::IsTrue(layout.station.has_value());
       Assert::AreEqual(std::size_t{1}, harness.Draw().MeshPasses().size(), L"The station is one mesh pass");
+      const auto& eye = harness.Draw().MeshPasses().front().scene.eye;
+      Assert::IsTrue(eye[0] != 0.0f || eye[1] != 0.0f || eye[2] != 0.0f, L"Station finishes have a viewpoint without a Shield");
       const NeuronClient::Rect station = layout.station.value_or(NeuronClient::Rect{});
       Assert::AreEqual(layout.siteMarks.size(), layout.siteTargets.size());
       for (std::size_t site = 0; site < layout.siteMarks.size(); ++site)
