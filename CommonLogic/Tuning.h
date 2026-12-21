@@ -128,7 +128,7 @@ inline constexpr std::int64_t TURN_BACK_MARGIN_SECONDS = 1;
 inline constexpr std::int64_t STAND_TO_OUTPUT_PERCENT = 75;
 
 /// Shadow: the strength that splits off the guard, and how long it looks for the contact before it
-/// turns back. It is back when its trip lands (D414).
+/// turns back. It is back when its trip lands (D415).
 inline constexpr std::int32_t SHADOW_POINTS = 1;
 inline constexpr std::int64_t SHADOW_SEARCH_HOURS = 24;
 

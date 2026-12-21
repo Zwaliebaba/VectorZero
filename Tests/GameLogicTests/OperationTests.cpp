@@ -345,7 +345,7 @@ public:
   }
 
   // Scout: the guard passes Ashfall without braking, sees the raider there, and is back at Vesper
-  // Works when its trip lands (D414). It always comes back, so it pays for both legs.
+  // Works when its trip lands (D415). It always comes back, so it pays for both legs.
   TEST_METHOD(AScoutPassesItsTargetAndComesBack)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
@@ -378,7 +378,7 @@ public:
     Assert::AreEqual(sent.preview.propellantTenths, ChargedFrom(universe, control.universe, desk.vesperPropellant));
   }
 
-  // A scout's trip (D414): it leaves on the course the preview planned, passes Ashfall where Ashfall is
+  // A scout's trip (D415): it leaves on the course the preview planned, passes Ashfall where Ashfall is
   // at full speed, and is home when the trip lands, unseen and untouchable all the while: its truth
   // stays at Vesper Works, where no one meets it. The seat hears its course with its departure.
   TEST_METHOD(AScoutFliesItsTripOutAndHome)

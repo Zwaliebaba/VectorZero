@@ -86,7 +86,7 @@ struct Force
   /// can neither fight nor be fought until it is back where it left.
   std::optional<CommonLogic::SimTime> scoutingUntil;
 
-  /// The course of a shadow's or a scout's trip, planned as it left (D414): it lands when the trip
+  /// The course of a shadow's or a scout's trip, planned as it left (D415): it lands when the trip
   /// does, at shadowing->back or scoutingUntil. None for one that left before trips had courses,
   /// which is away on its stored timer alone.
   std::optional<CommonLogic::Trip> trip;
@@ -497,7 +497,7 @@ public:
   /// _force's own accepted odds while it is on an operation; nothing gives it back its region's.
   void SetOperationOdds(CommonLogic::ForceId _force, std::optional<CommonLogic::AcceptedOdds> _odds);
 
-  /// A scout leaves where it is docked on _trip, and is away until the trip lands (D414). False for a
+  /// A scout leaves where it is docked on _trip, and is away until the trip lands (D415). False for a
   /// force that is not docked, or a trip that is not from where it is docked.
   bool SendScout(CommonLogic::ForceId _force, const CommonLogic::Trip& _trip, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths,
                  EventQueue& _queue);
@@ -540,7 +540,7 @@ public:
   /// Shadow: SHADOW_POINTS split off the first of _empire's forces docked at _body and fly out past
   /// _contact. It meets the contact when a 1 g flight from the body first reaches where the contact
   /// truly is, within SHADOW_SEARCH_HOURS, and tells _region what it saw; it flies a trip out past
-  /// that point and back, and is back when the trip lands (D414). The settlement at _body tells its
+  /// that point and back, and is back when the trip lands (D415). The settlement at _body tells its
   /// region it has left, with its course. Nothing when no force is there.
   std::optional<CommonLogic::ForceId> SendShadow(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, CommonLogic::ForceId _contact,
                                                  CommonLogic::PlaceId _region, CommonLogic::SimTime _now,

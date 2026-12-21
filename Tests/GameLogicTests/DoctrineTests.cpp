@@ -226,7 +226,7 @@ struct Payment
 }
 
 /// The Pale shadows a raider of 3 bound for Pale Harbor from Ashfall, as AShadowSplitsOffLooksAndRejoins
-/// has it, and the run is advanced until the shadow has left on its trip (D414).
+/// has it, and the run is advanced until the shadow has left on its trip (D415).
 struct ShadowOut
 {
   ForceId raider;
@@ -264,7 +264,7 @@ struct ShadowOut
   return archive.Bytes();
 }
 
-/// _bytes as a build from before D414 wrote them: every copy of _trip taken out, a shadow's presence
+/// _bytes as a build from before D415 wrote them: every copy of _trip taken out, a shadow's presence
 /// byte of 2 set back to 1, and a force report's byte that says a trip follows set back to 0. The
 /// shadow it is for is a force of its own, which has no flight. How many copies were taken out.
 [[nodiscard]] std::size_t WithoutTrip(std::vector<std::byte>& _bytes, const CommonLogic::Trip& _trip)
@@ -397,7 +397,7 @@ public:
     Assert::IsFalse(universe.Truth().ForceAt(shadow).shadowing.has_value());
   }
 
-  // The shadow's trip (D414): it burns out at the raider from Pale Harbor's frame and passes where the
+  // The shadow's trip (D415): it burns out at the raider from Pale Harbor's frame and passes where the
   // raider truly is at the meeting, minute-rounded as the meeting is, never above 1 g; it is at rest at
   // twice the gap at twice the time, and home when the flight home lands, rest to rest at 1 g. That is
   // when it is back: not a millisecond before.
@@ -438,7 +438,7 @@ public:
     Assert::IsFalse(universe.Truth().ForceAt(out.shadow).trip.has_value());
   }
 
-  // On its trip the shadow is unseen and untouchable, as it always was (D414): no one's sensor sees it
+  // On its trip the shadow is unseen and untouchable, as it always was (D415): no one's sensor sees it
   // move, for its truth stays at Pale Harbor, and it is neither docked there nor in the way of anyone.
   TEST_METHOD(AShadowOnItsTripIsUnseenAndUntouchable)
   {
@@ -462,7 +462,7 @@ public:
   }
 
   // The seat hears the shadow leave from Pale Harbor's report, carried by the Pale, with its course,
-  // which it could not work out itself (D414): Pale Harbor's light takes some five hours to the court
+  // which it could not work out itself (D415): Pale Harbor's light takes some five hours to the court
   // ship at Vesper Works, so it hears late, but of the moment it left. Once it has landed, it hears
   // that it is back, of the moment it landed, with no course.
   TEST_METHOD(TheSeatHearsTheShadowLeaveOnItsCourseAndLand)
@@ -510,7 +510,7 @@ public:
     Assert::IsTrue(loaded->Save().Bytes() == universe.Save().Bytes());
   }
 
-  // A save of the current format from before D414, with a shadow away, still loads: the shadow has no
+  // A save of the current format from before D415, with a shadow away, still loads: the shadow has no
   // course and is back on its stored timer, as it was then, and the run saves its bytes again
   // unchanged (ADR-006's in-place extension, ADR-088).
   TEST_METHOD(ASaveFromBeforeTripsBringsItsShadowHomeOnItsTimer)

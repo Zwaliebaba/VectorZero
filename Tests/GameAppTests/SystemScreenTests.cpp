@@ -1230,7 +1230,7 @@ public:
     SystemBench bench(SYSTEM_TABLET);
     bench.HearScout(SCOUT);
     static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Tap(L"Errand heading for Cradle")); // the first raid answers as Errand (D414)
+    static_cast<void>(bench.Tap(L"Errand heading for Cradle")); // the first raid answers as Errand (D415)
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"How should Cradle meet them?"), L"The answer sheet is open");
     Assert::IsTrue(bench.Shows(L"Standing order: Raise the alert"), L"The standing order is one line");
@@ -2818,7 +2818,7 @@ public:
     Assert::AreEqual(baseline, course(*away, 0.75f, 0.55f), L"docked: no course");
   }
 
-  // D414: a shadow and a scout away on their trips are the player's ships on their courses, drawn as a
+  // D415: a shadow and a scout away on their trips are the player's ships on their courses, drawn as a
   // flight is, and tagged with what they look at and when they are back: the shadow by its contact's
   // tag on the map, the scout by its target. The shadow is a mark of its own, apart from its guard.
   TEST_METHOD(AShadowAndAScoutAreDrawnOnTheirTripsWithTheirTags)
@@ -2875,7 +2875,7 @@ public:
     const std::unique_ptr<SystemBench> out = bench(shadow);
     Assert::AreEqual(baseline + 1, course(*out), L"its course out, drawn");
     const std::wstring shadowing = tagOf(*out, 3, L"shadowing ");
-    Assert::IsTrue(shadowing == L"shadowing UNKNOWN SHIPS · back " + GameApp::ClockText(shadow->lands, now, start), shadowing.c_str());
+    Assert::IsTrue(shadowing == L"shadowing ERRAND · back " + GameApp::ClockText(shadow->lands, now, start), shadowing.c_str());
 
     // A scout of Veil nine hours out, braking for home.
     const std::optional<CommonLogic::Trip> scout =

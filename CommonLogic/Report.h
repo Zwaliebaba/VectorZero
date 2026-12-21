@@ -40,7 +40,7 @@ struct ForceReport
   std::int32_t strengthPoints = 0;
   BodyId body; // where it is docked; with a flight, where the flight left from
   std::optional<FlightPlan> flight;
-  std::optional<Trip> trip; // away shadowing or scouting, on the course planned as it left (D414)
+  std::optional<Trip> trip; // away shadowing or scouting, on the course planned as it left (D415)
 
   /// The byte that said whether a flight follows, 0 or 1, has 2 added when a trip follows it too, so
   /// a save from before trips reads unchanged (ADR-006, ADR-088).

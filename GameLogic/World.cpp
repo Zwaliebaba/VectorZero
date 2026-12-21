@@ -100,7 +100,7 @@ template <typename T> void SerializeOptional(NeuronCore::SaveArchive& _archive, 
 }
 
 // A shadow's and a scout's presence byte: away on its stored timer alone, as every one was before
-// D414, or on a trip, whose bytes follow its own (ADR-006, ADR-088).
+// D415, or on a trip, whose bytes follow its own (ADR-006, ADR-088).
 constexpr std::uint8_t AWAY_ON_TIMER = 1;
 constexpr std::uint8_t AWAY_ON_TRIP = 2;
 
@@ -1842,7 +1842,7 @@ std::optional<ForceId> World::SendShadow(CommonLogic::BodyId _body, CommonLogic:
     }
   }
   // Its trip passes where the contact truly is at the meeting, or, unmet, where it is at the search's
-  // end, as far towards it as 1 g takes it (D414). It is back when the trip lands.
+  // end, as far towards it as 1 g takes it (D415). It is back when the trip lands.
   const SimTime passes = meets.value_or(giveUp);
   const std::optional<CommonLogic::Trip> trip =
     CommonLogic::PlanTrip(m_system, CommonLogic::TripKind::Shadow, _contact.index, _body, _now, passes,
@@ -1870,7 +1870,7 @@ std::optional<ForceId> World::SendShadow(CommonLogic::BodyId _body, CommonLogic:
   static_cast<void>(_queue.Schedule(_now, back, EventKind::ShadowReturns, shadow.index, back.InMilliseconds()));
 
   // The settlement tells its region the shadow has left, and its course: the seat cannot work out where
-  // the contact truly was (D414).
+  // the contact truly was (D415).
   const std::array<ForceId, 2> involved = {std::ranges::min(of, shadow, {}, &ForceId::index),
                                            std::ranges::max(of, shadow, {}, &ForceId::index)};
   ReportFromSettlement(_body, false, involved, _now, _delayScaleHundredths, _queue);
@@ -1925,7 +1925,7 @@ void World::ShadowReturns(ForceId _shadow, SimTime _back, SimTime _now, std::int
     Engage(body, _shadow, _now, _delayScaleHundredths, _queue, _random);
     return;
   }
-  // One whose seat heard it leave on its course hears that it has landed (D414).
+  // One whose seat heard it leave on its course hears that it has landed (D415).
   if (hadCourse)
   {
     const std::array<ForceId, 2> involved = {std::ranges::min(of, _shadow, {}, &ForceId::index),
@@ -2193,7 +2193,7 @@ void World::Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format)
     _archive.Value(force.cargoMaterialsTenths);
     _archive.Value(force.cargoPropellantTenths);
     _archive.Value(force.covering);
-    // A trip goes with the shadowing or the scouting it belongs to (D414).
+    // A trip goes with the shadowing or the scouting it belongs to (D415).
     std::optional<CommonLogic::Trip> shadowTrip;
     std::optional<CommonLogic::Trip> scoutTrip;
     if (!_archive.IsReading() && force.trip.has_value())
@@ -2375,7 +2375,7 @@ bool World::IsConsistent(SimTime _now) const
     {
       return false;
     }
-    // A trip leaves from the force's body and lands when the shadow or the scout it is is back (D414).
+    // A trip leaves from the force's body and lands when the shadow or the scout it is is back (D415).
     if (force.trip.has_value())
     {
       const CommonLogic::Trip& trip = *force.trip;

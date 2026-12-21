@@ -35,7 +35,7 @@ constexpr std::size_t TRIP_BYTES = 1 + 2 + 2 + 8 + 8 + 8 + 8 + 8 + 8 + 4;
 
 } // namespace
 
-// A shadow's or a scout's trip out past a point and home (D414, ADR-088), as CommonLogic plans it.
+// A shadow's or a scout's trip out past a point and home (D415, ADR-088), as CommonLogic plans it.
 TEST_CLASS(TripTests)
 {
 public:

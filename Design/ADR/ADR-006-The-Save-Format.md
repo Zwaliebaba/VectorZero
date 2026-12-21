@@ -435,6 +435,25 @@ Written with SB.2 (ADR-054), on 10 December 2026. B's build writes format 14 and
 
 **Extended by A-15 (ADR-085, 20 December 2026).** A situation's byte that said whether it had ended, 0 or 1, now holds 0 for an open situation and one more than its `SituationEnd` for an ended one, 1 to 6. Every earlier save still loads, its ended situations reading as `Unrecorded` and writing back byte 1. A save holding 2 or more is refused by a build from before it, as a widened range is ("What comes next").
 
+**Extended by D415 (ADR-088, 21 December 2026).** A shadow's or a scout's trip, in format 15, by widening two bytes. No byte moves and every earlier save still loads. A trip is 57 bytes:
+
+| Bytes | Field |
+|---|---|
+| 1 | kind: 0 shadow, 1 scout; any other is refused |
+| 2 | subject, `u16`: the contact's force index, or the target's body index |
+| 2 | home, `u16`: a body index |
+| 8, 8, 8 | departure, the pass and the landing, `i64` milliseconds |
+| 8, 8 | the direction's x and y, `f64` |
+| 8 | the distance out to the pass, `f64` metres |
+| 4 | thrust, `i32` milli-g |
+
+It is refused when the pass is not after the departure, the landing is before twice the time out, the thrust is not positive, or the distance or the direction is not finite, or the distance is negative.
+
+- **A force.** The presence bytes of `shadowing` and of `scoutingUntil` take 2 as well as 0 and 1: 2 is away on a trip, and the trip's 57 bytes follow that field's own. A force with both at 2 is refused. At 1, as in every earlier save, the force is away on its stored timer, with no course, and comes home on it.
+- **A `ForceReport`.** The byte after its body, which was 0 or 1 for whether a flight followed, is now bits: 1, a flight follows; 2, a trip follows, after the flight. Any other bit is refused. This reaches every place a force report is saved: the views' readings, a settlement's report, an operation's report, and the messages in flight.
+
+A save from before it holds neither 2, reads unchanged and saves to its own bytes. A save holding a 2 is refused by a build from before it, as a widened range is ("What comes next"). `GameLogicTests` holds it: a save with a shadow away loads to the same bytes, and the same save cut back, each trip taken out and each 2 set back, loads with the shadow on its timer and saves to its own bytes.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

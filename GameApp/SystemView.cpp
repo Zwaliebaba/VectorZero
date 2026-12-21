@@ -127,7 +127,7 @@ constexpr int CIRCLE_SAMPLES = 96;
   return std::format(L"to {} · lands {}", place, ClockText(_lands, _feed.now, _feed.startSinceMonday));
 }
 
-/// A shadow's or a scout's tag line on its trip (D414): "shadowing UNKNOWN SHIPS · back 21:40", the
+/// A shadow's or a scout's tag line on its trip (D415): "shadowing UNKNOWN SHIPS · back 21:40", the
 /// contact by its tag on the map, or "scouting Veil · back 21:40".
 [[nodiscard]] std::wstring TripLine(const CommonLogic::Trip& _trip, const std::wstring& _contact, const CommonLogic::StarSystem& _system,
                                     const SeatFeed& _feed)
@@ -1361,7 +1361,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     CommonLogic::Vec2 shipMeters;
   };
   std::vector<Course> courses;
-  // A shadow's or a scout's trip out and back along one line, drawn as a course is (D414).
+  // A shadow's or a scout's trip out and back along one line, drawn as a course is (D415).
   struct TripCourse
   {
     MapMark mark;
@@ -1418,7 +1418,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     mark.color = MARK_SHIP_COLOR;
     mark.name = Upper(name);
     // In flight, where it is bound and when it lands (C-03); an order to it not yet confirmed says so first.
-    // Away on its trip, what it looks at and when it is back (D414).
+    // Away on its trip, what it looks at and when it is back (D415).
     mark.line = place.presumed             ? std::wstring(L"not yet confirmed")
                 : place.flight.has_value() ? BoundLine(system, place.flight->to, place.flight->arrival, _feed)
                 : place.trip.has_value()   ? TripLine(*place.trip, contactTag(CommonLogic::ForceId{place.trip->subject}), system, _feed)
@@ -2430,7 +2430,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       draw.FillCircle(*landing, markRadius * 0.4f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.7f));
     }
   }
-  // Each trip out and back (D414), in the same look along its one line from home: dashed where it has
+  // Each trip out and back (D415), in the same look along its one line from home: dashed where it has
   // flown on this leg, bright ahead of it to where the leg ends, a tick where its drive turns over, a
   // small ring where it comes to rest and turns for home, and the ring where it lands, at home.
   for (const TripCourse& course : tripCourses)
@@ -2562,7 +2562,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
     else if (mark.trip.has_value())
     {
-      // On its trip it burns all the way (D414): nose out, about to brake beyond the pass, nose home,
+      // On its trip it burns all the way (D415): nose out, about to brake beyond the pass, nose home,
       // and about again to brake for home.
       const CommonLogic::Vec2 home = system.BodyPositionAt(mark.trip->home, seconds);
       const std::optional<Point> from = paint.ToWindow(home);

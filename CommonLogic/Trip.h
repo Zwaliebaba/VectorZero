@@ -17,7 +17,7 @@ class SaveArchive;
 namespace CommonLogic
 {
 
-/// What a trip out and back is for (D414). The values are saved, so they are never renumbered.
+/// What a trip out and back is for (D415). The values are saved, so they are never renumbered.
 enum class TripKind : std::uint8_t
 {
   Shadow = 0, // split off a guard to look at a contact (section 13)
@@ -38,7 +38,7 @@ enum class TripPhase : std::uint8_t
   Landed
 };
 
-/// A shadow's or a scout's flight out past a point and back home, planned once as it leaves (D414,
+/// A shadow's or a scout's flight out past a point and back home, planned once as it leaves (D415,
 /// ADR-088). Its frame is its home body as that body moves: at a time t it is at the body's position
 /// then plus `direction` times its distance out, so that the gap the meeting rule and ScoutPassesAt
 /// measure is the gap it flies.

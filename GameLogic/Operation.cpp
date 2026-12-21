@@ -212,7 +212,7 @@ std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& 
 
     if (plan.aim == Aim::Scout)
     {
-      // Out past the target and home again, on the trip it will fly (D414).
+      // Out past the target and home again, on the trip it will fly (D415).
       const std::optional<CommonLogic::Trip> trip = CommonLogic::PlanScoutTrip(system, origin, target, departure, plan.thrustMilliG);
       if (!trip.has_value())
       {
@@ -453,7 +453,7 @@ void Operation::Depart(Universe& _universe)
   }
 
   m_legDeparture = now;
-  if (trip.has_value()) // a scout, back when its trip lands (D414)
+  if (trip.has_value()) // a scout, back when its trip lands (D415)
   {
     if (!world.SendScout(force, *trip, now, _universe.m_delayScaleHundredths, _universe.m_queue))
     {

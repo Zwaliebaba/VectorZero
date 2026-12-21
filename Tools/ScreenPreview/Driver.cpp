@@ -797,7 +797,7 @@ struct RunSystemScene
   CommonLogic::StarSystem system = CommonLogic::MakeSystem(run.Brief().system);
   std::int64_t wallMilliseconds = 1'000'000;
   // Forces the seat is told of on top of the run's view, for a scene the first week has none for
-  // (D414): the view and the brief are copied each frame, each report told as its trip left.
+  // (D415): the view and the brief are copied each frame, each report told as its trip left.
   std::vector<CommonLogic::ForceReport> heard;
   std::vector<CommonLogic::BriefForce> heardNames;
   CommonLogic::PlaceView heardView;
@@ -1795,7 +1795,7 @@ int Run(int _argc, char** _argv)
     runSystem.emplace(run, now);
     if (scenario == "system-run-shadow" || scenario == "system-run-scout-home")
     {
-      // The first week has no guard (D414): one of two told of on top, away on its trip from Cradle. A
+      // The first week has no guard (D415): one of two told of on top, away on its trip from Cradle. A
       // shadow left an hour and 40 minutes ago to pass the raiders' scout 20 minutes from now; a scout
       // left for Veil 9 hours ago, and is braking for home.
       const CommonLogic::StarSystem& system = runSystem->system;

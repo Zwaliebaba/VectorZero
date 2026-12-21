@@ -15,7 +15,7 @@ constexpr std::size_t FORCE_REPORT_BYTES = 2 + 4 + 2 + 1;
 constexpr std::size_t POOL_REPORT_BYTES = 4 + 8 + 8;
 constexpr std::size_t CONTACT_BYTES = 2;
 
-// The byte after a force report's body: a flight follows, and from D414 a trip too (ADR-088).
+// The byte after a force report's body: a flight follows, and from D415 a trip too (ADR-088).
 constexpr std::uint8_t FORCE_REPORT_FLIGHT = 1;
 constexpr std::uint8_t FORCE_REPORT_TRIP = 2;
 

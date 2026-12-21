@@ -210,7 +210,7 @@ public:
     Assert::IsFalse(GameApp::PlaceOwnForce(reading, std::nullopt, orders, arden, during).presumed);
   }
 
-  // D414: a force heard to leave on a trip, a shadow's or a scout's, is carried along it and not along
+  // D415: a force heard to leave on a trip, a shadow's or a scout's, is carried along it and not along
   // any flight its report holds, until the trip lands; then it is home, where it left from.
   TEST_METHOD(AnOwnForceOnATripIsCarriedAlongItUntilItLands)
   {
