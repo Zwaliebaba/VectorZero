@@ -926,7 +926,7 @@ void Governor::Apply(Universe& _universe, std::uint32_t _situation, Response _re
   case Response::Shadow:
     if (situation.contact.has_value())
     {
-      static_cast<void>(world.SendShadow(body, place.empire, *situation.contact, m_region, now, queue));
+      static_cast<void>(world.SendShadow(body, place.empire, *situation.contact, m_region, now, delay, queue));
     }
     return;
   case Response::CoverTheApproach:

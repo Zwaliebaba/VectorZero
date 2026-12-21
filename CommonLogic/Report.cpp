@@ -15,6 +15,10 @@ constexpr std::size_t FORCE_REPORT_BYTES = 2 + 4 + 2 + 1;
 constexpr std::size_t POOL_REPORT_BYTES = 4 + 8 + 8;
 constexpr std::size_t CONTACT_BYTES = 2;
 
+// The byte after a force report's body: a flight follows, and from D415 a trip too (ADR-088).
+constexpr std::uint8_t FORCE_REPORT_FLIGHT = 1;
+constexpr std::uint8_t FORCE_REPORT_TRIP = 2;
+
 void SerializeOptionalTime(NeuronCore::SaveArchive& _archive, std::optional<SimTime>& _time)
 {
   bool present = _time.has_value();
@@ -79,19 +83,35 @@ void ForceReport::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(force.index);
   _archive.Value(strengthPoints);
   _archive.Value(body.index);
-  bool flies = flight.has_value();
-  _archive.Value(flies);
+  auto follows = static_cast<std::uint8_t>((flight.has_value() ? FORCE_REPORT_FLIGHT : 0) | (trip.has_value() ? FORCE_REPORT_TRIP : 0));
+  _archive.Value(follows);
   if (_archive.IsReading())
   {
     flight.reset();
-    if (flies && _archive.IsGood())
+    trip.reset();
+    if ((follows & ~(FORCE_REPORT_FLIGHT | FORCE_REPORT_TRIP)) != 0)
     {
-      flight.emplace();
+      _archive.Fail();
+    }
+    if (_archive.IsGood())
+    {
+      if ((follows & FORCE_REPORT_FLIGHT) != 0)
+      {
+        flight.emplace();
+      }
+      if ((follows & FORCE_REPORT_TRIP) != 0)
+      {
+        trip.emplace();
+      }
     }
   }
   if (flight.has_value())
   {
     flight->Serialize(_archive);
+  }
+  if (trip.has_value())
+  {
+    trip->Serialize(_archive);
   }
 }
 

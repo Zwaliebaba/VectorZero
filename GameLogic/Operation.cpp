@@ -4,6 +4,7 @@
 
 #include "LightDelay.h"
 #include "SaveArchive.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Universe.h"
 
@@ -211,15 +212,15 @@ std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& 
 
     if (plan.aim == Aim::Scout)
     {
-      const std::optional<SimTime> passes = CommonLogic::ScoutPassesAt(system, origin, target, departure, plan.thrustMilliG);
-      if (!passes.has_value())
+      // Out past the target and home again, on the trip it will fly (D415).
+      const std::optional<CommonLogic::Trip> trip = CommonLogic::PlanScoutTrip(system, origin, target, departure, plan.thrustMilliG);
+      if (!trip.has_value())
       {
         return std::nullopt;
       }
-      const SimTime back = CommonLogic::ScoutBackAt(departure, *passes);
       marks = {{OperationMoment::Leaves, departure, bodyAt(origin, departure)},
-               {OperationMoment::Acts, *passes, bodyAt(target, *passes)},
-               {OperationMoment::Returns, back, bodyAt(origin, back)}};
+               {OperationMoment::Acts, trip->passes, bodyAt(target, trip->passes)},
+               {OperationMoment::Returns, trip->lands, bodyAt(origin, trip->lands)}};
     }
     else
     {
@@ -435,9 +436,9 @@ void Operation::Depart(Universe& _universe)
   // It pays both legs as it leaves, if it is to come back, from the store of the region it leaves.
   const CommonLogic::FlightProfile profile = Profile(_universe);
   const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(system, m_origin, m_plan.target, now, profile);
-  const std::optional<SimTime> passes =
-    m_plan.aim == Aim::Scout ? CommonLogic::ScoutPassesAt(system, m_origin, m_plan.target, now, profile.thrustMilliG) : std::nullopt;
-  if (m_origin == m_plan.target || !flight.has_value() || (m_plan.aim == Aim::Scout && !passes.has_value()))
+  const std::optional<CommonLogic::Trip> trip =
+    m_plan.aim == Aim::Scout ? CommonLogic::PlanScoutTrip(system, m_origin, m_plan.target, now, profile.thrustMilliG) : std::nullopt;
+  if (m_origin == m_plan.target || !flight.has_value() || (m_plan.aim == Aim::Scout && !trip.has_value()))
   {
     Fail(_universe, OperationMoment::Leaves, m_plan.target, here);
     return;
@@ -452,17 +453,16 @@ void Operation::Depart(Universe& _universe)
   }
 
   m_legDeparture = now;
-  if (passes.has_value()) // a scout
+  if (trip.has_value()) // a scout, back when its trip lands (D415)
   {
-    const SimTime back = CommonLogic::ScoutBackAt(now, *passes);
-    if (!world.SendScout(force, back, now, _universe.m_delayScaleHundredths, _universe.m_queue))
+    if (!world.SendScout(force, *trip, now, _universe.m_delayScaleHundredths, _universe.m_queue))
     {
       Fail(_universe, OperationMoment::Leaves, m_plan.target, here);
       return;
     }
-    m_legArrival = back;
+    m_legArrival = trip->lands;
     m_phase = OperationPhase::Away;
-    Schedule(_universe, *passes, OperationStep::Passes);
+    Schedule(_universe, trip->passes, OperationStep::Passes);
   }
   else
   {

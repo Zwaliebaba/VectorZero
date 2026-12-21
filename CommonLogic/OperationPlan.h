@@ -135,12 +135,6 @@ struct OperationPreview
 [[nodiscard]] std::optional<SimTime> ScoutPassesAt(const StarSystem& _system, BodyId _from, BodyId _target, SimTime _departure,
                                                    std::int32_t _thrustMilliG);
 
-/// When a scout that left at _departure and passed its target at _passes is back.
-[[nodiscard]] constexpr SimTime ScoutBackAt(SimTime _departure, SimTime _passes) noexcept
-{
-  return _departure + (_passes - _departure) * SCOUT_AWAY_FACTOR;
-}
-
 /// The flight home from _from to _to that arrives by _returnBy, leaving as late as that allows and
 /// never before _earliest: one that cannot be home by then leaves at _earliest. Nothing when no
 /// such flight can be planned.

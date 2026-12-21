@@ -38,6 +38,7 @@
 #include "SystemZoom.h"
 #include "Track.h"
 #include "TopBar.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Ui.h"
@@ -2815,6 +2816,91 @@ public:
     const std::optional<std::wstring> line = shipTag(*away);
     Assert::IsTrue(line.has_value() && *line == L"docked at Veil", line.value_or(L"no tag").c_str());
     Assert::AreEqual(baseline, course(*away, 0.75f, 0.55f), L"docked: no course");
+  }
+
+  // D415: a shadow and a scout away on their trips are the player's ships on their courses, drawn as a
+  // flight is, and tagged with what they look at and when they are back: the shadow by its contact's
+  // tag on the map, the scout by its target. The shadow is a mark of its own, apart from its guard.
+  TEST_METHOD(AShadowAndAScoutAreDrawnOnTheirTripsWithTheirTags)
+  {
+    const auto course = [](const SystemBench& _bench)
+    {
+      return std::ranges::count_if(_bench.Drawn().Shapes(),
+                                   [&](const NeuronClient::ShapeInstance& _shape)
+                                   {
+                                     return _shape.kind == NeuronClient::ShapeKind::Segment && std::abs(_shape.radius - 0.75f) < 1e-4f &&
+                                            std::abs(_shape.color[3] - 0.55f) < 1e-4f &&
+                                            std::hypot(_shape.x1 - _shape.x0, _shape.y1 - _shape.y0) > 8.0f;
+                                   });
+    };
+    const auto tagOf = [](SystemBench& _bench, std::uint16_t _force, std::wstring_view _starts)
+    {
+      _bench.screen.ChooseMark({GameApp::MapMarkKind::OwnForce, _force, {}});
+      static_cast<void>(_bench.Frame());
+      static_cast<void>(_bench.Frame());
+      const auto& tags = _bench.screen.Map().Scene().tags;
+      const auto tag =
+        std::ranges::find_if(tags, [&](const GameApp::SceneTag& _tag) { return _tag.mark.has_value() && _tag.line.starts_with(_starts); });
+      return tag != tags.end() ? tag->line : std::wstring(L"no tag");
+    };
+    const CommonLogic::ForceId contact{7};
+    const auto bench = [&](std::optional<CommonLogic::Trip> _trip)
+    {
+      auto made = std::make_unique<SystemBench>(SYSTEM_TABLET);
+      made->HearScout(contact);
+      if (_trip.has_value())
+      {
+        CommonLogic::ForceReport report;
+        report.force = CommonLogic::ForceId{3};
+        report.strengthPoints = 1;
+        report.body = made->cradle;
+        report.trip = _trip;
+        made->view.Receive(report, _trip->departure, _trip->departure);
+      }
+      made->OnTheMap();
+      return made;
+    };
+    const std::unique_ptr<SystemBench> none = bench(std::nullopt);
+    const auto baseline = course(*none);
+    const SimTime now = none->now;
+    const CommonLogic::SimDuration start = CommonLogic::RunStartSinceMonday(none->brief.system);
+
+    // A shadow out an hour, an hour from its pass: towards the contact, as far as 1 g takes it.
+    const CommonLogic::Vec2 seen =
+      none->valen.BodyPositionAt(none->cradle, now.InSeconds()) + CommonLogic::Vec2{CommonLogic::METERS_PER_AU * 0.5, 0.0};
+    const std::optional<CommonLogic::Trip> shadow =
+      CommonLogic::PlanTrip(none->valen, CommonLogic::TripKind::Shadow, contact.index, none->cradle, now - SimDuration::Hours(1),
+                            now + SimDuration::Hours(1), seen, CommonLogic::MILLI_G_PER_G);
+    Assert::IsTrue(shadow.has_value());
+    const std::unique_ptr<SystemBench> out = bench(shadow);
+    Assert::AreEqual(baseline + 1, course(*out), L"its course out, drawn");
+    const std::wstring shadowing = tagOf(*out, 3, L"shadowing ");
+    Assert::IsTrue(shadowing == L"shadowing ERRAND · back " + GameApp::ClockText(shadow.value_or(CommonLogic::Trip{}).lands, now, start),
+                   shadowing.c_str());
+
+    // A scout of Veil nine hours out, braking for home.
+    const std::optional<CommonLogic::Trip> scout =
+      CommonLogic::PlanScoutTrip(none->valen, none->cradle, none->veil, now - SimDuration::Hours(9), CommonLogic::MILLI_G_PER_G);
+    Assert::IsTrue(scout.has_value() && scout->TurnsForHome() < now && now < scout->lands, L"coming home");
+    const std::unique_ptr<SystemBench> home = bench(scout);
+    Assert::AreEqual(baseline + 1, course(*home), L"its course home, drawn");
+    const std::wstring scouting = tagOf(*home, 3, L"scouting ");
+    Assert::IsTrue(scouting == L"scouting Veil · back " + GameApp::ClockText(scout.value_or(CommonLogic::Trip{}).lands, now, start),
+                   scouting.c_str());
+
+    // Heard to have rejoined its guard, the shadow is reported at no strength, and is no ship.
+    const std::unique_ptr<SystemBench> rejoined = bench(shadow);
+    CommonLogic::ForceReport landed;
+    landed.force = CommonLogic::ForceId{3};
+    landed.body = rejoined->cradle;
+    rejoined->view.Receive(landed, now, now);
+    rejoined->screen.ChooseMark({GameApp::MapMarkKind::OwnForce, 3, {}});
+    static_cast<void>(rejoined->Frame());
+    static_cast<void>(rejoined->Frame());
+    Assert::AreEqual(baseline, course(*rejoined), L"no course");
+    Assert::IsFalse(
+      std::ranges::any_of(rejoined->screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"FORCE 3"; }),
+      L"no mark");
   }
 
   // C-03, P-03: on a phone, the folded panel's bar gives the count and when the next news is due, and the

@@ -9,6 +9,7 @@
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "Track.h"
+#include "Trip.h"
 #include "Ui.h"
 #include "Vec2.h"
 
@@ -134,13 +135,15 @@ struct OwnForcePlace
 {
   CommonLogic::Vec2 positionMeters;
   std::optional<CommonLogic::Flight> flight; // the plan it was last heard to fly, until it arrives
+  std::optional<CommonLogic::Trip> trip;     // away shadowing or scouting, on the course heard of, until it lands (D415)
   CommonLogic::BodyId dockedAt;              // without a flight: where it is; with one, where it left from
   bool presumed = false;
 };
 
 /// One of the seat's own forces at _now: at its last reported place, carried along the plan the
 /// seat last heard of (MvpPlan 3.5). With a _command, it is presumed while an order to that command
-/// is unheard of. A flight that is over is not carried: the force is at its end.
+/// is unheard of. A flight that is over is not carried: the force is at its end. A trip it was heard
+/// to leave on carries it until the trip lands, and then it is home (D415).
 [[nodiscard]] OwnForcePlace PlaceOwnForce(const CommonLogic::ForceReading& _reading, std::optional<CommonLogic::PlaceId> _command,
                                           std::span<const CommonLogic::OrderRecord> _orders, const CommonLogic::StarSystem& _system,
                                           CommonLogic::SimTime _now);
