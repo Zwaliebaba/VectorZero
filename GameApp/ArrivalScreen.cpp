@@ -262,8 +262,8 @@ ArrivalResult ArrivalScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   if (hollinCenter.has_value())
   {
     const SurfaceLook hollin = SurfaceFor(L"Hollin");
-    _ui.Draw().FillSurface(*hollinCenter, hollinRadius, hollin.palette, hollin.seed,
-                           Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE}, seenSun[0], seenSun[1], seenSun[2]);
+    _ui.Draw().FillSurface(*hollinCenter, hollinRadius, hollin.palette, hollin.seed, Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, 1.0f},
+                           seenSun[0], seenSun[1], seenSun[2]);
   }
   if (limbCenter.has_value())
   {

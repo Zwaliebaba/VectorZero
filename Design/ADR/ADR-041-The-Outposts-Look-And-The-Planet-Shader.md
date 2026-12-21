@@ -269,3 +269,9 @@ The disc radius already carried by the quad controls grain and crater contrast. 
 ## Amended, 20 December 2026, for the arrival review (D397)
 
 Hollin uses the existing latitude, jet and turbulence fields to fold finer wisps into the cloud boundaries and break up storm edges. The extra variation and rim fade out on small discs. Cradle has a lighter frost shoulder around darker faults. Render.py mirrors both surfaces. The reported diagonal was inconclusive in offscreen captures at 9.5 and 26.4 seconds. The sky pass stays unchanged pending hardware comparison.
+
+## Amended, 21 December 2026, for the planetary materials (D193, D194, D196, D397)
+
+Hollin's belts and fine clouds turn together around three vortices fixed in the body's frame. The arrival and Outpost views dim the disc with its colour alone. It stays opaque so stars and nebulae disappear behind it. Hollin has cloud decks only. Cradle's airless shell has no atmospheric rim. Dark seams divide broken plates, and the star lights paired ridges beside the refrozen faults. The same light picks out the walls of impact basins on Veil, Tessaly Reach and Marrow.
+
+Detail falls away as the ground turns edge-on. The far disc uses its projected radius times the cosine of the emission angle. The near view uses the focal length times that cosine divided by the distance along the ray in body radii. Both estimate pixels per radian of surface at the sample. The preview follows the same rules. The WARP zoom test compares matching surface normals in resolved patches of Hollin and Cradle.

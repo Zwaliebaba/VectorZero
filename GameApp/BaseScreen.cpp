@@ -2511,7 +2511,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   {
     const SurfaceLook hollin = SurfaceFor(L"Hollin");
     _ui.Draw().FillSurface(hollinCenter, bodyRadius * 1.6f, hollin.palette, hollin.seed,
-                           Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE}, seenLight[0], seenLight[1], seenLight[2]);
+                           Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, 1.0f}, seenLight[0], seenLight[1], seenLight[2]);
   }
   const SurfaceLook look = SurfaceFor(_base.place);
   if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
