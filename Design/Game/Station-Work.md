@@ -272,6 +272,16 @@ A tap on each opens the ground on its field. The scripted newcomer of ADR-042 se
 - the sky look's order names the body with the toward it could not use before, so no field is added to the order and the wire and the save keep their layout;
 - a body of the home's own group is not pointed at.
 
+**Built (C-64).** The logs and the gates read station work. `Tools/G0Report` prints each visit's actions and their mean a day and a week, against D376's about 20, and the orders by kind with the six of station work named: runs set, looks, works and foot moved, parts built and the Array pointed (ADR-038, "Extended by C-64"). D116's line for a visit's length is gone from it (D381). Both gates in `MvpPlan.md` section 15 log and read these as measured, not criteria, and each debrief asks whether the work was wanted. `Playtests/C12-RunSheet.md` plays the week with it, and judges the ground's view and the sky look on the device.
+
+**Measured (C-64).** The newcomer bench, through day 28, takes 3.8 to 4.0 actions a visit in each week, and station work is most of them: 61 of week 1's 72 orders, 65 of week 4's 81. It never moves its foot and never looks at the sky. A floor, from a player who does what the hints teach and no more; the model's 9 to 14 is the player who reads the ground well. The gap from either to D376's 20 is what G0 reads.
+
+**The leader's readings (D410),** until the owner confirms them:
+- the actions a visit are printed as a mean, since a median of a few lumpy counts hides the visit that did the work;
+- the median visit over the first four days, printed beside D116's old line since D168, is no longer printed;
+- G0's debrief gains question 19, whether the station's work felt like choices or upkeep and whether a run's end brought a wanted visit, and G1B's gains question 6, whether it kept its place once the colony needed the player too. The debriefs are the owner's (D188); these follow from section 5's "whether the work is wanted is G0's to say";
+- the run sheet's wording of a newcomer playing after the owner gives way to D372: the gates are the owner's alone.
+
 **Set aside:** a bare service tap for each module, which the owner's word on depth answers; one control that sets every run, which is the two clicks again; and upkeep paid in goods, which D161 keeps out of B.
 
 ## 4. What the model shows (C-56)
@@ -435,7 +445,7 @@ A tap on each opens the ground on its field. The scripted newcomer of ADR-042 se
 | C-61 | The ground's view: the body's disc with its fields, each reading and its age, the works, the foot and the power; the sheets that build, move and set a run. The look at the sky moved to C-63 (D408) | Pictures on the three sizes for the owner | C-59, C-60 |
 | C-67 | Parts on screen: the Shipyard's sheet makes a batch, a site's sheet gives a level's parts beside its cost and says why not, and the board shows the count | Pictures on the three sizes for the owner | C-62, C-66 |
 | C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; a look at the sky from the system map, its order naming a group or a body (D408); D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md`. Built: the three ground hints, the body's card points the Array, and the newcomer tends the ground from its view (D409) | The first sitting measured again against D50: 29 minutes, no wait over 7; the colony founded on day 22 | C-61, C-67 |
-| C-64 | The logs and the gates: the run's log and `Tools/G0Report` name the new orders and print the actions a visit; D116's line for a visit's length leaves the report (D381); both gates of `MvpPlan.md` section 15 and `Playtests/C12-RunSheet.md` written for station work | The report reads a log of the new build | C-63 |
+| C-64 | The logs and the gates: the run's log and `Tools/G0Report` name the new orders and print the actions a visit; D116's line for a visit's length leaves the report (D381); both gates of `MvpPlan.md` section 15 and `Playtests/C12-RunSheet.md` written for station work. Built: the report prints the actions a visit and the orders by kind, and the gates and the run sheet read station work (D410) | The report reads a log of the new build: the bench's run through day 28, 3.8 to 4.0 actions a visit | C-63 |
 
 **C-57's readings (D394).** The leader's, until the owner confirms them, made in building C-57 (ADR-084):
 - An order to build or cancel a Mine or an Ice works names its site, an upgrade too, so that a second is told from the first. Other kinds keep D85's rule.
