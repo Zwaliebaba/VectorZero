@@ -11,7 +11,9 @@
 #include "SeatText.h"
 #include "ShipKind.h"
 #include "StarSystem.h"
+#include "Tuning.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cwctype>
 #include <format>
@@ -102,6 +104,13 @@ using CommonLogic::ModuleKind;
     jump.module = _hint.module;
   }
   return jump;
+}
+
+/// A ground's first (C-63): the home's ground, on the field the hint names, where its run, its look or its
+/// move is sent from.
+[[nodiscard]] RailJump GroundJump(const ChamberlainHint& _hint, const SeatFeed& _feed)
+{
+  return {RailJump::Kind::Ground, static_cast<std::uint32_t>(std::max(0, _hint.field)), HomeBody(_feed)};
 }
 
 /// A module a hint raises because the rules of the queue say what it is for needs it first (D261):
@@ -311,6 +320,25 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     break;
   case HintKind::DugIn:
     DugInText(item, _hint, _feed);
+    break;
+  case HintKind::FirstRun:
+    // D378: a works makes nothing once its run has ended; the half-day run pays the most (D376).
+    item.title = std::format(L"Set the {} on a run", ModuleLabel(_hint.module));
+    item.detail = std::format(L"It makes nothing once its run ends. Half a day lasts {} and pays the most, for two visits a day.",
+                              DurationText(CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[CommonLogic::FIRST_RUN])));
+    item.jump = GroundJump(_hint, _feed);
+    break;
+  case HintKind::FirstLook:
+    item.title = L"Read the ground with the Array";
+    item.detail = std::format(L"Field {} has not been read. A look shows its ore and its ice; a worked field thins.", _hint.field + 1);
+    item.jump = GroundJump(_hint, _feed);
+    break;
+  case HintKind::FirstMove:
+    item.title = std::format(L"Move the {} to field {}", ModuleLabel(_hint.module), _hint.field + 1);
+    item.detail = std::format(L"It was read richer in {} than the field the works stands on. It makes nothing for the {} of its move.",
+                              _hint.module == ModuleKind::IceWorks ? L"ice" : L"ore",
+                              DurationText(CommonLogic::SimDuration::Minutes(CommonLogic::WORKS_MOVE_MINUTES)));
+    item.jump = GroundJump(_hint, _feed);
     break;
   case HintKind::FirstRequest:
   {

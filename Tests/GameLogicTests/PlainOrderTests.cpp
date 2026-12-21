@@ -242,6 +242,46 @@ public:
     Assert::IsFalse(Sees(universe, desk.homeArray, contact));
   }
 
+  // C-63: an order to point the array whose toward names the home's own region points it at the group of
+  // the body it names, as it would at that group's region: a seat with no region but its home's names a
+  // body. A body of the home's own group, or none, lapses, as its own region does.
+  TEST_METHOD(TheArrayIsPointedAtTheGroupOfTheBodyItNames)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    const CommonLogic::FlightProfile lowBurn{100, std::nullopt};
+    const SimTime arrival = SimTime::Start() + SimDuration::Days(8);
+    SimTime departure = arrival;
+    for (int step = 0; step < 4; ++step)
+    {
+      const std::optional<CommonLogic::Flight> flight =
+        CommonLogic::PlanFlight(desk.universe.System(), PALE_HARBOR, HALLA, departure, lowBurn);
+      Assert::IsTrue(flight.has_value());
+      departure = departure + (arrival - flight.value_or(CommonLogic::Flight{}).arrival);
+    }
+    const std::optional<ForceId> raider = desk.universe.AddForceInFlight(RAIDER_EMPIRE, 1, PALE_HARBOR, HALLA, departure, lowBurn);
+    Assert::IsTrue(raider.has_value());
+    const ForceId contact = raider.value_or(ForceId{});
+
+    GameLogic::Universe& universe = desk.universe;
+    const SeatId seat = SeatAt(universe, HALLA);
+    OrderRequest own{OrderKind::PointArray, desk.home};
+    own.toward = desk.home;
+    own.site = HALLA;
+    const Sent atHome = Send(universe, seat, own);
+    static_cast<void>(universe.AdvanceTo(atHome.drafted.lands + SimDuration::Minutes(1)));
+    Assert::IsTrue(RecordOf(universe, seat, atHome.order).lapsed, L"Its own group is not pointed at");
+
+    OrderRequest request{OrderKind::PointArray, desk.home};
+    request.toward = desk.home;
+    request.site = PALE_HARBOR;
+    const Sent pointed = Send(universe, seat, request);
+    static_cast<void>(universe.AdvanceTo(pointed.drafted.lands - SimDuration::Milliseconds(1)));
+    Assert::IsFalse(Sees(universe, desk.homeArray, contact));
+    static_cast<void>(universe.AdvanceTo(pointed.drafted.lands + SimDuration::Minutes(1)));
+    Assert::IsTrue(Sees(universe, desk.homeArray, contact));
+    Assert::IsFalse(RecordOf(universe, seat, pointed.order).lapsed);
+  }
+
   // A convoy held in port by order stays there past its time, and leaves as soon as an order lets it
   // go.
   TEST_METHOD(AConvoyHeldInPortLeavesWhenItIsLetGo)

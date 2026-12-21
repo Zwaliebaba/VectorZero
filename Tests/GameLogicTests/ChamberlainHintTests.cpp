@@ -36,6 +36,7 @@
 #include <span>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -90,12 +91,12 @@ public:
     }
   }
 
-  /// The runs set, and the works moved, as a player does at a visit (C-59): SetRunsOfSeat and
-  /// Prospect, until a hint points at them (C-63).
+  /// The runs set, the looks spent and the works moved, as a player does at a visit once the ground's
+  /// first hints have taught it (C-59, C-63): SetRunsOfSeat and ProspectOfSeat, from the seat's view.
   void SetRuns(SimTime _nextVisit)
   {
     SetRunsOfSeat(run, _nextVisit);
-    GameLogicTests::Prospect(run);
+    ProspectOfSeat(run);
   }
 
   /// Answers each request the seat has heard and not answered, as its card on the rail offers (ADR-062):
@@ -210,6 +211,23 @@ public:
       case HintPoint::Parts:
         request.kind = CommonLogic::OrderKind::BuildParts;
         break;
+      case HintPoint::Run:
+        request.kind = CommonLogic::OrderKind::SetRun;
+        request.outpost = HomeOutpost();
+        request.outpostSite = hint.site;
+        request.pool = static_cast<std::uint32_t>(hint.run);
+        break;
+      case HintPoint::Look:
+        request.kind = CommonLogic::OrderKind::Prospect;
+        request.outpost = HomeOutpost();
+        request.pool = static_cast<std::uint32_t>(hint.field + 1);
+        break;
+      case HintPoint::Move:
+        request.kind = CommonLogic::OrderKind::MoveWorks;
+        request.outpost = HomeOutpost();
+        request.outpostSite = hint.site;
+        request.pool = static_cast<std::uint32_t>(hint.field + 1);
+        break;
       case HintPoint::Situation:
       case HintPoint::ShipQueue:
       case HintPoint::Contact:
@@ -220,6 +238,12 @@ public:
       }
       Assert::IsTrue(run.Submit(request).has_value(), L"A hint pointed at an order the run refused");
     }
+  }
+
+  /// The home outpost's index, which the ground's orders name.
+  [[nodiscard]] std::uint32_t HomeOutpost() const
+  {
+    return run.View().Outposts().empty() ? 0 : run.View().Outposts().front().report.outpost;
   }
 
   [[nodiscard]] std::vector<std::string> MilestoneLines() const
@@ -1128,6 +1152,10 @@ public:
     {
       Assert::IsTrue(bench.Saw(kind), L"A stage B hint never showed");
     }
+    for (const HintKind kind : {HintKind::FirstRun, HintKind::FirstLook, HintKind::FirstMove})
+    {
+      Assert::IsTrue(bench.Saw(kind), L"A ground's first never showed on the rail (C-63)");
+    }
 
     // The request rows, by what they say.
     std::map<std::string, int> answers;
@@ -1197,6 +1225,98 @@ public:
     const std::string measured =
       "D192: the survey ship sent on to Marrow " + CommonLogic::FormatDuration(sent.value_or(SimTime::Start()) - SimTime::Start()) +
       " after the start, landing " + CommonLogic::FormatDuration(lands.value_or(SimTime::Start()) - SimTime::Start()) + " after the start";
+    Logger::WriteMessage(measured.c_str());
+    bench.Clean();
+  }
+
+  // C-63: the ground's firsts. The first run shows for a built works whose run ends within half a day,
+  // the first look once the Array holds one, for a field not yet read, and the first move once a read
+  // field the works may move to holds 15% more of its good than its own was read to. Each leaves once its
+  // order is sent, by the hint or any other way, and never comes back. A newcomer on the hints, who sets
+  // its runs, spends its looks and moves its works at each visit once each hint has taught it, sees all
+  // three on the rail in its first ten days.
+  TEST_METHOD(TheGroundsFirstsShowUntilTheirOrdersAreSent)
+  {
+    NewcomerBench bench(L"VectorZeroGroundFirstsTest");
+    constexpr std::int64_t DAYS = 10;
+    const std::array<std::pair<HintKind, CommonLogic::OrderKind>, 3> firsts = {
+      std::pair{HintKind::FirstRun, CommonLogic::OrderKind::SetRun}, std::pair{HintKind::FirstLook, CommonLogic::OrderKind::Prospect},
+      std::pair{HintKind::FirstMove, CommonLogic::OrderKind::MoveWorks}};
+    std::array<std::optional<SimTime>, 3> firstPending{};
+    std::array<std::optional<SimTime>, 3> firstShown{};
+    for (std::int64_t visit = 0; visit < DAYS * 3; ++visit)
+    {
+      const SimTime at = SimTime::Start() + SimDuration::Hours(visit * 8);
+      bench.run.CatchUp(at);
+      const std::span<const CommonLogic::OutpostReading> outposts = bench.run.View().Outposts();
+      if (outposts.empty())
+      {
+        continue;
+      }
+      const CommonLogic::OutpostState& state = outposts.front().report.state;
+      const CommonLogic::GroundState& ground = state.ground;
+      for (const ChamberlainHint& hint : CommonLogic::PendingHintsAt(bench.run.View(), bench.system, at))
+      {
+        const auto first = std::ranges::find(firsts, hint.kind, &std::pair<HintKind, CommonLogic::OrderKind>::first);
+        if (first == firsts.end())
+        {
+          continue;
+        }
+        const CommonLogic::OrderKind kind = first->second;
+        Assert::IsFalse(std::ranges::any_of(bench.run.View().Orders(),
+                                            [kind](const CommonLogic::OrderRecord& _record) { return _record.order.kind == kind; }),
+                        L"A ground's first came back once its order was sent");
+        std::optional<SimTime>& pending = firstPending[static_cast<std::size_t>(first - firsts.begin())];
+        pending = pending.value_or(at);
+        Assert::IsTrue(hint.field >= 0 && hint.field < ground.fieldCount, L"It names no field of the ground");
+        const std::optional<CommonLogic::FieldReading>& reading = ground.readings[static_cast<std::size_t>(hint.field)];
+        if (hint.kind == HintKind::FirstLook)
+        {
+          Assert::IsTrue(hint.point == HintPoint::Look);
+          Assert::IsFalse(reading.has_value(), L"The first look is for a field not yet read");
+          continue;
+        }
+        Assert::IsTrue(state.ModuleAt(hint.site) == std::optional<ModuleKind>{hint.module} && state.LevelAt(hint.site) >= 1,
+                       L"It names a works that does not stand");
+        if (hint.kind == HintKind::FirstRun)
+        {
+          Assert::IsTrue(hint.point == HintPoint::Run && hint.run == CommonLogic::FIRST_RUN);
+          Assert::IsTrue(ground.FieldOf(hint.site) == std::optional<std::int32_t>{hint.field});
+          const auto works = std::ranges::find(ground.Works(), hint.site, &CommonLogic::WorksPlace::site);
+          Assert::IsTrue(works != ground.Works().end());
+          Assert::IsTrue(works->runUntil.value_or(at) <= at + SimDuration::Hours(CommonLogic::FIRST_RUN_AHEAD_HOURS));
+          continue;
+        }
+        Assert::IsTrue(hint.point == HintPoint::Move);
+        const std::optional<std::int32_t> own = ground.FieldOf(hint.site);
+        Assert::IsTrue(own.has_value() && reading.has_value());
+        const std::optional<CommonLogic::FieldReading>& ownReading = ground.readings[static_cast<std::size_t>(own.value_or(0))];
+        Assert::IsTrue(ownReading.has_value());
+        Assert::IsTrue(ReadingOfGood(reading.value_or(CommonLogic::FieldReading{}), hint.module) * 100 >=
+                         ReadingOfGood(ownReading.value_or(CommonLogic::FieldReading{}), hint.module) *
+                           CommonLogic::FIRST_MOVE_GAIN_HUNDREDTHS,
+                       L"The first move is to a field read richer by its gain");
+        Assert::IsFalse(CommonLogic::MoveRefusalFor(state, hint.site, hint.field).has_value());
+      }
+      for (const ChamberlainHint& hint : bench.Shown())
+      {
+        if (const auto first = std::ranges::find(firsts, hint.kind, &std::pair<HintKind, CommonLogic::OrderKind>::first);
+            first != firsts.end())
+        {
+          std::optional<SimTime>& shown = firstShown[static_cast<std::size_t>(first - firsts.begin())];
+          shown = shown.value_or(at);
+        }
+      }
+      bench.Act();
+      bench.SetRuns(at + SimDuration::Hours(8));
+    }
+    std::string measured = "C-63: the ground's firsts first pending, then first shown, at";
+    for (std::size_t index = 0; index < firsts.size(); ++index)
+    {
+      Assert::IsTrue(firstShown[index].has_value(), L"A ground's first never showed on the rail in the first ten days");
+      measured += " " + CommonLogic::FormatDuration(firstPending[index].value_or(SimTime::Start()) - SimTime::Start()) + " and " +
+                  CommonLogic::FormatDuration(firstShown[index].value_or(SimTime::Start()) - SimTime::Start()) + ";";
+    }
     Logger::WriteMessage(measured.c_str());
     bench.Clean();
   }

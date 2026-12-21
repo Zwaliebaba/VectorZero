@@ -451,6 +451,154 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
   return need;
 }
 
+/// What _reading says _kind's good is on its field: ore for a Mine, ice for an Ice works.
+[[nodiscard]] std::int32_t ReadingOfGood(const FieldReading& _reading, ModuleKind _kind)
+{
+  return _kind == ModuleKind::IceWorks ? _reading.iceThousandths : _reading.oreThousandths;
+}
+
+/// The first run's step (D378; C-63): the first built works, in the order of its sites, whose run has
+/// ended or ends within FIRST_RUN_AHEAD_HOURS of _now, to be set on the half-day run. Done once a run is
+/// set, by this hint or any other way.
+[[nodiscard]] std::optional<ChamberlainHint> FirstRunStep(const PlaceView& _view, const OutpostState& _state, SimTime _now)
+{
+  if (SentOrder(_view, [](const Order& _order) { return _order.kind == OrderKind::SetRun; }))
+  {
+    return std::nullopt;
+  }
+  for (const WorksPlace& works : _state.ground.Works())
+  {
+    const std::optional<ModuleKind> kind = _state.ModuleAt(works.site);
+    if (works.run == NO_RUN || !kind.has_value() || _state.LevelAt(works.site) < 1 ||
+        (works.runUntil.has_value() && *works.runUntil > _now + SimDuration::Hours(FIRST_RUN_AHEAD_HOURS)))
+    {
+      continue;
+    }
+    ChamberlainHint hint;
+    hint.kind = HintKind::FirstRun;
+    hint.point = HintPoint::Run;
+    hint.module = *kind;
+    hint.site = works.site;
+    hint.field = works.field;
+    hint.run = FIRST_RUN;
+    return hint;
+  }
+  return std::nullopt;
+}
+
+/// The field the first look is for (C-63): the field of a works that has no reading, in the order of
+/// their sites, else the free field nearest the foot that has none, the lowest first among those as
+/// near. NO_FIELD when every field has one.
+[[nodiscard]] std::int32_t FirstLookField(const GroundState& _ground)
+{
+  const auto unread = [&](std::int32_t _field)
+  { return _field >= 0 && _field < _ground.fieldCount && !_ground.readings[static_cast<std::size_t>(_field)].has_value(); };
+  for (const WorksPlace& works : _ground.Works())
+  {
+    if (unread(works.field))
+    {
+      return works.field;
+    }
+  }
+  if (_ground.foot < 0 || _ground.foot >= _ground.fieldCount)
+  {
+    return NO_FIELD;
+  }
+  const FieldPlace foot = _ground.fields[static_cast<std::size_t>(_ground.foot)];
+  std::int32_t nearest = NO_FIELD;
+  std::int32_t nearestDistance = 0;
+  for (std::int32_t field = 0; field < _ground.fieldCount; ++field)
+  {
+    if (!unread(field) || _ground.IsTaken(field))
+    {
+      continue;
+    }
+    const std::int32_t distance = FieldDistance(_ground.fields[static_cast<std::size_t>(field)], foot);
+    if (nearest == NO_FIELD || distance < nearestDistance)
+    {
+      nearest = field;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+/// The first look's step (D379; C-63): once the Array holds a look at _now, the field FirstLookField
+/// names. Done once a look is spent.
+[[nodiscard]] std::optional<ChamberlainHint> FirstLookStep(const PlaceView& _view, const OutpostState& _state, SimTime _now)
+{
+  if (SentOrder(_view, [](const Order& _order) { return _order.kind == OrderKind::Prospect; }))
+  {
+    return std::nullopt;
+  }
+  const GroundState& ground = _state.ground;
+  const std::int32_t array = _state.Level(ModuleKind::Array);
+  if (array < 1 || LooksAt(ground.looks, array, std::max(_now, ground.looks.since)).held < 1)
+  {
+    return std::nullopt;
+  }
+  const std::int32_t field = FirstLookField(ground);
+  if (field == NO_FIELD)
+  {
+    return std::nullopt;
+  }
+  ChamberlainHint hint;
+  hint.kind = HintKind::FirstLook;
+  hint.point = HintPoint::Look;
+  hint.field = field;
+  return hint;
+}
+
+/// The first move's step (D384; C-63): the first built works standing still, in the order of its sites,
+/// whose field has a reading, and the read field it may move to that holds the most of its good, once
+/// that is FIRST_MOVE_GAIN_HUNDREDTHS of its own reading. Done once a works is moved.
+[[nodiscard]] std::optional<ChamberlainHint> FirstMoveStep(const PlaceView& _view, const OutpostState& _state)
+{
+  if (SentOrder(_view, [](const Order& _order) { return _order.kind == OrderKind::MoveWorks; }))
+  {
+    return std::nullopt;
+  }
+  const GroundState& ground = _state.ground;
+  for (const WorksPlace& works : ground.Works())
+  {
+    const std::optional<ModuleKind> kind = _state.ModuleAt(works.site);
+    if (works.moving || !kind.has_value() || _state.LevelAt(works.site) < 1 || works.field < 0 || works.field >= ground.fieldCount)
+    {
+      continue;
+    }
+    const std::optional<FieldReading>& own = ground.readings[static_cast<std::size_t>(works.field)];
+    if (!own.has_value())
+    {
+      continue;
+    }
+    const std::int32_t enough = ReadingOfGood(*own, *kind) * FIRST_MOVE_GAIN_HUNDREDTHS / 100;
+    std::int32_t best = NO_FIELD;
+    std::int32_t bestReading = 0;
+    for (std::int32_t field = 0; field < ground.fieldCount; ++field)
+    {
+      const std::optional<FieldReading>& reading = ground.readings[static_cast<std::size_t>(field)];
+      const std::int32_t holds = reading.has_value() ? ReadingOfGood(*reading, *kind) : 0;
+      if (reading.has_value() && holds >= enough && (best == NO_FIELD || holds > bestReading) &&
+          !MoveRefusalFor(_state, works.site, field).has_value())
+      {
+        best = field;
+        bestReading = holds;
+      }
+    }
+    if (best != NO_FIELD)
+    {
+      ChamberlainHint hint;
+      hint.kind = HintKind::FirstMove;
+      hint.point = HintPoint::Move;
+      hint.module = *kind;
+      hint.site = works.site;
+      hint.field = best;
+      return hint;
+    }
+  }
+  return std::nullopt;
+}
+
 } // namespace
 
 std::optional<BodyId> NextSurveyTarget(const PlaceView& _view, const StarSystem& _system, BodyId _from, BodyId _home, SimTime _now)
@@ -530,6 +678,13 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
   if (FirstThreat(situations).has_value() && !SentBuild(_view, ModuleKind::Defenses) && state.QueuedLevel(ModuleKind::Defenses) < 1)
   {
     pending.push_back(NextLevel(HintKind::Shield, state, ModuleKind::Defenses));
+  }
+
+  // The ground's first run (C-63), before the first session's builds: a works whose run has ended makes
+  // nothing until one is set. From its trigger until a run is set, whatever set it.
+  if (const std::optional<ChamberlainHint> run = state.ground.Has() ? FirstRunStep(_view, state, _now) : std::nullopt; run.has_value())
+  {
+    pending.push_back(*run);
   }
 
   // D184's first build, reordered by D262: a Shipyard, then Array 1 behind it, so that something new is
@@ -637,6 +792,19 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
         hint.to = *target;
         hint.errand = ShipErrand::Survey;
         pending.push_back(hint);
+      }
+    }
+  }
+
+  // The ground's first look and first move (C-63), each from its trigger until its order is sent, whatever
+  // sent it.
+  if (state.ground.Has())
+  {
+    for (const std::optional<ChamberlainHint>& step : {FirstLookStep(_view, state, _now), FirstMoveStep(_view, state)})
+    {
+      if (step.has_value())
+      {
+        pending.push_back(*step);
       }
     }
   }

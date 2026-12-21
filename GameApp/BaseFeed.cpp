@@ -1173,6 +1173,33 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.pool = static_cast<std::uint32_t>(_run);
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
+  // The sky look (C-63): a look of the home's Array spent to point it at another group's body, which the
+  // order names with its toward on the home's own region (Order.h). Refused before it is sent with none.
+  if (m_report->state.ground.Has() && m_report->state.Level(ModuleKind::Array) >= 1)
+  {
+    orders.skyLooks = [this, _now]() -> std::optional<std::int32_t>
+    {
+      if (!m_report.has_value())
+      {
+        return std::nullopt;
+      }
+      const CommonLogic::Looks& looks = m_report->state.ground.looks;
+      return CommonLogic::LooksAt(looks, m_report->state.Level(ModuleKind::Array), std::max(_now, looks.since)).held;
+    };
+    orders.pointArray = [_orders, region, skyLooks = orders.skyLooks](CommonLogic::BodyId _body)
+    {
+      if (skyLooks().value_or(0) < 1)
+      {
+        return false;
+      }
+      CommonLogic::OrderRequest request;
+      request.kind = CommonLogic::OrderKind::PointArray;
+      request.recipient = region;
+      request.toward = region;
+      request.site = _body;
+      return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
+    };
+  }
   // The ground's orders (C-58 to C-60): each names the field it is for as the field + 1 (Order.h).
   orders.groundAct = [_orders, region, outpost](std::int32_t _field, const GroundAction& _action)
   {

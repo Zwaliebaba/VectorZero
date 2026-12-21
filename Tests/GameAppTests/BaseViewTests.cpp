@@ -3354,6 +3354,52 @@ public:
     Assert::IsFalse(harness.Screen().HintPrompts());
   }
 
+  // C-63: the ground's firsts say what each is for, and open the ground on the field they name, where
+  // what is sent is the hint's while it stays on that field.
+  TEST_METHOD(TheGroundsFirstsOpenTheGroundOnTheirField)
+  {
+    RaidBench bench;
+    CommonLogic::ChamberlainHint run;
+    run.kind = CommonLogic::HintKind::FirstRun;
+    run.point = CommonLogic::HintPoint::Run;
+    run.module = ModuleKind::Mine;
+    run.site = 2;
+    run.field = 4;
+    run.run = CommonLogic::FIRST_RUN;
+    RailItem item = GameApp::HintRailItem(run, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Set the Mine on a run"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"It makes nothing once its run ends. Half a day lasts 14 h"), item.detail.c_str());
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ground && item.jump.index == 4u && item.jump.fromHint);
+
+    CommonLogic::ChamberlainHint look;
+    look.kind = CommonLogic::HintKind::FirstLook;
+    look.point = CommonLogic::HintPoint::Look;
+    look.field = 6;
+    item = GameApp::HintRailItem(look, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Read the ground with the Array"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"Field 7 has not been read."));
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ground && item.jump.index == 6u);
+
+    CommonLogic::ChamberlainHint move;
+    move.kind = CommonLogic::HintKind::FirstMove;
+    move.point = CommonLogic::HintPoint::Move;
+    move.module = ModuleKind::IceWorks;
+    move.site = 3;
+    move.field = 1;
+    item = GameApp::HintRailItem(move, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Move the Ice works to field 2"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"It was read richer in ice than the field the works stands on."), item.detail.c_str());
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ground && item.jump.index == 1u);
+
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    harness.EditScreen().Jump(item.jump);
+    Assert::IsTrue(harness.Screen().HintPrompts(), L"The ground on the hint's field is the hint's");
+    static_cast<void>(harness.Frame());
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Site, 0});
+    Assert::IsFalse(harness.Screen().HintPrompts());
+  }
+
   // C-01, D280: orders a hint prompted are the hint's, and a card's stay the card's.
   TEST_METHOD(AnOrderAHintPromptedIsTheHintsAndACardsStaysTheCards)
   {

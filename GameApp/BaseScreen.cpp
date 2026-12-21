@@ -534,6 +534,11 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_send.Close();
     m_answer.OpenStanding(static_cast<CommonLogic::SituationKind>(_jump.index));
     break;
+  case RailJump::Kind::Ground:
+    // A ground's first (C-63): the ground's sheet, on the field the hint names.
+    OpenGround();
+    m_ground.Select(static_cast<std::int32_t>(_jump.index));
+    break;
   case RailJump::Kind::Map:
     // The system screen takes the map; the base on its own has none.
     break;
@@ -553,8 +558,9 @@ bool BaseScreen::HintPrompts() const noexcept
   {
     return false;
   }
-  // The three sheets a hint opens to act on: a site's, a ship's send and a standing answer (SA.7). A hint
-  // that opens a card's sheet, a decision's or a request's, leaves its orders the card's.
+  // The sheets a hint opens to act on: a site's, a ship's send, a standing answer (SA.7) and the ground's
+  // on a field (C-63). A hint that opens a card's sheet, a decision's or a request's, leaves its orders
+  // the card's.
   switch (m_hintSheet->kind)
   {
   case RailJump::Kind::Site:
@@ -566,6 +572,8 @@ bool BaseScreen::HintPrompts() const noexcept
   }
   case RailJump::Kind::Standing:
     return m_answer.StandingKind() == static_cast<CommonLogic::SituationKind>(m_hintSheet->index);
+  case RailJump::Kind::Ground:
+    return m_ground.IsOpen() && m_ground.Field() == std::optional<std::int32_t>{static_cast<std::int32_t>(m_hintSheet->index)};
   case RailJump::Kind::None:
   case RailJump::Kind::Queue:
   case RailJump::Kind::Place:

@@ -238,6 +238,8 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 
 A look at the sky is pointed at a group or a body, and the answer comes back with its age. A look is also where a lead of the story can be found (`Game/Story.md`, section 4), in place of a new order for it.
 
+**Built (C-63, ADR-086).** The order that points the home's Array names a body: its toward names the home's own region, which no order could point at before, and its site names the body. The Array is pointed at that body's group for a day, as at a region's. A body of the home's own group lapses, as the home's own region does. A body's card on the system map, for a body of another group, has "Point the Array here · 8 looks" while the home's Array stands, and "The Array holds no look now" with none held. The answer still comes back as what the Array sees, with its age; the story's lead in a look waits for `Game/Story.md`.
+
 ### The board
 
 One view of every module and level: what stands, what can be built now, and what is locked and by what. The gates are built already: Command's level for the sites, the queue, the crews and how high a module may go; the Lab's for a tier; the Shipyard's for a hull; and the staff a module needs (`Game/Outpost-Modules.md` 3.1). The board shows the three budgets of the ground as counts used and held: sites, staff and power. It lists only what has a rule, as the Lab does (D287).
@@ -249,6 +251,26 @@ One view of every module and level: what stands, what can be built now, and what
 The leader's count for a station of day 5, with one Mine and one Ice works, was 14 to 16 actions. The model's is lower: 9 to 14 at two visits a day, against D376's about 20 (section 4).
 
 **The first sitting.** The station starts with Mine 1 and Ice works 1 standing where the first expedition left them, each on a run. Its first looks prospect the ground, and its first acts move them and set their runs. That is the work that fills the first sitting's waits of 8 to 21 minutes. In the model the first sitting has four looks and no move: the Array is the third thing built, and at Array 1 no field in reach reads rich.
+
+**Built (C-63).** Three hints teach the ground, each shown from its trigger until its order is sent, whatever sent it (ADR-042):
+- **the first run**, "Set the Mine on a run", for a built works whose run has ended or ends within 12 hours. It names the half-day run and comes before the first session's builds: a works whose run has ended makes nothing;
+- **the first look**, "Read the ground with the Array", once the Array holds a look. It names the field of a works not yet read, else the unread free field nearest the foot;
+- **the first move**, "Move the Mine to field 4", once a read field the works may move to was read at 115% of its own field's reading of its good.
+
+A tap on each opens the ground on its field. The scripted newcomer of ADR-042 sets runs, spends looks and moves works from its own view, each only once its hint has taught it. It no longer reads the run's save.
+
+**Measured (C-63).**
+- **The first sitting** is unchanged by D262's test: done 29 minutes in, with no wait over 7 minutes.
+- **The ground's firsts come after the first sitting.** The newcomer bench first shows the run at 8 hours and the move at 3 days 8 hours. The look is pending from day 1 and first shown at day 3: the first session's hints hold both places on the rail until then.
+- **The founding.** A newcomer on the hints founds its colony on day 22 at 08:54, the same moment as C-61's bench, which read the save; before station work it founded on day 22 at 20:23. Taught by the hints, from its own view, it does as well as the bench that read the save.
+
+**The leader's readings (D409),** until the owner confirms them:
+- a run's hint shows 12 hours ahead, which a player who comes twice a day would not be back before (D376);
+- the first run comes before the first session's builds, since a works whose run has ended makes nothing, and the look and the move after them;
+- a move's hint asks 115%, the newcomer's own rule;
+- D50's three things in flight stay the player's own: builds, research, ships and offers. A works' run is not one of them, since the expedition's works run from the first minute and would meet D50 before the newcomer did anything;
+- the sky look's order names the body with the toward it could not use before, so no field is added to the order and the wire and the save keep their layout;
+- a body of the home's own group is not pointed at.
 
 **Set aside:** a bare service tap for each module, which the owner's word on depth answers; one control that sets every run, which is the two clicks again; and upkeep paid in goods, which D161 keeps out of B.
 
@@ -412,7 +434,7 @@ The leader's count for a station of day 5, with one Mine and one Ice works, was 
 | C-66 | Parts in the core: a batch in the Shipyard's queue, the count at home, `PartsShort` for a module's level from the fourth up, and D126's refund. No ship needs parts (D393). With its ADR | The figures C-65 chose. A colony's builds are unchanged, test for test. The lift gives no parts | C-60, C-65 |
 | C-61 | The ground's view: the body's disc with its fields, each reading and its age, the works, the foot and the power; the sheets that build, move and set a run. The look at the sky moved to C-63 (D408) | Pictures on the three sizes for the owner | C-59, C-60 |
 | C-67 | Parts on screen: the Shipyard's sheet makes a batch, a site's sheet gives a level's parts beside its cost and says why not, and the board shows the count | Pictures on the three sizes for the owner | C-62, C-66 |
-| C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; a look at the sky from the system map, its order naming a group or a body (D408); D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md` | The first sitting measured again against D50 | C-61, C-67 |
+| C-63 | The first sitting with station work: its steps and hints for runs, looks and parts; a look at the sky from the system map, its order naming a group or a body (D408); D50's three things in flight read with the runs; the scripted newcomer of ADR-042 sets runs; the new words in `Game/Words.md`. Built: the three ground hints, the body's card points the Array, and the newcomer tends the ground from its view (D409) | The first sitting measured again against D50: 29 minutes, no wait over 7; the colony founded on day 22 | C-61, C-67 |
 | C-64 | The logs and the gates: the run's log and `Tools/G0Report` name the new orders and print the actions a visit; D116's line for a visit's length leaves the report (D381); both gates of `MvpPlan.md` section 15 and `Playtests/C12-RunSheet.md` written for station work | The report reads a log of the new build | C-63 |
 
 **C-57's readings (D394).** The leader's, until the owner confirms them, made in building C-57 (ADR-084):

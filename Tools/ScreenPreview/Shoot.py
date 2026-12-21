@@ -61,6 +61,15 @@ SHOTS = {
   't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
   'p-ground-read': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', 'tap:Look', 'tap:6', 'tap:Look', 'tap:5', 'tap:Look', 'advance:1', 'tap:10']),
   't-ground-start': ('system-run', 'tablet', ['tap:Power']),
+  # The ground's firsts (C-63): each hint on the rail where it first shows, and its tap, which opens the ground on its field.
+  't-first-run': ('system-run-first-run', 'tablet', []),
+  't-first-look': ('system-run-first-look', 'tablet', []),
+  't-first-look-tap': ('system-run-first-look', 'tablet', ['tap:Read the ground with the Array']),
+  'p-first-look-tap': ('system-run-first-look', 'phone', ['seek:Read the ground', 'tap:Read the ground with the Array']),
+  't-first-move': ('system-run-first-move', 'tablet', []),
+  # The sky look (C-63): a far body's card points the home's Array at it, for a look.
+  't-sky-look': ('system-run-charter-settler', 'tablet', ['tap:System map', 'settle', 'body:Marrow']),
+  'p-sky-look': ('system-run-charter-settler', 'phone', ['tap:System map', 'settle', 'body:Marrow']),
   'p-topbar-stores': ('topbar-stores', 'phone', []),
   't-topbar-stores': ('topbar-stores', 'tablet', []),
   'd-system-two': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
