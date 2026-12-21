@@ -12,6 +12,7 @@
 #include "TextSystem.h"
 #include "UploadRing.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -454,6 +455,51 @@ public:
     const auto dark = DrawPass(device, table, scene, part);
     part.flags = 0;
     Assert::IsTrue(dark == DrawPass(device, table, scene, part), L"The finish adds no light of its own");
+  }
+
+  TEST_METHOD(ZoomKeepsHollinsStormAndCradlesIceOnTheirBodyNormals)
+  {
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true));
+    NeuronClient::Renderer renderer;
+    Assert::IsTrue(renderer.Create(device));
+    NeuronClient::TextSystem text;
+    Assert::IsTrue(text.Create());
+    using NeuronClient::SurfacePalette;
+    const auto check = [&](SurfacePalette _palette, std::uint32_t _seed, float _dx, float _dy)
+    {
+      const auto capture = [&](float _zoom)
+      {
+        NeuronClient::DrawList draw;
+        draw.FillSurface({240.0f + _dx * _zoom, 150.0f + _dy * _zoom}, 900.0f * _zoom, _palette, _seed,
+                         NeuronClient::Color{1.0f, 1.0f, 1.0f, 1.0f}, 0.0f, 0.0f, 1.0f);
+        return DrawOnWarp(device, [&](const NeuronClient::FrameTarget& _frame) { Assert::IsTrue(renderer.Record(_frame, draw, text)); });
+      };
+      const auto wide = capture(1.0f);
+      const auto zoom = capture(3.0f);
+      // The same pixel centres at both scales, well inside the limb and above the detail fade.
+      constexpr std::size_t ROW = static_cast<std::size_t>(TexturedSlab::WIDTH_PIXELS) * 4;
+      std::size_t samples = 0;
+      double difference = 0.0;
+      int darkest = 255;
+      int brightest = 0;
+      for (std::size_t y = 1; y < TexturedSlab::HEIGHT_PIXELS; y += 3)
+      {
+        for (std::size_t x = 1; x < TexturedSlab::WIDTH_PIXELS; x += 3)
+        {
+          const int level = zoom[y * ROW + 4 * x + 1];
+          const int same = wide[(100 + y / 3) * ROW + 4 * (160 + x / 3) + 1];
+          difference += std::abs(level - same);
+          brightest = std::max(brightest, level);
+          darkest = std::min(darkest, level);
+          ++samples;
+        }
+      }
+      Assert::IsTrue(brightest - darkest > 40, L"The patch contains distinct cloud or ice features");
+      Assert::IsTrue(difference < static_cast<double>(samples), L"Resolved terrain stays within one level on average");
+    };
+    check(SurfacePalette::GasGiant, 2431u, 380.0f, 308.0f);
+    check(SurfacePalette::IceShell, 3354u, 0.0f, 0.0f);
   }
 
   TEST_METHOD(ZoomingProjectsTheSameStarsOnWarp)

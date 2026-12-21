@@ -121,24 +121,86 @@ def Fractal(_point):
   weight = 0.5
   p = _point
   for _ in range(5):
-    total = total + Noise(p) * weight
+    total = total + BackdropNoise(p) * weight
     p = p * 2.03 + [1.7, 9.2, 4.1]
     weight *= 0.5
   return total / 0.96875
 
 
-def SurfacePattern(n, _packed, _radiusPixels):
+def MixColor(_a, _b, _t):
+  return np.asarray(_a) + (np.asarray(_b) - np.asarray(_a)) * np.asarray(_t)[..., None]
+
+
+def Vortex(n, _eye, _size, _spin):
+  eye = _eye / np.linalg.norm(_eye)
+  east = np.cross([0, 1, 0], eye)
+  east /= np.linalg.norm(east)
+  north = np.cross(eye, east)
+  p = np.stack([n @ east, n @ north], axis=-1) / _size
+  radius = np.linalg.norm(p, axis=-1) + 4.0 * np.clip(-(n @ eye), 0, 1)
+  angle = _spin * (1.0 - Smooth(0.0, 1.85, radius))
+  turn = np.stack([-p[..., 1], p[..., 0]], axis=-1)
+  drift = ((np.cos(angle) - 1)[..., None] * p + np.sin(angle)[..., None] * turn) * _size
+  return east * drift[..., :1] + north * drift[..., 1:], radius
+
+
+def CloudDecks(n, offset, scale):
+  # PlanetPS.hlsl's tangent-plane storms and the cloud bands carried around them.
+  drift, eye = Vortex(n, [-0.42, 0.34, 0.84], [0.205, 0.106], 5.5)
+  flow = n + drift
+  drift, north = Vortex(n, [0.46, 0.23, 0.86], [0.084, 0.046], -3.8)
+  flow += drift
+  drift, south = Vortex(n, [0.36, -0.45, 0.82], [0.096, 0.048], 4.2)
+  flow += drift
+  resolved = Smooth(28, 120, scale)
+  fine = Smooth(110, 420, scale)
+  roll = Fractal(flow * [5, 9, 5] + offset) - 0.5
+  curl = flow * [13, 28, 13] + offset + roll[..., None] * 2.8
+  eddies = Fractal(curl) - 0.5
+  latitude = flow[..., 1] + 0.13 * roll + 0.043 * eddies * resolved
+  jet = np.stack([flow[..., 0], latitude, flow[..., 2]], axis=-1)
+  streak = Fractal(jet * [3, 51, 3] + offset * 1.3) - 0.5
+  thread = BackdropNoise(jet * [24, 180, 24] + offset + streak[..., None] * 1.7) - 0.5
+  filaments = streak * resolved + thread * 0.32 * fine
+  belt = (0.57 * np.sin(latitude * 23 + offset[0]) + 0.39 * np.sin(latitude * 9 + offset[1])
+          + 0.16 * np.sin(latitude * 63 + 3 * roll) * resolved + filaments)
+  deck = MixColor([0.99, 0.94, 0.84], [0.84, 0.60, 0.39], Smooth(-0.52, 0.22, belt))
+  deck = MixColor(deck, [0.51, 0.30, 0.20], Smooth(0.14, 0.79, belt))
+  deck = MixColor(deck, [0.31, 0.35, 0.40], Smooth(0.59, 1.05, belt + roll))
+  plume = 0.24 * eddies * resolved + 0.19 * filaments
+  wall = 1 - Smooth(0.02, 0.31, np.abs(eye + plume - 0.94))
+  pearls = 1 - Smooth(0.24, 1, np.minimum(north, south) + plume)
+  deck = MixColor(deck, [1.0, 0.95, 0.85], np.maximum(0.76 * wall, 0.86 * pearls))
+  copper = MixColor([0.63, 0.24, 0.13], [1, 0.68, 0.43], Smooth(-0.24, 0.32, 0.8 * eddies + filaments + flow[..., 1] - 0.34))
+  deck = MixColor(deck, copper, 1 - Smooth(0.54, 0.98, eye + plume))
+  return deck * (1 + 0.34 * filaments + 0.19 * eddies * resolved)[..., None]
+
+
+def Impact(rock, sun, scale):
+  cell = np.floor(rock)
+  center = 0.5 + (np.stack([BackdropHash(cell), BackdropHash(cell + 3.1), BackdropHash(cell + 7.7)], axis=-1) - 0.5) * 0.32
+  radial = (Frac(rock) - center) / (0.13 + 0.14 * BackdropHash(cell + 1.9))[..., None]
+  basin = np.linalg.norm(radial, axis=-1)
+  lip = 1 - Smooth(0, 0.25, np.abs(basin - 1))
+  pit = 1 - Smooth(0.5, 1, basin)
+  wall = 1 - Smooth(0, 0.34, np.abs(basin - 0.73))
+  return (0.32 * lip - 0.36 * pit + np.sum(radial * sun, axis=-1) * (0.35 * lip - 0.76 * wall)) * Smooth(3, 15, scale)
+
+
+def SurfacePattern(n, _packed, scale, light):
   # PlanetPS.hlsl's Surface: the ground under the normals n, in the body's frame, unlit. It returns the ground with its
   # haze laid over, the air, how strongly the limb glows in light, and the ground's Minnaert exponent.
   palette = _packed // 4096
   seed = _packed - palette * 4096
-  offset = (np.array([seed * 0.1731, seed * 0.3713, seed * 0.5119]) % 1.0) * 97.0
-  mix = lambda _a, _b, _t: np.array(_a) + (np.array(_b) - np.array(_a)) * np.asarray(_t)[..., None]
+  offset = Frac(np.array([0.1731, 0.3713, 0.5119], dtype=np.float32) * np.float32(seed)) * 97.0
+  resolved = Smooth(25.0, 110.0, scale)
+  if palette >= 4:
+    return CloudDecks(n, offset, scale), [0.85, 0.76, 0.60], 0.26 + 0.06 * resolved, 0.9
+  sun = light - n * (n @ light)[..., None]
   q = n * 2.1 + offset
   warp = np.stack([Fractal(q), Fractal(q + [5.2, 1.3, 2.8]), Fractal(q + [1.7, 9.2, 3.1])], axis=-1)
   height = Fractal(q + warp * 1.6)
-  resolved = Smooth(25.0, 110.0, _radiusPixels)
-  detail = 0.5 + (Noise(n * 40.0 + offset) - 0.5) * resolved
+  detail = 0.5 + (BackdropNoise(n * 40.0 + offset) - 0.5) * resolved
   swirl = n * 2.6 + warp * 2.2 + offset * 1.7 + [3.3, 0.7, 5.9]
   haze = np.zeros_like(height)
   hazeColor = [0.0, 0.0, 0.0]
@@ -147,76 +209,54 @@ def SurfacePattern(n, _packed, _radiusPixels):
   minnaert = 1.0
   if palette == 0:
     # Ice shell, as Cradle (D194): bright ice, reddish-brown lineae and chaos, no clouds, no air.
-    ice = mix([0.71, 0.79, 0.84], [0.97, 0.98, 0.97], Smooth(0.35, 0.70, height))
-    surface = ice * (0.94 + detail[..., None] * 0.10)
-    chaos = Smooth(0.68, 0.76, Fractal(q * 0.9 + [7.1, 3.3, 1.9]))
-    blocks = Smooth(0.45, 0.60, Noise(n * 26.0 + offset))
-    rubble = mix([0.56, 0.40, 0.29], [0.86, 0.82, 0.77], blocks)
-    surface = surface + (rubble - surface) * chaos[..., None]
-    lineae = np.zeros_like(height)
+    nearDetail = Smooth(160, 660, scale)
+    grain = (BackdropNoise(n * 282 + offset + 2 * detail[..., None]) - 0.5) * nearDetail
+    shelf = n * 78 + offset + 2.7 * warp + grain[..., None] * 0.39
+    a, b, c = BackdropNoise(shelf), BackdropNoise(shelf + 7.6), BackdropNoise(shelf + 19.3)
+    gap = np.abs(np.maximum(a, b) - np.maximum(np.minimum(a, b), c))
+    seam = 1 - Smooth(0, 0.045, gap)
+    chaos = Smooth(0.44, 0.70, height + (detail - 0.5) * 0.25)
+    rubble = (np.maximum(a, np.maximum(b, c)) - 0.60) * resolved + grain * 0.82
+    surface = MixColor([0.87, 0.95, 1.0], [0.39, 0.58, 0.73], chaos)
+    surface *= (0.98 + (detail - 0.5) * 0.22 + rubble * (0.32 + 0.35 * chaos))[..., None]
+    surface = MixColor(surface, [0.24, 0.32, 0.39], seam * nearDetail * (0.32 + 0.46 * chaos))
+    core = ridge = relief = 0.0
     for band in range(7):
-      key = offset + np.array([band * 1.37, band * 2.71, band * 0.53])
-      axis = np.array([Hash(key), Hash(key + [5.1, 0, 0]), Hash(key + [0, 9.3, 0])]) - 0.5
-      axis = axis / np.linalg.norm(axis)
-      offPlane = np.abs(np.sum((n + (warp - 0.5) * 0.12) * axis, axis=-1) + (Noise(n * 4.0 + key) - 0.5) * 0.06)
-      width = 0.004 + 0.009 * Hash(key + [0, 0, 3.7])
-      footprint = max(width, 1.2 / max(_radiusPixels, 1.0))
-      lineae = np.maximum(lineae, (1 - Smooth(0.0, footprint, offPlane)) * width / footprint)
-    fine = 1 - Smooth(0.002, 0.008, np.abs(Fractal(q * 2.9 + [2.2, 8.1, 4.4]) - 0.5))
-    frost = lineae * (1 - lineae) * resolved
-    surface = mix(surface, [0.98, 0.99, 1.0], frost * 1.6)
-    surface = mix(surface, [0.55, 0.32, 0.20], np.clip(lineae * lineae + fine * 0.32 * resolved, 0, 1))
-    air = [0.62, 0.70, 0.82]
-    rimStrength = 0.23
+      key = offset + np.array([band * 1.37, band * 2.71, band * 0.53], dtype=np.float32)
+      axis = np.array([1.0, 0.045, 0.21]) if band == 0 else np.array([BackdropHash(key), BackdropHash(key + [5.1, 0, 0]), BackdropHash(key + [0, 9.3, 0])]) - 0.5
+      axis /= np.linalg.norm(axis)
+      distance = (n + (warp - 0.5) * 0.12) @ axis + (BackdropNoise(n * 4 + key) - 0.5) * 0.06
+      distance += (detail - 0.5) * 0.009 + grain * 0.002
+      breadth = 0.006 if band == 0 else 0.003 + 0.007 * BackdropHash(key + [0, 0, 3.7])
+      width = breadth * (0.83 + 0.34 * detail)
+      footprint = np.maximum(width, 1.2 / np.maximum(scale, 1))
+      lip = 1 - Smooth(0, 0.54, np.abs(np.abs(distance) / width - 0.97))
+      core = np.maximum(core, (1 - Smooth(0, footprint, np.abs(distance))) * width / footprint)
+      ridge = np.maximum(ridge, lip)
+      relief += lip * np.sign(distance) * (sun @ axis)
+    brine = MixColor([0.37, 0.20, 0.13], [0.73, 0.51, 0.34], np.clip(detail + grain, 0, 1))
+    surface = MixColor(surface, brine, core)
+    surface = MixColor(surface, [0.97, 0.99, 1], ridge * nearDetail * 0.77)
+    surface *= (1 + np.clip(relief, -1, 1) * 0.34 * nearDetail)[..., None]
   elif palette == 1:
-    surface = mix([0.22, 0.09, 0.05], [0.70, 0.40, 0.20], Smooth(0.30, 0.72, height)) * (0.95 + detail[..., None] * 0.3)  # AC-9
-    surface = mix(surface, [0.80, 0.72, 0.62], Smooth(0.88, 0.98, np.abs(n[..., 1])) * 0.7)
-    rock = n * 4.5 + offset
-    cell = np.floor(rock)
-    center = 0.5 + (np.stack([Hash(cell), Hash(cell + 3.1), Hash(cell + 7.7)], axis=-1) - 0.5) * 0.32
-    basin = np.linalg.norm(Frac(rock) - center, axis=-1) / (0.13 + 0.14 * Hash(cell + 1.9))
-    lip = 1 - Smooth(0, 0.26, np.abs(basin - 1))
-    pit = 1 - Smooth(0.5, 1, basin)
-    surface *= 1 + (0.32 * lip - 0.36 * pit)[..., None] * Smooth(14, 58, _radiusPixels)
+    surface = MixColor([0.22, 0.09, 0.05], [0.70, 0.40, 0.20], Smooth(0.30, 0.72, height)) * (0.95 + detail[..., None] * 0.3)  # AC-9
+    surface = MixColor(surface, [0.80, 0.72, 0.62], Smooth(0.88, 0.98, np.abs(n[..., 1])) * 0.7)
+    surface *= (1 + Impact(n * 4.5 + offset, sun, scale / 4.5) + 0.64 * Impact(n * 16 + offset, sun, scale / 16))[..., None]
     haze = Smooth(0.62, 0.80, Fractal(swirl)) * 0.15
     hazeColor = [0.78, 0.62, 0.46]
     air = [0.62, 0.36, 0.20]
     rimStrength = 1.98
   elif palette == 2:
     crack = 1 - Smooth(0.0, 0.035, np.abs(Fractal(q * 1.7) - 0.5))
-    surface = mix([0.62, 0.74, 0.84], [0.92, 0.95, 0.98], height)
-    surface = mix(surface, [0.30, 0.44, 0.58], crack * 0.6)
+    surface = MixColor([0.62, 0.74, 0.84], [0.92, 0.95, 0.98], height)
+    surface = MixColor(surface, [0.30, 0.44, 0.58], crack * 0.6 * resolved)
+    surface *= (0.91 + detail * 0.18 + 0.52 * Impact(n * 9 + offset, sun, scale / 9))[..., None]
     air = [0.45, 0.65, 0.85]
     rimStrength = 0.40
   elif palette == 3:
-    surface = mix([0.20, 0.20, 0.22], [0.58, 0.56, 0.54], Smooth(0.35, 0.70, height)) * (0.85 + detail[..., None] * 0.3)
-  else:
-    # Gas giant, as Hollin (D196): bands, turbulence and storms, darkened to the limb by Minnaert's law, as PlanetPS.hlsl.
-    turbulence = Fractal(n * [4, 10, 4] + offset) - 0.5
-    latitude = n[..., 1] + turbulence * 0.15 + (detail - 0.5) * 0.012
-    jet = Fractal(np.stack([n[..., 0] * 2.5, latitude * 32, n[..., 2] * 2.5], axis=-1) + offset * 1.3) - 0.5
-    bands = np.sin(latitude * 23 + offset[0]) * 0.58 + np.sin(latitude * 9 + offset[1]) * 0.42 + jet * resolved
-    surface = mix([0.96, 0.91, 0.81], [0.79, 0.59, 0.39], Smooth(-0.40, 0.25, bands))
-    surface = mix(surface, [0.51, 0.40, 0.35], Smooth(0.35, 0.94, bands))
-    wisps = np.sin(latitude * 116 + jet * 11 + turbulence * 6)
-    shear = 1 - Smooth(0.05, 0.60, np.abs(bands - 0.24))
-    surface *= 1 + (0.46 * jet + 0.16 * (detail - 0.5) + 0.09 * shear * wisps)[..., None] * resolved
-    for storm in range(3):
-      key = offset + np.array([storm * 3.1, storm * 1.7, storm * 5.3])
-      eye = np.array([-0.42, 0.34, 0.84]) if storm == 0 else np.array([Hash(key) - 0.5, (Hash(key + [2.0, 0, 0]) - 0.5) * 0.9, 0.55])
-      eye = eye / np.linalg.norm(eye)
-      size = 1.47 if storm == 0 else 0.45
-      apart = n - eye
-      oval = np.sqrt((apart[..., 0] ** 2 + apart[..., 2] ** 2) / 0.13 ** 2 + apart[..., 1] ** 2 / 0.07 ** 2) / size + turbulence * 0.35 + resolved * (jet * 0.22 + wisps * 0.035)
-      copper = np.array([0.84, 0.44, 0.26]) * (1 + resolved * (jet * 0.45 + 0.12 * np.cos(oval * 13 + 4 * jet)))[..., None]
-      color = copper if storm == 0 else [0.96, 0.93, 0.86]
-      surface = mix(surface, color, (1 - Smooth(0.55, 1.0, oval)) * 0.85)
-      surface = surface * (1 - 0.18 * (Smooth(0.85, 1.0, oval) - Smooth(1.0, 1.25, oval)))[..., None]
-    air = [0.85, 0.76, 0.60]
-    rimStrength = 0.26 + 0.06 * resolved
-    minnaert = 0.9
-  mix = lambda _a, _b, _t: np.array(_a) + (np.array(_b) - np.array(_a)) * np.asarray(_t)[..., None]
-  return mix(surface, hazeColor, haze), air, rimStrength, minnaert
+    surface = MixColor([0.20, 0.20, 0.22], [0.58, 0.56, 0.54], Smooth(0.35, 0.70, height)) * (0.85 + detail[..., None] * 0.3)
+    surface *= (1 + Impact(n * 5 + offset, sun, scale / 5) + 0.74 * Impact(n * 21 + offset, sun, scale / 21))[..., None]
+  return MixColor(surface, hazeColor, haze), air, rimStrength, minnaert
 
 
 def Minnaert(_incidence, _emission, _k):
@@ -251,7 +291,7 @@ def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _di
   light = _right * across / np.linalg.norm(across) + _up * up / np.linalg.norm(up) + lightToward * toward
   light = light / np.linalg.norm(light)
   mu = np.clip(-np.sum(r * normal, axis=-1), 0, 1)
-  surface, _, _, minnaert = SurfacePattern(normal, _packed, focal)
+  surface, _, _, minnaert = SurfacePattern(normal, _packed, focal * mu / np.maximum(t, 0.001), light)
   # In light: the ground's colour decoded, times the share of the sun it sends back (C-25, C-27).
   lit = Decode(surface) * Minnaert(normal @ light, mu, minnaert)[:, None]
   rgb[hit] = np.clip(lit, 0, 1) * Decode(np.array(Color(_rgba)[:3]) / 255)
@@ -277,7 +317,7 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
   n = x[..., None] * basis[0] + y[..., None] * basis[1] + z[..., None] * basis[2]
   toward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 13 else -1)
   light = np.array([_right, _up, toward])
-  surface, air, rimStrength, minnaert = SurfacePattern(n, _packed, radius)
+  surface, air, rimStrength, minnaert = SurfacePattern(n, _packed, radius * z, light @ basis)
   # In light, as PlanetPS.hlsl (C-27): the decoded palette, its face in full sun as approved (FACE_GAIN), times the sun it
   # sends back; a faint night fill (NIGHT_FILL, ADR-047); and the air's glow at the limb in the star's light alone.
   albedo = Decode(surface * 1.055)
