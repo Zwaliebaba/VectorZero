@@ -141,7 +141,7 @@ After that the story slows. The histories say how to know that the counting is o
 
 > *StarWatch, Far Outposts. Charter for the Valen watch.* The outpost at Valen has sent no ship since it was raised. Go there, restore it, and learn what became of its company. You hold Valen in our name. No word of ours can reach you in time. Act as we would.
 
-> *Cradle station, duty log, last page.* Courier Errand left for the door home on day 41 with our report. She is back in our sky on day 60, burning for the outer moons, and does not answer. Something else has her name now.
+> *Cradle station, duty log, last page.* Courier Errand left for the door home on day 41 with our report. She is back in our sky on day 60, burning for the outer moons. She answers with her call sign and nothing more. Something else has her name now.
 
 > *StarWatch's history of the war, the copy in the Valen archive.* They did not come as a fleet. They came as a few ships that took half a store and left, and answered our hails in the names of ships we had lost. We called them pirates for eleven years.
 
