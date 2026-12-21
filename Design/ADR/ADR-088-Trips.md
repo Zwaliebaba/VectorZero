@@ -71,5 +71,4 @@ A trip under its thrust lands up to about a minute and a quarter earlier than th
 
 ## Not done here
 
-- A rejoined shadow is reported at strength 0, and the map still draws a zero-strength own force as a ship docked at home. Filtering such readings out of the map is left to the leader.
 - On the phone, at the map's first zoom, the shadow near Cradle gets its name and not its line.
