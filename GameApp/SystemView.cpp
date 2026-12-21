@@ -2442,15 +2442,15 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     const bool chosen = m_selected.has_value() && SameThing(*m_selected, course.mark);
     const CommonLogic::Trip& trip = course.trip;
-    const CommonLogic::Vec2 home = system.BodyPositionAt(trip.home, seconds);
-    const CommonLogic::Vec2 pass = home + trip.direction * trip.passMeters;
-    const CommonLogic::Vec2 rest = home + trip.direction * (2.0 * trip.passMeters);
+    const CommonLogic::Vec2 homeMeters = system.BodyPositionAt(trip.home, seconds);
+    const CommonLogic::Vec2 pass = homeMeters + trip.direction * trip.passMeters;
+    const CommonLogic::Vec2 rest = homeMeters + trip.direction * (2.0 * trip.passMeters);
     const CommonLogic::TripPhase phase = trip.PhaseAt(seconds);
     const bool homeward = phase == CommonLogic::TripPhase::HomeAccelerating || phase == CommonLogic::TripPhase::HomeBraking;
-    paint.Line(home, rest, chosen ? 7.0f : 5.0f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.16f : 0.08f));
-    paint.Dashed(homeward ? rest : home, course.shipMeters, 3.0f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.7f : 0.4f));
-    paint.Line(course.shipMeters, homeward ? home : rest, chosen ? 2.6f : 1.5f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.55f));
-    const std::optional<Point> homeAt = paint.ToWindow(home);
+    paint.Line(homeMeters, rest, chosen ? 7.0f : 5.0f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.16f : 0.08f));
+    paint.Dashed(homeward ? rest : homeMeters, course.shipMeters, 3.0f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.7f : 0.4f));
+    paint.Line(course.shipMeters, homeward ? homeMeters : rest, chosen ? 2.6f : 1.5f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.55f));
+    const std::optional<Point> homeAt = paint.ToWindow(homeMeters);
     const std::optional<Point> passAt = paint.ToWindow(pass);
     const std::optional<Point> restAt = paint.ToWindow(rest);
     if (homeAt.has_value() && passAt.has_value() && restAt.has_value() && map.Contains(*passAt))
@@ -2569,9 +2569,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     {
       // On its trip it burns all the way (D415): nose out, about to brake beyond the pass, nose home,
       // and about again to brake for home.
-      const CommonLogic::Vec2 home = system.BodyPositionAt(mark.trip->home, seconds);
-      const std::optional<Point> from = paint.ToWindow(home);
-      const std::optional<Point> to = paint.ToWindow(home + mark.trip->direction * (2.0 * mark.trip->passMeters));
+      const CommonLogic::Vec2 homeMeters = system.BodyPositionAt(mark.trip->home, seconds);
+      const std::optional<Point> from = paint.ToWindow(homeMeters);
+      const std::optional<Point> to = paint.ToWindow(homeMeters + mark.trip->direction * (2.0 * mark.trip->passMeters));
       const CommonLogic::TripPhase phase = mark.trip->PhaseAt(seconds);
       const bool outward = phase == CommonLogic::TripPhase::Accelerating || phase == CommonLogic::TripPhase::HomeBraking;
       if (from.has_value() && to.has_value())

@@ -47,8 +47,8 @@ TripPhase Trip::PhaseAt(double _timeSeconds) const noexcept
   {
     return TripPhase::Landed;
   }
-  const double home = HomeSeconds(passMeters, HomeAccelerationMetersPerSecondSquared());
-  return _timeSeconds - turns < 0.5 * home ? TripPhase::HomeAccelerating : TripPhase::HomeBraking;
+  const double homeSeconds = HomeSeconds(passMeters, HomeAccelerationMetersPerSecondSquared());
+  return _timeSeconds - turns < 0.5 * homeSeconds ? TripPhase::HomeAccelerating : TripPhase::HomeBraking;
 }
 
 double Trip::DistanceOutMetersAt(double _timeSeconds) const noexcept
@@ -69,15 +69,15 @@ double Trip::DistanceOutMetersAt(double _timeSeconds) const noexcept
     return 2.0 * passMeters - 0.5 * OutboundAccelerationMetersPerSecondSquared() * left * left;
   }
   const double acceleration = HomeAccelerationMetersPerSecondSquared();
-  const double home = HomeSeconds(passMeters, acceleration);
+  const double homeSeconds = HomeSeconds(passMeters, acceleration);
   const double back = elapsed - 2.0 * out;
-  if (back < 0.5 * home)
+  if (back < 0.5 * homeSeconds)
   {
     return 2.0 * passMeters - 0.5 * acceleration * back * back;
   }
-  if (back < home)
+  if (back < homeSeconds)
   {
-    const double left = home - back;
+    const double left = homeSeconds - back;
     return 0.5 * acceleration * left * left;
   }
   return 0.0;
@@ -96,13 +96,13 @@ double Trip::SpeedOutMetersPerSecondAt(double _timeSeconds) const noexcept
     return OutboundAccelerationMetersPerSecondSquared() * (elapsed < out ? elapsed : 2.0 * out - elapsed);
   }
   const double acceleration = HomeAccelerationMetersPerSecondSquared();
-  const double home = HomeSeconds(passMeters, acceleration);
+  const double homeSeconds = HomeSeconds(passMeters, acceleration);
   const double back = elapsed - 2.0 * out;
-  if (back >= home)
+  if (back >= homeSeconds)
   {
     return 0.0;
   }
-  return -acceleration * (back < 0.5 * home ? back : home - back);
+  return -acceleration * (back < 0.5 * homeSeconds ? back : homeSeconds - back);
 }
 
 double Trip::PeakSpeedMetersPerSecond() const noexcept
