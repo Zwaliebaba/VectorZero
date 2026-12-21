@@ -100,6 +100,24 @@ inline constexpr NeuronClient::Color MARK_TRADER_COLOR = NeuronClient::DEFAULT_T
 /// Draws a mark of _shape, _radius about _center.
 void DrawMarkShape(NeuronClient::DrawList& _draw, MarkShape _shape, NeuronClient::Point _center, float _radius, NeuronClient::Color _color);
 
+/// The drive's plume, theme tokens as every overlay colour is (AC-20): white-hot at the nozzle in
+/// `focus`, and the glow beyond it in `motion`, what is under way (D412).
+inline constexpr NeuronClient::Color ENGINE_CORE_COLOR = NeuronClient::DEFAULT_THEME.focus;
+inline constexpr NeuronClient::Color ENGINE_GLOW_COLOR = NeuronClient::DEFAULT_THEME.motion;
+
+/// How one of the player's ships is drawn on the map (D412).
+struct ShipGlyph
+{
+  NeuronClient::Point nose = {0.0f, -1.0f}; // the way its nose points, in the window: a unit vector
+  bool burning = false;                     // its drive is lit: a plume from the stern
+  bool hollow = false;                      // its outline alone: presumed, or not heard since (D93)
+};
+
+/// Draws one of the player's ships as a hull about _center, _radius from its middle to its stern: a
+/// soft halo, then its plume while it burns, then the hull, its nose along _glyph.nose (D412).
+void DrawShipGlyph(NeuronClient::DrawList& _draw, NeuronClient::Point _center, float _radius, NeuronClient::Color _color,
+                   const ShipGlyph& _glyph);
+
 /// What is written beside a track's mark: its state's word and how old it is. "Held · seen 4 min
 /// ago", "Held · stops Tue 14:05", "On rails · dark 3 h 12 min", "Bounded · dark 5 h 0 min",
 /// "Lost since Tue 02:00".

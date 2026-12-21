@@ -41,6 +41,10 @@ SHOTS = {
   'd-base-run-idle': ('base-run', 'desktop', ['advance:900', 'site:1']),
   't-base-run-idle': ('base-run', 'tablet', ['advance:900', 'site:1']),
   'p-base-run-idle': ('base-run', 'phone', ['advance:900', 'site:1']),
+  # D411, D412: a survey ship braking for Veil, turned about with its drive lit, on its course.
+  'd-system-ship-braking': ('system-run-ships', 'desktop', ['tap:Survey Veil', 'tap:Send', 'advance:150', 'key:2']),
+  't-system-ship-braking': ('system-run-ships', 'tablet', ['tap:Survey Veil', 'tap:Send', 'advance:150', 'key:2']),
+  'p-system-ship-braking': ('system-run-ships', 'phone', ['tap:Survey Veil', 'tap:Send', 'advance:150', 'key:2']),
   # The board (Station-Work 7.4, C-62): every module and level, opened from the sites and the staff.
   'd-base-board': ('base-run', 'desktop', ['tap:Build sites']),
   't-base-board': ('base-week1', 'tablet', ['tap:Build sites']),

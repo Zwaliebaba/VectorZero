@@ -2,6 +2,7 @@
 
 #include "Arden.h"
 #include "Camera.h"
+#include "DrawList.h"
 #include "Flight.h"
 #include "Framing.h"
 #include "MapLabels.h"
@@ -22,9 +23,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <iterator>
 #include <numbers>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -263,6 +266,49 @@ public:
     CommonLogic::ShipReport dockedGuard = docked;
     dockedGuard.kind = CommonLogic::ShipKind::Guard;
     Assert::IsFalse(GameApp::PlaceFleetShip(dockedGuard, halla, At(2), arden, during).has_value(), L"a guard docked away is its force");
+  }
+
+  // D412: a ship is drawn nose first along the way it points, reaching no farther than 1.45 radii ahead;
+  // while it burns, its plume reaches out behind it; and an outline is four strokes and no plume.
+  TEST_METHOD(AShipIsDrawnNoseFirstWithItsDriveLitWhileItBurns)
+  {
+    static constexpr NeuronClient::Point CENTER = {100.0f, 100.0f};
+    static constexpr float RADIUS = 10.0f;
+    const auto segments = [](const GameApp::ShipGlyph& _glyph)
+    {
+      NeuronClient::DrawList draw;
+      GameApp::DrawShipGlyph(draw, CENTER, RADIUS, GameApp::MARK_SHIP_COLOR, _glyph);
+      std::vector<NeuronClient::ShapeInstance> found;
+      std::ranges::copy_if(draw.Shapes(), std::back_inserter(found),
+                           [](const NeuronClient::ShapeInstance& _shape) { return _shape.kind == NeuronClient::ShapeKind::Segment; });
+      return found;
+    };
+    // How far along +x the segments reach, their round ends left out: the most and the least.
+    const auto reach = [](const std::vector<NeuronClient::ShapeInstance>& _segments)
+    {
+      float most = -1e9f;
+      float least = 1e9f;
+      for (const NeuronClient::ShapeInstance& segment : _segments)
+      {
+        most = std::max({most, segment.x0 - CENTER.x, segment.x1 - CENTER.x});
+        least = std::min({least, segment.x0 - CENTER.x, segment.x1 - CENTER.x});
+      }
+      return std::pair{most, least};
+    };
+
+    const auto [noseAhead, sternBehind] = reach(segments({{1.0f, 0.0f}, false, false}));
+    Assert::AreEqual(1.45f * RADIUS, noseAhead, 1e-3f, L"its nose, ahead along +x");
+    Assert::IsTrue(sternBehind >= -1.05f * RADIUS - 1e-3f, L"unlit, nothing behind its fins");
+
+    const auto [litAhead, plumeBehind] = reach(segments({{1.0f, 0.0f}, true, false}));
+    Assert::AreEqual(noseAhead, litAhead, 1e-3f);
+    Assert::AreEqual(-3.1f * RADIUS, plumeBehind, 1e-3f, L"its plume, out behind it");
+
+    const auto [turnedAhead, turnedBehind] = reach(segments({{-1.0f, 0.0f}, true, false}));
+    Assert::AreEqual(3.1f * RADIUS, turnedAhead, 1e-3f, L"turned about to brake: its plume ahead along +x");
+    Assert::AreEqual(-1.45f * RADIUS, turnedBehind, 1e-3f);
+
+    Assert::AreEqual(std::size_t{4}, segments({{1.0f, 0.0f}, true, true}).size(), L"an outline, and no plume");
   }
 
   // D250: a colony has not faded while its next report could not yet have arrived, a day and the
