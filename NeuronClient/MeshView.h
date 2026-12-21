@@ -35,6 +35,10 @@ inline constexpr std::uint32_t MESH_INSTANCE_HOT = 2u;
 /// plume's strength. The part's place is a turn and a move, with no stretch.
 inline constexpr std::uint32_t MESH_INSTANCE_PLUME = 4u;
 
+/// On a solid instance the star, ground and nearby lights give its materials view-dependent highlights.
+/// The scene supplies the camera position in MeshScene::eye.
+inline constexpr std::uint32_t MESH_INSTANCE_HIGHLIGHTS = 8u;
+
 /// One part drawn by the mesh pipeline, as Shader/MeshVS.hlsl and MeshPS.hlsl read it: its layout is theirs.
 struct MeshInstance
 {
@@ -43,7 +47,7 @@ struct MeshInstance
   std::uint32_t part = 0;              // which part, as an index into the model table's parts; not read by the shaders
   std::uint32_t lightFirst = 0;        // its lights: a run of its pass's light indices (MeshLights.h, AssignMeshLights)
   std::uint16_t lightCount = 0;        // how many, at most MESH_LIGHTS_PER_PART
-  std::uint16_t flags = 0;             // MESH_INSTANCE_MOVES, read by no shader; MESH_INSTANCE_HOT and _PLUME, by the glow's
+  std::uint16_t flags = 0;             // MESH_INSTANCE_* flags, the upper half of the light count word in the shaders
 };
 static_assert(sizeof(MeshInstance) == 64, "MeshInstance is sent to MeshVS.hlsl and MeshPS.hlsl as 16 root constants");
 

@@ -1140,6 +1140,10 @@ public:
     const auto hull = std::ranges::find_if(meshes, [&](const NeuronClient::MeshInstance& _mesh) { return _mesh.part == *ship; });
     Assert::IsTrue(hull != meshes.end(), L"The seat's own ship (D302)");
     Assert::AreEqual(1.0f, hull->lamp, L"Its running lights lit");
+    for (const NeuronClient::MeshInstance& mesh : meshes)
+    {
+      Assert::IsTrue(((mesh.flags & NeuronClient::MESH_INSTANCE_HIGHLIGHTS) != 0) == (mesh.part == *ship));
+    }
     // While the station is dark, its only light is reflected sunlight (D193): no lamp and no ambient.
     const std::optional<std::size_t> exhaust = StationTable().Find(static_cast<std::uint32_t>(NeuronClient::StationPart::Exhaust));
     for (const NeuronClient::MeshInstance& mesh : meshes)

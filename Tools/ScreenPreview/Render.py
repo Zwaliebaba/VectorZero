@@ -888,6 +888,7 @@ def GlowLight(_pass, _world, _normal, _pixel):
 # holds those of the bell to what MakeExhaust.py measures.
 MESH_INSTANCE_HOT = 2
 MESH_INSTANCE_PLUME = 4
+MESH_INSTANCE_HIGHLIGHTS = 8
 CORE_KELVIN = 2700.0
 EMISSIVITY = 0.85
 STAR_KELVIN = 5772.0
@@ -1299,10 +1300,29 @@ def LampShadow(_light, _maps, _world, _face):
   return lit
 
 
-def LampLight(_lights, _shadowOf, _world, _normal, _face):
+def SurfaceFinish(_material, _base, _normal, _eye, _world):
+  # MeshPS.hlsl's SurfaceFinish. Paint, lined panels, glass and exposed metal catch different highlights.
+  view = _eye - _world
+  view /= np.maximum(np.linalg.norm(view, axis=-1, keepdims=True), 1e-4)
+  cosine = np.sum(_normal * view, axis=-1)
+  reflection = 2 * cosine[..., None] * _normal - view
+  focus, peak = {1: (2.0, 0.065), 2: (22.0, 0.38), 4: (12.0, 0.68)}.get(_material, (3.5, 0.135))
+  peak = peak * (1 + 0.8 * (1 - np.clip(cosine, 0, 1)) ** 2)
+  if _material == 4:
+    peak *= np.clip(4 * _base[..., 1], 0, 1)
+  return reflection, focus, peak
+
+
+def Highlight(_finish, _toward):
+  reflection, focus, peak = _finish
+  return peak / (1 + focus * (1 - np.clip(np.sum(reflection * _toward, axis=-1), 0, 1))) ** 2
+
+
+def LampLight(_lights, _shadowOf, _world, _normal, _face, _finish=None):
   # MeshPS.hlsl's LampLight over many points: each light by the inverse square, faded to nothing at its reach, by its
   # cone, by the angle it meets _normal at, and by its map, _shadowOf(light, points, faces).
   total = np.zeros((len(_world), 3))
+  reflected = np.zeros_like(total)
   for light in _lights:
     position, reach, color, direction, coneScale, coneOffset, _ = light
     toward = position - _world
@@ -1319,8 +1339,11 @@ def LampLight(_lights, _shadowOf, _world, _normal, _face):
       continue
     seen = np.zeros(len(_world))
     seen[met] = _shadowOf(light, _world[met], _face[met])
-    total += color * (strength * seen)[:, None]
-  return total
+    incident = color * (strength * seen)[:, None]
+    total += incident
+    if _finish is not None:
+      reflected += incident * Highlight(_finish, unit)[:, None]
+  return total, reflected
 
 
 def LampShadows(_pass, _lights, _parts, _positions, _materials, _indices):
@@ -1411,7 +1434,7 @@ def Plating(_local, _localNormal, _cover):
 
 
 def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _along, _side, _across, _pass, _base, _lampColor, _lamp,
-                  _panelColor, _starSeen=1.0, _litRooms=False, _lampLight=None, _plated=None):
+                  _panelColor, _starSeen=1.0, _litRooms=False, _lampLight=None, _plated=None, _highlightWorld=None):
   # MeshPS.hlsl for a part with images (ADR-079), over a face's pixels: its base colour image multiplies the material's
   # colour; its normal map, in glTF's tangent space and scaled, turns the normal the star and the fill meet, though a star
   # behind the face gives nothing; its emission adds the image times the factor times the lamp share, and lights nothing.
@@ -1470,9 +1493,18 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   starShare = np.where(_face @ star > 0, np.clip(normal @ star, 0, 1), 0.0) * _starSeen
   light = (np.array(_pass['ambient'][:3]) + np.array(_pass['starColor'][:3]) * starShare[..., None] +
            np.array(_pass['fillColor'][:3]) * fillShare[..., None])
+  finish = None
+  reflected = 0
+  if _highlightWorld is not None and _material != 3:
+    finish = SurfaceFinish(_material, base, normal, np.array(_pass['eye'][:3]), _highlightWorld)
+    ground = Smooth(-0.3, 0.8, finish[0] @ fill)
+    reflected = np.array(_pass['starColor'][:3]) * (starShare * Highlight(finish, star))[..., None]
+    reflected += np.array(_pass['fillColor'][:3]) * (fillShare * ground * finish[2])[..., None]
   if _lampLight is not None:
-    light = light + _lampLight(normal)
-  color = base * light
+    lamps, shine = _lampLight(normal, finish)
+    light = light + lamps
+    reflected = reflected + shine
+  color = base * light + reflected
   if _material <= 2 and baseTexel is not None:
     axis = np.array(_pass['clip']).reshape(4, 4)[3, :3]
     edge = 1 - np.clip(normal @ -axis, 0, 1)
@@ -1543,7 +1575,8 @@ def DrawMeshes(_image, _pass):
       rows = np.array(part['w'], dtype=float).reshape(3, 4)
       # The part's images (ADR-079), each material its own; a part without any is drawn as before them.
       look = looks[part['p']]
-      textured = any(slot[0] >= 0 for material in look['materials'] for slot in material['slots'])
+      highlights = part.get('f', 0) & MESH_INSTANCE_HIGHLIGHTS
+      textured = highlights or any(slot[0] >= 0 for material in look['materials'] for slot in material['slots'])
       world = positions[corner] @ rows[:, :3].T + rows[:, 3]
       seen = np.concatenate([world, np.ones((len(world), 1))], axis=1) @ clip.T
       carry = np.stack([np.cross(rows[1, :3], rows[2, :3]), np.cross(rows[2, :3], rows[0, :3]), np.cross(rows[0, :3], rows[1, :3])])
@@ -1615,16 +1648,18 @@ def DrawMeshes(_image, _pass):
         starSeen = np.ones(n.shape[:2])
         facing = inside & (n @ star > 0)
         at = None
-        if (starView is not None and facing.any()) or partLamps:
+        if (starView is not None and facing.any()) or partLamps or highlights:
           at = (pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]) / weights[..., None]
         if starView is not None and facing.any():
           starSeen[facing] = StarVisibility(starMap, starView, at[facing], n[facing])
 
-        def LampsOn(_normal, _at=at, _n=n, _inside=inside, _partLamps=partLamps):
+        def LampsOn(_normal, _finish, _at=at, _n=n, _inside=inside, _partLamps=partLamps):
           # The lamps' lights on the face's pixels, by a normal its map may have turned from the face's own.
           lit = np.zeros(_n.shape)
-          lit[_inside] = LampLight(_partLamps, lampShadowOf, _at[_inside], _normal[_inside], _n[_inside])
-          return lit
+          shine = np.zeros_like(lit)
+          finish = None if _finish is None else (_finish[0][_inside], _finish[1], _finish[2][_inside])
+          lit[_inside], shine[_inside] = LampLight(_partLamps, lampShadowOf, _at[_inside], _normal[_inside], _n[_inside], finish)
+          return lit, shine
 
         def Plated(_t=t, _wa=wa, _wb=wb, _total=total, _corners=(ax, ay, bx, by, cx, cy), _pa=pa, _pb=pb, _pc=pc, _weights=weights):
           # The point and the normal in the part's own frame, and what a pixel covers of the part along each of its axes:
@@ -1643,7 +1678,7 @@ def DrawMeshes(_image, _pass):
 
         if textured:
           color = TexturedColor(look, textures, m, n, inside, (pa, pb, pc, weights), uv[t], along[t], side[t], across, _pass, palette[m],
-                                lampColor, lamp, palette[1], starSeen, litRooms, LampsOn if partLamps else None, Plated)
+                                lampColor, lamp, palette[1], starSeen, litRooms, LampsOn if partLamps else None, Plated, at if highlights else None)
           region[inside, :3] = np.clip(color[inside], 0, 1)
           region[inside, 3] = 1.0
           depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
@@ -1652,7 +1687,7 @@ def DrawMeshes(_image, _pass):
         fillShare = np.clip(1 - fillLinear - fillSquare + fillLinear * down + fillSquare * down * down, 0, 1)
         light = ambient + starColor * (np.clip(n @ star, 0, 1) * starSeen)[..., None] + fillColor * fillShare[..., None]
         if partLamps:
-          light = light + LampsOn(n)
+          light = light + LampsOn(n, None)[0]
         color = palette[m] * light
         if m == 3:
           # A lamp that is off is a dark lens: the panel's colour, and its own by its lamps' share (MeshPS.hlsl).
