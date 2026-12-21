@@ -490,6 +490,29 @@ public:
 
   // A shadow away saves with its trip and loads to the same bytes, and the loaded run brings it home at
   // the same moment as the one it was saved from (ADR-006, ADR-088).
+  // D416: a shadow back while raiders are at its settlement lands as a force of its own and meets them.
+  // At the Desk its guard is already lost to the raider of 3; the shadow is lost too, and leaves the
+  // raider at 1, which the relief of 2 drives off: nothing is sacked.
+  TEST_METHOD(AShadowBackIntoARaidMeetsItAlone)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ShadowOut out = ShadowLeaves(desk);
+    static_cast<void>(universe.AdvanceTo(out.trip.lands - SimDuration::Seconds(1)));
+    Assert::IsTrue(universe.Truth().SettlementAt(desk.paleHarbor).siegeSince.has_value(), L"back into a siege");
+    Assert::AreEqual(0, universe.Truth().ForceAt(desk.paleGuard).strengthPoints, L"its guard already lost");
+    Assert::AreEqual(2, universe.Truth().ForceAt(out.raider).strengthPoints);
+
+    static_cast<void>(universe.AdvanceTo(out.trip.lands + SimDuration::Seconds(1)));
+    const GameLogic::Force& shadow = universe.Truth().ForceAt(out.shadow);
+    Assert::IsTrue(shadow.strengthPoints == 0 && !shadow.inside, L"lost, not taken inside");
+    Assert::AreEqual(1, universe.Truth().ForceAt(out.raider).strengthPoints);
+
+    static_cast<void>(universe.AdvanceTo(out.trip.lands + SimDuration::Days(4)));
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.paleHarbor).OutputStoppedAt(universe.Now()), L"nothing sacked");
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.paleHarbor).siegeSince.has_value());
+  }
+
   TEST_METHOD(AShadowAwaySavesWithItsTrip)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
