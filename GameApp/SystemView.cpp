@@ -1404,6 +1404,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   }
   for (const CommonLogic::ForceReading& reading : view.OwnForces())
   {
+    // A force last heard at no strength is no ship: a shadow that has rejoined its guard (D415).
+    if (reading.report.strengthPoints <= 0)
+    {
+      continue;
+    }
     const auto named =
       std::ranges::find_if(brief.forces, [&](const CommonLogic::BriefForce& _force) { return _force.force == reading.report.force; });
     const std::optional<CommonLogic::PlaceId> command =

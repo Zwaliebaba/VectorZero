@@ -1230,7 +1230,7 @@ public:
     SystemBench bench(SYSTEM_TABLET);
     bench.HearScout(SCOUT);
     static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Tap(L"Errand heading for Cradle")); // the first raid answers as Errand (D415)
+    static_cast<void>(bench.Tap(L"Errand heading for Cradle")); // the first raid answers as Errand (D414)
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"How should Cradle meet them?"), L"The answer sheet is open");
     Assert::IsTrue(bench.Shows(L"Standing order: Raise the alert"), L"The standing order is one line");
@@ -2885,6 +2885,20 @@ public:
     Assert::AreEqual(baseline + 1, course(*home), L"its course home, drawn");
     const std::wstring scouting = tagOf(*home, 3, L"scouting ");
     Assert::IsTrue(scouting == L"scouting Veil · back " + GameApp::ClockText(scout->lands, now, start), scouting.c_str());
+
+    // Heard to have rejoined its guard, the shadow is reported at no strength, and is no ship.
+    const std::unique_ptr<SystemBench> rejoined = bench(shadow);
+    CommonLogic::ForceReport landed;
+    landed.force = CommonLogic::ForceId{3};
+    landed.body = rejoined->cradle;
+    rejoined->view.Receive(landed, now, now);
+    rejoined->screen.ChooseMark({GameApp::MapMarkKind::OwnForce, 3, {}});
+    static_cast<void>(rejoined->Frame());
+    static_cast<void>(rejoined->Frame());
+    Assert::AreEqual(baseline, course(*rejoined), L"no course");
+    Assert::IsFalse(
+      std::ranges::any_of(rejoined->screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"FORCE 3"; }),
+      L"no mark");
   }
 
   // C-03, P-03: on a phone, the folded panel's bar gives the count and when the next news is due, and the
