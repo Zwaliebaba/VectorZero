@@ -283,10 +283,10 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
     SiteOffer refused;
     refused.kind = order.module;
     refused.refusal = record.refusal;
-    refused.commandLevelNeeded =
-      CommandFor(order.module, m_report->state.NextLevel(order.module, order.outpostSite != CommonLogic::NO_SITE
-                                                                         ? std::optional<std::int32_t>{order.outpostSite}
-                                                                         : std::nullopt));
+    // The level it would have been, by the outpost as last heard, so that what it lacked reads against it.
+    refused.level = m_report->state.NextLevel(
+      order.module, order.outpostSite != CommonLogic::NO_SITE ? std::optional<std::int32_t>{order.outpostSite} : std::nullopt);
+    refused.commandLevelNeeded = CommandFor(order.module, refused.level);
     RailItem news;
     news.section = RailSection::News;
     news.title = std::format(L"{} was not built", ModuleLabel(order.module));
@@ -538,6 +538,19 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
       snapshot.sites[module.site] = {module.kind, module.level};
     }
   }
+  // A works that stands on the home's ground carries its run (C-59, D378): the site sheet sets it, and
+  // the site reads idle once it has ended.
+  for (const CommonLogic::WorksPlace& works : state.ground.Works())
+  {
+    if (works.site >= 0 && static_cast<std::size_t>(works.site) < snapshot.sites.size())
+    {
+      BaseSite& site = snapshot.sites[static_cast<std::size_t>(works.site)];
+      if (site.kind.has_value() && CommonLogic::IsWorks(*site.kind))
+      {
+        site.run = WorksRun{works.run, works.runUntil, works.moving};
+      }
+    }
+  }
   for (const CommonLogic::QueuedBuildReport& build : m_report->queue)
   {
     snapshot.queue.push_back({SiteOfBuild(state, build), build.kind, build.level, CommonLogic::BuildDuration(build.kind, build.level),
@@ -546,10 +559,11 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   // The Shipyard's queue and the berths (SA.3).
   for (const CommonLogic::QueuedShipReport& ship : m_report->ships)
   {
-    snapshot.shipQueue.push_back({ship.kind, ship.done, ship.finishes, ship.refund});
+    snapshot.shipQueue.push_back({ship.kind, ship.done, ship.finishes, ship.refund, ship.parts});
   }
   snapshot.berths = state.Berths();
   snapshot.berthsUsed = state.berthsUsed;
+  snapshot.parts = state.parts;
   // The Lab and its queue, at home (ADR-031).
   if (const std::optional<CommonLogic::ResearchReport> research = ShownResearch())
   {
@@ -600,6 +614,7 @@ SiteOffer BaseFeed::OfferFor(std::uint32_t _site, ModuleKind _kind, SimTime _now
   offer.level = state.NextLevel(_kind, site);
   const std::int32_t shown = std::min(offer.level, state.HighestLevelOf(_kind));
   offer.cost = CommonLogic::BuildCost(_kind, shown);
+  offer.parts = CommonLogic::PartsFor(_kind, shown, state.atHome);
   offer.duration = CommonLogic::BuildDuration(_kind, shown);
   offer.gives = Gives(_kind, shown);
   offer.staffHoused = state.StaffHoused();
@@ -677,6 +692,134 @@ std::vector<SiteOffer> BaseFeed::Offers(std::uint32_t _site, SimTime _now) const
   // What can be built first, in the order of ModuleKind; what cannot after it.
   std::ranges::stable_partition(offers, &SiteOffer::Allowed);
   return offers;
+}
+
+GroundView BaseFeed::Ground(SimTime _now) const
+{
+  GroundView view;
+  if (!m_report.has_value() || !m_report->state.ground.Has())
+  {
+    return view;
+  }
+  const CommonLogic::OutpostState& state = m_report->state;
+  const CommonLogic::GroundState& ground = state.ground;
+  const GoodReading materials = StoreAt(CommonLogic::Resource::Materials, _now);
+  const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
+  // The rules first, as the server asks them when the order lands, then the stores above their reserves.
+  const auto rule = [&](std::optional<BuildRefusal> _refusal, const ModuleCost& _cost)
+  {
+    if (m_names.governed)
+    {
+      return std::optional<BuildRefusal>{BuildRefusal::Governed};
+    }
+    if (!_refusal.has_value() && (materials.amountTenths - materials.reserveTenths < _cost.materialsTenths ||
+                                  propellant.amountTenths - propellant.reserveTenths < _cost.propellantTenths))
+    {
+      return std::optional<BuildRefusal>{BuildRefusal::GoodsShort};
+    }
+    return _refusal;
+  };
+  // A new works goes on the lowest free site, as a tap there would put it.
+  std::optional<std::int32_t> freeSite;
+  for (std::int32_t site = 0; site < state.Sites() && !freeSite.has_value(); ++site)
+  {
+    if (!state.ModuleAt(site).has_value())
+    {
+      freeSite = site;
+    }
+  }
+  const std::int32_t arrayLevel = state.Level(ModuleKind::Array);
+  view.footMoving = ground.footMoving;
+  view.arrayLevel = arrayLevel;
+  view.looksHeld = CommonLogic::LooksAt(ground.looks, arrayLevel, std::max(_now, ground.looks.since)).held;
+  view.looksAtMost = CommonLogic::LooksHeldAtMost(arrayLevel);
+  view.looksPerDay = CommonLogic::LooksPerDay(arrayLevel);
+  view.powerUsedTenths = state.PowerUsedTenths();
+  view.powerHeldTenths = state.PowerHeldTenths();
+  for (std::int32_t index = 0; index < ground.fieldCount; ++index)
+  {
+    GroundField field;
+    field.index = index;
+    field.place = ground.fields[static_cast<std::size_t>(index)];
+    field.reading = ground.readings[static_cast<std::size_t>(index)];
+    field.foot = ground.foot == index;
+    const auto standing = std::ranges::find(ground.Works(), index, &CommonLogic::WorksPlace::field);
+    if (standing != ground.Works().end())
+    {
+      GroundWorks works;
+      works.kind = state.ModuleAt(standing->site).value_or(ModuleKind::Mine);
+      works.site = standing->site;
+      works.level = state.LevelAt(standing->site);
+      works.moving = standing->moving;
+      works.run = standing->run;
+      works.runUntil = standing->runUntil;
+      works.drawTenths = ground.DrawTenths(index, ground.foot);
+      field.works = works;
+    }
+
+    GroundAction look;
+    look.kind = GroundActionKind::Prospect;
+    look.refusal =
+      m_names.governed ? std::optional<BuildRefusal>{BuildRefusal::Governed} : CommonLogic::ProspectRefusalFor(state, index, _now);
+    field.actions.push_back(look);
+    if (!field.works.has_value())
+    {
+      for (const ModuleKind kind : {ModuleKind::Mine, ModuleKind::IceWorks})
+      {
+        GroundAction build;
+        build.kind = GroundActionKind::Build;
+        build.module = kind;
+        build.site = freeSite.value_or(CommonLogic::NO_SITE);
+        build.cost = CommonLogic::BuildCost(kind, 1);
+        build.duration = CommonLogic::BuildDuration(kind, 1);
+        build.drawTenths = ground.DrawTenths(index, ground.foot);
+        // With no free site the core would name the works standing, so the field says why none can be built.
+        build.refusal = rule(freeSite.has_value() ? CommonLogic::RefusalFor(state, kind, freeSite, index)
+                                                  : std::optional<BuildRefusal>{BuildRefusal::NoFreeSite},
+                             build.cost);
+        field.actions.push_back(build);
+      }
+      for (const CommonLogic::WorksPlace& works : ground.Works())
+      {
+        GroundAction move;
+        move.kind = GroundActionKind::MoveWorks;
+        move.module = state.ModuleAt(works.site).value_or(ModuleKind::Mine);
+        move.site = works.site;
+        move.duration = CommonLogic::SimDuration::Minutes(CommonLogic::WORKS_MOVE_MINUTES);
+        move.drawTenths = ground.DrawTenths(index, ground.foot);
+        move.refusal = rule(CommonLogic::MoveRefusalFor(state, works.site, index), {});
+        field.actions.push_back(move);
+      }
+    }
+    if (!field.foot)
+    {
+      GroundAction foot;
+      foot.kind = GroundActionKind::MoveFoot;
+      foot.cost = {std::int64_t{CommonLogic::FOOT_MOVE_MATERIALS} * CommonLogic::TENTHS_PER_UNIT,
+                   std::int64_t{CommonLogic::FOOT_MOVE_PROPELLANT} * CommonLogic::TENTHS_PER_UNIT};
+      foot.duration = CommonLogic::SimDuration::Minutes(CommonLogic::FOOT_MOVE_MINUTES);
+      foot.drawTenths = ground.DrawnTenths(index);
+      foot.refusal = rule(CommonLogic::FootRefusalFor(state, index), foot.cost);
+      field.actions.push_back(foot);
+    }
+    if (field.works.has_value())
+    {
+      for (std::int32_t run = 0; run < static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS); ++run)
+      {
+        GroundAction set;
+        set.kind = GroundActionKind::SetRun;
+        set.module = field.works->kind;
+        set.site = field.works->site;
+        set.run = run;
+        set.duration = CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[static_cast<std::size_t>(run)]);
+        set.rateThousandths = CommonLogic::RUN_RATE_THOUSANDTHS[static_cast<std::size_t>(run)];
+        set.refusal = rule(CommonLogic::RunRefusalFor(state, field.works->site, run), {});
+        field.actions.push_back(set);
+      }
+    }
+    view.fields.push_back(std::move(field));
+  }
+  return view;
 }
 
 std::vector<BoardRow> BaseFeed::Board(SimTime _now) const
@@ -819,6 +962,23 @@ std::vector<ShipOffer> BaseFeed::ShipOffers(SimTime _now) const
     }
     offers.push_back(offer);
   }
+  // At home, a batch of parts for the levels from the fourth up (D389; C-67), refused as the server
+  // refuses it: the shared rules, then the stores.
+  if (report.state.atHome)
+  {
+    ShipOffer batch;
+    batch.parts = std::max(1, CommonLogic::PartsBatchSize(report.state.Level(ModuleKind::Shipyard)));
+    batch.cost = CommonLogic::PartsBatchCost(batch.parts);
+    batch.duration = CommonLogic::PartsBatchDuration();
+    batch.finishes = free + batch.duration;
+    batch.refusal = CommonLogic::PartsRefusalFor(report.state);
+    if (!batch.refusal.has_value() && (materials.amountTenths - materials.reserveTenths < batch.cost.materialsTenths ||
+                                       propellant.amountTenths - propellant.reserveTenths < batch.cost.propellantTenths))
+    {
+      batch.refusal = CommonLogic::ShipRefusal::GoodsShort;
+    }
+    offers.push_back(batch);
+  }
   return offers;
 }
 
@@ -959,6 +1119,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
   BaseOrders orders;
   orders.offers = [this, _now](std::uint32_t _site) { return Offers(_site, _now); };
   orders.board = [this, _now] { return Board(_now); };
+  orders.ground = [this, _now] { return Ground(_now); };
   orders.shipOffers = [this, _now]() { return ShipOffers(_now); };
   orders.sendOptions = [this, _now](const SendRequest& _request) { return SendOptions(_request, _now); };
   orders.researchOffers = [this, _now]() { return ResearchOffers(_now); };
@@ -996,6 +1157,81 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   orders.cancel = [cancelAt = orders.cancelAt](ModuleKind _kind) { return cancelAt(WALLS, _kind); };
+  // A works at home is set on a run by its site (C-59, D378), refused before it is sent by the rules the
+  // server applies when it lands.
+  orders.setRun = [this, _orders, region, outpost](std::uint32_t _site, std::int32_t _run)
+  {
+    if (!m_report.has_value() || CommonLogic::RunRefusalFor(m_report->state, static_cast<std::int32_t>(_site), _run).has_value())
+    {
+      return false;
+    }
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::SetRun;
+    request.recipient = region;
+    request.outpost = outpost;
+    request.outpostSite = static_cast<std::int32_t>(_site);
+    request.pool = static_cast<std::uint32_t>(_run);
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
+  };
+  // The sky look (C-63): a look of the home's Array spent to point it at another group's body, which the
+  // order names with its toward on the home's own region (Order.h). Refused before it is sent with none.
+  if (m_report->state.ground.Has() && m_report->state.Level(ModuleKind::Array) >= 1)
+  {
+    orders.skyLooks = [this, _now]() -> std::optional<std::int32_t>
+    {
+      if (!m_report.has_value())
+      {
+        return std::nullopt;
+      }
+      const CommonLogic::Looks& looks = m_report->state.ground.looks;
+      return CommonLogic::LooksAt(looks, m_report->state.Level(ModuleKind::Array), std::max(_now, looks.since)).held;
+    };
+    orders.pointArray = [_orders, region, skyLooks = orders.skyLooks](CommonLogic::BodyId _body)
+    {
+      if (skyLooks().value_or(0) < 1)
+      {
+        return false;
+      }
+      CommonLogic::OrderRequest request;
+      request.kind = CommonLogic::OrderKind::PointArray;
+      request.recipient = region;
+      request.toward = region;
+      request.site = _body;
+      return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
+    };
+  }
+  // The ground's orders (C-58 to C-60): each names the field it is for as the field + 1 (Order.h).
+  orders.groundAct = [_orders, region, outpost](std::int32_t _field, const GroundAction& _action)
+  {
+    CommonLogic::OrderRequest request;
+    request.recipient = region;
+    request.outpost = outpost;
+    request.pool = static_cast<std::uint32_t>(_field + 1);
+    switch (_action.kind)
+    {
+    case GroundActionKind::Prospect:
+      request.kind = CommonLogic::OrderKind::Prospect;
+      break;
+    case GroundActionKind::Build:
+      request.kind = CommonLogic::OrderKind::Build;
+      request.module = _action.module;
+      request.outpostSite = _action.site;
+      break;
+    case GroundActionKind::MoveWorks:
+      request.kind = CommonLogic::OrderKind::MoveWorks;
+      request.outpostSite = _action.site;
+      break;
+    case GroundActionKind::MoveFoot:
+      request.kind = CommonLogic::OrderKind::MoveFoot;
+      break;
+    case GroundActionKind::SetRun:
+      request.kind = CommonLogic::OrderKind::SetRun;
+      request.outpostSite = _action.site;
+      request.pool = static_cast<std::uint32_t>(_action.run);
+      break;
+    }
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
+  };
   // The Shipyard's orders (SA.3, ADR-034).
   orders.orderShip = [_orders, region, outpost](CommonLogic::ShipKind _kind)
   {
@@ -1004,6 +1240,14 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.shipKind = _kind;
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
+  };
+  orders.orderParts = [_orders, region, outpost]()
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::BuildParts;
+    request.recipient = region;
+    request.outpost = outpost;
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   orders.sendShip =

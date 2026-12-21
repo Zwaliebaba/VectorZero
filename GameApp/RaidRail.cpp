@@ -4,6 +4,7 @@
 
 #include "AnswerComparison.h"
 #include "Briefing.h"
+#include "BodyCard.h"
 #include "BriefingText.h"
 #include "Catalogue.h"
 #include "Ledger.h"
@@ -16,10 +17,13 @@
 #include "SeatReading.h"
 #include "SeatText.h"
 #include "Situation.h"
+#include "Track.h"
+#include "Vec2.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cwctype>
 #include <format>
 #include <optional>
 #include <span>
@@ -267,24 +271,62 @@ void FillChoice(AnswerChoice& _choice, const CommonLogic::AnswerComparison& _com
 
 /// The story's one planted line (C-11, D275, D277; Game/Story.md section 6): a signal the seat's
 /// sensor received, so it says nothing the seat could not know.
-constexpr std::wstring_view FIRST_EXPEDITION_LINE = L"It answers with the call sign of a ship of the first expedition.";
+constexpr std::wstring_view FIRST_EXPEDITION_LINE = L"It answers with the call sign of {}, a ship of the first expedition.";
 
-/// The contact of the first inbound raid the seat heard of: the unknown contact whose situation
-/// opened first. On the first week it is the day-3 scout (D184).
-[[nodiscard]] std::optional<CommonLogic::ForceId> FirstRaidContact(const SeatFeed& _feed)
+/// Slower than this against the place it raided, a contact is holding there, not on its way (D413).
+constexpr double HOLDING_SPEED_METERS_PER_SECOND = 10.0;
+
+/// Nearer than this, a contact holding at the place is at it: docked there (D413).
+constexpr double AT_PLACE_METERS = 1'000.0;
+
+/// What the contact of a raid that is over does, as the seat's sensor last saw it, against _place,
+/// where its raid was bound (D413): "at Cradle", "holding 32,543 km off Cradle", "leaving Cradle".
+/// Empty when it is not in sight, or is closing on _place again: the contact's own words say that.
+[[nodiscard]] std::wstring SpentLine(const SeatFeed& _feed, CommonLogic::ForceId _contact, CommonLogic::BodyId _place)
 {
-  std::optional<CommonLogic::ForceId> first;
-  std::optional<SimTime> opened;
-  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
+  const auto track = std::ranges::find(_feed.view->Tracks(), _contact, &CommonLogic::Track::contact);
+  if (track == _feed.view->Tracks().end())
   {
-    const CommonLogic::Situation& situation = reading.report.situation;
-    if (situation.about.kind == CommonLogic::SituationKind::UnknownContactInbound && (!opened.has_value() || situation.opened < *opened))
-    {
-      first = situation.contact;
-      opened = situation.opened;
-    }
+    return {};
   }
-  return first;
+  const CommonLogic::TrackAssessment assessment = _feed.view->Assess(*track, _feed.now, *_feed.system);
+  if (assessment.state != CommonLogic::TrackState::Held)
+  {
+    return {};
+  }
+  // As the sensor saw it, against the place as it was when the light left: the place's own velocity
+  // from its positions a second apart. A place on a close orbit turns its velocity fast, so the two
+  // are taken at the one moment. Its drive, burning since, is what moves it on.
+  const CommonLogic::TrackReport& report = track->Current().report;
+  const double seen = report.lightLeft.InSeconds();
+  const double age = std::max(0.0, _feed.now.InSeconds() - seen);
+  const CommonLogic::Vec2 placeMeters = _feed.system->BodyPositionAt(_place, seen);
+  const CommonLogic::Vec2 placeVelocity = _feed.system->BodyPositionAt(_place, seen + 1.0) - placeMeters;
+  const CommonLogic::Vec2 offset = report.positionMeters - placeMeters;
+  const CommonLogic::Vec2 velocity = report.velocityMetersPerSecond - placeVelocity;
+  const CommonLogic::Vec2 acceleration = report.accelerationMetersPerSecondSquared;
+  const std::wstring place = BodyName(*_feed.system, _place);
+
+  // Braked to rest by now, where its braking showed it would stop, or seen still with its drive off:
+  // it is holding there.
+  if (assessment.stopTime.has_value() && assessment.stopMeters.has_value() && *assessment.stopTime <= _feed.now)
+  {
+    const double meters = Distance(*assessment.stopMeters, _feed.system->BodyPositionAt(_place, assessment.stopTime->InSeconds()));
+    return meters < AT_PLACE_METERS ? L"at " + place : L"holding " + DistanceText(meters) + L" off " + place;
+  }
+  if (velocity.Length() < HOLDING_SPEED_METERS_PER_SECOND && acceleration.Length() == 0.0)
+  {
+    const double meters = offset.Length();
+    return meters < AT_PLACE_METERS ? L"at " + place : L"holding " + DistanceText(meters) + L" off " + place;
+  }
+  // Moving: whether the gap between them is opening, on its course carried to now.
+  const CommonLogic::Vec2 gap = offset + velocity * age + acceleration * (0.5 * age * age);
+  const CommonLogic::Vec2 moving = velocity + acceleration * age;
+  if (moving.x * gap.x + moving.y * gap.y > 0.0)
+  {
+    return L"leaving " + place;
+  }
+  return {};
 }
 
 } // namespace
@@ -298,6 +340,7 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
   // The places the contact's raid was bound for, and whether any of its arrivals is still to come.
   const CommonLogic::Situation* inbound = nullptr;
   std::optional<CommonLogic::BodyId> besieging;
+  const CommonLogic::Situation* latest = nullptr; // the raid's latest arrival, for where it is over
   bool raided = false;
   for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
   {
@@ -307,6 +350,10 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
       continue;
     }
     raided = true;
+    if (latest == nullptr || situation.opened >= latest->opened)
+    {
+      latest = &situation;
+    }
     const CommonLogic::BodyId place{static_cast<std::uint16_t>(situation.about.subject)};
     if (!situation.ended.has_value())
     {
@@ -333,9 +380,13 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
       { return _card.kind == CommonLogic::CardKind::RaidOver && _card.contact == _contact && RaidersNamed(_card, _feed); });
   }
   tag.name = named ? L"RAIDERS" : L"UNKNOWN SHIPS";
-  if (FirstRaidContact(_feed) == _contact)
+  // The first raid's contact answers with a call sign, and goes by it from then on, named or not (D414).
+  if (const std::optional<std::wstring> callSign = CallSignOf(_feed, _contact); callSign.has_value())
   {
-    tag.planted = FIRST_EXPEDITION_LINE;
+    tag.name = *callSign;
+    std::ranges::transform(tag.name, tag.name.begin(),
+                           [](wchar_t _letter) { return static_cast<wchar_t>(std::towupper(static_cast<std::wint_t>(_letter))); });
+    tag.planted = std::vformat(FIRST_EXPEDITION_LINE, std::make_wformat_args(*callSign));
   }
   if (inbound != nullptr)
   {
@@ -350,6 +401,7 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
   else
   {
     tag.spent = true;
+    tag.line = SpentLine(_feed, _contact, CommonLogic::BodyId{static_cast<std::uint16_t>(latest->about.subject)});
   }
   return tag;
 }

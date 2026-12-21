@@ -12,6 +12,7 @@
 #include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "SeatText.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Units.h"
 
@@ -87,6 +88,15 @@ constexpr Color EDGE_LIGHT_COLOR = {1.0f, 0.72f, 0.38f, 0.20f};
 constexpr Color STAR_SAMPLE_COLOR = {1.0f, 0.839f, 0.588f, 1.0f};
 constexpr float EDGE_LIGHT_SHARE = 0.35f;
 constexpr double MARK_RADIUS_MILLIMETERS = 1.4;
+// A ship parked at a body (D412): its orbit's radius beyond the disc's, in mark radii; where on it the
+// first ship stands, up and to the right, and how far round each next one stands; and the trail of its
+// orbit drawn behind it, fading in parts.
+constexpr float PARKING_RADII = 2.2f;
+constexpr float PARKING_ANGLE = -0.8f;
+constexpr float PARKING_STEP = 0.6f;
+constexpr float PARKING_TRAIL_RADIANS = 1.1f;
+constexpr int PARKING_TRAIL_PARTS = 3;
+constexpr std::size_t PARKING_TRAIL_SAMPLES = 8;
 constexpr double EDGE_INSET_MILLIMETERS = 3.0;
 constexpr double LEGEND_WIDTH_MILLIMETERS = 75.0;
 /// A far place keeps this much of its light and its tag this much of its colour (D176, as the flat map).
@@ -115,6 +125,20 @@ constexpr int CIRCLE_SAMPLES = 96;
 {
   const std::wstring place = _to.index < _system.BodyCount() ? Widen(_system.BodyAt(_to).name) : std::wstring(L"?");
   return std::format(L"to {} · lands {}", place, ClockText(_lands, _feed.now, _feed.startSinceMonday));
+}
+
+/// A shadow's or a scout's tag line on its trip (D415): "shadowing UNKNOWN SHIPS · back 21:40", the
+/// contact by its tag on the map, or "scouting Veil · back 21:40".
+[[nodiscard]] std::wstring TripLine(const CommonLogic::Trip& _trip, const std::wstring& _contact, const CommonLogic::StarSystem& _system,
+                                    const SeatFeed& _feed)
+{
+  const std::wstring back = ClockText(_trip.lands, _feed.now, _feed.startSinceMonday);
+  if (_trip.kind == CommonLogic::TripKind::Shadow)
+  {
+    return std::format(L"shadowing {} · back {}", _contact, back);
+  }
+  const std::wstring place = _trip.subject < _system.BodyCount() ? Widen(_system.BodyAt(CommonLogic::BodyId{_trip.subject}).name) : L"?";
+  return std::format(L"scouting {} · back {}", place, back);
 }
 
 [[nodiscard]] std::wstring Lower(std::wstring _text)
@@ -1328,6 +1352,36 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const std::vector<CommonLogic::BodyId> offered = OpenOfferPlaces(_feed);
   std::vector<Mark> marks;
   std::vector<std::optional<CommonLogic::Flight>> plans;
+  // An own ship in flight: its course, drawn under the marks (D411, D412).
+  struct Course
+  {
+    MapMark mark;
+    FlightEnds ends;
+    CommonLogic::Flight flight;
+    CommonLogic::Vec2 shipMeters;
+  };
+  std::vector<Course> courses;
+  // A shadow's or a scout's trip out and back along one line, drawn as a course is (D415).
+  struct TripCourse
+  {
+    MapMark mark;
+    CommonLogic::Trip trip;
+    CommonLogic::Vec2 shipMeters;
+  };
+  std::vector<TripCourse> tripCourses;
+  // A contact as its mark on the map is named (C-06, D397): what a shadow's tag says it is shadowing.
+  const auto contactTag = [&](CommonLogic::ForceId _contact)
+  {
+    if (IsTrader(view, _contact))
+    {
+      return std::wstring(L"TRADER'S SHIP");
+    }
+    if (const std::optional<RaidTag> raid = RaidWords(_feed, _contact); raid.has_value())
+    {
+      return raid->name;
+    }
+    return std::format(L"CONTACT {}", _contact.index);
+  };
   std::vector<CommonLogic::BodyId> settlements;
   for (const CommonLogic::BriefRegion& region : brief.regions)
   {
@@ -1350,6 +1404,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   }
   for (const CommonLogic::ForceReading& reading : view.OwnForces())
   {
+    // A force last heard at no strength is no ship: a shadow that has rejoined its guard (D415).
+    if (reading.report.strengthPoints <= 0)
+    {
+      continue;
+    }
     const auto named =
       std::ranges::find_if(brief.forces, [&](const CommonLogic::BriefForce& _force) { return _force.force == reading.report.force; });
     const std::optional<CommonLogic::PlaceId> command =
@@ -1364,21 +1423,32 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     mark.color = MARK_SHIP_COLOR;
     mark.name = Upper(name);
     // In flight, where it is bound and when it lands (C-03); an order to it not yet confirmed says so first.
+    // Away on its trip, what it looks at and when it is back (D415).
     mark.line = place.presumed             ? std::wstring(L"not yet confirmed")
                 : place.flight.has_value() ? BoundLine(system, place.flight->to, place.flight->arrival, _feed)
+                : place.trip.has_value()   ? TripLine(*place.trip, contactTag(CommonLogic::ForceId{place.trip->subject}), system, _feed)
                                            : std::wstring(L"your ship");
-    mark.priority = place.flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
+    const bool away = place.flight.has_value() || place.trip.has_value();
+    mark.priority = away ? ScenePriority::Ship : ScenePriority::OwnPlace;
     mark.bound = place.flight.has_value() ? std::optional<CommonLogic::BodyId>{place.flight->to} : std::nullopt;
+    mark.flight = place.flight;
+    mark.trip = place.trip;
+    mark.dockedAt = away ? std::nullopt : std::optional<CommonLogic::BodyId>{place.dockedAt};
+    if (place.trip.has_value())
+    {
+      tripCourses.push_back({mark.mark, *place.trip, place.positionMeters});
+    }
     marks.push_back(std::move(mark));
     plans.push_back(place.flight);
   }
   // The seat's survey ships, settlers and freighters, from its bases' last reports, carried along the
-  // flights those reports gave (SB.8, D251). A guard ship is the force above.
+  // flights those reports gave (SB.8, D251), and where one is docked away from its base (D411). A guard
+  // ship is the force above.
   for (const CommonLogic::OutpostReading& base : view.Outposts())
   {
     for (const CommonLogic::ShipReport& ship : base.report.fleet)
     {
-      const std::optional<FleetShipPlace> place = PlaceFleetShip(ship, base.report.asOf, system, _feed.now);
+      const std::optional<FleetShipPlace> place = PlaceFleetShip(ship, base.report.body, base.report.asOf, system, _feed.now);
       if (!place.has_value())
       {
         continue;
@@ -1394,9 +1464,18 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       // landed and no report says so, not heard since (D93).
       mark.line = place->unheard              ? L"not heard since " + ClockText(base.report.asOf, _feed.now, _feed.startSinceMonday)
                   : place->flight.has_value() ? BoundLine(system, place->bound, ship.ends.value_or(place->flight->arrival), _feed)
+                  : place->docked             ? L"docked at " + Widen(system.BodyAt(place->bound).name)
                                               : std::wstring(L"your ship");
       mark.priority = place->flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
       mark.bound = place->flight.has_value() ? std::optional<CommonLogic::BodyId>{place->bound} : std::nullopt;
+      mark.flight = place->flight;
+      // Docked away, or where it should have landed: parked beside that body (D412).
+      mark.dockedAt = place->docked || place->unheard ? std::optional<CommonLogic::BodyId>{place->bound} : std::nullopt;
+      if (place->flight.has_value())
+      {
+        // Its course from where it left to where it lands, as a guard ship's journey is drawn (D411).
+        courses.push_back({mark.mark, EndsOf(*place->flight, system, seconds), *place->flight, place->positionMeters});
+      }
       marks.push_back(std::move(mark));
       plans.push_back(place->flight);
     }
@@ -1571,6 +1650,34 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
     return moons;
   };
+  // Where the ship of marks[_index] is parked, if it is at a body (D412): on a short orbit about _center,
+  // the body's pixel, beyond its disc as _discs drew it; each further ship at that body a step farther round.
+  const auto parkingOf = [&](std::size_t _index, Point _center, std::span<const SceneDisc> _discs) -> std::optional<Mark::Parking>
+  {
+    const std::optional<CommonLogic::BodyId> body = marks[_index].dockedAt;
+    if (!body.has_value())
+    {
+      return std::nullopt;
+    }
+    const auto disc = std::ranges::find_if(_discs, [&](const SceneDisc& _disc)
+                                           { return _disc.kind == SceneDiscKind::Body && _disc.body == body && _disc.depth > 0.0; });
+    if (disc == _discs.end())
+    {
+      return std::nullopt;
+    }
+    const auto before = std::span<const Mark>(marks).first(_index);
+    const auto already = static_cast<float>(std::ranges::count_if(before, [&](const Mark& _other) { return _other.dockedAt == body; }));
+    Mark::Parking parking;
+    parking.center = _center;
+    parking.radius = std::max(disc->radiusPixels, markRadius) + markRadius * PARKING_RADII;
+    parking.angle = PARKING_ANGLE + PARKING_STEP * already;
+    return parking;
+  };
+  const auto onParking = [](const Mark::Parking& _parking)
+  {
+    return Point{_parking.center.x + std::cos(_parking.angle) * _parking.radius,
+                 _parking.center.y + std::sin(_parking.angle) * _parking.radius};
+  };
   std::vector<std::size_t> markOf; // the scene's marks, each the index of its mark in marks
   const auto chosenDisc = [&](const SceneDisc& _disc)
   {
@@ -1718,6 +1825,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       SceneMarkTag tag;
       tag.key = (static_cast<std::uint32_t>(mark.mark.kind) << 16U) | (mark.mark.index & 0xFFFFU);
       tag.pixel = drawn.pixel;
+      // A parked ship is tagged where it is parked, beside its disc as the last frame drew it (D412).
+      if (const std::optional<Mark::Parking> parking = parkingOf(index, drawn.pixel, m_scene.discs); parking.has_value())
+      {
+        tag.pixel = onParking(*parking);
+      }
       tag.radiusPixels = markRadius;
       tag.names = {mark.name};
       tag.lines = {mark.line, std::wstring{}};
@@ -1734,6 +1846,21 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   for (Mark& mark : marks)
   {
     mark.pixel = paint.ToWindow(mark.worldMeters);
+  }
+  // A ship at a body is parked on a short orbit beside its disc, so that the body stays in sight and two
+  // ships there stand apart (D412).
+  for (std::size_t index = 0; index < marks.size(); ++index)
+  {
+    Mark& mark = marks[index];
+    if (!mark.pixel.has_value())
+    {
+      continue;
+    }
+    if (const std::optional<Mark::Parking> parking = parkingOf(index, *mark.pixel, m_scene.discs); parking.has_value())
+    {
+      mark.pixel = onParking(*parking);
+      mark.parking = parking;
+    }
   }
 
   // Pointers at the edge to far places and contacts off the view (D176), laid out before a tap is
@@ -2260,8 +2387,93 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   }
   for (const MapJourney& journey : journeys)
   {
-    const bool chosen = m_selected.has_value() && m_selected->kind == MapMarkKind::OwnForce && m_selected->index == journey.force.index;
-    paint.Line(journey.ends.fromMeters, journey.ends.toMeters, chosen ? 2.6f : 1.5f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.55f));
+    courses.push_back({{MapMarkKind::OwnForce, journey.force.index, {}}, journey.ends, journey.flight, journey.positionMeters});
+  }
+  // Each own ship's course (D411, D412): a faint glow along the whole of it, dashed where the ship has
+  // flown, bright ahead of it, a tick where its drive turns, and a ring where it lands. Chosen, brighter.
+  for (const Course& course : courses)
+  {
+    const bool chosen = m_selected.has_value() && SameThing(*m_selected, course.mark);
+    const CommonLogic::Vec2 from = course.ends.fromMeters;
+    const CommonLogic::Vec2 to = course.ends.toMeters;
+    paint.Line(from, to, chosen ? 7.0f : 5.0f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.16f : 0.08f));
+    paint.Dashed(from, course.shipMeters, 3.0f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.7f : 0.4f));
+    paint.Line(course.shipMeters, to, chosen ? 2.6f : 1.5f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.55f));
+    const std::optional<Point> landing = paint.ToWindow(to);
+    const auto tick = [&](double _elapsedSeconds)
+    {
+      // Where the drive turns: the flip to brake on a burn to the midpoint, or each end of a coast.
+      if (course.flight.distanceMeters <= 0.0 || !landing.has_value())
+      {
+        return;
+      }
+      const double share = std::clamp(course.flight.DistanceCoveredMetersAt(_elapsedSeconds) / course.flight.distanceMeters, 0.0, 1.0);
+      const std::optional<Point> at = paint.ToWindow(from + (to - from) * share);
+      if (!at.has_value() || !map.Contains(*at))
+      {
+        return;
+      }
+      const float dx = landing->x - at->x;
+      const float dy = landing->y - at->y;
+      const float apart = std::hypot(dx, dy);
+      if (apart < 1.0f)
+      {
+        return;
+      }
+      const Point across = {-dy / apart * markRadius * 0.9f, dx / apart * markRadius * 0.9f};
+      draw.Line({at->x - across.x, at->y - across.y}, {at->x + across.x, at->y + across.y}, 1.5f,
+                MARK_SHIP_COLOR.WithAlpha(chosen ? 0.9f : 0.6f));
+    };
+    tick(course.flight.burnSeconds);
+    if (course.flight.coastSeconds > 0.0)
+    {
+      tick(course.flight.burnSeconds + course.flight.coastSeconds);
+    }
+    if (landing.has_value() && map.Contains(*landing))
+    {
+      draw.StrokeCircle(*landing, markRadius * 1.7f, chosen ? 2.0f : 1.4f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.7f));
+      draw.FillCircle(*landing, markRadius * 0.4f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.7f));
+    }
+  }
+  // Each trip out and back (D415), in the same look along its one line from home: dashed where it has
+  // flown on this leg, bright ahead of it to where the leg ends, a tick where its drive turns over, a
+  // small ring where it comes to rest and turns for home, and the ring where it lands, at home.
+  for (const TripCourse& course : tripCourses)
+  {
+    const bool chosen = m_selected.has_value() && SameThing(*m_selected, course.mark);
+    const CommonLogic::Trip& trip = course.trip;
+    const CommonLogic::Vec2 homeMeters = system.BodyPositionAt(trip.home, seconds);
+    const CommonLogic::Vec2 pass = homeMeters + trip.direction * trip.passMeters;
+    const CommonLogic::Vec2 rest = homeMeters + trip.direction * (2.0 * trip.passMeters);
+    const CommonLogic::TripPhase phase = trip.PhaseAt(seconds);
+    const bool homeward = phase == CommonLogic::TripPhase::HomeAccelerating || phase == CommonLogic::TripPhase::HomeBraking;
+    paint.Line(homeMeters, rest, chosen ? 7.0f : 5.0f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.16f : 0.08f));
+    paint.Dashed(homeward ? rest : homeMeters, course.shipMeters, 3.0f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.7f : 0.4f));
+    paint.Line(course.shipMeters, homeward ? homeMeters : rest, chosen ? 2.6f : 1.5f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.55f));
+    const std::optional<Point> homeAt = paint.ToWindow(homeMeters);
+    const std::optional<Point> passAt = paint.ToWindow(pass);
+    const std::optional<Point> restAt = paint.ToWindow(rest);
+    if (homeAt.has_value() && passAt.has_value() && restAt.has_value() && map.Contains(*passAt))
+    {
+      const float dx = restAt->x - homeAt->x;
+      const float dy = restAt->y - homeAt->y;
+      const float apart = std::hypot(dx, dy);
+      if (apart >= 1.0f)
+      {
+        const Point across = {-dy / apart * markRadius * 0.9f, dx / apart * markRadius * 0.9f};
+        draw.Line({passAt->x - across.x, passAt->y - across.y}, {passAt->x + across.x, passAt->y + across.y}, 1.5f,
+                  MARK_SHIP_COLOR.WithAlpha(chosen ? 0.9f : 0.6f));
+      }
+    }
+    if (restAt.has_value() && map.Contains(*restAt))
+    {
+      draw.StrokeCircle(*restAt, markRadius * 0.8f, chosen ? 1.6f : 1.2f, MARK_SHIP_COLOR.WithAlpha(chosen ? 0.9f : 0.6f));
+    }
+    if (homeAt.has_value() && map.Contains(*homeAt))
+    {
+      draw.StrokeCircle(*homeAt, markRadius * 1.7f, chosen ? 2.0f : 1.4f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.7f));
+      draw.FillCircle(*homeAt, markRadius * 0.4f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.7f));
+    }
   }
   for (const TrackDrawn& track : tracks)
   {
@@ -2314,16 +2526,81 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       fastest = std::max(fastest, plan->PeakSpeedMetersPerSecond());
     }
   }
+  for (const TripCourse& course : tripCourses)
+  {
+    fastest = std::max(fastest, course.trip.PeakSpeedMetersPerSecond());
+  }
   for (std::size_t index = 0; index < system.GroupCount(); ++index)
   {
     fastest = std::max(fastest, system.FastestSpeedMetersPerSecond(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
   }
   for (const Mark& mark : marks)
   {
-    if (mark.pixel.has_value() && map.Contains(*mark.pixel))
+    if (!mark.pixel.has_value() || !map.Contains(*mark.pixel))
+    {
+      continue;
+    }
+    const bool ownShip = (mark.mark.kind == MapMarkKind::OwnForce || mark.mark.kind == MapMarkKind::Fleet) &&
+                         (mark.shape == MarkShape::Square || mark.shape == MarkShape::Hollow);
+    if (!ownShip)
     {
       DrawMarkShape(draw, mark.shape, *mark.pixel, markRadius, mark.color);
+      continue;
     }
+    // One of the player's ships, as a hull (D412): in flight its nose along its course, and turned back
+    // once it brakes, its drive lit while it burns; parked, on its short orbit, nose along it.
+    ShipGlyph glyph;
+    glyph.hollow = mark.shape == MarkShape::Hollow;
+    if (mark.flight.has_value())
+    {
+      const FlightEnds ends = EndsOf(*mark.flight, system, seconds);
+      const std::optional<Point> from = paint.ToWindow(ends.fromMeters);
+      const std::optional<Point> to = paint.ToWindow(ends.toMeters);
+      const CommonLogic::DrivePhase phase = mark.flight->PhaseAt(seconds);
+      const bool braking = phase == CommonLogic::DrivePhase::Braking;
+      if (from.has_value() && to.has_value())
+      {
+        const float sign = braking ? -1.0f : 1.0f;
+        glyph.nose = {(to->x - from->x) * sign, (to->y - from->y) * sign};
+      }
+      glyph.burning = braking || phase == CommonLogic::DrivePhase::Accelerating;
+    }
+    else if (mark.trip.has_value())
+    {
+      // On its trip it burns all the way (D415): nose out, about to brake beyond the pass, nose home,
+      // and about again to brake for home.
+      const CommonLogic::Vec2 homeMeters = system.BodyPositionAt(mark.trip->home, seconds);
+      const std::optional<Point> from = paint.ToWindow(homeMeters);
+      const std::optional<Point> to = paint.ToWindow(homeMeters + mark.trip->direction * (2.0 * mark.trip->passMeters));
+      const CommonLogic::TripPhase phase = mark.trip->PhaseAt(seconds);
+      const bool outward = phase == CommonLogic::TripPhase::Accelerating || phase == CommonLogic::TripPhase::HomeBraking;
+      if (from.has_value() && to.has_value())
+      {
+        const float sign = outward ? 1.0f : -1.0f;
+        glyph.nose = {(to->x - from->x) * sign, (to->y - from->y) * sign};
+      }
+      glyph.burning = phase != CommonLogic::TripPhase::Docked && phase != CommonLogic::TripPhase::Landed;
+    }
+    else if (mark.parking.has_value())
+    {
+      const Mark::Parking& parking = *mark.parking;
+      // Its orbit behind it, fading out: where it has come from round the body.
+      for (int part = 0; part < PARKING_TRAIL_PARTS; ++part)
+      {
+        std::array<Point, PARKING_TRAIL_SAMPLES> arc{};
+        const float start = parking.angle - PARKING_TRAIL_RADIANS +
+                            PARKING_TRAIL_RADIANS * static_cast<float>(part) / static_cast<float>(PARKING_TRAIL_PARTS);
+        const float span = PARKING_TRAIL_RADIANS / static_cast<float>(PARKING_TRAIL_PARTS) * 0.92f;
+        for (std::size_t sample = 0; sample < arc.size(); ++sample)
+        {
+          const float angle = start + span * static_cast<float>(sample) / static_cast<float>(arc.size() - 1);
+          arc[sample] = {parking.center.x + std::cos(angle) * parking.radius, parking.center.y + std::sin(angle) * parking.radius};
+        }
+        draw.Polyline(arc, 1.2f, mark.color.WithAlpha(0.08f + 0.12f * static_cast<float>(part)));
+      }
+      glyph.nose = {-std::sin(parking.angle), std::cos(parking.angle)};
+    }
+    DrawShipGlyph(draw, *mark.pixel, markRadius, mark.color, glyph);
   }
 
   // ── Tags: the scene's, the marks' among them, then the pointers at the edge ────────────────────
@@ -2477,7 +2754,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     struct Row
     {
-      int sample; // 0 the star, 1 a body, 2 a point, 3 a ring, 4 a mark, 5 a course, 6 an order
+      int sample; // 0 the star, 1 a body, 2 a point, 3 a ring, 4 a mark, 5 a course, 6 an order, 7 a ship
       MarkShape shape;
       Color color;
       std::wstring_view words;
@@ -2487,13 +2764,16 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       Row{1, MarkShape::Disc, theme.text, L"A body, drawn larger than true and lit from the star. A bigger body is always drawn bigger."},
       Row{2, MarkShape::Disc, theme.text.WithAlpha(POINT_ALPHA), L"A body too small to draw at this zoom."},
       Row{3, MarkShape::Disc, theme.mutedText, L"An orbit."},
-      Row{4, MarkShape::Square, MARK_SHIP_COLOR, L"One of your ships; hollow until an order to it is confirmed."},
+      Row{7, MarkShape::Square, MARK_SHIP_COLOR,
+          L"One of your ships, nose first along its course and turned about to brake, its drive lit while it burns; an outline until "
+          L"an order to it is confirmed."},
       Row{4, MarkShape::Disc, MARK_CONTACT_COLOR, L"A contact in sight."},
       Row{4, MarkShape::Ring, MARK_CONTACT_COLOR, L"A contact on rails, dark along its line."},
       Row{4, MarkShape::Dotted, MARK_CONTACT_COLOR, L"A contact bounded: somewhere in its circle."},
       Row{4, MarkShape::Cross, MARK_CONTACT_COLOR, L"A contact lost, where it was last seen."},
       Row{4, MarkShape::Disc, MARK_TRADER_COLOR, L"The trader's ship."},
-      Row{5, MarkShape::Disc, MARK_SHIP_COLOR, L"A ship's course."},
+      Row{5, MarkShape::Disc, MARK_SHIP_COLOR,
+          L"A ship's course: dashed where it has flown, a tick where it turns to brake, a ring where it lands."},
       Row{6, MarkShape::Disc, theme.motion, L"An order on its way, at the speed of light."},
     };
     const float spacing = _ui.SpacingPixels();
@@ -2539,7 +2819,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                       DrawMarkShape(legend, row.shape, at, half, row.color);
                       break;
                     case 5:
-                      legend.Line({at.x - sample, at.y}, {at.x + sample, at.y}, 1.5f, row.color.WithAlpha(0.8f));
+                      legend.Line({at.x - sample, at.y}, {at.x + sample * 0.6f, at.y}, 1.5f, row.color.WithAlpha(0.8f));
+                      legend.StrokeCircle({at.x + sample * 0.8f, at.y}, half * 0.5f, 1.4f, row.color.WithAlpha(0.8f));
+                      break;
+                    case 7:
+                      DrawShipGlyph(legend, at, half * 0.7f, row.color, {{1.0f, 0.0f}, true, false});
                       break;
                     default:
                       for (int dash = 0; dash < 3; ++dash)

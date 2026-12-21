@@ -3,6 +3,7 @@
 #include "ChamberlainRail.h"
 
 #include "BaseModel.h"
+#include "BriefingText.h"
 #include "Flight.h"
 #include "Module.h"
 #include "PlaceView.h"
@@ -11,7 +12,9 @@
 #include "SeatText.h"
 #include "ShipKind.h"
 #include "StarSystem.h"
+#include "Tuning.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cwctype>
 #include <format>
@@ -104,6 +107,13 @@ using CommonLogic::ModuleKind;
   return jump;
 }
 
+/// A ground's first (C-63): the home's ground, on the field the hint names, where its run, its look or its
+/// move is sent from.
+[[nodiscard]] RailJump GroundJump(const ChamberlainHint& _hint, const SeatFeed& _feed)
+{
+  return {RailJump::Kind::Ground, static_cast<std::uint32_t>(std::max(0, _hint.field)), HomeBody(_feed)};
+}
+
 /// A module a hint raises because the rules of the queue say what it is for needs it first (D261):
 /// Command, for its level, its sites or its staff, or a Habitat, for staff. Nothing for any other.
 [[nodiscard]] bool NeededFirst(RailItem& _item, const ChamberlainHint& _hint, std::wstring_view _for)
@@ -138,6 +148,13 @@ void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& 
     _item.detail = _hint.module == ModuleKind::Lab        ? std::wstring(L"Its next level opens the research of the governor's charter.")
                    : _hint.module == ModuleKind::IceWorks ? std::wstring(L"More propellant: the settler and its flight take it from home.")
                                                           : std::wstring(L"A settler needs a higher Shipyard to be built.");
+    break;
+  case HintPoint::Parts:
+    // A level from the fourth up at home needs parts, which the Shipyard makes (D389; C-66).
+    _item.title = _hint.waiting ? std::wstring(L"The Shipyard cannot make parts now")
+                                : std::format(L"Make parts for the {}", ModuleLabel(_hint.module));
+    _item.detail = L"Its next level needs parts, and the Shipyard makes them.";
+    _item.jump = SiteJump(_hint, _feed);
     break;
   case HintPoint::Research:
     _item.title = _hint.waiting ? std::format(L"The {} is being researched", Lower(CommonLogic::ResearchName(_hint.research)))
@@ -223,10 +240,18 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
   switch (_hint.kind)
   {
   case HintKind::Threat:
-    item.title = L"Unknown ships are coming";
-    item.detail = L"Answer them, or let the standing order act. Tap to see what each answer would do.";
+  {
+    // The first raid answers with a call sign, and the hint calls it by that name, as its card does (D414).
+    const std::span<const CommonLogic::SituationReading> situations = _feed.view->Situations();
+    const std::optional<CommonLogic::ForceId> contact =
+      _hint.situation < situations.size() ? situations[_hint.situation].report.situation.contact : std::nullopt;
+    const std::optional<std::wstring> callSign = contact.has_value() ? CallSignOf(_feed, *contact) : std::nullopt;
+    item.title = callSign.has_value() ? *callSign + L" is coming" : std::wstring(L"Unknown ships are coming");
+    item.detail = std::format(L"Answer {}, or let the standing order act. Tap to see what each answer would do.",
+                              callSign.has_value() ? L"it" : L"them");
     item.jump = {RailJump::Kind::Answer, _hint.situation, std::nullopt};
     break;
+  }
   case HintKind::OldLight:
     item.title = L"What you see is old light";
     item.detail = L"Those ships were where the map shows them hours ago: their light took that long to get here. They have "
@@ -304,6 +329,25 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     break;
   case HintKind::DugIn:
     DugInText(item, _hint, _feed);
+    break;
+  case HintKind::FirstRun:
+    // D378: a works makes nothing once its run has ended; the half-day run pays the most (D376).
+    item.title = std::format(L"Set the {} on a run", ModuleLabel(_hint.module));
+    item.detail = std::format(L"It makes nothing once its run ends. Half a day lasts {} and pays the most, for two visits a day.",
+                              DurationText(CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[CommonLogic::FIRST_RUN])));
+    item.jump = GroundJump(_hint, _feed);
+    break;
+  case HintKind::FirstLook:
+    item.title = L"Read the ground with the Array";
+    item.detail = std::format(L"Field {} has not been read. A look shows its ore and its ice; a worked field thins.", _hint.field + 1);
+    item.jump = GroundJump(_hint, _feed);
+    break;
+  case HintKind::FirstMove:
+    item.title = std::format(L"Move the {} to field {}", ModuleLabel(_hint.module), _hint.field + 1);
+    item.detail = std::format(L"It was read richer in {} than the field the works stands on. It makes nothing for the {} of its move.",
+                              _hint.module == ModuleKind::IceWorks ? L"ice" : L"ore",
+                              DurationText(CommonLogic::SimDuration::Minutes(CommonLogic::WORKS_MOVE_MINUTES)));
+    item.jump = GroundJump(_hint, _feed);
     break;
   case HintKind::FirstRequest:
   {

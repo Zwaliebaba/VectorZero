@@ -64,7 +64,8 @@ enum class BuildRefusal : std::uint8_t
   NoWorksThere, // a move names a site where no Mine or Ice works stands
   Moving,       // the works, or the foot, is already on the move
   NoSuchRun,    // no run has that length (D378)
-  NoLooks       // the Array holds no look to spend (D379; C-60)
+  NoLooks,      // the Array holds no look to spend (D379; C-60)
+  PartsShort    // the level needs parts the home does not hold (D389; C-66), asked before GoodsShort
 };
 
 /// Why a build may not be canceled (D126).
@@ -117,6 +118,14 @@ struct ModuleCost
 /// UNDER_WAY_REFUND_PERCENT of it, rounded down to whole tenths of each good, once it is under way
 /// (D126).
 [[nodiscard]] ModuleCost CancelRefund(ModuleKind _kind, std::int32_t _level, bool _underWay) noexcept;
+
+/// The parts building _level of _kind needs (D389, D393): at the home, from PARTS_FROM_LEVEL up, one
+/// and one more for each level after it; none for Defences, and none at a colony.
+[[nodiscard]] std::int32_t PartsFor(ModuleKind _kind, std::int32_t _level, bool _atHome) noexcept;
+
+/// The parts a canceled build or batch gives back: all of them while it waits, and
+/// UNDER_WAY_REFUND_PERCENT of them, rounded down, once it is under way, as D126 gives back goods.
+[[nodiscard]] std::int32_t PartsRefund(std::int32_t _parts, bool _underWay) noexcept;
 
 /// The Command level an outpost needs before it may build the kind's first level.
 [[nodiscard]] std::int32_t CommandLevelFor(ModuleKind _kind) noexcept;

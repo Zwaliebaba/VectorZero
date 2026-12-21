@@ -1083,6 +1083,11 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
         {
           m_card->hasBase = true;
         }
+        // Another group's body, which the home's Array can be pointed at for a look (C-63).
+        if (!m_panes.empty() && _frame.system.BodyAt(m_card->body).group != *m_homeGroup)
+        {
+          m_card->skyLooks = m_panes.front().orders.SkyLooks();
+        }
       }
       break;
     case MapMarkKind::Primary:
@@ -1487,11 +1492,13 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   const float kind = std::max(line, _ui.Measure(_card.kind, _ui.Body(), _width - padding * 2.0f).height);
   const float extra = (_card.when.empty() ? 0.0f : line) + (_card.flight.empty() ? 0.0f : line) + planted +
                       (_card.members.empty() ? 0.0f : padding * 0.5f + _ui.TargetPixels());
+  // The sky look's row, under the actions (C-63).
+  const float sky = _card.skyLooks.has_value() ? padding * 0.5f + _ui.TargetPixels() : 0.0f;
   if (!m_layout.landscape)
   {
     // Portrait: the name and the age on one row, what it is, and the distance and light on one line.
     return padding * 2.0f + line * 1.4f + kind + line + (_card.sitesLine.empty() ? 0.0f : line) + extra +
-           (actions ? padding * 0.5f + _ui.TargetPixels() : 0.0f);
+           (actions ? padding * 0.5f + _ui.TargetPixels() : 0.0f) + sky;
   }
   float height = padding * 2.0f + line * 0.9f /* LAST REPORT */ + line * 1.9f /* the name */ + kind + padding + line * 0.9f +
                  line /* distance and light */ + extra;
@@ -1503,7 +1510,7 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   {
     height += padding + _ui.TargetPixels() + padding * 0.5f;
   }
-  return height;
+  return height + sky;
 }
 
 void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Frame& _frame, const BodyCard& _card)
@@ -1595,6 +1602,11 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     {
       m_send.Open({std::nullopt, _card.body});
     }
+    if (_card.answer.has_value() || _card.hasBase || send)
+    {
+      y += target + padding * 0.5f;
+    }
+    ShowSkyLook(_ui, {inner.left, y, inner.right, y + target}, _card);
     return;
   }
   _ui.LabelLine({inner.left, y, inner.right, y + line * 0.9f}, L"LAST REPORT", small, theme.mutedText);
@@ -1673,6 +1685,34 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     {
       m_send.Open({std::nullopt, _card.body});
     }
+  }
+  if (_card.answer.has_value() || _card.hasBase || send)
+  {
+    y += target + padding * 0.5f;
+  }
+  ShowSkyLook(_ui, {inner.left, y, inner.right, y + target}, _card);
+}
+
+void SystemScreen::ShowSkyLook(NeuronClient::Ui& _ui, const Rect& _row, const BodyCard& _card)
+{
+  // The sky look (C-63): a look of the home's Array points it at this body's group for a day, where it
+  // sees twice as far. With no look held it says so, and offers nothing.
+  if (!_card.skyLooks.has_value() || m_panes.empty())
+  {
+    return;
+  }
+  const std::int32_t looks = *_card.skyLooks;
+  if (looks < 1)
+  {
+    TextStyle style = _ui.Body();
+    style.singleLine = true;
+    _ui.LabelLine(_row, L"The Array holds no look now", style, _ui.Colors().mutedText);
+    return;
+  }
+  if (_ui.Button(NeuronClient::MakeId("card-point-array"), _row,
+                 std::format(L"Point the Array here · {} {}", looks, looks == 1 ? L"look" : L"looks"), NeuronClient::Emphasis::Secondary))
+  {
+    static_cast<void>(m_panes.front().orders.PointArray(_card.body));
   }
 }
 

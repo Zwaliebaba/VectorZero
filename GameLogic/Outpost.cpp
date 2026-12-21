@@ -98,7 +98,8 @@ Outpost::Outpost(const Desc& _desc)
     m_fewerSites(_desc.fewerSites),
     m_commandHighestLevel(_desc.commandHighestLevel),
     m_levels(_desc.levels),
-    m_extraWorks(_desc.extraWorks)
+    m_extraWorks(_desc.extraWorks),
+    m_parts(_desc.parts)
 {
   std::ranges::sort(m_extraWorks, {}, &Works::site);
   if (_desc.sites.has_value())
@@ -239,6 +240,7 @@ CommonLogic::OutpostState Outpost::State() const noexcept
   {
     state.ground = m_ground->State();
   }
+  state.parts = m_parts;
   return state;
 }
 
@@ -499,6 +501,8 @@ void Outpost::Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format
   {
     m_ground->Serialize(_archive);
   }
+  // The parts the outpost holds (C-66); a lifted save holds none.
+  _archive.Value(m_parts);
 }
 
 bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
@@ -520,7 +524,7 @@ bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
     }
   }
   if (SitesUsed() > Sites() || StaffNeeded() > StaffHoused() || static_cast<std::int32_t>(m_queue.size()) > QueueSlots() ||
-      m_extraWorks.size() > CommonLogic::EXTRA_WORKS_CAPACITY)
+      m_extraWorks.size() > CommonLogic::EXTRA_WORKS_CAPACITY || m_parts < 0)
   {
     return false;
   }

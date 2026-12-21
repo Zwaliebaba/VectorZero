@@ -131,15 +131,41 @@ OwnForcePlace PlaceOwnForce(const CommonLogic::ForceReading& _reading, std::opti
   {
     place.dockedAt = flight->to;
   }
+  if (report.trip.has_value() && _now < report.trip->lands)
+  {
+    // Away on its trip, as the report heard it leave (D415): no flight is carried while it is.
+    place.trip = report.trip;
+    place.flight.reset();
+    place.positionMeters = report.trip->PositionAt(_system, _now.InSeconds());
+    place.dockedAt = report.trip->home;
+  }
+  else if (report.trip.has_value())
+  {
+    place.positionMeters = _system.BodyPositionAt(report.trip->home, _now.InSeconds());
+    place.dockedAt = report.trip->home;
+  }
   place.presumed = _command.has_value() && IsPresumed(*_command, _orders, _now);
   return place;
 }
 
-std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _ship, CommonLogic::SimTime _reportAsOf,
-                                             const CommonLogic::StarSystem& _system, CommonLogic::SimTime _now)
+std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _ship, CommonLogic::BodyId _home,
+                                             CommonLogic::SimTime _reportAsOf, const CommonLogic::StarSystem& _system,
+                                             CommonLogic::SimTime _now)
 {
-  if (_ship.status != CommonLogic::ShipStatus::Flying || !_ship.departs.has_value() || _ship.kind == CommonLogic::ShipKind::Guard ||
-      _ship.kind == CommonLogic::ShipKind::Trader)
+  if (_ship.kind == CommonLogic::ShipKind::Guard || _ship.kind == CommonLogic::ShipKind::Trader)
+  {
+    return std::nullopt;
+  }
+  if (_ship.status == CommonLogic::ShipStatus::Docked && _ship.body != _home && _ship.body.index < _system.BodyCount())
+  {
+    // Docked away from its base: at the body it is docked at, where the map would otherwise lose it (D411).
+    FleetShipPlace place;
+    place.bound = _ship.body;
+    place.docked = true;
+    place.positionMeters = _system.BodyPositionAt(_ship.body, _now.InSeconds());
+    return place;
+  }
+  if (_ship.status != CommonLogic::ShipStatus::Flying || !_ship.departs.has_value())
   {
     return std::nullopt;
   }
@@ -330,6 +356,49 @@ void DrawMarkShape(NeuronClient::DrawList& _draw, MarkShape _shape, NeuronClient
     _draw.FillCircle(_center, _radius * 0.45f, _color);
     break;
   }
+}
+
+void DrawShipGlyph(NeuronClient::DrawList& _draw, NeuronClient::Point _center, float _radius, NeuronClient::Color _color,
+                   const ShipGlyph& _glyph)
+{
+  using NeuronClient::Point;
+  const float length = std::hypot(_glyph.nose.x, _glyph.nose.y);
+  const Point along = length > 1e-4f ? Point{_glyph.nose.x / length, _glyph.nose.y / length} : Point{0.0f, -1.0f};
+  const Point across = {-along.y, along.x};
+  const auto at = [&](float _forward, float _side)
+  {
+    return Point{_center.x + (along.x * _forward + across.x * _side) * _radius,
+                 _center.y + (along.y * _forward + across.y * _side) * _radius};
+  };
+  const Point nose = at(1.45f, 0.0f);
+  const Point stern = at(-0.95f, 0.0f);
+  const Point portFin = at(-1.05f, -0.78f);
+  const Point starboardFin = at(-1.05f, 0.78f);
+
+  // A soft halo, so that a ship reads against the backdrop at any zoom.
+  _draw.FillGlow(_center, _radius * 2.6f, _color.WithAlpha(_color.alpha * (_glyph.hollow ? 0.10f : 0.22f)));
+  if (_glyph.burning && !_glyph.hollow)
+  {
+    // The plume, under the hull: a wide glow, its body, and a white-hot core at the nozzle.
+    _draw.FillGlow(at(-1.9f, 0.0f), _radius * 2.0f, ENGINE_GLOW_COLOR.WithAlpha(0.5f));
+    _draw.Line(at(-1.0f, 0.0f), at(-3.1f, 0.0f), _radius * 0.85f, ENGINE_GLOW_COLOR.WithAlpha(0.45f));
+    _draw.Line(at(-1.0f, 0.0f), at(-2.0f, 0.0f), _radius * 0.42f, ENGINE_CORE_COLOR.WithAlpha(0.95f));
+  }
+  if (_glyph.hollow)
+  {
+    const float stroke = std::max(1.2f, _radius * 0.22f);
+    _draw.Line(nose, portFin, stroke, _color);
+    _draw.Line(portFin, stern, stroke, _color);
+    _draw.Line(stern, starboardFin, stroke, _color);
+    _draw.Line(starboardFin, nose, stroke, _color);
+    return;
+  }
+  // The fins, the hull, its tapered nose, and a light along its spine.
+  _draw.Line(at(-0.25f, 0.0f), portFin, _radius * 0.42f, _color);
+  _draw.Line(at(-0.25f, 0.0f), starboardFin, _radius * 0.42f, _color);
+  _draw.Line(stern, at(0.45f, 0.0f), _radius * 0.95f, _color);
+  _draw.Line(at(0.2f, 0.0f), nose, _radius * 0.5f, _color);
+  _draw.Line(at(-0.55f, 0.0f), at(0.95f, 0.0f), _radius * 0.2f, ENGINE_CORE_COLOR.WithAlpha(0.55f));
 }
 
 } // namespace GameApp

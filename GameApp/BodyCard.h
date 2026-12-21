@@ -63,6 +63,9 @@ struct BodyCard
   std::wstring when;               // Contact: by when its situation must be answered, as the rail says it
   std::optional<RailJump> answer;  // Contact: the rail's card for its situation, while one is open (M20)
   std::wstring planted;            // Contact: the story's planted line on the first inbound raid (C-11), wrapped under the kind
+  // A body of another group, while the home's Array stands on its ground: the looks it holds, one of
+  // which points it here, at the body's group, for a day (C-63).
+  std::optional<std::int32_t> skyLooks;
 
   /// The same thing as _other is of, whatever either says of it.
   [[nodiscard]] bool SameSubject(const BodyCard& _other) const noexcept

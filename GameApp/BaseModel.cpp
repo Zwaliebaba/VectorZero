@@ -7,6 +7,8 @@
 #include "Tuning.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -90,6 +92,38 @@ const BaseQueueEntry* BaseSnapshot::QueuedOn(std::uint32_t _site) const noexcept
 {
   const auto found = std::ranges::find(queue, _site, &BaseQueueEntry::site);
   return found == queue.end() ? nullptr : &*found;
+}
+
+std::wstring RunName(std::int32_t _run)
+{
+  constexpr std::array<std::wstring_view, CommonLogic::RUN_LENGTHS> NAMES = {L"Half a day", L"A day", L"2 days", L"4 days", L"A week"};
+  return _run >= 0 && static_cast<std::size_t>(_run) < NAMES.size() ? std::wstring(NAMES[static_cast<std::size_t>(_run)]) : std::wstring();
+}
+
+std::wstring GroundRefusalText(const GroundAction& _action, const BaseSnapshot& _base)
+{
+  if (!_action.refusal.has_value())
+  {
+    return {};
+  }
+  // The words that differ on one field from a site's; the rest are a site's own.
+  const bool foot = _action.kind == GroundActionKind::MoveFoot;
+  if (*_action.refusal == BuildRefusal::FieldTaken)
+  {
+    return foot ? L"The foot stands here already." : L"A works stands on this field, or is queued for it.";
+  }
+  if (*_action.refusal == BuildRefusal::Moving)
+  {
+    return foot ? L"The foot is on the move." : L"The works is on the move.";
+  }
+  SiteOffer offer;
+  offer.kind = _action.module;
+  offer.level = 1;
+  offer.cost = _action.cost;
+  offer.staffAfter = _base.staffNeeded + CommonLogic::StaffFor(_action.module, 1);
+  offer.staffHoused = _base.staffHoused;
+  offer.refusal = _action.refusal;
+  return RefusalText(offer, _base);
 }
 
 std::wstring LockText(ModuleKind _kind, const BoardLevel& _level)
@@ -190,6 +224,11 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
     return L"There is no run of that length.";
   case BuildRefusal::NoLooks:
     return L"The Array has no look to spend.";
+  case BuildRefusal::PartsShort:
+  {
+    const std::int32_t needed = CommonLogic::PartsFor(_offer.kind, _offer.level, true);
+    return std::format(L"Needs {} {}; {} held. The Shipyard makes them.", needed, needed == 1 ? L"part" : L"parts", _base.parts);
+  }
   }
   return {};
 }
@@ -328,6 +367,8 @@ std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base)
     }
     return std::format(L"Needs {} propellant above the reserve; {} spare.", UnitsText(_offer.cost.propellantTenths), UnitsText(propellant));
   }
+  case ShipRefusal::NotAtHome:
+    return L"Parts are made at the home settlement only.";
   }
   return {};
 }

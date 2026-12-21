@@ -50,11 +50,27 @@ inline constexpr std::uint32_t WALLS = std::numeric_limits<std::uint32_t>::max()
 /// An amount held in tenths, as a person reads it: whole units without a decimal, "12.5" with one.
 [[nodiscard]] std::wstring UnitsText(std::int64_t _tenths);
 
+/// The run of a works on the home's ground, as the seat last heard it (C-59, D378): the one last set, an
+/// index into RUN_MINUTES, and when it ends while it goes; and whether the works is on the move.
+struct WorksRun
+{
+  std::int32_t run = CommonLogic::NO_RUN;
+  std::optional<CommonLogic::SimTime> until;
+  bool moving = false;
+
+  /// Whether the run goes at _now. Once it has ended the works makes nothing until another is set.
+  [[nodiscard]] bool GoesAt(CommonLogic::SimTime _now) const noexcept
+  {
+    return until.has_value() && _now < *until;
+  }
+};
+
 /// One build site of a base (D85): free, or holding a module at a level.
 struct BaseSite
 {
   std::optional<ModuleKind> kind;
   std::int32_t level = 0;
+  std::optional<WorksRun> run; // a Mine's or an Ice works' at home; nothing for any other module
 };
 
 /// One build of the queue: the next level of a module, on its site. A build under way has the time
@@ -88,6 +104,7 @@ struct BaseShipQueueEntry
   std::optional<CommonLogic::SimTime> done; // under way: when the Shipyard finishes it
   CommonLogic::SimTime finishes;
   ModuleCost refund;
+  std::int32_t parts = 0; // a batch of parts, when more than none (C-66)
 
   [[nodiscard]] bool UnderWay() const noexcept
   {
@@ -96,10 +113,12 @@ struct BaseShipQueueEntry
 };
 
 /// A ship the Shipyard could build now (SA.3), as the sheet offers it: what it costs and takes, when
-/// it would be done, and, when it may not be ordered, why, as the shared rules give it (ADR-034).
+/// it would be done, and, when it may not be ordered, why, as the shared rules give it (ADR-034). A
+/// batch of parts is offered as one too, at home (D389; C-67).
 struct ShipOffer
 {
   CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  std::int32_t parts = 0; // a batch of this many parts, where above none: its kind means nothing
   ModuleCost cost;
   CommonLogic::SimDuration duration;
   CommonLogic::SimTime finishes; // after the ships already queued
@@ -259,7 +278,8 @@ struct RailJump
     Ship,     // a docked ship of the base, by its report's _index: its send sheet (SA.7)
     Standing, // the standing answer to situations of the kind _index, alone on the answer sheet (SA.7)
     Map,      // the system map (SA.7)
-    Request   // a governor's request: the universe's _index-th request (SB.6, ADR-062)
+    Request,  // a governor's request: the universe's _index-th request (SB.6, ADR-062)
+    Ground    // the home's ground, its _index-th field selected (C-63)
   };
 
   Kind kind = Kind::None;
@@ -359,6 +379,7 @@ struct BaseSnapshot
   std::vector<BaseShipQueueEntry> shipQueue; // the Shipyard's, the one under way first (SA.3)
   std::int32_t berths = 0;                   // what Command and the Dock give (D97)
   std::int32_t berthsUsed = 0;               // by the base's ships and those its Shipyard is to build
+  std::int32_t parts = 0;                    // the parts the home holds (D389; C-66)
   std::vector<BaseShip> ships;               // the ships whose berths it holds, in the order they were built
   std::int32_t labLevel = 0;                 // the Lab's, at home; research is ordered from its sheet (D89)
   std::vector<BaseResearchEntry> research;   // the Lab's queue, the item under way first (ADR-031)
@@ -402,6 +423,7 @@ struct SiteOffer
   ModuleKind kind = ModuleKind::Command;
   std::int32_t level = 0;
   ModuleCost cost;
+  std::int32_t parts = 0; // from the fourth level up at home (D389; C-67)
   CommonLogic::SimDuration duration;
   std::optional<CommonLogic::SimTime> finishes; // when it would finish if queued now
   bool startsNow = false;                       // a crew is free for it
@@ -448,6 +470,87 @@ struct BoardRow
   std::optional<SiteOffer> next;      // its next level, on the site it would go on; none at its highest
   std::uint32_t site = WALLS;         // that site: its module's, a free one for a new module, WALLS for Defences
 };
+
+/// What can be done on a field of the ground (Game/Station-Work.md, C-61).
+enum class GroundActionKind : std::uint8_t
+{
+  Prospect,  // spend a look of the Array on it (D379)
+  Build,     // build a new Mine or Ice works on it, on the first free site (D383)
+  MoveWorks, // move a Mine or an Ice works to it (D384)
+  MoveFoot,  // move the foot to it, as a build (D384)
+  SetRun     // set the run of the works on it (D378)
+};
+
+/// One thing the player can do on a field, allowed or not, as the ground's sheet offers it: what it
+/// costs and how long it takes, what it draws of the ground's power once done, and why not. Every
+/// figure is the feed's, from the rules both halves share (ADR-034).
+struct GroundAction
+{
+  GroundActionKind kind = GroundActionKind::Prospect;
+  ModuleKind module = ModuleKind::Mine;     // Build, MoveWorks: which works
+  std::int32_t site = CommonLogic::NO_SITE; // Build: the site it goes on; MoveWorks, SetRun: the works'
+  std::int32_t run = 0;                     // SetRun: an index of the run lengths (D378)
+  ModuleCost cost;                          // Build, MoveFoot
+  CommonLogic::SimDuration duration;        // Build, MoveWorks, MoveFoot: how long; SetRun: the run's length
+  std::int32_t rateThousandths = 0;         // SetRun: the share of the level's rate it makes
+  std::int32_t drawTenths = 0;              // Build, MoveWorks: what the works will draw; MoveFoot: what all of them will
+  std::optional<BuildRefusal> refusal;      // why not, as the server will refuse it
+
+  [[nodiscard]] bool Allowed() const noexcept
+  {
+    return !refusal.has_value();
+  }
+};
+
+/// A Mine or an Ice works on the ground: its kind, site and level, whether it is on the move, its run
+/// and when that ends, and what it draws.
+struct GroundWorks
+{
+  ModuleKind kind = ModuleKind::Mine;
+  std::int32_t site = CommonLogic::NO_SITE;
+  std::int32_t level = 0; // 0 while its first level is queued
+  bool moving = false;
+  std::int32_t run = CommonLogic::NO_RUN;
+  std::optional<CommonLogic::SimTime> runUntil;
+  std::int32_t drawTenths = 0;
+};
+
+/// One field of the ground: where it lies on the disc, in thousandths of its radius; its last reading;
+/// the works on it, and whether the foot stands there; and what can be done there.
+struct GroundField
+{
+  std::int32_t index = 0;
+  CommonLogic::FieldPlace place;
+  std::optional<CommonLogic::FieldReading> reading;
+  std::optional<GroundWorks> works;
+  bool foot = false;
+  std::vector<GroundAction> actions;
+};
+
+/// The ground below the home station, as its sheet shows it (D379, D384; C-61): its fields, the foot,
+/// the looks the Array holds now and earns, and the power used and held. A colony has none.
+struct GroundView
+{
+  std::vector<GroundField> fields;
+  bool footMoving = false;
+  std::int32_t arrayLevel = 0;
+  std::int32_t looksHeld = 0;
+  std::int32_t looksAtMost = 0;
+  std::int32_t looksPerDay = 0;
+  std::int32_t powerUsedTenths = 0;
+  std::int32_t powerHeldTenths = 0;
+
+  [[nodiscard]] bool Has() const noexcept
+  {
+    return !fields.empty();
+  }
+};
+
+/// A run's name, by its index: "Half a day", "A day", "2 days", "4 days", "A week" (D378).
+[[nodiscard]] std::wstring RunName(std::int32_t _run);
+
+/// The few words that say why a ground action may not be done: "The Array has no look to spend."
+[[nodiscard]] std::wstring GroundRefusalText(const GroundAction& _action, const BaseSnapshot& _base);
 
 /// What holds _level, to follow "Level 5": "needs Command 3", "needs Freighter researched at the Lab".
 [[nodiscard]] std::wstring LockText(ModuleKind _kind, const BoardLevel& _level);
@@ -591,6 +694,7 @@ struct BaseOrders
   std::function<std::vector<ShipOffer>()> shipOffers;
   /// Orders a ship of _kind at the Shipyard. True when the order was sent.
   std::function<bool(CommonLogic::ShipKind)> orderShip;
+  std::function<bool()> orderParts; // a batch of parts at the home's Shipyard (C-67)
   /// Cancels the ship at _place in the Shipyard's queue, with D126's refund. True when sent.
   std::function<bool(std::uint32_t)> cancelShip;
   /// Every item of the tree, branch by branch, as the Lab could research it now, allowed or not
@@ -611,12 +715,25 @@ struct BaseOrders
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;
   /// Every kind of module and every level of it, as the board shows them.
   std::function<std::vector<BoardRow>()> board;
+  /// The ground below the home station, and what can be done on each field (C-61); empty elsewhere.
+  std::function<GroundView()> ground;
+  /// Sends _action on _field: a look, a build, a move or a run. True when the order was sent.
+  std::function<bool(std::int32_t, const GroundAction&)> groundAct;
   /// Queues the next level of _kind on _site. True when the model accepted it.
   std::function<bool(std::uint32_t, ModuleKind)> enqueue;
   /// Cancels the build of _kind in the queue, with D126's refund. True when there was one.
   std::function<bool(ModuleKind)> cancel;
   /// Cancels the build of _kind on _site, which names a works among several (D392); without it, cancel.
   std::function<bool(std::uint32_t, ModuleKind)> cancelAt;
+  /// Sets the works on _site on the run _run, an index into RUN_MINUTES (OrderKind::SetRun; C-59, D378).
+  /// True when the order was sent.
+  std::function<bool(std::uint32_t, std::int32_t)> setRun;
+  /// The looks the home's Array holds now, to point it at the sky (C-63); nothing where no Array stands
+  /// on a ground.
+  std::function<std::optional<std::int32_t>()> skyLooks;
+  /// Points the home's Array at the group of _body, for a look (OrderKind::PointArray; C-63). True when
+  /// the order was sent.
+  std::function<bool(CommonLogic::BodyId)> pointArray;
 
   [[nodiscard]] std::vector<SiteOffer> Offers(std::uint32_t _site) const
   {
@@ -625,6 +742,14 @@ struct BaseOrders
   [[nodiscard]] std::vector<BoardRow> Board() const
   {
     return board ? board() : std::vector<BoardRow>{};
+  }
+  [[nodiscard]] GroundView Ground() const
+  {
+    return ground ? ground() : GroundView{};
+  }
+  bool GroundAct(std::int32_t _field, const GroundAction& _action) const
+  {
+    return groundAct ? groundAct(_field, _action) : false;
   }
   bool Enqueue(std::uint32_t _site, ModuleKind _kind) const
   {
@@ -637,6 +762,18 @@ struct BaseOrders
   bool CancelAt(std::uint32_t _site, ModuleKind _kind) const
   {
     return cancelAt ? cancelAt(_site, _kind) : Cancel(_kind);
+  }
+  bool SetRun(std::uint32_t _site, std::int32_t _run) const
+  {
+    return setRun ? setRun(_site, _run) : false;
+  }
+  [[nodiscard]] std::optional<std::int32_t> SkyLooks() const
+  {
+    return skyLooks ? skyLooks() : std::nullopt;
+  }
+  bool PointArray(CommonLogic::BodyId _body) const
+  {
+    return pointArray ? pointArray(_body) : false;
   }
   [[nodiscard]] std::optional<AnswerOffer> AnswerOfferFor(std::uint32_t _situation) const
   {
@@ -685,6 +822,10 @@ struct BaseOrders
   bool OrderShip(CommonLogic::ShipKind _kind) const
   {
     return orderShip ? orderShip(_kind) : false;
+  }
+  bool OrderParts() const
+  {
+    return orderParts ? orderParts() : false;
   }
   bool CancelShip(std::uint32_t _place) const
   {

@@ -24,6 +24,7 @@ struct BoardSheetResult
 {
   bool close = false;
   std::optional<BoardChoice> open; // a row was tapped: the site's sheet, on that module's next level
+  bool ground = false;             // the power was tapped: the ground's sheet (C-61)
 };
 
 /// The board (Game/Station-Work.md, "The board"): every kind of module and each level its table has

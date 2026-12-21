@@ -4,6 +4,7 @@
 #include "BaseModel.h"
 #include "BaseStation.h"
 #include "BoardSheet.h"
+#include "GroundSheet.h"
 #include "EventRail.h"
 #include "OfferSheet.h"
 #include "PlanSheet.h"
@@ -302,7 +303,7 @@ private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base);
   // Inside the system screen (D179, D180): the large name and its stats, and the queue and the ships
   // as panels of the mockup's style.
-  [[nodiscard]] float TitleHeight(const NeuronClient::Ui& _ui) const;
+  [[nodiscard]] float TitleHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base) const;
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// The standing orders' line at rest (P-12, C-09): "Standing orders · Raise the alert ›". True when tapped.
   bool ShowStandingLine(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, std::wstring_view _answer);
@@ -313,6 +314,8 @@ private:
   [[nodiscard]] static bool SupplyRow(const BaseSnapshot& _base) noexcept;
   /// Opens the board in the sheet's place, closing any other sheet.
   void OpenBoard() noexcept;
+  /// The ground below the home station (C-61), in the sheet's place, every other sheet closed.
+  void OpenGround() noexcept;
   void ShowShipsPanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// "+ Queue construction" (D180): the site sheet on the first free site, or, with none free, a
   /// picker of the upgrades the built sites offer.
@@ -381,6 +384,7 @@ private:
   PlanSheet m_plan;     // a governed colony's plan (SB.9)
   SupplySheet m_supply; // home's supply rule (SB.4)
   BoardSheet m_board;   // every module and level (Game/Station-Work.md, "The board")
+  GroundSheet m_ground; // the ground below the home station (Game/Station-Work.md, "The ground")
   SendSheet m_send;
   std::optional<std::uint32_t> m_sendAnswers; // the request the send sheet's send answers, opened by its Alter (D243)
   bool m_offersSystem = false;

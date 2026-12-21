@@ -375,6 +375,8 @@ std::wstring_view OrderKindName(CommonLogic::OrderKind _kind) noexcept
     return L"a run set";
   case CommonLogic::OrderKind::Prospect:
     return L"a field prospected";
+  case CommonLogic::OrderKind::BuildParts:
+    return L"parts ordered";
   }
   return L"an order";
 }

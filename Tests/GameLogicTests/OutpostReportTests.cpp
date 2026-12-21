@@ -307,6 +307,10 @@ void AssertTheShipRulesAgree(const GameLogic::Universe& _universe, std::uint32_t
     const std::wstring what = std::to_wstring(_outpost) + L": ship " + std::to_wstring(static_cast<int>(kind));
     Assert::AreEqual(code(_universe.ShipRefusalAt(_outpost, kind)), code(CommonLogic::ShipRefusalFor(_report.state, kind)), what.c_str());
   }
+  // And for a batch of parts (C-66).
+  const auto code = [](std::optional<CommonLogic::ShipRefusal> _refusal)
+  { return _refusal.has_value() && *_refusal != CommonLogic::ShipRefusal::GoodsShort ? static_cast<int>(*_refusal) : -1; };
+  Assert::AreEqual(code(_universe.PartsRefusalAt(_outpost)), code(CommonLogic::PartsRefusalFor(_report.state)));
 }
 
 } // namespace
@@ -597,6 +601,25 @@ public:
                    CommonLogic::ShipRefusal::NotResearched);
     Assert::IsTrue(game.Ship(CommonLogic::OrderKind::BuildShip, game.away).shipRefusal == CommonLogic::ShipRefusal::ShipyardTooLow);
     Assert::AreEqual(std::size_t{1}, game.Report(game.home).ships.size());
+  }
+
+  // C-66: an order for parts queues a batch in the home's Shipyard beside the ships, reported with its
+  // count and its refund; away from home it is refused, and the count reaches the report when the
+  // batch is done.
+  TEST_METHOD(AnOrderForPartsQueuesABatchOrIsRefusedWithItsReason)
+  {
+    GatedHome game;
+    const CommonLogic::OrderRecord& ordered = game.Ship(CommonLogic::OrderKind::BuildParts, game.home);
+    Assert::IsFalse(ordered.lapsed || ordered.shipRefusal.has_value());
+    const CommonLogic::OutpostReport& report = game.Report(game.home);
+    Assert::AreEqual(std::size_t{1}, report.ships.size());
+    Assert::AreEqual(1, report.ships[0].parts);
+    Assert::IsTrue(report.ships[0].refund == CommonLogic::PartsBatchCancelRefund(1, true));
+    Assert::AreEqual(0, report.state.parts);
+    Assert::IsTrue(game.Ship(CommonLogic::OrderKind::BuildParts, game.away).shipRefusal == CommonLogic::ShipRefusal::NotAtHome);
+    game.Wait(CommonLogic::PartsBatchDuration());
+    Assert::AreEqual(1, game.Report(game.home).state.parts);
+    Assert::IsTrue(game.Report(game.home).ships.empty());
   }
 
   TEST_METHOD(AShipOrderIsCanceledAndAShipIsSent)

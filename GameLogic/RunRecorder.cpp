@@ -157,6 +157,13 @@ namespace
       return {BodyName(system, world.SettlementAt(outpost.SettlementOf()).body),
               std::format("outpost {}: {} built", _event.subject, CommonLogic::ShipName(static_cast<CommonLogic::ShipKind>(_event.value)))};
     }
+    if (_event.subject < _universe.Outposts().size() && _event.value < 0)
+    {
+      // A batch of parts carries its count, negated (C-66).
+      const Outpost& outpost = _universe.Outposts()[_event.subject];
+      return {BodyName(system, world.SettlementAt(outpost.SettlementOf()).body),
+              std::format("outpost {}: {} parts made", _event.subject, -_event.value)};
+    }
     break;
   case EventKind::ShipArrives:
   case EventKind::FoundingDone:

@@ -439,6 +439,7 @@ void BaseScreen::OpenSend(const SendRequest& _request) noexcept
   m_plan.Close();
   m_supply.Close();
   m_board.Close();
+  m_ground.Close();
   m_selected.reset();
   m_send.Open(_request);
   m_sendAnswers.reset();
@@ -468,6 +469,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_plan.Close();
     m_supply.Close();
     m_board.Close();
+    m_ground.Close();
     m_send.Close();
     m_sheet.Open(_jump.index, _jump.module);
     break;
@@ -480,6 +482,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_plan.Close();
     m_supply.Close();
     m_board.Close();
+    m_ground.Close();
     m_send.Close();
     m_answer.Open(_jump.index);
     break;
@@ -492,6 +495,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_plan.Close();
     m_supply.Close();
     m_board.Close();
+    m_ground.Close();
     m_send.Close();
     m_offer.Open(_jump.index);
     break;
@@ -505,6 +509,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_plan.Close();
     m_supply.Close();
     m_board.Close();
+    m_ground.Close();
     m_request.Open(_jump.index);
     break;
   case RailJump::Kind::Queue:
@@ -525,8 +530,14 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_plan.Close();
     m_supply.Close();
     m_board.Close();
+    m_ground.Close();
     m_send.Close();
     m_answer.OpenStanding(static_cast<CommonLogic::SituationKind>(_jump.index));
+    break;
+  case RailJump::Kind::Ground:
+    // A ground's first (C-63): the ground's sheet, on the field the hint names.
+    OpenGround();
+    m_ground.Select(static_cast<std::int32_t>(_jump.index));
     break;
   case RailJump::Kind::Map:
     // The system screen takes the map; the base on its own has none.
@@ -547,8 +558,9 @@ bool BaseScreen::HintPrompts() const noexcept
   {
     return false;
   }
-  // The three sheets a hint opens to act on: a site's, a ship's send and a standing answer (SA.7). A hint
-  // that opens a card's sheet, a decision's or a request's, leaves its orders the card's.
+  // The sheets a hint opens to act on: a site's, a ship's send, a standing answer (SA.7) and the ground's
+  // on a field (C-63). A hint that opens a card's sheet, a decision's or a request's, leaves its orders
+  // the card's.
   switch (m_hintSheet->kind)
   {
   case RailJump::Kind::Site:
@@ -560,6 +572,8 @@ bool BaseScreen::HintPrompts() const noexcept
   }
   case RailJump::Kind::Standing:
     return m_answer.StandingKind() == static_cast<CommonLogic::SituationKind>(m_hintSheet->index);
+  case RailJump::Kind::Ground:
+    return m_ground.IsOpen() && m_ground.Field() == std::optional<std::int32_t>{static_cast<std::int32_t>(m_hintSheet->index)};
   case RailJump::Kind::None:
   case RailJump::Kind::Queue:
   case RailJump::Kind::Place:
@@ -601,6 +615,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_plan.Close();
     m_supply.Close();
     m_board.Close();
+    m_ground.Close();
     m_send.Close();
     m_selected.reset();
   }
@@ -654,11 +669,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_plan.Close();
     m_supply.Close();
     m_board.Close();
+    m_ground.Close();
     m_send.Close();
   }
   const bool sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
                          m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen() ||
-                         m_board.IsOpen();
+                         m_board.IsOpen() || m_ground.IsOpen();
   // On a tablet an open sheet takes the Operations rail's place, its open column, and the rail comes back when the
   // sheet closes (D311): the station keeps the middle of the screen at its size with no sheet.
   const bool sheetOverRail = landscape && sheetOpen && _ui.Class() == NeuronClient::SizeClass::TwoPanes;
@@ -752,7 +768,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const float lineHeight = _ui.Measure(L"0", _ui.Body(), main.Width()).height;
     summaryArea = {main.left + spacing, main.top + spacing,
                    main.left + spacing + std::min(_ui.Pixels(QUEUE_WIDTH_MILLIMETERS), main.Width() * 0.4f),
-                   main.top + spacing + 2.0f * padding + headingHeight + 4.0f * lineHeight};
+                   main.top + spacing + 2.0f * padding + headingHeight + (_base.powerHeldTenths > 0 ? 5.0f : 4.0f) * lineHeight};
   }
   else
   {
@@ -791,7 +807,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     {
       const float width = std::min(_ui.Pixels(QUEUE_WIDTH_MILLIMETERS), main.Width() * 0.3f);
       summaryArea = {main.left + spacing * 1.5f, main.top + spacing, main.left + spacing * 1.5f + width,
-                     main.top + spacing + TitleHeight(_ui)};
+                     main.top + spacing + TitleHeight(_ui, _base)};
       if (!standing.empty())
       {
         standingArea = Rect{summaryArea.left, summaryArea.bottom, summaryArea.right, summaryArea.bottom + target};
@@ -821,7 +837,19 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 
   // The base is its station, and there is no other base screen (D308): the client gives every screen the table, or
   // does not start. Without one, nothing of the base is drawn.
-  if (m_station != nullptr)
+  // In landscape an open ground takes the station's place in the middle (C-61), and its sheet holds the rest.
+  const GroundView ground = m_ground.IsOpen() ? _orders.Ground() : GroundView{};
+  const bool groundStage = landscape && sheetArea.has_value() && ground.Has();
+  if (m_station != nullptr && groundStage)
+  {
+    const float clearRight =
+      std::max({bodyArea.left, summaryArea.right, queueArea.right, shipsArea.has_value() ? shipsArea->right : bodyArea.left,
+                standingArea.has_value() ? standingArea->right : bodyArea.left});
+    DrawStationSky(_ui, _area, m_sky);
+    m_ground.ShowSurface(_ui, Rect{clearRight + spacing, bodyArea.top + spacing, bodyArea.right - spacing, bodyArea.bottom - spacing},
+                         _base, ground);
+  }
+  else if (m_station != nullptr)
   {
     // In landscape the station stands to the right of the panels at the left: the stats, the queue and the ships.
     float clearRight = bodyArea.left;
@@ -934,7 +962,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const bool lab = site < _base.sites.size() && _base.sites[site].kind == ModuleKind::Lab;
     const std::vector<ResearchOffer> research = lab ? _orders.ResearchOffers() : std::vector<ResearchOffer>{};
     const SiteSheetResult sheet = m_sheet.Show(_ui, *sheetArea, _base, offers, ships, research);
-    result.refused = sheet.startResearch || sheet.cancelResearch || sheet.orderShip || sheet.cancelShip || sheet.enqueue || sheet.cancel;
+    result.refused = sheet.startResearch || sheet.cancelResearch || sheet.orderShip || sheet.orderParts || sheet.cancelShip ||
+                     sheet.enqueue || sheet.cancel || sheet.setRun;
+    if (sheet.setRun.has_value() && _orders.SetRun(site, *sheet.setRun))
+    {
+      result.queued = true;
+    }
     if (sheet.startResearch.has_value() && _orders.StartResearch(*sheet.startResearch))
     {
       result.queued = true;
@@ -944,6 +977,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       result.queued = true;
     }
     if (sheet.orderShip.has_value() && _orders.OrderShip(*sheet.orderShip))
+    {
+      result.queued = true;
+    }
+    if (sheet.orderParts && _orders.OrderParts())
     {
       result.queued = true;
     }
@@ -1140,9 +1177,34 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
       m_sheet.Open(sheet.open->site, sheet.open->kind);
     }
+    if (sheet.ground)
+    {
+      OpenGround();
+    }
     if (sheet.close)
     {
       m_board.Close();
+    }
+  }
+  else if (sheetArea.has_value() && m_ground.IsOpen())
+  {
+    // The ground (Game/Station-Work.md): an action tapped goes as its order, and the sheet stays for the next.
+    if (!ground.Has())
+    {
+      m_ground.Close();
+    }
+    else
+    {
+      const GroundSheetResult sheet = m_ground.Show(_ui, *sheetArea, _base, ground, !groundStage);
+      result.refused = sheet.act.has_value();
+      if (sheet.act.has_value() && _orders.GroundAct(sheet.act->field, sheet.act->action))
+      {
+        result.queued = true;
+      }
+      if (sheet.close)
+      {
+        m_ground.Close();
+      }
     }
   }
   else if (sheetArea.has_value() && sending.has_value())
@@ -1169,7 +1231,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   result.refused = result.refused && !result.queued;
   result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
                      m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen() ||
-                     m_board.IsOpen();
+                     m_board.IsOpen() || m_ground.IsOpen();
   if (m_offersSystem)
   {
     result.system = WentOut(_ui);
@@ -1472,6 +1534,16 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   {
     OpenBoard();
   }
+  // Where the station stands on its ground, the power opens the ground (C-61).
+  if (_base.powerHeldTenths > 0)
+  {
+    const float power = y;
+    row(L"Power", std::format(L"{} / {}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths)), false);
+    if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-ground"), {inner.left, power, inner.right, y}))
+    {
+      OpenGround();
+    }
+  }
   if (!light.empty())
   {
     row(lightLabel, light, placeMarked);
@@ -1517,6 +1589,12 @@ BaseScreen::SiteWords BaseScreen::WordsOf(const NeuronClient::Ui& _ui, const Bas
   else
   {
     words.name = queued != nullptr ? ModuleLevelName(queued->kind, queued->level) : std::wstring(L"+ Build");
+  }
+  // A works whose run has ended says so on every screen: it makes nothing until a run is set (D378).
+  if (queued == nullptr && FacilityStateOf(_base, _site) == FacilityState::Idle)
+  {
+    words.status = FacilityStatusText(FacilityState::Idle);
+    words.statusColor = theme.needs;
   }
   if (queued != nullptr)
   {
@@ -2943,11 +3021,13 @@ void BaseScreen::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   }
 }
 
-float BaseScreen::TitleHeight(const NeuronClient::Ui& _ui) const
+float BaseScreen::TitleHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base) const
 {
   const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
-  // The line of where and what it is, the name with LIVE beside it, a rule, and four stats (D313).
-  return line * 0.9f + line * TITLE_NAME_LINES + line * 0.6f + line * 4.4f;
+  // The line of where and what it is, the name with LIVE beside it, a rule, and four stats (D313), and the power where
+  // the station stands on its ground (C-61).
+  const float stats = _base.powerHeldTenths > 0 ? 5.5f : 4.4f;
+  return line * 0.9f + line * TITLE_NAME_LINES + line * 0.6f + line * stats;
 }
 
 void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
@@ -3018,6 +3098,16 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-board"), {_area.left, budgets, _area.right, y}))
   {
     OpenBoard();
+  }
+  // Where the station stands on its ground, the power opens the ground (C-61).
+  if (_base.powerHeldTenths > 0)
+  {
+    const float power = y;
+    row(L"Power", std::format(L"{} / {}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths)));
+    if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-ground"), {_area.left, power, _area.right, y}))
+    {
+      OpenGround();
+    }
   }
   if (!_base.nearPlaces.empty())
   {
@@ -3240,6 +3330,7 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       m_send.Close();
       m_supply.Close();
       m_board.Close();
+      m_ground.Close();
       m_plan.Open(plan);
     }
   }
@@ -3437,6 +3528,7 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       m_send.Close();
       m_plan.Close();
       m_board.Close();
+      m_ground.Close();
       m_supply.Open(supply);
     }
   }
@@ -3452,7 +3544,22 @@ void BaseScreen::OpenBoard() noexcept
   m_send.Close();
   m_plan.Close();
   m_supply.Close();
+  m_ground.Close();
   m_board.Open();
+}
+
+void BaseScreen::OpenGround() noexcept
+{
+  m_selected.reset();
+  m_sheet.Close();
+  m_answer.Close();
+  m_offer.Close();
+  m_request.Close();
+  m_send.Close();
+  m_plan.Close();
+  m_supply.Close();
+  m_board.Close();
+  m_ground.Open();
 }
 
 bool BaseScreen::SupplyRow(const BaseSnapshot& _base) noexcept

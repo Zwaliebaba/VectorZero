@@ -28,6 +28,7 @@ enum class HintKind : std::uint8_t
   Threat,         // the first threat: unknown ships inbound, and what the standing order will do
   OldLight,       // the first old light: what is seen of the contact is hours old
   Shield,         // Shield 1 against the first threat, which needs no research (D133, D136, D261)
+  FirstRun,       // the first run set: a works whose run has ended, or ends before the next visit (D378; C-63)
   FirstBuild,     // the first build: a Shipyard on a free site (D184, reordered by D262)
   SurveyShip,     // a survey ship, built and sent to the nearest body not yet surveyed
   Array,          // Array 1 on a free site
@@ -36,6 +37,8 @@ enum class HintKind : std::uint8_t
   Research,       // the first research: the settler ship, then the guard ship (D190)
   StandingAnswer, // a standing answer for unknown ships (D50's first session)
   SurveyOnward,   // the survey ship on from its first survey to the next body, Marrow (D192)
+  FirstLook,      // the first look spent: a field of the ground read by the Array (D379; C-63)
+  FirstMove,      // the first works moved: to a read field that holds more of its good (D384; C-63)
   DugIn,          // walls for the raid after the scout: Defences 1, Dug-in defences, then Defences 2 (D135, D136, D261)
   FirstRequest,   // the first governor's request heard: send it, alter it or refuse it (D114, D243)
   Charter,        // the Reach research to the governor's charter, then a settler sent to found in another group (D90, D108)
@@ -43,7 +46,7 @@ enum class HintKind : std::uint8_t
   FirstConvoy     // the seat's first cargo, on its way between groups (D148, SB.6)
 };
 
-inline constexpr std::size_t HINT_KIND_COUNT = 16;
+inline constexpr std::size_t HINT_KIND_COUNT = 19;
 
 /// The research step's two items, in the order they are queued (D190): the settler ship, then the
 /// guard ship, which is what meets the day-3 scout.
@@ -65,6 +68,14 @@ inline constexpr std::int32_t DUG_IN_DEFENSES_LEVEL = 2;
 /// send take propellant from home, which Ice Works 1 makes only a unit a day beyond its use.
 inline constexpr std::int32_t CHARTER_ICE_WORKS_LEVEL = 4;
 
+/// The first run's hint (C-63): it shows for a works whose run has ended, or ends within this many hours,
+/// which a player who comes twice a day would not be back before (D376), and names the half-day run.
+inline constexpr std::int64_t FIRST_RUN_AHEAD_HOURS = 12;
+
+/// The first move's hint (C-63): it shows once a read field the works may move to holds at least this
+/// share of what the works' own field was read to hold of its good, in hundredths.
+inline constexpr std::int32_t FIRST_MOVE_GAIN_HUNDREDTHS = 115;
+
 /// Never more than this many hints at once (SA.7).
 inline constexpr std::size_t MAX_SHOWN_HINTS = 2;
 
@@ -80,7 +91,11 @@ enum class HintPoint : std::uint8_t
   Situation, // the `situation`-th of the view's Situations(), to answer it
   Contact,   // the contact `contact` on the map
   Request,   // the governor's request `request`, from the colony on `to`, to answer it
-  Outpost    // the planet screen of the player's base on `to`
+  Outpost,   // the planet screen of the player's base on `to`
+  Parts,     // a batch of parts at the home outpost's Shipyard on `site`, for the next level of `module` (D389; C-66)
+  Run,       // the works `module` on `site`, on `field` of the ground, to be set on `run` (C-63)
+  Look,      // `field` of the ground, for a look of the Array (C-63)
+  Move       // the works `module` on `site`, to be moved to `field` of the ground (C-63)
 };
 
 /// One hint shown, and what it points at. Only the fields its point names are set.
@@ -108,6 +123,8 @@ struct ChamberlainHint
   // Send, for a founding, the goods it takes from home; Outpost, for a cargo, what it carries.
   std::int64_t materialsTenths = 0;
   std::int64_t propellantTenths = 0;
+  std::int32_t field = NO_FIELD; // Run, Look and Move: the field of the home's ground
+  std::int32_t run = NO_RUN;     // Run: an index into RUN_MINUTES
 
   [[nodiscard]] friend bool operator==(const ChamberlainHint&, const ChamberlainHint&) noexcept = default;
 };

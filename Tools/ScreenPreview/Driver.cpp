@@ -30,6 +30,8 @@
 #include "StarSystem.h"
 #include "SystemScreen.h"
 #include "TopBar.h"
+#include "Track.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Ui.h"
 
@@ -794,6 +796,12 @@ struct RunSystemScene
   GameApp::SystemScreen screen;
   CommonLogic::StarSystem system = CommonLogic::MakeSystem(run.Brief().system);
   std::int64_t wallMilliseconds = 1'000'000;
+  // Forces the seat is told of on top of the run's view, for a scene the first week has none for
+  // (D415): the view and the brief are copied each frame, each report told as its trip left.
+  std::vector<CommonLogic::ForceReport> heard;
+  std::vector<CommonLogic::BriefForce> heardNames;
+  CommonLogic::PlaceView heardView;
+  CommonLogic::SeatBrief heardBrief;
 
   Screen MakeScreen()
   {
@@ -807,6 +815,19 @@ struct RunSystemScene
       GameApp::SeatFeed seat;
       seat.view = &run.View();
       seat.brief = &run.Brief();
+      if (!heard.empty())
+      {
+        heardView = run.View();
+        heardBrief = run.Brief();
+        for (const CommonLogic::ForceReport& report : heard)
+        {
+          const CommonLogic::SimTime told = report.trip.has_value() ? report.trip->departure : now;
+          heardView.Receive(report, told, told);
+        }
+        heardBrief.forces.insert(heardBrief.forces.end(), heardNames.begin(), heardNames.end());
+        seat.view = &heardView;
+        seat.brief = &heardBrief;
+      }
       seat.system = &system;
       seat.location = run.SeatNow();
       seat.now = now;
@@ -950,6 +971,18 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
 
 // The scenes of the charter's hint, each named by its step: PlayToCharterStep.
 constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
+// The scenes of the ground's firsts (C-63), "system-run-first-run", "-look" and "-move": PlayToCharterStep, until
+// the hint of that kind first shows.
+constexpr std::string_view GROUND_FIRST_SCENE = "system-run-first-";
+
+/// The ground's first a scene asks for by its name, "run", "look" or "move" (C-63); nothing for any other.
+[[nodiscard]] std::optional<CommonLogic::HintKind> GroundFirst(std::string_view _name)
+{
+  return _name == "run"    ? std::optional{CommonLogic::HintKind::FirstRun}
+         : _name == "look" ? std::optional{CommonLogic::HintKind::FirstLook}
+         : _name == "move" ? std::optional{CommonLogic::HintKind::FirstMove}
+                           : std::nullopt;
+}
 
 /// The name a scene asks for a step of the charter's hint by, "system-run-charter-<step>": what the hint points at, and
 /// "-wait" where there is nothing to do there but wait.
@@ -979,6 +1012,9 @@ constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
     return "building";
   case HintPoint::Send:
     return _hint.waiting ? "goods" : "found";
+  case HintPoint::Parts:
+    name = "parts";
+    break;
   default:
     return {};
   }
@@ -989,8 +1025,10 @@ constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
 /// else, at 08:00, 13:00 and 20:00 each day, as GameLogicTests' NewcomerBench plays it
 /// (ANewcomerOnTheHintsFoundsAColonyByDayTwentyEight), until the charter's hint (D90, D108) is shown at _step. The
 /// moment of that visit, before the newcomer acts on it; nothing when the run cannot begin, refuses an order a hint
-/// pointed at, or shows no such step in its 28 days, and then the steps it did show are named.
-[[nodiscard]] std::optional<CommonLogic::SimTime> PlayToCharterStep(GameLogic::HostedRun& _run, std::string_view _step)
+/// pointed at, or shows no such step in its 28 days, and then the steps it did show are named. With _ground, it
+/// plays until that ground's first shows instead, whatever _step says (C-63).
+[[nodiscard]] std::optional<CommonLogic::SimTime> PlayToCharterStep(GameLogic::HostedRun& _run, std::string_view _step,
+                                                                    std::optional<CommonLogic::HintKind> _ground = std::nullopt)
 {
   using CommonLogic::ChamberlainHint;
   using CommonLogic::HintPoint;
@@ -1012,6 +1050,10 @@ constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
     const std::vector<ChamberlainHint> hints = CommonLogic::ChamberlainHintsAt(_run.View(), system, _run.Now());
     for (const ChamberlainHint& hint : hints)
     {
+      if (_ground.has_value() && hint.kind == *_ground)
+      {
+        return Look::Reached;
+      }
       if (hint.kind != CommonLogic::HintKind::Charter)
       {
         continue;
@@ -1061,6 +1103,20 @@ constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
         request.kind = CommonLogic::OrderKind::StartResearch;
         request.research = hint.research;
         break;
+      case HintPoint::Parts:
+        request.kind = CommonLogic::OrderKind::BuildParts;
+        break;
+      case HintPoint::Run:
+      case HintPoint::Look:
+      case HintPoint::Move:
+        // The ground's firsts (C-63), sent as the bench sends them.
+        request.kind = hint.point == HintPoint::Run    ? CommonLogic::OrderKind::SetRun
+                       : hint.point == HintPoint::Look ? CommonLogic::OrderKind::Prospect
+                                                       : CommonLogic::OrderKind::MoveWorks;
+        request.outpost = _run.View().Outposts().empty() ? 0 : _run.View().Outposts().front().report.outpost;
+        request.outpostSite = hint.point == HintPoint::Look ? CommonLogic::NO_SITE : hint.site;
+        request.pool = static_cast<std::uint32_t>(hint.point == HintPoint::Run ? hint.run : hint.field + 1);
+        break;
       default:
         // Nothing to send: it waits, or looks, or decides on a sheet the newcomer does not open.
         continue;
@@ -1097,10 +1153,10 @@ constexpr std::string_view CHARTER_SCENE = "system-run-charter-";
           return std::nullopt;
         }
       }
-      // The runs set until the next visit, and the works moved, as the bench does (C-59).
+      // The runs set until the next visit, the looks spent and the works moved, as the bench does (C-59, C-63).
       const std::int64_t toNext = hour == 8 ? 5 : hour == 13 ? 7 : 12;
       GameLogicTests::SetRunsOfSeat(_run, start + CommonLogic::SimDuration::Hours(toNext));
-      GameLogicTests::Prospect(_run);
+      GameLogicTests::ProspectOfSeat(_run);
     }
   }
   std::string steps;
@@ -1158,8 +1214,10 @@ void Usage()
     stderr,
     "usage: Driver "
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
-    "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|system-run-frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-colony|system-run-day14|system-run-charter-<step>|base-run-requests|topbar-stores|"
+    "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
+    "frame|base-run-offers|base-run-traded|"
+    "system-run-offers|system-run-colony|system-run-day14|system-run-charter-<step>|system-run-first-<run|look|move>|base-run-requests|"
+    "topbar-stores|"
     "base-shield-1..5|base-shield-struck|"
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
     "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival|textured-slab|"
@@ -1428,6 +1486,17 @@ int Run(int _argc, char** _argv)
     now = GameLogic::FirstWeekTime(14, 19);
     run.CatchUp(now);
   }
+  else if (scenario.starts_with(GROUND_FIRST_SCENE))
+  {
+    // The run a newcomer on the hints plays, stopped where a ground's first first shows (C-63).
+    const std::optional<CommonLogic::HintKind> first = GroundFirst(std::string_view(scenario).substr(GROUND_FIRST_SCENE.size()));
+    const std::optional<CommonLogic::SimTime> reached = first.has_value() ? PlayToCharterStep(run, {}, first) : std::nullopt;
+    if (!reached.has_value())
+    {
+      return 1;
+    }
+    now = *reached;
+  }
   else if (scenario.starts_with(CHARTER_SCENE))
   {
     // The run a newcomer on the hints plays, stopped where the charter's hint first shows the step asked for (D352).
@@ -1439,7 +1508,7 @@ int Run(int _argc, char** _argv)
     now = *reached;
   }
   else if (scenario == "base-run" || scenario == "base-run-scout" || scenario == "base-run-assault" || scenario == "system-run" ||
-           scenario == "system-run-scout")
+           scenario == "system-run-scout" || scenario == "system-run-shadow" || scenario == "system-run-scout-home")
   {
     // The first week as the default launch opens on it (ADR-035, D138): a minute in; on day 3 at
     // 10:10, six minutes after the scout is sighted; or on day 5 at 10:40, as it reaches Cradle.
@@ -1447,9 +1516,11 @@ int Run(int _argc, char** _argv)
     {
       return 1;
     }
-    now = scenario == "base-run" || scenario == "system-run"               ? Minutes(1)
-          : scenario == "base-run-scout" || scenario == "system-run-scout" ? GameLogic::FirstWeekTime(3, 10, 10)
-                                                                           : GameLogic::FirstWeekTime(5, 10, 40);
+    now = scenario == "base-run" || scenario == "system-run" ? Minutes(1)
+          : scenario == "base-run-scout" || scenario == "system-run-scout" || scenario == "system-run-shadow" ||
+              scenario == "system-run-scout-home"
+            ? GameLogic::FirstWeekTime(3, 10, 10)
+            : GameLogic::FirstWeekTime(5, 10, 40);
     run.CatchUp(now);
   }
   else if (scenario == "arrival")
@@ -1722,6 +1793,40 @@ int Run(int _argc, char** _argv)
   else if (scenario.starts_with("system-run"))
   {
     runSystem.emplace(run, now);
+    if (scenario == "system-run-shadow" || scenario == "system-run-scout-home")
+    {
+      // The first week has no guard (D415): one of two told of on top, away on its trip from Cradle. A
+      // shadow left an hour and 40 minutes ago to pass the raiders' scout 20 minutes from now; a scout
+      // left for Veil 9 hours ago, and is braking for home.
+      const CommonLogic::StarSystem& system = runSystem->system;
+      const CommonLogic::BodyId home = run.View().Outposts().front().report.body;
+      std::optional<CommonLogic::Trip> trip;
+      std::string name;
+      if (scenario == "system-run-shadow" && !run.View().Tracks().empty())
+      {
+        const CommonLogic::Track& track = run.View().Tracks().front();
+        const CommonLogic::TrackReport& seen = track.Current().report;
+        const CommonLogic::SimTime passes = now + CommonLogic::SimDuration::Minutes(20);
+        const double since = (passes - seen.lightLeft).InSeconds();
+        const CommonLogic::Vec2 passPoint = seen.positionMeters + seen.velocityMetersPerSecond * since;
+        trip = CommonLogic::PlanTrip(system, CommonLogic::TripKind::Shadow, track.contact.index, home,
+                                     now - CommonLogic::SimDuration::Minutes(100), passes, passPoint, CommonLogic::MILLI_G_PER_G);
+        name = "shadow";
+      }
+      else if (scenario == "system-run-scout-home")
+      {
+        trip = CommonLogic::PlanScoutTrip(system, home, system.FindBody("Veil").value_or(CommonLogic::BodyId{}),
+                                          now - CommonLogic::SimDuration::Hours(9), CommonLogic::MILLI_G_PER_G);
+        name = "scout";
+      }
+      if (!trip.has_value())
+      {
+        return 1;
+      }
+      const CommonLogic::ForceId force{900};
+      runSystem->heard.push_back({force, 1, home, std::nullopt, trip});
+      runSystem->heardNames.push_back({force, CommonLogic::PlaceId{0xFFFF}, name});
+    }
     screen = runSystem->MakeScreen();
   }
   else if (scenario.starts_with("base-run"))

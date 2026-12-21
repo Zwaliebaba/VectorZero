@@ -443,7 +443,7 @@ void DrawFacilityMark(NeuronClient::Ui& _ui, std::optional<ModuleKind> _kind, Fa
   const std::optional<FacilityFamily> family = _kind.has_value() ? std::optional<FacilityFamily>{FamilyOf(*_kind)} : std::nullopt;
   const std::vector<Point> outline = FacilityOutline(family, _center, _half);
   const std::vector<Point> halo = FacilityOutline(family, _center, _half * 1.16f);
-  const bool standing = _state == FacilityState::Operational || _state == FacilityState::OutputLost;
+  const bool standing = _state == FacilityState::Operational || _state == FacilityState::OutputLost || _state == FacilityState::Idle;
   const bool faint = _state == FacilityState::Free || _state == FacilityState::NotBuilt;
 
   // The halo first: a ground a little larger than the shape and darker than any surface, so an edge in
@@ -453,7 +453,10 @@ void DrawFacilityMark(NeuronClient::Ui& _ui, std::optional<ModuleKind> _kind, Fa
                   standing ? theme.panel.WithAlpha(NeuronClient::SURFACE_SHEET_ALPHA) : theme.background.WithAlpha(faint ? 0.45f : 0.7f));
 
   const float edgeWidth = std::max(1.5f, _half * 0.09f);
-  const Color edge = _state == FacilityState::OutputLost ? theme.warning : faint ? theme.accent.WithAlpha(0.6f) : theme.accent;
+  const Color edge = _state == FacilityState::OutputLost ? theme.warning
+                     : _state == FacilityState::Idle     ? theme.needs
+                     : faint                             ? theme.accent.WithAlpha(0.6f)
+                                                         : theme.accent;
   if (standing || _state == FacilityState::Building)
   {
     for (std::size_t index = 0; index < outline.size(); ++index)

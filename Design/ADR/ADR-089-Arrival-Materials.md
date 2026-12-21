@@ -1,4 +1,4 @@
-# ADR-087 — The arriving ship's materials
+# ADR-089 — The arriving ship's materials
 
 Status: **draft for device review.** Implemented on 21 December 2026 for the introduction material pass (D360, D402, ADR-073).
 

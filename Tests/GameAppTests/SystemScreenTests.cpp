@@ -38,6 +38,7 @@
 #include "SystemZoom.h"
 #include "Track.h"
 #include "TopBar.h"
+#include "Trip.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Ui.h"
@@ -50,6 +51,7 @@
 #include <format>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <span>
@@ -605,6 +607,54 @@ public:
       static_cast<void>(bench.Tap(L"Send a ship here"));
       const std::optional<GameApp::SendRequest> sending = bench.screen.Sending();
       Assert::IsTrue(sending.has_value() && sending->to == std::optional<CommonLogic::BodyId>{bench.marrow});
+    }
+  }
+
+  TEST_METHOD(AFarBodysCardPointsTheArrayThere)
+  {
+    // C-63: with the home's Array standing on its ground, another group's body offers a look to point
+    // the Array at it, and sends the order that names it; a body of the home's group offers none, and
+    // with no look held the card says so.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      std::vector<CommonLogic::OrderRequest> sent;
+      bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
+      {
+        sent.push_back(_request);
+        return std::optional<std::uint64_t>{sent.size()};
+      };
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = bench.cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = bench.now;
+      const auto array = static_cast<std::size_t>(CommonLogic::ModuleKind::Array);
+      report.state.levels[array] = 1;
+      report.state.queuedLevels[array] = 1;
+      report.state.sites[array] = 4;
+      report.state.ground.fieldCount = 1;
+      report.state.ground.foot = 0;
+      report.state.ground.looks = {3, 0, bench.now};
+      bench.Hear(report, bench.now);
+      bench.OnTheMap();
+      bench.screen.ChooseBody(bench.veil);
+      static_cast<void>(bench.Frame());
+      Assert::IsFalse(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).skyLooks.has_value(), L"Not at the home's own group");
+      bench.screen.ChooseBody(bench.marrow);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).skyLooks == std::optional<std::int32_t>{3});
+      static_cast<void>(bench.Tap(L"Point the Array here · 3 looks"));
+      Assert::AreEqual(std::size_t{1}, sent.size());
+      const CommonLogic::OrderRequest pointed = sent.empty() ? CommonLogic::OrderRequest{} : sent.front();
+      Assert::IsTrue(pointed.kind == CommonLogic::OrderKind::PointArray && pointed.recipient == SystemBench::REGION &&
+                     pointed.toward == SystemBench::REGION && pointed.site == bench.marrow);
+
+      report.state.ground.looks = {0, 0, bench.now};
+      bench.Hear(report, bench.now);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.Shows(L"The Array holds no look now"));
+      Assert::IsFalse(bench.ShowsStarting(L"Point the Array here"));
     }
   }
 
@@ -1180,7 +1230,7 @@ public:
     SystemBench bench(SYSTEM_TABLET);
     bench.HearScout(SCOUT);
     static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Tap(L"Unknown ships heading for Cradle"));
+    static_cast<void>(bench.Tap(L"Errand heading for Cradle")); // the first raid answers as Errand (D414)
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"How should Cradle meet them?"), L"The answer sheet is open");
     Assert::IsTrue(bench.Shows(L"Standing order: Raise the alert"), L"The standing order is one line");
@@ -2117,7 +2167,7 @@ public:
     Assert::IsTrue(contact.has_value() && contact->answer.has_value() && contact->answer->kind == GameApp::RailJump::Kind::Answer);
     Assert::IsTrue(contact.has_value() && contact->when.starts_with(L"Decide by"), L"Its decide-by, as the rail says it");
     // The story's one planted line, on the first inbound raid (C-11): on its card, drawn whole.
-    constexpr std::wstring_view PLANTED = L"It answers with the call sign of a ship of the first expedition.";
+    constexpr std::wstring_view PLANTED = L"It answers with the call sign of Errand, a ship of the first expedition.";
     Assert::AreEqual(std::wstring(PLANTED), contact.has_value() ? contact->planted : std::wstring());
     Assert::IsTrue(bench.Shows(PLANTED), L"The planted line is drawn on the card");
     static_cast<void>(bench.Tap(L"Answer"));
@@ -2694,6 +2744,163 @@ public:
     Assert::IsTrue(line.starts_with(L"to Marrow · lands "), line.c_str());
     Assert::IsTrue(line.ends_with(GameApp::ClockText(lands, bench.now, CommonLogic::RunStartSinceMonday(bench.brief.system))),
                    line.c_str());
+  }
+
+  // D411: a survey ship in flight is drawn on its course, from where it left to where it lands, as a
+  // guard ship's journey is, and brighter once chosen; one docked away from its base keeps its mark
+  // there, "docked at Veil", while one docked at its base has none.
+  TEST_METHOD(AShipOfYoursIsDrawnOnItsCourseAndWhereItIsDockedAway)
+  {
+    const auto course = [](const SystemBench& _bench, float _radius, float _alpha)
+    {
+      return std::ranges::count_if(_bench.Drawn().Shapes(),
+                                   [&](const NeuronClient::ShapeInstance& _shape)
+                                   {
+                                     return _shape.kind == NeuronClient::ShapeKind::Segment && std::abs(_shape.radius - _radius) < 1e-4f &&
+                                            std::abs(_shape.color[3] - _alpha) < 1e-4f &&
+                                            std::hypot(_shape.x1 - _shape.x0, _shape.y1 - _shape.y0) > 8.0f;
+                                   });
+    };
+    const auto shipTag = [](const SystemBench& _bench)
+    {
+      const auto& tags = _bench.screen.Map().Scene().tags;
+      const auto tag =
+        std::ranges::find_if(tags, [](const GameApp::SceneTag& _tag) { return _tag.mark.has_value() && _tag.name == L"SURVEY SHIP"; });
+      return tag != tags.end() ? std::optional<std::wstring>{tag->line} : std::nullopt;
+    };
+    const auto bench = [](CommonLogic::ShipStatus _status, bool _away)
+    {
+      auto made = std::make_unique<SystemBench>(SYSTEM_TABLET);
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = made->cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = made->now;
+      const CommonLogic::SimTime left = made->now - SimDuration::Hours(1);
+      const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+        made->valen, made->cradle, made->veil, left, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+      Assert::IsTrue(flight.has_value() && flight->arrival > made->now, L"an hour into a flight of hours");
+      CommonLogic::ShipReport ship{5,
+                                   CommonLogic::ShipKind::Survey,
+                                   _status,
+                                   _away ? made->veil : made->cradle,
+                                   made->veil,
+                                   flight.has_value() ? std::optional<SimTime>{flight->arrival} : std::nullopt,
+                                   CommonLogic::ShipErrand::Survey};
+      if (_status == CommonLogic::ShipStatus::Flying)
+      {
+        ship.departs = left;
+      }
+      report.fleet = {ship};
+      made->Hear(report, made->now);
+      made->OnTheMap();
+      return made;
+    };
+
+    const std::unique_ptr<SystemBench> home = bench(CommonLogic::ShipStatus::Docked, false);
+    Assert::IsFalse(shipTag(*home).has_value(), L"docked at its base: the ships strip lists it");
+    const auto baseline = course(*home, 0.75f, 0.55f);
+
+    const std::unique_ptr<SystemBench> flying = bench(CommonLogic::ShipStatus::Flying, false);
+    Assert::AreEqual(baseline + 1, course(*flying, 0.75f, 0.55f), L"its course, drawn");
+    flying->screen.ChooseMark({GameApp::MapMarkKind::Fleet, 5, {}});
+    static_cast<void>(flying->Frame());
+    static_cast<void>(flying->Frame());
+    Assert::AreEqual(baseline, course(*flying, 0.75f, 0.55f), L"chosen, its course is no longer the faint one");
+    Assert::IsTrue(course(*flying, 1.3f, 1.0f) >= 1, L"and is drawn bright");
+
+    const std::unique_ptr<SystemBench> away = bench(CommonLogic::ShipStatus::Docked, true);
+    away->screen.ChooseMark({GameApp::MapMarkKind::Fleet, 5, {}});
+    static_cast<void>(away->Frame());
+    static_cast<void>(away->Frame());
+    const std::optional<std::wstring> line = shipTag(*away);
+    Assert::IsTrue(line.has_value() && *line == L"docked at Veil", line.value_or(L"no tag").c_str());
+    Assert::AreEqual(baseline, course(*away, 0.75f, 0.55f), L"docked: no course");
+  }
+
+  // D415: a shadow and a scout away on their trips are the player's ships on their courses, drawn as a
+  // flight is, and tagged with what they look at and when they are back: the shadow by its contact's
+  // tag on the map, the scout by its target. The shadow is a mark of its own, apart from its guard.
+  TEST_METHOD(AShadowAndAScoutAreDrawnOnTheirTripsWithTheirTags)
+  {
+    const auto course = [](const SystemBench& _bench)
+    {
+      return std::ranges::count_if(_bench.Drawn().Shapes(),
+                                   [&](const NeuronClient::ShapeInstance& _shape)
+                                   {
+                                     return _shape.kind == NeuronClient::ShapeKind::Segment && std::abs(_shape.radius - 0.75f) < 1e-4f &&
+                                            std::abs(_shape.color[3] - 0.55f) < 1e-4f &&
+                                            std::hypot(_shape.x1 - _shape.x0, _shape.y1 - _shape.y0) > 8.0f;
+                                   });
+    };
+    const auto tagOf = [](SystemBench& _bench, std::uint16_t _force, std::wstring_view _starts)
+    {
+      _bench.screen.ChooseMark({GameApp::MapMarkKind::OwnForce, _force, {}});
+      static_cast<void>(_bench.Frame());
+      static_cast<void>(_bench.Frame());
+      const auto& tags = _bench.screen.Map().Scene().tags;
+      const auto tag =
+        std::ranges::find_if(tags, [&](const GameApp::SceneTag& _tag) { return _tag.mark.has_value() && _tag.line.starts_with(_starts); });
+      return tag != tags.end() ? tag->line : std::wstring(L"no tag");
+    };
+    const CommonLogic::ForceId contact{7};
+    const auto bench = [&](std::optional<CommonLogic::Trip> _trip)
+    {
+      auto made = std::make_unique<SystemBench>(SYSTEM_TABLET);
+      made->HearScout(contact);
+      if (_trip.has_value())
+      {
+        CommonLogic::ForceReport report;
+        report.force = CommonLogic::ForceId{3};
+        report.strengthPoints = 1;
+        report.body = made->cradle;
+        report.trip = _trip;
+        made->view.Receive(report, _trip->departure, _trip->departure);
+      }
+      made->OnTheMap();
+      return made;
+    };
+    const std::unique_ptr<SystemBench> none = bench(std::nullopt);
+    const auto baseline = course(*none);
+    const SimTime now = none->now;
+    const CommonLogic::SimDuration start = CommonLogic::RunStartSinceMonday(none->brief.system);
+
+    // A shadow out an hour, an hour from its pass: towards the contact, as far as 1 g takes it.
+    const CommonLogic::Vec2 seen =
+      none->valen.BodyPositionAt(none->cradle, now.InSeconds()) + CommonLogic::Vec2{CommonLogic::METERS_PER_AU * 0.5, 0.0};
+    const std::optional<CommonLogic::Trip> shadow =
+      CommonLogic::PlanTrip(none->valen, CommonLogic::TripKind::Shadow, contact.index, none->cradle, now - SimDuration::Hours(1),
+                            now + SimDuration::Hours(1), seen, CommonLogic::MILLI_G_PER_G);
+    Assert::IsTrue(shadow.has_value());
+    const std::unique_ptr<SystemBench> out = bench(shadow);
+    Assert::AreEqual(baseline + 1, course(*out), L"its course out, drawn");
+    const std::wstring shadowing = tagOf(*out, 3, L"shadowing ");
+    Assert::IsTrue(shadowing == L"shadowing ERRAND · back " + GameApp::ClockText(shadow.value_or(CommonLogic::Trip{}).lands, now, start),
+                   shadowing.c_str());
+
+    // A scout of Veil nine hours out, braking for home.
+    const std::optional<CommonLogic::Trip> scout =
+      CommonLogic::PlanScoutTrip(none->valen, none->cradle, none->veil, now - SimDuration::Hours(9), CommonLogic::MILLI_G_PER_G);
+    Assert::IsTrue(scout.has_value() && scout->TurnsForHome() < now && now < scout->lands, L"coming home");
+    const std::unique_ptr<SystemBench> home = bench(scout);
+    Assert::AreEqual(baseline + 1, course(*home), L"its course home, drawn");
+    const std::wstring scouting = tagOf(*home, 3, L"scouting ");
+    Assert::IsTrue(scouting == L"scouting Veil · back " + GameApp::ClockText(scout.value_or(CommonLogic::Trip{}).lands, now, start),
+                   scouting.c_str());
+
+    // Heard to have rejoined its guard, the shadow is reported at no strength, and is no ship.
+    const std::unique_ptr<SystemBench> rejoined = bench(shadow);
+    CommonLogic::ForceReport landed;
+    landed.force = CommonLogic::ForceId{3};
+    landed.body = rejoined->cradle;
+    rejoined->view.Receive(landed, now, now);
+    rejoined->screen.ChooseMark({GameApp::MapMarkKind::OwnForce, 3, {}});
+    static_cast<void>(rejoined->Frame());
+    static_cast<void>(rejoined->Frame());
+    Assert::AreEqual(baseline, course(*rejoined), L"no course");
+    Assert::IsFalse(
+      std::ranges::any_of(rejoined->screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"FORCE 3"; }),
+      L"no mark");
   }
 
   // C-03, P-03: on a phone, the folded panel's bar gives the count and when the next news is due, and the

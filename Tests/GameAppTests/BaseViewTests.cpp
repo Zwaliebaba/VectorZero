@@ -15,6 +15,7 @@
 #include "EventRail.h"
 #include "FirstReport.h"
 #include "Flight.h"
+#include "GroundSheet.h"
 #include "Input.h"
 #include "Layout.h"
 #include "Ledger.h"
@@ -25,6 +26,7 @@
 #include "OpportunityRail.h"
 #include "Order.h"
 #include "OutcomeRail.h"
+#include "OutpostCues.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "RaidHours.h"
@@ -55,6 +57,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <optional>
 #include <stdexcept>
@@ -444,7 +447,9 @@ public:
 class RaidBench
 {
 public:
-  RaidBench()
+  /// _later: an earlier raid, by another contact, was heard and is over, so this one is not the first
+  /// raid and answers with no call sign: it is unknown ships or raiders by D399, not Errand (D414).
+  explicit RaidBench(bool _later = false)
     : valen(CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen)),
       cradle(valen.FindBody("Cradle").value_or(CommonLogic::BodyId{})),
       seen(SimTime::Start() + SimDuration::Hours(39) + SimDuration::Minutes(4))
@@ -473,6 +478,18 @@ public:
     track.strengthHighPoints = 2;
     view.Receive(track, seen + SimDuration::Minutes(4));
 
+    if (_later)
+    {
+      Cl::Situation earlier;
+      earlier.id = EARLIER_SITUATION;
+      earlier.about = {Cl::SituationKind::UnknownContactInbound, cradle.index};
+      earlier.contact = EARLIER;
+      earlier.opened = seen - SimDuration::Days(2);
+      earlier.actBy = earlier.opened + SimDuration::Hours(32);
+      earlier.ended = earlier.opened + SimDuration::Hours(20);
+      earlier.endedBecause = Cl::SituationEnd::TurnedAway;
+      Hear(earlier);
+    }
     situation.about = {Cl::SituationKind::UnknownContactInbound, cradle.index};
     situation.contact = SCOUT;
     situation.observation = Cl::Observation{seen, track.positionMeters, Cl::Brightness::HardBurn, false};
@@ -533,6 +550,8 @@ public:
 
   static constexpr CommonLogic::PlaceId REGION{0};
   static constexpr CommonLogic::ForceId SCOUT{1};
+  static constexpr CommonLogic::ForceId EARLIER{2};       // the first raid's contact, in a later raid's bench
+  static constexpr std::uint32_t EARLIER_SITUATION = 100; // its situation
   static constexpr SimDuration START = SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
 
   CommonLogic::StarSystem valen;
@@ -556,7 +575,7 @@ public:
     const auto decision = std::ranges::find(items, RailSection::Decision, &RailItem::section);
     Assert::IsTrue(decision != items.end());
     // D49: it says only what the seat knows, in the Briefing's words.
-    Assert::AreEqual(std::wstring(L"Unknown ships heading for Cradle"), decision->title);
+    Assert::AreEqual(std::wstring(L"Errand heading for Cradle"), decision->title, L"The first raid answers as Errand (D414)");
     Assert::IsTrue(decision->decideBy.has_value() && *decision->decideBy <= *bench.situation.actBy);
     Assert::IsFalse(decision->changeBy);
     Assert::IsTrue(decision->lightLeft == bench.seen);
@@ -631,7 +650,7 @@ public:
   {
     // D163: the scout reaches Cradle and lays siege. The unknown ships give way to the siege, and
     // the raid is not over; "Raid on Cradle: over" comes when the siege ends.
-    RaidBench bench;
+    RaidBench bench{true};
     const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
     CommonLogic::Situation inbound = bench.situation;
     inbound.applied = CommonLogic::Response::StandTo;
@@ -667,7 +686,7 @@ public:
   {
     // D167: the siege of Cradle ends with a sack, the raiders gone with what they took. The raid is one
     // card of news that tells the sack, and the sack is not a card of its own.
-    RaidBench bench;
+    RaidBench bench{true};
     const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
     CommonLogic::Situation inbound = bench.situation;
     inbound.applied = CommonLogic::Response::StandTo;
@@ -737,7 +756,7 @@ public:
     }};
     for (const Case& raid : cases)
     {
-      RaidBench bench;
+      RaidBench bench{true};
       // A lost place is an outpost of the region, Veil: a home is never lost.
       const CommonLogic::BodyId place =
         raid.scuttled.has_value() ? bench.valen.FindBody("Veil").value_or(CommonLogic::BodyId{}) : bench.cradle;
@@ -839,7 +858,7 @@ public:
     }};
     for (const Case& raid : cases)
     {
-      RaidBench bench;
+      RaidBench bench{true};
       const SimTime ended = bench.situation.opened + SimDuration::Hours(20);
       CommonLogic::Situation inbound = bench.situation;
       inbound.applied = raid.answer;
@@ -1028,7 +1047,7 @@ public:
     // spent, and its line is no longer drawn. RaidWords is the one place these are made. While inbound,
     // the tag states the hour the decision states it could reach Cradle from (M44). D397: it is
     // "UNKNOWN SHIPS" until it is named, and the siege it lays names it "RAIDERS", for good.
-    RaidBench bench;
+    RaidBench bench{true};
     GameApp::SeatFeed feed = bench.Feed();
     feed.startSinceMonday = RaidBench::START;
     const std::optional<GameApp::RaidTag> inbound = GameApp::RaidWords(feed, RaidBench::SCOUT);
@@ -1064,8 +1083,45 @@ public:
     bench.view.Receive(ended, *siege.ended);
     bench.later = *siege.ended + SimDuration::Hours(1);
     const std::optional<GameApp::RaidTag> spent = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
-    Assert::IsTrue(spent.has_value() && spent->spent && spent->line.empty());
+    Assert::IsTrue(spent.has_value() && spent->spent); // what it then does is ARaidThatIsOverSaysWhatItsShipsDo's (D413)
     Assert::AreEqual(std::wstring(L"RAIDERS"), spent.value_or(GameApp::RaidTag{}).name, L"The siege it laid named it");
+  }
+
+  TEST_METHOD(ARaidThatIsOverSaysWhatItsShipsDo)
+  {
+    // D413: once its raid is over, a contact in sight says what it does against the place it raided,
+    // from what the sensor sees: at it, holding off it, or leaving it. Closing on it again, it keeps
+    // the contact's own words, and so does one out of sight.
+    namespace Cl = CommonLogic;
+    const auto lineFor = [](Cl::Vec2 _offsetMeters, Cl::Vec2 _velocity, Cl::Vec2 _acceleration, bool _inView = true)
+    {
+      RaidBench bench;
+      bench.situation.ended = bench.seen + SimDuration::Hours(48);
+      bench.Hear(bench.situation);
+      const SimTime at = *bench.situation.ended + SimDuration::Hours(2);
+      const Cl::Vec2 cradleAt = bench.valen.BodyPositionAt(bench.cradle, at.InSeconds());
+      const Cl::Vec2 cradleVelocity = bench.valen.BodyPositionAt(bench.cradle, at.InSeconds() + 1.0) - cradleAt;
+      Cl::TrackReport track;
+      track.contact = RaidBench::SCOUT;
+      track.inView = _inView;
+      track.lightLeft = at;
+      track.positionMeters = cradleAt + _offsetMeters;
+      track.velocityMetersPerSecond = cradleVelocity + _velocity;
+      track.accelerationMetersPerSecondSquared = _acceleration;
+      track.brightness = _acceleration.Length() > 0.0 ? Cl::Brightness::HardBurn : Cl::Brightness::Coasting;
+      bench.view.Receive(track, at + SimDuration::Seconds(1));
+      bench.later = at + SimDuration::Minutes(1);
+      const std::optional<GameApp::RaidTag> tag = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
+      Assert::IsTrue(tag.has_value() && tag->spent);
+      return tag.value_or(GameApp::RaidTag{}).line;
+    };
+    const Cl::Vec2 still{};
+    Assert::AreEqual(std::wstring(L"holding 32,543 km off Cradle"), lineFor({32'543'000.0, 0.0}, still, still));
+    Assert::AreEqual(std::wstring(L"at Cradle"), lineFor(still, still, still));
+    Assert::AreEqual(std::wstring(L"leaving Cradle"), lineFor({1.0e8, 0.0}, {5'000.0, 0.0}, still));
+    Assert::AreEqual(std::wstring(L"leaving Cradle"), lineFor(still, still, {9.81, 0.0}), L"Burning away from where it was docked");
+    Assert::AreEqual(std::wstring(), lineFor({1.0e8, 0.0}, {-5'000.0, 0.0}, still), L"Closing again: the contact's own words");
+    Assert::AreEqual(std::wstring(), lineFor({32'543'000.0, 0.0}, still, still, false), L"Out of sight: how it went dark");
   }
 
   TEST_METHOD(UnknownShipsAreRaidersOnceASightingNamesThem)
@@ -1073,7 +1129,7 @@ public:
     // D397: a sighting shows that something is there, not whose it is (D27). The map names a raid's
     // contact "RAIDERS" only once a shadow's or an operation's sighting names it of an empire that is
     // not the trader's; while inbound, and once its raid is over unnamed, it is "UNKNOWN SHIPS".
-    RaidBench bench;
+    RaidBench bench{true};
     Assert::AreEqual(std::wstring(L"UNKNOWN SHIPS"), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name);
     const SimTime met = bench.situation.opened + SimDuration::Minutes(5);
     bench.Sighted(RaidBench::SCOUT, CommonLogic::TRADER_EMPIRE, met);
@@ -1082,7 +1138,7 @@ public:
                      L"The trader's name is no raider's");
     Assert::IsFalse(GameApp::ContactNamed(bench.view, RaidBench::SCOUT));
 
-    RaidBench named;
+    RaidBench named{true};
     const SimTime sighted = named.situation.opened + SimDuration::Minutes(5);
     named.Sighted(RaidBench::SCOUT, CommonLogic::EmpireId{1}, sighted);
     named.later = sighted + SimDuration::Minutes(1);
@@ -1090,7 +1146,7 @@ public:
     Assert::AreEqual(std::wstring(L"RAIDERS"), GameApp::RaidWords(named.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name);
 
     // A raid over with no siege and no sighting stays unknown ships, its line spent.
-    RaidBench gone;
+    RaidBench gone{true};
     CommonLogic::Situation inbound = gone.situation;
     inbound.ended = gone.situation.opened + SimDuration::Hours(3);
     inbound.endedBecause = CommonLogic::SituationEnd::TurnedAway;
@@ -1104,9 +1160,9 @@ public:
   TEST_METHOD(TheFirstInboundRaidCarriesTheStorysPlantedLine)
   {
     // C-11 (Game/Story.md, section 6): the one planted line rides on the first inbound raid the seat
-    // heard of, the day-3 scout, and on no raid after it.
+    // heard of, the day-3 scout, and on no raid after it. It names the ship whose call sign it is (D414).
     RaidBench bench;
-    constexpr std::wstring_view PLANTED = L"It answers with the call sign of a ship of the first expedition.";
+    constexpr std::wstring_view PLANTED = L"It answers with the call sign of Errand, a ship of the first expedition.";
     Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
 
     constexpr CommonLogic::ForceId SECOND{2};
@@ -1121,6 +1177,54 @@ public:
     Assert::IsTrue(second.has_value() && second->name == L"UNKNOWN SHIPS");
     Assert::IsTrue(second.value_or(GameApp::RaidTag{}).planted.empty(), L"A later raid carries no planted line");
     Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
+  }
+
+  TEST_METHOD(TheFirstRaidAnswersAsErrandToTheEnd)
+  {
+    // D414: the first raid's contact answers with the call sign of Errand, a ship of the first
+    // expedition, and goes by that name on the map and on its cards from the moment the seat hears of
+    // it, through the siege it lays, to its end; one ship by its name, so "was", not "were".
+    RaidBench bench;
+    const auto titled = [](const std::vector<RailItem>& _items, std::wstring_view _title)
+    { return std::ranges::find(_items, _title, &RailItem::title) != _items.end(); };
+    Assert::AreEqual(std::wstring(L"ERRAND"), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name);
+    Assert::IsTrue(titled(GameApp::RaidRailItems(bench.Feed(), RaidBench::START), L"Errand heading for Cradle"));
+
+    CommonLogic::Situation siege;
+    const SimTime arrived = LaySiege(bench, 200, siege);
+    bench.later = arrived + SimDuration::Days(1);
+    const std::optional<GameApp::RaidTag> besieging = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
+    Assert::AreEqual(std::wstring(L"ERRAND"), besieging.value_or(GameApp::RaidTag{}).name, L"The siege does not rename it");
+    Assert::AreEqual(std::wstring(L"besieging Cradle"), besieging.value_or(GameApp::RaidTag{}).line);
+
+    RaidBench lost;
+    CommonLogic::Situation inbound = lost.situation;
+    inbound.applied = CommonLogic::Response::StandTo;
+    inbound.ended = lost.situation.opened + SimDuration::Hours(20);
+    inbound.endedBecause = CommonLogic::SituationEnd::Lost;
+    lost.Hear(inbound);
+    lost.later = *inbound.ended + SimDuration::Minutes(5);
+    const std::vector<RailItem> items = GameApp::RaidRailItems(lost.Feed(), RaidBench::START);
+    const auto over = std::ranges::find(items, std::wstring_view(L"Errand at Cradle: lost from view"), &RailItem::title);
+    Assert::IsTrue(over != items.end() && over->detail.starts_with(L"Errand was lost from view at "));
+
+    // The first-encounter hint calls it by the same name; a later raid's hint, unknown ships.
+    const auto threatHint = [](const RaidBench& _bench)
+    {
+      CommonLogic::ChamberlainHint threat;
+      threat.kind = CommonLogic::HintKind::Threat;
+      const std::span<const CommonLogic::SituationReading> situations = _bench.view.Situations();
+      const auto scout = std::ranges::find(situations, std::optional{RaidBench::SCOUT},
+                                           [](const CommonLogic::SituationReading& _reading) { return _reading.report.situation.contact; });
+      threat.situation = static_cast<std::uint32_t>(scout - situations.begin());
+      return GameApp::HintRailItem(threat, _bench.Feed(), RaidBench::START);
+    };
+    const RailItem first = threatHint(RaidBench{});
+    Assert::AreEqual(std::wstring(L"Errand is coming"), first.title);
+    Assert::IsTrue(first.detail.starts_with(L"Answer it, "));
+    const RailItem later = threatHint(RaidBench{true});
+    Assert::AreEqual(std::wstring(L"Unknown ships are coming"), later.title);
+    Assert::IsTrue(later.detail.starts_with(L"Answer them, "));
   }
 
   TEST_METHOD(TheFirstHintCarriesNoPremise)
@@ -1931,6 +2035,48 @@ public:
     Assert::AreEqual(static_cast<std::int32_t>(free), sent.front().outpostSite);
   }
 
+  TEST_METHOD(AWorksCarriesItsRunAndIsSetOnOneByItsSite)
+  {
+    // C-59, D378: the report's run reaches the works' site, which reads idle once it has ended, and the seat sets
+    // another by the works' site, refused before it is sent where the server would refuse it.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.outpost = 4;
+    report.region = CommonLogic::PlaceId{2};
+    const std::optional<std::int32_t> mine = report.state.SiteOf(ModuleKind::Mine);
+    Assert::IsTrue(mine.has_value());
+    const auto site = static_cast<std::uint32_t>(*mine);
+    const CommonLogic::SimTime ends = report.asOf + CommonLogic::SimDuration::Hours(14);
+    report.state.ground.fieldCount = 2;
+    report.state.ground.works[0] = {*mine, 0, false, CommonLogic::FIRST_RUN, ends};
+    report.state.ground.worksCount = 1;
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+
+    const GameApp::BaseSnapshot going = feed.Snapshot(report.asOf);
+    const std::optional<GameApp::WorksRun>& run = going.sites[site].run;
+    Assert::IsTrue(run.has_value() && run->until == ends);
+    Assert::IsFalse(going.sites[0].run.has_value()); // Command is no works
+    Assert::IsTrue(GameApp::FacilityStateOf(going, site) == GameApp::FacilityState::Operational);
+    Assert::IsTrue(GameApp::FacilityStateOf(feed.Snapshot(ends), site) == GameApp::FacilityState::Idle);
+
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, ends);
+    Assert::IsTrue(orders.SetRun(site, 4));
+    Assert::IsFalse(orders.SetRun(0, CommonLogic::FIRST_RUN));                                 // NoWorksThere
+    Assert::IsFalse(orders.SetRun(site, static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS))); // NoSuchRun
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SetRun && sent[0].recipient == CommonLogic::PlaceId{2} && sent[0].outpost == 4);
+    Assert::AreEqual(*mine, sent[0].outpostSite);
+    Assert::AreEqual(4u, sent[0].pool);
+  }
+
   // The board (Game/Station-Work.md, C-62): every kind and each level its table has, and what holds each.
   TEST_METHOD(TheBoardShowsEveryLevelAndWhatHoldsIt)
   {
@@ -2011,6 +2157,108 @@ public:
                                           snapshot.rail, [](const RailItem& _item) { return _item.title == L"Lab was not built"; })));
   }
 
+  TEST_METHOD(TheGroundShowsEachFieldWithItsReadingItsWorksAndTheFoot)
+  {
+    // C-61: three fields, the foot on the first, the Mine on the second with a day's run, and the third
+    // read at Array 1 two hours ago. The view carries each as the report has it, and its words say so.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const std::int32_t mineSite = report.state.sites[static_cast<std::size_t>(ModuleKind::Mine)];
+    CommonLogic::GroundState& ground = report.state.ground;
+    ground.fieldCount = 3;
+    ground.fields[0] = {0, 0};
+    ground.fields[1] = {500, 0};
+    ground.fields[2] = {-500, 300};
+    ground.foot = 0;
+    ground.works[0] = {mineSite, 1, false, 1, report.asOf + SimDuration::Days(1)};
+    ground.worksCount = 1;
+    ground.readings[2] = CommonLogic::FieldReading{report.asOf - SimDuration::Hours(2), false, 1300, 700};
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    const GameApp::GroundView view = feed.Ground(report.asOf);
+    Assert::AreEqual(std::size_t{3}, view.fields.size());
+    Assert::IsTrue(view.fields[0].foot && !view.fields[1].foot);
+    Assert::IsTrue(view.fields[1].works.has_value() && view.fields[1].works.value_or(GameApp::GroundWorks{}).kind == ModuleKind::Mine);
+    Assert::AreEqual(std::wstring(L"The foot stands here"), GameApp::FieldWorksText(view.fields[0], snapshot));
+    const std::wstring works = GameApp::FieldWorksText(view.fields[1], snapshot);
+    Assert::IsTrue(works.starts_with(std::format(L"Mine 1 on site {} · runs to ", mineSite + 1)), works.c_str());
+    Assert::AreEqual(std::wstring(L"Not read"), GameApp::FieldReadingText(view.fields[0], report.asOf));
+    Assert::AreEqual(std::wstring(L"Ore rich · Ice poor · read 2 h ago"), GameApp::FieldReadingText(view.fields[2], report.asOf));
+    // A free field offers a look, a Mine and an Ice works, the Mine's move and the foot's.
+    const auto kinds = [](const GameApp::GroundField& _field)
+    {
+      std::vector<GameApp::GroundActionKind> all;
+      all.reserve(_field.actions.size());
+      for (const GameApp::GroundAction& action : _field.actions)
+      {
+        all.push_back(action.kind);
+      }
+      return all;
+    };
+    using enum GameApp::GroundActionKind;
+    Assert::IsTrue(kinds(view.fields[2]) == std::vector{Prospect, Build, Build, MoveWorks, MoveFoot});
+    Assert::AreEqual(std::wstring(L"Prospect"), GameApp::GroundActionName(view.fields[2].actions[0]));
+    Assert::AreEqual(std::wstring(L"Build an Ice works"), GameApp::GroundActionName(view.fields[2].actions[2]));
+    Assert::AreEqual(std::format(L"Move the Mine on site {} here", mineSite + 1), GameApp::GroundActionName(view.fields[2].actions[3]));
+  }
+
+  TEST_METHOD(WithEverySiteTakenTheGroundSaysANewWorksNeedsASite)
+  {
+    // C-61: with no site free a new works on a field is refused for the site, and never stands for the
+    // next level of the works already built, which a build with no site would name.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.state.fewerSites = report.state.Sites() - report.state.SitesUsed();
+    CommonLogic::GroundState& ground = report.state.ground;
+    ground.fieldCount = 2;
+    ground.fields[0] = {0, 0};
+    ground.fields[1] = {500, 0};
+    ground.foot = 0;
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const GameApp::GroundView view = feed.Ground(report.asOf);
+    const auto build =
+      std::ranges::find_if(view.fields[1].actions, [](const GameApp::GroundAction& _action)
+                           { return _action.kind == GameApp::GroundActionKind::Build && _action.module == ModuleKind::IceWorks; });
+    Assert::IsTrue(build != view.fields[1].actions.end());
+    Assert::IsTrue(build->refusal == CommonLogic::BuildRefusal::NoFreeSite);
+    const std::wstring words = GameApp::GroundRefusalText(*build, feed.Snapshot(report.asOf));
+    Assert::IsTrue(words.find(L"part") == std::wstring::npos, words.c_str());
+  }
+
+  TEST_METHOD(AFourthLevelAtHomeShowsItsPartsAndWhyNot)
+  {
+    // C-67: a level from the fourth up at home carries its parts on the site's sheet, and is refused
+    // for want of them, in words that say what it needs and holds.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const auto mine = static_cast<std::size_t>(ModuleKind::Mine);
+    const auto command = static_cast<std::size_t>(ModuleKind::Command);
+    report.state.levels[command] = 3;
+    report.state.queuedLevels[command] = 3;
+    report.state.levels[mine] = 3;
+    report.state.queuedLevels[mine] = 3;
+    const std::int32_t site = report.state.sites[mine];
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const std::vector<GameApp::SiteOffer> offers = feed.Offers(static_cast<std::uint32_t>(site), report.asOf);
+    const auto offer = std::ranges::find(offers, ModuleKind::Mine, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(offer != offers.end());
+    Assert::AreEqual(4, offer->level);
+    Assert::AreEqual(1, offer->parts);
+    Assert::IsTrue(offer->refusal == CommonLogic::BuildRefusal::PartsShort);
+    Assert::AreEqual(std::wstring(L"Needs 1 part; 0 held. The Shipyard makes them."),
+                     GameApp::RefusalText(*offer, feed.Snapshot(report.asOf)));
+
+    report.state.parts = 1;
+    feed.Read(report, report.asOf);
+    const std::vector<GameApp::SiteOffer> held = feed.Offers(static_cast<std::uint32_t>(site), report.asOf);
+    const auto next = std::ranges::find(held, ModuleKind::Mine, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(next != held.end() && next->refusal != CommonLogic::BuildRefusal::PartsShort);
+    Assert::AreEqual(1, feed.Snapshot(report.asOf).parts);
+  }
+
   TEST_METHOD(TheShipyardOffersItsShipsByTheSharedRules)
   {
     // SA.3, ADR-034: a Shipyard 1 with a survey ship under way. The sheet's offers are the shared
@@ -2030,8 +2278,12 @@ public:
     Assert::AreEqual(report.state.Berths(), snapshot.berths);
 
     const std::vector<GameApp::ShipOffer> offers = feed.ShipOffers(report.asOf);
-    Assert::AreEqual(std::size_t{4}, offers.size());
+    Assert::AreEqual(std::size_t{5}, offers.size());
     Assert::IsTrue(offers[0].kind == CommonLogic::ShipKind::Survey && offers[0].Allowed());
+    // At home a batch of parts is offered last, by the same rules (C-67).
+    Assert::IsTrue(offers[4].parts == 1 && offers[4].Allowed());
+    Assert::IsTrue(offers[4].cost == CommonLogic::PartsBatchCost(1));
+    Assert::IsTrue(offers[4].finishes == report.ships[0].finishes + CommonLogic::PartsBatchDuration());
     // The freighter is B's (SB.4): Shipyard 3 builds it.
     Assert::IsTrue(offers[3].kind == CommonLogic::ShipKind::Freighter && !offers[3].Allowed());
     // A new ship is done after the one under way.
@@ -2052,6 +2304,9 @@ public:
     Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::BuildShip && sent[0].shipKind == CommonLogic::ShipKind::Survey);
     Assert::IsTrue(sent[0].recipient == report.region && sent[0].outpost == report.outpost);
     Assert::IsTrue(sent[1].kind == CommonLogic::OrderKind::CancelShip && sent[1].shipPlace == 0);
+    Assert::IsTrue(orders.OrderParts());
+    Assert::IsTrue(sent[2].kind == CommonLogic::OrderKind::BuildParts && sent[2].recipient == report.region &&
+                   sent[2].outpost == report.outpost);
 
     // A ship refused where the order landed is news, with why.
     CommonLogic::OrderRecord record;
@@ -3063,6 +3318,48 @@ public:
     }
   }
 
+  TEST_METHOD(AnIdleWorksSheetOpensOnItsRunAndSetsOne)
+  {
+    // C-59, D378: until the ground's view (C-61), a works' run is set from its site's sheet, the next level a tab away.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
+    {
+      BaseHarness harness(viewport);
+      const GameApp::BaseSnapshot base = harness.Fixture().Snapshot();
+      const auto found = std::ranges::find(base.sites, std::optional<ModuleKind>{ModuleKind::Mine}, &GameApp::BaseSite::kind);
+      Assert::IsTrue(found != base.sites.end());
+      const auto mine = static_cast<std::uint32_t>(found - base.sites.begin());
+      harness.AmendBase([mine](GameApp::BaseSnapshot& _base)
+                        { _base.sites[mine].run = GameApp::WorksRun{CommonLogic::FIRST_RUN, std::nullopt, false}; });
+      std::vector<std::pair<std::uint32_t, std::int32_t>> set;
+      harness.Amend(
+        [&set](GameApp::BaseOrders& _orders)
+        {
+          _orders.setRun = [&set](std::uint32_t _site, std::int32_t _run)
+          {
+            set.emplace_back(_site, _run);
+            return true;
+          };
+        });
+      static_cast<void>(harness.Frame());
+      static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[mine].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == mine);
+      Assert::IsTrue(harness.Shows(L"Run ended · makes nothing")); // the site's label
+      Assert::IsTrue(harness.Shows(std::format(L"Site {} · run ended", mine + 1)));
+      Assert::IsTrue(harness.Shows(L"RUN ENDED"));
+      Assert::IsTrue(harness.Shows(L"Half a day · 100%") && harness.Shows(L"A week · 50%"));
+
+      const GameApp::BaseScreenResult result = harness.Tap(L"Set");
+      Assert::IsTrue(result.queued);
+      Assert::AreEqual(std::size_t{1}, set.size());
+      Assert::AreEqual(mine, set.front().first);
+      Assert::AreEqual(CommonLogic::FIRST_RUN, set.front().second);
+      Assert::IsTrue(harness.Screen().SheetSite() == mine); // the sheet stays, as a ship's order leaves it
+
+      static_cast<void>(harness.Tap(L"Upgrade"));
+      Assert::IsTrue(harness.ShowsStarting(L"Upgrade to"));
+    }
+  }
+
   TEST_METHOD(AnOfferOpensItsSheetWhereTheSiteSheetStands)
   {
     // ADR-033: an offer's card opens the offer sheet; with nothing heard of it, the sheet closes.
@@ -3155,6 +3452,52 @@ public:
     // A hint that opens a decision leaves what is sent from it the decision card's.
     harness.EditScreen().Jump({GameApp::RailJump::Kind::Answer, 0, std::nullopt, true});
     static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().HintPrompts());
+  }
+
+  // C-63: the ground's firsts say what each is for, and open the ground on the field they name, where
+  // what is sent is the hint's while it stays on that field.
+  TEST_METHOD(TheGroundsFirstsOpenTheGroundOnTheirField)
+  {
+    RaidBench bench;
+    CommonLogic::ChamberlainHint run;
+    run.kind = CommonLogic::HintKind::FirstRun;
+    run.point = CommonLogic::HintPoint::Run;
+    run.module = ModuleKind::Mine;
+    run.site = 2;
+    run.field = 4;
+    run.run = CommonLogic::FIRST_RUN;
+    RailItem item = GameApp::HintRailItem(run, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Set the Mine on a run"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"It makes nothing once its run ends. Half a day lasts 14 h"), item.detail.c_str());
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ground && item.jump.index == 4u && item.jump.fromHint);
+
+    CommonLogic::ChamberlainHint look;
+    look.kind = CommonLogic::HintKind::FirstLook;
+    look.point = CommonLogic::HintPoint::Look;
+    look.field = 6;
+    item = GameApp::HintRailItem(look, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Read the ground with the Array"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"Field 7 has not been read."));
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ground && item.jump.index == 6u);
+
+    CommonLogic::ChamberlainHint move;
+    move.kind = CommonLogic::HintKind::FirstMove;
+    move.point = CommonLogic::HintPoint::Move;
+    move.module = ModuleKind::IceWorks;
+    move.site = 3;
+    move.field = 1;
+    item = GameApp::HintRailItem(move, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Move the Ice works to field 2"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"It was read richer in ice than the field the works stands on."), item.detail.c_str());
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ground && item.jump.index == 1u);
+
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    harness.EditScreen().Jump(item.jump);
+    Assert::IsTrue(harness.Screen().HintPrompts(), L"The ground on the hint's field is the hint's");
+    static_cast<void>(harness.Frame());
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Site, 0});
     Assert::IsFalse(harness.Screen().HintPrompts());
   }
 

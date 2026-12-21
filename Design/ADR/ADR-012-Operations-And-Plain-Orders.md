@@ -26,7 +26,7 @@ Section 12 is a list, not a specification. Where it is silent the engine reads i
 
 **The aims.**
 - **Reinforce** flies to a settlement of its own empire. **Move the seat** is the same flight, for the force that carries a seat. **Strike** flies to a body that is not its own settlement; it acts as it arrives, and siege and sack are ADR-010's.
-- **Scout** passes its target without braking. It passes when half its acceleration times the square of the time flown reaches the distance between the two bodies, and is back four times that time after it left, as a shadow is (section 13). While it is away it is docked nowhere and met nowhere. As it passes it reports what is docked at the target that is not its own, behind the shield or not, as identifications.
+- **Scout** passes its target without braking. It passes when half its acceleration times the square of the time flown reaches the distance between the two bodies, and is back when its trip lands, as a shadow is (section 13): four times that time after it left, rounded up to the millisecond. *Amended by D415 (ADR-088):* the trip is a course, planned as it leaves and drawn on the map. While it is away it is docked nowhere and met nowhere. As it passes it reports what is docked at the target that is not its own, behind the shield or not, as identifications.
 - **Found** pays 40 materials from the governor's region as it lands, from what its store holds above its reserve, and sends a founding ship from the governor's settlement at the thrust chosen. The ship is not a force: like a convoy it is met only where it arrives. A hostile force docked at the site as it arrives, or as the two days of building end, takes it, and the founding fails. Otherwise the site becomes an outpost of the region, with a share of 2 propellant a day in the region's store.
 - **Escort** waits at the convoy's port and leaves when the convoy leaves, on the convoy's profile, so it arrives with it. If the convoy is raided as it leaves, or does not leave, the escort reports that it could not.
 
@@ -65,7 +65,7 @@ A plain order that cannot be carried out lapses, and the seat hears that as its 
 
 **Five readings are decided.** The owner confirmed these readings of section 12 as decided:
 - an operation is taken in hand when it lands, and lapses if it cannot be done there;
-- a scout passes without braking, and is back four times the time it took to pass;
+- a scout passes without braking, and is back when its trip lands, four times the time it took to pass (ADR-088);
 - a founding ship is met only where it arrives, and is taken by a hostile force docked at the site as it arrives or as the building ends;
 - an escort waits at its convoy's port and leaves with it;
 - a returning operation pays both legs at departure, each at the outbound price.

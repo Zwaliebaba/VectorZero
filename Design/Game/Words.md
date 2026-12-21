@@ -25,7 +25,7 @@ The rows the game still draws bind (D341). The owner's decision of 5 December 20
 | 3:2 | **up to 3 to 2 against** | Fight when outnumbered by up to half again. |
 | 2:1 | **up to 2 to 1 against** | Fight when outnumbered by up to twice. |
 | any | **at any odds** | Always fight. |
-| unknown contact inbound | **Unknown ships heading for {place}** | Ships nobody has identified could reach one of your places within a day. |
+| unknown contact inbound | **Unknown ships heading for {place}** | Ships nobody has identified could reach one of your places within a day. The first raid reads **Errand heading for {place}**, by the call sign it answers with (D414). |
 | settlement under assault | **{Place} under siege** | Raiders are at the place and its clock is running. |
 | settlement threatened | **Help for {place}** | Whether the region's reserve goes to a threatened place, and when. |
 | convoy threatened | **{Convoy} in danger** | Something is waiting in the approach your convoy is about to enter. |
@@ -46,6 +46,16 @@ The rows the game still draws bind (D341). The owner's decision of 5 December 20
 | ration | **ration** | Use and output are halved until the next delivery. |
 | emergency run | **rush a delivery** | The nearest region with stock sends its spare freighter fast. |
 | buy (supply) | **buy from the trader** | The trader sells propellant for materials, delivered at its next call. |
+| ground | **Ground** | The body's surface below the home station, seen from above, with its fields (station work, C-61). |
+| field | **field {n}** | A place on the ground where a Mine or an Ice works can stand. Each holds its own ore and ice, which thin where it is worked. |
+| works | **Mine** / **Ice works** | What stands on a field and makes materials or propellant from it. |
+| foot | **the foot** | Where the station stands on the ground. A works far from it draws more power. |
+| power | **Power** | What the station gives the ground, by its Command level, and what the works draw from it. |
+| run | **run** (**½ day**, **1 day**, **2 days**, **4 days**, **1 week**) | How long a works makes things before it stops. A shorter run pays more for each hour. |
+| prospect | **look** ("Look") | A look of the Array spent on a field reads its ore and its ice, with the reading's age. |
+| reading | **rich**, **fair**, **poor**, or a figure from Array 2 | What a look found on a field, as old as when it was taken. |
+| sky look | **Point the Array here** | A look spent to point the home's Array at another group for a day, where it sees twice as far. |
+| parts | **parts** | What the Shipyard makes for the home's higher levels, from level 4 up. |
 | Held | **in sight** | Seen now, burning; its course is known. |
 | On rails | **dark, course known** | Its drive is off where a sensor would have seen it burn, so it is still on its line. |
 | Bounded | **dark, area known** | Its drive is off; it is somewhere inside the circle drawn. |

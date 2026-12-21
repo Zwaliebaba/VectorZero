@@ -172,6 +172,28 @@ No expectation moved. `OutpostTests`' `GroundBytes` counts the looks and the rea
 - `OutpostReportTests::AProspectOrderReadsAFieldOrIsRefusedWithItsReason`;
 - `OutpostStateTests::LooksAreEarnedExactlyAndAReadingFollowsTheArraysLevel`.
 
+## Extended by C-63: the sky look and the ground's firsts
+
+**The order names a body.** `Governor::PointArray` takes an order whose toward names a region other than the recipient's, as before. An order whose toward names the recipient's own region now points the array at the group of the body its site names, when that is another group than the recipient's. Before, that order lapsed. A body of the recipient's own group lapses, as before. The look is spent only when the order points. No field is added to the order, so the wire and the save keep their layout, and format 15 stands.
+
+**The hints.** `HintKind` gains `FirstRun`, after `Shield`, and `FirstLook` and `FirstMove`, after `SurveyOnward`; `HintPoint` gains `Run`, `Look` and `Move`. A hint carries the field and the run. Hints hold no state, so the save does not change (ADR-042).
+
+### Measured
+
+- **The order** is 0 bytes larger on the wire and in the save: no field moved or was added.
+- **The newcomer bench** (`ChamberlainHintTests`) founds its colony on day 22 at 08:54, as C-61's bench did, which read the save. The run's clock says +20d 13:54; the day is the player's calendar, day 1 the run's first evening. Its first sitting is done 29 minutes in, the longest wait 7 minutes.
+- **Linux, with g++:**
+  - the logic suites run 560 tests with none failing;
+  - the app suite runs 538 with one failing, `LaunchOptionsTests.WithNoArgumentsTheRunLivesInLocalAppData`, on Linux only, as before.
+
+### Tests that moved
+
+`Tending.h`'s `Prospect`, which read the run's save, is replaced by `ProspectOfSeat`, which reads the seat's view. `SetRunsOfSeat` and `ProspectOfSeat` act only once the hint has taught the newcomer, by an order of the kind sent. `ANewcomerOnTheHintsFoundsAColonyByDayTwentyEight` asks the three ground hints to have shown on the rail. New tests:
+- `ChamberlainHintTests::TheGroundsFirstsShowUntilTheirOrdersAreSent`;
+- `PlainOrderTests::TheArrayIsPointedAtTheGroupOfTheBodyItNames`;
+- `BaseScreenTests::TheGroundsFirstsOpenTheGroundOnTheirField`;
+- `SystemScreenTests::AFarBodysCardPointsTheArrayThere`.
+
 ## What it forecloses
 
 - A ground holds at most `GROUND_FIELD_CAPACITY` (16) fields in `GroundState`, and a station `WORKS_CAPACITY` (10) works. A field and a site are each one signed byte on disk.

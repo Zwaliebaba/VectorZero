@@ -220,6 +220,7 @@
     <ClInclude Include="RaidOutlook.h" />
     <ClInclude Include="TemperamentPreset.h" />
     <ClInclude Include="Track.h" />
+    <ClInclude Include="Trip.h" />
     <ClInclude Include="Tuning.h" />
     <ClInclude Include="Units.h" />
     <ClInclude Include="Vec2.h" />
@@ -258,6 +259,7 @@
     <ClCompile Include="Situation.cpp" />
     <ClCompile Include="StarSystem.cpp" />
     <ClCompile Include="Track.cpp" />
+    <ClCompile Include="Trip.cpp" />
     <ClCompile Include="Valen.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>

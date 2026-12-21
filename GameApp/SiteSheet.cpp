@@ -209,6 +209,21 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     }
   }
 
+  // A works at home has its run and its next level, a tab each (C-59, D378); its run first, and it stays
+  // while the next level is queued, as the Lab's research does.
+  if (!walls && held.kind.has_value() && CommonLogic::IsWorks(*held.kind) && held.run.has_value())
+  {
+    const std::array<std::wstring_view, 2> tabs = {L"Run", L"Upgrade"};
+    const Rect tabRow = {page.left, y, page.right, y + _ui.TargetPixels()};
+    static_cast<void>(_ui.Choice(NeuronClient::MakeId("site-sheet-tab"), tabRow, tabs, m_tab));
+    y = tabRow.bottom + spacing;
+    if (m_tab == 0)
+    {
+      ShowRun(_ui, {page.left, y, page.right, page.bottom}, _base, *held.run, result);
+      return closed();
+    }
+  }
+
   // The footer, for the sheet's one action: cancelling a queued build, or queueing this one.
   // A governed colony's sites are its governor's (D101, SB.9): the sheet says what stands and is queued,
   // and offers neither a build nor a cancel.
@@ -381,8 +396,8 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     const std::wstring when = entry.UnderWay()
                                 ? std::format(L"Done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday))
                                 : std::format(L"queued · ends {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
-    _ui.LabelLine({row.left, row.top, row.right - buttonWidth - spacing, row.top + row.Height() * 0.5f}, ShipLabel(entry.kind), smallBold,
-                  theme.text);
+    const std::wstring label = entry.parts > 0 ? std::format(L"Parts, a batch of {}", entry.parts) : ShipLabel(entry.kind);
+    _ui.LabelLine({row.left, row.top, row.right - buttonWidth - spacing, row.top + row.Height() * 0.5f}, label, smallBold, theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, row.right - buttonWidth - spacing, row.bottom}, when,
                   Small(_ui, NeuronClient::FontWeight::Regular), theme.mutedText);
     if (_ui.Button(NeuronClient::ChildId(NeuronClient::MakeId("site-sheet-cancel-ship", static_cast<std::uint64_t>(entry.kind)),
@@ -395,41 +410,129 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   }
   y += spacing * 0.5f;
 
-  // The ships it could build: each with what it costs and takes, and Order, or why not.
-  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, L"ORDER A SHIP", smallBold, theme.mutedText);
-  y += smallHeight * 1.3f;
-  for (std::size_t index = 0; index < _ships.size() && y + target <= _area.bottom; ++index)
+  // What it could make: each with what it costs and takes, and its button, or why not. Parts first, at home (C-67), so
+  // that the batch a hint points at is never below the fold; then the ships.
+  const auto offerRow = [&](const ShipOffer& _offer)
   {
-    const ShipOffer& offer = _ships[index];
-    const Color ink = offer.Allowed() ? theme.text : theme.mutedText;
+    const Color ink = _offer.Allowed() ? theme.text : theme.mutedText;
     const std::wstring cost =
-      std::format(L"{} materials{} · {} · ends {}", UnitsText(offer.cost.materialsTenths),
-                  offer.cost.propellantTenths > 0 ? L", " + UnitsText(offer.cost.propellantTenths) + L" propellant" : std::wstring(),
-                  DurationText(offer.duration), ClockText(offer.finishes, _base.now, _base.startSinceMonday));
-    const float textRight = _area.right - (offer.Allowed() ? buttonWidth + spacing : 0.0f);
-    _ui.LabelLine({_area.left, y, textRight, y + smallHeight}, ShipLabel(offer.kind), smallBold, ink);
+      std::format(L"{} materials{} · {} · ends {}", UnitsText(_offer.cost.materialsTenths),
+                  _offer.cost.propellantTenths > 0 ? L", " + UnitsText(_offer.cost.propellantTenths) + L" propellant" : std::wstring(),
+                  DurationText(_offer.duration), ClockText(_offer.finishes, _base.now, _base.startSinceMonday));
+    const float textRight = _area.right - (_offer.Allowed() ? buttonWidth + spacing : 0.0f);
+    const std::wstring label =
+      _offer.parts > 0 ? std::format(L"A batch of {} {}", _offer.parts, _offer.parts == 1 ? L"part" : L"parts") : ShipLabel(_offer.kind);
+    _ui.LabelLine({_area.left, y, textRight, y + smallHeight}, label, smallBold, ink);
     y += smallHeight;
     const float costHeight = _ui.Label({_area.left, y, textRight, _area.bottom}, cost, _ui.Body(), theme.mutedText);
-    if (offer.Allowed())
+    if (_offer.Allowed())
     {
       const float top = y - smallHeight;
-      if (_ui.Button(NeuronClient::MakeId("site-sheet-order-ship", static_cast<std::uint64_t>(offer.kind)),
-                     {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)}, L"Order",
-                     NeuronClient::Emphasis::Secondary))
+      const Rect button = {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)};
+      if (_offer.parts > 0)
       {
-        _result.orderShip = offer.kind;
+        if (_ui.Button(NeuronClient::MakeId("site-sheet-make-parts"), button, L"Make", NeuronClient::Emphasis::Secondary))
+        {
+          _result.orderParts = true;
+        }
+      }
+      else if (_ui.Button(NeuronClient::MakeId("site-sheet-order-ship", static_cast<std::uint64_t>(_offer.kind)), button, L"Order",
+                          NeuronClient::Emphasis::Secondary))
+      {
+        _result.orderShip = _offer.kind;
       }
     }
     y += costHeight;
-    if (!offer.Allowed())
+    if (!_offer.Allowed())
     {
       // Why it cannot be ordered: a caution shape and the words, as a module's refusal is drawn.
       const float glyph = smallBold.emPixels;
       _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
                     {_area.left, y + (smallHeight - glyph) * 0.5f, _area.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
-      y += _ui.Label({_area.left + glyph * 1.6f, y, _area.right, _area.bottom}, ShipRefusalText(offer, _base), _ui.Body(), theme.text);
+      y += _ui.Label({_area.left + glyph * 1.6f, y, _area.right, _area.bottom}, ShipRefusalText(_offer, _base), _ui.Body(), theme.text);
     }
     y += spacing;
+  };
+  for (const ShipOffer& offer : _ships)
+  {
+    if (offer.parts > 0 && y + smallHeight * 1.3f + target <= _area.bottom)
+    {
+      _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, std::format(L"PARTS · {} HELD", _base.parts), smallBold,
+                    theme.mutedText);
+      y += smallHeight * 1.3f;
+      offerRow(offer);
+    }
+  }
+  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, L"ORDER A SHIP", smallBold, theme.mutedText);
+  y += smallHeight * 1.3f;
+  for (std::size_t index = 0; index < _ships.size() && y + target <= _area.bottom; ++index)
+  {
+    if (_ships[index].parts == 0)
+    {
+      offerRow(_ships[index]);
+    }
+  }
+}
+
+void SiteSheet::ShowRun(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const WorksRun& _run, SiteSheetResult& _result)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
+  const float smallHeight = _ui.Measure(L"0", smallBold, _area.Width()).height;
+  const float target = _ui.TargetPixels();
+  const float buttonWidth = std::min(_area.Width() * 0.3f, _ui.Pixels(BUTTON_WIDTH_MILLIMETERS));
+  float y = _area.top;
+
+  // Where its run stands: going, and when it ends; or ended, and the works makes nothing (D378).
+  const std::optional<CommonLogic::SimTime> ends = _run.GoesAt(_base.now) ? _run.until : std::nullopt;
+  const bool goes = ends.has_value();
+  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, goes ? L"ON A RUN" : L"RUN ENDED", smallBold, theme.mutedText);
+  y += smallHeight * 1.3f;
+  std::wstring state = ends.has_value() ? std::format(L"On a run of {}: it ends {}, in {}.", RunLengthWords(_run.run),
+                                                      ClockText(*ends, _base.now, _base.startSinceMonday), DurationText(*ends - _base.now))
+                                        : std::wstring(L"Its run has ended, and it makes nothing until you set another.");
+  if (_run.moving)
+  {
+    state += L" It is moving to another field, and makes nothing meanwhile.";
+  }
+  float stateLeft = _area.left;
+  if (!goes)
+  {
+    // What needs the player: a caution shape and the words, as a refusal is drawn.
+    const float glyph = smallBold.emPixels;
+    _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
+                  {_area.left, y + (smallHeight - glyph) * 0.5f, _area.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
+    stateLeft += glyph * 1.6f;
+  }
+  y += _ui.Label({stateLeft, y, _area.right, _area.bottom}, state, _ui.Body(), theme.text) + spacing;
+
+  // The runs, each with its share of the works' rate and when it would end if set now (Game/Station-Work.md, section 3).
+  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, L"SET A RUN", smallBold, theme.mutedText);
+  y += smallHeight * 1.3f;
+  y += _ui.Label({_area.left, y, _area.right, _area.bottom},
+                 L"A short run makes more an hour and thins its field faster. A long run makes less an hour and needs no visit. "
+                 L"Each makes the share shown of the works' rate.",
+                 _ui.Body(), theme.mutedText) +
+       spacing * 0.5f;
+  for (std::size_t run = 0; run < CommonLogic::RUN_LENGTHS && y + target <= _area.bottom; ++run)
+  {
+    const Rect row = {_area.left, y, _area.right, y + target};
+    std::wstring name =
+      std::format(L"{} · {}%", RunLengthWords(static_cast<std::int32_t>(run)), CommonLogic::RUN_RATE_THOUSANDTHS[run] / 10);
+    name[0] = static_cast<wchar_t>(std::towupper(static_cast<wint_t>(name[0])));
+    const CommonLogic::SimTime endsIfSet = _base.now + CommonLogic::SimDuration::Minutes(CommonLogic::RUN_MINUTES[run]);
+    const std::wstring detail = L"ends " + ClockText(endsIfSet, _base.now, _base.startSinceMonday);
+    const float textRight = row.right - buttonWidth - spacing;
+    _ui.LabelLine({row.left, row.top, textRight, row.top + row.Height() * 0.5f}, name, smallBold, theme.text);
+    _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, textRight, row.bottom}, detail, smallRegular, theme.mutedText);
+    if (_ui.Button(NeuronClient::MakeId("site-sheet-set-run", static_cast<std::uint64_t>(run)),
+                   {row.right - buttonWidth, row.top, row.right, row.bottom}, L"Set", NeuronClient::Emphasis::Secondary))
+    {
+      _result.setRun = static_cast<std::int32_t>(run);
+    }
+    y = row.bottom + spacing * 0.5f;
   }
 }
 
@@ -675,7 +778,9 @@ void SiteSheet::ShowFacts(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   const float boldHeight = _ui.Measure(L"0", bold, _area.Width()).height;
   const float boxHeight = 2.0f * padding + smallHeight + boldHeight + smallHeight * 2.0f;
 
-  const std::vector<Rect> top = NeuronClient::Columns({_area.left, _area.top, _area.right, _area.top + boxHeight}, 2, gap);
+  // A level that needs parts shows them in a third box beside the goods (C-67).
+  const std::vector<Rect> top =
+    NeuronClient::Columns({_area.left, _area.top, _area.right, _area.top + boxHeight}, _offer.parts > 0 ? 3 : 2, gap);
   const std::vector<Rect> bottom =
     NeuronClient::Columns({_area.left, _area.top + boxHeight + gap, _area.right, _area.top + 2.0f * boxHeight + gap}, 2, gap);
 
@@ -729,6 +834,11 @@ void SiteSheet::ShowFacts(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       spareLine(_offer.cost.materialsTenths, materials), 1, theme.mutedText);
   box(top[1], L"PROPELLANT", UnitsText(_offer.cost.propellantTenths), L"of " + UnitsText(propellant.amountTenths),
       spareLine(_offer.cost.propellantTenths, propellant), 2, theme.mutedText);
+  if (_offer.parts > 0)
+  {
+    box(top[2], L"PARTS", std::to_wstring(_offer.parts), std::format(L"of {}", _base.parts), L"The Shipyard makes them", 0,
+        _offer.parts > _base.parts ? theme.needs : theme.mutedText);
+  }
   box(bottom[0], L"BUILD TIME", DurationText(_offer.duration), L"", WhenText(_offer, _base.now, _base.startSinceMonday), 0,
       theme.mutedText);
 
@@ -826,6 +936,10 @@ void SiteSheet::ShowFactRows(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   };
   row(L"MATERIALS", spare(_offer.cost.materialsTenths, _base.pool.materials));
   row(L"PROPELLANT", spare(_offer.cost.propellantTenths, _base.pool.propellant));
+  if (_offer.parts > 0)
+  {
+    row(L"PARTS", std::format(L"{} of {} · the Shipyard makes them", _offer.parts, _base.parts));
+  }
   const std::wstring when = WhenText(_offer, _base.now, _base.startSinceMonday);
   row(L"BUILD TIME", when.empty() ? DurationText(_offer.duration) : DurationText(_offer.duration) + L" · " + when);
   std::wstring staff = std::format(L"{} of {}", _offer.staffAfter, _offer.staffHoused);

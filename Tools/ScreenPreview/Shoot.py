@@ -37,11 +37,43 @@ SHOTS = {
   'd-base-second-mine': ('base-run', 'desktop', ['tap:+ Build', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
   't-base-second-mine': ('base-run', 'tablet', ['site:3', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
   'p-base-second-mine': ('base-run', 'phone', ['at:90,572', 'tap:Mine', 'tap:Add to build queue', 'advance:60']),
+  # D406: the first Mine idle once its half-day run has ended, and its sheet's Run tab.
+  'd-base-run-idle': ('base-run', 'desktop', ['advance:900', 'site:1']),
+  't-base-run-idle': ('base-run', 'tablet', ['advance:900', 'site:1']),
+  'p-base-run-idle': ('base-run', 'phone', ['advance:900', 'site:1']),
+  # D411, D412: a survey ship braking for Veil, turned about with its drive lit, on its course.
+  'd-system-ship-braking': ('system-run-ships', 'desktop', ['tap:Survey Veil', 'tap:Send', 'advance:150', 'key:2', 'settle']),
+  't-system-ship-braking': ('system-run-ships', 'tablet', ['tap:Survey Veil', 'tap:Send', 'advance:150', 'key:2', 'settle']),
+  'p-system-ship-braking': ('system-run-ships', 'phone', ['tap:Survey Veil', 'tap:Send', 'advance:150', 'key:2', 'settle']),
   # The board (Station-Work 7.4, C-62): every module and level, opened from the sites and the staff.
   'd-base-board': ('base-run', 'desktop', ['tap:Build sites']),
   't-base-board': ('base-week1', 'tablet', ['tap:Build sites']),
   'p-base-board': ('base-run', 'phone', ['line:Command 1']),
   't-system-board': ('system-run', 'tablet', ['tap:Build sites']),
+  # Parts on screen (Station-Work 7.4, C-67): the Shipyard's batch, opened from the hint; Ice Works 5's parts; the count.
+  'd-shipyard-parts': ('system-run-charter-settler', 'desktop', ['tap:Build a settler']),
+  't-shipyard-parts': ('system-run-charter-settler', 'tablet', ['tap:Build a settler']),
+  'p-shipyard-parts': ('system-run-charter-settler', 'phone', ['seek:Build a settler', 'tap:Build a settler']),
+  't-site-parts': ('system-run-charter-settler', 'tablet', ['at:1716,1428']),
+  't-board-parts': ('system-run-charter-settler', 'tablet', ['tap:Build sites']),
+  # The ground (Station-Work 7.4, C-61): the disc, its fields, readings, works, foot and power, from the Power row.
+  # Read: three fields prospected from the sheet, and the Mine's field shown with its run.
+  'd-ground': ('system-run-charter-settler', 'desktop', ['tap:Power']),
+  't-ground': ('system-run-charter-settler', 'tablet', ['tap:Power']),
+  'p-ground': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites']),
+  'd-ground-read': ('system-run-charter-settler', 'desktop', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
+  't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
+  'p-ground-read': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', 'tap:Look', 'tap:6', 'tap:Look', 'tap:5', 'tap:Look', 'advance:1', 'tap:10']),
+  't-ground-start': ('system-run', 'tablet', ['tap:Power']),
+  # The ground's firsts (C-63): each hint on the rail where it first shows, and its tap, which opens the ground on its field.
+  't-first-run': ('system-run-first-run', 'tablet', []),
+  't-first-look': ('system-run-first-look', 'tablet', []),
+  't-first-look-tap': ('system-run-first-look', 'tablet', ['tap:Read the ground with the Array']),
+  'p-first-look-tap': ('system-run-first-look', 'phone', ['seek:Read the ground', 'tap:Read the ground with the Array']),
+  't-first-move': ('system-run-first-move', 'tablet', []),
+  # The sky look (C-63): a far body's card points the home's Array at it, for a look.
+  't-sky-look': ('system-run-charter-settler', 'tablet', ['tap:System map', 'settle', 'body:Marrow']),
+  'p-sky-look': ('system-run-charter-settler', 'phone', ['tap:System map', 'settle', 'body:Marrow']),
   'p-topbar-stores': ('topbar-stores', 'phone', []),
   't-topbar-stores': ('topbar-stores', 'tablet', []),
   'd-system-two': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
@@ -216,6 +248,14 @@ SHOTS = {
   # The phone turned to landscape on the map (M53, H5), and the star off the desktop's view (M50).
   'p-map-rotated': ('system-run', 'phone', ['tap:System map', 'settle', 'resize:1688x780', 'settle']),
   'd-map-valen-offscreen': ('system-run', 'desktop', ['tap:System map', 'settle', 'pan:-2200,0', 'settle']),
+  # D415: a shadow out towards the raiders' scout, burning, and a scout of Veil braking for home, each on
+  # its trip with its tag.
+  'd-system-shadow-out': ('system-run-shadow', 'desktop', ['tap:System map', 'settle']),
+  't-system-shadow-out': ('system-run-shadow', 'tablet', ['tap:System map', 'settle']),
+  'p-system-shadow-out': ('system-run-shadow', 'phone', ['tap:System map', 'settle']),
+  'd-system-scout-home': ('system-run-scout-home', 'desktop', ['tap:System map', 'settle']),
+  't-system-scout-home': ('system-run-scout-home', 'tablet', ['tap:System map', 'settle']),
+  'p-system-scout-home': ('system-run-scout-home', 'phone', ['tap:System map', 'settle']),
 }
 
 

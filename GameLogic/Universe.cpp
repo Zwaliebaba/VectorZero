@@ -411,6 +411,8 @@ std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std:
   Pay(StoreOf(region, CommonLogic::Resource::Materials).value_or(0), cost.materialsTenths);
   Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), cost.propellantTenths);
   const std::int32_t level = outpost.Enqueue(_kind, _site, _urgent, _field);
+  // A level from the fourth up at home spends its parts (D389; C-66), checked as PartsShort above.
+  outpost.AddParts(-CommonLogic::PartsFor(_kind, level, StateOf(outpost).atHome));
   outpost.StartWaiting(_outpost, m_now, m_queue);
   ReportOutposts(region);
   return level;
@@ -457,6 +459,9 @@ Universe::CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind, std
     static_cast<void>(m_queue.Cancel(*completion));
   }
   const CommonLogic::ModuleCost refund = CommonLogic::CancelRefund(_kind, canceled->level, canceled->done.has_value());
+  // Its parts come back as its goods do (D389; C-66).
+  outpost.AddParts(
+    CommonLogic::PartsRefund(CommonLogic::PartsFor(_kind, canceled->level, StateOf(outpost).atHome), canceled->done.has_value()));
   const CommonLogic::PlaceId region = RegionOf(outpost);
   if (const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials))
   {
@@ -960,6 +965,7 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
   {
     CommonLogic::QueuedShipReport entry;
     entry.kind = order.kind;
+    entry.parts = order.parts;
     if (order.completion.has_value())
     {
       // A handle carries the time its event fires: the ship under way is done then.
@@ -968,10 +974,10 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
     }
     if (!entry.done.has_value())
     {
-      shipyardFree = shipyardFree + CommonLogic::ShipBuildDuration(order.kind);
+      shipyardFree = shipyardFree + ShipOrderDuration(order);
     }
     entry.finishes = entry.done.value_or(shipyardFree);
-    entry.refund = CommonLogic::ShipCancelRefund(order.kind, order.completion.has_value());
+    entry.refund = ShipOrderRefund(order);
     report.ships.push_back(entry);
   }
   // The ships whose berths it holds: docked, flying or founding.
@@ -1088,7 +1094,9 @@ std::int32_t Universe::BerthsOf(std::uint32_t _outpost) const
 
 std::int32_t Universe::BerthsUsed(std::uint32_t _outpost) const
 {
-  std::size_t used = m_shipyards.at(_outpost).queue.size();
+  // A batch of parts takes a slot of the queue and no berth (C-66).
+  auto used = static_cast<std::size_t>(
+    std::ranges::count_if(m_shipyards.at(_outpost).queue, [](const ShipOrder& _order) { return !_order.IsBatch(); }));
   for (std::uint32_t index = 0; index < m_ships.size(); ++index)
   {
     const Ship& ship = m_ships[index];
@@ -1133,6 +1141,58 @@ std::expected<std::size_t, CommonLogic::ShipRefusal> Universe::OrderShip(std::ui
   return queue.size() - 1;
 }
 
+std::optional<CommonLogic::ShipRefusal> Universe::PartsRefusalAt(std::uint32_t _outpost) const
+{
+  using CommonLogic::ShipRefusal;
+  if (_outpost >= m_outposts.size())
+  {
+    return ShipRefusal::NoSuchOutpost;
+  }
+  const CommonLogic::OutpostState state = StateOf(m_outposts[_outpost]);
+  if (const std::optional<ShipRefusal> refusal = CommonLogic::PartsRefusalFor(state))
+  {
+    return refusal;
+  }
+  const std::int32_t parts = CommonLogic::PartsBatchSize(state.Level(CommonLogic::ModuleKind::Shipyard));
+  if (!CanPayAboveReserves(RegionOf(m_outposts[_outpost]), CommonLogic::PartsBatchCost(parts)))
+  {
+    return ShipRefusal::GoodsShort;
+  }
+  return std::nullopt;
+}
+
+std::expected<std::size_t, CommonLogic::ShipRefusal> Universe::OrderParts(std::uint32_t _outpost)
+{
+  if (const std::optional<CommonLogic::ShipRefusal> refusal = PartsRefusalAt(_outpost))
+  {
+    return std::unexpected(*refusal);
+  }
+  const std::int32_t parts = CommonLogic::PartsBatchSize(m_outposts[_outpost].Level(CommonLogic::ModuleKind::Shipyard));
+  Exchange(RegionOf(m_outposts[_outpost]), CommonLogic::PartsBatchCost(parts), {});
+  std::vector<ShipOrder>& queue = m_shipyards[_outpost].queue;
+  queue.push_back(ShipOrder{CommonLogic::ShipKind::Survey, std::nullopt, parts});
+  StartShip(_outpost);
+  ReportOutposts(RegionOf(m_outposts[_outpost])); // the Shipyard changed (ADR-034)
+  return queue.size() - 1;
+}
+
+CommonLogic::SimDuration Universe::ShipOrderDuration(const ShipOrder& _order) noexcept
+{
+  return _order.IsBatch() ? CommonLogic::PartsBatchDuration() : CommonLogic::ShipBuildDuration(_order.kind);
+}
+
+CommonLogic::ModuleCost Universe::ShipOrderRefund(const ShipOrder& _order) noexcept
+{
+  return _order.IsBatch() ? CommonLogic::PartsBatchCancelRefund(_order.parts, _order.completion.has_value())
+                          : CommonLogic::ShipCancelRefund(_order.kind, _order.completion.has_value());
+}
+
+std::int64_t Universe::ShipBuiltValue(const ShipOrder& _order) noexcept
+{
+  // A batch's completion carries its parts, negated, where a ship's carries its kind (C-66).
+  return _order.IsBatch() ? -std::int64_t{_order.parts} : static_cast<std::int64_t>(_order.kind);
+}
+
 std::expected<CommonLogic::ModuleCost, CommonLogic::ShipCancelRefusal> Universe::CancelShip(std::uint32_t _outpost, std::size_t _place)
 {
   if (_outpost >= m_outposts.size())
@@ -1150,7 +1210,7 @@ std::expected<CommonLogic::ModuleCost, CommonLogic::ShipCancelRefusal> Universe:
     static_cast<void>(m_queue.Cancel(*order.completion));
   }
   queue.erase(queue.begin() + static_cast<std::ptrdiff_t>(_place));
-  const CommonLogic::ModuleCost refund = CommonLogic::ShipCancelRefund(order.kind, order.completion.has_value());
+  const CommonLogic::ModuleCost refund = ShipOrderRefund(order);
   Exchange(RegionOf(m_outposts[_outpost]), {}, refund);
   StartShip(_outpost);
   ReportOutposts(RegionOf(m_outposts[_outpost]));
@@ -1510,8 +1570,7 @@ void Universe::StartShip(std::uint32_t _outpost)
     return;
   }
   ShipOrder& next = queue.front();
-  next.completion = m_queue.Schedule(m_now, m_now + CommonLogic::ShipBuildDuration(next.kind), EventKind::ShipBuilt, _outpost,
-                                     static_cast<std::int64_t>(next.kind));
+  next.completion = m_queue.Schedule(m_now, m_now + ShipOrderDuration(next), EventKind::ShipBuilt, _outpost, ShipBuiltValue(next));
 }
 
 std::int64_t Universe::ShipFlightChargeTenths(const Ship& _ship, const CommonLogic::Flight& _flight) noexcept
@@ -1537,7 +1596,16 @@ void Universe::FireShipBuilt(std::uint32_t _outpost, EventHandle _event)
   }
   std::vector<ShipOrder>& queue = m_shipyards[_outpost].queue;
   const CommonLogic::ShipKind kind = queue.front().kind;
+  const std::int32_t parts = queue.front().parts;
   queue.erase(queue.begin());
+  if (parts > 0)
+  {
+    // A batch adds its parts to the home's count, and builds no ship (C-66).
+    m_outposts[_outpost].AddParts(parts);
+    StartShip(_outpost);
+    ReportOutposts(RegionOf(m_outposts[_outpost]));
+    return;
+  }
 
   const Settlement& settlement = m_world.SettlementAt(m_outposts[_outpost].SettlementOf());
   Ship built;
@@ -3010,8 +3078,7 @@ bool Universe::IsConsistent() const
           return false;
         }
         const ShipOrder& first = m_shipyards[_event.subject].queue.front();
-        return first.completion == _event.Handle() && _event.value == static_cast<std::int64_t>(first.kind) &&
-               ++shipsBuilt[_event.subject] == 1;
+        return first.completion == _event.Handle() && _event.value == ShipBuiltValue(first) && ++shipsBuilt[_event.subject] == 1;
       }
       case EventKind::ShipArrives:
       {
