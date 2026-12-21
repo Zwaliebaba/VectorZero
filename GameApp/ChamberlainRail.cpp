@@ -3,6 +3,7 @@
 #include "ChamberlainRail.h"
 
 #include "BaseModel.h"
+#include "BriefingText.h"
 #include "Flight.h"
 #include "Module.h"
 #include "PlaceView.h"
@@ -239,10 +240,18 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
   switch (_hint.kind)
   {
   case HintKind::Threat:
-    item.title = L"Unknown ships are coming";
-    item.detail = L"Answer them, or let the standing order act. Tap to see what each answer would do.";
+  {
+    // The first raid answers with a call sign, and the hint calls it by that name, as its card does (D414).
+    const std::span<const CommonLogic::SituationReading> situations = _feed.view->Situations();
+    const std::optional<CommonLogic::ForceId> contact =
+      _hint.situation < situations.size() ? situations[_hint.situation].report.situation.contact : std::nullopt;
+    const std::optional<std::wstring> callSign = contact.has_value() ? CallSignOf(_feed, *contact) : std::nullopt;
+    item.title = callSign.has_value() ? *callSign + L" is coming" : std::wstring(L"Unknown ships are coming");
+    item.detail = std::format(L"Answer {}, or let the standing order act. Tap to see what each answer would do.",
+                              callSign.has_value() ? L"it" : L"them");
     item.jump = {RailJump::Kind::Answer, _hint.situation, std::nullopt};
     break;
+  }
   case HintKind::OldLight:
     item.title = L"What you see is old light";
     item.detail = L"Those ships were where the map shows them hours ago: their light took that long to get here. They have "

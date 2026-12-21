@@ -72,4 +72,17 @@ struct CardText
 /// Whether a raid's card may call its ships raiders (D397): their contact is named, or the raid laid a
 /// siege, which only raiders do. Until then they are unknown ships.
 [[nodiscard]] bool RaidersNamed(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed);
+
+/// The contact of the first inbound raid the seat heard of: the unknown contact whose situation
+/// opened first. On the first week it is the day-3 scout (D184).
+[[nodiscard]] std::optional<CommonLogic::ForceId> FirstRaidContact(const SeatFeed& _feed);
+
+/// The name of the ship of the first expedition whose call sign the first raid's contact answers with
+/// (D414, Game/Story.md section 6).
+inline constexpr std::wstring_view CALL_SIGN = L"Errand";
+
+/// The name _contact answers to, if it answers (D414): the first inbound raid's contact answers with
+/// CALL_SIGN from the moment the seat hears of it, and keeps it once it is named a raider. Every other
+/// contact gives none, and is unknown ships or raiders by D399.
+[[nodiscard]] std::optional<std::wstring> CallSignOf(const SeatFeed& _feed, CommonLogic::ForceId _contact);
 } // namespace GameApp

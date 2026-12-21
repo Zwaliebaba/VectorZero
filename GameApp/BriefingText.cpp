@@ -110,6 +110,31 @@ bool ContactNamed(const CommonLogic::PlaceView& _view, CommonLogic::ForceId _con
   return known != nullptr && known->identification.empire != CommonLogic::TRADER_EMPIRE;
 }
 
+std::optional<CommonLogic::ForceId> FirstRaidContact(const SeatFeed& _feed)
+{
+  std::optional<CommonLogic::ForceId> first;
+  std::optional<CommonLogic::SimTime> opened;
+  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
+  {
+    const CommonLogic::Situation& situation = reading.report.situation;
+    if (situation.about.kind == CommonLogic::SituationKind::UnknownContactInbound && (!opened.has_value() || situation.opened < *opened))
+    {
+      first = situation.contact;
+      opened = situation.opened;
+    }
+  }
+  return first;
+}
+
+std::optional<std::wstring> CallSignOf(const SeatFeed& _feed, CommonLogic::ForceId _contact)
+{
+  if (FirstRaidContact(_feed) != _contact)
+  {
+    return std::nullopt;
+  }
+  return std::wstring(CALL_SIGN);
+}
+
 bool RaidersNamed(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed)
 {
   if (_card.sacked || _card.lost || EndingOf(_card, _feed).siege != nullptr)
@@ -128,7 +153,11 @@ namespace
   switch (_card.kind)
   {
   case CommonLogic::CardKind::Raid:
-    return std::format(L"Unknown ships heading for {}", region);
+  {
+    // The first raid's contact goes by the name it answers to (D414).
+    const std::optional<std::wstring> callSign = _card.contact.has_value() ? CallSignOf(_feed, *_card.contact) : std::nullopt;
+    return std::format(L"{} heading for {}", callSign.value_or(L"Unknown ships"), region);
+  }
   case CommonLogic::CardKind::RaidOver:
   {
     const std::span<const CommonLogic::LastTransmissionReading> last = _feed.view->LastTransmissions();
@@ -137,8 +166,12 @@ namespace
       return std::format(L"Raid on {}: over \u2014 {} lost", region,
                          BodyName(*_feed.system, last[_card.lastTransmission].transmission.settlement));
     }
-    // Ships nobody has named are unknown ships, not raiders, until a siege or a sighting names them (D397).
-    const std::wstring raid = RaidersNamed(_card, _feed) ? std::format(L"Raid on {}", region) : std::format(L"Unknown ships at {}", region);
+    // Ships nobody has named are unknown ships, not raiders, until a siege or a sighting names them (D397);
+    // the first raid's contact keeps the name it answers to throughout (D414).
+    const std::optional<std::wstring> callSign = _card.contact.has_value() ? CallSignOf(_feed, *_card.contact) : std::nullopt;
+    const std::wstring raid = callSign.has_value()         ? std::format(L"{} at {}", *callSign, region)
+                              : RaidersNamed(_card, _feed) ? std::format(L"Raid on {}", region)
+                                                           : std::format(L"Unknown ships at {}", region);
     const bool held = !_card.sacked && !EndingOf(_card, _feed).boughtOff;
     if (held && _card.endedBecause == CommonLogic::SituationEnd::Lost)
     {
@@ -284,7 +317,9 @@ std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed
   if (lastInbound != nullptr && lastInbound->ended.has_value())
   {
     const std::wstring where = place(*lastInbound);
-    const std::wstring_view who = RaidersNamed(_card, _feed) ? L"The raiders" : L"The unknown ships";
+    const std::optional<std::wstring> callSign = _card.contact.has_value() ? CallSignOf(_feed, *_card.contact) : std::nullopt;
+    const std::wstring who = callSign.value_or(RaidersNamed(_card, _feed) ? L"The raiders" : L"The unknown ships");
+    const std::wstring_view were = callSign.has_value() ? L"was" : L"were"; // one ship by its name (D414)
     std::wstring done;
     if (lastInbound->applied.has_value())
     {
@@ -317,7 +352,7 @@ std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed
     case CommonLogic::SituationEnd::TurnedAway:
       return std::format(L"{} turned away at {}, before {}.", who, when(*lastInbound->ended), where) + done;
     case CommonLogic::SituationEnd::Lost:
-      return std::format(L"{} were lost from view at {}, bound for {}.", who, when(*lastInbound->ended), where) + done;
+      return std::format(L"{} {} lost from view at {}, bound for {}.", who, were, when(*lastInbound->ended), where) + done;
     default:
       break;
     }

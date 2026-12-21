@@ -28,7 +28,7 @@ namespace GameApp
 struct RaidTag
 {
   std::wstring name;  // "RAIDERS"
-  std::wstring line;  // "inbound for Cradle · Day 4 09:42", "besieging Cradle"; empty once over
+  std::wstring line;  // "inbound for Cradle · Day 4 09:42", "besieging Cradle"; once over, "leaving Cradle" (D413)
   bool spent = false; // the raid is over: its course and corridor are no longer drawn
   // The story's one planted line (C-11, Game/Story.md section 6), on the first inbound raid the seat
   // heard of and no other: "It answers with the call sign of a ship of the first expedition."
