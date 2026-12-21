@@ -447,7 +447,9 @@ public:
 class RaidBench
 {
 public:
-  RaidBench()
+  /// _later: an earlier raid, by another contact, was heard and is over, so this one is not the first
+  /// raid and answers with no call sign: it is unknown ships or raiders by D399, not Errand (D414).
+  explicit RaidBench(bool _later = false)
     : valen(CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen)),
       cradle(valen.FindBody("Cradle").value_or(CommonLogic::BodyId{})),
       seen(SimTime::Start() + SimDuration::Hours(39) + SimDuration::Minutes(4))
@@ -476,6 +478,18 @@ public:
     track.strengthHighPoints = 2;
     view.Receive(track, seen + SimDuration::Minutes(4));
 
+    if (_later)
+    {
+      Cl::Situation earlier;
+      earlier.id = EARLIER_SITUATION;
+      earlier.about = {Cl::SituationKind::UnknownContactInbound, cradle.index};
+      earlier.contact = EARLIER;
+      earlier.opened = seen - SimDuration::Days(2);
+      earlier.actBy = earlier.opened + SimDuration::Hours(32);
+      earlier.ended = earlier.opened + SimDuration::Hours(20);
+      earlier.endedBecause = Cl::SituationEnd::TurnedAway;
+      Hear(earlier);
+    }
     situation.about = {Cl::SituationKind::UnknownContactInbound, cradle.index};
     situation.contact = SCOUT;
     situation.observation = Cl::Observation{seen, track.positionMeters, Cl::Brightness::HardBurn, false};
@@ -536,6 +550,8 @@ public:
 
   static constexpr CommonLogic::PlaceId REGION{0};
   static constexpr CommonLogic::ForceId SCOUT{1};
+  static constexpr CommonLogic::ForceId EARLIER{2};       // the first raid's contact, in a later raid's bench
+  static constexpr std::uint32_t EARLIER_SITUATION = 100; // its situation
   static constexpr SimDuration START = SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
 
   CommonLogic::StarSystem valen;
@@ -559,7 +575,7 @@ public:
     const auto decision = std::ranges::find(items, RailSection::Decision, &RailItem::section);
     Assert::IsTrue(decision != items.end());
     // D49: it says only what the seat knows, in the Briefing's words.
-    Assert::AreEqual(std::wstring(L"Unknown ships heading for Cradle"), decision->title);
+    Assert::AreEqual(std::wstring(L"Errand heading for Cradle"), decision->title, L"The first raid answers as Errand (D414)");
     Assert::IsTrue(decision->decideBy.has_value() && *decision->decideBy <= *bench.situation.actBy);
     Assert::IsFalse(decision->changeBy);
     Assert::IsTrue(decision->lightLeft == bench.seen);
@@ -634,7 +650,7 @@ public:
   {
     // D163: the scout reaches Cradle and lays siege. The unknown ships give way to the siege, and
     // the raid is not over; "Raid on Cradle: over" comes when the siege ends.
-    RaidBench bench;
+    RaidBench bench{true};
     const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
     CommonLogic::Situation inbound = bench.situation;
     inbound.applied = CommonLogic::Response::StandTo;
@@ -670,7 +686,7 @@ public:
   {
     // D167: the siege of Cradle ends with a sack, the raiders gone with what they took. The raid is one
     // card of news that tells the sack, and the sack is not a card of its own.
-    RaidBench bench;
+    RaidBench bench{true};
     const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
     CommonLogic::Situation inbound = bench.situation;
     inbound.applied = CommonLogic::Response::StandTo;
@@ -740,7 +756,7 @@ public:
     }};
     for (const Case& raid : cases)
     {
-      RaidBench bench;
+      RaidBench bench{true};
       // A lost place is an outpost of the region, Veil: a home is never lost.
       const CommonLogic::BodyId place =
         raid.scuttled.has_value() ? bench.valen.FindBody("Veil").value_or(CommonLogic::BodyId{}) : bench.cradle;
@@ -842,7 +858,7 @@ public:
     }};
     for (const Case& raid : cases)
     {
-      RaidBench bench;
+      RaidBench bench{true};
       const SimTime ended = bench.situation.opened + SimDuration::Hours(20);
       CommonLogic::Situation inbound = bench.situation;
       inbound.applied = raid.answer;
@@ -1031,7 +1047,7 @@ public:
     // spent, and its line is no longer drawn. RaidWords is the one place these are made. While inbound,
     // the tag states the hour the decision states it could reach Cradle from (M44). D397: it is
     // "UNKNOWN SHIPS" until it is named, and the siege it lays names it "RAIDERS", for good.
-    RaidBench bench;
+    RaidBench bench{true};
     GameApp::SeatFeed feed = bench.Feed();
     feed.startSinceMonday = RaidBench::START;
     const std::optional<GameApp::RaidTag> inbound = GameApp::RaidWords(feed, RaidBench::SCOUT);
@@ -1113,7 +1129,7 @@ public:
     // D397: a sighting shows that something is there, not whose it is (D27). The map names a raid's
     // contact "RAIDERS" only once a shadow's or an operation's sighting names it of an empire that is
     // not the trader's; while inbound, and once its raid is over unnamed, it is "UNKNOWN SHIPS".
-    RaidBench bench;
+    RaidBench bench{true};
     Assert::AreEqual(std::wstring(L"UNKNOWN SHIPS"), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name);
     const SimTime met = bench.situation.opened + SimDuration::Minutes(5);
     bench.Sighted(RaidBench::SCOUT, CommonLogic::TRADER_EMPIRE, met);
@@ -1122,7 +1138,7 @@ public:
                      L"The trader's name is no raider's");
     Assert::IsFalse(GameApp::ContactNamed(bench.view, RaidBench::SCOUT));
 
-    RaidBench named;
+    RaidBench named{true};
     const SimTime sighted = named.situation.opened + SimDuration::Minutes(5);
     named.Sighted(RaidBench::SCOUT, CommonLogic::EmpireId{1}, sighted);
     named.later = sighted + SimDuration::Minutes(1);
@@ -1130,7 +1146,7 @@ public:
     Assert::AreEqual(std::wstring(L"RAIDERS"), GameApp::RaidWords(named.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name);
 
     // A raid over with no siege and no sighting stays unknown ships, its line spent.
-    RaidBench gone;
+    RaidBench gone{true};
     CommonLogic::Situation inbound = gone.situation;
     inbound.ended = gone.situation.opened + SimDuration::Hours(3);
     inbound.endedBecause = CommonLogic::SituationEnd::TurnedAway;
@@ -1144,9 +1160,9 @@ public:
   TEST_METHOD(TheFirstInboundRaidCarriesTheStorysPlantedLine)
   {
     // C-11 (Game/Story.md, section 6): the one planted line rides on the first inbound raid the seat
-    // heard of, the day-3 scout, and on no raid after it.
+    // heard of, the day-3 scout, and on no raid after it. It names the ship whose call sign it is (D414).
     RaidBench bench;
-    constexpr std::wstring_view PLANTED = L"It answers with the call sign of a ship of the first expedition.";
+    constexpr std::wstring_view PLANTED = L"It answers with the call sign of Errand, a ship of the first expedition.";
     Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
 
     constexpr CommonLogic::ForceId SECOND{2};
@@ -1161,6 +1177,54 @@ public:
     Assert::IsTrue(second.has_value() && second->name == L"UNKNOWN SHIPS");
     Assert::IsTrue(second.value_or(GameApp::RaidTag{}).planted.empty(), L"A later raid carries no planted line");
     Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
+  }
+
+  TEST_METHOD(TheFirstRaidAnswersAsErrandToTheEnd)
+  {
+    // D414: the first raid's contact answers with the call sign of Errand, a ship of the first
+    // expedition, and goes by that name on the map and on its cards from the moment the seat hears of
+    // it, through the siege it lays, to its end; one ship by its name, so "was", not "were".
+    RaidBench bench;
+    const auto titled = [](const std::vector<RailItem>& _items, std::wstring_view _title)
+    { return std::ranges::find(_items, _title, &RailItem::title) != _items.end(); };
+    Assert::AreEqual(std::wstring(L"ERRAND"), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).name);
+    Assert::IsTrue(titled(GameApp::RaidRailItems(bench.Feed(), RaidBench::START), L"Errand heading for Cradle"));
+
+    CommonLogic::Situation siege;
+    const SimTime arrived = LaySiege(bench, 200, siege);
+    bench.later = arrived + SimDuration::Days(1);
+    const std::optional<GameApp::RaidTag> besieging = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
+    Assert::AreEqual(std::wstring(L"ERRAND"), besieging.value_or(GameApp::RaidTag{}).name, L"The siege does not rename it");
+    Assert::AreEqual(std::wstring(L"besieging Cradle"), besieging.value_or(GameApp::RaidTag{}).line);
+
+    RaidBench lost;
+    CommonLogic::Situation inbound = lost.situation;
+    inbound.applied = CommonLogic::Response::StandTo;
+    inbound.ended = lost.situation.opened + SimDuration::Hours(20);
+    inbound.endedBecause = CommonLogic::SituationEnd::Lost;
+    lost.Hear(inbound);
+    lost.later = *inbound.ended + SimDuration::Minutes(5);
+    const std::vector<RailItem> items = GameApp::RaidRailItems(lost.Feed(), RaidBench::START);
+    const auto over = std::ranges::find(items, std::wstring_view(L"Errand at Cradle: lost from view"), &RailItem::title);
+    Assert::IsTrue(over != items.end() && over->detail.starts_with(L"Errand was lost from view at "));
+
+    // The first-encounter hint calls it by the same name; a later raid's hint, unknown ships.
+    const auto threatHint = [](const RaidBench& _bench)
+    {
+      CommonLogic::ChamberlainHint threat;
+      threat.kind = CommonLogic::HintKind::Threat;
+      const std::span<const CommonLogic::SituationReading> situations = _bench.view.Situations();
+      const auto scout = std::ranges::find(situations, std::optional{RaidBench::SCOUT},
+                                           [](const CommonLogic::SituationReading& _reading) { return _reading.report.situation.contact; });
+      threat.situation = static_cast<std::uint32_t>(scout - situations.begin());
+      return GameApp::HintRailItem(threat, _bench.Feed(), RaidBench::START);
+    };
+    const RailItem first = threatHint(RaidBench{});
+    Assert::AreEqual(std::wstring(L"Errand is coming"), first.title);
+    Assert::IsTrue(first.detail.starts_with(L"Answer it, "));
+    const RailItem later = threatHint(RaidBench{true});
+    Assert::AreEqual(std::wstring(L"Unknown ships are coming"), later.title);
+    Assert::IsTrue(later.detail.starts_with(L"Answer them, "));
   }
 
   TEST_METHOD(TheFirstHintCarriesNoPremise)

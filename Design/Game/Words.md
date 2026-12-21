@@ -25,7 +25,7 @@ The rows the game still draws bind (D341). The owner's decision of 5 December 20
 | 3:2 | **up to 3 to 2 against** | Fight when outnumbered by up to half again. |
 | 2:1 | **up to 2 to 1 against** | Fight when outnumbered by up to twice. |
 | any | **at any odds** | Always fight. |
-| unknown contact inbound | **Unknown ships heading for {place}** | Ships nobody has identified could reach one of your places within a day. |
+| unknown contact inbound | **Unknown ships heading for {place}** | Ships nobody has identified could reach one of your places within a day. The first raid reads **Errand heading for {place}**, by the call sign it answers with (D414). |
 | settlement under assault | **{Place} under siege** | Raiders are at the place and its clock is running. |
 | settlement threatened | **Help for {place}** | Whether the region's reserve goes to a threatened place, and when. |
 | convoy threatened | **{Convoy} in danger** | Something is waiting in the approach your convoy is about to enter. |

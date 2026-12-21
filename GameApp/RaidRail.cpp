@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cwctype>
 #include <format>
 #include <optional>
 #include <span>
@@ -270,7 +271,7 @@ void FillChoice(AnswerChoice& _choice, const CommonLogic::AnswerComparison& _com
 
 /// The story's one planted line (C-11, D275, D277; Game/Story.md section 6): a signal the seat's
 /// sensor received, so it says nothing the seat could not know.
-constexpr std::wstring_view FIRST_EXPEDITION_LINE = L"It answers with the call sign of a ship of the first expedition.";
+constexpr std::wstring_view FIRST_EXPEDITION_LINE = L"It answers with the call sign of {}, a ship of the first expedition.";
 
 /// Slower than this against the place it raided, a contact is holding there, not on its way (D413).
 constexpr double HOLDING_SPEED_METERS_PER_SECOND = 10.0;
@@ -328,24 +329,6 @@ constexpr double AT_PLACE_METERS = 1'000.0;
   return {};
 }
 
-/// The contact of the first inbound raid the seat heard of: the unknown contact whose situation
-/// opened first. On the first week it is the day-3 scout (D184).
-[[nodiscard]] std::optional<CommonLogic::ForceId> FirstRaidContact(const SeatFeed& _feed)
-{
-  std::optional<CommonLogic::ForceId> first;
-  std::optional<SimTime> opened;
-  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
-  {
-    const CommonLogic::Situation& situation = reading.report.situation;
-    if (situation.about.kind == CommonLogic::SituationKind::UnknownContactInbound && (!opened.has_value() || situation.opened < *opened))
-    {
-      first = situation.contact;
-      opened = situation.opened;
-    }
-  }
-  return first;
-}
-
 } // namespace
 
 std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _contact)
@@ -397,9 +380,13 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
       { return _card.kind == CommonLogic::CardKind::RaidOver && _card.contact == _contact && RaidersNamed(_card, _feed); });
   }
   tag.name = named ? L"RAIDERS" : L"UNKNOWN SHIPS";
-  if (FirstRaidContact(_feed) == _contact)
+  // The first raid's contact answers with a call sign, and goes by it from then on, named or not (D414).
+  if (const std::optional<std::wstring> callSign = CallSignOf(_feed, _contact); callSign.has_value())
   {
-    tag.planted = FIRST_EXPEDITION_LINE;
+    tag.name = *callSign;
+    std::ranges::transform(tag.name, tag.name.begin(),
+                           [](wchar_t _letter) { return static_cast<wchar_t>(std::towupper(static_cast<std::wint_t>(_letter))); });
+    tag.planted = std::vformat(FIRST_EXPEDITION_LINE, std::make_wformat_args(*callSign));
   }
   if (inbound != nullptr)
   {

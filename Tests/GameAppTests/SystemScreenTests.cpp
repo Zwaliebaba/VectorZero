@@ -1229,7 +1229,7 @@ public:
     SystemBench bench(SYSTEM_TABLET);
     bench.HearScout(SCOUT);
     static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Tap(L"Unknown ships heading for Cradle"));
+    static_cast<void>(bench.Tap(L"Errand heading for Cradle")); // the first raid answers as Errand (D414)
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"How should Cradle meet them?"), L"The answer sheet is open");
     Assert::IsTrue(bench.Shows(L"Standing order: Raise the alert"), L"The standing order is one line");
@@ -2166,7 +2166,7 @@ public:
     Assert::IsTrue(contact.has_value() && contact->answer.has_value() && contact->answer->kind == GameApp::RailJump::Kind::Answer);
     Assert::IsTrue(contact.has_value() && contact->when.starts_with(L"Decide by"), L"Its decide-by, as the rail says it");
     // The story's one planted line, on the first inbound raid (C-11): on its card, drawn whole.
-    constexpr std::wstring_view PLANTED = L"It answers with the call sign of a ship of the first expedition.";
+    constexpr std::wstring_view PLANTED = L"It answers with the call sign of Errand, a ship of the first expedition.";
     Assert::AreEqual(std::wstring(PLANTED), contact.has_value() ? contact->planted : std::wstring());
     Assert::IsTrue(bench.Shows(PLANTED), L"The planted line is drawn on the card");
     static_cast<void>(bench.Tap(L"Answer"));
