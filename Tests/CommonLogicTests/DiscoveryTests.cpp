@@ -289,7 +289,7 @@ public:
     const std::size_t errand = status + 1 + 2 + 2 + 1 + 8;
     Assert::AreEqual(errand + 1, bytes.size());
     Assert::IsTrue(bytes[status] == std::byte{3} && bytes[errand] == std::byte{6});
-    Assert::IsFalse(Reads<CommonLogic::ShipReport>(With(bytes, status, 4)));
+    Assert::IsFalse(Reads<CommonLogic::ShipReport>(With(bytes, status, 5)));
     Assert::IsFalse(Reads<CommonLogic::ShipReport>(With(bytes, errand, 7)));
 
     for (const CommonLogic::SendRefusal refusal :

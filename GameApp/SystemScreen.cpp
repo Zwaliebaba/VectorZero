@@ -1559,8 +1559,9 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
                       (_card.members.empty() ? 0.0f : padding * 0.5f + _ui.TargetPixels());
   // The row under the actions: the sky look's (C-63), or the missing radio's (D423), which on the turned
   // phone's sheet stands beside the card's lines instead.
-  const float sky =
-    (_card.skyLooks.has_value() || (!_card.look.empty() && !m_layout.cardSheet)) ? padding * 0.5f + _ui.TargetPixels() : 0.0f;
+  const float sky = (_card.skyLooks.has_value() || ((!_card.look.empty() || !_card.countAgain.empty()) && !m_layout.cardSheet))
+                      ? padding * 0.5f + _ui.TargetPixels()
+                      : 0.0f;
   if (!m_layout.landscape)
   {
     // Portrait: the name and the age on one row, what it is, and the distance and light on one line.
@@ -1787,6 +1788,19 @@ void SystemScreen::ShowLastStrike(NeuronClient::Ui& _ui, const Rect& _row, const
 
 void SystemScreen::ShowLook(NeuronClient::Ui& _ui, const Rect& _row, const BodyCard& _card)
 {
+  // Where raiders fly from, a drone or a buoy counts them again, beside the strike (D432).
+  if (!_card.countAgain.empty() && !m_panes.empty())
+  {
+    if (_ui.Button(NeuronClient::MakeId("card-count-again"), _row, _card.countAgain, NeuronClient::Emphasis::Secondary))
+    {
+      m_discovery.Close();
+      m_strike.Close();
+      m_strikeReport.Close();
+      m_chronicle.Close();
+      m_send.Open({std::nullopt, _card.body});
+    }
+    return;
+  }
   // Never beside a sky look: that is of another group's body, and the story's first sites are the home's.
   if (!_card.look.empty() && !_card.skyLooks.has_value() &&
       _ui.Button(NeuronClient::MakeId("card-look"), _row, _card.look, NeuronClient::Emphasis::Secondary))

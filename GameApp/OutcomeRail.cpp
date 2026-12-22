@@ -47,8 +47,15 @@ namespace
 [[nodiscard]] std::wstring SurveyFound(const SeatFeed& _feed, const CommonLogic::SurveyReport& _report,
                                        std::optional<CommonLogic::GroupId> _homeGroup)
 {
-  std::wstring lost =
-    _report.guardPoints.has_value() ? std::format(L"Guard {}. They destroyed the survey ship.", *_report.guardPoints) : std::wstring{};
+  if (_report.by != CommonLogic::Surveyor::Ship && _feed.view->FindRaidSource(_report.body) != nullptr)
+  {
+    return _report.by == CommonLogic::Surveyor::Drone ? L"Your survey drone counted them." : L"Your buoy tells you when it changes.";
+  }
+  // Elsewhere a drone or a buoy finds what a survey ship does, and only the ship is one to lose.
+  std::wstring lost = _report.guardPoints.has_value() && _report.by != CommonLogic::Surveyor::Ship
+                        ? std::format(L"Raiders are there: {}.", *_report.guardPoints)
+                      : _report.guardPoints.has_value() ? std::format(L"Guard {}. They destroyed the survey ship.", *_report.guardPoints)
+                                                        : std::wstring{};
   if (_feed.view->FindRaidSource(_report.body) != nullptr)
   {
     return lost.empty() ? std::wstring(L"The raiders fly from here. No guard.") : L"The raiders fly from here. " + lost;
@@ -134,8 +141,12 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
     }
     RailItem item;
     item.section = RailSection::News;
-    item.title = _feed.view->FindRaidSource(survey.report.body) != nullptr ? Widen(RAIDER_BASE_NAME) + L" found"
-                                                                           : BodyName(*_feed.system, survey.report.body) + L" surveyed";
+    const bool raiders = _feed.view->FindRaidSource(survey.report.body) != nullptr;
+    const std::wstring name = BodyName(*_feed.system, survey.report.body);
+    item.title = !raiders                                          ? name + L" surveyed"
+                 : survey.report.by == CommonLogic::Surveyor::Ship ? Widen(RAIDER_BASE_NAME) + L" found"
+                 : survey.report.guardPoints.has_value()           ? std::format(L"{}: guard {}", name, *survey.report.guardPoints)
+                                                                   : name + L": no guard";
     item.detail = SurveyFound(_feed, survey.report, homeGroup);
     item.at = survey.received;
     item.jump = {RailJump::Kind::Place, 0, survey.report.body};

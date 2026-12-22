@@ -177,6 +177,14 @@ struct SituationReport
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// What made a survey (D432).
+enum class Surveyor : std::uint8_t
+{
+  Ship,  // a survey ship, which whoever holds the body destroys
+  Drone, // it is spent in any case
+  Buoy   // it stays, and surveys again as often as the strength there changes
+};
+
 /// What a survey ship found at a body (SA.3, ADR-032): the body, when it was surveyed, and whose
 /// settlement stands there, if one does. It is sent from the body to every seat of the ship's
 /// empire, and reaches each when the light does. What a find is worth is SA.4's.
@@ -186,8 +194,9 @@ struct SurveyReport
   SimTime surveyed;
   std::optional<EmpireId> settledBy;
   /// The strength of the hostile forces that hold a body with no settlement of the ship's empire: they
-  /// destroy the ship once its report has left (D418). Nothing where none does.
+  /// destroy a survey ship once its report has left (D418). Nothing where none does.
   std::optional<std::int32_t> guardPoints;
+  Surveyor by = Surveyor::Ship;
 
   [[nodiscard]] friend bool operator==(const SurveyReport&, const SurveyReport&) noexcept = default;
 

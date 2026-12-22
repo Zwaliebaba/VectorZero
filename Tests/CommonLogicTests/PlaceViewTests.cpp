@@ -593,8 +593,18 @@ public:
       return reader.IsGood() && reader.AtEnd() ? std::optional<CommonLogic::SurveyReport>{back} : std::nullopt;
     };
     Assert::IsTrue(read(guarded) == std::optional<CommonLogic::SurveyReport>{report});
-    guarded[10] = std::byte{4};
-    Assert::IsFalse(read(guarded).has_value());
+    // A drone's and a buoy's say so on the same byte (D432), and one made by both is refused.
+    for (const CommonLogic::Surveyor by : {CommonLogic::Surveyor::Drone, CommonLogic::Surveyor::Buoy})
+    {
+      report.by = by;
+      Assert::AreEqual(guarded.size(), bytesOf(report).size());
+      Assert::IsTrue(read(bytesOf(report)) == std::optional<CommonLogic::SurveyReport>{report});
+    }
+    for (const unsigned flags : {2U + 4U + 8U, 2U + 16U})
+    {
+      guarded[10] = std::byte{static_cast<std::uint8_t>(flags)};
+      Assert::IsFalse(read(guarded).has_value());
+    }
   }
 };
 

@@ -109,7 +109,9 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
                 : survey == nullptr || !guard.has_value()
                   ? std::wstring(L"Raiders lit their drives here · not surveyed")
                   : (guard->points > 0 ? std::format(L"Guard {}", guard->points) : std::wstring(L"No guard")) +
-                      (guard->byStrike ? L" after your strike" : L" when surveyed");
+                      (WatchedUntil(_view, _body, _now).has_value() ? L" · your buoy is watching"
+                       : guard->byStrike                            ? L" after your strike"
+                                                                    : L" when surveyed");
     if (const CommonLogic::OrderRecord* const last = LastStrikeOn(_view, _body); last != nullptr)
     {
       card.lastStrike = last->order.id;
@@ -133,7 +135,12 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   }
 
   // How old the newest report of it is: what it saw, not when it arrived.
-  const std::optional<CommonLogic::SimTime> seen = NewestReportOf(_view, _body);
+  std::optional<CommonLogic::SimTime> seen = NewestReportOf(_view, _body);
+  if (WatchedUntil(_view, _body, _now).has_value())
+  {
+    // A buoy says what changes, so what it last said is as old as its light (D432).
+    seen = _now - CommonLogic::LightDelay(meters, _delayScaleHundredths);
+  }
   card.live = !_seat.flight.has_value() && _seat.body == _body;
   if (card.live)
   {
@@ -199,6 +206,20 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   // at 1 g takes there from the seat's place, or from the home base while the seat is aboard a ship.
   card.canSend = !raidSource || survey == nullptr;
   card.canStrike = raidSource && survey != nullptr && !BaseFellAt(_view, _body);
+  if (raidSource && survey != nullptr)
+  {
+    for (const CommonLogic::OutpostReading& reading : _view.Outposts())
+    {
+      const auto ready =
+        std::ranges::find_if(reading.report.fleet, [](const CommonLogic::ShipReport& _ship)
+                             { return CommonLogic::SurveysAgain(_ship.kind) && _ship.status == CommonLogic::ShipStatus::Docked; });
+      if (ready != reading.report.fleet.end())
+      {
+        card.countAgain = ready->kind == CommonLogic::ShipKind::PicketBuoy ? L"Send a buoy to watch" : L"Send a drone to count";
+        break;
+      }
+    }
+  }
   if (card.isFar)
   {
     const std::optional<CommonLogic::BodyId> from = !_seat.flight.has_value() ? std::optional<CommonLogic::BodyId>{_seat.body}

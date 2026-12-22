@@ -134,6 +134,28 @@ std::optional<GuardHeard> GuardHeardAt(const CommonLogic::PlaceView& _view, Comm
   return guard;
 }
 
+std::optional<CommonLogic::SimTime> WatchedUntil(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body, CommonLogic::SimTime _now)
+{
+  // Its first word comes by light after its base has it landed there.
+  const CommonLogic::SurveyReading* const survey = _view.FindSurvey(_body);
+  if (survey == nullptr || survey->report.by != CommonLogic::Surveyor::Buoy)
+  {
+    return std::nullopt;
+  }
+  std::optional<CommonLogic::SimTime> until;
+  for (const CommonLogic::OutpostReading& base : _view.Outposts())
+  {
+    for (const CommonLogic::ShipReport& ship : base.report.fleet)
+    {
+      if (ship.status == CommonLogic::ShipStatus::Watching && ship.body == _body && ship.ends.has_value() && *ship.ends > _now)
+      {
+        until = std::max(until.value_or(*ship.ends), *ship.ends);
+      }
+    }
+  }
+  return until;
+}
+
 bool BaseFellAt(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body)
 {
   return std::ranges::any_of(_view.Orders(),

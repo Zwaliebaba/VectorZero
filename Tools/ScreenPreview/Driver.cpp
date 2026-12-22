@@ -1023,13 +1023,22 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
          _run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
 }
 
+/// What the Sight branch has done in a scene of the raiders' base (D432): a drone and a buoy docked at Cradle, or
+/// both sent there, and the buoy's first word heard.
+enum class Sight : std::uint8_t
+{
+  None,
+  Docked,
+  Watching
+};
+
 /// A first week with a Shipyard and a survey ship built at Cradle, restored into _run on day 10 at 09:00:
 /// the raids of days 3 and 9 have shown where they fly from (D418). With _sent, the ship went there then,
 /// and it is an hour after its report reached Cradle. With _strike too, that many guard ships left as it did,
 /// to fight at any odds and come home, and it is an hour after word of them was due (D420). The time the run is restored at, or nothing when a
 /// step is refused. With _drives, the Low-thrust and Hard-burn drives are researched (D425).
 [[nodiscard]] std::optional<CommonLogic::SimTime> TraceRaids(GameLogic::HostedRun& _run, bool _sent, bool _armed = false,
-                                                             std::size_t _strike = 0, bool _drives = false)
+                                                             std::size_t _strike = 0, bool _drives = false, Sight _sight = Sight::None)
 {
   GameLogic::FirstWeek week =
     GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
@@ -1086,6 +1095,37 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
     if (!universe.AdvanceTo(now))
     {
       return std::nullopt;
+    }
+  }
+  if (_sight != Sight::None)
+  {
+    static_cast<void>(universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::DeepArray));
+    static_cast<void>(universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::PicketBuoy));
+    static_cast<void>(universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::SurveyDrone));
+    const auto drone = static_cast<std::uint32_t>(universe.Ships().size());
+    if (!universe.OrderShip(week.start.outpost, CommonLogic::ShipKind::SurveyDrone).has_value() ||
+        !universe.OrderShip(week.start.outpost, CommonLogic::ShipKind::PicketBuoy).has_value())
+    {
+      return std::nullopt;
+    }
+    now = now + CommonLogic::SimDuration::Hours(6);
+    if (!universe.AdvanceTo(now))
+    {
+      return std::nullopt;
+    }
+    if (_sight == Sight::Watching)
+    {
+      const auto counted = universe.SendShip(drone, week.raiders.base, CommonLogic::ShipErrand::Survey);
+      const auto lands = universe.SendShip(drone + 1, week.raiders.base, CommonLogic::ShipErrand::Survey);
+      if (!counted.has_value() || !lands.has_value())
+      {
+        return std::nullopt;
+      }
+      now = *lands + CommonLogic::SimDuration::Hours(1);
+      if (!universe.AdvanceTo(now))
+      {
+        return std::nullopt;
+      }
     }
   }
   const NeuronCore::SaveArchive saved = universe.Save();
@@ -1345,7 +1385,7 @@ void Usage()
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
     "system-run-offers|system-run-governor-<asks|decides|took>|system-run-colony|system-run-reach|system-run-day14|system-run-raid-source|"
-    "system-run-base-found|system-run-drives|"
+    "system-run-base-found|system-run-drives|system-run-sight-<docked|watching>|"
     "system-run-strike|"
     "system-run-door|system-run-door-open|system-run-inbound|system-run-raid-fought|system-run-strike-"
     "won|"
@@ -1626,16 +1666,20 @@ int Run(int _argc, char** _argv)
     run.CatchUp(now);
   }
   else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario.starts_with("system-run-strike") ||
-           scenario == "system-run-new-base" || scenario == "system-run-drives")
+           scenario == "system-run-new-base" || scenario == "system-run-drives" || scenario.starts_with("system-run-sight-"))
   {
     const std::optional<CommonLogic::SimTime> traced =
       TraceRaids(run, scenario != "system-run-raid-source",
-                 scenario.starts_with("system-run-strike") || scenario == "system-run-new-base" || scenario == "system-run-drives",
+                 scenario.starts_with("system-run-strike") || scenario == "system-run-new-base" || scenario == "system-run-drives" ||
+                   scenario.starts_with("system-run-sight-"),
                  scenario == "system-run-strike-won" || scenario == "system-run-new-base" ? 4
                  : scenario == "system-run-strike-thrown"                                 ? 3
                  : scenario == "system-run-strike-lost"                                   ? 1
                                                                                           : 0,
-                 scenario == "system-run-drives");
+                 scenario == "system-run-drives",
+                 scenario == "system-run-sight-docked"     ? Sight::Docked
+                 : scenario == "system-run-sight-watching" ? Sight::Watching
+                                                           : Sight::None);
     if (!traced.has_value())
     {
       return 1;

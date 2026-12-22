@@ -949,8 +949,14 @@ std::vector<ShipOffer> BaseFeed::ShipOffers(SimTime _now) const
   const GoodReading materials = StoreAt(CommonLogic::Resource::Materials, _now);
   const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
   for (const CommonLogic::ShipKind kind :
-       {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Guard, CommonLogic::ShipKind::Freighter})
+       {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Guard, CommonLogic::ShipKind::Freighter,
+        CommonLogic::ShipKind::PicketBuoy, CommonLogic::ShipKind::SurveyDrone})
   {
+    // The Sight branch's two are listed once the Lab has them (D432): until then the Lab names them.
+    if (CommonLogic::SurveysAgain(kind) && CommonLogic::ShipRefusalFor(report.state, kind) == CommonLogic::ShipRefusal::NotResearched)
+    {
+      continue;
+    }
     ShipOffer offer;
     offer.kind = kind;
     offer.cost = CommonLogic::ShipCost(kind);
@@ -1086,6 +1092,7 @@ std::optional<StrikeOffer> BaseFeed::OfferStrike(CommonLogic::BodyId _target, Si
     offer.surveyed = guard->at;
     offer.struck = guard->byStrike;
   }
+  offer.watched = WatchedUntil(*m_names.view, _target, _now).has_value();
   const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
   offer.propellantSpareTenths = std::max(std::int64_t{0}, propellant.amountTenths - propellant.reserveTenths);
   return offer;
@@ -1111,9 +1118,10 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
     {
       continue;
     }
-    // The errands its kind does: a survey ship surveys, a settler founds, and any ship goes.
+    // The errands its kind does: a survey ship surveys, a settler founds, and any ship goes but a drone and
+    // a buoy, which do their one errand where they are sent (D432).
     std::vector<CommonLogic::ShipErrand> errands;
-    if (ship.kind == CommonLogic::ShipKind::Survey)
+    if (CommonLogic::Surveys(ship.kind))
     {
       errands.push_back(CommonLogic::ShipErrand::Survey);
     }
@@ -1121,7 +1129,10 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
     {
       errands.push_back(CommonLogic::ShipErrand::Found);
     }
-    errands.push_back(CommonLogic::ShipErrand::Move);
+    if (!CommonLogic::SurveysAgain(ship.kind))
+    {
+      errands.push_back(CommonLogic::ShipErrand::Move);
+    }
     for (std::size_t index = 0; index < system.BodyCount(); ++index)
     {
       const CommonLogic::BodyId to{static_cast<std::uint16_t>(index)};
@@ -1144,7 +1155,8 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
       // A send of one errand, one way, and one for each temperament of governor where it founds a
       // colony under the charter, or carries a new governor to one.
       std::vector<std::pair<CommonLogic::ShipErrand, std::optional<CommonLogic::Temperament>>> sends;
-      // Where raiders fly from, only a survey ship is sent, once; any other ship is shown why not (D418).
+      // Where raiders fly from, only a survey ship is sent, once; any other ship is shown why not (D418). A
+      // drone or a buoy may be sent there again.
       const bool source = m_names.view != nullptr && m_names.view->FindRaidSource(to) != nullptr;
       if (source && _request.to.has_value())
       {
@@ -1175,7 +1187,7 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
       }
       for (const auto& [errand, temperament] : sends)
       {
-        if (errand == CommonLogic::ShipErrand::Survey && known)
+        if (errand == CommonLogic::ShipErrand::Survey && known && !(source && CommonLogic::SurveysAgain(ship.kind)))
         {
           continue;
         }
@@ -1196,7 +1208,7 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         {
           option.refusal = CommonLogic::SendRefusal::AlreadyThere;
         }
-        else if (errand == CommonLogic::ShipErrand::Survey && ship.kind != CommonLogic::ShipKind::Survey)
+        else if (errand == CommonLogic::ShipErrand::Survey && !CommonLogic::Surveys(ship.kind))
         {
           option.refusal = CommonLogic::SendRefusal::WrongKind;
         }

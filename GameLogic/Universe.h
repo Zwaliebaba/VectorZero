@@ -913,8 +913,16 @@ private:
   void FreighterDocked(std::uint32_t _ship);
 
   /// _ship has surveyed the body it is docked at: the survey is recorded, and its report leaves for
-  /// each seat of its empire by light.
+  /// each seat of its empire by light. A drone is spent, and a buoy begins its watch (D432).
   void Survey(std::uint32_t _ship);
+
+  /// What _ship finds at its body now, and its telling.
+  [[nodiscard]] CommonLogic::SurveyReport SurveyedBy(std::uint32_t _ship) const;
+  void TellSurvey(std::uint32_t _ship, const CommonLogic::SurveyReport& _report);
+
+  /// A buoy on watch looks again, and tells what has changed; or its watch ends (D432).
+  void FireBuoyLooks(std::uint32_t _ship);
+  void ScheduleLook(std::uint32_t _ship);
 
   /// THE HOOK FOR SA.4: the report of survey _survey has reached a seat, the first to hear of it. A
   /// find's opportunities start from here; SA.3 records only when it was heard.

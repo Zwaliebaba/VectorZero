@@ -29,6 +29,11 @@ struct GuardHeard
 
 [[nodiscard]] std::optional<GuardHeard> GuardHeardAt(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body);
 
+/// Until when a buoy of the seat's watches _body (D432): it tells each change of the strength there, so
+/// what was last heard still holds, but for the light. Nothing where none does.
+[[nodiscard]] std::optional<CommonLogic::SimTime> WatchedUntil(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body,
+                                                               CommonLogic::SimTime _now);
+
 /// Whether the seat has heard that a strike destroyed every raider at _body, which fells their base (D422).
 [[nodiscard]] bool BaseFellAt(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body);
 

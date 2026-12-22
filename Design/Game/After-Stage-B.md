@@ -33,6 +33,7 @@
 - **Surveyed.** Only a survey ship is sent there. It takes about two days at 1 g. It lands, its report leaves, and the raiders destroy it. The report gives the strength that holds the base. With its light, four minutes later, the body is named RAIDERS' BASE, "Guard 3 when surveyed", and the ship's berth is free. A base that nothing holds spares the ship.
 - **What the player is told of the risk.** The news of the trace says a survey ship may not come back.
 - **The strength is as old as the survey.** It counts every raider at the base then, so before day 24 it includes the force that waits to fly to Marrow.
+- **Counted again.** Once the Sight branch gives them, a survey drone counts the guard once more, and a picket buoy keeps counting it for 14 days (D432, `Stage-A.md` 2.2).
 
 **Decided (D419). A strike is one order, and its ships fly and fight as one.** The base's card, once surveyed, offers **Plan a strike**. The sheet asks four things:
 

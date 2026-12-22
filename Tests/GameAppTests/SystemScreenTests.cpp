@@ -787,6 +787,93 @@ public:
     }
   }
 
+  TEST_METHOD(ADroneOrABuoyIsSentToCountTheRaidersAgain)
+  {
+    // D432: with a drone or a buoy docked, the card of the raiders' base sends it to count them again. Its
+    // report is news, and a buoy that watches says so on the card and the strike's sheet.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      const BodyId source{static_cast<std::uint16_t>(CommonLogic::MakeSystem(CommonLogic::SystemKind::ValenWithSplint).BodyCount())};
+      bench.now = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS);
+      bench.brief.system = CommonLogic::SystemKind::ValenWithSplint;
+      CommonLogic::RaidSourceReport traced;
+      traced.body = source;
+      traced.contact = CommonLogic::ForceId{4};
+      traced.lit = bench.now;
+      traced.parent = bench.valen.FindGroup("Hollin").value_or(CommonLogic::GroupId{});
+      traced.orbit = CommonLogic::Orbit::Circular(CommonLogic::METERS_PER_AU * 0.5, 1.0e18, 1.0, true);
+      bench.Hear(traced, bench.now);
+      CommonLogic::SurveyReport survey;
+      survey.body = source;
+      survey.surveyed = bench.now;
+      survey.guardPoints = 3;
+      bench.Hear(survey, bench.now);
+      GameApp::KnownSystem known;
+      bench.valen = known.Of(bench.brief.system, &bench.view, bench.now);
+
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = bench.cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = bench.now;
+      report.fleet = {{7, CommonLogic::ShipKind::Guard, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle},
+                      {8, CommonLogic::ShipKind::SurveyDrone, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle}};
+      bench.Hear(report, bench.now);
+      std::vector<CommonLogic::OrderRequest> sent;
+      bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
+      {
+        sent.push_back(_request);
+        return std::optional<std::uint64_t>{sent.size()};
+      };
+      bench.OnTheMap();
+      bench.screen.ChooseBody(source);
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      static_cast<void>(bench.Tap(L"Send a drone to count"));
+      static_cast<void>(bench.Tap(L"Send"));
+      Assert::AreEqual(std::size_t{1}, sent.size());
+      const CommonLogic::OrderRequest order = sent.empty() ? CommonLogic::OrderRequest{} : sent.front();
+      Assert::IsTrue(order.kind == CommonLogic::OrderKind::SendShip && order.ship == 8 && order.site == source &&
+                     order.errand == CommonLogic::ShipErrand::Survey);
+
+      const auto told = [&](std::wstring_view _title, std::wstring_view _detail)
+      {
+        const std::vector<GameApp::RailItem> news = GameApp::OutcomeRailItems(bench.Feed(), {});
+        return std::ranges::any_of(news, [&](const GameApp::RailItem& _item) { return _item.title == _title && _item.detail == _detail; });
+      };
+      bench.now += CommonLogic::SimDuration::Hours(1);
+      survey.surveyed = bench.now;
+      survey.guardPoints = 2;
+      survey.by = CommonLogic::Surveyor::Drone;
+      bench.Hear(survey, bench.now);
+      Assert::IsTrue(told(L"Raiders' base: guard 2", L"Your survey drone counted them."));
+
+      // A buoy lands and watches: it is not offered again, and its count is current.
+      bench.now += CommonLogic::SimDuration::Hours(1);
+      survey.surveyed = bench.now;
+      survey.guardPoints = 4;
+      survey.by = CommonLogic::Surveyor::Buoy;
+      bench.Hear(survey, bench.now);
+      const CommonLogic::SimTime ends = bench.now + CommonLogic::SimDuration::Days(CommonLogic::BUOY_WATCH_DAYS);
+      CommonLogic::ShipReport buoy{9, CommonLogic::ShipKind::PicketBuoy, CommonLogic::ShipStatus::Watching, source, {}};
+      buoy.ends = ends;
+      report.asOf = bench.now;
+      report.fleet.back() = buoy;
+      bench.Hear(report, bench.now);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(told(L"Raiders' base: guard 4", L"Your buoy tells you when it changes."));
+      const GameApp::BodyCard card = bench.screen.ShownCard().value_or(GameApp::BodyCard{});
+      Assert::AreEqual(std::wstring(L"Guard 4 · your buoy is watching"), card.kind);
+      Assert::IsTrue(card.countAgain.empty() && card.canStrike);
+      static_cast<void>(bench.Tap(L"Plan a strike"));
+      Assert::IsTrue(bench.ShowsStarting(L"Guard 4"));
+
+      // The watch ends: the count ages again.
+      Assert::IsTrue(GameApp::WatchedUntil(bench.view, source, bench.now) == std::optional<CommonLogic::SimTime>{ends});
+      Assert::IsFalse(GameApp::WatchedUntil(bench.view, source, ends).has_value());
+    }
+  }
+
   // The chronicle (D426): a headline of what came while the player was away, the page it opens, a row that
   // leads to its place, and the plain card once it was read.
   TEST_METHOD(TheChronicleTellsWhatCameWhileAway)

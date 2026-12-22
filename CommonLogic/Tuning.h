@@ -508,6 +508,12 @@ inline constexpr ShipTuning GUARD_SHIP = {2, 30, 0, std::int64_t{12} * 60, 1, 1'
 // the stage-B model's guesses, cheaper than a guard ship since it fights nothing; its thrust is the
 // convoy's (Tables.py SHIPS['Freighter'], D240).
 inline constexpr ShipTuning FREIGHTER_SHIP = {3, 20, 5, std::int64_t{8} * 60, 0, FREIGHTER_THRUST_MILLI_G};
+// The Sight branch's two (D432), provisional. The buoy is slow, and watches where it lands for
+// BUOY_WATCH_DAYS, looking once every BUOY_LOOK_MINUTES; the drone is quick, looks once and is spent.
+inline constexpr ShipTuning PICKET_BUOY = {2, 12, 2, std::int64_t{4} * 60, 0, 300};
+inline constexpr ShipTuning SURVEY_DRONE = {1, 6, 1, 60, 0, 1'000};
+inline constexpr std::int64_t BUOY_WATCH_DAYS = 14;
+inline constexpr std::int64_t BUOY_LOOK_MINUTES = 60;
 
 /// The ships a Shipyard's queue holds; it builds one at a time. Provisional (Game/Outpost-Modules.md 3.1,
 /// Tables.py SHIPYARD_QUEUE_SLOTS, tuned on G0).

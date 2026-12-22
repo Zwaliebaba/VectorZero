@@ -24,12 +24,13 @@ namespace GameLogic
 /// What a ship is doing. The values are saved, so they are never renumbered.
 enum class ShipState : std::uint8_t
 {
-  Docked = 0,    // at its body
-  Flying = 1,    // on its flight, from its body
-  Founding = 2,  // a settler at its body, founding a settlement until its founding is done
-  Gone = 3,      // a settler that became a settlement, or a trader's ship that has left: it holds no berth
-  Hauling = 4,   // a freighter whose cargo is on its way in its haul's convoys: where it is, is theirs (SB.4)
-  Inspecting = 5 // a survey ship at its body, inspecting the site there until its inspection ends (DiscoverySites)
+  Docked = 0,     // at its body
+  Flying = 1,     // on its flight, from its body
+  Founding = 2,   // a settler at its body, founding a settlement until its founding is done
+  Gone = 3,       // a settler that became a settlement, or a trader's ship that has left: it holds no berth
+  Hauling = 4,    // a freighter whose cargo is on its way in its haul's convoys: where it is, is theirs (SB.4)
+  Inspecting = 5, // a survey ship at its body, inspecting the site there until its inspection ends (DiscoverySites)
+  Watching = 6    // a buoy at its body, watching it until its watch ends: it holds no berth (D432)
 };
 
 /// A trader's goods (D125), in tenths: what its ship brings to the outpost, and what it takes away
@@ -60,7 +61,7 @@ struct Ship
   ShipState state = ShipState::Docked;
   CommonLogic::ShipErrand errand = CommonLogic::ShipErrand::Move; // what it does where its flight lands
 
-  /// A settler's founding is done then.
+  /// A settler's founding is done then, or a buoy's watch ends.
   std::optional<CommonLogic::SimTime> foundingDone;
 
   /// The force a guard ship is. A trader's ship flies with a force of the trader empire beside it,

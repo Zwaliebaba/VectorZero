@@ -141,9 +141,10 @@ StrikeSheetResult StrikeSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, st
   const std::wstring guard =
     _offers[m_offer].guardPoints > 0 ? std::format(L"Guard {}", _offers[m_offer].guardPoints) : std::wstring(L"No guard");
   const std::wstring age = DurationText(std::max(CommonLogic::SimDuration{}, _now - _offers[m_offer].surveyed));
-  say(compact ? std::format(L"{}, {} {} ago", guard, _offers[m_offer].struck ? L"struck" : L"surveyed", age)
-              : std::format(L"{} {}, {} ago. Raids may have left or come home since.", guard,
-                            _offers[m_offer].struck ? L"after your last strike" : L"when surveyed", age),
+  say(_offers[m_offer].watched ? guard + (compact ? L", watched by your buoy" : L" now. Your buoy tells you when it changes.")
+      : compact                ? std::format(L"{}, {} {} ago", guard, _offers[m_offer].struck ? L"struck" : L"surveyed", age)
+                               : std::format(L"{} {}, {} ago. Raids may have left or come home since.", guard,
+                              _offers[m_offer].struck ? L"after your last strike" : L"when surveyed", age),
       theme.text);
 
   // How many, and from where: − and + on the right, as a plan's.

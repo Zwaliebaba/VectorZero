@@ -710,6 +710,8 @@ StationPart HullOf(CommonLogic::ShipKind _kind) noexcept
   switch (_kind)
   {
   case CommonLogic::ShipKind::Survey:
+  case CommonLogic::ShipKind::PicketBuoy: // the two of the Sight branch have no hull of their own yet (D432)
+  case CommonLogic::ShipKind::SurveyDrone:
     return StationPart::SurveyShip;
   case CommonLogic::ShipKind::Settler:
     return StationPart::Settler;

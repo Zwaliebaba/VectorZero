@@ -1388,6 +1388,77 @@ public:
     }
     Assert::AreEqual(universe.StateHash(), loaded.StateHash());
   }
+
+  // D432: once surveyed, the raiders' base is counted again by a drone, which is spent, and watched by a
+  // buoy, which holds no berth and tells the seat within the hour when a raid has left.
+  TEST_METHOD(ADroneCountsTheRaidersAgainAndABuoyWatchesThem)
+  {
+    using CommonLogic::ShipKind;
+    GameLogic::FirstWeek week = MakeWeek();
+    GameLogic::Universe& universe = week.universe;
+    Assert::IsTrue(universe.AdvanceTo(SimTime::Start() + SimDuration::Minutes(1)));
+    Assert::IsTrue(universe.OrderBuild(week.start.outpost, ModuleKind::Shipyard, 3).has_value());
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(3, 0)));
+    Assert::IsTrue(universe.ShipRefusalAt(week.start.outpost, ShipKind::SurveyDrone) == CommonLogic::ShipRefusal::NotResearched);
+    for (const CommonLogic::ResearchItem item :
+         {CommonLogic::ResearchItem::DeepArray, CommonLogic::ResearchItem::PicketBuoy, CommonLogic::ResearchItem::SurveyDrone})
+    {
+      Assert::IsTrue(universe.AddResearched(GameLogic::PLAYER_EMPIRE, item));
+    }
+    // A buoy needs Shipyard 2, and that Command 2.
+    for (const ModuleKind kind : {ModuleKind::Command, ModuleKind::Shipyard})
+    {
+      Assert::IsTrue(universe.ScheduleDelivery(week.start.materials, universe.Now(), 1'500) && universe.AdvanceTo(universe.Now()));
+      Assert::IsTrue(universe.OrderBuild(week.start.outpost, kind).has_value());
+      Assert::IsTrue(universe.AdvanceTo(universe.Now() + SimDuration::Hours(12)));
+    }
+    const auto built = [&](ShipKind _kind)
+    {
+      Assert::IsTrue(universe.OrderShip(week.start.outpost, _kind).has_value());
+      Assert::IsTrue(universe.AdvanceTo(universe.Now() + CommonLogic::ShipBuildDuration(_kind) + SimDuration::Minutes(1)));
+      return static_cast<std::uint32_t>(universe.Ships().size() - 1);
+    };
+    const std::uint32_t survey = built(ShipKind::Survey);
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(9, 12)));
+    const SimTime found = *universe.SendShip(survey, week.raiders.base, CommonLogic::ShipErrand::Survey);
+    Assert::IsTrue(universe.AdvanceTo(found + SimDuration::Minutes(10)));
+
+    const std::uint32_t drone = built(ShipKind::SurveyDrone);
+    const std::uint32_t buoy = built(ShipKind::PicketBuoy);
+    Assert::IsTrue(universe.SendRefusalAt(drone, week.raiders.base, CommonLogic::ShipErrand::Found) == CommonLogic::SendRefusal::WrongKind);
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(16, 9)));
+    const SimTime counted = *universe.SendShip(drone, week.raiders.base, CommonLogic::ShipErrand::Survey);
+    const SimTime watched = *universe.SendShip(buoy, week.raiders.base, CommonLogic::ShipErrand::Survey);
+    Assert::IsTrue(watched > counted, L"A buoy is slow");
+    const auto told = [&] { return universe.View(week.seat).FindSurvey(week.raiders.base)->report; };
+    const std::int32_t before = told().guardPoints.value_or(0);
+
+    Assert::IsTrue(universe.AdvanceTo(counted + SimDuration::Minutes(10)));
+    Assert::IsTrue(universe.IsShipLost(drone) && told().by == CommonLogic::Surveyor::Drone && told().surveyed == counted);
+    // The raiders of day 9 are home since.
+    Assert::IsTrue(told().guardPoints.value_or(0) > before);
+
+    Assert::IsTrue(universe.AdvanceTo(watched + SimDuration::Minutes(10)));
+    Assert::IsTrue(told().by == CommonLogic::Surveyor::Buoy && told().surveyed == watched);
+    Assert::AreEqual(0, universe.BerthsUsed(week.start.outpost), L"A buoy on watch holds no berth");
+    const CommonLogic::ShipReport watching = universe.View(week.seat).Outposts().front().report.fleet.front();
+    Assert::IsTrue(watching.status == CommonLogic::ShipStatus::Watching && watching.body == week.raiders.base);
+    const SimTime ends = watched + SimDuration::Days(CommonLogic::BUOY_WATCH_DAYS);
+    Assert::IsTrue(watching.ends == ends);
+    universe = SaveAndLoad(universe);
+    Assert::AreEqual(universe.StateHash(), SaveAndLoad(universe).StateHash());
+
+    // Nothing changes, so nothing is told, until the raid of day 24 leaves.
+    const std::int32_t held = told().guardPoints.value_or(0);
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(CommonLogic::COLONY_RAID_LAUNCH_DAY, CommonLogic::COLONY_RAID_LAUNCH_HOUR)));
+    Assert::IsTrue(told().surveyed == watched);
+    Assert::IsTrue(universe.AdvanceTo(universe.Now() + SimDuration::Minutes(CommonLogic::BUOY_LOOK_MINUTES + 10)));
+    Assert::AreEqual(held - CommonLogic::COLONY_RAID_STRENGTH_POINTS, told().guardPoints.value_or(0));
+
+    Assert::IsTrue(universe.AdvanceTo(ends));
+    Assert::IsTrue(universe.IsShipLost(buoy) && universe.View(week.seat).Outposts().front().report.fleet.empty());
+    Assert::AreEqual(universe.StateHash(), SaveAndLoad(universe).StateHash());
+  }
 };
 
 } // namespace GameLogicTests

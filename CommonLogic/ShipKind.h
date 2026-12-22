@@ -20,14 +20,16 @@ namespace CommonLogic
 /// takes the next number.
 enum class ShipKind : std::uint8_t
 {
-  Survey = 0,   // flies to a body and reports what it finds
-  Settler = 1,  // founds a settlement where it lands, and is spent in doing it
-  Guard = 2,    // one point of strength (D123)
-  Trader = 3,   // a trader's ship, which calls from outside and is never built here (D125)
-  Freighter = 4 // carries a region's surplus to another region by its supply rule (SB.4, D21, D148)
+  Survey = 0,     // flies to a body and reports what it finds
+  Settler = 1,    // founds a settlement where it lands, and is spent in doing it
+  Guard = 2,      // one point of strength (D123)
+  Trader = 3,     // a trader's ship, which calls from outside and is never built here (D125)
+  Freighter = 4,  // carries a region's surplus to another region by its supply rule (SB.4, D21, D148)
+  PicketBuoy = 5, // surveys a body and stays to watch it for BUOY_WATCH_DAYS (D432)
+  SurveyDrone = 6 // surveys a body once, and is spent in doing it (D432)
 };
 
-inline constexpr std::uint8_t SHIP_KIND_COUNT = 5;
+inline constexpr std::uint8_t SHIP_KIND_COUNT = 7;
 
 /// The empire of the trader's ships (D125, D140, ADR-037): hostile to no one, so its ships never fight,
 /// and named as a trader by the region a ship calls at from the moment it is called, so that no
@@ -53,7 +55,7 @@ enum class ShipRefusal : std::uint8_t
 enum class ShipErrand : std::uint8_t
 {
   Move = 0,   // nothing: it docks there
-  Survey = 1, // a survey ship surveys the body, and its report leaves for the seats by light
+  Survey = 1, // a survey ship, a drone or a buoy surveys the body, and its report leaves for the seats by light
   Found = 2,  // a settler founds a settlement on the body, which takes FOUND_BUILD_DAYS
   Trade = 3,  // a trader's ship calls at its outpost, and the goods change hands (D125)
   Leave = 4,  // a trader's ship that has called goes back where it came from, and is gone
@@ -73,7 +75,7 @@ enum class SendRefusal : std::uint8_t
   Settled,          // a founding where a settlement already stands, or a survey of a body with one of its empire's
   NoFlight,         // the flight cannot be planned
   GoodsShort,       // its base's region does not hold the flight's propellant above its reserve
-  Surveyed,         // a survey of a body its empire has surveyed already (D233)
+  Surveyed,         // a survey of a body its empire has surveyed already (D233), but for SurveysAgain
   NoDestination,    // a cargo to a body with no settlement of its empire, or to one in its base's region (SB.6)
   BadLoad,          // a cargo of nothing, or of more than a freighter holds (SB.6)
   NotFromHome,      // a new governor sails from home: in a ship of the home base, docked there (D113, D157)
@@ -100,8 +102,15 @@ enum class ShipCancelRefusal : std::uint8_t
 [[nodiscard]] std::int32_t ShipyardLevelFor(ShipKind _kind) noexcept;
 
 /// The item of research the kind needs (D108): the Settler ship item for the settler, and the Guard
-/// ship item for the guard ship. Nothing for the survey ship and the trader's ship, which need none.
+/// ship item for the guard ship, and so on, each by its name. Nothing for the survey ship and the trader's ship, which need none.
 [[nodiscard]] std::optional<ResearchItem> ResearchNeededFor(ShipKind _kind) noexcept;
+
+/// Whether the kind surveys a body it is sent to (ShipErrand::Survey).
+[[nodiscard]] bool Surveys(ShipKind _kind) noexcept;
+
+/// Whether the kind may survey a place raiders fly from that is surveyed already (D432): a drone or a
+/// buoy, for a count of who is there now.
+[[nodiscard]] bool SurveysAgain(ShipKind _kind) noexcept;
 
 /// What building the kind costs, in tenths, and how long it takes; nothing for a kind no Shipyard
 /// builds.
