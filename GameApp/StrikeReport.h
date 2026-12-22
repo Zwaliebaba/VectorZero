@@ -16,6 +16,9 @@
 namespace GameApp
 {
 
+/// How long a strike's result, and the trace of a base that follows one, stand above the offers.
+inline constexpr CommonLogic::SimDuration HEADLINE_FOR = CommonLogic::SimDuration::Days(1);
+
 /// What the seat last heard holds a raid source: from its survey, or from a strike that came after it.
 struct GuardHeard
 {
@@ -25,6 +28,9 @@ struct GuardHeard
 };
 
 [[nodiscard]] std::optional<GuardHeard> GuardHeardAt(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body);
+
+/// Whether the seat has heard that a strike destroyed every raider at _body, which fells their base (D422).
+[[nodiscard]] bool BaseFellAt(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body);
 
 /// How a strike of guard ships went, as far as its word has come (D420): what its order's marks say, in
 /// words for the rail and the report sheet.

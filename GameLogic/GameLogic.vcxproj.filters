@@ -60,6 +60,9 @@
     <ClInclude Include="OpportunityStream.h">
       <Filter>Scenario</Filter>
     </ClInclude>
+    <ClInclude Include="RaiderBases.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
     <ClInclude Include="Outpost.h">
       <Filter>Outpost</Filter>
     </ClInclude>
@@ -126,6 +129,9 @@
       <Filter>Operations</Filter>
     </ClCompile>
     <ClCompile Include="OpportunityStream.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
+    <ClCompile Include="RaiderBases.cpp">
       <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="Outpost.cpp">

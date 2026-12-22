@@ -4,6 +4,7 @@
 
 #include "BodyCard.h"
 #include "FirstReport.h"
+#include "KnownSystem.h"
 #include "Ledger.h"
 #include "LightDelay.h"
 #include "OutpostReport.h"
@@ -131,8 +132,8 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
     }
     RailItem item;
     item.section = RailSection::News;
-    item.title =
-      BodyName(*_feed.system, survey.report.body) + (_feed.view->FindRaidSource(survey.report.body) != nullptr ? L" found" : L" surveyed");
+    item.title = _feed.view->FindRaidSource(survey.report.body) != nullptr ? Widen(RAIDER_BASE_NAME) + L" found"
+                                                                           : BodyName(*_feed.system, survey.report.body) + L" surveyed";
     item.detail = SurveyFound(_feed, survey.report, homeGroup);
     item.at = survey.received;
     item.jump = {RailJump::Kind::Place, 0, survey.report.body};
@@ -152,8 +153,11 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
     RailItem item;
     item.section = RailSection::News;
     item.title = L"Raid source traced";
-    item.detail = L"Raiders lit their drives there. A survey ship can tell what it is, but may not come back.";
+    const bool first = &source == _feed.view->RaidSources().data();
+    item.detail = std::wstring(first ? L"Raiders lit their drives there." : L"Raiders lit their drives at a new place.") +
+                  L" A survey ship can tell what it is, but may not come back.";
     item.at = std::max(source.received, stageB);
+    item.headline = !first && _feed.now - source.received < HEADLINE_FOR;
     item.jump = {RailJump::Kind::Place, 0, source.report.body};
     items.push_back(std::move(item));
   }

@@ -1584,19 +1584,24 @@ int Run(int _argc, char** _argv)
     now = *held;
     run.CatchUp(now);
   }
-  else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario.starts_with("system-run-strike"))
+  else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario.starts_with("system-run-strike") ||
+           scenario == "system-run-new-base")
   {
     const std::optional<CommonLogic::SimTime> traced =
-      TraceRaids(run, scenario != "system-run-raid-source", scenario.starts_with("system-run-strike"),
-                 scenario == "system-run-strike-won"      ? 4
-                 : scenario == "system-run-strike-thrown" ? 3
-                 : scenario == "system-run-strike-lost"   ? 1
-                                                          : 0);
+      TraceRaids(run, scenario != "system-run-raid-source", scenario.starts_with("system-run-strike") || scenario == "system-run-new-base",
+                 scenario == "system-run-strike-won" || scenario == "system-run-new-base" ? 4
+                 : scenario == "system-run-strike-thrown"                                 ? 3
+                 : scenario == "system-run-strike-lost"                                   ? 1
+                                                                                          : 0);
     if (!traced.has_value())
     {
       return 1;
     }
     now = *traced;
+    if (scenario == "system-run-new-base")
+    {
+      now += CommonLogic::SimDuration::Days(CommonLogic::RAIDER_BASE_FOLLOWS_DAYS);
+    }
     run.CatchUp(now);
   }
   else if (scenario == "system-run-day14")

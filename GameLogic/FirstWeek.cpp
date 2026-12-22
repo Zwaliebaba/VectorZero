@@ -108,6 +108,26 @@ bool CarryIntoStageB(FirstWeek& _week, std::uint64_t _seed)
   return true;
 }
 
+namespace
+{
+
+/// When a run of this build has its first recurring raid, if it has any.
+[[nodiscard]] constexpr std::optional<SimTime> RaidsFrom() noexcept
+{
+  return CommonLogic::RAIDS_RECUR ? std::optional<SimTime>{FirstRecurringRaid()} : std::nullopt;
+}
+
+} // namespace
+
+bool CarryIntoLaterBases(FirstWeek& _week)
+{
+  Universe& universe = _week.universe;
+  const World& world = universe.Truth();
+  // The guard never leaves its base, so it is destroyed only where the base fell.
+  const bool stands = _week.raiders.guard.index < world.ForceCount() && world.ForceAt(_week.raiders.guard).strengthPoints > 0;
+  return !universe.KeptBases().IsKept() && universe.KeepRaiderBases(_week.raiders.base, stands, RaidsFrom());
+}
+
 FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths, CommonLogic::SystemKind _system)
 {
   FirstWeek week{Universe(_system, _seed, _stream, _delayScaleHundredths)};
@@ -147,6 +167,11 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
   universe.SetHostile(PLAYER_EMPIRE, RAIDER_EMPIRE);
   universe.SetRaider(RAIDER_EMPIRE);
   week.raiders = ApplyFirstWeekRaids(universe, FirstWeekRaidPlan(valen, _seed));
+  // A base that falls is followed by another.
+  if (!universe.KeepRaiderBases(week.raiders.base, true, RaidsFrom()))
+  {
+    throw std::logic_error("the raiders' bases cannot be kept");
+  }
 
   // D120's stream, from the end of the first session; what is found is found at Marrow.
   const SimTime firstSessionEnds = SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES);

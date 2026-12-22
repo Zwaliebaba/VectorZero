@@ -783,6 +783,72 @@ public:
     }
   }
 
+  TEST_METHOD(AFallenBaseIsNamedSoAndTheNextJoinsTheMapBesideIt)
+  {
+    // D422: once a strike's word says that every raider at the base was destroyed, the map calls it the fallen
+    // base and no strike is planned there. The next base is a raid source of its own when its light is seen.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.now = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS);
+    bench.brief.system = CommonLogic::SystemKind::ValenWithSplint;
+    const BodyId first{static_cast<std::uint16_t>(CommonLogic::MakeSystem(CommonLogic::SystemKind::ValenWithSplint).BodyCount())};
+    CommonLogic::RaidSourceReport traced;
+    traced.body = first;
+    traced.parent = bench.valen.FindGroup("Hollin").value_or(CommonLogic::GroupId{});
+    traced.orbit = CommonLogic::Orbit::Circular(CommonLogic::METERS_PER_AU * 0.5, 1.0e18, 1.0, true);
+    bench.Hear(traced, bench.now);
+    CommonLogic::SurveyReport survey;
+    survey.body = first;
+    survey.surveyed = bench.now;
+    survey.guardPoints = 3;
+    bench.Hear(survey, bench.now);
+    GameApp::KnownSystem known;
+    Assert::IsTrue(known.Of(bench.brief.system, &bench.view, bench.now).FindBody("Raiders' base") == std::optional<BodyId>{first});
+
+    CommonLogic::Order order;
+    order.id = 1;
+    order.kind = CommonLogic::OrderKind::Operation;
+    order.operation.aim = CommonLogic::Aim::Strike;
+    order.operation.target = first;
+    order.operation.end = CommonLogic::EndCondition::ReturnAfterEngagement;
+    order.operation.ships = {2, 3, 4, 5};
+    bench.view.Record(order, CommonLogic::OrderMoments{});
+    CommonLogic::OperationReport word;
+    word.order = order.id;
+    word.moment = CommonLogic::OperationMoment::Acts;
+    word.at = bench.now;
+    word.body = first;
+    word.fought = true;
+    word.battle = CommonLogic::BattleReport{4, 3, 3, 0, true, true};
+    bench.Hear(word, bench.now);
+    traced.body = BodyId{static_cast<std::uint16_t>(first.index + 1)};
+    traced.orbit = CommonLogic::Orbit::Circular(CommonLogic::METERS_PER_AU * 0.65, 1.0e18, 2.0, true);
+    bench.Hear(traced, bench.now);
+    bench.valen = known.Of(bench.brief.system, &bench.view, bench.now);
+    Assert::IsTrue(bench.valen.FindBody("Fallen base") == std::optional<BodyId>{first});
+    Assert::IsTrue(bench.valen.FindBody("Raid source") == std::optional<BodyId>{traced.body});
+    Assert::IsFalse(bench.valen.FindBody("Raiders' base").has_value());
+
+    const std::vector<GameApp::RailItem> news = GameApp::OutcomeRailItems(bench.Feed(), {});
+    const auto titled = [&](std::wstring_view _title) { return std::ranges::count(news, _title, &GameApp::RailItem::title); };
+    Assert::IsTrue(titled(L"Raiders' base found") == 1 && titled(L"Strike won at Raiders' base") == 1 &&
+                   titled(L"Raid source traced") == 2);
+    Assert::AreEqual(std::ptrdiff_t{2}, std::ranges::count_if(news, &GameApp::RailItem::headline),
+                     L"The strike and the new place stand above the offers, not the first trace");
+
+    bench.OnTheMap();
+    bench.screen.ChooseBody(first);
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+    const GameApp::BodyCard card = bench.screen.ShownCard().value_or(GameApp::BodyCard{});
+    Assert::IsTrue(card.name == L"Fallen base" && card.kind == L"The raiders' base until your strike");
+    Assert::IsTrue(!card.canStrike && !card.canSend && card.lastStrike.has_value());
+    static_cast<void>(bench.Tap(L"Last strike"));
+    Assert::IsTrue(bench.Shows(L"STRIKE REPORT"), L"The report of the strike that felled it opens from the card");
+    static_cast<void>(bench.TapClose("strike-report"));
+    bench.screen.ChooseBody(traced.body);
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+    Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).canSend);
+  }
+
   TEST_METHOD(AStrikesWordIsNewsAndItsReportOpensFromTheRailAndTheCard)
   {
     // D420: what a strike's marks say, in the rail's words and the report sheet's, on phone and tablet.
@@ -824,12 +890,14 @@ public:
       constexpr auto RETURN = CommonLogic::EndCondition::ReturnAfterEngagement;
       constexpr auto STAY = CommonLogic::EndCondition::Stay;
       Assert::AreEqual(std::wstring(), storyOf({{OperationMoment::Acts, at, at}}, RETURN), L"No word yet");
-      Assert::AreEqual(std::wstring(L"Strike won at Veil|3 raiders destroyed, 1 ship lost.|The other 3 are coming home."),
-                       storyOf(fought({4, 3, 3, 0, true, true}), RETURN));
-      Assert::AreEqual(std::wstring(L"Strike won at Veil|3 raiders destroyed, 1 ship lost. They took back 14.0 materials and 6.2 "
-                                    L"propellant.|The other 3 are coming home."),
-                       storyOf(fought({4, 3, 3, 0, true, true, 140, 62}), RETURN));
-      Assert::AreEqual(std::wstring(L"Strike won at Veil|1 raider destroyed, no ship lost.|All 4 hold the place."),
+      Assert::AreEqual(
+        std::wstring(L"Strike won at Veil|3 raiders destroyed, 1 ship lost. The base has fallen.|The other 3 are coming home."),
+        storyOf(fought({4, 3, 3, 0, true, true}), RETURN));
+      Assert::AreEqual(
+        std::wstring(L"Strike won at Veil|3 raiders destroyed, 1 ship lost. The base has fallen. They took back 14.0 materials and 6.2 "
+                     L"propellant.|The other 3 are coming home."),
+        storyOf(fought({4, 3, 3, 0, true, true, 140, 62}), RETURN));
+      Assert::AreEqual(std::wstring(L"Strike won at Veil|1 raider destroyed, no ship lost. The base has fallen.|All 4 hold the place."),
                        storyOf(fought({4, 4, 1, 0, true, true}), STAY));
       Assert::AreEqual(
         std::wstring(L"Strike thrown back from Veil|3 of 4 ships lost, 1 raider destroyed. 5 still hold it.|The other 1 is falling back."),

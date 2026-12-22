@@ -37,7 +37,7 @@ On a Linux build of the logic with g++ 13, not the shipped MSVC build:
 
 ## What it forecloses
 
-- A second base in one run, until the check for the base's id covers more than the first body added.
+- A second base in one run, until the check for the base's id covers more than the first body added. Lifted by D422 (ADR-093).
 - A trace that goes cold, or one that is wrong.
 
 ## Not done here

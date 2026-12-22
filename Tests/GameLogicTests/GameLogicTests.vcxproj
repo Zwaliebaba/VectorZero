@@ -207,6 +207,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="StageASave.h" />
     <ClInclude Include="Tending.h" />
+    <ClInclude Include="WeekBeforeTheBases.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ActByTests.cpp" />
@@ -235,6 +236,7 @@
     <ClCompile Include="OutpostTests.cpp" />
     <ClCompile Include="PlainOrderTests.cpp" />
     <ClCompile Include="RaidPlanTests.cpp" />
+    <ClCompile Include="RaiderBaseTests.cpp" />
     <ClCompile Include="ResearchTests.cpp" />
     <ClCompile Include="ResearchOrderTests.cpp" />
     <ClCompile Include="RunRecorderTests.cpp" />

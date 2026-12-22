@@ -181,6 +181,7 @@ struct Clash
   bool firstHolds = false;
   std::int64_t materialsTenths = 0; // what the side that holds took from one destroyed at its own base
   std::int64_t propellantTenths = 0;
+  CommonLogic::BodyId body; // where they met
 };
 
 /// The truth of the world: its forces, its sensors, its places and the messages between them
@@ -268,6 +269,10 @@ public:
   /// moon (D193): the raiders' base (section 14). The save holds it after the system's own groups.
   CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit,
                                   std::optional<CommonLogic::GroupId> _parent = std::nullopt);
+
+  /// The bodies added to the build's Valen, in the order they were added: the raiders' bases, the
+  /// first and each that followed one that fell. None in Arden: the Ruler's Desk stays as it is (D86).
+  [[nodiscard]] std::vector<CommonLogic::BodyId> LoneBodies() const;
 
   /// What a guard that refuses battle at its own settlement does (section 13). The game is played
   /// under GUARD_RULE; S4.11 runs the same night under the other.
@@ -696,12 +701,11 @@ private:
   void ReportFromSettlement(CommonLogic::BodyId _body, bool _fought, std::span<const CommonLogic::ForceId> _involved,
                             CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
-  /// The first body added to the build's Valen, which is the raiders' base (AddLoneBody), and what a
-  /// region says of it as where raiders fly from: its orbit round the group it is a moon of (D418).
-  [[nodiscard]] std::optional<CommonLogic::BodyId> FirstLoneBody() const;
+  /// What a region says of _body, one of LoneBodies, as where raiders fly from: its orbit round the
+  /// group it is a moon of (D418).
   [[nodiscard]] std::optional<CommonLogic::RaidSourceReport> RaidSourceAt(CommonLogic::BodyId _body, CommonLogic::ForceId _contact,
                                                                           CommonLogic::SimTime _lit) const;
-  /// Where _report shows its contact's drive lit, when that is at the raiders' base.
+  /// Where _report shows its contact's drive lit, when that is at a raiders' base: the nearest of them.
   [[nodiscard]] std::optional<CommonLogic::RaidSourceReport> RaidSourceSeen(const CommonLogic::TrackReport& _report) const;
 
   CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;

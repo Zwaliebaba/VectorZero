@@ -1499,7 +1499,8 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
 {
   const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS);
   const float line = _ui.Measure(L"0", _ui.Body(), _width).height;
-  const bool actions = _card.hasBase || ((_card.canSend || _card.canStrike) && !m_panes.empty()) || _card.answer.has_value();
+  const bool actions =
+    _card.hasBase || _card.lastStrike.has_value() || ((_card.canSend || _card.canStrike) && !m_panes.empty()) || _card.answer.has_value();
   // A contact's decide-by, and a cluster's chips (M18, M20).
   const float planted = _card.planted.empty() ? 0.0f : _ui.Measure(_card.planted, _ui.Body(), _width - padding * 2.0f).height;
   // What it is wraps, so a contact's long line is read whole: one line, or more.
@@ -1618,7 +1619,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     {
       OpenOrders(_card);
     }
-    if (_card.answer.has_value() || _card.hasBase || send)
+    if (_card.answer.has_value() || _card.hasBase || _card.lastStrike.has_value() || send)
     {
       y += target + padding * 0.5f;
     }
@@ -1682,7 +1683,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       m_cardJump = _card.answer;
     }
   }
-  else if (_card.hasBase || send)
+  else if (_card.hasBase || _card.lastStrike.has_value() || send)
   {
     const float gap = padding * 0.5f;
     Rect first = {inner.left, y, inner.right, y + target};
@@ -1703,7 +1704,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       OpenOrders(_card);
     }
   }
-  if (_card.answer.has_value() || _card.hasBase || send)
+  if (_card.answer.has_value() || _card.hasBase || _card.lastStrike.has_value() || send)
   {
     y += target + padding * 0.5f;
   }

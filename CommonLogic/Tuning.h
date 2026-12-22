@@ -657,6 +657,34 @@ inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_GUARD_POINTS = 2;
 /// in reach looks every SENSOR_SWEEP_SECONDS. A guess.
 inline constexpr double RAID_SOURCE_SEEN_WITHIN_KILOMETERS = 100'000.0;
 
+/// Raids that go on until the base falls. From RECURRING_RAID_FIRST_DAY at RECURRING_RAID_FIRST_HOUR the
+/// raiders' standing base launches a raid on the home every RECURRING_RAID_INTERVAL_DAYS, at
+/// RECURRING_RAID_THRUST_MILLI_G: a new force, so the base's guard stays. Its strength is
+/// RECURRING_RAID_STRENGTH_POINTS from the first base and RECURRING_RAID_STRENGTH_STEP_POINTS more from each
+/// base after it. RAIDS_RECUR says whether a new run has them: not until the owner has chosen it, since D120
+/// set recurring raids aside. A base's fall and the base that follows do not wait for that.
+inline constexpr bool RAIDS_RECUR = false;
+inline constexpr std::int64_t RECURRING_RAID_FIRST_DAY = 38;
+inline constexpr std::int64_t RECURRING_RAID_FIRST_HOUR = 10;
+inline constexpr std::int64_t RECURRING_RAID_INTERVAL_DAYS = 14;
+inline constexpr std::int32_t RECURRING_RAID_STRENGTH_POINTS = 1;
+inline constexpr std::int32_t RECURRING_RAID_STRENGTH_STEP_POINTS = 1;
+inline constexpr std::int32_t RECURRING_RAID_THRUST_MILLI_G = 1'000;
+
+/// The base that follows one that fell: it stands RAIDER_BASE_FOLLOWS_DAYS after the fall, a lone moon of
+/// Hollin as the first is, SECOND_RAIDER_BASE_FROM_HOLLIN_AU out, and every one after it
+/// LATER_RAIDER_BASE_FROM_HOLLIN_AU out, inside the 0.82 AU where a retrograde moon of Hollin stays bound.
+/// Its guard is RAIDER_BASE_GUARD_STEP_POINTS more than that of the base before it. It starts at least
+/// RAIDER_BASE_APART_DEGREES round Hollin from every other distant moon, where there is room. As it stands,
+/// RAIDER_BASE_SCAVENGER_POINTS leave it for the base that fell and come back, and their drives show where it
+/// is. With raids that recur, its first leaves RECURRING_RAID_INTERVAL_DAYS after it stands.
+inline constexpr std::int64_t RAIDER_BASE_FOLLOWS_DAYS = 14;
+inline constexpr double SECOND_RAIDER_BASE_FROM_HOLLIN_AU = 0.65;
+inline constexpr double LATER_RAIDER_BASE_FROM_HOLLIN_AU = 0.8;
+inline constexpr std::int32_t RAIDER_BASE_GUARD_STEP_POINTS = 2;
+inline constexpr std::int32_t RAIDER_BASE_APART_DEGREES = 60;
+inline constexpr std::int32_t RAIDER_BASE_SCAVENGER_POINTS = 1;
+
 /// The opportunity stream (D120): one about every OPPORTUNITY_EVERY_MINUTES from the end of the
 /// first session, each shifted by up to OPPORTUNITY_JITTER_MINUTES either way, its time and its kind
 /// drawn by a PCG32 of its own, pinned to OPPORTUNITY_SEED, so that every run sees the same stream.

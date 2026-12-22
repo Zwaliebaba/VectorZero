@@ -2,6 +2,7 @@
 
 #include "StrikeReport.h"
 
+#include "KnownSystem.h"
 #include "SeatText.h"
 
 #include <algorithm>
@@ -22,9 +23,6 @@ using CommonLogic::OrderRecord;
 using CommonLogic::SimTime;
 using NeuronClient::Rect;
 using NeuronClient::TextStyle;
-
-// How long a strike's result stands above the offers.
-constexpr CommonLogic::SimDuration HEADLINE_FOR = CommonLogic::SimDuration::Days(1);
 
 constexpr double PADDING_MILLIMETERS = 3.0;
 constexpr float PIP_TARGETS = 0.34f;    // a ship's mark, of a target
@@ -136,6 +134,22 @@ std::optional<GuardHeard> GuardHeardAt(const CommonLogic::PlaceView& _view, Comm
   return guard;
 }
 
+bool BaseFellAt(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body)
+{
+  return std::ranges::any_of(_view.Orders(),
+                             [&](const OrderRecord& _record)
+                             {
+                               return IsStrike(_record) && _record.order.operation.target == _body &&
+                                      std::ranges::any_of(_record.expected,
+                                                          [](const Expectation& _mark)
+                                                          {
+                                                            return _mark.heard.has_value() && _mark.battle.has_value() &&
+                                                                   _mark.battle->fought && _mark.battle->held &&
+                                                                   _mark.battle->enemyLeft == 0;
+                                                          });
+                             });
+}
+
 std::optional<StrikeStory> StrikeStoryOf(const OrderRecord& _record, const CommonLogic::StarSystem& _system,
                                          CommonLogic::SimDuration _startSinceMonday)
 {
@@ -147,7 +161,9 @@ std::optional<StrikeStory> StrikeStoryOf(const OrderRecord& _record, const Commo
   StrikeStory story;
   story.order = _record.order.id;
   story.target = _record.order.operation.target;
-  story.place = BodyName(_system, story.target);
+  // A fallen base was the raiders' base when it was struck.
+  const std::string& name = _system.BodyAt(story.target).name;
+  story.place = Widen(name == FALLEN_BASE_NAME ? RAIDER_BASE_NAME : std::string_view(name));
   story.sent = _record.order.operation.ships.size();
   story.at = told->at;
   story.heard = told->heard.value_or(told->due);
@@ -198,6 +214,10 @@ std::optional<StrikeStory> StrikeStoryOf(const OrderRecord& _record, const Commo
                                    battle.enemyLeft == 0 ? Counted(battle.enemyPoints, L"raider destroyed", L"raiders destroyed")
                                                          : std::format(L"{} destroyed, {} fled", enemyLost, battle.enemyLeft),
                                    ships);
+    if (battle.fought && battle.enemyLeft == 0)
+    {
+      story.detail += L" The base has fallen.";
+    }
     story.after = story.home.has_value() ? AfterText(battle.ownLeft, ownLost > 0, L"is home", L"are home")
                                          : AfterText(battle.ownLeft, ownLost > 0, returns ? L"is coming home" : L"holds the place",
                                                      returns ? L"are coming home" : L"hold the place");

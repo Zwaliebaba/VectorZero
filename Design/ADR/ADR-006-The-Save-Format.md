@@ -478,6 +478,8 @@ A save from before it is given the sources its seats' tracks show as it loads, s
 
 **Extended by D421 (ADR-092, 22 December 2026).** What a strike took back, in format 15. Bit 8 of the same byte, only with bit 4, says that two `i64` follow the battle: materials and propellant, in tenths, neither below 0 and one above it. A battle without them keeps its bytes. The goods aboard are the force's cargo, saved since raiders first carried any.
 
+**Extended by D422 (ADR-093, 22 December 2026).** The raiders' bases, in format 15. Two event kinds, `RaidLaunch` 39 (subject: the base's body) and `RaiderBaseStands` 40. A last section after the raid sources, written only by a universe that keeps bases and read only when bytes are left: one byte of flags, 1 a base stands and 2 its raids recur, then the standing base's body as a `u16` when bit 1 is set. The sections before it are then written too, empty or not. A save from before loads, and saves again, byte for byte; `HostedRun::Restore` then gives a first week its bases.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

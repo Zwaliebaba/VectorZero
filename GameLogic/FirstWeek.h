@@ -104,4 +104,16 @@ RaiderForces ApplyFirstWeekRaids(Universe& _universe, const RaidPlan& _plan);
 /// and nothing added, when the raid has already left by the plan or cannot be flown.
 bool CarryIntoStageB(FirstWeek& _week, std::uint64_t _seed);
 
+/// When the first base's raids start, where they recur: RECURRING_RAID_FIRST_DAY at RECURRING_RAID_FIRST_HOUR.
+[[nodiscard]] constexpr CommonLogic::SimTime FirstRecurringRaid() noexcept
+{
+  return FirstWeekTime(CommonLogic::RECURRING_RAID_FIRST_DAY, CommonLogic::RECURRING_RAID_FIRST_HOUR);
+}
+
+/// A first week whose universe was loaded from a save made before the raiders' bases were kept gains
+/// them: its base stands, and raids as a new run's does (RAIDS_RECUR), with none of the raids missed; or, where
+/// a strike has destroyed its guard already, the next base stands RAIDER_BASE_FOLLOWS_DAYS from now.
+/// False, and nothing changed, when the universe keeps them already.
+bool CarryIntoLaterBases(FirstWeek& _week);
+
 } // namespace GameLogic

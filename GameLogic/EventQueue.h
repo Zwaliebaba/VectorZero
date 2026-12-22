@@ -60,9 +60,11 @@ enum class EventKind : std::uint8_t
   GroundStep = 36,             // subject: the home outpost: its ground thins and recovers (C-58, ADR-086)
   GroundMoveEnds = 37,         // subject: the home outpost: a works, or the foot, ends its move (C-58)
   RunEnds = 38,                // subject: the home outpost: a works' run ends; value: when, in ms (C-59, D378)
+  RaidLaunch = 39,             // subject: the raiders' base, a body: a raid leaves it, if it still stands
+  RaiderBaseStands = 40,       // the raiders' next base stands, after one that fell
 };
 
-inline constexpr std::uint8_t EVENT_KIND_COUNT = 39;
+inline constexpr std::uint8_t EVENT_KIND_COUNT = 41;
 
 /// How ResponseApplies packs a situation and a response into one value.
 inline constexpr std::int64_t RESPONSE_SLOTS = 16;
