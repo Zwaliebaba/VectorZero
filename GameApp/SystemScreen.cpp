@@ -498,6 +498,18 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
     m_map.SelectNewestContact();
     return;
   }
+  if (_jump.kind == RailJump::Kind::Strike && _jump.body.has_value())
+  {
+    if (m_zoom.Stage() != ZoomStage::Map)
+    {
+      GlideOut(_frame);
+    }
+    m_map.SelectMark(MapMark{MapMarkKind::Body, _jump.body->index, {}}, true);
+    m_send.Close();
+    m_strike.Close();
+    m_strikeReport.Open(_jump.index);
+    return;
+  }
   std::optional<CommonLogic::BodyId> target = _jump.body.has_value() ? _jump.body : _owner;
   if (_jump.kind == RailJump::Kind::Answer)
   {
@@ -1330,6 +1342,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     ShowSend(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
     ShowStrike(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
+    ShowStrikeReport(_ui, *m_layout.sheet, _frame, _startSinceMonday);
   }
 
   if (railSheet && portrait < 1.0f)
@@ -1592,13 +1605,15 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       m_cardJump = _card.answer;
     }
     const float gap = padding * 0.5f;
-    const float split = _card.hasBase && send ? inner.left + inner.Width() * 0.45f : inner.right;
+    const bool leading = _card.hasBase || _card.lastStrike.has_value();
+    const float split = leading && send ? inner.left + inner.Width() * 0.45f : inner.right;
     if (_card.hasBase && _ui.Button(NeuronClient::MakeId("card-view-base"), {inner.left, y, split - (send ? gap * 0.5f : 0.0f), y + target},
                                     L"View base ↗", viewBase))
     {
       m_viewBase = true;
     }
-    if (send && _ui.Button(NeuronClient::MakeId("card-send"), {_card.hasBase ? split + gap * 0.5f : inner.left, y, inner.right, y + target},
+    ShowLastStrike(_ui, {inner.left, y, split - (send ? gap * 0.5f : 0.0f), y + target}, _card);
+    if (send && _ui.Button(NeuronClient::MakeId("card-send"), {leading ? split + gap * 0.5f : inner.left, y, inner.right, y + target},
                            sendLabel, NeuronClient::Emphasis::Secondary))
     {
       OpenOrders(_card);
@@ -1672,7 +1687,8 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     const float gap = padding * 0.5f;
     Rect first = {inner.left, y, inner.right, y + target};
     Rect second = first;
-    if (_card.hasBase && send)
+    const bool leading = _card.hasBase || _card.lastStrike.has_value();
+    if (leading && send)
     {
       first.right = inner.left + inner.Width() * 0.45f - gap * 0.5f;
       second = {first.right + gap, y, inner.right, y + target};
@@ -1681,7 +1697,8 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     {
       m_viewBase = true;
     }
-    if (send && _ui.Button(NeuronClient::MakeId("card-send"), _card.hasBase ? second : first, sendLabel, NeuronClient::Emphasis::Secondary))
+    ShowLastStrike(_ui, first, _card);
+    if (send && _ui.Button(NeuronClient::MakeId("card-send"), leading ? second : first, sendLabel, NeuronClient::Emphasis::Secondary))
     {
       OpenOrders(_card);
     }
@@ -1691,6 +1708,16 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     y += target + padding * 0.5f;
   }
   ShowSkyLook(_ui, {inner.left, y, inner.right, y + target}, _card);
+}
+
+void SystemScreen::ShowLastStrike(NeuronClient::Ui& _ui, const Rect& _row, const BodyCard& _card)
+{
+  if (!_card.hasBase && _card.lastStrike.has_value() &&
+      _ui.Button(NeuronClient::MakeId("card-last-strike"), _row, L"Last strike", NeuronClient::Emphasis::Secondary))
+  {
+    m_strike.Close();
+    m_strikeReport.Open(*_card.lastStrike);
+  }
 }
 
 void SystemScreen::ShowSkyLook(NeuronClient::Ui& _ui, const Rect& _row, const BodyCard& _card)
@@ -1874,8 +1901,24 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   }
 }
 
+void SystemScreen::ShowStrikeReport(NeuronClient::Ui& _ui, const Rect& _area, const Frame& _frame, SimDuration _startSinceMonday)
+{
+  if (!m_strikeReport.Order().has_value())
+  {
+    return;
+  }
+  const CommonLogic::OrderRecord* const record = _frame.feed.view->FindOrder(*m_strikeReport.Order());
+  const std::optional<StrikeStory> story =
+    record != nullptr ? StrikeStoryOf(*record, *_frame.feed.system, _startSinceMonday) : std::nullopt;
+  if (!story.has_value() || m_strikeReport.Show(_ui, _area, *record, *story, _startSinceMonday))
+  {
+    m_strikeReport.Close();
+  }
+}
+
 void SystemScreen::OpenOrders(const BodyCard& _card)
 {
+  m_strikeReport.Close();
   if (_card.canStrike)
   {
     m_strike.Open(_card.body);

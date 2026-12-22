@@ -113,6 +113,22 @@ enum class OperationMoment : std::uint8_t
 
 inline constexpr std::uint8_t OPERATION_MOMENT_COUNT = 5;
 
+/// What the forces of an operation met at one of its moments, as its commander reports it: the two
+/// sides before and after, and who holds the field. A side that refused battle left without a fight.
+struct BattleReport
+{
+  std::int32_t ownPoints = 0; // before
+  std::int32_t ownLeft = 0;
+  std::int32_t enemyPoints = 0; // before, as its commander counted them
+  std::int32_t enemyLeft = 0;   // 0 when they were destroyed; otherwise they hold the field, or left it
+  bool fought = false;          // neither side refused battle
+  bool held = false;            // its own side holds the field
+
+  [[nodiscard]] friend bool operator==(const BattleReport&, const BattleReport&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 /// One mark on the list of what is expected: the moment, when it is expected to happen there, and
 /// when word of it is due here. It is filled when the word arrives (D40).
 struct Expectation
@@ -122,7 +138,11 @@ struct Expectation
   SimTime due;
   std::optional<SimTime> heard; // when word of it reached the seat
   bool failed = false;          // the word was that it could not be done
+  bool lost = false;            // no word came, and its region counts its forces lost
+  std::optional<BattleReport> battle;
 
+  /// The last two are carried by flags in the byte that says it failed, so a mark without them keeps
+  /// its bytes.
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
@@ -138,7 +158,10 @@ struct OperationReport
   bool fought = false;              // it met an enemy at this moment
   bool failed = false;              // it could not: no propellant, no convoy, the site taken, the ship lost
   std::vector<Identification> seen; // what a scout saw as it passed
+  bool lost = false;                // sent by its region and not by its commander: word was due, and none came
+  std::optional<BattleReport> battle;
 
+  /// The last two are carried by flags in the byte that says it could not, as a mark's are.
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 

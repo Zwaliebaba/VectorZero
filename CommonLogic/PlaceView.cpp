@@ -559,10 +559,12 @@ void PlaceView::Receive(const OperationReport& _report, SimTime _received)
     if (mark == marks.end())
     {
       mark = marks.insert(std::ranges::upper_bound(marks, _report.moment, {}, &Expectation::moment),
-                          Expectation{_report.moment, _report.at, _received, std::nullopt, false});
+                          Expectation{_report.moment, _report.at, _received, std::nullopt, false, false, std::nullopt});
     }
     mark->heard = _received;
     mark->failed = _report.failed;
+    mark->lost = _report.lost;
+    mark->battle = _report.battle;
     if (_report.failed)
     {
       for (auto later = mark + 1; later != marks.end(); ++later)
@@ -571,6 +573,7 @@ void PlaceView::Receive(const OperationReport& _report, SimTime _received)
         {
           later->heard = _received;
           later->failed = true;
+          later->lost = _report.lost;
         }
       }
     }

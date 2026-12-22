@@ -561,7 +561,10 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {
     return std::format("operation {} {} at {}{}{}", operation->order, MomentWord(operation->moment), BodyName(_system, operation->body),
-                       operation->fought ? ", fought" : "", operation->failed ? ", could not" : "");
+                       operation->fought ? ", fought" : "",
+                       operation->lost     ? ", lost"
+                       : operation->failed ? ", could not"
+                                           : "");
   }
   return "a message";
 }

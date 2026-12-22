@@ -280,7 +280,8 @@ struct RailJump
     Standing, // the standing answer to situations of the kind _index, alone on the answer sheet (SA.7)
     Map,      // the system map (SA.7)
     Request,  // a governor's request: the universe's _index-th request (SB.6, ADR-062)
-    Ground    // the home's ground, its _index-th field selected (C-63)
+    Ground,   // the home's ground, its _index-th field selected (C-63)
+    Strike    // the report of the strike whose order is _index, over the map on its target (D420)
   };
 
   Kind kind = Kind::None;
@@ -314,7 +315,8 @@ struct RailItem
   RailJump jump;
   bool surveyReady = false; // A survey hint with a planned flight to review.
   std::optional<std::uint64_t> orderId;
-  bool threat = false; // raiders: a raid to answer, an assault, a siege; its arrival plays the stronger cue (D329)
+  bool headline = false; // News: shown above the offers, as a strike's result is on its first day (D420)
+  bool threat = false;   // raiders: a raid to answer, an assault, a siege; its arrival plays the stronger cue (D329)
 };
 
 /// A governed colony's plan as the seat knows it (D101, SB.5, SB.9): from the seat's own records of its
@@ -661,8 +663,9 @@ struct StrikeOffer
   std::wstring targetPlace;
   CommonLogic::BodyId target;
   std::vector<std::uint32_t> ships;       // the guard ships docked at the base, ascending
-  std::int32_t guardPoints = 0;           // what held the place when it was surveyed
+  std::int32_t guardPoints = 0;           // what held the place when it was surveyed, or after the last strike
   CommonLogic::SimTime surveyed;          // when that was
+  bool struck = false;                    // a strike said so, after the survey (D420)
   std::int64_t propellantSpareTenths = 0; // what the base's region holds above its reserve
 };
 

@@ -1532,10 +1532,17 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
       m_forces[force.index].covering = false;
     }
 
+    const auto met = [&](bool _fought, bool _firstHolds)
+    {
+      m_clashes.push_back({first.forces, second.forces, first.points, second.points, StrengthOf(first.forces), StrengthOf(second.forces),
+                           CountedPoints(first.forces), CountedPoints(second.forces), _fought, _firstHolds});
+    };
+
     // The newcomer decides first whether to fight what it finds; then the side that was there.
     const std::int32_t firstCounted = CommonLogic::EffectivePoints(CountedPoints(first.forces), dugIn, dugInPoints);
     if (!cornered(second) && !CommonLogic::Accepts(OddsOf(second.forces, _body), second.points, firstCounted))
     {
+      met(false, true);
       withdrawAll(second, false);
       continue;
     }
@@ -1543,6 +1550,7 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
         !CommonLogic::Accepts(OddsOf(first.forces, _body), CommonLogic::EffectivePoints(first.points, dugIn, dugInPoints),
                               CountedPoints(second.forces)))
     {
+      met(false, false);
       if (!owns(first) || covering)
       {
         withdrawAll(first, false);
@@ -1584,6 +1592,7 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
     {
       withdrawAll(loser, false);
     }
+    met(true, result.firstHolds);
   }
 
   // D135: a base's walls defend it alone when no guard of its own stood outside them, dug in and

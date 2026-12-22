@@ -32,6 +32,7 @@
 #include "SimTime.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "StrikeReport.h"
 #include "SystemScene.h"
 #include "SystemBench.h"
 #include "SystemScreen.h"
@@ -779,6 +780,90 @@ public:
       Assert::IsTrue(told(L"Raiders' base found", L"The raiders fly from here. Guard 3. They destroyed the survey ship."));
       Assert::IsTrue(
         told(L"Raid source traced", L"Raiders lit their drives there. A survey ship can tell what it is, but may not come back."));
+    }
+  }
+
+  TEST_METHOD(AStrikesWordIsNewsAndItsReportOpensFromTheRailAndTheCard)
+  {
+    // D420: what a strike's marks say, in the rail's words and the report sheet's, on phone and tablet.
+    using CommonLogic::BattleReport;
+    using CommonLogic::Expectation;
+    using CommonLogic::OperationMoment;
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      const BodyId target = bench.veil;
+      CommonLogic::RaidSourceReport traced;
+      traced.body = target;
+      bench.Hear(traced, bench.now);
+      CommonLogic::SurveyReport survey;
+      survey.body = target;
+      survey.surveyed = bench.now;
+      survey.guardPoints = 3;
+      bench.Hear(survey, bench.now);
+
+      CommonLogic::Order order;
+      order.id = 1;
+      order.kind = CommonLogic::OrderKind::Operation;
+      order.operation.aim = CommonLogic::Aim::Strike;
+      order.operation.target = target;
+      order.operation.end = CommonLogic::EndCondition::ReturnAfterEngagement;
+      order.operation.ships = {2, 3, 4, 5};
+      const CommonLogic::SimTime at = bench.now + CommonLogic::SimDuration::Hours(1);
+      const auto storyOf = [&](std::vector<Expectation> _marks, CommonLogic::EndCondition _end)
+      {
+        CommonLogic::OrderRecord record;
+        record.order = order;
+        record.order.operation.end = _end;
+        record.expected = std::move(_marks);
+        const std::optional<GameApp::StrikeStory> story = GameApp::StrikeStoryOf(record, bench.valen, {});
+        return story.has_value() ? story->headline + L"|" + story->detail + L"|" + story->after : std::wstring{};
+      };
+      const auto fought = [&](const BattleReport& _battle)
+      { return std::vector<Expectation>{{OperationMoment::Acts, at, at, at, false, false, _battle}}; };
+      constexpr auto RETURN = CommonLogic::EndCondition::ReturnAfterEngagement;
+      constexpr auto STAY = CommonLogic::EndCondition::Stay;
+      Assert::AreEqual(std::wstring(), storyOf({{OperationMoment::Acts, at, at}}, RETURN), L"No word yet");
+      Assert::AreEqual(std::wstring(L"Strike won at Veil|3 raiders destroyed, 1 ship lost.|The other 3 are coming home."),
+                       storyOf(fought({4, 3, 3, 0, true, true}), RETURN));
+      Assert::AreEqual(std::wstring(L"Strike won at Veil|1 raider destroyed, no ship lost.|All 4 hold the place."),
+                       storyOf(fought({4, 4, 1, 0, true, true}), STAY));
+      Assert::AreEqual(
+        std::wstring(L"Strike thrown back from Veil|3 of 4 ships lost, 1 raider destroyed. 5 still hold it.|The other 1 is falling back."),
+        storyOf(fought({4, 1, 6, 5, true, false}), RETURN));
+      Assert::AreEqual(
+        std::wstring(L"Strike turned back from Veil|9 raiders held it, more than the odds they were given.|All 4 are falling back."),
+        storyOf(fought({4, 4, 9, 9, false, false}), RETURN));
+      Assert::AreEqual(std::wstring(L"Nobody at Veil|The strike landed and met no raiders.|All 4 wait there for a fight."),
+                       storyOf({{OperationMoment::Acts, at, at, at}}, RETURN));
+      Assert::IsTrue(storyOf({{OperationMoment::Arrives, at, at, at, true, true}, {OperationMoment::Acts, at, at, at, true, true}}, RETURN)
+                       .ends_with(L"The 4 guard ships are counted lost.|"));
+
+      // Its word heard: the rail's headline, the card's newer guard, and the sheet from either.
+      bench.view.Record(order, CommonLogic::OrderMoments{});
+      CommonLogic::OperationReport word;
+      word.order = order.id;
+      word.moment = OperationMoment::Acts;
+      word.at = at;
+      word.body = target;
+      word.fought = true;
+      word.battle = BattleReport{4, 1, 3, 2, true, false};
+      bench.Hear(word, at);
+      bench.now = at;
+      const std::vector<GameApp::RailItem> news = GameApp::OutcomeRailItems(bench.Feed(), {});
+      const auto item = std::ranges::find(news, L"Strike thrown back from Veil", &GameApp::RailItem::title);
+      Assert::IsTrue(item != news.end() && item->headline && item->threat && item->jump.kind == GameApp::RailJump::Kind::Strike &&
+                     item->jump.body == target);
+
+      bench.OnTheMap();
+      bench.screen.ChooseBody(target);
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).kind == L"Guard 2 after your strike");
+      Assert::IsFalse(bench.Shows(L"STRIKE REPORT"));
+      static_cast<void>(bench.Tap(L"Last strike"));
+      Assert::IsTrue(bench.Shows(L"STRIKE REPORT"));
+      Assert::IsTrue(bench.Shows(L"The other 1 is falling back."));
+      Assert::IsTrue(bench.Shows(L"4 → 1") && bench.Shows(L"3 → 2"));
     }
   }
 

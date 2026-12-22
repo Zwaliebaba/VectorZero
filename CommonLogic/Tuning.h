@@ -194,6 +194,9 @@ inline constexpr std::array<std::int32_t, 3> OPERATION_THRUSTS_MILLI_G = {1'000,
 /// The most guard ships of one base that one strike flies together.
 inline constexpr std::size_t STRIKE_MOST_SHIPS = 12;
 
+/// How long a region waits past the moment word of a strike was due before it counts the ships lost.
+inline constexpr std::int64_t STRIKE_SILENCE_MINUTES = 10;
+
 /// Found: what an outpost costs from its region's materials, how long it takes to build once the
 /// founding ship is there, and what it adds to its region's propellant each day (section 12).
 inline constexpr std::int64_t FOUND_COST_MATERIALS = 40;

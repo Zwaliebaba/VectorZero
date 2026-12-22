@@ -11,6 +11,7 @@
 #include "SeatBrief.h"
 #include "SeatText.h"
 #include "ShipKind.h"
+#include "StrikeReport.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -137,6 +138,8 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
     item.jump = {RailJump::Kind::Place, 0, survey.report.body};
     items.push_back(std::move(item));
   }
+
+  AppendStrikeNews(items, _feed, _startSinceMonday);
 
   // Where raiders were seen to fly from (D418), from the day the map shows it: stage B's first.
   const CommonLogic::SimTime stageB = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS);

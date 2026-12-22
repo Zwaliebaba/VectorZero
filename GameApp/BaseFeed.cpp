@@ -8,6 +8,7 @@
 #include "Pool.h"
 #include "ResearchTree.h"
 #include "ShipKind.h"
+#include "StrikeReport.h"
 #include "Temperament.h"
 #include "Tuning.h"
 
@@ -1046,8 +1047,12 @@ std::optional<StrikeOffer> BaseFeed::OfferStrike(CommonLogic::BodyId _target, Si
   offer.fromPlace = m_names.place;
   offer.targetPlace = std::wstring(name.begin(), name.end());
   offer.target = _target;
-  offer.guardPoints = survey->report.guardPoints.value_or(0);
-  offer.surveyed = survey->report.surveyed;
+  if (const std::optional<GuardHeard> guard = GuardHeardAt(*m_names.view, _target); guard.has_value())
+  {
+    offer.guardPoints = guard->points;
+    offer.surveyed = guard->at;
+    offer.struck = guard->byStrike;
+  }
   const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
   offer.propellantSpareTenths = std::max(std::int64_t{0}, propellant.amountTenths - propellant.reserveTenths);
   return offer;

@@ -7,6 +7,7 @@
 #include "Module.h"
 #include "OutpostState.h"
 #include "SeatText.h"
+#include "StrikeReport.h"
 #include "Tuning.h"
 #include "Units.h"
 
@@ -54,6 +55,10 @@ std::optional<CommonLogic::SimTime> NewestReportOf(const CommonLogic::PlaceView&
   if (const CommonLogic::RaidSourceReading* source = _view.FindRaidSource(_body); source != nullptr)
   {
     newer(source->report.lit);
+    if (const std::optional<GuardHeard> guard = GuardHeardAt(_view, _body); guard.has_value())
+    {
+      newer(guard->at);
+    }
   }
   return seen;
 }
@@ -98,9 +103,15 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   if (raidSource)
   {
     // Where raiders fly from (D418): what it is, and its guard, only a survey says.
-    card.kind = survey == nullptr                        ? std::wstring(L"Raiders lit their drives here · not surveyed")
-                : survey->report.guardPoints.has_value() ? std::format(L"Guard {} when surveyed", *survey->report.guardPoints)
-                                                         : std::wstring(L"No guard when surveyed");
+    const std::optional<GuardHeard> guard = GuardHeardAt(_view, _body);
+    card.kind = survey == nullptr || !guard.has_value()
+                  ? std::wstring(L"Raiders lit their drives here · not surveyed")
+                  : (guard->points > 0 ? std::format(L"Guard {}", guard->points) : std::wstring(L"No guard")) +
+                      (guard->byStrike ? L" after your strike" : L" when surveyed");
+    if (const CommonLogic::OrderRecord* const last = LastStrikeOn(_view, _body); last != nullptr)
+    {
+      card.lastStrike = last->order.id;
+    }
   }
   else if (card.hasBase)
   {

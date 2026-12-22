@@ -474,6 +474,8 @@ A save from before it is given the sources its seats' tracks show as it loads, s
 
 **Extended by D419 (ADR-091, 22 December 2026).** The ships of a strike, in format 15. No byte moves and every earlier save still loads. Bit 7 of an operation plan's aim byte, never set before, says that ships follow the plan's convoy: a count, `u8`, 1 to 12, then each ship's index, `u32`, ascending. A plan without ships keeps its bytes. It stands wherever a plan does: in an order, and in an operation under way. An empty or longer list, one out of order, and the bit on any aim but Strike are refused.
 
+**Extended by D420 (ADR-092, 22 December 2026).** The report of a strike, in format 15. No byte moves and every earlier save still loads. The byte that says a moment failed, in an operation report and in a mark of an order's record, was 0 or 1. It is now flags: 1 failed, 2 lost, 4 a battle follows at once: four `i32` (own before and left, enemy before and left) and two `bool` (fought, held). Lost without failed, any other bit, and a side with more left than it had are refused. An operation's step event may hold 7, 8 or 9.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

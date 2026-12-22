@@ -362,6 +362,18 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     }
   }
 
+  // News: the newest first; a headline stands above the offers, the rest under everything.
+  std::vector<const RailItem*> news = ofSection(RailSection::News);
+  std::ranges::stable_sort(news, std::ranges::greater{}, [](const RailItem* _item) { return _item->at.value_or(LONG_AGO); });
+  for (const RailItem* item : news)
+  {
+    if (item->headline)
+    {
+      cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+    }
+  }
+  std::erase_if(news, [](const RailItem* _item) { return _item->headline; });
+
   // Offers (D265): in a group of their own under what needs the player, the soonest to expire first.
   std::vector<const RailItem*> offers = ofSection(RailSection::Offer);
   std::ranges::stable_sort(offers, {}, [](const RailItem* _item) { return _item->decideBy.value_or(NEVER); });
@@ -429,9 +441,6 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     cards.push_back(CardOf(*item, now, _base.startSinceMonday));
   }
 
-  // News: the newest first.
-  std::vector<const RailItem*> news = ofSection(RailSection::News);
-  std::ranges::stable_sort(news, std::ranges::greater{}, [](const RailItem* _item) { return _item->at.value_or(LONG_AGO); });
   for (const RailItem* item : news | std::views::take(_newsShown))
   {
     cards.push_back(CardOf(*item, now, _base.startSinceMonday));

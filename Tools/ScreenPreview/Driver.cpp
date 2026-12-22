@@ -972,8 +972,8 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
 }
 
 /// Builds the home of the first week what a strike needs, from goods brought in: a Dock and a larger
-/// Shipyard, and four guard ships (D419). False when the run refuses any of it.
-[[nodiscard]] bool ArmFirstWeek(GameLogic::FirstWeek& _week)
+/// Shipyard, and _ships guard ships (D419). False when the run refuses any of it.
+[[nodiscard]] bool ArmFirstWeek(GameLogic::FirstWeek& _week, int _ships)
 {
   GameLogic::Universe& universe = _week.universe;
   const std::uint32_t outpost = _week.start.outpost;
@@ -993,7 +993,7 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   {
     return false;
   }
-  for (int ship = 0; ship < 4; ++ship)
+  for (int ship = 0; ship < _ships; ++ship)
   {
     if (!stock() || !universe.OrderShip(outpost, CommonLogic::ShipKind::Guard).has_value() ||
         !universe.AdvanceTo(universe.Now() + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Guard) +
@@ -1007,9 +1007,11 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
 
 /// A first week with a Shipyard and a survey ship built at Cradle, restored into _run on day 10 at 09:00:
 /// the raids of days 3 and 9 have shown where they fly from (D418). With _sent, the ship went there then,
-/// and it is an hour after its report reached Cradle. The time the run is restored at, or nothing when a
+/// and it is an hour after its report reached Cradle. With _strike too, that many guard ships left as it did,
+/// to fight at any odds and come home, and it is an hour after word of them was due (D420). The time the run is restored at, or nothing when a
 /// step is refused.
-[[nodiscard]] std::optional<CommonLogic::SimTime> TraceRaids(GameLogic::HostedRun& _run, bool _sent, bool _armed = false)
+[[nodiscard]] std::optional<CommonLogic::SimTime> TraceRaids(GameLogic::HostedRun& _run, bool _sent, bool _armed = false,
+                                                             std::size_t _strike = 0)
 {
   GameLogic::FirstWeek week =
     GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
@@ -1020,7 +1022,7 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   {
     return std::nullopt;
   }
-  if (_armed && !ArmFirstWeek(week))
+  if (_armed && !ArmFirstWeek(week, _strike > 0 ? 5 : 4))
   {
     return std::nullopt;
   }
@@ -1037,6 +1039,27 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
       return std::nullopt;
     }
     now = *lands + CommonLogic::SimDuration::Hours(1);
+    if (_strike > 0)
+    {
+      CommonLogic::OrderRequest request{CommonLogic::OrderKind::Operation, week.start.region};
+      request.outpost = week.start.outpost;
+      request.operation.aim = CommonLogic::Aim::Strike;
+      request.operation.target = week.raiders.base;
+      request.operation.end = CommonLogic::EndCondition::ReturnAfterEngagement;
+      request.operation.odds = CommonLogic::AcceptedOdds::Any;
+      for (std::uint32_t ship = 0; ship < universe.Ships().size() && request.operation.ships.size() < _strike; ++ship)
+      {
+        if (universe.Ships()[ship].kind == CommonLogic::ShipKind::Guard && !universe.IsShipLost(ship))
+        {
+          request.operation.ships.push_back(ship);
+        }
+      }
+      if (request.operation.ships.size() != _strike || !universe.Submit(week.seat, request).has_value())
+      {
+        return std::nullopt;
+      }
+      now = now + CommonLogic::SimDuration::Hours(1);
+    }
     if (!universe.AdvanceTo(now))
     {
       return std::nullopt;
@@ -1298,7 +1321,9 @@ void Usage()
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-colony|system-run-day14|system-run-raid-source|system-run-base-found|system-run-strike|system-run-"
+    "system-run-offers|system-run-colony|system-run-day14|system-run-raid-source|system-run-base-found|system-run-strike|system-run-strike-"
+    "won|"
+    "system-run-strike-thrown|system-run-strike-lost|system-run-"
     "charter-<step>|system-"
     "run-first-<run|look|move>|base-run-requests|"
     "topbar-stores|"
@@ -1559,10 +1584,14 @@ int Run(int _argc, char** _argv)
     now = *held;
     run.CatchUp(now);
   }
-  else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario == "system-run-strike")
+  else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario.starts_with("system-run-strike"))
   {
     const std::optional<CommonLogic::SimTime> traced =
-      TraceRaids(run, scenario != "system-run-raid-source", scenario == "system-run-strike");
+      TraceRaids(run, scenario != "system-run-raid-source", scenario.starts_with("system-run-strike"),
+                 scenario == "system-run-strike-won"      ? 4
+                 : scenario == "system-run-strike-thrown" ? 3
+                 : scenario == "system-run-strike-lost"   ? 1
+                                                          : 0);
     if (!traced.has_value())
     {
       return 1;
