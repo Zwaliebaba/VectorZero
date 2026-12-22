@@ -5,6 +5,7 @@
 #include "Pool.h"
 #include "Tuning.h"
 
+#include <algorithm>
 #include <cstddef>
 
 namespace CommonLogic
@@ -143,6 +144,27 @@ std::int32_t ShipThrustMilliG(ShipKind _kind) noexcept
 {
   const ShipTuning* tuning = TuningOf(_kind);
   return tuning != nullptr ? tuning->thrustMilliG : TRADER_SHIP_THRUST_MILLI_G;
+}
+
+bool IsSendThrust(std::int32_t _thrustMilliG) noexcept
+{
+  return _thrustMilliG == OWN_THRUST || std::ranges::find(OPERATION_THRUSTS_MILLI_G, _thrustMilliG) != OPERATION_THRUSTS_MILLI_G.end();
+}
+
+std::int32_t SendThrustMilliG(ShipKind _kind, std::int32_t _thrustMilliG) noexcept
+{
+  return _thrustMilliG == OWN_THRUST ? ShipThrustMilliG(_kind) : _thrustMilliG;
+}
+
+std::optional<ResearchItem> DriveNeededFor(ShipKind _kind, std::int32_t _thrustMilliG) noexcept
+{
+  const std::int32_t own = ShipThrustMilliG(_kind);
+  const std::int32_t asked = SendThrustMilliG(_kind, _thrustMilliG);
+  if (asked == own)
+  {
+    return std::nullopt;
+  }
+  return asked < own ? ResearchItem::LowThrustDrive : ResearchItem::HardBurnDrive;
 }
 
 std::int32_t Berths(std::int32_t _commandLevel, std::int32_t _dockLevel) noexcept

@@ -493,6 +493,12 @@ std::optional<Operation> Operation::BeginTogether(Universe& _universe, const Com
   {
     return refuse(SendRefusal::Settled); // a strike goes to a place that is not its own
   }
+  // The same drives as a ship sent alone needs (D425).
+  if (const std::optional<CommonLogic::ResearchItem> drive = CommonLogic::DriveNeededFor(CommonLogic::ShipKind::Guard, plan.thrustMilliG);
+      drive.has_value() && !_universe.IsUnlocked(governor.empire, *drive))
+  {
+    return refuse(SendRefusal::DriveNeeded);
+  }
   const CommonLogic::FlightProfile profile{plan.thrustMilliG, std::nullopt};
   const std::optional<CommonLogic::Flight> flight =
     CommonLogic::IsThrustChoice(plan.thrustMilliG) ? CommonLogic::PlanFlight(system, base, plan.target, now, profile) : std::nullopt;

@@ -297,6 +297,30 @@ std::optional<std::int32_t> MostFought(std::size_t _ships, CommonLogic::Accepted
   return most;
 }
 
+std::vector<std::int32_t> SendThrusts(const CommonLogic::ResearchedItems& _researched)
+{
+  const auto has = [&](CommonLogic::ResearchItem _item) { return _researched[static_cast<std::size_t>(_item)]; };
+  std::vector<std::int32_t> thrusts = {CommonLogic::OWN_THRUST};
+  if (has(CommonLogic::ResearchItem::HardBurnDrive))
+  {
+    thrusts.push_back(CommonLogic::OPERATION_THRUSTS_MILLI_G.front());
+  }
+  if (has(CommonLogic::ResearchItem::LowThrustDrive))
+  {
+    thrusts.insert(thrusts.end(), CommonLogic::OPERATION_THRUSTS_MILLI_G.begin() + 1, CommonLogic::OPERATION_THRUSTS_MILLI_G.end());
+  }
+  return thrusts;
+}
+
+std::wstring_view ThrustLabel(std::int32_t _thrustMilliG) noexcept
+{
+  constexpr std::array<std::wstring_view, 3> LABELS = {L"1 g", L"0.3 g", L"0.1 g"};
+  const auto choice = std::ranges::find(CommonLogic::OPERATION_THRUSTS_MILLI_G, _thrustMilliG);
+  return choice == CommonLogic::OPERATION_THRUSTS_MILLI_G.end()
+           ? std::wstring_view(L"As built")
+           : LABELS.at(static_cast<std::size_t>(choice - CommonLogic::OPERATION_THRUSTS_MILLI_G.begin()));
+}
+
 std::wstring SendRefusalText(const SendOption& _option)
 {
   if (!_option.refusal.has_value())
@@ -336,6 +360,12 @@ std::wstring SendRefusalText(const SendOption& _option)
     return std::format(L"There is nothing to inspect at {}.", _option.toPlace);
   case SendRefusal::Inspected:
     return L"It is inspected already.";
+  case SendRefusal::DriveNeeded:
+  {
+    const std::optional<CommonLogic::ResearchItem> drive = CommonLogic::DriveNeededFor(_option.kind, _option.thrustMilliG);
+    return drive.has_value() ? std::format(L"Needs {} researched at the Lab.", ResearchLabel(*drive))
+                             : std::wstring(L"Needs a drive researched at the Lab.");
+  }
   case SendRefusal::NoFlight:
     return L"No flight can be planned there now.";
   case SendRefusal::GoodsShort:
@@ -428,11 +458,11 @@ bool LabListsItem(CommonLogic::ResearchItem _item) noexcept
   case ResearchItem::DeepArray:
   case ResearchItem::GuardShip:
   case ResearchItem::DugInDefenses:
+  case ResearchItem::LowThrustDrive:
+  case ResearchItem::HardBurnDrive:
     return true;
   case ResearchItem::PicketBuoy:
   case ResearchItem::SurveyDrone:
-  case ResearchItem::LowThrustDrive:
-  case ResearchItem::HardBurnDrive:
   case ResearchItem::RunningDark:
   case ResearchItem::ConvoyEscort:
   case ResearchItem::ReliefStandingOrder:

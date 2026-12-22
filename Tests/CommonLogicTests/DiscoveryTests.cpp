@@ -280,7 +280,8 @@ public:
     Assert::IsFalse(Reads<CommonLogic::ShipReport>(With(bytes, status, 4)));
     Assert::IsFalse(Reads<CommonLogic::ShipReport>(With(bytes, errand, 7)));
 
-    for (const CommonLogic::SendRefusal refusal : {CommonLogic::SendRefusal::NoSite, CommonLogic::SendRefusal::Inspected})
+    for (const CommonLogic::SendRefusal refusal :
+         {CommonLogic::SendRefusal::NoSite, CommonLogic::SendRefusal::Inspected, CommonLogic::SendRefusal::DriveNeeded})
     {
       CommonLogic::OrderResult result;
       result.order = 5;
@@ -292,7 +293,7 @@ public:
       heard.Serialize(resultReader);
       Assert::IsTrue(resultReader.IsGood() && resultReader.AtEnd() && heard.sendRefusal == refusal);
       Assert::IsTrue(sent.back() == std::byte{static_cast<std::uint8_t>(refusal)});
-      Assert::IsFalse(Reads<CommonLogic::OrderResult>(With(sent, sent.size() - 1, 16)));
+      Assert::IsFalse(Reads<CommonLogic::OrderResult>(With(sent, sent.size() - 1, 17)));
     }
 
     // An order to inspect is a SendShip with the errand, in the bytes an order always had.
@@ -318,6 +319,65 @@ public:
     Assert::IsTrue(differing == 1 && inspected[where] == std::byte{6});
     Assert::IsTrue(Reads<CommonLogic::Order>(inspected));
     Assert::IsFalse(Reads<CommonLogic::Order>(With(inspected, where, 7)));
+  }
+
+  // D425: a send order's thrust takes the place its pool had, which it always wrote as 0. So an order saved before
+  // the drives reads as a flight at the ship's own thrust, and no other byte moves.
+  TEST_METHOD(ASendOrdersThrustTakesThePoolsPlace)
+  {
+    CommonLogic::Order order;
+    order.kind = CommonLogic::OrderKind::SendShip;
+    order.site = HOME;
+    order.ship = 2;
+    const std::vector<std::byte> own = BytesOf(order);
+    CommonLogic::Order slow = order;
+    slow.thrustMilliG = 300;
+    const std::vector<std::byte> named = BytesOf(slow);
+    Assert::AreEqual(own.size(), named.size());
+
+    std::size_t where = 0;
+    while (where < own.size() && own[where] == named[where])
+    {
+      ++where;
+    }
+    Assert::IsTrue(where + 4 <= named.size() && named[where] == std::byte{0x2C} && named[where + 1] == std::byte{0x01}, L"300");
+    for (std::size_t index = where + 2; index < own.size(); ++index)
+    {
+      Assert::IsTrue(own[index] == named[index]);
+    }
+
+    for (const std::int32_t thrust : {CommonLogic::OWN_THRUST, 1'000, 300, 100})
+    {
+      CommonLogic::Order sent = order;
+      sent.thrustMilliG = thrust;
+      const std::vector<std::byte> bytes = BytesOf(sent);
+      auto reader = NeuronCore::SaveArchive::ForReading(bytes);
+      CommonLogic::Order heard;
+      heard.Serialize(reader);
+      Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+      Assert::AreEqual(thrust, heard.thrustMilliG);
+      Assert::AreEqual(0u, heard.pool);
+    }
+    Assert::IsFalse(Reads<CommonLogic::Order>(With(named, where, 0x2D)), L"301 is no thrust a ship is sent at");
+    Assert::IsFalse(Reads<CommonLogic::Order>(With(named, where + 3, 0x80)));
+  }
+
+  // D22, D108, D425: slower than its kind needs the one drive, faster the other, and its own neither.
+  TEST_METHOD(AThrustNeedsTheDriveOnItsSide)
+  {
+    using CommonLogic::DriveNeededFor;
+    using CommonLogic::ResearchItem;
+    using CommonLogic::ShipKind;
+    Assert::IsFalse(DriveNeededFor(ShipKind::Survey, CommonLogic::OWN_THRUST).has_value());
+    Assert::IsFalse(DriveNeededFor(ShipKind::Survey, 1'000).has_value());
+    Assert::IsTrue(DriveNeededFor(ShipKind::Survey, 300) == ResearchItem::LowThrustDrive);
+    Assert::IsTrue(DriveNeededFor(ShipKind::Guard, 100) == ResearchItem::LowThrustDrive);
+    Assert::IsFalse(DriveNeededFor(ShipKind::Settler, 300).has_value());
+    Assert::IsTrue(DriveNeededFor(ShipKind::Settler, 100) == ResearchItem::LowThrustDrive);
+    Assert::IsTrue(DriveNeededFor(ShipKind::Settler, 1'000) == ResearchItem::HardBurnDrive);
+    Assert::IsTrue(DriveNeededFor(ShipKind::Freighter, 1'000) == ResearchItem::HardBurnDrive);
+    Assert::IsTrue(CommonLogic::IsSendThrust(CommonLogic::OWN_THRUST) && CommonLogic::IsSendThrust(100));
+    Assert::IsFalse(CommonLogic::IsSendThrust(500) || CommonLogic::IsSendThrust(-1));
   }
 };
 

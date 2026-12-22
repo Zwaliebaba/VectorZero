@@ -199,7 +199,15 @@ struct SendRequest
   std::optional<std::uint32_t> ship;
   std::optional<CommonLogic::BodyId> to;
   std::optional<CommonLogic::BodyId> first;
+  std::int32_t thrustMilliG = CommonLogic::OWN_THRUST; // what the ships would fly at (D425)
 };
+
+/// The thrusts a ship may be sent at with _researched (D425): its own first, as OWN_THRUST, then those a
+/// drive opens, the fastest first. Its own alone until a drive is researched.
+[[nodiscard]] std::vector<std::int32_t> SendThrusts(const CommonLogic::ResearchedItems& _researched);
+
+/// A thrust on a button: "As built", "1 g", "0.3 g", "0.1 g".
+[[nodiscard]] std::wstring_view ThrustLabel(std::int32_t _thrustMilliG) noexcept;
 
 /// One way to send one ship (SA.3): where, on what errand, and when it would land and what it would
 /// cost, by the flight rules on the client's map; or why it cannot go, as far as the seat can tell. A
@@ -214,6 +222,7 @@ struct SendOption
   // A founding in another bound group, under the charter (D90): the temperament of the governor the
   // settler carries (D156). Nothing for every other send.
   std::optional<CommonLogic::Temperament> temperament;
+  std::int32_t thrustMilliG = CommonLogic::OWN_THRUST; // as the request asks; its own where that is what it asks
   std::optional<CommonLogic::SimTime> lands;
   std::int64_t propellantTenths = 0; // the flight's, and the colony's cargo of it (D146)
   std::int64_t materialsTenths = 0;  // the colony's cargo (D146); none for any other send
@@ -643,17 +652,18 @@ struct RequestCard
 /// lists is researched (ResearchEnded).
 inline constexpr std::wstring_view RESEARCH_ENDED_TEXT = L"Every item is researched.";
 
-/// Whether the Lab lists _item (D266, P-02): only an item whose rule exists in the build. The six are
+/// Whether the Lab lists _item (D266, P-02): only an item whose rule exists in the build. The eight are
 /// the settler ship, the freighter and the guard ship, which their ships need (ShipKind); the
 /// freighter again, Deep array and Dug-in defences, which the Shipyard, the Array and the Shield need
 /// from a level on (ResearchNeededFor); and the Governor's charter, which a founding in another bound
-/// group needs (D90). The seven others are hidden until a rule backs them; the research tree and the
+/// group needs (D90); and the Low-thrust and Hard-burn drives, which a thrust other than a ship's own needs
+/// (D425). The five others are hidden until a rule backs them; the research tree and the
 /// save still hold them.
 [[nodiscard]] bool LabListsItem(CommonLogic::ResearchItem _item) noexcept;
 
 /// Whether research has ended as the Lab shows it: _offers, the items it lists, are some, and every
-/// one is researched. The tree's own end (D109) needs all thirteen, and the seven it does not list are
-/// never offered, so the Lab ends with the six (P-02; the owner's decision, D287).
+/// one is researched. The tree's own end (D109) needs all thirteen, and the five it does not list are
+/// never offered, so the Lab ends with the eight (P-02; the owner's decision, D287).
 [[nodiscard]] bool ResearchEnded(std::span<const ResearchOffer> _offers) noexcept;
 
 /// What a base can strike a place with (D419): the guard ships docked there, and what its survey said
@@ -663,11 +673,12 @@ struct StrikeOffer
   std::wstring fromPlace;
   std::wstring targetPlace;
   CommonLogic::BodyId target;
-  std::vector<std::uint32_t> ships;       // the guard ships docked at the base, ascending
-  std::int32_t guardPoints = 0;           // what held the place when it was surveyed, or after the last strike
-  CommonLogic::SimTime surveyed;          // when that was
-  bool struck = false;                    // a strike said so, after the survey (D420)
-  std::int64_t propellantSpareTenths = 0; // what the base's region holds above its reserve
+  std::vector<std::uint32_t> ships;                                 // the guard ships docked at the base, ascending
+  std::int32_t guardPoints = 0;                                     // what held the place when it was surveyed, or after the last strike
+  CommonLogic::SimTime surveyed;                                    // when that was
+  bool struck = false;                                              // a strike said so, after the survey (D420)
+  std::int64_t propellantSpareTenths = 0;                           // what the base's region holds above its reserve
+  std::vector<std::int32_t> thrusts = {CommonLogic::MILLI_G_PER_G}; // what they may fly at, the fastest first (D425)
 };
 
 /// What a base has to inspect the site at a body with (D423): the survey ship docked there, or when the one at
@@ -750,7 +761,8 @@ struct BaseOrders
   std::function<std::vector<SendOption>(const SendRequest&)> sendOptions;
   /// Sends _ship to _to on _errand, with a governor of _temperament where it founds a colony or
   /// carries a new governor to one (OrderKind::SendShip). True when the order was sent.
-  std::function<bool(std::uint32_t, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament)> sendShip;
+  std::function<bool(std::uint32_t, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament, std::int32_t)> sendShip;
+  std::vector<std::int32_t> sendThrusts = {CommonLogic::OWN_THRUST}; // what a ship may be sent at (D425)
 
   /// What the base can strike a surveyed raiders' base with (D419); nothing where there is nothing to strike
   /// or no guard ship is docked.
@@ -900,9 +912,10 @@ struct BaseOrders
     return sendOptions ? sendOptions(_request) : std::vector<SendOption>{};
   }
   bool SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand,
-                CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady) const
+                CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady,
+                std::int32_t _thrustMilliG = CommonLogic::OWN_THRUST) const
   {
-    return sendShip ? sendShip(_ship, _to, _errand, _temperament) : false;
+    return sendShip ? sendShip(_ship, _to, _errand, _temperament, _thrustMilliG) : false;
   }
 
   /// A governed colony's plan orders (SB.9): when a plan sent now reaches its governor and its result is

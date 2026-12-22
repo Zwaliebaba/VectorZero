@@ -484,6 +484,8 @@ A save from before it is given the sources its seats' tracks show as it loads, s
 
 **Extended by D424 (ADR-094, 22 December 2026).** The pad on Marrow, in format 15. The byte of flags of the missing radio gains 8 the pad seen, 16 the hull found and 128 the pad kept; with 128 the pad's body follows the rack's as a `u16`. A record is at most 5, and the inspections at most 3. The hull without the pad seen, and either without 128, are refused. A save of D423's build loads, and saves again, byte for byte; `HostedRun::Restore` then gives it the pad.
 
+**Extended by D425 (ADR-095, 22 December 2026).** A send order's thrust, in format 15. It takes the place of the order's `pool`, which a send order always wrote as 0, and 0 is the ship's own thrust; any other value than 0, 100, 300 or 1,000 is refused. A send's refusal ranges to 16. No byte moves, and older saves load and save again byte for byte.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

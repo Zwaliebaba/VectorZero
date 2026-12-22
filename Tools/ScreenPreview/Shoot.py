@@ -200,6 +200,13 @@ SHOTS = {
                     ['tap:System map', 'settle', "body:Raiders' base", 'settle', 'tap:Plan a strike', 'settle']),
   'p-strike-plan': ('system-run-strike', 'phone',
                     ['tap:System map', 'settle', "body:Raiders' base", 'settle', 'tap:Plan a strike', 'settle']),
+  # The two drives researched (D425): the send sheet's thrusts, a slow one chosen, and the strike's.
+  't-drives-send': ('system-run-drives', 'tablet',
+                    ['tap:System map', 'settle', 'body:Marrow', 'tap:Send a ship here', 'settle', 'tap:0.1 g', 'settle']),
+  'p-drives-send': ('system-run-drives', 'phone',
+                    ['tap:System map', 'settle', 'body:Marrow', 'tap:Send a ship here', 'settle', 'tap:0.3 g', 'settle']),
+  't-drives-strike': ('system-run-drives', 'tablet',
+                      ['tap:System map', 'settle', "body:Raiders' base", 'settle', 'tap:Plan a strike', 'settle', 'tap:0.3 g', 'settle']),
   't-strike-turns-back': ('system-run-strike', 'tablet',
                           ['tap:System map', 'settle', "body:Raiders' base", 'settle', 'tap:Plan a strike', 'settle',
                            'at:1602,427', 'at:1602,427', 'tap:Stay there', 'settle']),

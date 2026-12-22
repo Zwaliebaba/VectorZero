@@ -1959,15 +1959,21 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   // D166: the send sheet on this body. Every base's docked ships are offered, and each is sent through
   // the orders of the base that holds it.
   std::vector<SendOption> options;
+  std::vector<std::int32_t> thrusts;
   for (const Pane& pane : m_panes)
   {
+    // The drives are the empire's, so the base that has heard of the most says what there is.
+    if (pane.orders.sendThrusts.size() > thrusts.size())
+    {
+      thrusts = pane.orders.sendThrusts;
+    }
     const std::vector<SendOption> own = pane.orders.SendOptions(*sending);
     options.insert(options.end(), own.begin(), own.end());
   }
   BaseSnapshot shown;
   shown.now = _frame.feed.now;
   shown.startSinceMonday = _startSinceMonday;
-  const SendSheetResult sheet = m_send.Show(_ui, _area, shown, options);
+  const SendSheetResult sheet = m_send.Show(_ui, _area, shown, options, thrusts);
   if (const std::optional<SendOption> chosen = sheet.send; chosen.has_value())
   {
     m_noticeAt = _ui.Now();
@@ -1978,7 +1984,8 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     for (const Pane& pane : m_panes)
     {
       const bool holds = std::ranges::any_of(pane.snapshot.ships, [&](const BaseShip& _ship) { return _ship.ship == send.ship; });
-      if (holds && pane.orders.SendShip(send.ship, send.to, send.errand, send.temperament.value_or(CommonLogic::Temperament::Steady)))
+      if (holds && pane.orders.SendShip(send.ship, send.to, send.errand, send.temperament.value_or(CommonLogic::Temperament::Steady),
+                                        send.thrustMilliG))
       {
         _result.queued = true;
         m_queuedOrder = m_submitted;

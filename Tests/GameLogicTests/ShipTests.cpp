@@ -433,6 +433,85 @@ public:
     Assert::IsTrue(game.ShipAt(1).state == GameLogic::ShipState::Docked && game.ShipAt(1).body == game.Veil());
   }
 
+  // D425: the Low-thrust drive sends a ship slower and cheaper than it is built for, and the Hard-burn drive a
+  // settler faster and dearer. Each is refused until it is researched, and a ship's own thrust never is.
+  TEST_METHOD(TheDrivesSendAShipSlowerOrFaster)
+  {
+    Game game = MakeGame(Levels(2, 2, 1));
+    Assert::IsTrue(game.Order(ShipKind::Survey).has_value());
+    Assert::IsTrue(game.Order(ShipKind::Settler).has_value());
+    game.At(SimDuration::Hours(7));
+    const auto why = [&](std::uint32_t _ship, std::int32_t _thrustMilliG)
+    { return game.universe.SendRefusalAt(_ship, game.Far(), ShipErrand::Move, _thrustMilliG); };
+    Assert::IsFalse(why(0, CommonLogic::OWN_THRUST).has_value() || why(0, 1'000).has_value() || why(1, 300).has_value());
+    Assert::IsTrue(why(0, 300) == SendRefusal::DriveNeeded && why(1, 100) == SendRefusal::DriveNeeded);
+    Assert::IsTrue(why(1, 1'000) == SendRefusal::DriveNeeded);
+    Assert::IsFalse(game.universe.SendShip(0, game.Far(), ShipErrand::Move, CommonLogic::Temperament::Steady, 100).has_value());
+
+    Assert::IsTrue(game.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::LowThrustDrive));
+    Assert::IsFalse(why(0, 300).has_value() || why(0, 100).has_value() || why(1, 100).has_value());
+    Assert::IsTrue(why(1, 1'000) == SendRefusal::DriveNeeded, L"The other drive's");
+    Assert::IsTrue(game.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::HardBurnDrive));
+    Assert::IsFalse(why(1, 1'000).has_value());
+    Assert::IsTrue(why(0, 500) == SendRefusal::DriveNeeded || why(0, 500) == SendRefusal::NoFlight);
+
+    // What each costs and takes, against the same ship sent as it is built.
+    struct Leg
+    {
+      SimTime lands;
+      std::int64_t paidTenths = 0;
+    };
+    const auto send = [&](std::uint32_t _ship, std::int32_t _thrustMilliG)
+    {
+      GameLogic::Universe copy = SaveAndLoad(game.universe);
+      const std::int64_t held = copy.PoolAmountTenths(game.propellant);
+      const auto lands = copy.SendShip(_ship, game.Far(), ShipErrand::Move, CommonLogic::Temperament::Steady, _thrustMilliG);
+      if (!lands.has_value())
+      {
+        throw std::logic_error("The ship was not sent.");
+      }
+      // The flight's thrust is kept in the save, so it lands when it was to.
+      GameLogic::Universe loaded = SaveAndLoad(copy);
+      static_cast<void>(loaded.AdvanceTo(*lands - SimDuration::Milliseconds(1)));
+      Assert::IsTrue(loaded.Ships()[_ship].state == GameLogic::ShipState::Flying);
+      static_cast<void>(loaded.AdvanceTo(*lands));
+      Assert::IsTrue(loaded.Ships()[_ship].state == GameLogic::ShipState::Docked && loaded.Ships()[_ship].body == game.Far());
+      return Leg{*lands, held - copy.PoolAmountTenths(game.propellant)};
+    };
+    const Leg built = send(0, CommonLogic::OWN_THRUST);
+    const Leg slow = send(0, 100);
+    Assert::IsTrue(slow.lands > built.lands && slow.paidTenths < built.paidTenths);
+    const Leg settler = send(1, CommonLogic::OWN_THRUST);
+    const Leg hard = send(1, 1'000);
+    Assert::IsTrue(hard.lands < settler.lands && hard.paidTenths > settler.paidTenths);
+    Assert::IsTrue(hard.lands == built.lands, L"1 g is 1 g, whatever flies at it");
+  }
+
+  // The same through a seat's order: it carries the thrust, and one whose drive is missing comes back refused.
+  TEST_METHOD(ASendOrderCarriesItsThrust)
+  {
+    Game game = MakeGame(Levels(2, 2, 1));
+    Assert::IsTrue(game.Order(ShipKind::Survey).has_value());
+    game.At(SimDuration::Hours(7));
+    CommonLogic::OrderRequest request{CommonLogic::OrderKind::SendShip, game.region};
+    request.ship = 0;
+    request.site = game.Far();
+    request.errand = ShipErrand::Move;
+    request.thrustMilliG = 300;
+    const std::optional<std::uint64_t> refused = game.universe.Submit(game.seat, request);
+    game.AtTime(game.universe.Now() + SimDuration::Minutes(1));
+    const auto record = game.universe.View(game.seat).FindOrder(refused.value_or(0));
+    Assert::IsTrue(record != nullptr && record->sendRefusal == SendRefusal::DriveNeeded);
+    Assert::IsTrue(game.ShipAt(0).state == GameLogic::ShipState::Docked);
+
+    Assert::IsTrue(game.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::LowThrustDrive));
+    Assert::IsTrue(game.universe.Submit(game.seat, request).has_value());
+    game.universe = SaveAndLoad(game.universe);
+    game.AtTime(game.universe.Now() + SimDuration::Minutes(1));
+    const std::optional<CommonLogic::Flight>& flight = game.ShipAt(0).flight;
+    Assert::IsTrue(flight.has_value() && flight->profile.thrustMilliG == 300);
+  }
+
   // S3.2: a survey's report leaves the body when the ship gets there, and the seat hears of it only
   // when the light arrives: 1.3 s from Veil, and about twenty minutes from a far body.
   TEST_METHOD(TheSurveyReportArrivesAfterItsLightDelay)

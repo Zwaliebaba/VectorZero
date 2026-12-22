@@ -1295,7 +1295,7 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
                       ships[_order.ship].outpost < _universe.m_outposts.size() &&
                       _universe.RegionOf(_universe.m_outposts[ships[_order.ship].outpost]) == m_region;
     const std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> sent =
-      ours ? _universe.SendShip(_order.ship, _order.site, _order.errand, _order.temperament)
+      ours ? _universe.SendShip(_order.ship, _order.site, _order.errand, _order.temperament, _order.thrustMilliG)
            : std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>{std::unexpect, CommonLogic::SendRefusal::NoSuchShip};
     if (!sent.has_value())
     {

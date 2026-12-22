@@ -8,7 +8,10 @@
 #include <cstddef>
 #include <cwctype>
 #include <format>
+#include <iterator>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace GameApp
 {
@@ -51,8 +54,8 @@ constexpr double PADDING_MILLIMETERS = 3.0;
 
 } // namespace
 
-SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base,
-                                std::span<const SendOption> _options) const
+SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const SendOption> _options,
+                                std::span<const std::int32_t> _thrusts)
 {
   SendSheetResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
@@ -77,6 +80,23 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (_options.empty())
   {
     _ui.Label({page.left, y, page.right, page.bottom}, L"No ship of the base's is docked to send.", _ui.Body(), theme.mutedText);
+  }
+
+  // How fast, once a drive gives the choice (D425).
+  if (_thrusts.size() > 1 && !_options.empty() && m_request.has_value())
+  {
+    std::vector<std::wstring_view> labels;
+    labels.reserve(_thrusts.size());
+    std::ranges::transform(_thrusts, std::back_inserter(labels), ThrustLabel);
+    const auto asked = std::ranges::find(_thrusts, request.thrustMilliG);
+    std::size_t chosen = asked == _thrusts.end() ? 0 : static_cast<std::size_t>(asked - _thrusts.begin());
+    _ui.LabelLine({page.left, y, page.right, y + smallHeight}, L"THRUST", small, theme.mutedText);
+    y += smallHeight;
+    if (_ui.Choice(NeuronClient::MakeId("send-sheet-thrust"), {page.left, y, page.right, y + target}, labels, chosen))
+    {
+      m_request->thrustMilliG = _thrusts[chosen];
+    }
+    y += target + spacing;
   }
 
   // Each send: where and why, when it lands and what it burns, and Send; or why not.

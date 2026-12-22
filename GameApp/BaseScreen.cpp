@@ -1227,10 +1227,11 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   else if (sheetArea.has_value() && sending.has_value())
   {
     const std::vector<SendOption> options = _orders.SendOptions(*sending);
-    const SendSheetResult sheet = m_send.Show(_ui, *sheetArea, _base, options);
+    const SendSheetResult sheet = m_send.Show(_ui, *sheetArea, _base, options, _orders.sendThrusts);
     result.refused = sheet.send.has_value();
-    if (sheet.send.has_value() && _orders.SendShip(sheet.send->ship, sheet.send->to, sheet.send->errand,
-                                                   sheet.send->temperament.value_or(CommonLogic::Temperament::Steady)))
+    if (sheet.send.has_value() &&
+        _orders.SendShip(sheet.send->ship, sheet.send->to, sheet.send->errand,
+                         sheet.send->temperament.value_or(CommonLogic::Temperament::Steady), sheet.send->thrustMilliG))
     {
       result.queued = true;
       m_send.Close();
