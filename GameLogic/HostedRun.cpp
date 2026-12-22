@@ -466,6 +466,7 @@ std::optional<CommonLogic::ChoiceRecord> HostedRun::InPersonChoice(const CommonL
       word = "granted";
       break;
     case CommonLogic::RequestAnswer::None:
+    case CommonLogic::RequestAnswer::Taken: // the governor's own act (D431): the seat made no choice
       return std::nullopt;
     }
     choice.choice = std::format("request-{}-{}", RequestKindWord(reading->report.about.kind), word);
