@@ -1,0 +1,302 @@
+#include "pch.h"
+
+#include "DiscoverySheet.h"
+
+#include "Discovery.h"
+#include "SeatText.h"
+#include "StrikeReport.h"
+#include "Tuning.h"
+
+#include <algorithm>
+#include <format>
+#include <iterator>
+#include <utility>
+
+namespace GameApp
+{
+
+namespace
+{
+
+using CommonLogic::BodyId;
+using CommonLogic::DiscoveryReading;
+using CommonLogic::DiscoveryRecord;
+using CommonLogic::PlaceView;
+using CommonLogic::SimDuration;
+using NeuronClient::Rect;
+using NeuronClient::TextStyle;
+
+constexpr double PADDING_MILLIMETERS = 3.0;
+
+/// The records in the order the seat heard them, which is the order the sheet turns through them.
+[[nodiscard]] std::vector<const DiscoveryReading*> InOrderHeard(const PlaceView& _view)
+{
+  std::vector<const DiscoveryReading*> heard;
+  for (const DiscoveryReading& reading : _view.Discoveries())
+  {
+    heard.push_back(&reading);
+  }
+  std::ranges::stable_sort(heard, {}, [](const DiscoveryReading* _reading) { return _reading->received; });
+  return heard;
+}
+
+/// The newest record made at _body.
+[[nodiscard]] const DiscoveryReading* LastAt(const PlaceView& _view, BodyId _body)
+{
+  const DiscoveryReading* last = nullptr;
+  for (const DiscoveryReading& reading : _view.Discoveries())
+  {
+    if (reading.report.body == _body && (last == nullptr || reading.received >= last->received))
+    {
+      last = &reading;
+    }
+  }
+  return last;
+}
+
+[[nodiscard]] std::wstring Name(const SeatFeed& _feed, BodyId _body)
+{
+  return _body.index < _feed.system->BodyCount() ? BodyName(*_feed.system, _body) : std::wstring{};
+}
+
+[[nodiscard]] std::wstring_view SiteName(DiscoveryRecord _site) noexcept
+{
+  return _site == DiscoveryRecord::Mount ? L"Dark ship" : L"Service rack";
+}
+
+/// The head both views share: what the sheet is of, its title, and its text. Returns where it ends.
+[[nodiscard]] float ShowHead(NeuronClient::Ui& _ui, const Rect& _page, std::wstring_view _title, const std::wstring& _under,
+                             std::wstring_view _text)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  TextStyle small = _ui.Body();
+  small.weight = NeuronClient::FontWeight::Bold;
+  small.singleLine = true;
+  TextStyle head = _ui.Body();
+  head.weight = NeuronClient::FontWeight::Bold;
+  head.emPixels *= 1.25f;
+  float y = _page.top;
+  _ui.LabelLine({_page.left, y, _page.right - target - spacing, y + target}, L"THE FIRST EXPEDITION", small, theme.mutedText);
+  y += target;
+  y += _ui.Label({_page.left, y, _page.right, _page.bottom}, _title, head, theme.text) + spacing * 0.25f;
+  y += _ui.Label({_page.left, y, _page.right, _page.bottom}, _under, _ui.Body(), theme.mutedText) + spacing;
+  y += _ui.Label({_page.left, y, _page.right, _page.bottom}, _text, _ui.Body(), theme.text) + spacing;
+  return y;
+}
+
+} // namespace
+
+DiscoveryText DiscoveryTextOf(DiscoveryRecord _record) noexcept
+{
+  switch (_record)
+  {
+  case DiscoveryRecord::Mount:
+    return {L"Four clean bolts", L"The dark ship is Lark. Somebody took her radio out with care.",
+            L"Four bolts lie in a neat row beside an empty radio mount. The ship's log gives her call sign as Lark. Her last maintenance "
+            L"entry says the radio was due for a test above Veil."};
+  case DiscoveryRecord::Signal:
+    return {L"A voice above Veil", L"A signal repeats above Veil. No ship is there.",
+            L"A signal repeats above Veil. “Lark, radio test, one, two.” The pause after “two” is exactly eleven seconds, every time. The "
+            L"signal comes from a service rack in orbit. No ship is alongside."};
+  case DiscoveryRecord::Crate:
+    return {L"Six empty sockets", L"The rack plays an old test. Its six radios went into one crate.",
+            L"The rack plays a test it recorded long ago. All six radio sockets are empty. The loading camera shows six StarWatch radios "
+            L"going into one crate. The last line on the dispatch slip reads “Marrow”."};
+  }
+  return {};
+}
+
+std::optional<DiscoveryRecord> KnownSiteAt(const PlaceView& _view, CommonLogic::SystemKind _system, BodyId _body)
+{
+  return CommonLogic::IsValen(_system) && !_view.Outposts().empty()
+           ? CommonLogic::SiteToInspect(_view, _body, _view.Outposts().front().report.body)
+           : std::nullopt;
+}
+
+std::wstring DiscoveryLabel(const PlaceView& _view, CommonLogic::SystemKind _system, BodyId _body)
+{
+  if (const std::optional<DiscoveryRecord> site = KnownSiteAt(_view, _system, _body); site.has_value())
+  {
+    return *site == DiscoveryRecord::Mount ? L"Look at the dark ship" : L"Look at the service rack";
+  }
+  return LastAt(_view, _body) != nullptr ? L"What we found here" : L"";
+}
+
+void AppendDiscoveryNews(std::vector<RailItem>& _items, const SeatFeed& _feed)
+{
+  for (const DiscoveryReading& reading : _feed.view->Discoveries())
+  {
+    const DiscoveryText text = DiscoveryTextOf(reading.report.record);
+    RailItem item;
+    item.section = RailSection::News;
+    item.title = text.title;
+    item.detail = text.news;
+    item.at = reading.received;
+    item.headline = _feed.now - reading.received < HEADLINE_FOR;
+    item.jump = {RailJump::Kind::Discovery, static_cast<std::uint32_t>(reading.report.record), reading.report.body};
+    _items.push_back(std::move(item));
+  }
+  // The dark ship of the arrival, once there is a ship to send to it.
+  if (_feed.view->Outposts().empty())
+  {
+    return;
+  }
+  const CommonLogic::OutpostReport& home = _feed.view->Outposts().front().report;
+  if (KnownSiteAt(*_feed.view, _feed.brief->system, home.body) == DiscoveryRecord::Mount &&
+      std::ranges::any_of(home.fleet, [&](const CommonLogic::ShipReport& _ship) { return CommonLogic::CanInspectFrom(_ship, home.body); }))
+  {
+    RailItem item;
+    item.section = RailSection::News;
+    item.title = L"A dark ship near " + Name(_feed, home.body);
+    item.detail = L"We passed it on approach. The survey ship can take a closer look.";
+    item.jump = {RailJump::Kind::Discovery, 0, home.body};
+    _items.push_back(std::move(item));
+  }
+}
+
+DiscoverySheetResult DiscoverySheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatFeed& _feed, const InspectOffer& _offer,
+                                          SimDuration _startSinceMonday)
+{
+  DiscoverySheetResult result;
+  if (!m_body.has_value())
+  {
+    return result;
+  }
+  const std::optional<DiscoveryRecord> site = m_record.has_value() ? std::nullopt : KnownSiteAt(*_feed.view, _feed.brief->system, *m_body);
+  const DiscoveryReading* const record = site.has_value()       ? nullptr
+                                         : m_record.has_value() ? _feed.view->FindDiscovery(*m_record)
+                                                                : LastAt(*_feed.view, *m_body);
+  if (!site.has_value() && record == nullptr)
+  {
+    result.close = true;
+    return result;
+  }
+  _ui.Sheet(NeuronClient::MakeId("discovery-sheet"), _area, _ui.Colors().panel, _ui.Pixels(0.5));
+  const Rect page = _area.Inflated(-_ui.Pixels(PADDING_MILLIMETERS));
+  if (site.has_value())
+  {
+    ShowSite(_ui, page, *site, _feed, _offer, _startSinceMonday, result);
+  }
+  else
+  {
+    ShowRecord(_ui, page, *record, _feed, _startSinceMonday, result);
+  }
+  result.close = _ui.CloseButton(NeuronClient::MakeId("discovery-sheet-close"), page) || _ui.EscapePressed();
+  return result;
+}
+
+void DiscoverySheet::ShowSite(NeuronClient::Ui& _ui, const Rect& _page, DiscoveryRecord _site, const SeatFeed& _feed,
+                              const InspectOffer& _offer, SimDuration _startSinceMonday, DiscoverySheetResult& _result)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  const std::wstring place = Name(_feed, m_body.value_or(BodyId{}));
+  float y = ShowHead(_ui, _page, SiteName(_site), L"Near " + place,
+                     _site == DiscoveryRecord::Mount ? L"We passed this ship on approach. No lights. No answer."
+                                                     : L"The signal comes from here. No ship is alongside.");
+  const auto say = [&](const std::wstring& _text, const NeuronClient::Color& _ink)
+  { y += _ui.Label({_page.left, y, _page.right, _page.bottom}, _text, _ui.Body(), _ink) + spacing; };
+  if (_offer.ends.has_value())
+  {
+    say(L"The survey ship is at work there. It is done at " + DayClockText(*_offer.ends, _startSinceMonday) + L".", theme.text);
+  }
+  else if (!_offer.ship.has_value())
+  {
+    say(std::format(L"It takes a survey ship docked at {}.", place), theme.text);
+  }
+  else
+  {
+    const bool tooDear = _offer.propellantSpareTenths < CommonLogic::INSPECTION_PROPELLANT_TENTHS;
+    say(std::format(L"The survey ship docked at {} goes over, looks and comes back. {} min · {} propellant.", place,
+                    CommonLogic::INSPECTION_MINUTES, TenthsText(CommonLogic::INSPECTION_PROPELLANT_TENTHS)),
+        theme.text);
+    if (tooDear)
+    {
+      say(L"There is not that much propellant above the reserve.", theme.needs);
+    }
+    else
+    {
+      if (_ui.Button(NeuronClient::MakeId("discovery-inspect"), {_page.left, y, _page.right, y + target}, L"Inspect it",
+                     NeuronClient::Emphasis::Primary))
+      {
+        _result.inspect = _offer.ship;
+      }
+      y += target + spacing;
+    }
+  }
+  if (const std::vector<const DiscoveryReading*> heard = InOrderHeard(*_feed.view);
+      !heard.empty() &&
+      _ui.Button(NeuronClient::MakeId("discovery-earlier"), {_page.left, y, _page.right, y + target}, L"What we know so far"))
+  {
+    m_record = heard.back()->report.record;
+  }
+}
+
+void DiscoverySheet::ShowRecord(NeuronClient::Ui& _ui, const Rect& _page, const DiscoveryReading& _reading, const SeatFeed& _feed,
+                                SimDuration _startSinceMonday, DiscoverySheetResult& _result)
+{
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  const DiscoveryText text = DiscoveryTextOf(_reading.report.record);
+  // Its source and both its times, as any report's (Game/Story.md, section 4, rule 3); one when they read the same.
+  const std::wstring seen = DayClockText(_reading.report.observed, _startSinceMonday);
+  const std::wstring heardAt = DayClockText(_reading.received, _startSinceMonday);
+  std::wstring under = Name(_feed, _reading.report.body) + L" · seen " + seen;
+  if (heardAt != seen)
+  {
+    under += L" · heard " + heardAt;
+  }
+  float y = ShowHead(_ui, _page, text.title, under, text.body);
+
+  // Where it leads: a site still to inspect, or a place to look at. It sends nothing by itself.
+  const auto lead = [&]() -> std::optional<std::pair<std::wstring, BodyId>>
+  {
+    if (_reading.report.record == DiscoveryRecord::Signal &&
+        KnownSiteAt(*_feed.view, _feed.brief->system, _reading.report.body).has_value())
+    {
+      return std::pair{std::wstring(L"Look at the service rack"), _reading.report.body};
+    }
+    const bool mount = _reading.report.record == DiscoveryRecord::Mount;
+    if ((mount && _feed.view->FindDiscovery(DiscoveryRecord::Signal) == nullptr) || _reading.report.record == DiscoveryRecord::Crate)
+    {
+      const std::optional<BodyId> next = _feed.system->FindBody(mount ? "Veil" : "Marrow");
+      return next.has_value() ? std::optional{std::pair{L"Show " + Name(_feed, *next), *next}} : std::nullopt;
+    }
+    return std::nullopt;
+  }();
+  if (lead.has_value())
+  {
+    if (_ui.Button(NeuronClient::MakeId("discovery-lead"), {_page.left, y, _page.right, y + target}, lead->first,
+                   NeuronClient::Emphasis::Primary))
+    {
+      if (_reading.report.record == DiscoveryRecord::Signal)
+      {
+        Open(lead->second);
+      }
+      else
+      {
+        _result.show = lead->second;
+      }
+    }
+    y += target + spacing;
+  }
+
+  const std::vector<const DiscoveryReading*> heard = InOrderHeard(*_feed.view);
+  const auto here = std::ranges::find(heard, _reading.report.record, [](const DiscoveryReading* _held) { return _held->report.record; });
+  const float half = (_page.Width() - spacing) * 0.5f;
+  if (here != heard.begin() &&
+      _ui.Button(NeuronClient::MakeId("discovery-before"), {_page.left, y, _page.left + half, y + target}, L"‹ Earlier"))
+  {
+    OpenRecord((*std::prev(here))->report.body, (*std::prev(here))->report.record);
+  }
+  if (std::next(here) != heard.end() &&
+      _ui.Button(NeuronClient::MakeId("discovery-after"), {_page.right - half, y, _page.right, y + target}, L"Later ›"))
+  {
+    OpenRecord((*std::next(here))->report.body, (*std::next(here))->report.record);
+  }
+}
+
+} // namespace GameApp

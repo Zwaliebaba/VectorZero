@@ -633,6 +633,8 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
     }
     // A save from before the raiders' bases were kept gains them, and saves them from then on.
     static_cast<void>(CarryIntoLaterBases(*week));
+    // A save from before the sites of the missing radio were kept gains them too.
+    static_cast<void>(CarryIntoDiscoveries(*week));
     m_brief = BriefOf(*week);
     m_week = std::move(week);
   }

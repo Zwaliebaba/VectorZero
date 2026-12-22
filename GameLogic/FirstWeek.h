@@ -116,4 +116,10 @@ bool CarryIntoStageB(FirstWeek& _week, std::uint64_t _seed);
 /// False, and nothing changed, when the universe keeps them already.
 bool CarryIntoLaterBases(FirstWeek& _week);
 
+/// A first week whose universe was loaded from a save made before the sites of the missing radio were
+/// kept gains them: the wreck at Cradle and the rack at Veil. Where the player has surveyed Veil already,
+/// or has a settlement there, the signal is heard once, now, from Veil; no other history is made up.
+/// False, and nothing changed, when the universe keeps them already.
+bool CarryIntoDiscoveries(FirstWeek& _week);
+
 } // namespace GameLogic

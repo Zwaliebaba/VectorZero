@@ -172,6 +172,30 @@ struct SurveyReport
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// The records of the missing radio, by their keys; what each says is the client's. The values are saved,
+/// so they are never renumbered.
+enum class DiscoveryRecord : std::uint8_t
+{
+  Mount = 1,  // found by a survey ship that inspects the dark wreck at the home body
+  Signal = 2, // heard above the near moon by the first survey of it, or by the first founding there
+  Crate = 3   // found by a survey ship that inspects the service rack the signal comes from
+};
+
+inline constexpr std::uint8_t DISCOVERY_RECORD_COUNT = 3;
+
+/// A record found: which, at which body, and when. It is sent from the body to every seat of the empire
+/// that found it, and reaches each when the light does, as a survey's report.
+struct DiscoveryReport
+{
+  DiscoveryRecord record = DiscoveryRecord::Mount;
+  BodyId body;
+  SimTime observed;
+
+  [[nodiscard]] friend bool operator==(const DiscoveryReport&, const DiscoveryReport&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 /// Where raiders fly from, as a region read it from the first light of one of their drives (D418,
 /// ADR-090): the body, which is on no map until then, and its orbit round _parent, from the place and
 /// the motion the light showed. What it is, only a survey says.

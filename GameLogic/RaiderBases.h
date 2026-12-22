@@ -88,6 +88,7 @@ public:
 
   /// The section of the save (ADR-006): a byte of flags, 1 for a base that stands and 2 for
   /// raids that recur, and then the standing base's body. Reading it means the universe keeps bases.
+  /// A universe that keeps none writes 4 alone, where a later section follows, and reading that keeps none.
   void Serialize(NeuronCore::SaveArchive& _archive);
 
 private:

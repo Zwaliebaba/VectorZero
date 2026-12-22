@@ -128,6 +128,12 @@ bool CarryIntoLaterBases(FirstWeek& _week)
   return !universe.KeptBases().IsKept() && universe.KeepRaiderBases(_week.raiders.base, stands, RaidsFrom());
 }
 
+bool CarryIntoDiscoveries(FirstWeek& _week)
+{
+  Universe& universe = _week.universe;
+  return !universe.KeptSites().IsKept() && universe.KeepDiscoverySites(PLAYER_EMPIRE, _week.cradle, _week.veil);
+}
+
 FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths, CommonLogic::SystemKind _system)
 {
   FirstWeek week{Universe(_system, _seed, _stream, _delayScaleHundredths)};
@@ -171,6 +177,12 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
   if (!universe.KeepRaiderBases(week.raiders.base, true, RaidsFrom()))
   {
     throw std::logic_error("the raiders' bases cannot be kept");
+  }
+
+  // The missing radio's sites: the dark wreck at Cradle, and the service rack at Veil.
+  if (!universe.KeepDiscoverySites(PLAYER_EMPIRE, week.cradle, week.veil))
+  {
+    throw std::logic_error("the sites of the missing radio cannot be kept");
   }
 
   // D120's stream, from the end of the first session; what is found is found at Marrow.

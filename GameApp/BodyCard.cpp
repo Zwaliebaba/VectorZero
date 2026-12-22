@@ -2,6 +2,7 @@
 
 #include "BodyCard.h"
 
+#include "DiscoverySheet.h"
 #include "Flight.h"
 #include "LightDelay.h"
 #include "Module.h"
@@ -160,6 +161,12 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
     {
       card.mapLine += L" · live";
     }
+  }
+
+  card.look = DiscoveryLabel(_view, _brief.system, _body);
+  if (!card.hasBase && KnownSiteAt(_view, _brief.system, _body).has_value())
+  {
+    card.mapLine += L" · signal heard";
   }
 
   // What the survey found, for a surveyed body of the home group: its sites, how many are free, and

@@ -114,6 +114,9 @@
     <ClInclude Include="Order.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
+    <ClInclude Include="Discovery.h">
+      <Filter>Knowledge</Filter>
+    </ClInclude>
     <ClInclude Include="PlaceView.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
@@ -255,6 +258,9 @@
       <Filter>Space</Filter>
     </ClCompile>
     <ClCompile Include="Order.cpp">
+      <Filter>Knowledge</Filter>
+    </ClCompile>
+    <ClCompile Include="Discovery.cpp">
       <Filter>Knowledge</Filter>
     </ClCompile>
     <ClCompile Include="PlaceView.cpp">

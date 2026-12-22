@@ -149,6 +149,15 @@ struct RaidSourceReading
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// A record of the missing radio, as the place first heard it, and when. It is kept for good.
+struct DiscoveryReading
+{
+  DiscoveryReport report;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 /// The latest report of the empire's research, and when it reached the place (ADR-031, "research
 /// orders").
 struct ResearchReading
@@ -314,6 +323,14 @@ public:
   }
   [[nodiscard]] const RaidSourceReading* FindRaidSource(BodyId _body) const noexcept;
 
+  /// The records of the missing radio the place has heard, in the order of the records, one for each:
+  /// the first report of a record is kept, and no later report replaces it or drops it.
+  [[nodiscard]] std::span<const DiscoveryReading> Discoveries() const noexcept
+  {
+    return m_discoveries;
+  }
+  [[nodiscard]] const DiscoveryReading* FindDiscovery(DiscoveryRecord _record) const noexcept;
+
   /// Where _track puts its contact at _at, by the one rule, against the place's cover.
   [[nodiscard]] TrackAssessment Assess(const Track& _track, SimTime _at, const StarSystem& _system) const;
 
@@ -330,6 +347,10 @@ public:
   /// The raid source readings, which the universe saves last of all, so that a save without them reads
   /// unchanged (ADR-090).
   void SerializeRaidSources(NeuronCore::SaveArchive& _archive);
+
+  /// The discovery readings, which the universe saves last of all, after the raiders' bases, and only where
+  /// it keeps the sites they are found at, so that a save without them reads unchanged.
+  void SerializeDiscoveries(NeuronCore::SaveArchive& _archive);
 
 private:
   /// The plans of _kind sent to _recipient, as PlanOf reads them.
@@ -349,6 +370,7 @@ private:
   void Receive(const ResearchReport& _report, SimTime _received);
   void Receive(const RequestReport& _report, SimTime _received);
   void Receive(const RaidSourceReport& _report, SimTime _received);
+  void Receive(const DiscoveryReport& _report, SimTime _received);
   void Receive(const PoolReport& _report, SimTime _asOf, SimTime _received);
 
   std::vector<Track> m_tracks;
@@ -366,6 +388,7 @@ private:
   std::optional<ResearchReading> m_research;            // the latest, by asOf
   std::vector<RequestReading> m_requests;               // in the order of the universe's requests
   std::vector<RaidSourceReading> m_raidSources;         // in the order of their bodies
+  std::vector<DiscoveryReading> m_discoveries;          // in the order of their records
 };
 
 } // namespace CommonLogic

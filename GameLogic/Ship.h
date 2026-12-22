@@ -24,11 +24,12 @@ namespace GameLogic
 /// What a ship is doing. The values are saved, so they are never renumbered.
 enum class ShipState : std::uint8_t
 {
-  Docked = 0,   // at its body
-  Flying = 1,   // on its flight, from its body
-  Founding = 2, // a settler at its body, founding a settlement until its founding is done
-  Gone = 3,     // a settler that became a settlement, or a trader's ship that has left: it holds no berth
-  Hauling = 4   // a freighter whose cargo is on its way in its haul's convoys: where it is, is theirs (SB.4)
+  Docked = 0,    // at its body
+  Flying = 1,    // on its flight, from its body
+  Founding = 2,  // a settler at its body, founding a settlement until its founding is done
+  Gone = 3,      // a settler that became a settlement, or a trader's ship that has left: it holds no berth
+  Hauling = 4,   // a freighter whose cargo is on its way in its haul's convoys: where it is, is theirs (SB.4)
+  Inspecting = 5 // a survey ship at its body, inspecting the site there until its inspection ends (DiscoverySites)
 };
 
 /// A trader's goods (D125), in tenths: what its ship brings to the outpost, and what it takes away

@@ -7,6 +7,7 @@
 #include "Cues.h"
 #include "SendSheet.h"
 #include "StrikeSheet.h"
+#include "DiscoverySheet.h"
 #include "EventRail.h"
 #include "Framing.h"
 #include "SystemView.h"
@@ -257,6 +258,8 @@ private:
   /// The card's sky look over _row (C-63): "Point the Array here", or that it holds no look.
   /// Beside "Plan a strike": opens the report of the last one (D420).
   void ShowLastStrike(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
+  /// Under the card's actions: what the missing radio left at the body (D423).
+  void ShowLook(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
   void ShowSkyLook(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
   /// The line along the foot of either tab: what a touch does there, and the tabs' keys, which a tap
   /// switches to as the tabs do. Returns the tab tapped.
@@ -267,10 +270,13 @@ private:
   /// Whether the send or the strike sheet is open over the map.
   [[nodiscard]] bool HasOrderSheet() const noexcept
   {
-    return m_send.Request().has_value() || m_strike.Target().has_value() || m_strikeReport.Order().has_value();
+    return m_send.Request().has_value() || m_strike.Target().has_value() || m_strikeReport.Order().has_value() ||
+           m_discovery.Body().has_value();
   }
   void ShowStrikeReport(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame,
                         CommonLogic::SimDuration _startSinceMonday);
+  void ShowDiscovery(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame,
+                     CommonLogic::SimDuration _startSinceMonday, SystemScreenResult& _result);
   void ShowStrike(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                   SystemScreenResult& _result);
   void ShowSend(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
@@ -298,6 +304,7 @@ private:
   Settings m_settings;
   std::vector<CueCard> m_cueCards;
   std::optional<BaseHearing> m_baseHearing;
+  DiscoverySheet m_discovery;       // over the map, opened by the story's news or a body's card (D423)
   StrikeReportSheet m_strikeReport; // over the map, opened by a strike's news or its body's card (D420)
   StrikeSheet m_strike;             // over the map, opened by the raiders' base's "Plan a strike" (D419)
   SendSheet m_send;                 // over the map, opened by the card's "Send a ship here" (D166)

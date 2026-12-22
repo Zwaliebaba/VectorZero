@@ -62,9 +62,10 @@ enum class EventKind : std::uint8_t
   RunEnds = 38,                // subject: the home outpost: a works' run ends; value: when, in ms (C-59, D378)
   RaidLaunch = 39,             // subject: the raiders' base, a body: a raid leaves it, if it still stands
   RaiderBaseStands = 40,       // the raiders' next base stands, after one that fell
+  InspectionDone = 41,         // subject: the survey ship; value: when its inspection ends, in ms
 };
 
-inline constexpr std::uint8_t EVENT_KIND_COUNT = 41;
+inline constexpr std::uint8_t EVENT_KIND_COUNT = 42;
 
 /// How ResponseApplies packs a situation and a response into one value.
 inline constexpr std::int64_t RESPONSE_SLOTS = 16;

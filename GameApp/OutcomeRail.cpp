@@ -3,6 +3,7 @@
 #include "OutcomeRail.h"
 
 #include "BodyCard.h"
+#include "DiscoverySheet.h"
 #include "FirstReport.h"
 #include "KnownSystem.h"
 #include "Ledger.h"
@@ -141,6 +142,7 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
   }
 
   AppendStrikeNews(items, _feed, _startSinceMonday);
+  AppendDiscoveryNews(items, _feed);
 
   // Where raiders were seen to fly from (D418), from the day the map shows it: stage B's first.
   const CommonLogic::SimTime stageB = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS);

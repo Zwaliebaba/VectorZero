@@ -493,6 +493,10 @@ struct ShipTuning
   std::int32_t thrustMilliG;
 };
 inline constexpr ShipTuning SURVEY_SHIP = {1, 4, 1, 20, 0, 1'000};
+/// An inspection (ShipErrand::Inspect): how long a survey ship works at a site of the body it is docked at,
+/// and what it costs of its base's region's propellant, in tenths, taken once when it begins.
+inline constexpr std::int64_t INSPECTION_MINUTES = 30;
+inline constexpr std::int64_t INSPECTION_PROPELLANT_TENTHS = 2;
 inline constexpr ShipTuning SETTLER_SHIP = {2, 40, 10, std::int64_t{6} * 60, 0, 300};
 // The guard ship costs materials only (D130): 30 and no propellant, provisional until the model is rerun.
 inline constexpr ShipTuning GUARD_SHIP = {2, 30, 0, std::int64_t{12} * 60, 1, 1'000};
