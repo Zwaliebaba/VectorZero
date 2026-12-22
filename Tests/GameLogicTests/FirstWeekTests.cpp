@@ -1349,7 +1349,7 @@ public:
                        survey->report.guardPoints.value_or(0));
       Assert::IsTrue(each->IsShipLost(0));
       Assert::IsTrue(each->View(week.seat).Outposts().front().report.fleet.empty(), L"Its base reports the berth free");
-      Assert::IsTrue(each->IsConsistent());
+      Assert::AreEqual(each->StateHash(), SaveAndLoad(*each).StateHash());
     }
     Assert::AreEqual(universe.StateHash(), loaded.StateHash());
   }
