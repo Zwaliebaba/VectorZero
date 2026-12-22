@@ -61,7 +61,23 @@ constexpr double PADDING_MILLIMETERS = 3.0;
 
 [[nodiscard]] std::wstring_view SiteName(DiscoveryRecord _site) noexcept
 {
-  return _site == DiscoveryRecord::Mount ? L"Dark ship" : L"Service rack";
+  return _site == DiscoveryRecord::Mount ? L"Dark ship" : _site == DiscoveryRecord::Crate ? L"Service rack" : L"Dark hull";
+}
+
+/// What is known of a site before it is inspected.
+[[nodiscard]] std::wstring_view SiteText(DiscoveryRecord _site) noexcept
+{
+  return _site == DiscoveryRecord::Mount   ? L"We passed this ship on approach. No lights. No answer."
+         : _site == DiscoveryRecord::Crate ? L"The signal comes from here. No ship is alongside."
+                                           : L"It lies behind the landing pad, beside the empty crate. No lights. No answer.";
+}
+
+/// The words that open a site, on its body's card and on the record that leads to it.
+[[nodiscard]] std::wstring_view LookText(DiscoveryRecord _site) noexcept
+{
+  return _site == DiscoveryRecord::Mount   ? L"Look at the dark ship"
+         : _site == DiscoveryRecord::Crate ? L"Look at the service rack"
+                                           : L"Look at the dark hull";
 }
 
 /// The head both views share: what the sheet is of, its title, and its text. Returns where it ends.
@@ -104,6 +120,15 @@ DiscoveryText DiscoveryTextOf(DiscoveryRecord _record) noexcept
     return {L"Six empty sockets", L"The rack plays an old test. Its six radios went into one crate.",
             L"The rack plays a test it recorded long ago. All six radio sockets are empty. The loading camera shows six StarWatch radios "
             L"going into one crate. The last line on the dispatch slip reads “Marrow”."};
+  case DiscoveryRecord::Pad:
+    return {
+      L"A crate on Marrow", L"A StarWatch crate lies open by a landing pad. It is empty.",
+      L"A StarWatch crate lies open beside a cold landing pad. It has room for six radios and holds none. Its lock was cut. Behind the "
+      L"pad lies a hull. No lights. No answer."};
+  case DiscoveryRecord::Hull:
+    return {L"Lark called first", L"The hull is Errand. She opened her lock to Lark's call sign.",
+            L"The hull is Errand, stripped bare. Her log ends at the lock: “Lark hails us and asks us to open.” Lark had no radio: it came "
+            L"here in the crate. Errand's own is gone too. It was cut out, not unbolted."};
   }
   return {};
 }
@@ -119,7 +144,7 @@ std::wstring DiscoveryLabel(const PlaceView& _view, CommonLogic::SystemKind _sys
 {
   if (const std::optional<DiscoveryRecord> site = KnownSiteAt(_view, _system, _body); site.has_value())
   {
-    return *site == DiscoveryRecord::Mount ? L"Look at the dark ship" : L"Look at the service rack";
+    return std::wstring(LookText(*site));
   }
   return LastAt(_view, _body) != nullptr ? L"What we found here" : L"";
 }
@@ -194,9 +219,7 @@ void DiscoverySheet::ShowSite(NeuronClient::Ui& _ui, const Rect& _page, Discover
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   const std::wstring place = Name(_feed, m_body.value_or(BodyId{}));
-  float y = ShowHead(_ui, _page, SiteName(_site), L"Near " + place,
-                     _site == DiscoveryRecord::Mount ? L"We passed this ship on approach. No lights. No answer."
-                                                     : L"The signal comes from here. No ship is alongside.");
+  float y = ShowHead(_ui, _page, SiteName(_site), (_site == DiscoveryRecord::Hull ? L"On " : L"Near ") + place, SiteText(_site));
   const auto say = [&](const std::wstring& _text, const NeuronClient::Color& _ink)
   { y += _ui.Label({_page.left, y, _page.right, _page.bottom}, _text, _ui.Body(), _ink) + spacing; };
   if (_offer.ends.has_value())
@@ -252,33 +275,56 @@ void DiscoverySheet::ShowRecord(NeuronClient::Ui& _ui, const Rect& _page, const 
   float y = ShowHead(_ui, _page, text.title, under, text.body);
 
   // Where it leads: a site still to inspect, or a place to look at. It sends nothing by itself.
-  const auto lead = [&]() -> std::optional<std::pair<std::wstring, BodyId>>
+  struct Lead
   {
-    if (_reading.report.record == DiscoveryRecord::Signal &&
-        KnownSiteAt(*_feed.view, _feed.brief->system, _reading.report.body).has_value())
+    std::wstring text;
+    BodyId body;
+    bool opens = false; // the site at the body, rather than the body on the map
+  };
+  const auto show = [&](DiscoveryRecord _next, std::string_view _place) -> std::optional<Lead>
+  {
+    const std::optional<BodyId> body = _feed.system->FindBody(_place);
+    return body.has_value() && _feed.view->FindDiscovery(_next) == nullptr ? std::optional{Lead{L"Show " + Name(_feed, *body), *body}}
+                                                                           : std::nullopt;
+  };
+  const auto lead = [&]() -> std::optional<Lead>
+  {
+    switch (_reading.report.record)
     {
-      return std::pair{std::wstring(L"Look at the service rack"), _reading.report.body};
-    }
-    const bool mount = _reading.report.record == DiscoveryRecord::Mount;
-    if ((mount && _feed.view->FindDiscovery(DiscoveryRecord::Signal) == nullptr) || _reading.report.record == DiscoveryRecord::Crate)
-    {
-      const std::optional<BodyId> next = _feed.system->FindBody(mount ? "Veil" : "Marrow");
-      return next.has_value() ? std::optional{std::pair{L"Show " + Name(_feed, *next), *next}} : std::nullopt;
+    case DiscoveryRecord::Mount:
+      return show(DiscoveryRecord::Signal, "Veil");
+    case DiscoveryRecord::Crate:
+      return show(DiscoveryRecord::Pad, "Marrow");
+    case DiscoveryRecord::Signal:
+    case DiscoveryRecord::Pad:
+      if (const std::optional<DiscoveryRecord> site = KnownSiteAt(*_feed.view, _feed.brief->system, _reading.report.body); site.has_value())
+      {
+        return Lead{std::wstring(LookText(*site)), _reading.report.body, true};
+      }
+      break;
+    case DiscoveryRecord::Hull:
+      // Somebody answers in the expedition's names. Once a raid is traced and its source is on the map, the
+      // seat knows from where.
+      if (const auto sources = _feed.view->RaidSources(); !sources.empty() && sources.back().report.body.index < _feed.system->BodyCount())
+      {
+        return Lead{L"Show where the raiders fly from", sources.back().report.body};
+      }
+      break;
     }
     return std::nullopt;
   }();
   if (lead.has_value())
   {
-    if (_ui.Button(NeuronClient::MakeId("discovery-lead"), {_page.left, y, _page.right, y + target}, lead->first,
+    if (_ui.Button(NeuronClient::MakeId("discovery-lead"), {_page.left, y, _page.right, y + target}, lead->text,
                    NeuronClient::Emphasis::Primary))
     {
-      if (_reading.report.record == DiscoveryRecord::Signal)
+      if (lead->opens)
       {
-        Open(lead->second);
+        Open(lead->body);
       }
       else
       {
-        _result.show = lead->second;
+        _result.show = lead->body;
       }
     }
     y += target + spacing;

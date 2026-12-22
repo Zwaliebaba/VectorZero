@@ -66,6 +66,10 @@ namespace
     return "the radio's signal";
   case CommonLogic::DiscoveryRecord::Crate:
     return "the radio's crate";
+  case CommonLogic::DiscoveryRecord::Pad:
+    return "the radio's landing pad";
+  case CommonLogic::DiscoveryRecord::Hull:
+    return "the radio's dark hull";
   }
   return "?";
 }

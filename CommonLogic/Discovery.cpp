@@ -11,12 +11,17 @@ std::optional<DiscoveryRecord> SiteToInspect(const PlaceView& _view, BodyId _bod
   {
     return _view.FindDiscovery(DiscoveryRecord::Mount) == nullptr ? std::optional<DiscoveryRecord>{DiscoveryRecord::Mount} : std::nullopt;
   }
-  const DiscoveryReading* signal = _view.FindDiscovery(DiscoveryRecord::Signal);
-  if (signal != nullptr && signal->report.body == _body && _view.FindDiscovery(DiscoveryRecord::Crate) == nullptr)
+  // Whether _shown was heard from _body, and _inside, which an inspection there finds, is still to hear.
+  const auto opens = [&](DiscoveryRecord _shown, DiscoveryRecord _inside)
+  {
+    const DiscoveryReading* const shown = _view.FindDiscovery(_shown);
+    return shown != nullptr && shown->report.body == _body && _view.FindDiscovery(_inside) == nullptr;
+  };
+  if (opens(DiscoveryRecord::Signal, DiscoveryRecord::Crate))
   {
     return DiscoveryRecord::Crate;
   }
-  return std::nullopt;
+  return opens(DiscoveryRecord::Pad, DiscoveryRecord::Hull) ? std::optional<DiscoveryRecord>{DiscoveryRecord::Hull} : std::nullopt;
 }
 
 bool CanInspectFrom(const ShipReport& _ship, BodyId _body) noexcept

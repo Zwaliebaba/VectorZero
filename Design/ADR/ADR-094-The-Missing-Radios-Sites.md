@@ -1,6 +1,6 @@
 # ADR-094 — The missing radio's sites
 
-Status: accepted for review, 22 December 2026. Built by D423. Amends ADR-006 ("Extended by D423").
+Status: accepted for review, 22 December 2026. Built by D423, extended by D424. Amends ADR-006 ("Extended by D423" and "by D424").
 
 ## Context
 
@@ -22,9 +22,11 @@ The story's discoveries had rules (`Game/Story.md`, section 4) and no form in th
 
 **The client has the words.** `GameApp/DiscoverySheet` holds the three texts, the site's sheet and the record's. The core knows numbers only.
 
+**A third site stands on Marrow (D424).** `DiscoverySites::KeepPad` adds it to the two: the first survey or founding there sees the pad, and the hull beside it is then a site, as the signal opens the rack. It is a call of its own because runs saved between the two builds keep the first two sites and gain the third as they are loaded, by the same rule as before.
+
 ## What was measured
 
-An idle universe with sites saves 14 bytes more, and 8 for each place. An untouched first week runs the same with the sites as without: `AnUntouchedRunIsTheSameWithTheSites`.
+An idle universe with sites saves 14 bytes more, 16 with the pad, and 8 for each place. An untouched first week runs the same with the sites as without: `AnUntouchedRunIsTheSameWithTheSites`.
 
 ## Tests
 
@@ -35,5 +37,4 @@ An idle universe with sites saves 14 bytes more, and 8 for each place. An untouc
 
 ## Not done here
 
-- What waits at Marrow. A fourth record needs a third site, and the sites are two named bodies.
 - The chronicle (A-04), where the records are read whole.

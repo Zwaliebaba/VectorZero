@@ -91,6 +91,8 @@ public:
     Assert::AreEqual(1, static_cast<int>(DiscoveryRecord::Mount));
     Assert::AreEqual(2, static_cast<int>(DiscoveryRecord::Signal));
     Assert::AreEqual(3, static_cast<int>(DiscoveryRecord::Crate));
+    Assert::AreEqual(4, static_cast<int>(DiscoveryRecord::Pad));
+    Assert::AreEqual(5, static_cast<int>(DiscoveryRecord::Hull));
   }
 
   // The rule the client asks: the mount at home until it is heard; the crate at the body the signal named,
@@ -115,6 +117,13 @@ public:
     Hear(view, {DiscoveryRecord::Crate, NEAR_MOON, at}, at + SimDuration::Seconds(2));
     Assert::IsFalse(CommonLogic::SiteToInspect(view, NEAR_MOON, HOME).has_value());
     Assert::IsFalse(CommonLogic::SiteToInspect(view, HOME, HOME).has_value());
+
+    // The far body's pad, and the hull beside it, the same way.
+    Hear(view, {DiscoveryRecord::Pad, FAR_BODY, at}, at + SimDuration::Minutes(5));
+    Assert::IsTrue(CommonLogic::SiteToInspect(view, FAR_BODY, HOME) == DiscoveryRecord::Hull);
+    Assert::IsFalse(CommonLogic::SiteToInspect(view, NEAR_MOON, HOME).has_value());
+    Hear(view, {DiscoveryRecord::Hull, FAR_BODY, at}, at + SimDuration::Minutes(6));
+    Assert::IsFalse(CommonLogic::SiteToInspect(view, FAR_BODY, HOME).has_value());
 
     // The crate heard with no signal, as no run tells it, offers nothing at the near moon.
     CommonLogic::PlaceView odd;
@@ -183,9 +192,9 @@ public:
     DiscoveryReport read;
     read.Serialize(reader);
     Assert::IsTrue(reader.IsGood() && reader.AtEnd() && read == report);
-    Assert::IsTrue(Reads<DiscoveryReport>(With(bytes, 0, 1)) && Reads<DiscoveryReport>(With(bytes, 0, 3)));
+    Assert::IsTrue(Reads<DiscoveryReport>(With(bytes, 0, 1)) && Reads<DiscoveryReport>(With(bytes, 0, 5)));
     Assert::IsFalse(Reads<DiscoveryReport>(With(bytes, 0, 0)));
-    Assert::IsFalse(Reads<DiscoveryReport>(With(bytes, 0, 4)));
+    Assert::IsFalse(Reads<DiscoveryReport>(With(bytes, 0, 6)));
     Assert::IsFalse(Reads<DiscoveryReport>(std::vector<std::byte>(bytes.begin(), bytes.end() - 1)));
   }
 
@@ -246,7 +255,7 @@ public:
     CommonLogic::PlaceView refused;
     Assert::IsFalse(reads(With(bytes, 8, 3), refused), L"The crate twice");
     Assert::IsFalse(reads(With(With(bytes, 8, 3), 8 + 19, 1), refused), L"Out of order");
-    Assert::IsFalse(reads(With(bytes, 8 + 19, 4), refused), L"No such record");
+    Assert::IsFalse(reads(With(bytes, 8 + 19, 6), refused), L"No such record");
     Assert::IsFalse(reads(With(bytes, 0, 3), refused), L"More than there are bytes for");
   }
 

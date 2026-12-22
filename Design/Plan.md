@@ -174,7 +174,7 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-02 | A record the client keeps beside the save, with its ADR | Q-15; `Archive/UIImprovementReview.md:90` | a new file format | Q-15 | open |
 | A-03 | What changed since the last visit: an hour on each line, "Since Wed 19:20", one line on arrival, a mark lit once | P-05 | screens | A-02 | open |
 | A-04 | The chronicle, as one page | P-15; D48 | screens | A-02 | open |
-| A-05 | The story's discoveries: the rule of a discovery, the first set written, leads drawn on the map | D274 | screens; the core; the save | A-04, N-03 | in part: the first three, the missing radio (D423); the trail from Marrow and the rest of rings 1 and 2 are open |
+| A-05 | The story's discoveries: the rule of a discovery, the first set written, leads drawn on the map | D274 | screens; the core; the save | A-04, N-03 | in part: the missing radio's five, from Cradle to Marrow (D423, D424); the rest of rings 1 and 2 is open |
 | A-06 | The offers that do nothing leave the stream, or become the leads of A-05 | P-02; D266 | the core | G-04 | open |
 | A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `Archive/UIImprovementReview.md:99` | screens | Q-16; after C-12 | open |
 | A-08 | What fought in a raid, told; a contact drawn on the Outpost | P-06, P-08 | the save | Q-17 | open |

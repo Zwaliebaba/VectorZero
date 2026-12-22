@@ -20,11 +20,13 @@ namespace GameLogic
 
 class Universe;
 
-/// The sites of the missing radio in the first week's Valen: a dark wreck at the home body and a service
-/// rack at the near moon, one to a body, and which of the three records one empire has found. The mount
+/// The sites of the missing radio in the first week's Valen: a dark wreck at the home body, a service rack
+/// at the near moon and, where it is kept too, a landing pad with a dark hull beside it on the far body the
+/// crate went to; one to a body, and which of the five records one empire has found. The mount
 /// is found by a survey ship that inspects the wreck. The signal is heard by the empire's first survey of
 /// the rack's body, or by its first settlement there when no survey heard it. The crate is found by a
-/// survey ship that inspects the rack, once the signal has been heard there. Each is found once, and its
+/// survey ship that inspects the rack, once the signal has been heard there. The pad and its hull go as
+/// the signal and its rack do. Each is found once, and its
 /// report leaves the body for every seat of the empire by light.
 ///
 /// It is state of the universe, changed only inside events, and saved with it (ADR-005, ADR-006). A
@@ -47,6 +49,17 @@ public:
   /// of the system's.
   bool Keep(Universe& _universe, CommonLogic::EmpireId _empire, CommonLogic::BodyId _wreck, CommonLogic::BodyId _rack);
 
+  /// Adds the pad at _pad to sites that are kept. An empire that has surveyed _pad already, or has a
+  /// settlement there, sees it now, once. False, and nothing changed, when it is kept already, no sites
+  /// are, or _pad is another site's body or none of the system's.
+  bool KeepPad(Universe& _universe, CommonLogic::BodyId _pad);
+
+  /// The body the pad is on, where it is kept.
+  [[nodiscard]] std::optional<CommonLogic::BodyId> PadBody() const noexcept
+  {
+    return m_pad;
+  }
+
   /// Why a survey ship of _empire docked at _here may not inspect the site at _to; nothing when it may.
   [[nodiscard]] std::optional<CommonLogic::SendRefusal> RefusalFor(const Universe& _universe, CommonLogic::EmpireId _empire,
                                                                    CommonLogic::BodyId _here, CommonLogic::BodyId _to) const;
@@ -60,7 +73,7 @@ public:
   void Done(Universe& _universe, std::uint32_t _ship, CommonLogic::SimTime _ends);
 
   /// A ship of _empire has surveyed _body, or _empire has founded a settlement there, now: at the rack's
-  /// body the signal is heard, the first time.
+  /// body the signal is heard, and at the pad's the pad is seen, the first time.
   void Reached(Universe& _universe, CommonLogic::EmpireId _empire, CommonLogic::BodyId _body);
 
   /// When _ship's inspection ends, or nothing for a ship that is not inspecting.
@@ -78,8 +91,8 @@ public:
   /// Whether the state fits _universe and the events counted in _pending.
   [[nodiscard]] bool IsConsistent(const Universe& _universe, const PendingEvents& _pending) const;
 
-  /// The section of the save (ADR-006): a byte of flags, one bit for each record found; the empire; the
-  /// wreck's body and the rack's; and the inspections under way, each its ship and its end. Reading it
+  /// The section of the save (ADR-006): a byte of flags, one bit for each record found and the highest
+  /// where the pad is kept; the empire; the wreck's body, the rack's and, where it is kept, the pad's; and the inspections under way, each its ship and its end. Reading it
   /// means the universe keeps the sites.
   void Serialize(NeuronCore::SaveArchive& _archive);
 
@@ -90,6 +103,15 @@ private:
     std::uint32_t ship = 0;
     CommonLogic::SimTime ends;
   };
+
+  /// Whether _empire has surveyed _body, or has a settlement there.
+  [[nodiscard]] static bool Knows(const Universe& _universe, CommonLogic::EmpireId _empire, CommonLogic::BodyId _body);
+
+  /// The record a first survey or founding at _body finds, or nothing where it finds none.
+  [[nodiscard]] std::optional<CommonLogic::DiscoveryRecord> FirstRecordAt(CommonLogic::BodyId _body) const noexcept;
+
+  /// Whether _record may be found by an inspection yet: the crate and the hull only once what shows them is.
+  [[nodiscard]] bool IsOpen(CommonLogic::DiscoveryRecord _record) const noexcept;
 
   /// The record the site at _body gives, or nothing where there is no site.
   [[nodiscard]] std::optional<CommonLogic::DiscoveryRecord> RecordAt(CommonLogic::BodyId _body) const noexcept;
@@ -102,6 +124,7 @@ private:
   CommonLogic::EmpireId m_empire;
   CommonLogic::BodyId m_wreck;
   CommonLogic::BodyId m_rack;
+  std::optional<CommonLogic::BodyId> m_pad;
   std::vector<Inspection> m_inspections; // in the order they began, one to a site at most
 };
 
