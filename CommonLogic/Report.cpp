@@ -31,6 +31,8 @@ constexpr std::uint8_t FOUGHT_FLAG = 1;
 constexpr std::uint8_t FIGHT_FLAG = 2;
 constexpr std::uint8_t SURVEY_SETTLED_FLAG = 1;
 constexpr std::uint8_t SURVEY_GUARD_FLAG = 2;
+constexpr std::uint8_t SURVEY_DRONE_FLAG = 4; // what made it, where that was no survey ship (D432)
+constexpr std::uint8_t SURVEY_BUOY_FLAG = 8;
 
 void SerializeOptionalTime(NeuronCore::SaveArchive& _archive, std::optional<SimTime>& _time)
 {
@@ -286,9 +288,11 @@ void SurveyReport::Serialize(NeuronCore::SaveArchive& _archive)
   // Whether a guard follows rides on the settled byte's second bit, so a survey without one keeps the
   // bytes it always had (ADR-090).
   auto flags =
-    static_cast<std::uint8_t>((settledBy.has_value() ? SURVEY_SETTLED_FLAG : 0) | (guardPoints.has_value() ? SURVEY_GUARD_FLAG : 0));
+    static_cast<std::uint8_t>((settledBy.has_value() ? SURVEY_SETTLED_FLAG : 0) | (guardPoints.has_value() ? SURVEY_GUARD_FLAG : 0) |
+                              (by == Surveyor::Drone ? SURVEY_DRONE_FLAG : 0) | (by == Surveyor::Buoy ? SURVEY_BUOY_FLAG : 0));
   _archive.Value(flags);
-  if ((flags & ~(SURVEY_SETTLED_FLAG | SURVEY_GUARD_FLAG)) != 0)
+  constexpr std::uint8_t MADE_BY = SURVEY_DRONE_FLAG | SURVEY_BUOY_FLAG;
+  if ((flags & ~(SURVEY_SETTLED_FLAG | SURVEY_GUARD_FLAG | MADE_BY)) != 0 || (flags & MADE_BY) == MADE_BY)
   {
     _archive.Fail();
   }
@@ -297,6 +301,7 @@ void SurveyReport::Serialize(NeuronCore::SaveArchive& _archive)
   if (_archive.IsReading())
   {
     settledBy = (flags & SURVEY_SETTLED_FLAG) != 0 ? std::optional<EmpireId>{EmpireId{empire}} : std::nullopt;
+    by = (flags & SURVEY_DRONE_FLAG) != 0 ? Surveyor::Drone : (flags & SURVEY_BUOY_FLAG) != 0 ? Surveyor::Buoy : Surveyor::Ship;
     guardPoints.reset();
     if ((flags & SURVEY_GUARD_FLAG) != 0 && _archive.IsGood())
     {

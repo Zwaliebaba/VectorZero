@@ -3453,6 +3453,62 @@ public:
     }
   }
 
+  TEST_METHOD(OnAPhoneEveryShipOfTheShipyardCanBeReached)
+  {
+    // D432: with six ships to order, a phone's sheet pages them under its queue, and the cue counts the rest.
+    BaseHarness harness(BASE_PHONE);
+    std::vector<GameApp::ShipOffer> offers(CommonLogic::SHIP_KIND_COUNT);
+    for (std::size_t index = 0; index < offers.size(); ++index)
+    {
+      offers[index].kind = static_cast<CommonLogic::ShipKind>(index);
+      offers[index].duration = SimDuration::Hours(4);
+      if (index % 2 == 0)
+      {
+        offers[index].refusal = CommonLogic::ShipRefusal::NotResearched;
+      }
+    }
+    // The trader's ship is never built here.
+    offers.erase(offers.begin() + static_cast<std::ptrdiff_t>(CommonLogic::ShipKind::Trader));
+    std::vector<CommonLogic::ShipKind> ordered;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.shipOffers = [&offers] { return offers; };
+        _orders.orderShip = [&ordered](CommonLogic::ShipKind _kind)
+        {
+          ordered.push_back(_kind);
+          return true;
+        };
+      });
+    Build(harness.Fixture(), ModuleKind::Shipyard);
+    static_cast<void>(harness.Frame());
+    const std::uint32_t yard = SiteOf(harness.Fixture().Snapshot(), ModuleKind::Shipyard).value_or(0);
+    static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[yard].Center()));
+    Assert::IsTrue(harness.Shows(L"ORDER A SHIP"));
+
+    std::vector<bool> seen(offers.size(), false);
+    for (std::size_t page = 0; page < offers.size(); ++page)
+    {
+      Assert::IsTrue(harness.ShowsStarting(L"SHIPYARD QUEUE"), L"The queue stays above");
+      std::size_t reached = 0;
+      for (std::size_t index = 0; index < offers.size(); ++index)
+      {
+        seen[index] = seen[index] || harness.Shows(GameApp::ShipLabel(offers[index].kind));
+        reached += seen[index] ? 1 : 0;
+      }
+      if (reached == offers.size())
+      {
+        break;
+      }
+      const std::wstring more = std::format(L"SHIPS · {} MORE ▼", offers.size() - reached);
+      Assert::IsTrue(harness.Shows(more), more.c_str());
+      static_cast<void>(harness.Tap(more));
+    }
+    Assert::IsTrue(std::ranges::all_of(seen, [](bool _seen) { return _seen; }), L"Every ship reached");
+    Assert::IsFalse(harness.ShowsStarting(L"SHIPS · ") && harness.Shows(GameApp::ShipLabel(offers.front().kind)));
+    Assert::IsTrue(harness.ShowsStarting(L"SHIPS · "), L"And a way back above");
+  }
+
   TEST_METHOD(AnIdleWorksSheetOpensOnItsRunAndSetsOne)
   {
     // C-59, D378: until the ground's view (C-61), a works' run is set from its site's sheet, the next level a tab away.

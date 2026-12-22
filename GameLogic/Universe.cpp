@@ -989,7 +989,7 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
     entry.refund = ShipOrderRefund(order);
     report.ships.push_back(entry);
   }
-  // The ships whose berths it holds: docked, flying or founding.
+  // The ships whose berths it holds, docked, flying or founding, and its buoys on watch.
   for (std::uint32_t index = 0; index < m_ships.size(); ++index)
   {
     const Ship& ship = m_ships[index];
@@ -1031,6 +1031,11 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
     {
       entry.status = CommonLogic::ShipStatus::Inspecting;
       entry.ends = m_discoverySites.EndsFor(index);
+    }
+    else if (ship.state == ShipState::Watching)
+    {
+      entry.status = CommonLogic::ShipStatus::Watching;
+      entry.ends = ship.foundingDone;
     }
     report.fleet.push_back(entry);
   }
@@ -1114,7 +1119,7 @@ std::int32_t Universe::BerthsUsed(std::uint32_t _outpost) const
   for (std::uint32_t index = 0; index < m_ships.size(); ++index)
   {
     const Ship& ship = m_ships[index];
-    if (ship.outpost == _outpost && ship.kind != CommonLogic::ShipKind::Trader && !IsShipLost(index))
+    if (ship.outpost == _outpost && ship.kind != CommonLogic::ShipKind::Trader && ship.state != ShipState::Watching && !IsShipLost(index))
     {
       ++used;
     }
@@ -1298,7 +1303,7 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
     return SendRefusal::AlreadyThere;
   }
   const bool rightKind = _errand == ShipErrand::Move || _errand == ShipErrand::Govern ||
-                         (_errand == ShipErrand::Survey && ship.kind == ShipKind::Survey) ||
+                         (_errand == ShipErrand::Survey && CommonLogic::Surveys(ship.kind)) ||
                          (_errand == ShipErrand::Found && ship.kind == ShipKind::Settler);
   if (!rightKind)
   {
@@ -1341,7 +1346,8 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
   if (_errand == ShipErrand::Survey)
   {
     // A survey finds what its empire does not know: not a body with a settlement of its own, nor one
-    // it has surveyed already (D233).
+    // it has surveyed already (D233). Who is where raiders fly from changes, so a drone or a buoy may
+    // look there again (D432).
     const std::optional<SettlementId> settled = m_world.SettlementAtBody(_to);
     if (settled.has_value() && m_world.SettlementAt(*settled).empire == ship.empire)
     {
@@ -1349,7 +1355,8 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
     }
     const bool surveyed = std::ranges::any_of(m_surveys, [&](const SurveyRecord& _record)
                                               { return _record.report.body == _to && m_ships[_record.ship].empire == ship.empire; });
-    if (surveyed)
+    const std::vector<CommonLogic::BodyId> raiders = m_world.LoneBodies();
+    if (surveyed && !(CommonLogic::SurveysAgain(ship.kind) && std::ranges::find(raiders, _to) != raiders.end()))
     {
       return SendRefusal::Surveyed;
     }
@@ -2302,8 +2309,60 @@ const Colony* Universe::ColonyOf(CommonLogic::PlaceId _region) const noexcept
 
 void Universe::Survey(std::uint32_t _ship)
 {
+  const CommonLogic::SurveyReport report = SurveyedBy(_ship);
+  Ship& ship = m_ships.at(_ship);
+  if (ship.kind == CommonLogic::ShipKind::SurveyDrone)
+  {
+    ship.state = ShipState::Gone;
+  }
+  else if (ship.kind == CommonLogic::ShipKind::PicketBuoy)
+  {
+    ship.state = ShipState::Watching;
+    ship.foundingDone = m_now + CommonLogic::SimDuration::Days(CommonLogic::BUOY_WATCH_DAYS);
+    ScheduleLook(_ship);
+  }
+  TellSurvey(_ship, report);
+  // What the first survey of the rack's body hears leaves with its report.
+  m_discoverySites.Reached(*this, ship.empire, report.body);
+}
+
+void Universe::ScheduleLook(std::uint32_t _ship)
+{
+  const CommonLogic::SimTime ends = m_ships.at(_ship).foundingDone.value_or(m_now);
+  const CommonLogic::SimTime next = std::min(ends, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::BUOY_LOOK_MINUTES));
+  static_cast<void>(m_queue.Schedule(m_now, next, EventKind::BuoyLooks, _ship, ends.InMilliseconds()));
+}
+
+void Universe::FireBuoyLooks(std::uint32_t _ship)
+{
+  if (_ship >= m_ships.size() || m_ships[_ship].state != ShipState::Watching)
+  {
+    return;
+  }
+  if (m_ships[_ship].foundingDone.value_or(m_now) <= m_now)
+  {
+    m_ships[_ship].state = ShipState::Gone;
+    m_ships[_ship].foundingDone.reset();
+    ReportShipBase(_ship);
+    return;
+  }
+  // It tells only what has changed since it last told.
+  const CommonLogic::SurveyReport report = SurveyedBy(_ship);
+  const auto last = std::ranges::find(m_surveys.rbegin(), m_surveys.rend(), _ship, &SurveyRecord::ship);
+  if (last == m_surveys.rend() || last->report.guardPoints != report.guardPoints || last->report.settledBy != report.settledBy)
+  {
+    TellSurvey(_ship, report);
+  }
+  ScheduleLook(_ship);
+}
+
+CommonLogic::SurveyReport Universe::SurveyedBy(std::uint32_t _ship) const
+{
   const Ship& ship = m_ships.at(_ship);
   CommonLogic::SurveyReport report;
+  report.by = ship.kind == CommonLogic::ShipKind::SurveyDrone  ? CommonLogic::Surveyor::Drone
+              : ship.kind == CommonLogic::ShipKind::PicketBuoy ? CommonLogic::Surveyor::Buoy
+                                                               : CommonLogic::Surveyor::Ship;
   report.body = ship.body;
   report.surveyed = m_now;
   if (const std::optional<SettlementId> settled = m_world.SettlementAtBody(ship.body))
@@ -2313,24 +2372,28 @@ void Universe::Survey(std::uint32_t _ship)
   const std::vector<CommonLogic::ForceId> hostiles = m_world.HostilesAt(ship.body, ship.empire, m_now);
   if (!hostiles.empty() && report.settledBy != ship.empire)
   {
-    // Whoever holds the body destroys the ship, once its report has left (D418). It holds its berth, and
+    // Whoever holds the body destroys a survey ship, once its report has left (D418). It holds its berth, and
     // takes no order, until a seat hears of it (SurveyHeard, SendRefusalAt).
     report.guardPoints = m_world.StrengthOf(hostiles);
   }
-  m_surveys.push_back(SurveyRecord{report, _ship, std::nullopt});
+  return report;
+}
+
+void Universe::TellSurvey(std::uint32_t _ship, const CommonLogic::SurveyReport& _report)
+{
+  const CommonLogic::EmpireId empire = m_ships.at(_ship).empire;
+  m_surveys.push_back(SurveyRecord{_report, _ship, std::nullopt});
 
   // The report leaves the body now, and reaches each seat when the light does (S3.2).
-  const CommonLogic::Vec2 from = System().BodyPositionAt(ship.body, m_now.InSeconds());
+  const CommonLogic::Vec2 from = System().BodyPositionAt(_report.body, m_now.InSeconds());
   for (std::size_t index = 0; index < m_world.SeatCount(); ++index)
   {
     const CommonLogic::SeatId seat{static_cast<std::uint16_t>(index)};
-    if (m_world.PlaceAt(m_world.SeatPlace(seat)).empire == ship.empire)
+    if (m_world.PlaceAt(m_world.SeatPlace(seat)).empire == empire)
     {
-      m_world.Tell(std::nullopt, from, seat, report, m_now, m_delayScaleHundredths, m_queue);
+      m_world.Tell(std::nullopt, from, seat, _report, m_now, m_delayScaleHundredths, m_queue);
     }
   }
-  // What the first survey of the rack's body hears leaves with its report.
-  m_discoverySites.Reached(*this, ship.empire, report.body);
 }
 
 void Universe::SurveyHeard(std::size_t _survey)
@@ -2340,7 +2403,8 @@ void Universe::SurveyHeard(std::size_t _survey)
   SurveyRecord& survey = m_surveys.at(_survey);
   survey.heard = m_now;
   // The ship that made it was lost there (D418): its base reports the berth free.
-  if (survey.report.guardPoints.has_value() && m_ships[survey.ship].outpost < m_outposts.size())
+  if (survey.report.by == CommonLogic::Surveyor::Ship && survey.report.guardPoints.has_value() &&
+      m_ships[survey.ship].outpost < m_outposts.size())
   {
     m_ships[survey.ship].state = ShipState::Gone;
     ReportOutposts(RegionOf(m_outposts[m_ships[survey.ship].outpost]));
@@ -3071,6 +3135,7 @@ bool Universe::IsConsistent() const
   std::vector<std::uint8_t> shipsBuilt(m_shipyards.size(), 0);
   std::vector<std::uint8_t> shipArrivals(m_ships.size(), 0);
   std::vector<std::uint8_t> foundings(m_ships.size(), 0);
+  std::vector<std::uint8_t> looksPending(m_ships.size(), 0);
   // For each request, its light pending at the seat (SB.6).
   std::vector<std::uint8_t> requestsHeard(m_requests.size(), 0);
   std::vector<std::uint8_t> requestsTaken(m_requests.size(), 0);
@@ -3252,6 +3317,17 @@ bool Universe::IsConsistent() const
         const Ship& ship = m_ships[_event.subject];
         return ship.state == ShipState::Founding && ship.foundingDone == at(_event.value) && _event.time == at(_event.value) &&
                ++foundings[_event.subject] == 1;
+      }
+      // A buoy on watch has its one look pending, no later than its watch ends (D432).
+      case EventKind::BuoyLooks:
+      {
+        if (_event.subject >= m_ships.size())
+        {
+          return false;
+        }
+        const Ship& ship = m_ships[_event.subject];
+        return ship.state == ShipState::Watching && ship.foundingDone == at(_event.value) && _event.time <= at(_event.value) &&
+               ++looksPending[_event.subject] == 1;
       }
       // A region with a rule, a colony's among them, has its one look pending (SB.5, SB.4).
       // A request on its way is heard once, when its light reaches the seat (SB.6).
@@ -3466,12 +3542,14 @@ bool Universe::IsConsistent() const
     const bool trader = ship.kind == CommonLogic::ShipKind::Trader;
     const bool flying = ship.state == ShipState::Flying;
     const bool founding = ship.state == ShipState::Founding;
+    const bool watching = ship.state == ShipState::Watching;
     const bool trading = ship.errand == CommonLogic::ShipErrand::Trade || ship.errand == CommonLogic::ShipErrand::Leave;
     if (ship.outpost >= m_outposts.size() || ship.body.index >= bodyCount || ship.origin.index >= bodyCount ||
         (guard && !ship.force.has_value()) || (ship.force.has_value() && !guard && !trader) ||
         (ship.force.has_value() && ship.force->index >= forceCount) ||
         (guard && (ship.state != ShipState::Docked || ship.flight.has_value())) || flying != ship.flight.has_value() ||
-        founding != ship.foundingDone.has_value() || (flying && shipArrivals[index] != 1) || (founding && foundings[index] != 1) ||
+        (founding || watching) != ship.foundingDone.has_value() || (flying && shipArrivals[index] != 1) ||
+        (founding && foundings[index] != 1) || (watching && (looksPending[index] != 1 || ship.kind != CommonLogic::ShipKind::PicketBuoy)) ||
         (founding && ship.kind != CommonLogic::ShipKind::Settler) || (flying && trader != trading))
     {
       return false;
@@ -3938,6 +4016,9 @@ void Universe::Fire(const Event& _event)
       m_requests[_event.subject].state = CommonLogic::RequestState::Open;
     }
     return;
+  case EventKind::BuoyLooks:
+    FireBuoyLooks(_event.subject);
+    return;
   case EventKind::RequestTaken:
     if (_event.subject < m_requests.size())
     {
@@ -4309,6 +4390,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::RaiderBaseStands:
   case EventKind::InspectionDone:
   case EventKind::RequestTaken:
+  case EventKind::BuoyLooks:
     break;
   }
 }

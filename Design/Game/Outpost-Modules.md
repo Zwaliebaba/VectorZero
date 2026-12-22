@@ -65,7 +65,7 @@ A raid, a sack and a guard therefore mean the same here as in Arden.
 | Depot | 6 | 2–7 | 2/0 at levels 1–4, then 4, 6 | Store limit/reserve, materials: 80/40, 120/60, 170/85, 230/115, 300/150, 380/190. Propellant is about half. This adds to Command's own 150/30 and 60/15. |
 | Habitat | 6 | 2–7 | 2/0 at levels 1–4, then 3, 4 | Staff housed beyond Command's 4, 8, 13, 19, 26, 34 |
 | Lab | 3 | 1, 3, 6 | 2/0, 2/0, 4/1 | Lab 1 opens tier 1, Lab 2 tier 2, and Lab 3 tiers 3 and 4. Cradle only (D89). |
-| Shipyard | 3 | 1, 4, 7 | 2/0, 2/0, 6/2 | Shipyard 1 builds the survey ship. Shipyard 2 builds the settler and the guard ship. Shipyard 3 builds the freighter (stage B). |
+| Shipyard | 3 | 1, 4, 7 | 2/0, 2/0, 6/2 | Shipyard 1 builds the survey ship and the survey drone. Shipyard 2 builds the settler, the guard ship and the picket buoy. Shipyard 3 builds the freighter (stage B). |
 | Array | 4 | 1, 3, 5, 7 | 2/0 at levels 1–3, then 4/0 | Hard-burn, low-burn and coasting reach: 40 AU/0.3 AU/100,000 km; 40/1/200,000; 100/3/300,000; 100/10/400,000. Levels 3 and 4 need Deep array. Command's own sensor is 1 AU/0.1 AU/50,000 km, Pale Harbor's class. |
 | Defences (now the Shield, D198) | 5 | 3–7 | 2/0 at levels 1–3, then 4, 6 | Dug-in points 1, 2, 3, 4, 5. Takes no site (D131). Level 1 needs only Command 1 and no research; levels 2 and up need Dug-in defences (now Hardened shield, D198) (D133). |
 | Dock | 5 | 3–7 | 2/0 at levels 1–3, then 3, 4 | Berths beyond Command's 2: 2, 4, 6, 8, 10 |
@@ -103,9 +103,12 @@ The Lab researches one item at a time and queues two. A player rushing the chart
 | Survey ship | 1 | — | 4/1 | 20 min | 0 | 1 g | 3 h 33 |
 | Settler | 2 | Settler ship | 40/10 | 6 h | 0 | 0.3 g | 6 h 29 |
 | Guard ship | 2 | Guard ship | 30/0 | 12 h | 1 | 1 g | 3 h 33 |
+| Picket buoy (D432) | 2 | Picket buoy | 12/2 | 4 h | 0 | 0.3 g | 6 h 29 |
+| Survey drone (D432) | 1 | Survey drone | 6/1 | 1 h | 0 | 1 g | 3 h 33 |
 
 - **The settler.** Its 40 materials and two-day founding are Arden's founding.
 - **The guard ship.** It is one point of strength. It costs 30 materials and no propellant (D130), above Arden's 20 for a point, and builds in 12 hours rather than three days, because a first week cannot wait three days for its only guard. Both are guesses, and both depart from Arden.
+- **The buoy and the drone.** The buoy watches where it lands for 14 days and looks once an hour; the drone counts once. Neither comes back. Their costs, the 14 days and the hour are guesses, and to be tuned in play.
 
 **The layout (D107), chosen.** The layout was not fixed, so these distances are proposed:
 

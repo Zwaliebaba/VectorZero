@@ -87,13 +87,23 @@ Before the overhaul, the build started in month 3 with the empire already built 
 - **Drive:** Low-thrust drive, then Hard-burn drive, then Running dark. It decides fast and expensive against slow and cheap (D22), and whether to be seen.
 - **Guard:** Guard ship, then Dug-in defences, then Convoy escort, then the Relief standing order. It decides what to defend, and with what.
 
-Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). Low-thrust drive and Hard-burn drive returned with D425; five stay hidden. The charter is third in Reach, so a player who rushes it reaches it in the first hours of day 8 (D96, measured), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in `Outpost-Modules.md` 3.1 and tuned on G0.
+Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). Low-thrust drive and Hard-burn drive returned with D425, and Picket buoy and Survey drone with D432; three stay hidden. The charter is third in Reach, so a player who rushes it reaches it in the first hours of day 8 (D96, measured), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in `Outpost-Modules.md` 3.1 and tuned on G0.
 
 **Decided (D425). A drive opens a thrust.** Every ship can be sent at its own thrust: 1 g, or 0.3 g for a settler and a freighter. Low-thrust drive opens every thrust below a ship's own, 0.3 g and 0.1 g; Hard-burn drive opens 1 g for the ships built for 0.3 g. 1 g stays the most any ship does (D22). The choice is the same three thrusts on the send sheet and the strike sheet. Before a drive is researched neither sheet shows a choice, and a slower strike is refused as a slower ship is.
 
 **Why.** D22 makes each journey a choice between fast and expensive or slow and cheap, and D108 makes that choice what the Drive branch sells. This is the leader's reading of Q-19, in the order of features the owner approved on 22 December 2026.
 
 **Set aside:** a free "land by" control, which gives the branch away; a thrust above 1 g, against D22; and showing the locked thrusts, which adds a row that does nothing.
+
+**Decided (D432). Sight sells a watch and a second count.** Both are ships the Shipyard builds once their item is researched, and each is sent on the survey ship's errand to a body outside the home group, where it finds what a survey ship finds. Their figures are in `Outpost-Modules.md` 3.1.
+
+- **A picket buoy** flies slowly, at 0.3 g. It surveys where it lands and watches there for 14 days. It looks once an hour and reports only when what it sees has changed. While it watches it holds no berth, and raiders do not find it. After its days it is spent.
+- **A survey drone** flies at 1 g, counts once, sends its report and is spent. It is never a loss, so its report never says one.
+- **Both may go back to where raiders fly from.** A survey ship surveys a body once (D233), so the guard it found there only grows older. The card of the raiders' base has **Send a drone to count** or **Send a buoy to watch** while one is docked. While a buoy watches, the card says "Guard 4 · your buoy is watching", its age is the light's delay, and the strike sheet no longer warns of an old count.
+
+**Why.** The branch decides how far the player sees, where to put sensor cover and what to look at (D108). The guard at the raiders' base moves as raids leave and come home (D419), so its strength on the day of a strike is what the player most wants to know. The drone answers it for one strike and the buoy keeps answering it. This is the leader's reading, in the order of features the owner approved on 22 December 2026.
+
+**Set aside:** a buoy that raiders can find and destroy, which takes away what was paid for by a throw the player cannot see; a sensor at the buoy, since the Array already sees any raid at 1 g; a drone that looks as it flies by and does not land, which needs a second law of flight; and a buoy that watches for good, after which nothing is left to buy.
 
 **Set aside** (D108)**:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
 

@@ -29,6 +29,10 @@ constexpr std::int64_t PERCENT = 100;
     return &GUARD_SHIP;
   case ShipKind::Freighter:
     return &FREIGHTER_SHIP;
+  case ShipKind::PicketBuoy:
+    return &PICKET_BUOY;
+  case ShipKind::SurveyDrone:
+    return &SURVEY_DRONE;
   case ShipKind::Trader:
     return nullptr;
   }
@@ -51,6 +55,10 @@ std::string_view ShipName(ShipKind _kind) noexcept
     return "Trader's ship";
   case ShipKind::Freighter:
     return "Freighter";
+  case ShipKind::PicketBuoy:
+    return "Picket buoy";
+  case ShipKind::SurveyDrone:
+    return "Survey drone";
   }
   return "?";
 }
@@ -76,11 +84,25 @@ std::optional<ResearchItem> ResearchNeededFor(ShipKind _kind) noexcept
     return ResearchItem::GuardShip;
   case ShipKind::Freighter:
     return ResearchItem::Freighter;
+  case ShipKind::PicketBuoy:
+    return ResearchItem::PicketBuoy;
+  case ShipKind::SurveyDrone:
+    return ResearchItem::SurveyDrone;
   case ShipKind::Survey:
   case ShipKind::Trader:
     break;
   }
   return std::nullopt;
+}
+
+bool Surveys(ShipKind _kind) noexcept
+{
+  return _kind == ShipKind::Survey || SurveysAgain(_kind);
+}
+
+bool SurveysAgain(ShipKind _kind) noexcept
+{
+  return _kind == ShipKind::PicketBuoy || _kind == ShipKind::SurveyDrone;
 }
 
 ModuleCost ShipCost(ShipKind _kind) noexcept

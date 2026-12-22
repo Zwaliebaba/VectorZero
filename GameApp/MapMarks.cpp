@@ -156,8 +156,9 @@ std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _shi
   {
     return std::nullopt;
   }
-  if ((_ship.status == CommonLogic::ShipStatus::Docked || _ship.status == CommonLogic::ShipStatus::Inspecting) && _ship.body != _home &&
-      _ship.body.index < _system.BodyCount())
+  if ((_ship.status == CommonLogic::ShipStatus::Docked || _ship.status == CommonLogic::ShipStatus::Inspecting ||
+       _ship.status == CommonLogic::ShipStatus::Watching) &&
+      _ship.body != _home && _ship.body.index < _system.BodyCount())
   {
     // Docked away from its base: at the body it is docked at, where the map would otherwise lose it (D411).
     FleetShipPlace place;

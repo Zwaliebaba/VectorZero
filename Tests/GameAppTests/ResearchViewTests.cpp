@@ -297,7 +297,7 @@ public:
     // Each branch of D108 with an item the Lab lists (D266), with its first item, its cost and its
     // time: Drive among them since its two drives have a rule (D425).
     for (const std::wstring_view branch :
-         {L"REACH · 0 OF 3 RESEARCHED", L"SIGHT · 0 OF 1 RESEARCHED", L"DRIVE · 0 OF 2 RESEARCHED", L"GUARD · 0 OF 2 RESEARCHED"})
+         {L"REACH · 0 OF 3 RESEARCHED", L"SIGHT · 0 OF 3 RESEARCHED", L"DRIVE · 0 OF 2 RESEARCHED", L"GUARD · 0 OF 2 RESEARCHED"})
     {
       Assert::IsTrue(harness.Shows(branch), std::wstring(branch).c_str());
     }
@@ -326,7 +326,7 @@ public:
     Assert::IsTrue(harness.Shows(L"Freighter"));
     Assert::IsTrue(harness.Shows(L"Needs Lab 2."));
     const std::vector<GameApp::ResearchOffer> offers = harness.Offers();
-    Assert::AreEqual(std::size_t{8}, offers.size(), L"The eight items the Lab lists (D266, D425)");
+    Assert::AreEqual(std::size_t{10}, offers.size(), L"The ten items the Lab lists (D266, D425, D432)");
     Assert::IsTrue(OfferOf(offers, ResearchItem::SettlerShip).refusal == CommonLogic::ResearchRefusal::AlreadyQueued);
     Assert::IsTrue(OfferOf(offers, ResearchItem::Freighter).refusal == CommonLogic::ResearchRefusal::LabTooLow);
     Assert::IsTrue(OfferOf(offers, ResearchItem::DugInDefenses).refusal == CommonLogic::ResearchRefusal::EarlierNeeded);
@@ -500,7 +500,7 @@ public:
       tall.SetDensity(LAB_PHONE_TALL_PIXELS_PER_MILLIMETER);
       static_cast<void>(tall.Frame());
       tall.OpenLab();
-      Assert::IsTrue(tall.Shows(L"REACH · 0 OF 3 RESEARCHED") && tall.Shows(L"SIGHT · 0 OF 1 RESEARCHED") &&
+      Assert::IsTrue(tall.Shows(L"REACH · 0 OF 3 RESEARCHED") && tall.Shows(L"SIGHT · 0 OF 3 RESEARCHED") &&
                      tall.Shows(L"DRIVE · 0 OF 2 RESEARCHED") && tall.Shows(L"GUARD · 0 OF 2 RESEARCHED"));
       Assert::IsFalse(tall.Text(L"RESEARCH · ", L" MORE ▼").has_value());
     }
@@ -514,7 +514,7 @@ public:
     Assert::IsTrue(harness.Interface().Class() == NeuronClient::SizeClass::OneColumn);
     harness.OpenLab();
     Assert::IsTrue(harness.Shows(L"Needs Lab 2."), L"Reach's next, the freighter, keeps its refusal");
-    const std::array<std::wstring_view, 4> headings = {L"REACH · 0 OF 3 RESEARCHED", L"SIGHT · 0 OF 1 RESEARCHED",
+    const std::array<std::wstring_view, 4> headings = {L"REACH · 0 OF 3 RESEARCHED", L"SIGHT · 0 OF 3 RESEARCHED",
                                                        L"DRIVE · 0 OF 2 RESEARCHED", L"GUARD · 0 OF 2 RESEARCHED"};
     std::size_t seen = 0;
     std::size_t pages = 0;
@@ -580,22 +580,22 @@ public:
       const auto item = static_cast<ResearchItem>(index);
       Assert::AreEqual(needed[index], GameApp::LabListsItem(item), GameApp::ResearchLabel(item).c_str());
     }
-    Assert::AreEqual(std::ptrdiff_t{8}, std::ranges::count(needed, true));
+    Assert::AreEqual(std::ptrdiff_t{10}, std::ranges::count(needed, true));
 
-    // The Lab's offers are those eight, the five others hidden; the tree and the save hold all thirteen.
+    // The Lab's offers are those ten, the three others hidden; the tree and the save hold all thirteen.
     LabHarness harness(LAB_TABLET, 1);
     const std::vector<GameApp::ResearchOffer> offers = harness.Offers();
-    Assert::AreEqual(std::size_t{8}, offers.size());
+    Assert::AreEqual(std::size_t{10}, offers.size());
     for (const GameApp::ResearchOffer& offer : offers)
     {
       Assert::IsTrue(needed[static_cast<std::size_t>(offer.item)]);
     }
   }
 
-  TEST_METHOD(TheLabSaysResearchHasEndedWhenTheEightAreDone)
+  TEST_METHOD(TheLabSaysResearchHasEndedWhenTheTenAreDone)
   {
-    // The eight researched and the five not: the tree's own end needs all thirteen (D109), but the Lab
-    // lists the eight, so it says research has ended, and no branch is drawn.
+    // The ten researched and the three not: the tree's own end needs all thirteen (D109), but the Lab
+    // lists the ten, so it says research has ended, and no branch is drawn.
     CommonLogic::ResearchedItems researched = {};
     for (std::uint8_t index = 0; index < CommonLogic::RESEARCH_ITEM_COUNT; ++index)
     {
@@ -608,7 +608,7 @@ public:
     Assert::IsTrue(harness.Shows(GameApp::RESEARCH_ENDED_TEXT));
     Assert::IsFalse(harness.ShowsStarting(L"REACH ·") || harness.ShowsStarting(L"GUARD ·"), L"No branch once research has ended");
 
-    // One of the eight still to do: not ended, and the branches are drawn.
+    // One of the ten still to do: not ended, and the branches are drawn.
     researched[static_cast<std::size_t>(ResearchItem::DugInDefenses)] = false;
     LabHarness open(LAB_TABLET, 3, {}, researched);
     Assert::IsFalse(GameApp::ResearchEnded(open.Offers()));

@@ -209,6 +209,14 @@ namespace
                                                        _event.kind == EventKind::ShipArrives ? "arrived" : done)};
     }
     break;
+  case EventKind::BuoyLooks:
+    if (_event.subject < _universe.Ships().size())
+    {
+      const Ship& ship = _universe.Ships()[_event.subject];
+      return {BodyName(system, ship.body), std::format("ship {}, {}, {}", _event.subject, CommonLogic::ShipName(ship.kind),
+                                                       ship.state == ShipState::Watching ? "looked" : "ended its watch")};
+    }
+    break;
   case EventKind::InspectionDone:
     if (_event.subject < _universe.Ships().size())
     {
@@ -570,7 +578,9 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   {
     return std::format("{} surveyed at {}{}{}", BodyName(_system, survey->body), runTime(survey->surveyed),
                        survey->settledBy.has_value() ? std::format(", settled by empire {}", survey->settledBy->index) : std::string(),
-                       survey->guardPoints.has_value() ? std::format(", guard {}, ship lost", *survey->guardPoints) : std::string());
+                       survey->guardPoints.has_value()
+                         ? std::format(", guard {}{}", *survey->guardPoints, survey->by == CommonLogic::Surveyor::Ship ? ", ship lost" : "")
+                         : std::string());
   }
   if (const auto* source = std::get_if<CommonLogic::RaidSourceReport>(&_payload); source != nullptr)
   {
@@ -702,6 +712,8 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "inspection-done";
   case EventKind::RequestTaken:
     return "request-taken";
+  case EventKind::BuoyLooks:
+    return "buoy-looks";
   }
   return "?";
 }

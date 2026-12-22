@@ -691,11 +691,12 @@ struct StrikeOffer
   std::wstring fromPlace;
   std::wstring targetPlace;
   CommonLogic::BodyId target;
-  std::vector<std::uint32_t> ships;                                 // the guard ships docked at the base, ascending
-  std::int32_t guardPoints = 0;                                     // what held the place when it was surveyed, or after the last strike
-  CommonLogic::SimTime surveyed;                                    // when that was
-  bool struck = false;                                              // a strike said so, after the survey (D420)
-  std::int64_t propellantSpareTenths = 0;                           // what the base's region holds above its reserve
+  std::vector<std::uint32_t> ships;       // the guard ships docked at the base, ascending
+  std::int32_t guardPoints = 0;           // what held the place when it was surveyed, or after the last strike
+  CommonLogic::SimTime surveyed;          // when that was
+  bool struck = false;                    // a strike said so, after the survey (D420)
+  bool watched = false;                   // a buoy there tells when it changes, so it is no older than the light (D432)
+  std::int64_t propellantSpareTenths = 0; // what the base's region holds above its reserve
   std::vector<std::int32_t> thrusts = {CommonLogic::MILLI_G_PER_G}; // what they may fly at, the fastest first (D425)
 };
 

@@ -73,6 +73,26 @@ constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
                      ClockText(*_offer.finishes, _now, _startSinceMonday));
 }
 
+/// Where a list on a sheet turns this frame: 1 on by a swipe up or the wheel, -1 back, 0 neither.
+[[nodiscard]] int SwipedTurn(const NeuronClient::Ui& _ui, const Rect& _area)
+{
+  int turn = 0;
+  const float swipe = _ui.Pixels(SWIPE_MILLIMETERS);
+  for (const NeuronClient::InputEvent& event : _ui.Input())
+  {
+    if (event.kind == NeuronClient::InputKind::PanEnd &&
+        _area.Contains({event.position.x - event.total.x, event.position.y - event.total.y}))
+    {
+      turn = event.total.y < -swipe ? 1 : event.total.y > swipe ? -1 : turn;
+    }
+    if (event.kind == NeuronClient::InputKind::Wheel && _area.Contains(event.position))
+    {
+      turn = event.wheelNotches > 0.0f ? -1 : 1;
+    }
+  }
+  return turn;
+}
+
 } // namespace
 
 void SiteSheet::Open(std::uint32_t _site, std::optional<ModuleKind> _module) noexcept
@@ -81,6 +101,7 @@ void SiteSheet::Open(std::uint32_t _site, std::optional<ModuleKind> _module) noe
   m_inspectedAt.reset();
   m_choice = 0;
   m_firstBranch = 0;
+  m_firstShip = 0;
   m_tab = _module.has_value() ? 1 : 0;
   m_opensOn = _module;
 }
@@ -419,13 +440,16 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
 
   // What it could make: each with what it costs and takes, and its button, or why not. Parts first, at home (C-67), so
   // that the batch a hint points at is never below the fold; then the ships.
+  const auto costText = [&](const ShipOffer& _offer)
+  {
+    return std::format(L"{} materials{} · {} · ends {}", UnitsText(_offer.cost.materialsTenths),
+                       _offer.cost.propellantTenths > 0 ? L", " + UnitsText(_offer.cost.propellantTenths) + L" propellant" : std::wstring(),
+                       DurationText(_offer.duration), ClockText(_offer.finishes, _base.now, _base.startSinceMonday));
+  };
   const auto offerRow = [&](const ShipOffer& _offer)
   {
     const Color ink = _offer.Allowed() ? theme.text : theme.mutedText;
-    const std::wstring cost =
-      std::format(L"{} materials{} · {} · ends {}", UnitsText(_offer.cost.materialsTenths),
-                  _offer.cost.propellantTenths > 0 ? L", " + UnitsText(_offer.cost.propellantTenths) + L" propellant" : std::wstring(),
-                  DurationText(_offer.duration), ClockText(_offer.finishes, _base.now, _base.startSinceMonday));
+    const std::wstring cost = costText(_offer);
     const float textRight = _area.right - (_offer.Allowed() ? buttonWidth + spacing : 0.0f);
     const std::wstring label =
       _offer.parts > 0 ? std::format(L"A batch of {} {}", _offer.parts, _offer.parts == 1 ? L"part" : L"parts") : ShipLabel(_offer.kind);
@@ -460,9 +484,19 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     }
     y += spacing;
   };
+  std::vector<const ShipOffer*> ships;
+  ships.reserve(_ships.size());
   for (const ShipOffer& offer : _ships)
   {
-    if (offer.parts > 0 && y + smallHeight * 1.3f + target <= _area.bottom)
+    if (offer.parts == 0)
+    {
+      ships.push_back(&offer);
+    }
+  }
+  m_firstShip = ships.empty() ? 0 : std::min(m_firstShip, ships.size() - 1);
+  for (const ShipOffer& offer : _ships)
+  {
+    if (offer.parts > 0 && m_firstShip == 0 && y + smallHeight * 1.3f + target <= _area.bottom)
     {
       _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, std::format(L"PARTS · {} HELD", _base.parts), smallBold,
                     theme.mutedText);
@@ -470,14 +504,56 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       offerRow(offer);
     }
   }
+  // Where the ships do not all fit, the tab pages by ship as the Lab's pages by branch, the queue staying above (D432).
+  if (m_firstShip > 0)
+  {
+    if (_ui.Button(NeuronClient::MakeId("site-sheet-ships-earlier"), {_area.left, y, _area.right, y + target},
+                   std::format(L"SHIPS · {} ABOVE ▲", m_firstShip), NeuronClient::Emphasis::Quiet))
+    {
+      m_firstShip = 0;
+    }
+    y += target + spacing * 0.5f;
+  }
   _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, L"ORDER A SHIP", smallBold, theme.mutedText);
   y += smallHeight * 1.3f;
-  for (std::size_t index = 0; index < _ships.size() && y + target <= _area.bottom; ++index)
+  // A ship's height as its row is drawn above.
+  const auto heightOf = [&](const ShipOffer& _offer)
   {
-    if (_ships[index].parts == 0)
+    const float textWidth = _area.Width() - (_offer.Allowed() ? buttonWidth + spacing : 0.0f);
+    float height = smallHeight + _ui.Measure(costText(_offer), _ui.Body(), textWidth).height;
+    if (!_offer.Allowed())
     {
-      offerRow(_ships[index]);
+      height += _ui.Measure(ShipRefusalText(_offer, _base), _ui.Body(), _area.Width() - smallBold.emPixels * 1.6f).height;
     }
+    return height;
+  };
+  float rest = 0.0f;
+  for (std::size_t index = m_firstShip; index < ships.size(); ++index)
+  {
+    rest += heightOf(*ships[index]) + (index + 1 < ships.size() ? spacing : 0.0f);
+  }
+  const float bottom = y + rest <= _area.bottom ? _area.bottom : _area.bottom - target;
+  std::size_t shownEnd = m_firstShip;
+  for (; shownEnd < ships.size() && (shownEnd == m_firstShip || y + heightOf(*ships[shownEnd]) <= bottom); ++shownEnd)
+  {
+    offerRow(*ships[shownEnd]);
+  }
+
+  const std::size_t hidden = ships.size() - shownEnd;
+  int turn = SwipedTurn(_ui, _area);
+  if (hidden > 0 &&
+      _ui.Button(NeuronClient::MakeId("site-sheet-ships-more"), {_area.left, _area.bottom - target, _area.right, _area.bottom},
+                 std::format(L"SHIPS{} ▼", HiddenJobsText(hidden)), NeuronClient::Emphasis::Quiet))
+  {
+    turn = 1;
+  }
+  if (turn > 0 && hidden > 0)
+  {
+    m_firstShip = shownEnd;
+  }
+  else if (turn < 0)
+  {
+    m_firstShip = 0;
   }
 }
 
@@ -738,25 +814,12 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
 
   // The line that says how many branches are below, a tap on to them; or a swipe up the tab, or the wheel.
   const std::size_t hidden = branches.size() - shownEnd;
-  int turn = 0;
+  int turn = SwipedTurn(_ui, _area);
   if (hidden > 0 &&
       _ui.Button(NeuronClient::MakeId("site-sheet-research-more"), {_area.left, _area.bottom - target, _area.right, _area.bottom},
                  std::format(L"RESEARCH{} ▼", HiddenJobsText(hidden)), NeuronClient::Emphasis::Quiet))
   {
     turn = 1;
-  }
-  const float swipe = _ui.Pixels(SWIPE_MILLIMETERS);
-  for (const NeuronClient::InputEvent& event : _ui.Input())
-  {
-    if (event.kind == NeuronClient::InputKind::PanEnd &&
-        _area.Contains({event.position.x - event.total.x, event.position.y - event.total.y}))
-    {
-      turn = event.total.y < -swipe ? 1 : event.total.y > swipe ? -1 : turn;
-    }
-    if (event.kind == NeuronClient::InputKind::Wheel && _area.Contains(event.position))
-    {
-      turn = event.wheelNotches > 0.0f ? -1 : 1;
-    }
   }
   if (turn > 0 && hidden > 0)
   {

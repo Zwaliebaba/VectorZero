@@ -75,13 +75,14 @@ struct QueuedShipReport
 /// renumbered.
 enum class ShipStatus : std::uint8_t
 {
-  Docked = 0,    // at its body
-  Flying = 1,    // on its flight, to `to`, landing at `lands`
-  Founding = 2,  // a settler founding a settlement at its body until `foundingDone`
-  Inspecting = 3 // a survey ship inspecting the site at its body until `ends`
+  Docked = 0,     // at its body
+  Flying = 1,     // on its flight, to `to`, landing at `lands`
+  Founding = 2,   // a settler founding a settlement at its body until `foundingDone`
+  Inspecting = 3, // a survey ship inspecting the site at its body until `ends`
+  Watching = 4    // a buoy watching its body until `ends`; it holds no berth (D432)
 };
 
-inline constexpr std::uint8_t SHIP_STATUS_COUNT = 4;
+inline constexpr std::uint8_t SHIP_STATUS_COUNT = 5;
 // The status byte's top bit, saved: a ship's departure time follows its report (ADR-065).
 inline constexpr std::uint8_t SHIP_DEPARTS_FLAG = 0x80;
 // A queued build's kind byte's top bit: its site follows, for a works beyond the first of its kind;

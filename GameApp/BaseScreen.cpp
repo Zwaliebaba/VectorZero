@@ -3157,6 +3157,11 @@ void BaseScreen::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
                 ? std::format(L"Inspecting at {} · ends {}", ship.place, ClockText(*ship.ends, _base.now, _base.startSinceMonday))
                 : L"Inspecting at " + ship.place;
       break;
+    case CommonLogic::ShipStatus::Watching:
+      where = ship.ends.has_value()
+                ? std::format(L"Watching {} · until {}", ship.place, ClockText(*ship.ends, _base.now, _base.startSinceMonday))
+                : L"Watching " + ship.place;
+      break;
     }
     const float textTop = row.Center().y - lineHeight;
     const float left = row.left + spacing * 0.5f;
@@ -3644,6 +3649,7 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     const std::wstring where = ship.status == CommonLogic::ShipStatus::Docked       ? L"Docked at " + ship.place + L" · tap to send"
                                : ship.status == CommonLogic::ShipStatus::Flying     ? L"To " + ship.toPlace
                                : ship.status == CommonLogic::ShipStatus::Inspecting ? L"Inspecting at " + ship.place
+                               : ship.status == CommonLogic::ShipStatus::Watching   ? L"Watching " + ship.place
                                                                                     : L"Founding on " + ship.place;
     // The ship's name whole, and where it is beside it; on a phone or a tablet under it where it does not fit, and cut
     // short where neither does (C-18).

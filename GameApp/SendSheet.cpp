@@ -106,7 +106,11 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     const SendOption& option = _options[index];
     const NeuronClient::Color ink = option.Allowed() ? theme.text : theme.mutedText;
     // Opened on a body, the ship is what varies; opened on a ship, the errand.
-    const std::wstring title = request.ship.has_value() ? SendErrandText(option) : ShipLabel(option.kind) + L" · " + SendErrandText(option);
+    // A buoy's watch says how long there, since the sheet's title names the place (D432).
+    const bool watch = option.kind == CommonLogic::ShipKind::PicketBuoy && option.errand == CommonLogic::ShipErrand::Survey;
+    const std::wstring title = request.ship.has_value() ? SendErrandText(option)
+                               : watch ? std::format(L"{} · Watch for {} days", ShipLabel(option.kind), CommonLogic::BUOY_WATCH_DAYS)
+                                       : ShipLabel(option.kind) + L" · " + SendErrandText(option);
     const float textRight = page.right - (option.Allowed() ? buttonWidth + spacing : 0.0f);
     _ui.LabelLine({page.left, y, textRight, y + smallHeight}, title, small, ink);
     y += smallHeight;

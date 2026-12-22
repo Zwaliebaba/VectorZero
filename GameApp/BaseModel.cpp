@@ -247,6 +247,10 @@ std::wstring ShipLabel(CommonLogic::ShipKind _kind)
     return L"Trader's ship";
   case CommonLogic::ShipKind::Freighter:
     return L"Freighter";
+  case CommonLogic::ShipKind::PicketBuoy:
+    return L"Picket buoy";
+  case CommonLogic::ShipKind::SurveyDrone:
+    return L"Survey drone";
   }
   return L"Ship";
 }
@@ -256,7 +260,8 @@ std::wstring SendErrandText(const SendOption& _option)
   switch (_option.errand)
   {
   case CommonLogic::ShipErrand::Survey:
-    return L"Survey " + _option.toPlace;
+    return _option.kind == CommonLogic::ShipKind::PicketBuoy ? std::format(L"Watch for {} days", CommonLogic::BUOY_WATCH_DAYS)
+                                                             : L"Survey " + _option.toPlace;
   case CommonLogic::ShipErrand::Found:
     if (_option.temperament.has_value())
     {
@@ -460,9 +465,9 @@ bool LabListsItem(CommonLogic::ResearchItem _item) noexcept
   case ResearchItem::DugInDefenses:
   case ResearchItem::LowThrustDrive:
   case ResearchItem::HardBurnDrive:
-    return true;
   case ResearchItem::PicketBuoy:
   case ResearchItem::SurveyDrone:
+    return true;
   case ResearchItem::RunningDark:
   case ResearchItem::ConvoyEscort:
   case ResearchItem::ReliefStandingOrder:

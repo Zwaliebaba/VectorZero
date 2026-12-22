@@ -77,6 +77,7 @@ private:
   std::size_t m_tab = 0;               // on a built Shipyard, Lab or works at home: 0 its ships, research or run, 1 its next level;
                                        // on a works, 2 opens its ground and goes back to 0
   std::size_t m_firstBranch = 0;       // the research tab's first branch shown, when they do not all fit (C-04)
+  std::size_t m_firstShip = 0;         // the ships tab's first ship shown, the same way (D432)
 };
 
 } // namespace GameApp
