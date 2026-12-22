@@ -16,12 +16,18 @@ constexpr std::int32_t DIE_FACES = 6;
 constexpr std::int32_t STRONGER_UNLUCKY = 1;
 constexpr std::int32_t WEAKER_UNLUCKY = 6;
 
+/// What _side counts with _points left of it.
+[[nodiscard]] constexpr std::int32_t Counted(const FightSide& _side, std::int32_t _points) noexcept
+{
+  return EffectivePoints(_points, _side.dugIn, _side.dugInPoints) + (_points > 0 ? _side.surprisePoints : 0);
+}
+
 } // namespace
 
 FightResult Fight(const FightSide& _first, const FightSide& _second, std::int32_t _die) noexcept
 {
-  const std::int32_t first = EffectivePoints(_first.points, _first.dugIn, _first.dugInPoints);
-  const std::int32_t second = EffectivePoints(_second.points, _second.dugIn, _second.dugInPoints);
+  const std::int32_t first = Counted(_first, _first.points);
+  const std::int32_t second = Counted(_second, _second.points);
 
   // At double strength the stronger side wins outright, and loses half the loser's strength.
   if (first >= 2 * second)
@@ -48,8 +54,8 @@ FightResult Fight(const FightSide& _first, const FightSide& _second, std::int32_
   result.secondLeft = std::max(0, _second.points - secondLoss);
   result.firstLoss = firstLoss;
   result.secondLoss = secondLoss;
-  const std::int32_t firstStanding = EffectivePoints(result.firstLeft, _first.dugIn, _first.dugInPoints);
-  const std::int32_t secondStanding = EffectivePoints(result.secondLeft, _second.dugIn, _second.dugInPoints);
+  const std::int32_t firstStanding = Counted(_first, result.firstLeft);
+  const std::int32_t secondStanding = Counted(_second, result.secondLeft);
   result.firstHolds = firstStanding != secondStanding ? firstStanding > secondStanding : !_second.thereFirst || _first.thereFirst;
   return result;
 }

@@ -286,14 +286,14 @@ std::wstring SendErrandText(const SendOption& _option)
   return L"Go to " + _option.toPlace;
 }
 
-std::optional<std::int32_t> MostFought(std::size_t _ships, CommonLogic::AcceptedOdds _odds) noexcept
+std::optional<std::int32_t> MostFought(std::size_t _ships, CommonLogic::AcceptedOdds _odds, bool _runsDark) noexcept
 {
   if (_odds == CommonLogic::AcceptedOdds::Any)
   {
     return std::nullopt;
   }
   // The rule itself is asked, so that the sheet and the fight can never disagree.
-  const auto own = static_cast<std::int32_t>(_ships);
+  const std::int32_t own = static_cast<std::int32_t>(_ships) + (_runsDark ? CommonLogic::CAUGHT_COLD_POINTS : 0);
   std::int32_t most = 0;
   while (CommonLogic::Accepts(_odds, own, most + 1))
   {
@@ -469,9 +469,8 @@ bool LabListsItem(CommonLogic::ResearchItem _item) noexcept
   case ResearchItem::SurveyDrone:
   case ResearchItem::ConvoyEscort:
   case ResearchItem::ReliefStandingOrder:
-    return true;
   case ResearchItem::RunningDark:
-    return false;
+    return true;
   }
   return false;
 }

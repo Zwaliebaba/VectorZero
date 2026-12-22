@@ -198,7 +198,7 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 |---|---|---|---|---|
 | S-01 | The aim, and the gate that tests it. The aim pays the story's promise that the raiders come back stronger (`Game/Story-Arc.md`, section 6) | Q-13; D268, D345 | G-04, N-09 | open; the raiders' base brought forward (D418), built (D418 to D422) |
 | S-02 | The first operation a player drafts: an aim, a force and thrust, an end, dated expectations | D40, D271 | S-01 | built for the strike on the raiders' base (D419) and its report (D420) |
-| S-03 | A row on the send sheet for each thrust researched; the Drive branch returns to the Lab with its rule | P-11; Q-19; D266 | S-01 | in part: the Low-thrust and Hard-burn drives (D425); Running dark is open |
+| S-03 | A row on the send sheet for each thrust researched; the Drive branch returns to the Lab with its rule | P-11; Q-19; D266 | S-01 | built: the Low-thrust and Hard-burn drives (D425), and Running dark on the strike sheet (D434, ADR-101) |
 | S-04 | The story's further rings: the raiders' base and Tessaly Reach, as `Game/Story-Arc.md` section 4 proposes them | D274, D344, D346 | S-01, A-05 | in part: the base's tallies, the door at Tessaly Reach and that it stands open (D430); the rest of rings 3 and 4 is open |
 | S-05 | A figure for "attendance does not pay" and for absence, printed by the model | Q-14 | N-08 | open |
 | S-06 | Quiet hours, and then whether the game may send one notice | P-22; Q-20 | | open |

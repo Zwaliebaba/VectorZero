@@ -1581,9 +1581,16 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
                                            .held = _firstHolds == owns(first)};
     };
 
+    // D434: raiders at a base of theirs who are not its newcomers did not see a strike that ran dark
+    // coming, and are caught cold by it as it lands.
+    const std::optional<CommonLogic::Flight>& landed = m_forces[_newcomer.index].flight;
+    const bool caughtCold = !settlement.has_value() && IsRaider(first.empire) && second.empire == arriving && landed.has_value() &&
+                            landed->arrival == _now && landed->coastSeconds > 0.0;
+    const std::int32_t surprisePoints = caughtCold ? CommonLogic::CAUGHT_COLD_POINTS : 0;
+
     // The newcomer decides first whether to fight what it finds; then the side that was there.
     const std::int32_t firstCounted = CommonLogic::EffectivePoints(CountedPoints(first.forces), dugIn, dugInPoints);
-    if (!cornered(second) && !CommonLogic::Accepts(OddsOf(second.forces, _body), second.points, firstCounted))
+    if (!cornered(second) && !CommonLogic::Accepts(OddsOf(second.forces, _body), second.points + surprisePoints, firstCounted))
     {
       met(false, true);
       withdrawAll(second, false);
@@ -1615,7 +1622,7 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
     fought = true;
     const std::int32_t die = CommonLogic::ThrowDie(_random);
     const CommonLogic::FightResult result =
-      CommonLogic::Fight({first.points, dugIn, true, dugInPoints}, {second.points, false, false}, die);
+      CommonLogic::Fight({first.points, dugIn, true, dugInPoints}, {second.points, false, false, 0, surprisePoints}, die);
     applyLosses(first, result.firstLeft);
     applyLosses(second, result.secondLeft);
     if (dugIn)

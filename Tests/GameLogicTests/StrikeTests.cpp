@@ -211,6 +211,19 @@ struct Port
   return game;
 }
 
+/// The Drive branch researched to its end, Running dark.
+void ResearchDark(Game& _game)
+{
+  using CommonLogic::ResearchItem;
+  for (const ResearchItem item : {ResearchItem::LowThrustDrive, ResearchItem::HardBurnDrive, ResearchItem::RunningDark})
+  {
+    if (!_game.universe.AddResearched(GameLogic::PLAYER_EMPIRE, item))
+    {
+      throw std::logic_error("The drive was refused.");
+    }
+  }
+}
+
 /// The strike of _ships of the game's base at the raiders' base.
 [[nodiscard]] OrderRequest StrikeOf(const Game& _game, std::vector<std::uint32_t> _ships, EndCondition _end = EndCondition::Stay)
 {
@@ -476,8 +489,9 @@ public:
         request.operation.thrustMilliG = thrust;
         request.operation.returnBy = now + SimDuration::Days(60);
         const std::optional<CommonLogic::OperationPreview> served = universe.PreviewOperation(game.seat, request);
-        const std::optional<CommonLogic::StrikePreview> shared = CommonLogic::PreviewStrike(
-          universe.System(), game.base, game.raiders.base, game.base, points, thrust, end, request.operation.returnBy, now);
+        const std::optional<CommonLogic::StrikePreview> shared =
+          CommonLogic::PreviewStrike(universe.System(), game.base, game.raiders.base, game.base, points, request.operation.Profile(), end,
+                                     request.operation.returnBy, now);
         if (!served.has_value() || !shared.has_value())
         {
           Assert::Fail(L"A strike could not be previewed.");
@@ -498,9 +512,29 @@ public:
       }
     }
 
+    // And running dark (D434): it burns DARK_BURN_EACH_END_HOURS and coasts, on both ways.
+    {
+      OrderRequest request = StrikeOf(game, game.ships, EndCondition::ReturnAfterEngagement);
+      const std::optional<CommonLogic::OperationPreview> lit = universe.PreviewOperation(game.seat, request);
+      request.operation.runsDark = true;
+      const std::optional<CommonLogic::OperationPreview> served = universe.PreviewOperation(game.seat, request);
+      const std::optional<CommonLogic::StrikePreview> dark = CommonLogic::PreviewStrike(
+        universe.System(), game.base, game.raiders.base, game.base, points, request.operation.Profile(), request.operation.end, {}, now);
+      if (!lit.has_value() || !served.has_value() || !dark.has_value())
+      {
+        Assert::Fail(L"A strike that runs dark could not be previewed.");
+        return;
+      }
+      Assert::IsTrue(dark->turnsRound - dark->leaves == SimDuration::Hours(CommonLogic::DARK_BURN_EACH_END_HOURS));
+      Assert::IsTrue(MarkOf(*served, OperationMoment::TurnsRound).at == dark->turnsRound);
+      Assert::IsTrue(MarkOf(*served, OperationMoment::Arrives).at == dark->arrives);
+      Assert::AreEqual(dark->propellantTenths, served->propellantTenths);
+      Assert::IsTrue(MarkOf(*lit, OperationMoment::Arrives).at < dark->arrives && dark->propellantTenths < lit->propellantTenths);
+    }
+
     const std::optional<CommonLogic::StrikePreview> shared =
-      CommonLogic::PreviewStrike(universe.System(), game.base, game.raiders.base, game.base, points, CommonLogic::MILLI_G_PER_G,
-                                 EndCondition::ReturnAfterEngagement, SimTime{}, now);
+      CommonLogic::PreviewStrike(universe.System(), game.base, game.raiders.base, game.base, points,
+                                 {CommonLogic::MILLI_G_PER_G, std::nullopt}, EndCondition::ReturnAfterEngagement, SimTime{}, now);
     if (!shared.has_value() || !shared->home.has_value())
     {
       Assert::Fail(L"The strike could not be previewed.");
@@ -522,14 +556,14 @@ public:
     }
 
     // No such flight: nothing.
-    Assert::IsFalse(CommonLogic::PreviewStrike(universe.System(), game.base, game.base, game.base, points, CommonLogic::MILLI_G_PER_G,
-                                               EndCondition::Stay, SimTime{}, now)
+    Assert::IsFalse(CommonLogic::PreviewStrike(universe.System(), game.base, game.base, game.base, points,
+                                               {CommonLogic::MILLI_G_PER_G, std::nullopt}, EndCondition::Stay, SimTime{}, now)
                       .has_value());
-    Assert::IsFalse(CommonLogic::PreviewStrike(universe.System(), game.base, game.raiders.base, game.base, 0, CommonLogic::MILLI_G_PER_G,
-                                               EndCondition::Stay, SimTime{}, now)
+    Assert::IsFalse(CommonLogic::PreviewStrike(universe.System(), game.base, game.raiders.base, game.base, 0,
+                                               {CommonLogic::MILLI_G_PER_G, std::nullopt}, EndCondition::Stay, SimTime{}, now)
                       .has_value());
-    Assert::IsFalse(CommonLogic::PreviewStrike(universe.System(), game.base, game.raiders.base, game.base, points, 500, EndCondition::Stay,
-                                               SimTime{}, now)
+    Assert::IsFalse(CommonLogic::PreviewStrike(universe.System(), game.base, game.raiders.base, game.base, points, {500, std::nullopt},
+                                               EndCondition::Stay, SimTime{}, now)
                       .has_value());
   }
 
@@ -547,6 +581,80 @@ public:
     const Sent sent = Send(game, request);
     game.Settle();
     Assert::IsTrue(OperationFor(game.universe, sent.order).Phase() == OperationPhase::Outbound);
+  }
+
+  // D434: guard ships run dark once that is researched, and only at their own thrust.
+  TEST_METHOD(ADarkStrikeNeedsRunningDark)
+  {
+    Game game = MakeGame();
+    OrderRequest request = StrikeOf(game, game.ships);
+    request.operation.runsDark = true;
+    const Sent refused = Send(game, request);
+    game.Settle();
+    Assert::IsTrue(RecordOf(game, refused.order).sendRefusal == SendRefusal::DriveNeeded);
+
+    ResearchDark(game);
+    const Sent sent = Send(game, request);
+    game.Settle();
+    Assert::IsTrue(OperationFor(game.universe, sent.order).Phase() == OperationPhase::Outbound);
+
+    OrderRequest slow = request;
+    slow.operation.thrustMilliG = 300;
+    Assert::IsFalse(game.universe.PreviewOperation(game.seat, slow).has_value());
+    Assert::IsFalse(game.universe.Submit(game.seat, slow).has_value());
+  }
+
+  // D434: three ships that run dark against a guard of 3 catch it cold. They count one more, so they take
+  // the base on every throw but a 1, where three that the raiders see coming never do. One saved and loaded
+  // while it coasts ends the same.
+  TEST_METHOD(AStrikeThatRunsDarkCatchesTheRaidersCold)
+  {
+    constexpr std::int32_t DIE_FACES = 6;
+    for (const bool dark : {false, true})
+    {
+      Setup even;
+      even.guardPoints = 3;
+      Game game = MakeGame(even);
+      ResearchDark(game);
+      OrderRequest request = StrikeOf(game, game.ships);
+      request.operation.runsDark = dark;
+      const Sent sent = Send(game, request);
+      const SimTime arrives = MarkOf(sent.preview, OperationMoment::Arrives).at;
+      static_cast<void>(game.universe.AdvanceTo(arrives - SimDuration::Days(1)));
+      GameLogic::Universe loaded = SaveAndLoad(game.universe);
+      static_cast<void>(game.universe.AdvanceTo(arrives));
+      static_cast<void>(loaded.AdvanceTo(arrives));
+      Assert::IsTrue(loaded.StateHash() == game.universe.StateHash());
+
+      const std::int32_t surprise = dark ? CommonLogic::CAUGHT_COLD_POINTS : 0;
+      const Outcome outcome{game.GuardLeft(), game.StrengthOf(game.ships)};
+      bool seen = false;
+      for (std::int32_t die = 1; die <= DIE_FACES; ++die)
+      {
+        const CommonLogic::FightResult result = CommonLogic::Fight({3, false, true}, {3, false, false, 0, surprise}, die);
+        Assert::AreEqual(!dark || die == 1, result.firstHolds);
+        seen = seen || outcome == Outcome{result.firstHolds ? result.firstLeft : 0, result.secondLeft};
+      }
+      Assert::IsTrue(seen);
+    }
+  }
+
+  // The surprise is a point in the comparison, not a ship: one ship that runs dark against a guard of 2 counts
+  // as many as it, so it costs the guard one before it is lost, where one seen coming costs it none.
+  TEST_METHOD(OneDarkShipCostsAGuardOfTwoOne)
+  {
+    Setup weak;
+    weak.guardPoints = 2;
+    weak.ships = 1;
+    Game game = MakeGame(weak);
+    ResearchDark(game);
+    OrderRequest request = StrikeOf(game, game.ships);
+    request.operation.runsDark = true;
+    request.operation.odds = AcceptedOdds::Any;
+    const Sent sent = Send(game, request);
+    static_cast<void>(game.universe.AdvanceTo(MarkOf(sent.preview, OperationMoment::Arrives).at));
+    Assert::AreEqual(1, game.GuardLeft());
+    Assert::AreEqual(0, game.StrengthOf(game.ships));
   }
 
   // A strike under way, saved in flight and loaded, ends as the one never saved does.

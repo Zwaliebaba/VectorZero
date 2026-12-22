@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Flight.h"
 #include "Ids.h"
 #include "OperationPlan.h"
 #include "OutpostReport.h"
@@ -31,9 +32,9 @@ struct StrikePreview
 /// report by this.
 [[nodiscard]] bool CanStrikeFrom(const ShipReport& _ship, BodyId _base, SimTime _leaves) noexcept;
 
-/// _from: the base; _seat: the body the seat is at; _strengthPoints: total. Nothing when no such flight can be planned.
+/// How a strike of _ships flies is its plan's Profile. _from: the base; _seat: the body the seat is at; _strengthPoints: total. Nothing when no such flight can be planned.
 [[nodiscard]] std::optional<StrikePreview> PreviewStrike(const StarSystem& _system, BodyId _from, BodyId _target, BodyId _seat,
-                                                         std::int32_t _strengthPoints, std::int32_t _thrustMilliG, EndCondition _end,
+                                                         std::int32_t _strengthPoints, const FlightProfile& _profile, EndCondition _end,
                                                          SimTime _returnBy, SimTime _leaves);
 
 } // namespace CommonLogic

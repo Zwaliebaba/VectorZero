@@ -52,6 +52,10 @@ struct FightSide
 
   /// What being dug in adds: section 13's one point, or at a base what its Defences give (D97).
   std::int32_t dugInPoints = DUG_IN_POINTS;
+
+  /// What catching the other side cold adds while it has any strength (D434): counted as dug-in points
+  /// are, in every comparison and in none of the losses it deals.
+  std::int32_t surprisePoints = 0;
 };
 
 /// What a side counts in a comparison: its strength, and its dug-in points while it has any.

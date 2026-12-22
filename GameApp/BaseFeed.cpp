@@ -1120,6 +1120,12 @@ std::optional<StrikeOffer> BaseFeed::OfferStrike(CommonLogic::BodyId _target, Si
       offer.thrusts.push_back(thrust);
     }
   }
+  if (m_report->state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::RunningDark)])
+  {
+    const std::optional<CommonLogic::Flight> dark =
+      CommonLogic::PlanFlight(*m_names.system, m_report->body, _target, _now, CommonLogic::DarkProfile());
+    offer.canRunDark = dark.has_value() && dark->coastSeconds > 0.0;
+  }
   const std::string& name = m_names.system->BodyAt(_target).name;
   offer.fromPlace = m_names.place;
   offer.targetPlace = std::wstring(name.begin(), name.end());
@@ -1457,6 +1463,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.operation.aim = CommonLogic::Aim::Strike;
     request.operation.target = _offer.target;
     request.operation.thrustMilliG = _choice.thrustMilliG;
+    request.operation.runsDark = _choice.runsDark;
     request.operation.end = _choice.end;
     request.operation.odds = _choice.odds;
     const std::size_t count = std::min({_choice.ships, _offer.ships.size(), CommonLogic::STRIKE_MOST_SHIPS});
@@ -1473,9 +1480,10 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
       return std::nullopt;
     }
     // They leave as the order reaches their governor.
-    const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(strikeOrder(_offer, _choice));
+    const CommonLogic::OrderRequest request = strikeOrder(_offer, _choice);
+    const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(request);
     const std::int32_t strength = static_cast<std::int32_t>(_choice.ships) * CommonLogic::ShipStrengthPoints(CommonLogic::ShipKind::Guard);
-    return CommonLogic::PreviewStrike(*m_names.system, base, _offer.target, _seat, strength, _choice.thrustMilliG, _choice.end, _now,
+    return CommonLogic::PreviewStrike(*m_names.system, base, _offer.target, _seat, strength, request.operation.Profile(), _choice.end, _now,
                                       moments.has_value() ? moments->lands : _now);
   };
   orders.sendStrike = [_orders, strikeOrder](const StrikeOffer& _offer, const StrikeChoice& _choice)

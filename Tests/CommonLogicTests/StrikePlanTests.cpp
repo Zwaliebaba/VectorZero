@@ -261,6 +261,35 @@ public:
     Assert::IsTrue(plan.HasValidShips() && plan.FliesTogether() && !StrikeOfOneForce().FliesTogether());
   }
 
+  // D434: that a strike runs dark is one more bit of the aim's byte, for a base's ships at 1 g alone.
+  TEST_METHOD(APlanThatRunsDarkIsABitAndOnlyForABasesShips)
+  {
+    OperationPlan plan = StrikeOfOneForce();
+    plan.thrustMilliG = CommonLogic::MILLI_G_PER_G;
+    plan.ships = {1, 2};
+    const std::vector<std::byte> lit = BytesOf(plan);
+    plan.runsDark = true;
+    std::vector<std::byte> dark = BytesOf(plan);
+    Assert::IsTrue(dark.front() == (lit.front() | static_cast<std::byte>(CommonLogic::PLAN_DARK_FLAG)));
+    const std::optional<OperationPlan> read = PlanIn(dark);
+    Assert::IsTrue(read.has_value() && read->runsDark && read->aim == Aim::Strike && read->ships == plan.ships);
+    Assert::IsTrue(plan.Profile().burnEachEnd == SimDuration::Hours(CommonLogic::DARK_BURN_EACH_END_HOURS));
+    dark.front() = lit.front();
+    Assert::IsTrue(dark == lit);
+
+    const auto refused = [](OperationPlan _plan)
+    {
+      NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForWriting();
+      _plan.Serialize(archive);
+      return !archive.IsGood();
+    };
+    OperationPlan slow = plan;
+    slow.thrustMilliG = 300;
+    OperationPlan oneForce = plan;
+    oneForce.ships.clear();
+    Assert::IsTrue(refused(slow) && refused(oneForce));
+  }
+
   // The shared preview: the moments of the flight in order, word of the fight due after it lands,
   // home only for a strike that comes back, by its date or straight after the fight, and both legs
   // paid for one that comes back.
@@ -271,7 +300,10 @@ public:
     const CommonLogic::BodyId marrow = Find(valen, "Marrow");
     const SimTime leaves = SimTime::Start() + SimDuration::Days(13);
     const auto preview = [&](EndCondition _end, SimTime _returnBy, std::int32_t _points = 3)
-    { return CommonLogic::PreviewStrike(valen, cradle, marrow, cradle, _points, CommonLogic::MILLI_G_PER_G, _end, _returnBy, leaves); };
+    {
+      return CommonLogic::PreviewStrike(valen, cradle, marrow, cradle, _points, {CommonLogic::MILLI_G_PER_G, std::nullopt}, _end, _returnBy,
+                                        leaves);
+    };
 
     const std::optional<CommonLogic::StrikePreview> stay = preview(EndCondition::Stay, SimTime{});
     const std::optional<CommonLogic::StrikePreview> after = preview(EndCondition::ReturnAfterEngagement, SimTime{});
@@ -307,10 +339,11 @@ public:
 
     // Nothing for a strike of no strength, at a thrust that is no choice, or at where it is.
     Assert::IsFalse(preview(EndCondition::Stay, SimTime{}, 0).has_value());
-    Assert::IsFalse(CommonLogic::PreviewStrike(valen, cradle, marrow, cradle, 3, 700, EndCondition::Stay, SimTime{}, leaves).has_value());
     Assert::IsFalse(
-      CommonLogic::PreviewStrike(valen, cradle, cradle, cradle, 3, CommonLogic::MILLI_G_PER_G, EndCondition::Stay, SimTime{}, leaves)
-        .has_value());
+      CommonLogic::PreviewStrike(valen, cradle, marrow, cradle, 3, {700, std::nullopt}, EndCondition::Stay, SimTime{}, leaves).has_value());
+    Assert::IsFalse(CommonLogic::PreviewStrike(valen, cradle, cradle, cradle, 3, {CommonLogic::MILLI_G_PER_G, std::nullopt},
+                                               EndCondition::Stay, SimTime{}, leaves)
+                      .has_value());
   }
 };
 

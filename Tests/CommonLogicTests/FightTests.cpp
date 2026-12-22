@@ -90,6 +90,24 @@ public:
 
   // On a 1 the stronger side loses one more point; on a 6 the weaker side does. With neither side
   // stronger, the die changes nothing.
+  // D434: a side that catches the other cold counts a point more while it has any strength, and deals no more.
+  TEST_METHOD(ASurpriseCountsInComparisonsOnly)
+  {
+    for (std::int32_t die = 1; die <= 6; ++die)
+    {
+      Assert::IsTrue(CommonLogic::Fight({3, false, true}, {3, false, false}, die).firstHolds);
+      const CommonLogic::FightResult caught = CommonLogic::Fight({3, false, true}, {3, false, false, 0, 1}, die);
+      Assert::IsFalse(caught.decisive);
+      Assert::AreEqual(die == 1, caught.firstHolds, L"The stronger side unlucky: a tie, and the first there holds");
+      Assert::AreEqual(die == 6 ? 1 : 2, caught.firstLeft);
+      Assert::AreEqual(die == 1 ? 1 : 2, caught.secondLeft);
+    }
+    // Five that catch three cold count six: twice as many, and it is over at once.
+    Assert::IsTrue(CommonLogic::Fight({3, false, true}, {5, false, false, 0, 1}, 1).decisive);
+    // The same edge to nobody is nothing.
+    Assert::IsTrue(CommonLogic::Fight({1, false, true}, {0, false, false, 0, 1}, 1).firstHolds);
+  }
+
   TEST_METHOD(ADieOfOneHurtsTheStrongerAndOfSixTheWeaker)
   {
     const FightResult one = Fight(FightSide{5}, FightSide{3}, 1);
