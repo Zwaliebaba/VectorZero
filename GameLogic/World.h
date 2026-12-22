@@ -636,6 +636,10 @@ public:
   /// What each place has heard of the missing radio, saved after the raiders' bases, where the universe
   /// keeps the sites its records are found at.
   void SerializeDiscoveries(NeuronCore::SaveArchive& _archive);
+  /// The chronicle of _seat's view, begun now (PlaceView::KeepChronicle), and each place's, saved last of all.
+  bool KeepChronicle(CommonLogic::SeatId _seat);
+  void SerializeChronicles(NeuronCore::SaveArchive& _archive);
+  [[nodiscard]] bool KeepsChronicle() const noexcept;
   /// Whether any place holds one.
   [[nodiscard]] bool KnowsRaidSources() const noexcept;
   /// Gives a loaded world whose save is from before them the sources its places' tracks show: of every

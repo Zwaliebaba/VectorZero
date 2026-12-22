@@ -161,6 +161,7 @@ void VisitTracker::Begin(const Moment& _now)
   m_presence = Presence::Present;
   m_start = _now;
   m_lastActivity = _now;
+  m_absence = m_lastEnd.has_value() ? std::optional{Absence{*m_lastEnd, _now.sim}} : std::nullopt;
 }
 
 void VisitTracker::End(const Moment& _end, VisitEnd _how)
@@ -172,7 +173,7 @@ void VisitTracker::End(const Moment& _end, VisitEnd _how)
   visit.end = _end;
   visit.endedBy = _how;
   m_asking = visit;
-  m_lastStart = m_start;
+  m_lastEnd = _end.sim;
   m_presence = Presence::Away;
 }
 

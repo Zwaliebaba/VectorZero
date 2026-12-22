@@ -309,6 +309,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     {
       m_clock.Anchor() = saved->anchor;
       m_marks = saved->marks;
+      m_visits.ResumeFrom(saved->savedAt);
       resumed = true;
       // --away, a developer's: the run caught up as if it had been left that many days more (ADR-081).
       if (m_options.awayDays > 0)
@@ -1069,6 +1070,7 @@ double Client::ShowBase()
   // seat's own outpost (ADR-034), and shows the home group's map until the view has heard of one.
   SeatFeed seat = m_runHost.seat();
   seat.now = m_clock.Now();
+  seat.absence = m_visits.LastAbsence();
   seat.system = &SystemOf(seat);
   const std::optional<BodyCard> before = m_systemScreen.ShownCard();
   const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, m_ui.Now());

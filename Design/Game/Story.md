@@ -88,7 +88,7 @@ Behind it, a first ruler laid a due on everything built under Valen and sent col
 6. **It is short and written once.** Fifty words at most, by hand, in the set the stage ships with. No text is generated.
 7. **The chronicle keeps it,** in the order found, with its date and source. The chronicle is where the story is read whole.
 
-**Decided (D423). The first three discoveries are the missing radio.** The owner put the missing radio second in the order of features on 22 December 2026, from the proposal in [the exploration review](../Reviews/2026-12-20-Exploration/ExplorationAndDiscovery.md). What follows is the leader's reading of it, and the seven rules above hold for it, but for rule 7, which waits for the chronicle (A-04).
+**Decided (D423). The first three discoveries are the missing radio.** The owner put the missing radio second in the order of features on 22 December 2026, from the proposal in [the exploration review](../Reviews/2026-12-20-Exploration/ExplorationAndDiscovery.md). What follows is the leader's reading of it, and the seven rules above hold for it. Rule 7 is kept since D426: the chronicle holds each record, and opens it.
 
 | Record | Found by | It leads to |
 |---|---|---|

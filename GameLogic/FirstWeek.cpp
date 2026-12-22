@@ -136,6 +136,11 @@ bool CarryIntoDiscoveries(FirstWeek& _week)
   return sites || pad;
 }
 
+bool CarryIntoChronicle(FirstWeek& _week)
+{
+  return _week.universe.KeepChronicle(_week.seat);
+}
+
 FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths, CommonLogic::SystemKind _system)
 {
   FirstWeek week{Universe(_system, _seed, _stream, _delayScaleHundredths)};
@@ -185,6 +190,11 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
   if (!universe.KeepDiscoverySites(PLAYER_EMPIRE, week.cradle, week.veil) || !universe.KeepDiscoveryPad(week.marrow))
   {
     throw std::logic_error("the sites of the missing radio cannot be kept");
+  }
+
+  if (!universe.KeepChronicle(week.seat))
+  {
+    throw std::logic_error("the seat cannot keep its chronicle");
   }
 
   // D120's stream, from the end of the first session; what is found is found at Marrow.

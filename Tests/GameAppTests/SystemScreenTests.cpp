@@ -6,6 +6,8 @@
 #include "BaseScreen.h"
 #include "BodyCard.h"
 #include "ChamberlainHint.h"
+#include "Chronicle.h"
+#include "ChronicleSheet.h"
 #include "Camera.h"
 #include "PerspectiveCamera.h"
 #include "DrawList.h"
@@ -78,6 +80,7 @@ namespace
 
 constexpr BodyId FIRST{0};
 constexpr BodyId SECOND{1};
+constexpr SimDuration MINUTE = SimDuration::Minutes(1);
 
 } // namespace
 
@@ -781,6 +784,129 @@ public:
       Assert::IsTrue(
         told(L"Raid source traced", L"Raiders lit their drives there. A survey ship can tell what it is, but may not come back."));
     }
+  }
+
+  // The chronicle (D426): a headline of what came while the player was away, the page it opens, a row that
+  // leads to its place, and the plain card once it was read.
+  TEST_METHOD(TheChronicleTellsWhatCameWhileAway)
+  {
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      const auto card = [&](bool _read)
+      {
+        std::vector<GameApp::RailItem> items;
+        GameApp::AppendChronicleCard(items, bench.Feed(), CommonLogic::RunStartSinceMonday(bench.brief.system), _read);
+        return items;
+      };
+      Assert::IsTrue(card(false).empty(), L"No chronicle is kept");
+      Assert::IsTrue(bench.view.KeepChronicle());
+      Assert::IsTrue(card(false).empty(), L"Nothing to tell yet");
+
+      const SimTime left = bench.now + SimDuration::Hours(1);
+      bench.Hear(CommonLogic::SurveyReport{bench.marrow, left - MINUTE}, left);
+      bench.Hear(CommonLogic::SurveyReport{bench.veil, left}, left + MINUTE);
+      CommonLogic::SituationReport siege;
+      siege.region = SystemBench::REGION;
+      siege.situation.about = {CommonLogic::SituationKind::SettlementUnderAssault, bench.cradle.index};
+      siege.situation.opened = left + SimDuration::Hours(30);
+      siege.situation.ended = left + SimDuration::Hours(31);
+      bench.Hear(siege, left + SimDuration::Hours(31));
+      bench.now = left + SimDuration::Hours(40);
+      Assert::IsTrue(card(false).size() == 1 && card(false).front().title == L"Chronicle", L"The first visit has nothing before it");
+
+      bench.absence = GameApp::Absence{left, bench.now};
+      // Raiders were seen to light their drives, at a place that is on no map yet: nothing is said of it.
+      CommonLogic::RaidSourceReport source;
+      source.body = BodyId{static_cast<std::uint16_t>(bench.valen.BodyCount())};
+      source.lit = left + SimDuration::Hours(35);
+      bench.Hear(source, source.lit);
+      Assert::AreEqual(std::size_t{4}, GameApp::ShownEntries(bench.Feed()).size());
+      const std::vector<GameApp::RailItem> away = card(false);
+      Assert::IsTrue(away.size() == 1 && away.front().headline);
+      Assert::AreEqual(std::wstring(L"Cradle under siege, Siege of Cradle ended and Veil surveyed."), away.front().detail);
+      Assert::IsFalse(card(true).front().headline, L"Read already");
+
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(away.front().title));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      Assert::IsTrue(bench.Shows(L"Chronicle") && bench.Shows(L"Marrow surveyed") && bench.Shows(L"Cradle under siege"));
+      Assert::IsFalse(bench.Shows(away.front().title), L"It has been read");
+      // Its second entry is Veil's; the Log beside it can say the same.
+      static_cast<void>(
+        bench.TapAt(bench.Interface().TargetRect(NeuronClient::MakeId("chronicle-row", 1)).value_or(NeuronClient::Rect{}).Center()));
+      Assert::IsFalse(bench.Interface().TargetRect(NeuronClient::MakeId("chronicle-sheet-close")).has_value(), L"The page closed");
+      Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).body == bench.veil);
+    }
+  }
+
+  // More than a page holds is turned through, and a page stays where it is as news comes in.
+  TEST_METHOD(TheChronicleTurnsItsPages)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    Assert::IsTrue(bench.view.KeepChronicle());
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    const auto build = [&](std::int32_t _level)
+    {
+      bench.now = bench.now + SimDuration::Hours(1);
+      report.state.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Mine)] = _level;
+      report.asOf = bench.now;
+      bench.Hear(report, bench.now);
+    };
+    constexpr std::int32_t LEVELS = 40;
+    for (std::int32_t level = 2; level < LEVELS; ++level)
+    {
+      build(level);
+    }
+    GameApp::ChronicleSheet sheet;
+    NeuronClient::Ui ui(HalfEmMeasure);
+    NeuronClient::DrawList drawn;
+    const auto frame = [&](const std::vector<NeuronClient::InputEvent>& _input = {})
+    {
+      drawn.Clear();
+      ui.Begin({SYSTEM_TABLET, {PIXELS_PER_MILLIMETER, true}, _input}, drawn);
+      static_cast<void>(sheet.Show(ui, ui.Bounds(), bench.Feed(), {}));
+      ui.End();
+    };
+    const auto shows = [&](std::wstring_view _text)
+    { return std::ranges::any_of(drawn.Texts(), [&](const NeuronClient::TextItem& _item) { return _item.text == _text; }); };
+    const auto tap = [&](std::string_view _button)
+    {
+      NeuronClient::InputEvent event;
+      event.kind = NeuronClient::InputKind::Tap;
+      event.position = ui.TargetRect(NeuronClient::MakeId(_button)).value_or(NeuronClient::Rect{}).Center();
+      frame({event});
+      frame();
+    };
+    sheet.Open();
+    frame();
+    Assert::IsTrue(shows(L"Mine 39 finished") && !shows(L"Mine 2 finished") && !shows(L"‹ Newer"));
+    tap("chronicle-older");
+    Assert::IsTrue(!shows(L"Mine 39 finished") && shows(L"‹ Newer"));
+    std::wstring first;
+    for (const NeuronClient::TextItem& item : drawn.Texts())
+    {
+      if (first.empty() && item.text.starts_with(L"Mine "))
+      {
+        first = item.text;
+      }
+    }
+    build(LEVELS);
+    frame();
+    Assert::IsTrue(shows(first) && !shows(L"Mine 40 finished"));
+    for (int turn = 0; turn < LEVELS && shows(L"Older ›"); ++turn)
+    {
+      tap("chronicle-older");
+    }
+    Assert::IsTrue(shows(L"Mine 2 finished"), L"The first of it is reached");
+    for (int turn = 0; turn < LEVELS && shows(L"‹ Newer"); ++turn)
+    {
+      tap("chronicle-newer");
+    }
+    Assert::IsTrue(shows(L"Mine 40 finished"));
   }
 
   TEST_METHOD(TheMissingRadioIsFollowedFromTheDarkShipToMarrow)

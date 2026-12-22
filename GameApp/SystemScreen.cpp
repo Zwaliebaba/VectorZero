@@ -172,6 +172,8 @@ void SystemScreen::ForgetRun() noexcept
   m_rail = {};
   m_bar = {};
   m_homeGroup.reset();
+  m_chronicle.Close();
+  m_readAbsence.reset();
   m_opened = false;
 }
 
@@ -508,7 +510,22 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
     m_send.Close();
     m_strike.Close();
     m_discovery.Close();
+    m_chronicle.Close();
     m_strikeReport.Open(_jump.index);
+    return;
+  }
+  if (_jump.kind == RailJump::Kind::Chronicle)
+  {
+    if (m_zoom.Stage() != ZoomStage::Map)
+    {
+      GlideOut(_frame);
+    }
+    m_send.Close();
+    m_strike.Close();
+    m_strikeReport.Close();
+    m_discovery.Close();
+    m_chronicle.Open();
+    m_readAbsence = _frame.feed.absence;
     return;
   }
   if (_jump.kind == RailJump::Kind::Discovery && _jump.body.has_value())
@@ -521,6 +538,7 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
     m_send.Close();
     m_strike.Close();
     m_strikeReport.Close();
+    m_chronicle.Close();
     if (_jump.index == 0)
     {
       m_discovery.Open(*_jump.body);
@@ -696,6 +714,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   // The outcome of the seat's orders: a survey's result and a settler's landing (P-06, C-07).
   std::vector<RailItem> outcomes = OutcomeRailItems(_feed, start);
   m_raids.insert(m_raids.end(), std::make_move_iterator(outcomes.begin()), std::make_move_iterator(outcomes.end()));
+  AppendChronicleCard(m_raids, _feed, start, _feed.absence == m_readAbsence);
 
   // The home group: the home base's group, or, before any base, the seat's.
   if (!m_panes.empty() && m_panes.front().body.index < system.BodyCount())
@@ -1365,6 +1384,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     ShowStrike(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
     ShowStrikeReport(_ui, *m_layout.sheet, _frame, _startSinceMonday);
     ShowDiscovery(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
+    ShowChronicle(_ui, *m_layout.sheet, _frame, _startSinceMonday);
   }
 
   if (railSheet && portrait < 1.0f)
@@ -1752,6 +1772,7 @@ void SystemScreen::ShowLastStrike(NeuronClient::Ui& _ui, const Rect& _row, const
   {
     m_strike.Close();
     m_discovery.Close();
+    m_chronicle.Close();
     m_strikeReport.Open(*_card.lastStrike);
   }
 }
@@ -1765,6 +1786,7 @@ void SystemScreen::ShowLook(NeuronClient::Ui& _ui, const Rect& _row, const BodyC
     m_send.Close();
     m_strike.Close();
     m_strikeReport.Close();
+    m_chronicle.Close();
     m_discovery.Open(_card.body);
   }
 }
@@ -2016,10 +2038,32 @@ void SystemScreen::ShowStrikeReport(NeuronClient::Ui& _ui, const Rect& _area, co
   }
 }
 
+void SystemScreen::ShowChronicle(NeuronClient::Ui& _ui, const Rect& _area, const Frame& _frame, SimDuration _startSinceMonday)
+{
+  if (!m_chronicle.IsOpen())
+  {
+    return;
+  }
+  const ChronicleSheetResult sheet = m_chronicle.Show(_ui, _area, _frame.feed, _startSinceMonday);
+  if (sheet.show.has_value())
+  {
+    // A record of the story opens whole; anything else is shown where it happened.
+    const CommonLogic::ChronicleEntry& entry = *sheet.show;
+    const bool story = entry.kind == CommonLogic::ChronicleKind::Found;
+    Route(_frame, {story ? RailJump::Kind::Discovery : RailJump::Kind::None, story ? entry.what : 0U, entry.body}, std::nullopt);
+    m_map.SelectMark(MapMark{MapMarkKind::Body, entry.body.index, {}}, true);
+  }
+  if (sheet.close || sheet.show.has_value())
+  {
+    m_chronicle.Close();
+  }
+}
+
 void SystemScreen::OpenOrders(const BodyCard& _card)
 {
   m_discovery.Close();
   m_strikeReport.Close();
+  m_chronicle.Close();
   if (_card.canStrike)
   {
     m_strike.Open(_card.body);

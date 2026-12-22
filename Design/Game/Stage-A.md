@@ -476,6 +476,16 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 **Why.** D265 put the offers in a group of their own and out of the count; the owner chose how that group is seen.
 
+**Decided (D426). The chronicle keeps what the seat has heard, and one card says what came while the player was away.**
+- **What it holds.** Levels finished, ships built, research done, surveys, settlements founded and lost, raids traced and arrived, sieges, strikes, and the story's records. Orders refused, offers and flights are the Log's alone.
+- **The page** opens over the map from the last card of the Log. It lists the entries by the day their word came, the newest first. An entry says when it was seen, too, where that reads otherwise. A tap goes to its place, and a record of the story opens whole.
+- **After an absence** a card stands above the offers: "Since Day 12 19:20", and up to three things that came, the worst first. It goes once the page was opened, and its entries carry a ring on the page.
+- **Nothing is told early.** An entry about a place that is not on the map yet waits for it.
+
+**Why.** The news was made in memory, so a player back after two days read what stands and not what had happened (P-05). D48 and D274 both count on a chronicle.
+
+**Set aside:** a file of the client's own beside the save, since the client sees a catch-up as one step and could not date what lies within it; a mark of read on each entry; milestones, which wait for the honours of D48.
+
 **Decided (D171). "Standing orders lead" stays tradable,** as D80 left it. Section 4's item 5 is closed.
 
 **Why.** A builds standing orders to lead by default, and D80 already lets the overhaul trade that away, saying so when it does. No stage or test could have closed it.

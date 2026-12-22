@@ -269,8 +269,9 @@ enum class RailSection : std::uint8_t
   News,
   InFlight,
   ComingUp,
-  Hint, // a nudge with no clock (D182): drawn as a hint, never counted as a decision
-  Offer // an offer of the stream (D120): in a group of its own under what needs the player, uncounted (D265)
+  Hint,     // a nudge with no clock (D182): drawn as a hint, never counted as a decision
+  Offer,    // an offer of the stream (D120): in a group of its own under what needs the player, uncounted (D265)
+  Chronicle // the Log's way into the chronicle: its one card, whatever else the Log holds (D426)
 };
 
 /// Where a card of the rail jumps to.
@@ -285,13 +286,14 @@ struct RailJump
     Answer, // a situation to answer: the _index-th of the seat's view's Situations() (ADR-036)
     // An offer to take or decline: the stream's _index-th opportunity (D120, ADR-033).
     Opportunity,
-    Ship,     // a docked ship of the base, by its report's _index: its send sheet (SA.7)
-    Standing, // the standing answer to situations of the kind _index, alone on the answer sheet (SA.7)
-    Map,      // the system map (SA.7)
-    Request,  // a governor's request: the universe's _index-th request (SB.6, ADR-062)
-    Ground,   // the home's ground, its _index-th field selected (C-63)
-    Strike,   // the report of the strike whose order is _index, over the map on its target (D420)
-    Discovery // the record of the missing radio whose key is _index, or with 0 the site at the body (D423)
+    Ship,      // a docked ship of the base, by its report's _index: its send sheet (SA.7)
+    Standing,  // the standing answer to situations of the kind _index, alone on the answer sheet (SA.7)
+    Map,       // the system map (SA.7)
+    Request,   // a governor's request: the universe's _index-th request (SB.6, ADR-062)
+    Ground,    // the home's ground, its _index-th field selected (C-63)
+    Strike,    // the report of the strike whose order is _index, over the map on its target (D420)
+    Discovery, // the record of the missing radio whose key is _index, or with 0 the site at the body (D423)
+    Chronicle  // everything the seat has heard, over the map (D426)
   };
 
   Kind kind = Kind::None;

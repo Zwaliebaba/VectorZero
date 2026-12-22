@@ -43,6 +43,15 @@ struct Visit
   Answer wantsNext = Answer::NotAnswered;  // "do you want the next one?"
 };
 
+/// From the end of one visit to the start of the next.
+struct Absence
+{
+  CommonLogic::SimTime left;
+  CommonLogic::SimTime back;
+
+  [[nodiscard]] friend bool operator==(const Absence&, const Absence&) noexcept = default;
+};
+
 /// When the player is visiting (MvpPlan 3.8). A visit begins when the window gains focus after
 /// VISIT_AWAY_MINUTES away, and ends when it loses focus or is minimised, or when it has had no
 /// input for VISIT_IDLE_MINUTES.
@@ -97,16 +106,22 @@ public:
   /// once.
   [[nodiscard]] std::vector<Visit> TakeFinished();
 
-  /// When the last visit to end began: "Since {last visit}" (Archive/Interface.md 5.2). None before any
-  /// visit has ended, or since ForgetLast.
-  [[nodiscard]] const std::optional<Moment>& LastStart() const noexcept
+  /// The time away before the last visit to begin: from the end of the visit before it, which "Since
+  /// {last visit}" counts from (D426). None in a run's first visit, or since ForgetLast.
+  [[nodiscard]] const std::optional<Absence>& LastAbsence() const noexcept
   {
-    return m_lastStart;
+    return m_absence;
+  }
+  /// The player was last here at _end, in a launch before this one.
+  void ResumeFrom(CommonLogic::SimTime _end) noexcept
+  {
+    m_lastEnd = _end;
   }
   /// A new run began: the visits before it are not this run's.
   void ForgetLast() noexcept
   {
-    m_lastStart.reset();
+    m_lastEnd.reset();
+    m_absence.reset();
   }
 
 private:
@@ -128,7 +143,8 @@ private:
   Moment m_lastActivity;
   Moment m_leftAt;
   std::optional<Visit> m_asking;
-  std::optional<Moment> m_lastStart;
+  std::optional<CommonLogic::SimTime> m_lastEnd;
+  std::optional<Absence> m_absence;
   std::vector<Visit> m_finished;
 };
 

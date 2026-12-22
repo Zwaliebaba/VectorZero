@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "ChamberlainHint.h"
+#include "Chronicle.h"
 #include "Discovery.h"
 #include "DiscoverySites.h"
 #include "EventQueue.h"
@@ -869,9 +870,62 @@ public:
       Assert::AreEqual(without.universe.EventsFired(), with.universe.EventsFired());
       const std::vector<std::byte> longer = with.universe.Save().Bytes();
       const std::vector<std::byte> shorter = without.universe.Save().Bytes();
-      Assert::AreEqual(shorter.size() + SITES_BYTES + PAD_BYTES + with.universe.Truth().PlaceCount() * PLACE_BYTES, longer.size());
+      // The seat's chronicle is saved after the sites (D426): a flag for each place, its count and its entries.
+      const CommonLogic::Chronicle* const chronicle = with.universe.View(with.seat).Chronicled();
+      Assert::IsTrue(chronicle != nullptr);
+      const std::size_t places = with.universe.Truth().PlaceCount();
+      const std::size_t entries = chronicle != nullptr ? chronicle->Entries().size() : 0;
+      Assert::AreEqual(shorter.size() + SITES_BYTES + PAD_BYTES + places * PLACE_BYTES + places + 8 +
+                         entries * CommonLogic::CHRONICLE_ENTRY_BYTES,
+                       longer.size());
       Assert::IsTrue(std::equal(shorter.begin(), shorter.end(), longer.begin()));
     }
+  }
+
+  // What happens while a run is caught up is in the seat's chronicle, however long it was closed (D426).
+  TEST_METHOD(ACatchUpFillsTheChronicle)
+  {
+    GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+    run.CatchUp(FirstWeekTime(12, 0));
+    const CommonLogic::Chronicle* const whole = run.View().Chronicled();
+    Assert::IsTrue(whole != nullptr);
+    const std::vector<CommonLogic::ChronicleEntry> atOnce(whole->Entries().begin(), whole->Entries().end());
+    const auto holds = [&](CommonLogic::ChronicleKind _kind)
+    { return std::ranges::any_of(atOnce, [&](const CommonLogic::ChronicleEntry& _entry) { return _entry.kind == _kind; }); };
+    Assert::IsTrue(holds(CommonLogic::ChronicleKind::Besieged) && holds(CommonLogic::ChronicleKind::Traced));
+    Assert::IsTrue(std::ranges::is_sorted(atOnce, {}, &CommonLogic::ChronicleEntry::heard));
+
+    // The same as a run that was there day by day, saved and restored on the way.
+    GameLogic::HostedRun daily(GameLogic::HostedRun::Scenario::FirstWeek);
+    for (int day = 2; day <= 12; ++day)
+    {
+      daily.CatchUp(FirstWeekTime(day, 0));
+      const std::vector<std::byte> bytes = daily.SaveBytes();
+      Assert::IsTrue(daily.Restore(bytes, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+      Assert::IsTrue(daily.SaveBytes() == bytes);
+    }
+    const CommonLogic::Chronicle* const kept = daily.View().Chronicled();
+    Assert::IsTrue(kept != nullptr && std::ranges::equal(atOnce, kept->Entries()));
+  }
+
+  // A save from before the chronicle gains one as it is restored, begun with what the seat still holds.
+  TEST_METHOD(ACarriedSaveGainsAChronicle)
+  {
+    GameLogic::FirstWeek old = WithASurveyShip(MakeWeekBeforeTheSites());
+    const SimTime lands = Need(old.universe.SendShip(0, old.veil, ShipErrand::Survey));
+    Assert::IsTrue(old.universe.AdvanceTo(lands + SimDuration::Hours(5)));
+    Assert::IsTrue(old.universe.View(old.seat).Chronicled() == nullptr);
+    Assert::IsFalse(old.universe.KeepChronicle(old.seat), L"It is saved after the sites, which this week has none of");
+
+    GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(run.Restore(old.universe.Save().Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+    const CommonLogic::Chronicle* const chronicle = run.View().Chronicled();
+    Assert::IsTrue(chronicle != nullptr);
+    Assert::IsTrue(std::ranges::any_of(chronicle->Entries(), [&](const CommonLogic::ChronicleEntry& _entry)
+                                       { return _entry.kind == CommonLogic::ChronicleKind::Surveyed && _entry.body == old.veil; }));
+    GameLogic::HostedRun again(GameLogic::HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(again.Restore(run.SaveBytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+    Assert::IsTrue(again.SaveBytes() == run.SaveBytes());
   }
 
   // A run carried from a save made before the sites gains them as it is restored. With Veil unknown

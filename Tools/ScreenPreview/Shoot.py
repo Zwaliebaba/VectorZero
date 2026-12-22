@@ -244,6 +244,12 @@ SHOTS = {
   'p-radio-pad': ('system-run-radio-hull', 'phone',
                   ['tap:System map', 'settle', 'body:Marrow', 'settle', 'tap:What we found here', 'settle', 'tap:‹ Earlier',
                    'settle']),
+  # The chronicle (D426): the Log's headline after three days away, and the page read whole.
+  't-chronicle-away': ('system-run-new-base-away', 'tablet', []),
+  'p-chronicle-away': ('system-run-radio-hull-away', 'phone', []),
+  't-chronicle': ('system-run-new-base-away', 'tablet', ['line:Since Day', 'settle']),
+  't-chronicle-older': ('system-run-new-base-away', 'tablet', ['line:Since Day', 'settle', 'tap:Older ›', 'settle']),
+  'p-chronicle': ('system-run-radio-hull-away', 'phone', ['line:Since Day', 'settle']),
   't-day14-outpost': ('system-run-day14', 'tablet', []),
   'p-day14-outpost': ('system-run-day14', 'phone', []),
   't-day14-map': ('system-run-day14', 'tablet', ['tap:System map', 'settle']),
