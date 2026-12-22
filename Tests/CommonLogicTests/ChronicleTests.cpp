@@ -142,11 +142,11 @@ public:
     AssertHolds(expected, view);
 
     // A second outpost was founded; a ship that takes a berth there was not built there.
-    CommonLogic::OutpostReport far = Outpost(1, FAR_BODY, At(6));
-    Hear(view, far, At(6) + LIGHT);
-    far.asOf = At(7);
-    far.fleet = {report.fleet.front()};
-    Hear(view, far, At(7) + LIGHT);
+    CommonLogic::OutpostReport second = Outpost(1, FAR_BODY, At(6));
+    Hear(view, second, At(6) + LIGHT);
+    second.asOf = At(7);
+    second.fleet = {report.fleet.front()};
+    Hear(view, second, At(7) + LIGHT);
     Assert::AreEqual(std::size_t{3}, EntriesOf(view).size());
     Assert::IsTrue(EntriesOf(view).back() == ChronicleEntry{ChronicleKind::Founded, 0, 0, FAR_BODY, At(6), At(6) + LIGHT});
   }
