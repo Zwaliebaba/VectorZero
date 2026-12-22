@@ -371,7 +371,17 @@ void PlaceView::Receive(const SettlementReport& _report, SimTime _received)
   }
   else if (reading->report.at <= _report.at)
   {
+    // The last fight it told of stays known until it tells of another.
+    std::optional<SettlementFight> before = reading->report.fight;
     *reading = SettlementReading{_report, _received};
+    if (!_report.fight.has_value())
+    {
+      reading->report.fight = before;
+    }
+  }
+  if (m_chronicle.has_value() && _report.fight.has_value())
+  {
+    m_chronicle->Hear(_report.settlement, *_report.fight, _received);
   }
   for (const ForceReport& force : _report.forces)
   {
@@ -558,6 +568,13 @@ bool PlaceView::KeepChronicle()
   {
     chronicle.Add({ChronicleKind::Found, static_cast<std::uint8_t>(discovery.report.record), 0, discovery.report.body,
                    discovery.report.observed, discovery.received});
+  }
+  for (const SettlementReading& settlement : m_settlements)
+  {
+    if (settlement.report.fight.has_value())
+    {
+      chronicle.Hear(settlement.report.settlement, *settlement.report.fight, settlement.received);
+    }
   }
   for (const LastTransmissionReading& last : m_lastTransmissions)
   {

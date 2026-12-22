@@ -263,6 +263,81 @@ public:
     Assert::IsTrue(expected == std::vector<ChronicleEntry>(chronicle.Entries().begin(), chronicle.Entries().end()));
   }
 
+  // D427: a settlement's report says how the last fight there went; the view keeps it until it hears of another, and the
+  // chronicle hears each fight once.
+  TEST_METHOD(ItKeepsASettlementsFight)
+  {
+    CommonLogic::PlaceView view = Keeping();
+    CommonLogic::SettlementReport report;
+    report.settlement = HOME;
+    report.fight = CommonLogic::SettlementFight{.at = At(2),
+                                                .guardPoints = 2,
+                                                .guardLeft = 1,
+                                                .wallPoints = 1,
+                                                .wallsLeft = 1,
+                                                .raiderPoints = 2,
+                                                .raidersLeft = 0,
+                                                .fought = true,
+                                                .held = true};
+    Hear(view, report, At(2));
+    const std::vector<ChronicleEntry> expected = {
+      {ChronicleKind::Fought, CommonLogic::FOUGHT_BATTLE | CommonLogic::FOUGHT_HELD, 1, HOME, At(2), At(2)}};
+    AssertHolds(expected, view);
+
+    const std::optional<CommonLogic::SettlementFight> told = report.fight;
+    report.fight.reset();
+    Hear(view, report, At(5));
+    const CommonLogic::SettlementReading* const kept = view.FindSettlement(HOME);
+    Assert::IsTrue(kept != nullptr && kept->report.fight == told, L"Known until it tells of another");
+    AssertHolds(expected, view);
+  }
+
+  // D427: a report without a fight keeps the bytes it always had, and only the flags there are read.
+  TEST_METHOD(ASettlementsReportWithoutAFightKeepsItsBytes)
+  {
+    const auto bytesOf = [](CommonLogic::SettlementReport _report)
+    {
+      auto written = NeuronCore::SaveArchive::ForWriting();
+      _report.Serialize(written);
+      return written.Bytes();
+    };
+    const auto reads = [](const std::vector<std::byte>& _bytes, const CommonLogic::SettlementReport& _expected)
+    {
+      auto reader = NeuronCore::SaveArchive::ForReading(_bytes);
+      CommonLogic::SettlementReport read;
+      read.Serialize(reader);
+      return reader.IsGood() && reader.AtEnd() && read.fought == _expected.fought && read.fight == _expected.fight;
+    };
+    CommonLogic::SettlementReport quiet;
+    quiet.settlement = HOME;
+    CommonLogic::SettlementReport fought = quiet;
+    fought.fought = true;
+    const std::vector<std::byte> before = bytesOf(quiet);
+    std::vector<std::byte> after = bytesOf(fought);
+    Assert::AreEqual(before.size(), after.size());
+    std::size_t flag = after.size();
+    for (std::size_t index = 0; index < after.size(); ++index)
+    {
+      if (before[index] != after[index])
+      {
+        Assert::AreEqual(after.size(), flag, L"One byte tells a fight");
+        flag = index;
+        Assert::IsTrue(after[index] == std::byte{1});
+      }
+    }
+    Assert::IsTrue(reads(after, fought));
+
+    CommonLogic::SettlementReport told = fought;
+    told.fight =
+      CommonLogic::SettlementFight{.at = At(2), .wallPoints = 3, .wallsLeft = 1, .raiderPoints = 2, .fought = true, .held = true};
+    Assert::IsTrue(reads(bytesOf(told), told));
+    Assert::AreEqual(before.size() + 34, bytesOf(told).size());
+    told.fight->wallsLeft = 4;
+    Assert::IsFalse(reads(bytesOf(told), told), L"A side cannot gain in a fight");
+    after[flag] = std::byte{4};
+    Assert::IsFalse(reads(after, fought));
+  }
+
   // A view that starts to keep one late begins it with what it still holds the time of, in the order heard.
   TEST_METHOD(OneBegunLateHoldsWhatTheViewRemembers)
   {

@@ -491,7 +491,7 @@ CardText CardTextOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _fee
       sentence += std::format(L"Standing orders {} at {}. ", AnswerVerb(known.doctrine.AnswerTo(situation->about.kind)),
                               ClockText(*_card.actBy, _feed.now));
     }
-    const CommonLogic::ArrivalBound arrival = CommonLogic::ArrivalBoundOf(*_feed.view, *situation, *_feed.system);
+    const CommonLogic::ArrivalBound arrival = CommonLogic::ArrivalToldOf(*_feed.view, *situation, *_feed.system);
     sentence +=
       std::format(L"Could reach {} from {}.", SubjectText(*_feed.system, situation->about, _feed.view), ClockText(arrival.at, _feed.now));
     text.body = sentence;

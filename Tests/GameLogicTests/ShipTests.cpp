@@ -201,6 +201,22 @@ CommonLogic::ForceId SendRaider(Game& _game, std::int32_t _points, std::optional
   return *raider;
 }
 
+/// What Halla told its seat of the last fight there (D427).
+[[nodiscard]] std::optional<CommonLogic::SettlementFight> FightTold(Game& _game)
+{
+  const CommonLogic::SettlementReading* const reading = _game.universe.View(_game.seat).FindSettlement(_game.Cradle());
+  return reading != nullptr ? reading->report.fight : std::nullopt;
+}
+
+void AssertFight(const CommonLogic::SettlementFight& _expected, Game& _game)
+{
+  const std::optional<CommonLogic::SettlementFight> told = FightTold(_game);
+  Assert::IsTrue(told.has_value());
+  CommonLogic::SettlementFight expected = _expected;
+  expected.at = told.value_or(expected).at;
+  Assert::IsTrue(told == expected);
+}
+
 /// The first days of ships at a base, each step given at its time: what the catch-up test plays.
 void Step(Game& _game, int _step)
 {
@@ -746,6 +762,7 @@ public:
     Assert::IsFalse(scouted.universe.Outposts()[scouted.outpost].SiteOf(ModuleKind::Defenses).has_value());
     Assert::AreEqual(sitesUsed, scouted.universe.Outposts()[scouted.outpost].SitesUsed());
     Assert::AreEqual(1, scouted.universe.OrderBuild(scouted.outpost, ModuleKind::Defenses).value_or(0));
+    AssertFight({.wallPoints = 1, .wallsLeft = 0, .raiderPoints = 1, .raidersLeft = 0, .fought = true, .held = true}, scouted);
 
     // Defences 2 make the same scout refuse battle: it goes home whole, and no level is lost.
     Game refused = MakeGame(Levels(2, 0, 0, 2));
@@ -754,6 +771,7 @@ public:
     Assert::AreEqual(1, refused.universe.Truth().ForceAt(turned).strengthPoints);
     Assert::AreEqual(2, refused.universe.Outposts()[refused.outpost].Level(ModuleKind::Defenses));
     Assert::AreEqual(2, refused.universe.Truth().SettlementAt(refused.settlement).dugInPoints);
+    AssertFight({.wallPoints = 2, .wallsLeft = 2, .raiderPoints = 1, .raidersLeft = 1, .fought = false, .held = true}, refused);
   }
 
   // D136: a 2-point raid against Defences 3 alone fights at 3:2. The walls lose half its strength, a
@@ -799,6 +817,15 @@ public:
       Assert::AreEqual(points == 2 ? 0 : 3, world.ForceAt(raider).strengthPoints);
       Assert::AreEqual(defenses, game.universe.Outposts()[game.outpost].Level(ModuleKind::Defenses));
       Assert::AreEqual(defenses, world.SettlementAt(game.settlement).dugInPoints);
+      AssertFight({.guardPoints = 1,
+                   .guardLeft = 0,
+                   .wallPoints = 3,
+                   .wallsLeft = defenses,
+                   .raiderPoints = points,
+                   .raidersLeft = points == 2 ? 0 : 3,
+                   .fought = true,
+                   .held = points == 2},
+                  game);
     }
   }
 

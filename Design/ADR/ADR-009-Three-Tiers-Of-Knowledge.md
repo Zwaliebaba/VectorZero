@@ -52,6 +52,7 @@ There is one exception, which is this stage's shortcut. A place learns the cover
   - It is worked from where the contact was last seen, at a warship's ceiling of 1 g (`WARSHIP_THRUST_CEILING_MILLI_G`).
   - A contact of unknown speed takes √(2d/g): the least time over every speed it could have. It is a lower bound for any contact.
   - A contact seen at rest relative to the settlement takes 2·√(d/g).
+  - It takes the settlement as standing still. What a player is told is `EarliestLanding`, reckoned to where the settlement will then be (D428, ADR-097).
   - For a dark contact first seen at 20,000 km, √(2d/g) is 33.7 minutes. That is the figure of the plan's Farpoint example.
 
 **Orders (MvpPlan S3.5).** An order is a message like any other. It goes from a seat to a place of the seat's own empire, and its answers come back the same way.

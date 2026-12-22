@@ -40,6 +40,17 @@ struct RaidTag
 /// a contact that raised no raid.
 [[nodiscard]] std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _contact);
 
+/// The raids on their way to _settlement, the first to arrive first: those whose governor still counts them
+/// inbound.
+[[nodiscard]] std::vector<InboundRaid> InboundRaidsAt(const SeatFeed& _feed, CommonLogic::BodyId _settlement);
+
+/// "Raid on Cradle beaten off": how a fight of a settlement's own went (D427), for the Log and the chronicle.
+[[nodiscard]] std::wstring FightTitle(bool _fought, bool _held, const std::wstring& _place);
+
+/// "News" for the last fight each of the seat's settlements told of: who won it, and what each side lost.
+/// Above the offers for its first day.
+void AppendFightNews(std::vector<RailItem>& _items, const SeatFeed& _feed);
+
 /// The home base's line on the system map (C-06): "home base · live", "home base · under siege since
 /// Day 5 09:42" while a siege stands, then "home base · recovering until Day 19 09:42".
 [[nodiscard]] std::wstring HomeBaseLine(const SeatFeed& _feed, CommonLogic::BodyId _home);

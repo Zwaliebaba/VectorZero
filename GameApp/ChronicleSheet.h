@@ -4,7 +4,6 @@
 #include "Chronicle.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
-#include "StarSystem.h"
 #include "Ui.h"
 
 #include <cstddef>
@@ -22,7 +21,7 @@ struct ChronicleText
   std::wstring place; // where, when the title does not say
 };
 
-[[nodiscard]] ChronicleText ChronicleTextOf(const CommonLogic::ChronicleEntry& _entry, const CommonLogic::StarSystem& _system);
+[[nodiscard]] ChronicleText ChronicleTextOf(const CommonLogic::ChronicleEntry& _entry, const SeatFeed& _feed);
 
 /// What the seat's chronicle holds, in the order heard, but for what happened at a place that is not on its
 /// map yet, as a raid's source is not before the raiders' week (D418). Empty where it keeps none.

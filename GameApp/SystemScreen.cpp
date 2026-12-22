@@ -242,6 +242,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->snapshot = pane->feed.Snapshot(_feed.now);
     pane->snapshot.home = index == 0;
     ReadRaid(_feed, body, pane->snapshot);
+    pane->snapshot.inbound = InboundRaidsAt(_feed, body);
     ReadTrader(_feed, pane->snapshot.home, pane->snapshot);
     pane->snapshot.seatDocked = !_feed.location.flight.has_value() && _feed.location.body == body;
     if (body.index < system.BodyCount() && system.BodyAt(body).radiusKilometers > 0.0)
@@ -497,7 +498,14 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
     {
       GlideOut(_frame);
     }
-    m_map.SelectNewestContact();
+    if (_jump.index > 0)
+    {
+      m_map.SelectMark(MapMark{MapMarkKind::Track, _jump.index - 1, {}}, true);
+    }
+    else
+    {
+      m_map.SelectNewestContact();
+    }
     return;
   }
   if (_jump.kind == RailJump::Kind::Strike && _jump.body.has_value())

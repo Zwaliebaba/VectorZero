@@ -27,6 +27,9 @@ constexpr double AT_REST_METERS_PER_SECOND = 1.0;
 // A contact reported closer than this to a settlement is at it: docked there, arriving, or leaving.
 // The same kind of tolerance as the one above.
 constexpr double AT_BODY_METERS = 1000.0;
+// How often EarliestLanding reckons again to where the settlement will be: each round leaves a small share of the error
+// before it, the settlement's speed over the contact's.
+constexpr int LANDING_ROUNDS = 4;
 
 [[nodiscard]] double Dot(Vec2 _a, Vec2 _b) noexcept
 {
@@ -38,6 +41,20 @@ constexpr double AT_BODY_METERS = 1000.0;
   const double half = VELOCITY_INTERVAL_SECONDS * 0.5;
   return (_system.BodyPositionAt(_body, _timeSeconds + half) - _system.BodyPositionAt(_body, _timeSeconds - half)) *
          (1.0 / VELOCITY_INTERVAL_SECONDS);
+}
+
+/// Whether a contact seen like _report was at rest beside _settlement: it must then speed up before it brakes.
+[[nodiscard]] bool SeenAtRest(const TrackReport& _report, const StarSystem& _system, BodyId _settlement)
+{
+  const Vec2 relative = _report.velocityMetersPerSecond - BodyVelocityAt(_system, _settlement, _report.lightLeft.InSeconds());
+  return relative.Length() < AT_REST_METERS_PER_SECOND && _report.accelerationMetersPerSecondSquared.Length() == 0.0;
+}
+
+/// The least time a warship takes over _meters and stops: from rest, or from the best speed it could have.
+[[nodiscard]] double LeastSecondsOver(double _meters, bool _fromRest) noexcept
+{
+  const double thrust = AccelerationMetersPerSecondSquared(WARSHIP_THRUST_CEILING_MILLI_G);
+  return _fromRest ? 2.0 * std::sqrt(_meters / thrust) : std::sqrt(2.0 * _meters / thrust);
 }
 
 [[nodiscard]] Vec2 GroupVelocityAt(const StarSystem& _system, GroupId _group, double _timeSeconds)
@@ -188,11 +205,20 @@ SimTime EarliestArrival(const TrackReport& _report, const StarSystem& _system, B
 {
   const double seen = _report.lightLeft.InSeconds();
   const double distance = Distance(_report.positionMeters, _system.BodyPositionAt(_settlement, seen));
-  const double thrust = AccelerationMetersPerSecondSquared(WARSHIP_THRUST_CEILING_MILLI_G);
-  const Vec2 relative = _report.velocityMetersPerSecond - BodyVelocityAt(_system, _settlement, seen);
-  const bool atRest = relative.Length() < AT_REST_METERS_PER_SECOND && _report.accelerationMetersPerSecondSquared.Length() == 0.0;
-  const double seconds = atRest ? 2.0 * std::sqrt(distance / thrust) : std::sqrt(2.0 * distance / thrust);
-  return _report.lightLeft + SimDuration::SecondsRoundedUp(seconds);
+  return _report.lightLeft + SimDuration::SecondsRoundedUp(LeastSecondsOver(distance, SeenAtRest(_report, _system, _settlement)));
+}
+
+SimTime EarliestLanding(const TrackReport& _report, const StarSystem& _system, BodyId _settlement)
+{
+  const double seen = _report.lightLeft.InSeconds();
+  const bool atRest = SeenAtRest(_report, _system, _settlement);
+  double seconds = 0.0;
+  for (int round = 0; round < LANDING_ROUNDS; ++round)
+  {
+    const Vec2 there = _system.BodyPositionAt(_settlement, seen + seconds);
+    seconds = LeastSecondsOver(Distance(_report.positionMeters, there), atRest);
+  }
+  return std::min(EarliestArrival(_report, _system, _settlement), _report.lightLeft + SimDuration::SecondsRoundedUp(std::floor(seconds)));
 }
 
 bool MovingAway(const TrackReport& _report, const StarSystem& _system, BodyId _settlement)

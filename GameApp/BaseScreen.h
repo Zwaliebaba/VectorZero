@@ -71,6 +71,15 @@ struct BaseLayout
     NeuronClient::Rect touch;
   };
   std::vector<DockShip> dockShips;
+  /// A raid on its way here, seen in the station's sky, the touch round its star, and its label (D427).
+  struct InboundMark
+  {
+    std::uint32_t contact = 0;
+    NeuronClient::Point at;
+    NeuronClient::Rect touch;
+    NeuronClient::Rect label;
+  };
+  std::vector<InboundMark> inbound;
   std::optional<NeuronClient::Rect> shipsHeading; // the Ships panel's heading, which opens and closes the Dock's view
   NeuronClient::Rect rail;
   std::optional<NeuronClient::Rect> sheet;
@@ -325,13 +334,19 @@ private:
   /// The base as its station (D296, D303): the system map's sky over _sky, laid on the station's camera (D307), the body's
   /// limb across the foot of _area, the station over it, and each site's callout beside it. _clearRight is where the
   /// panels at the left end in landscape; the station and its callouts stand to the right of it where there is room.
-  void ShowStation(NeuronClient::Ui& _ui, const NeuronClient::Rect& _sky, const NeuronClient::Rect& _area, float _clearRight,
-                   const BaseSnapshot& _base);
+  /// Returns where a tap on a raid in the station's sky leads (D427).
+  std::optional<RailJump> ShowStation(NeuronClient::Ui& _ui, const NeuronClient::Rect& _sky, const NeuronClient::Rect& _area,
+                                      float _clearRight, const BaseSnapshot& _base);
   /// The Shield round the station, once built (C-21): its parts added to _instances, turned as the station is, and its
   /// glow to _scene. Notes whether it is in the view and struck, for the pace of D306.
   /// A siege's raiders standing off beyond the station, and their fire landing on a built Shield (C-17).
   void ShowSiege(const BaseSnapshot& _base, const NeuronClient::Rect& _box, const StationCamera& _camera, double _turnRadians,
                  std::vector<NeuronClient::MeshInstance>& _instances);
+  /// The raids on their way here, each a star high beside the station that closes on it as its hour nears, with its
+  /// name and that hour (D427), drawn at _seen of their strength. Returns where a tap on one leads: to it on the map.
+  /// Its label keeps inside _region, clear of _marks and, where there is room, beside the station in _box.
+  std::optional<RailJump> ShowInbound(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const NeuronClient::Rect& _region,
+                                      const NeuronClient::Rect& _box, std::span<const NeuronClient::Rect> _marks, float _seen);
   /// What this frame lets the player hear (D329): Hearing(), from what ShowDockedShips and ShowShield drew.
   void Hear(const StationPlan& _plan, const StationCamera& _camera, double _turnRadians);
   void ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,

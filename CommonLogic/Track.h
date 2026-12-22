@@ -87,6 +87,11 @@ struct TrackAssessment
 /// least time over every speed it could have, and 2·√(d / g) for one seen at rest (MvpPlan 3.5).
 [[nodiscard]] SimTime EarliestArrival(const TrackReport& _report, const StarSystem& _system, BodyId _settlement);
 
+/// The hour a player is told it could be there from (D428): EarliestArrival, or sooner where _settlement comes to
+/// meet it, reckoned to where _settlement will then be. Over a day's flight that is close to an hour. The governors'
+/// act-by and the raids they foresee keep to EarliestArrival.
+[[nodiscard]] SimTime EarliestLanding(const TrackReport& _report, const StarSystem& _system, BodyId _settlement);
+
 /// Whether the contact last reported by _report was moving away from _settlement when it was seen.
 [[nodiscard]] bool MovingAway(const TrackReport& _report, const StarSystem& _system, BodyId _settlement);
 

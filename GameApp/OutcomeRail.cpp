@@ -10,6 +10,7 @@
 #include "LightDelay.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
+#include "RaidRail.h"
 #include "SeatBrief.h"
 #include "SeatText.h"
 #include "ShipKind.h"
@@ -142,6 +143,7 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
   }
 
   AppendStrikeNews(items, _feed, _startSinceMonday);
+  AppendFightNews(items, _feed);
   AppendDiscoveryNews(items, _feed);
 
   // Where raiders were seen to fly from (D418), from the day the map shows it: stage B's first.

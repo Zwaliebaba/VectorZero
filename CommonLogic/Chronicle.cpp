@@ -174,6 +174,12 @@ void Chronicle::Hear(const OperationReport& _report, SimTime _heard)
   Add(entry);
 }
 
+void Chronicle::Hear(BodyId _settlement, const SettlementFight& _fight, SimTime _heard)
+{
+  Add({ChronicleKind::Fought, static_cast<std::uint8_t>((_fight.fought ? FOUGHT_BATTLE : 0) | (_fight.held ? FOUGHT_HELD : 0)),
+       Byte(static_cast<std::int64_t>(_fight.guardPoints) - _fight.guardLeft), _settlement, _fight.at, _heard});
+}
+
 void Chronicle::Hear(const LastTransmission& _transmission, SimTime _heard)
 {
   std::erase_if(

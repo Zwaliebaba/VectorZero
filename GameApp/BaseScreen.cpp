@@ -79,6 +79,15 @@ constexpr float SURFACE_WORK_GLOW_PIXELS = 5.0f;
 // each strike is seen.
 constexpr std::array<std::array<float, 2>, 3> SIEGE_RAIDER_PLACES = {{{0.10f, 0.08f}, {0.94f, 0.20f}, {0.09f, 0.90f}}};
 constexpr std::int64_t SIEGE_STRIKE_MILLISECONDS = 6'000;
+// A raid on its way (D427): the first is seen on the side of the siege's second raider, the next across from it. Each
+// moves with the time it has left from far out, high in the box, to just short of where a siege's raider stands.
+constexpr std::size_t INBOUND_SHOWN = 2;
+constexpr std::array<float, 2> INBOUND_FAR_PLACE = {0.70f, 0.03f};
+constexpr std::array<float, 2> INBOUND_NEAR_PLACE = {0.90f, 0.17f};
+constexpr float INBOUND_STAR_MILLIMETERS = 0.6f;
+constexpr float INBOUND_RING_STARS = 3.5f;  // the ring round it, in the star's size
+constexpr float INBOUND_LABEL_FROM = 0.86f; // of the box from its far side, where a label starts: beside the station's panels
+constexpr float INBOUND_FAR_SHARE = 0.55f;  // of the star's size, when first seen
 constexpr float SIEGE_STRIKE_LOWEST = 0.2f; // of the capsule's straight length: strikes land between this and its mirror
 constexpr float TITLE_NAME_EMS = 1.9f;      // the base's name in the title block: about half its 3.8 em of before D313
 constexpr float TITLE_NAME_LINES = 2.0f;    // the height the name's line takes, in body lines, LIVE beside it
@@ -864,7 +873,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       clearRight = std::max({clearRight, summaryArea.right, queueArea.right, shipsArea.has_value() ? shipsArea->right : clearRight,
                              standingArea.has_value() ? standingArea->right : clearRight});
     }
-    ShowStation(_ui, _area, bodyArea, clearRight, _base);
+    result.jump = ShowStation(_ui, _area, bodyArea, clearRight, _base);
     result.redrawAfterMilliseconds = m_turn.NextFrameMilliseconds(m_clockMilliseconds);
     if (m_climbing)
     {
@@ -2190,6 +2199,101 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
   }
 }
 
+std::optional<RailJump> BaseScreen::ShowInbound(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const Rect& _region, const Rect& _box,
+                                                std::span<const Rect> _marks, float _seen)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  std::optional<RailJump> jump;
+  if (_seen <= 0.0f)
+  {
+    return jump;
+  }
+  const float line = _ui.Measure(L"0", _ui.Body(), _box.Width()).height;
+  const float target = _ui.TargetPixels();
+  for (std::size_t index = 0; index < std::min(_base.inbound.size(), INBOUND_SHOWN); ++index)
+  {
+    const InboundRaid& raid = _base.inbound[index];
+    // How far along it is by the time it has left. Its true distance would hold it all but still until its last hour.
+    const double way = (raid.reaches - raid.sighted).InSeconds();
+    const double gone = (_base.now - raid.sighted).InSeconds();
+    const float along = way > 0.0 ? static_cast<float>(std::clamp(gone / way, 0.0, 1.0)) : 1.0f;
+    const float across = std::lerp(INBOUND_FAR_PLACE[0], INBOUND_NEAR_PLACE[0], along);
+    const float down = std::lerp(INBOUND_FAR_PLACE[1], INBOUND_NEAR_PLACE[1], along);
+    const bool right = index == 0;
+    const Point at = {_box.left + _box.Width() * (right ? across : 1.0f - across), _box.top + _box.Height() * down};
+
+    const float star = std::max(2.0f, _ui.Pixels(INBOUND_STAR_MILLIMETERS)) * std::lerp(INBOUND_FAR_SHARE, 1.0f, along);
+    // A drive braking toward the station is its brightest light; a ship that coasts is a dim point. The ring tells
+    // either from the stars.
+    if (raid.burning)
+    {
+      _ui.Draw().FillGlow(at, star * 8.0f, theme.warning.WithAlpha(0.8f * _seen));
+    }
+    _ui.Draw().FillCircle(at, star, (raid.burning ? theme.text : theme.warning).WithAlpha((raid.burning ? 1.0f : 0.8f) * _seen));
+    _ui.Draw().StrokeCircle(at, star * INBOUND_RING_STARS, std::max(1.0f, _ui.Pixels(STATION_HAIRLINE_MILLIMETERS)),
+                            theme.warning.WithAlpha(0.8f * _seen));
+
+    const std::wstring hour = ClockText(raid.reaches, _base.now, _base.startSinceMonday);
+    const std::wstring when = raid.reaches > _base.now ? L"here from " + hour : std::wstring(L"due since ") + hour;
+    TextStyle nameStyle = BoldBody(_ui);
+    TextStyle whenStyle = OneLine(_ui);
+    nameStyle.align = NeuronClient::TextAlign::Center;
+    whenStyle.align = NeuronClient::TextAlign::Center;
+    const float width =
+      std::max(_ui.Measure(raid.name, nameStyle, _region.Width()).width, _ui.Measure(when, whenStyle, _region.Width()).width) + 2.0f;
+    // Beside the station and clear of the marks: under its star, or over it; the station's own share of its box is kept
+    // free. Where neither has room, as on a phone, one line on its pill over the station.
+    const float free = _box.Width() * INBOUND_LABEL_FROM;
+    const float left = right ? std::max(at.x - width * 0.5f, _box.left + free) : std::min(at.x + width * 0.5f, _box.right - free) - width;
+    const auto clear = [&](const Rect& _label)
+    {
+      return _label.left >= _region.left && _label.right <= _region.right && _label.top >= _region.top - line &&
+             std::ranges::none_of(_marks,
+                                  [&](const Rect& _mark) {
+                                    return _label.left < _mark.right && _mark.left < _label.right && _label.top < _mark.bottom &&
+                                           _mark.top < _label.bottom;
+                                  });
+    };
+    const float off = star * (INBOUND_RING_STARS + 1.0f);
+    const std::array<Rect, 2> places = {
+      {{left, at.y + off, left + width, at.y + off + line * 2.0f}, {left, at.y - off - line * 2.0f, left + width, at.y - off}}};
+    Rect label;
+    if (const bool under = clear(places[0]); under || clear(places[1]))
+    {
+      label = under ? places[0] : places[1];
+      _ui.LabelLine({label.left, label.top, label.right, label.top + line}, raid.name, nameStyle, theme.warning.WithAlpha(_seen));
+      _ui.LabelLine({label.left, label.top + line, label.right, label.bottom}, when, whenStyle, theme.text.WithAlpha(_seen));
+    }
+    else
+    {
+      const std::wstring both = raid.name + L" " + hour;
+      const float pad = line * 0.2f;
+      const float wide = std::min(_ui.Measure(both, nameStyle, _region.Width()).width + pad * 2.0f, _region.Width());
+      const float from = std::clamp(_box.Center().x - wide * 0.5f, _region.left, _region.right - wide);
+      const float top = _region.top - line * (0.75f - static_cast<float>(index) * 1.1f);
+      label = {from, top, from + wide, top + line};
+      _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f * _seen), _ui.Pixels(0.8));
+      _ui.LabelLine(label, both, nameStyle, theme.warning.WithAlpha(_seen));
+    }
+
+    // Its star and its label each take a touch.
+    const auto widened = [target](const Rect& _what)
+    {
+      const float wide = std::max(0.0f, target - _what.Width()) * 0.5f;
+      const float tall = std::max(0.0f, target - _what.Height()) * 0.5f;
+      return Rect{_what.left - wide, _what.top - tall, _what.right + wide, _what.bottom + tall};
+    };
+    const Rect touch = widened({at.x - star, at.y - star, at.x + star, at.y + star});
+    m_layout.inbound.push_back({raid.contact, at, touch, label});
+    const bool onLabel = _ui.Area(NeuronClient::MakeId("base-inbound-label", raid.contact), widened(label));
+    if (_ui.Area(NeuronClient::MakeId("base-inbound", raid.contact), touch) || onLabel)
+    {
+      jump = RailJump{RailJump::Kind::Map, raid.contact + 1};
+    }
+  }
+  return jump;
+}
+
 void BaseScreen::Hear(const StationPlan& _plan, const StationCamera& _camera, double _turnRadians)
 {
   // In the world the camera sees: the station's own space, turned as the mesh pass turns it.
@@ -2237,7 +2341,8 @@ void BaseScreen::Hear(const StationPlan& _plan, const StationCamera& _camera, do
   }
 }
 
-void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect& _area, float _clearRight, const BaseSnapshot& _base)
+std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect& _area, float _clearRight,
+                                                const BaseSnapshot& _base)
 {
   m_hearing = {};
   const NeuronClient::Theme& theme = _ui.Colors();
@@ -2777,6 +2882,16 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   // camera goes to the Dock (C-18), where what they name is out of the view or far from its mark.
   const float hairline = std::max(1.0f, _ui.Pixels(STATION_HAIRLINE_MILLIMETERS));
   const float seen = std::min(1.0f - DockShare(), arrived);
+  std::vector<Rect> marks;
+  for (const Callout& callout : callouts)
+  {
+    marks.push_back({callout.at.x - drawn, callout.at.y - drawn, callout.at.x + drawn, callout.at.y + drawn});
+    if (labels)
+    {
+      marks.push_back(callout.label);
+    }
+  }
+  const std::optional<RailJump> jump = ShowInbound(_ui, _base, region, spireBox, marks, seen);
   for (const Callout& callout : callouts)
   {
     if (seen <= 0.0f)
@@ -2894,6 +3009,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
       m_markPlace.reset();
     }
   }
+  return jump;
 }
 
 void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)

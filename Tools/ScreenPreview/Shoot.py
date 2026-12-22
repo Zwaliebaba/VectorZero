@@ -245,6 +245,12 @@ SHOTS = {
                   ['tap:System map', 'settle', 'body:Marrow', 'settle', 'tap:What we found here', 'settle', 'tap:‹ Earlier',
                    'settle']),
   # The chronicle (D426): the Log's headline after three days away, and the page read whole.
+  # D427: the scout of day 3 on its way, in the Outpost's sky, and the fight it lost to a Shield.
+  'd-inbound': ('system-run-inbound', 'desktop', []),
+  't-inbound': ('system-run-inbound', 'tablet', []),
+  'p-inbound': ('system-run-inbound', 'phone', []),
+  't-raid-fought': ('system-run-raid-fought', 'tablet', []),
+  'p-raid-fought': ('system-run-raid-fought', 'phone', []),
   't-chronicle-away': ('system-run-new-base-away', 'tablet', []),
   'p-chronicle-away': ('system-run-radio-hull-away', 'phone', []),
   't-chronicle': ('system-run-new-base-away', 'tablet', ['line:Since Day', 'settle']),

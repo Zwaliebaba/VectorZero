@@ -164,6 +164,9 @@ struct ArrivalBound
 ///   approach against the view's cover, which is the soonest any contact first seen then can arrive.
 [[nodiscard]] ArrivalBound ArrivalBoundOf(const PlaceView& _view, const Situation& _situation, const StarSystem& _system);
 
+/// The same as a player is told it (D428): a contact on its way by its EarliestLanding.
+[[nodiscard]] ArrivalBound ArrivalToldOf(const PlaceView& _view, const Situation& _situation, const StarSystem& _system);
+
 /// When doctrine can first answer _situation, a situation about a settlement whose governor has not
 /// yet given it an act-by, if its contact can first arrive at _arrival: for an unknown contact
 /// inbound, INBOUND_ACT_BY_HOURS before that, or when it opened if that is later (MvpPlan 3.11);

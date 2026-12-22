@@ -164,6 +164,17 @@ ArrivalBound ArrivalBoundOf(const PlaceView& _view, const Situation& _situation,
   return {_situation.opened + ShortestWarning(_system, settlement, _view.Cover(), _situation.opened), false};
 }
 
+ArrivalBound ArrivalToldOf(const PlaceView& _view, const Situation& _situation, const StarSystem& _system)
+{
+  ArrivalBound arrival = ArrivalBoundOf(_view, _situation, _system);
+  const Track* const track = _situation.contact.has_value() ? _view.Find(*_situation.contact) : nullptr;
+  if (!arrival.known && track != nullptr)
+  {
+    arrival.at = EarliestLanding(track->Current().report, _system, BodyId{static_cast<std::uint16_t>(_situation.about.subject)});
+  }
+  return arrival;
+}
+
 SimTime EstimatedActBy(const Situation& _situation, SimTime _arrival) noexcept
 {
   if (_situation.about.kind == SituationKind::UnknownContactInbound)
