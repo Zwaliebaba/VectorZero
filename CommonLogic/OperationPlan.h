@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -53,8 +54,13 @@ inline constexpr std::uint8_t END_CONDITION_COUNT = 3;
   return std::ranges::find(OPERATION_THRUSTS_MILLI_G, _thrustMilliG) != OPERATION_THRUSTS_MILLI_G.end();
 }
 
+/// The top bit of a saved plan's aim: its ships follow its convoy. A plan without ships keeps the
+/// bytes it always had.
+inline constexpr std::uint8_t PLAN_SHIPS_FLAG = 0x80;
+
 /// An operation as the seat sends it: every field a choice from a list (D40). The force is the
-/// commander the order is sent to; a founding is sent to the governor who pays for it.
+/// commander the order is sent to; a founding is sent to the governor who pays for it, and so is a
+/// strike of a base's guard ships flying as one, to the governor of the base's region.
 struct OperationPlan
 {
   Aim aim = Aim::Reinforce;
@@ -64,6 +70,25 @@ struct OperationPlan
   SimTime returnBy;                 // ReturnByDate
   std::optional<AcceptedOdds> odds; // its own; without, its region's (section 13)
   std::uint32_t convoy = 0;         // Escort: the convoy it leaves with
+
+  /// Strike: the guard ships of one base that fly it as one, as the base's report names them,
+  /// ascending and at most STRIKE_MOST_SHIPS; the order's outpost is the base. Empty for an operation
+  /// of one force.
+  std::vector<std::uint32_t> ships;
+
+  /// Whether it is flown by a base's ships together, and so is sent to a governor.
+  [[nodiscard]] bool FliesTogether() const noexcept
+  {
+    return !ships.empty();
+  }
+
+  /// Whether its ships are a list a strike can fly: some, no more than STRIKE_MOST_SHIPS, each named
+  /// once, ascending.
+  [[nodiscard]] bool HasValidShips() const noexcept
+  {
+    return aim == Aim::Strike && !ships.empty() && ships.size() <= STRIKE_MOST_SHIPS &&
+           std::ranges::adjacent_find(ships, std::ranges::greater_equal{}) == ships.end();
+  }
 
   /// Whether it comes back, and so is charged for both legs when it leaves (MvpPlan 3.3). A scout
   /// always comes back; a founding ship never does.

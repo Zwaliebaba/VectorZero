@@ -752,6 +752,25 @@ public:
       card = bench.screen.ShownCard().value_or(GameApp::BodyCard{});
       Assert::IsTrue(card.body == source && card.name == L"Raiders' base" && card.kind == L"Guard 3 when surveyed");
       Assert::IsFalse(card.canSend);
+      Assert::IsTrue(card.canStrike);
+
+      // D419: a strike is planned there: two guard ships fly it on one order, or the one the player picks.
+      report.fleet.push_back({9, CommonLogic::ShipKind::Guard, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle});
+      bench.Hear(report, bench.now);
+      sent.clear();
+      static_cast<void>(bench.Tap(L"Plan a strike"));
+      Assert::IsTrue(bench.Shows(L"2 of 2 at Cradle"));
+      Assert::IsTrue(bench.Shows(L"None is left to guard Cradle."));
+      static_cast<void>(bench.Tap(L"2 to 1"));
+      static_cast<void>(bench.Tap(L"Stay there"));
+      static_cast<void>(bench.Tap(L"Send 2 guard ships"));
+      Assert::AreEqual(std::size_t{1}, sent.size());
+      const CommonLogic::OrderRequest strike = sent.empty() ? CommonLogic::OrderRequest{} : sent.front();
+      Assert::IsTrue(strike.kind == CommonLogic::OrderKind::Operation && strike.recipient == SystemBench::REGION && strike.outpost == 0);
+      Assert::IsTrue(strike.operation.aim == CommonLogic::Aim::Strike && strike.operation.target == source);
+      Assert::IsTrue(strike.operation.ships == std::vector<std::uint32_t>{7, 9});
+      Assert::IsTrue(strike.operation.odds == CommonLogic::AcceptedOdds::TwoToOne &&
+                     strike.operation.end == CommonLogic::EndCondition::Stay);
 
       const std::vector<GameApp::RailItem> news = GameApp::OutcomeRailItems(bench.Feed(), {});
       const auto told = [&](std::wstring_view _title, std::wstring_view _detail) {
@@ -761,6 +780,32 @@ public:
       Assert::IsTrue(
         told(L"Raid source traced", L"Raiders lit their drives there. A survey ship can tell what it is, but may not come back."));
     }
+  }
+
+  TEST_METHOD(AGuardShipWhoseFlightHasEndedIsDockedWhereItWasBound)
+  {
+    // A base's report has a guard ship flying until its next one. Once its flight has ended it is docked
+    // where it was bound, but not where raiders fly from: it may have been lost there (D419).
+    const CommonLogic::SimTime ends = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(12);
+    CommonLogic::ShipReport ship{7, CommonLogic::ShipKind::Guard, CommonLogic::ShipStatus::Flying, BodyId{1}, BodyId{2}};
+    ship.ends = ends;
+    SystemBench bench(SYSTEM_TABLET);
+    Assert::IsTrue(GameApp::ShipAsOf(ship, &bench.view, ends - CommonLogic::SimDuration::Minutes(1)).status ==
+                   CommonLogic::ShipStatus::Flying);
+    const CommonLogic::ShipReport landed = GameApp::ShipAsOf(ship, &bench.view, ends);
+    Assert::IsTrue(landed.status == CommonLogic::ShipStatus::Docked && landed.body == BodyId{2});
+    CommonLogic::RaidSourceReport source;
+    source.body = BodyId{2};
+    bench.Hear(source, ends);
+    Assert::IsTrue(GameApp::ShipAsOf(ship, &bench.view, ends).status == CommonLogic::ShipStatus::Flying);
+  }
+
+  TEST_METHOD(TheMostRaidersAStrikeFightsFollowsItsOdds)
+  {
+    Assert::AreEqual(4, GameApp::MostFought(3, CommonLogic::AcceptedOdds::ThreeToTwo).value_or(-1));
+    Assert::AreEqual(3, GameApp::MostFought(3, CommonLogic::AcceptedOdds::Evens).value_or(-1));
+    Assert::AreEqual(6, GameApp::MostFought(3, CommonLogic::AcceptedOdds::TwoToOne).value_or(-1));
+    Assert::IsFalse(GameApp::MostFought(3, CommonLogic::AcceptedOdds::Any).has_value());
   }
 
   TEST_METHOD(SendAShipHereOpensTheSendSheetOnTheBody)

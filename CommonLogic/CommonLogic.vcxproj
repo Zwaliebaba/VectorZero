@@ -213,6 +213,7 @@
     <ClInclude Include="SimTime.h" />
     <ClInclude Include="Situation.h" />
     <ClInclude Include="StarSystem.h" />
+    <ClInclude Include="StrikePlan.h" />
     <ClInclude Include="Temperament.h" />
     <ClInclude Include="GovernorPlan.h" />
     <ClInclude Include="GovernorRequest.h" />
@@ -258,6 +259,7 @@
     <ClCompile Include="SimTime.cpp" />
     <ClCompile Include="Situation.cpp" />
     <ClCompile Include="StarSystem.cpp" />
+    <ClCompile Include="StrikePlan.cpp" />
     <ClCompile Include="Track.cpp" />
     <ClCompile Include="Trip.cpp" />
     <ClCompile Include="Valen.cpp" />

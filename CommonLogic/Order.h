@@ -66,7 +66,8 @@ enum class OrderKind : std::uint8_t
 inline constexpr std::uint8_t ORDER_KIND_COUNT = 28;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
-/// commander of its force, and a founding to a governor; the draft checks which.
+/// commander of its force, and a founding to a governor, as does a strike a base's ships fly
+/// together, whose base the order's outpost names; the draft checks which.
 [[nodiscard]] constexpr bool IsForGovernors(OrderKind _kind) noexcept
 {
   return _kind != OrderKind::AskForDetail && _kind != OrderKind::Operation;

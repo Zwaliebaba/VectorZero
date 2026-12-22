@@ -1,6 +1,6 @@
 # Vector:Zero: After Stage B
 
-**Status.** Two decisions of 14 December 2026 and one of 22 December, all the owner's, stand on this page. D268: a run goes on past day 28, two candidate aims are named for the stage after B, and the choice between them is made when G1B closes. D279: the tester's brief names neither aim. D418: the raiders' base is brought forward and built first. Everything under **Proposed** is the leader's and is no rule until the owner takes it. The page is item N-04 of [the plan](../Plan.md), from the review's P-14 ([Reviews/2026-12-14/ProposedDesignChanges.md](../Reviews/2026-12-14/ProposedDesignChanges.md)). The stage itself is designed after G1B, on pages under `Design/Game/` (D273).
+**Status.** Two decisions of 14 December 2026 and two of 22 December stand on this page, the owner's but for D419, whose rules are the leader's readings of D40 and D418. D268: a run goes on past day 28, two candidate aims are named for the stage after B, and the choice between them is made when G1B closes. D279: the tester's brief names neither aim. D418: the raiders' base is brought forward and built first. Everything under **Proposed** is the leader's and is no rule until the owner takes it. The page is item N-04 of [the plan](../Plan.md), from the review's P-14 ([Reviews/2026-12-14/ProposedDesignChanges.md](../Reviews/2026-12-14/ProposedDesignChanges.md)). The stage itself is designed after G1B, on pages under `Design/Game/` (D273).
 
 ## 1. The run goes on
 
@@ -26,7 +26,7 @@
 
 **Through the wreck.** The raiders killed the first expedition and still live off its wrecks (D277). Their base is where they live, so it is where the question the premise left open is answered: who the raiders are, and why they stay. D344 decides the answer, the enemy of an old war, and ring 3 is proposed as where the ruler learns it (`Game/Story-Arc.md`, section 4).
 
-**Decided (D418). It is built now, ahead of the cut and of G1B's close, in four parts:** finding it, planning a strike on it, the report of the battle, and what its fall changes. The first part is built. A raid is traced to where it came from, and a survey ship is sent there.
+**Decided (D418). It is built now, ahead of the cut and of G1B's close, in four parts:** finding it, planning a strike on it, the report of the battle, and what its fall changes. The first two parts are built. A raid is traced to where it came from, and a survey ship is sent there.
 
 - **Traced.** The first light of a raid's drive says where it was lit. When a region first hears of a contact burning within 100,000 km of the base, it tells its seats at once where the raiders fly from: the body, and its orbit round Hollin. In the first week the scout of day 3 shows it, and the raids of days 9 and 24 show it again.
 - **On the map from stage B.** From day 8 at 19:00 the system map draws the body as RAID SOURCE, "Raiders lit their drives here · not surveyed", and the rail's news says it was traced. Stage A's week is as it was.
@@ -34,7 +34,23 @@
 - **What the player is told of the risk.** The news of the trace says a survey ship may not come back.
 - **The strength is as old as the survey.** It counts every raider at the base then, so before day 24 it includes the force that waits to fly to Marrow.
 
-Set aside: a look of the Array spent on the traced place, which costs no ship and says nothing of the guard; and the base found by itself once two raids are traced, which asks nothing of the player.
+**Decided (D419). A strike is one order, and its ships fly and fight as one.** The base's card, once surveyed, offers **Plan a strike**. The sheet asks four things:
+
+- **Guard ships:** how many of those docked at one base go. It says how many are left to guard the base.
+- **Thrust:** 1 g, 0.3 g or 0.1 g. At 1 g from Cradle the flight is about two days. Slower burns less.
+- **Fight at odds up to:** evens, 3 to 2, 2 to 1, or any. The sheet turns the odds into a number of raiders, and warns when the ships would turn back from the guard the survey found.
+- **After the fight:** come home, or stay there until sent on.
+
+Under them it says when they land, when word of it comes, when they are home, and the propellant, which must be there above the reserve.
+
+- **They all go or none does.** If one ship is no longer docked when the order lands, the strike is not sent, and the news says why.
+- **Raiders at their own base have nowhere to run.** They fight at any odds, and if they lose the field they are destroyed.
+- **The guard moves.** Raiders home from a raid are docked there too. In a run left alone the base holds 3 on days 10 to 13 and 6 on days 14 to 23. The sheet gives the survey's age and says that raids may have left or come home since; it does not say the count now.
+- **If nobody is there,** ships told to come home after the fight wait for one.
+
+Set aside: a return by a date, which D40 allows and the engine carries out, but the sheet does not offer, since the raiders' base cannot be besieged; and a chance of winning, since the seat does not know what it will meet.
+
+Set aside, of the finding: a look of the Array spent on the traced place, which costs no ship and says nothing of the guard; and the base found by itself once two raids are traced, which asks nothing of the player.
 
 ### Tessaly Reach
 

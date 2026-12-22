@@ -579,8 +579,9 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
              ? std::wstring(m_names.system->BodyAt(_body).name.begin(), m_names.system->BodyAt(_body).name.end())
              : std::wstring();
   };
-  for (const CommonLogic::ShipReport& ship : m_report->fleet)
+  for (const CommonLogic::ShipReport& reported : m_report->fleet)
   {
+    const CommonLogic::ShipReport ship = ShipAsOf(reported, m_names.view, _now);
     snapshot.ships.push_back({ship.ship, ship.kind, ship.status, ship.body, ship.to, placeName(ship.body),
                               ship.status == CommonLogic::ShipStatus::Flying ? placeName(ship.to) : std::wstring(), ship.ends,
                               ship.errand});
@@ -982,6 +983,76 @@ std::vector<ShipOffer> BaseFeed::ShipOffers(SimTime _now) const
   return offers;
 }
 
+CommonLogic::ShipReport ShipAsOf(const CommonLogic::ShipReport& _ship, const CommonLogic::PlaceView* _view, SimTime _now)
+{
+  if (_ship.kind != CommonLogic::ShipKind::Guard || _ship.status != CommonLogic::ShipStatus::Flying || !_ship.ends.has_value() ||
+      *_ship.ends > _now)
+  {
+    return _ship;
+  }
+  if (_view != nullptr && _view->FindRaidSource(_ship.to) != nullptr)
+  {
+    const bool holds =
+      std::ranges::any_of(_view->Orders(),
+                          [&_ship](const CommonLogic::OrderRecord& _record)
+                          {
+                            const CommonLogic::OperationPlan& plan = _record.order.operation;
+                            return _record.order.kind == CommonLogic::OrderKind::Operation && plan.end == CommonLogic::EndCondition::Stay &&
+                                   plan.target == _ship.to && std::ranges::find(plan.ships, _ship.ship) != plan.ships.end() &&
+                                   std::ranges::any_of(_record.expected,
+                                                       [&_ship](const CommonLogic::Expectation& _mark) {
+                                                         return _mark.moment == CommonLogic::OperationMoment::Acts &&
+                                                                _mark.heard.has_value() && !_mark.failed && _mark.at >= *_ship.ends;
+                                                       });
+                          });
+    if (!holds)
+    {
+      return _ship;
+    }
+  }
+  CommonLogic::ShipReport docked = _ship;
+  docked.status = CommonLogic::ShipStatus::Docked;
+  docked.body = _ship.to;
+  docked.departs.reset();
+  docked.ends.reset();
+  return docked;
+}
+
+std::optional<StrikeOffer> BaseFeed::OfferStrike(CommonLogic::BodyId _target, SimTime _now) const
+{
+  if (!m_report.has_value() || m_names.system == nullptr || m_names.view == nullptr || _target.index >= m_names.system->BodyCount())
+  {
+    return std::nullopt;
+  }
+  const CommonLogic::SurveyReading* survey = m_names.view->FindSurvey(_target);
+  if (survey == nullptr || m_names.view->FindRaidSource(_target) == nullptr)
+  {
+    return std::nullopt;
+  }
+  StrikeOffer offer;
+  for (const CommonLogic::ShipReport& ship : m_report->fleet)
+  {
+    if (CommonLogic::CanStrikeFrom(ship, m_report->body, _now))
+    {
+      offer.ships.push_back(ship.ship);
+    }
+  }
+  if (offer.ships.empty())
+  {
+    return std::nullopt;
+  }
+  std::ranges::sort(offer.ships);
+  const std::string& name = m_names.system->BodyAt(_target).name;
+  offer.fromPlace = m_names.place;
+  offer.targetPlace = std::wstring(name.begin(), name.end());
+  offer.target = _target;
+  offer.guardPoints = survey->report.guardPoints.value_or(0);
+  offer.surveyed = survey->report.surveyed;
+  const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
+  offer.propellantSpareTenths = std::max(std::int64_t{0}, propellant.amountTenths - propellant.reserveTenths);
+  return offer;
+}
+
 std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTime _now) const
 {
   std::vector<SendOption> options;
@@ -995,8 +1066,9 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
   // The Governor's charter lets a settler found in another bound group, carrying a governor and the
   // colony's cargo (D90, D146, D156).
   const bool chartered = m_report->state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::GovernorsCharter)];
-  for (const CommonLogic::ShipReport& ship : m_report->fleet)
+  for (const CommonLogic::ShipReport& reported : m_report->fleet)
   {
+    const CommonLogic::ShipReport ship = ShipAsOf(reported, m_names.view, _now);
     if ((_request.ship.has_value() && *_request.ship != ship.ship) || ship.status != CommonLogic::ShipStatus::Docked)
     {
       continue;
@@ -1276,6 +1348,39 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.temperament = _temperament;
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
+  // A strike (D419): one order to the region's governor, naming the ships that fly it together.
+  const CommonLogic::BodyId base = m_report->body;
+  const auto strikeOrder = [region, outpost](const StrikeOffer& _offer, const StrikeChoice& _choice)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::Operation;
+    request.recipient = region;
+    request.outpost = outpost;
+    request.operation.aim = CommonLogic::Aim::Strike;
+    request.operation.target = _offer.target;
+    request.operation.thrustMilliG = _choice.thrustMilliG;
+    request.operation.end = _choice.end;
+    request.operation.odds = _choice.odds;
+    const std::size_t count = std::min({_choice.ships, _offer.ships.size(), CommonLogic::STRIKE_MOST_SHIPS});
+    request.operation.ships.assign(_offer.ships.begin(), _offer.ships.begin() + static_cast<std::ptrdiff_t>(count));
+    return request;
+  };
+  orders.strikeOffer = [this, _now](CommonLogic::BodyId _target) { return OfferStrike(_target, _now); };
+  orders.strikePreview = [this, _orders, _now, base, strikeOrder](const StrikeOffer& _offer, const StrikeChoice& _choice,
+                                                                  CommonLogic::BodyId _seat) -> std::optional<CommonLogic::StrikePreview>
+  {
+    if (m_names.system == nullptr)
+    {
+      return std::nullopt;
+    }
+    // They leave as the order reaches their governor.
+    const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(strikeOrder(_offer, _choice));
+    const std::int32_t strength = static_cast<std::int32_t>(_choice.ships) * CommonLogic::ShipStrengthPoints(CommonLogic::ShipKind::Guard);
+    return CommonLogic::PreviewStrike(*m_names.system, base, _offer.target, _seat, strength, _choice.thrustMilliG, _choice.end, _now,
+                                      moments.has_value() ? moments->lands : _now);
+  };
+  orders.sendStrike = [_orders, strikeOrder](const StrikeOffer& _offer, const StrikeChoice& _choice)
+  { return _orders.Submit(strikeOrder(_offer, _choice), CommonLogic::OrderOrigin::Player).has_value(); };
   orders.cancelShip = [_orders, region, outpost](std::uint32_t _place)
   {
     CommonLogic::OrderRequest request;

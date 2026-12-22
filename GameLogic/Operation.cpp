@@ -4,6 +4,7 @@
 
 #include "LightDelay.h"
 #include "SaveArchive.h"
+#include "StrikePlan.h"
 #include "Trip.h"
 #include "Tuning.h"
 #include "Universe.h"
@@ -131,30 +132,56 @@ std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& 
   }
   else
   {
-    // The force is where the seat last heard it was, on the plan it last heard of. One still on its
-    // way leaves once it is there.
-    if (!recipient.aboard.has_value())
-    {
-      return std::nullopt;
-    }
-    const ForceId force = *recipient.aboard;
-    const CommonLogic::ForceReading* reading = world.PlaceAt(seatPlace).view.FindForce(force);
-    if (reading == nullptr || reading->report.strengthPoints <= 0)
-    {
-      return std::nullopt;
-    }
-    BodyId origin = reading->report.body;
+    const std::optional<ForceId> force = recipient.aboard;
+    std::int32_t strengthPoints = 0;
+    BodyId origin;
     SimTime departure = moments->lands;
-    if (const std::optional<CommonLogic::FlightPlan>& believed = reading->report.flight; believed.has_value())
+    if (plan.FliesTogether())
     {
-      const std::optional<CommonLogic::Flight> flight =
-        CommonLogic::PlanFlight(system, origin, believed->to, believed->departure, believed->profile);
-      if (!flight.has_value())
+      // A base's ships together are where the seat's last report of the base has them: every one a
+      // guard ship docked at the base as the order lands, when they leave.
+      const CommonLogic::OutpostReading* base = world.PlaceAt(seatPlace).view.FindOutpost(_request.outpost);
+      if (!plan.HasValidShips() || base == nullptr || base->report.region != _request.recipient)
       {
         return std::nullopt;
       }
-      origin = believed->to;
-      departure = std::max(departure, flight->arrival);
+      for (const std::uint32_t ship : plan.ships)
+      {
+        const auto known = std::ranges::find(base->report.fleet, ship, &CommonLogic::ShipReport::ship);
+        if (known == base->report.fleet.end() || !CommonLogic::CanStrikeFrom(*known, base->report.body, departure))
+        {
+          return std::nullopt;
+        }
+        strengthPoints += CommonLogic::ShipStrengthPoints(known->kind);
+      }
+      origin = base->report.body;
+    }
+    else
+    {
+      // The force is where the seat last heard it was, on the plan it last heard of. One still on its
+      // way leaves once it is there.
+      if (!force.has_value())
+      {
+        return std::nullopt;
+      }
+      const CommonLogic::ForceReading* reading = world.PlaceAt(seatPlace).view.FindForce(*force);
+      if (reading == nullptr || reading->report.strengthPoints <= 0)
+      {
+        return std::nullopt;
+      }
+      strengthPoints = reading->report.strengthPoints;
+      origin = reading->report.body;
+      if (const std::optional<CommonLogic::FlightPlan>& believed = reading->report.flight; believed.has_value())
+      {
+        const std::optional<CommonLogic::Flight> flight =
+          CommonLogic::PlanFlight(system, origin, believed->to, believed->departure, believed->profile);
+        if (!flight.has_value())
+        {
+          return std::nullopt;
+        }
+        origin = believed->to;
+        departure = std::max(departure, flight->arrival);
+      }
     }
 
     BodyId target = plan.target;
@@ -184,7 +211,7 @@ std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& 
       }
       break;
     case Aim::MoveTheSeat:
-      if (!ownSettlement(target) || world.PlaceAt(seatPlace).aboard != force)
+      if (!ownSettlement(target) || !force.has_value() || world.PlaceAt(seatPlace).aboard != force)
       {
         return std::nullopt;
       }
@@ -208,7 +235,7 @@ std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& 
     {
       return std::nullopt;
     }
-    preview.propellantTenths = CommonLogic::OperationChargeTenths(*flight, reading->report.strengthPoints, plan.Returns());
+    preview.propellantTenths = CommonLogic::OperationChargeTenths(*flight, strengthPoints, plan.Returns());
 
     if (plan.aim == Aim::Scout)
     {
@@ -243,7 +270,7 @@ std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& 
         marks.push_back({OperationMoment::Returns, home->arrival, bodyAt(origin, home->arrival)});
         seatReturn = home;
       }
-      if (world.PlaceAt(seatPlace).aboard == force)
+      if (force.has_value() && world.PlaceAt(seatPlace).aboard == force)
       {
         seatOrigin = origin;
         seatOutbound = flight;
@@ -284,6 +311,10 @@ std::optional<Operation> Operation::Begin(Universe& _universe, const CommonLogic
     world.ReportResult(_order.recipient, _order, true, now, delay, _universe.m_queue);
     return std::nullopt;
   };
+  if (plan.FliesTogether())
+  {
+    return BeginTogether(_universe, _order, _index);
+  }
   if (!CommonLogic::IsThrustChoice(plan.thrustMilliG) || plan.target.index >= system.BodyCount())
   {
     return lapse();
@@ -381,6 +412,7 @@ std::optional<Operation> Operation::Begin(Universe& _universe, const CommonLogic
     {
       other.Supersede(_universe);
     }
+    other.Release(_universe, force);
   }
 
   if (plan.aim == Aim::Escort)
@@ -397,6 +429,167 @@ std::optional<Operation> Operation::Begin(Universe& _universe, const CommonLogic
     operation.Schedule(_universe, truth.flight->arrival, OperationStep::Leaves);
   }
   return operation;
+}
+
+std::optional<Operation> Operation::BeginTogether(Universe& _universe, const CommonLogic::Order& _order, std::uint32_t _index)
+{
+  using CommonLogic::SendRefusal;
+  World& world = _universe.m_world;
+  const CommonLogic::StarSystem& system = world.System();
+  const SimTime now = _universe.m_now;
+  const std::int32_t delay = _universe.m_delayScaleHundredths;
+
+  Operation operation;
+  operation.m_order = _order.id;
+  operation.m_index = _index;
+  operation.m_seat = _order.seat;
+  operation.m_commander = _order.recipient;
+  operation.m_plan = _order.operation;
+  const CommonLogic::OperationPlan& plan = operation.m_plan;
+  const Place& governor = world.PlaceAt(_order.recipient);
+  const auto refuse = [&](SendRefusal _why)
+  {
+    world.ReportResult(_order.recipient, _order, true, now, delay, _universe.m_queue, std::nullopt, std::nullopt, _why);
+    return std::nullopt;
+  };
+
+  // Every ship is a guard ship of the order's base, alive and docked there: nobody leaves alone.
+  if (!plan.HasValidShips() || governor.kind != PlaceKind::Region || _order.outpost >= _universe.m_outposts.size() ||
+      _universe.RegionOf(_universe.m_outposts[_order.outpost]) != _order.recipient)
+  {
+    return refuse(SendRefusal::NoSuchShip);
+  }
+  const BodyId base = world.SettlementAt(_universe.m_outposts[_order.outpost].SettlementOf()).body;
+  std::vector<ForceId> forces;
+  std::int32_t strengthPoints = 0;
+  for (const std::uint32_t index : plan.ships)
+  {
+    if (index >= _universe.m_ships.size() || _universe.m_ships[index].outpost != _order.outpost || _universe.IsShipLost(index))
+    {
+      return refuse(SendRefusal::NoSuchShip);
+    }
+    const Ship& ship = _universe.m_ships[index];
+    if (ship.kind != CommonLogic::ShipKind::Guard || !ship.force.has_value())
+    {
+      return refuse(SendRefusal::WrongKind);
+    }
+    if (world.DockedAt(*ship.force, now) != base)
+    {
+      return refuse(SendRefusal::NotDocked);
+    }
+    forces.push_back(*ship.force);
+    strengthPoints += world.ForceAt(*ship.force).strengthPoints;
+  }
+  if (plan.target.index >= system.BodyCount())
+  {
+    return refuse(SendRefusal::NoSuchBody);
+  }
+  if (plan.target == base)
+  {
+    return refuse(SendRefusal::AlreadyThere);
+  }
+  if (const std::optional<SettlementId> settled = world.SettlementAtBody(plan.target);
+      settled.has_value() && world.SettlementAt(*settled).empire == governor.empire)
+  {
+    return refuse(SendRefusal::Settled); // a strike goes to a place that is not its own
+  }
+  const CommonLogic::FlightProfile profile{plan.thrustMilliG, std::nullopt};
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::IsThrustChoice(plan.thrustMilliG) ? CommonLogic::PlanFlight(system, base, plan.target, now, profile) : std::nullopt;
+  if (!flight.has_value())
+  {
+    return refuse(SendRefusal::NoFlight);
+  }
+  // Both legs for one that comes back, over the strength of them all, from what the base's region
+  // holds above its reserve, as a ship sent is paid.
+  const CommonLogic::ModuleCost charge{0, CommonLogic::OperationChargeTenths(*flight, strengthPoints, plan.Returns())};
+  const SimTime arrival = flight->arrival;
+  const SimTime turnsRound = CommonLogic::TurnsRoundAt(*flight);
+  if (!_universe.CanPayAboveReserves(_order.recipient, charge))
+  {
+    return refuse(SendRefusal::GoodsShort);
+  }
+  world.ReportResult(_order.recipient, _order, false, now, delay, _universe.m_queue);
+
+  // A force carries one operation: this one replaces what each ship had.
+  for (const ForceId force : forces)
+  {
+    for (Operation& other : _universe.m_operations)
+    {
+      if (other.m_force == force && other.m_phase != OperationPhase::Ended)
+      {
+        other.Supersede(_universe);
+      }
+      other.Release(_universe, force);
+    }
+  }
+
+  // They leave at the same moment on the same flight.
+  for (const ForceId force : forces)
+  {
+    static_cast<void>(world.Dispatch(force, plan.target, profile, now, delay, _universe.m_queue));
+    world.SetOperationOdds(force, plan.odds);
+  }
+  _universe.Exchange(_order.recipient, charge, {});
+  operation.m_origin = base;
+  operation.m_legDeparture = now;
+  operation.m_legArrival = arrival;
+  operation.m_phase = OperationPhase::Outbound;
+  operation.Schedule(_universe, turnsRound, OperationStep::TurnsRound);
+  operation.Report(_universe, OperationMoment::Leaves, plan.target, system.BodyPositionAt(base, now.InSeconds()), false, false);
+  _universe.ReportOutposts(_order.recipient); // the base's ships left (ADR-034)
+  return operation;
+}
+
+std::vector<ForceId> Operation::Members(const Universe& _universe) const
+{
+  const World& world = _universe.m_world;
+  std::vector<ForceId> members;
+  if (m_force.has_value() && world.ForceAt(*m_force).strengthPoints > 0)
+  {
+    members.push_back(*m_force);
+  }
+  for (const std::uint32_t ship : m_plan.ships)
+  {
+    if (ship >= _universe.m_ships.size())
+    {
+      continue;
+    }
+    const std::optional<ForceId>& force = _universe.m_ships[ship].force;
+    if (force.has_value() && world.ForceAt(*force).strengthPoints > 0)
+    {
+      members.push_back(*force);
+    }
+  }
+  return members;
+}
+
+bool Operation::Flies(const Universe& _universe, ForceId _force) const
+{
+  return m_force == _force || std::ranges::any_of(m_plan.ships, [&](std::uint32_t _ship)
+                                                  { return _ship < _universe.m_ships.size() && _universe.m_ships[_ship].force == _force; });
+}
+
+bool Operation::HasLanded(const Universe& _universe, ForceId _force, SimTime _arrival) const
+{
+  return m_plan.FliesTogether() && _arrival == m_legArrival && m_phase != OperationPhase::Outbound &&
+         m_phase != OperationPhase::Returning && Flies(_universe, _force);
+}
+
+void Operation::Release(Universe& _universe, ForceId _force)
+{
+  if (!m_plan.FliesTogether() || m_phase == OperationPhase::Ended || !Flies(_universe, _force))
+  {
+    return;
+  }
+  const std::vector<ForceId> members = Members(_universe);
+  if (std::ranges::all_of(members, [&](ForceId _member) { return _member == _force; }))
+  {
+    End(_universe); // it was the last
+    return;
+  }
+  _universe.m_world.SetOperationOdds(_force, std::nullopt);
+  std::erase_if(m_plan.ships, [&](std::uint32_t _ship) { return _universe.m_ships[_ship].force == _force; });
 }
 
 CommonLogic::FlightProfile Operation::Profile(const Universe& _universe) const
@@ -506,7 +699,7 @@ void Operation::Step(Universe& _universe, OperationStep _step, EventHandle _hand
     }
     return;
   case OperationStep::TurnsRound:
-    if (!m_force.has_value())
+    if (m_plan.aim == Aim::Found)
     {
       if (const std::optional<CommonLogic::Flight> ship = ShipFlight(_universe); ship.has_value())
       {
@@ -516,11 +709,15 @@ void Operation::Step(Universe& _universe, OperationStep _step, EventHandle _hand
       }
       return;
     }
-    if (const std::optional<CommonLogic::Flight>& flight = world.ForceAt(*m_force).flight;
-        m_phase == OperationPhase::Outbound && flight.has_value() && flight->arrival == m_legArrival && flight->to == m_plan.target)
+    if (const std::vector<ForceId> members = Members(_universe); !members.empty())
     {
-      Report(_universe, OperationMoment::TurnsRound, m_plan.target, CommonLogic::FlightPositionAt(system, *flight, now.InSeconds()), false,
-             false);
+      // The ships of a strike flown together are on one flight: the first that is left speaks for them.
+      const std::optional<CommonLogic::Flight>& flight = world.ForceAt(members.front()).flight;
+      if (m_phase == OperationPhase::Outbound && flight.has_value() && flight->arrival == m_legArrival && flight->to == m_plan.target)
+      {
+        Report(_universe, OperationMoment::TurnsRound, m_plan.target, CommonLogic::FlightPositionAt(system, *flight, now.InSeconds()),
+               false, false);
+      }
     }
     return;
   case OperationStep::ShipArrives:
@@ -578,20 +775,23 @@ void Operation::Step(Universe& _universe, OperationStep _step, EventHandle _hand
 
 void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const ForceId> _engaged)
 {
-  if ((m_phase != OperationPhase::Outbound && m_phase != OperationPhase::Returning) || !m_force.has_value() || _arrival != m_legArrival)
+  if ((m_phase != OperationPhase::Outbound && m_phase != OperationPhase::Returning) || (!m_force.has_value() && !m_plan.FliesTogether()) ||
+      _arrival != m_legArrival)
   {
     return;
   }
   World& world = _universe.m_world;
   const SimTime now = _universe.m_now;
   const CommonLogic::StarSystem& system = world.System();
-  const ForceId force = *m_force;
-  if (world.ForceAt(force).strengthPoints <= 0)
+  // The ships of a strike flown together land at one moment: the first to arrive is here for them
+  // all, and those that are left carry on.
+  const std::vector<ForceId> members = Members(_universe);
+  if (members.empty())
   {
     End(_universe); // destroyed where it arrived: no word comes, and the seat reads the silence
     return;
   }
-  const bool fought = Contains(_engaged, force);
+  const bool fought = std::ranges::any_of(members, [&](ForceId _member) { return Contains(_engaged, _member); });
   if (m_phase == OperationPhase::Returning)
   {
     Report(_universe, OperationMoment::Returns, m_origin, system.BodyPositionAt(m_origin, now.InSeconds()), fought, false);
@@ -605,7 +805,7 @@ void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const F
   {
     Report(_universe, OperationMoment::Acts, m_plan.target, there, fought, false);
   }
-  if (world.DockedAt(force, now) != m_plan.target)
+  if (std::ranges::any_of(members, [&](ForceId _member) { return world.DockedAt(_member, now) != m_plan.target; }))
   {
     // It fell back or withdrew, and is the engine's now: it will not come back as it was sent, or
     // could not stay.
@@ -626,7 +826,8 @@ void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const F
 
 void Operation::Engagements(Universe& _universe, std::span<const ForceId> _engaged)
 {
-  if (m_phase != OperationPhase::There || !m_force.has_value() || !Contains(_engaged, *m_force))
+  if (m_phase != OperationPhase::There ||
+      std::ranges::none_of(Members(_universe), [&](ForceId _member) { return Contains(_engaged, _member); }))
   {
     return;
   }
@@ -661,16 +862,20 @@ void Operation::GoHome(Universe& _universe)
     static_cast<void>(_universe.m_queue.Cancel(*m_step));
     m_step.reset();
   }
-  if (!m_force.has_value() || world.DockedAt(*m_force, now) != m_plan.target ||
-      !world.Dispatch(*m_force, m_origin, Profile(_universe), now, _universe.m_delayScaleHundredths, _universe.m_queue))
+  const std::vector<ForceId> members = Members(_universe);
+  if (members.empty() || std::ranges::any_of(members, [&](ForceId _member) { return world.DockedAt(_member, now) != m_plan.target; }) ||
+      !std::ranges::all_of(
+        members, [&](ForceId _member)
+        { return world.Dispatch(_member, m_origin, Profile(_universe), now, _universe.m_delayScaleHundredths, _universe.m_queue); }))
   {
     TakenByTheEngine(_universe, OperationMoment::Returns); // it is no longer where it was sent: the engine moved it
     return;
   }
-  const std::optional<CommonLogic::Flight>& home = world.ForceAt(*m_force).flight;
+  const std::optional<CommonLogic::Flight>& home = world.ForceAt(members.front()).flight;
   m_legDeparture = now;
   m_legArrival = home.has_value() ? home->arrival : now;
   m_phase = OperationPhase::Returning;
+  TellShips(_universe, world.System().BodyPositionAt(m_plan.target, now.InSeconds())); // they are on their way home
 }
 
 void Operation::Supersede(Universe& _universe)
@@ -691,9 +896,37 @@ void Operation::Report(Universe& _universe, OperationMoment _moment, BodyId _bod
   {
     report.force = world.ForceReportOf(*m_force);
   }
+  else if (const std::vector<ForceId> members = Members(_universe); !members.empty())
+  {
+    // The ships of a strike flown together report as one: the first that is left, with the strength
+    // of them all.
+    report.force = world.ForceReportOf(members.front());
+    report.force->strengthPoints = world.StrengthOf(members);
+  }
   report.fought = _fought;
   report.failed = _failed;
   report.seen = std::move(_seen);
+  world.Tell(m_commander, _fromMeters, m_seat, report, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue);
+  TellShips(_universe, _fromMeters);
+}
+
+void Operation::TellShips(Universe& _universe, Vec2 _fromMeters)
+{
+  if (!m_plan.FliesTogether() || Members(_universe).empty())
+  {
+    return; // with none left, no word comes
+  }
+  World& world = _universe.m_world;
+  CommonLogic::DetailReport report;
+  report.order = m_order;
+  report.asOf = _universe.m_now;
+  for (const std::uint32_t ship : m_plan.ships)
+  {
+    if (const std::optional<ForceId>& force = _universe.m_ships.at(ship).force; force.has_value())
+    {
+      report.forces.push_back(world.ForceReportOf(*force));
+    }
+  }
   world.Tell(m_commander, _fromMeters, m_seat, report, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue);
 }
 
@@ -706,14 +939,15 @@ void Operation::Fail(Universe& _universe, OperationMoment _moment, BodyId _body,
 void Operation::TakenByTheEngine(Universe& _universe, OperationMoment _moment)
 {
   const World& world = _universe.m_world;
-  if (!m_force.has_value() || world.ForceAt(*m_force).strengthPoints <= 0)
+  const std::vector<ForceId> members = Members(_universe);
+  if (members.empty())
   {
     End(_universe);
     return;
   }
-  const GameLogic::Force& force = world.ForceAt(*m_force);
+  const GameLogic::Force& force = world.ForceAt(members.front());
   const BodyId bound = force.flight.has_value() ? force.flight->to : force.body;
-  Fail(_universe, _moment, bound, world.ForcePositionAt(*m_force, _universe.m_now.InSeconds()));
+  Fail(_universe, _moment, bound, world.ForcePositionAt(members.front(), _universe.m_now.InSeconds()));
 }
 
 void Operation::End(Universe& _universe)
@@ -726,6 +960,20 @@ void Operation::End(Universe& _universe)
   if (m_force.has_value() && m_phase != OperationPhase::Ended)
   {
     _universe.m_world.SetOperationOdds(*m_force, std::nullopt);
+  }
+  if (m_phase != OperationPhase::Ended)
+  {
+    for (const std::uint32_t ship : m_plan.ships)
+    {
+      if (ship >= _universe.m_ships.size())
+      {
+        continue;
+      }
+      if (const std::optional<ForceId>& force = _universe.m_ships[ship].force; force.has_value())
+      {
+        _universe.m_world.SetOperationOdds(*force, std::nullopt);
+      }
+    }
   }
   m_phase = OperationPhase::Ended;
 }
@@ -775,8 +1023,23 @@ bool Operation::IsConsistent(const Universe& _universe) const
   const std::size_t bodies = world.System().BodyCount();
   if (m_index >= _universe.m_operations.size() || &_universe.m_operations[m_index] != this || m_seat.index >= world.SeatCount() ||
       m_commander.index >= world.PlaceCount() || m_origin.index >= bodies || m_plan.target.index >= bodies ||
-      (m_force.has_value() && m_force->index >= world.ForceCount()) || (!m_force.has_value() && m_plan.aim != Aim::Found) ||
-      m_legDeparture > _universe.m_now || (m_plan.aim == Aim::Escort && m_plan.convoy >= _universe.m_convoys.size()))
+      (m_force.has_value() && m_force->index >= world.ForceCount()) ||
+      (!m_force.has_value() && m_plan.aim != Aim::Found && !m_plan.FliesTogether()) || m_legDeparture > _universe.m_now ||
+      (m_plan.aim == Aim::Escort && m_plan.convoy >= _universe.m_convoys.size()))
+  {
+    return false;
+  }
+
+  // The ships of a strike flown together are guard ships, sent to a governor, and it has no force of
+  // its own.
+  if (m_plan.FliesTogether() && (!m_plan.HasValidShips() || m_force.has_value() || world.PlaceAt(m_commander).kind != PlaceKind::Region ||
+                                 !std::ranges::all_of(m_plan.ships,
+                                                      [&](std::uint32_t _ship)
+                                                      {
+                                                        return _ship < _universe.m_ships.size() &&
+                                                               _universe.m_ships[_ship].kind == CommonLogic::ShipKind::Guard &&
+                                                               _universe.m_ships[_ship].force.has_value();
+                                                      })))
   {
     return false;
   }

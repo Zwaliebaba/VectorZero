@@ -62,6 +62,9 @@
     <ClCompile Include="FlightTests.cpp">
       <Filter>Flight</Filter>
     </ClCompile>
+    <ClCompile Include="StrikePlanTests.cpp">
+      <Filter>Flight</Filter>
+    </ClCompile>
     <ClCompile Include="LedgerTests.cpp">
       <Filter>Desk</Filter>
     </ClCompile>

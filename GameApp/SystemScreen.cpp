@@ -1212,7 +1212,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     clearCluster();
   };
   placeCard();
-  if (m_send.Request().has_value())
+  if (HasOrderSheet())
   {
     const float width = std::min(_ui.Pixels(SHEET_WIDTH_MILLIMETERS), mapArea.Width() * SHEET_SHARE_OF_MAP);
     m_layout.sheet = landscape
@@ -1285,7 +1285,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     placeCard();
   }
   // Escape puts the card away, once it has closed a popover or given the focus back to the map (D202).
-  if (_ui.EscapePressed() && m_card.has_value() && !m_send.Request().has_value())
+  if (_ui.EscapePressed() && m_card.has_value() && !HasOrderSheet())
   {
     m_map.Select(std::nullopt);
   }
@@ -1329,6 +1329,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   if (m_layout.sheet.has_value())
   {
     ShowSend(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
+    ShowStrike(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
   }
 
   if (railSheet && portrait < 1.0f)
@@ -1485,7 +1486,7 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
 {
   const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS);
   const float line = _ui.Measure(L"0", _ui.Body(), _width).height;
-  const bool actions = _card.hasBase || (_card.canSend && !m_panes.empty()) || _card.answer.has_value();
+  const bool actions = _card.hasBase || ((_card.canSend || _card.canStrike) && !m_panes.empty()) || _card.answer.has_value();
   // A contact's decide-by, and a cluster's chips (M18, M20).
   const float planted = _card.planted.empty() ? 0.0f : _ui.Measure(_card.planted, _ui.Body(), _width - padding * 2.0f).height;
   // What it is wraps, so a contact's long line is read whole: one line, or more.
@@ -1543,10 +1544,10 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   };
 
   float y = inner.top;
-  const bool send = _card.canSend && !m_panes.empty();
+  const bool send = (_card.canSend || _card.canStrike) && !m_panes.empty();
+  const wchar_t* const sendLabel = _card.canStrike ? L"Plan a strike" : L"Send a ship here";
   // The card's View base is the screen's one Primary, until the send sheet opens beside it (UIDesignSystem.md 6.6).
-  const NeuronClient::Emphasis viewBase =
-    m_send.Request().has_value() ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Primary;
+  const NeuronClient::Emphasis viewBase = HasOrderSheet() ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Primary;
   if (!m_layout.landscape)
   {
     TextStyle compactName = name;
@@ -1598,9 +1599,9 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       m_viewBase = true;
     }
     if (send && _ui.Button(NeuronClient::MakeId("card-send"), {_card.hasBase ? split + gap * 0.5f : inner.left, y, inner.right, y + target},
-                           L"Send a ship here", NeuronClient::Emphasis::Secondary))
+                           sendLabel, NeuronClient::Emphasis::Secondary))
     {
-      m_send.Open({std::nullopt, _card.body});
+      OpenOrders(_card);
     }
     if (_card.answer.has_value() || _card.hasBase || send)
     {
@@ -1680,10 +1681,9 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     {
       m_viewBase = true;
     }
-    if (send && _ui.Button(NeuronClient::MakeId("card-send"), _card.hasBase ? second : first, L"Send a ship here",
-                           NeuronClient::Emphasis::Secondary))
+    if (send && _ui.Button(NeuronClient::MakeId("card-send"), _card.hasBase ? second : first, sendLabel, NeuronClient::Emphasis::Secondary))
     {
-      m_send.Open({std::nullopt, _card.body});
+      OpenOrders(_card);
     }
   }
   if (_card.answer.has_value() || _card.hasBase || send)
@@ -1871,6 +1871,63 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   if (sheet.close)
   {
     m_send.Close();
+  }
+}
+
+void SystemScreen::OpenOrders(const BodyCard& _card)
+{
+  if (_card.canStrike)
+  {
+    m_strike.Open(_card.body);
+    return;
+  }
+  m_send.Open({std::nullopt, _card.body});
+}
+
+void SystemScreen::ShowStrike(NeuronClient::Ui& _ui, const Rect& _area, const Frame& _frame, SimDuration _startSinceMonday,
+                              SystemScreenResult& _result)
+{
+  const std::optional<CommonLogic::BodyId> target = m_strike.Target();
+  if (!target.has_value())
+  {
+    return;
+  }
+  // The strike sheet on this body (D419): from the first base with a guard ship docked, or the one chosen.
+  std::vector<StrikeOffer> offers;
+  std::vector<const Pane*> from;
+  for (const Pane& pane : m_panes)
+  {
+    if (const std::optional<StrikeOffer> offer = pane.orders.strikeOffer ? pane.orders.strikeOffer(*target) : std::nullopt;
+        offer.has_value())
+    {
+      offers.push_back(*offer);
+      from.push_back(&pane);
+    }
+  }
+  const CommonLogic::SeatLocation& seat = _frame.feed.location;
+  const auto preview = [&](std::size_t _offer, const StrikeChoice& _choice)
+  {
+    // Aboard a ship the seat has no body: the word is dated at the base the strike leaves from.
+    const Pane& pane = *from[_offer];
+    return pane.orders.strikePreview(offers[_offer], _choice, seat.flight.has_value() ? pane.body : seat.body);
+  };
+  const StrikeSheetResult sheet = m_strike.Show(_ui, _area, offers, preview, _frame.feed.now, _startSinceMonday);
+  if (sheet.send.has_value() && *sheet.send < from.size())
+  {
+    m_noticeAt = _ui.Now();
+    m_reported = false;
+    m_stroke = _ui.Animating();
+    m_refused = !from[*sheet.send]->orders.sendStrike(offers[*sheet.send], m_strike.Choice());
+    if (!m_refused)
+    {
+      _result.queued = true;
+      m_queuedOrder = m_submitted;
+      m_strike.Close();
+    }
+  }
+  if (sheet.close)
+  {
+    m_strike.Close();
   }
 }
 

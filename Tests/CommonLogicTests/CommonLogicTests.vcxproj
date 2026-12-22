@@ -222,6 +222,7 @@
     <ClCompile Include="RunLogTests.cpp" />
     <ClCompile Include="ShipKindTests.cpp" />
     <ClCompile Include="SimTimeTests.cpp" />
+    <ClCompile Include="StrikePlanTests.cpp" />
     <ClCompile Include="TrackTests.cpp" />
     <ClCompile Include="ValenTests.cpp" />
     <ClCompile Include="pch.cpp">

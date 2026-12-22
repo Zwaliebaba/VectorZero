@@ -4,6 +4,7 @@
 
 #include "SaveArchive.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -46,13 +47,39 @@ template <typename T> void SerializeOptional(NeuronCore::SaveArchive& _archive, 
 
 void OperationPlan::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  _archive.Value(aim);
+  // Ships that fly together are marked in the aim's top bit and follow the convoy, so a plan without
+  // them keeps its bytes.
+  auto aimOnDisk = static_cast<std::uint8_t>(static_cast<std::uint8_t>(aim) | (ships.empty() ? 0 : PLAN_SHIPS_FLAG));
+  _archive.Value(aimOnDisk);
+  const bool hasShips = (aimOnDisk & PLAN_SHIPS_FLAG) != 0;
+  aim = static_cast<Aim>(aimOnDisk & static_cast<std::uint8_t>(~PLAN_SHIPS_FLAG));
   _archive.Value(target.index);
   _archive.Value(thrustMilliG);
   _archive.Value(end);
   returnBy.Serialize(_archive);
   SerializeOptional(_archive, odds, [&](AcceptedOdds& _odds) { _archive.Value(_odds); });
   _archive.Value(convoy);
+  auto shipCount = static_cast<std::uint8_t>(std::min(ships.size(), STRIKE_MOST_SHIPS + 1));
+  if (hasShips)
+  {
+    _archive.Value(shipCount);
+  }
+  if (_archive.IsReading())
+  {
+    ships.assign(hasShips && _archive.IsGood() && shipCount <= STRIKE_MOST_SHIPS ? std::size_t{shipCount} : std::size_t{0},
+                 std::uint32_t{0});
+  }
+  if (hasShips && shipCount == ships.size())
+  {
+    for (std::uint32_t& ship : ships)
+    {
+      _archive.Value(ship);
+    }
+  }
+  if (hasShips && (shipCount != ships.size() || !HasValidShips()))
+  {
+    _archive.Fail();
+  }
   if (static_cast<std::uint8_t>(aim) >= AIM_COUNT || static_cast<std::uint8_t>(end) >= END_CONDITION_COUNT ||
       (odds.has_value() && *odds > AcceptedOdds::Any))
   {

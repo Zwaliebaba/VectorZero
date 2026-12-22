@@ -19,6 +19,13 @@
 namespace GameApp
 {
 
+/// _ship as it stands at _now, as far as the seat can tell. A report has a guard ship flying until the
+/// next one, also after it has landed; one whose flight has ended is docked where it was bound. Not so at
+/// a raid source, where it may have been lost or thrown back: there only word of a strike that stays,
+/// heard and not failed, says it is docked (D419).
+[[nodiscard]] CommonLogic::ShipReport ShipAsOf(const CommonLogic::ShipReport& _ship, const CommonLogic::PlaceView* _view,
+                                               CommonLogic::SimTime _now);
+
 /// The base view's model, read from what the seat was told (ADR-034): the last report of one outpost,
 /// the seat's orders to it, and the rules both halves share. It works out nothing the rules do not:
 /// a site's offers are CommonLogic::RefusalFor's answers on the report's state, and the stores are
@@ -104,6 +111,10 @@ public:
   /// and time, when it would be done after what is queued, and, when it may not be queued, why, by
   /// the shared rules and then the stores. Empty away from home.
   [[nodiscard]] std::vector<ResearchOffer> ResearchOffers(CommonLogic::SimTime _now) const;
+
+  /// What the base can strike _target with at _now (D419): its docked guard ships and what the survey said;
+  /// nothing for a place that is not a surveyed raid source, or with no guard ship docked.
+  [[nodiscard]] std::optional<StrikeOffer> OfferStrike(CommonLogic::BodyId _target, CommonLogic::SimTime _now) const;
 
   /// Every send that fits _request at _now (SA.3, D166): each docked ship of the base, to each body
   /// of the system but its own, on each errand its kind does, and from home a new governor of each

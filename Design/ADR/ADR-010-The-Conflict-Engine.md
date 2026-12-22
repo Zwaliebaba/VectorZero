@@ -49,7 +49,7 @@ The event's value is the arrival time. A flight replaced before it began does no
   - withdraw: it leaves for the region's nearest other settlement.
 - **If both accept, they fight.** The die is thrown from the run's generator for every fight, decisive or not, so the generator's stream does not depend on the result. Losses fall on a side's forces in the order of their ids. The side that does not hold falls back.
 
-**Withdrawing** means going home, for a force that has a home. Otherwise it means going to the nearest other settlement of its empire, at 1 g. A force with nowhere to go is taken inside if it is at a settlement of its own, and otherwise stays.
+**Withdrawing** means going home, for a force that has a home. Otherwise it means going to the nearest other settlement of its empire, at 1 g. A force with nowhere to go is taken inside if it is at a settlement of its own, and otherwise stays. *Amended by D419 (ADR-091):* a side none of whose forces has anywhere to go, and that is not at its own settlement, is cornered: it fights at any odds, and is destroyed if it loses the field.
 
 ### Sieges and the sack
 

@@ -10,6 +10,7 @@
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "StrikePlan.h"
 #include "Temperament.h"
 
 #include <array>
@@ -652,6 +653,33 @@ inline constexpr std::wstring_view RESEARCH_ENDED_TEXT = L"Every item is researc
 /// never offered, so the Lab ends with the six (P-02; the owner's decision, D287).
 [[nodiscard]] bool ResearchEnded(std::span<const ResearchOffer> _offers) noexcept;
 
+/// What a base can strike a place with (D419): the guard ships docked there, and what its survey said
+/// holds the place. The sheet's figures are all read from here and from PreviewStrike.
+struct StrikeOffer
+{
+  std::wstring fromPlace;
+  std::wstring targetPlace;
+  CommonLogic::BodyId target;
+  std::vector<std::uint32_t> ships;       // the guard ships docked at the base, ascending
+  std::int32_t guardPoints = 0;           // what held the place when it was surveyed
+  CommonLogic::SimTime surveyed;          // when that was
+  std::int64_t propellantSpareTenths = 0; // what the base's region holds above its reserve
+};
+
+/// What the player chose on the strike sheet (D40, D419): the first _ships of the offer's ships go.
+struct StrikeChoice
+{
+  std::size_t ships = 0;
+  std::int32_t thrustMilliG = CommonLogic::MILLI_G_PER_G;
+  CommonLogic::AcceptedOdds odds = CommonLogic::DEFAULT_ACCEPTED_ODDS;
+  CommonLogic::EndCondition end = CommonLogic::EndCondition::ReturnAfterEngagement;
+
+  [[nodiscard]] friend bool operator==(const StrikeChoice&, const StrikeChoice&) noexcept = default;
+};
+
+/// The most raiders _ships guard ships fight at _odds; nothing where they fight any number.
+[[nodiscard]] std::optional<std::int32_t> MostFought(std::size_t _ships, CommonLogic::AcceptedOdds _odds) noexcept;
+
 /// The few words that say why _option may not be sent: "It is a survey ship: it cannot found."
 [[nodiscard]] std::wstring SendRefusalText(const SendOption& _option);
 
@@ -710,6 +738,14 @@ struct BaseOrders
   /// Sends _ship to _to on _errand, with a governor of _temperament where it founds a colony or
   /// carries a new governor to one (OrderKind::SendShip). True when the order was sent.
   std::function<bool(std::uint32_t, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament)> sendShip;
+
+  /// What the base can strike a surveyed raiders' base with (D419); nothing where there is nothing to strike
+  /// or no guard ship is docked.
+  std::function<std::optional<StrikeOffer>(CommonLogic::BodyId)> strikeOffer;
+  /// The moments and the price of a strike on the place as chosen, sent now, for a seat at the body given.
+  std::function<std::optional<CommonLogic::StrikePreview>(const StrikeOffer&, const StrikeChoice&, CommonLogic::BodyId)> strikePreview;
+  /// Sends the strike as one order (OrderKind::Operation). True when it was sent.
+  std::function<bool(const StrikeOffer&, const StrikeChoice&)> sendStrike;
 
   /// Every module that could go on _site: its next level, allowed or not.
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;

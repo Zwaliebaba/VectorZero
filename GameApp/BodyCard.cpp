@@ -177,6 +177,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   // the send sheet says why a founding there waits (D224). A far place's card gives how long a flight
   // at 1 g takes there from the seat's place, or from the home base while the seat is aboard a ship.
   card.canSend = !raidSource || survey == nullptr;
+  card.canStrike = raidSource && survey != nullptr;
   if (card.isFar)
   {
     const std::optional<CommonLogic::BodyId> from = !_seat.flight.has_value() ? std::optional<CommonLogic::BodyId>{_seat.body}
