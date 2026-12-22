@@ -90,11 +90,13 @@ template <typename T> void SerializeOptional(NeuronCore::SaveArchive& _archive, 
 void OperationPlan::Serialize(NeuronCore::SaveArchive& _archive)
 {
   // Ships that fly together are marked in the aim's top bit and follow the convoy, so a plan without
-  // them keeps its bytes.
-  auto aimOnDisk = static_cast<std::uint8_t>(static_cast<std::uint8_t>(aim) | (ships.empty() ? 0 : PLAN_SHIPS_FLAG));
+  // them keeps its bytes. That they run dark is the bit below it.
+  auto aimOnDisk =
+    static_cast<std::uint8_t>(static_cast<std::uint8_t>(aim) | (ships.empty() ? 0 : PLAN_SHIPS_FLAG) | (runsDark ? PLAN_DARK_FLAG : 0));
   _archive.Value(aimOnDisk);
   const bool hasShips = (aimOnDisk & PLAN_SHIPS_FLAG) != 0;
-  aim = static_cast<Aim>(aimOnDisk & static_cast<std::uint8_t>(~PLAN_SHIPS_FLAG));
+  aim = static_cast<Aim>(aimOnDisk & static_cast<std::uint8_t>(~(PLAN_SHIPS_FLAG | PLAN_DARK_FLAG)));
+  runsDark = (aimOnDisk & PLAN_DARK_FLAG) != 0;
   _archive.Value(target.index);
   _archive.Value(thrustMilliG);
   _archive.Value(end);
@@ -122,7 +124,7 @@ void OperationPlan::Serialize(NeuronCore::SaveArchive& _archive)
   {
     _archive.Fail();
   }
-  if (static_cast<std::uint8_t>(aim) >= AIM_COUNT || static_cast<std::uint8_t>(end) >= END_CONDITION_COUNT ||
+  if (static_cast<std::uint8_t>(aim) >= AIM_COUNT || !HasValidProfile() || static_cast<std::uint8_t>(end) >= END_CONDITION_COUNT ||
       (odds.has_value() && *odds > AcceptedOdds::Any))
   {
     _archive.Fail();

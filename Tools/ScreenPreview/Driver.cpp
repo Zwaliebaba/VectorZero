@@ -1060,9 +1060,11 @@ enum class Sight : std::uint8_t
 /// the raids of days 3 and 9 have shown where they fly from (D418). With _sent, the ship went there then,
 /// and it is an hour after its report reached Cradle. With _strike too, that many guard ships left as it did,
 /// to fight at any odds and come home, and it is an hour after word of them was due (D420). The time the run is restored at, or nothing when a
-/// step is refused. With _drives, the Low-thrust and Hard-burn drives are researched (D425).
+/// step is refused. With _drives, the Low-thrust and Hard-burn drives are researched (D425); with _dark, Running dark
+/// is too, and a strike flies that way (D434).
 [[nodiscard]] std::optional<CommonLogic::SimTime> TraceRaids(GameLogic::HostedRun& _run, bool _sent, bool _armed = false,
-                                                             std::size_t _strike = 0, bool _drives = false, Sight _sight = Sight::None)
+                                                             std::size_t _strike = 0, bool _drives = false, Sight _sight = Sight::None,
+                                                             bool _dark = false)
 {
   GameLogic::FirstWeek week =
     GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
@@ -1079,6 +1081,10 @@ enum class Sight : std::uint8_t
   }
   if (_drives && (!universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::LowThrustDrive) ||
                   !universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::HardBurnDrive)))
+  {
+    return std::nullopt;
+  }
+  if (_dark && !universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::RunningDark))
   {
     return std::nullopt;
   }
@@ -1410,7 +1416,7 @@ void Usage()
     "frame|base-run-offers|base-run-traded|"
     "system-run-offers|system-run-governor-<asks|decides|took>|system-run-guards|system-run-guards-relief|system-run-colony|system-run-"
     "reach|system-run-day14|system-run-raid-source|"
-    "system-run-base-found|system-run-drives|system-run-sight-<docked|watching>|"
+    "system-run-base-found|system-run-drives|system-run-dark|system-run-sight-<docked|watching>|"
     "system-run-strike|"
     "system-run-door|system-run-door-open|system-run-inbound|system-run-raid-fought|system-run-strike-"
     "won|"
@@ -1707,20 +1713,22 @@ int Run(int _argc, char** _argv)
     run.CatchUp(now);
   }
   else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario.starts_with("system-run-strike") ||
-           scenario == "system-run-new-base" || scenario == "system-run-drives" || scenario.starts_with("system-run-sight-"))
+           scenario == "system-run-new-base" || (scenario == "system-run-drives" || scenario == "system-run-dark") ||
+           scenario.starts_with("system-run-sight-"))
   {
     const std::optional<CommonLogic::SimTime> traced =
       TraceRaids(run, scenario != "system-run-raid-source",
-                 scenario.starts_with("system-run-strike") || scenario == "system-run-new-base" || scenario == "system-run-drives" ||
-                   scenario.starts_with("system-run-sight-"),
+                 scenario.starts_with("system-run-strike") || scenario == "system-run-new-base" ||
+                   (scenario == "system-run-drives" || scenario == "system-run-dark") || scenario.starts_with("system-run-sight-"),
                  scenario == "system-run-strike-won" || scenario == "system-run-new-base" ? 4
                  : scenario == "system-run-strike-thrown"                                 ? 3
                  : scenario == "system-run-strike-lost"                                   ? 1
                                                                                           : 0,
-                 scenario == "system-run-drives",
+                 (scenario == "system-run-drives" || scenario == "system-run-dark"),
                  scenario == "system-run-sight-docked"     ? Sight::Docked
                  : scenario == "system-run-sight-watching" ? Sight::Watching
-                                                           : Sight::None);
+                                                           : Sight::None,
+                 scenario == "system-run-dark");
     if (!traced.has_value())
     {
       return 1;

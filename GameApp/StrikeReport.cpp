@@ -91,14 +91,14 @@ constexpr float LOST_PIP_ALPHA = 0.55f; // a ship lost: its outline alone
   return text;
 }
 
-[[nodiscard]] std::wstring_view MomentText(const Expectation& _mark) noexcept
+[[nodiscard]] std::wstring_view MomentText(const Expectation& _mark, bool _runsDark) noexcept
 {
   switch (_mark.moment)
   {
   case OperationMoment::Leaves:
     return L"Left";
   case OperationMoment::TurnsRound:
-    return L"Turned round";
+    return _runsDark ? L"Went dark" : L"Turned round";
   case OperationMoment::Arrives:
     return L"Landed";
   case OperationMoment::Acts:
@@ -236,6 +236,10 @@ std::optional<StrikeStory> StrikeStoryOf(const OrderRecord& _record, const Commo
                                    battle.enemyLeft == 0 ? Counted(battle.enemyPoints, L"raider destroyed", L"raiders destroyed")
                                                          : std::format(L"{} destroyed, {} fled", enemyLost, battle.enemyLeft),
                                    ships);
+    if (battle.fought && _record.order.operation.runsDark)
+    {
+      story.detail = L"They never saw it coming. " + story.detail;
+    }
     if (battle.fought && battle.enemyLeft == 0)
     {
       story.detail += L" The base has fallen.";
@@ -383,7 +387,7 @@ bool StrikeReportSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const Ord
     const Rect row = {page.left, y, page.right, y + line};
     TextStyle plain = _ui.Body();
     plain.singleLine = true;
-    _ui.LabelLine(row, MomentText(*heard[index]), plain, theme.mutedText);
+    _ui.LabelLine(row, MomentText(*heard[index], _record.order.operation.runsDark), plain, theme.mutedText);
     plain.align = NeuronClient::TextAlign::Trailing;
     _ui.LabelLine(row, DayClockText(heard[index]->at, _startSinceMonday), plain, theme.text);
     y += line;

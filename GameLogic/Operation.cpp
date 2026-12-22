@@ -65,7 +65,7 @@ std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& 
   const World& world = _universe.m_world;
   const CommonLogic::StarSystem& system = world.System();
   const CommonLogic::OperationPlan& plan = _request.operation;
-  if (_request.kind != CommonLogic::OrderKind::Operation || !CommonLogic::IsThrustChoice(plan.thrustMilliG) ||
+  if (_request.kind != CommonLogic::OrderKind::Operation || !CommonLogic::IsThrustChoice(plan.thrustMilliG) || !plan.HasValidProfile() ||
       plan.target.index >= system.BodyCount())
   {
     return std::nullopt;
@@ -185,7 +185,7 @@ std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& 
     }
 
     BodyId target = plan.target;
-    CommonLogic::FlightProfile profile{plan.thrustMilliG, std::nullopt};
+    CommonLogic::FlightProfile profile = plan.Profile();
     switch (plan.aim)
     {
     case Aim::Escort:
@@ -456,8 +456,8 @@ std::optional<Operation> Operation::BeginTogether(Universe& _universe, const Com
   };
 
   // Every ship is a guard ship of the order's base, alive and docked there: nobody leaves alone.
-  if (!plan.HasValidShips() || governor.kind != PlaceKind::Region || _order.outpost >= _universe.m_outposts.size() ||
-      _universe.RegionOf(_universe.m_outposts[_order.outpost]) != _order.recipient)
+  if (!plan.HasValidShips() || !plan.HasValidProfile() || governor.kind != PlaceKind::Region ||
+      _order.outpost >= _universe.m_outposts.size() || _universe.RegionOf(_universe.m_outposts[_order.outpost]) != _order.recipient)
   {
     return refuse(SendRefusal::NoSuchShip);
   }
@@ -501,7 +501,11 @@ std::optional<Operation> Operation::BeginTogether(Universe& _universe, const Com
   {
     return refuse(SendRefusal::DriveNeeded);
   }
-  const CommonLogic::FlightProfile profile{plan.thrustMilliG, std::nullopt};
+  if (plan.runsDark && !_universe.IsUnlocked(governor.empire, CommonLogic::ResearchItem::RunningDark))
+  {
+    return refuse(SendRefusal::DriveNeeded);
+  }
+  const CommonLogic::FlightProfile profile = plan.Profile();
   const std::optional<CommonLogic::Flight> flight =
     CommonLogic::IsThrustChoice(plan.thrustMilliG) ? CommonLogic::PlanFlight(system, base, plan.target, now, profile) : std::nullopt;
   if (!flight.has_value())
@@ -606,7 +610,7 @@ CommonLogic::FlightProfile Operation::Profile(const Universe& _universe) const
   {
     return {_universe.m_convoys[m_plan.convoy].thrustMilliG, std::nullopt};
   }
-  return {m_plan.thrustMilliG, std::nullopt};
+  return m_plan.Profile();
 }
 
 std::optional<CommonLogic::Flight> Operation::ShipFlight(const Universe& _universe) const

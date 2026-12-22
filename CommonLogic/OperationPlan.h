@@ -58,6 +58,16 @@ inline constexpr std::uint8_t END_CONDITION_COUNT = 3;
 /// bytes it always had.
 inline constexpr std::uint8_t PLAN_SHIPS_FLAG = 0x80;
 
+/// The next bit: its ships run dark (D434).
+inline constexpr std::uint8_t PLAN_DARK_FLAG = 0x40;
+
+/// How ships that run dark fly: at a guard ship's own thrust for DARK_BURN_EACH_END_HOURS at each end,
+/// and with their drives off between.
+[[nodiscard]] constexpr FlightProfile DarkProfile() noexcept
+{
+  return {MILLI_G_PER_G, SimDuration::Hours(DARK_BURN_EACH_END_HOURS)};
+}
+
 /// An operation as the seat sends it: every field a choice from a list (D40). The force is the
 /// commander the order is sent to; a founding is sent to the governor who pays for it, and so is a
 /// strike of a base's guard ships flying as one, to the governor of the base's region.
@@ -75,6 +85,20 @@ struct OperationPlan
   /// ascending and at most STRIKE_MOST_SHIPS; the order's outpost is the base. Empty for an operation
   /// of one force.
   std::vector<std::uint32_t> ships;
+
+  bool runsDark = false; // Strike of a base's ships, at their own thrust: it flies DarkProfile (D434)
+
+  /// How it flies; an escort flies as its convoy does instead.
+  [[nodiscard]] constexpr FlightProfile Profile() const noexcept
+  {
+    return runsDark ? DarkProfile() : FlightProfile{thrustMilliG, std::nullopt};
+  }
+
+  /// Whether it may fly as it says: only a base's ships run dark, and only at their own thrust.
+  [[nodiscard]] bool HasValidProfile() const noexcept
+  {
+    return !runsDark || (HasValidShips() && thrustMilliG == MILLI_G_PER_G);
+  }
 
   /// Whether it is flown by a base's ships together, and so is sent to a governor.
   [[nodiscard]] bool FliesTogether() const noexcept

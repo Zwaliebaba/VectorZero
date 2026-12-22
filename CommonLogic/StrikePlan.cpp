@@ -28,17 +28,16 @@ bool CanStrikeFrom(const ShipReport& _ship, BodyId _base, SimTime _leaves) noexc
 }
 
 std::optional<StrikePreview> PreviewStrike(const StarSystem& _system, BodyId _from, BodyId _target, BodyId _seat,
-                                           std::int32_t _strengthPoints, std::int32_t _thrustMilliG, EndCondition _end, SimTime _returnBy,
-                                           SimTime _leaves)
+                                           std::int32_t _strengthPoints, const FlightProfile& _profile, EndCondition _end,
+                                           SimTime _returnBy, SimTime _leaves)
 {
   const std::size_t bodies = _system.BodyCount();
   if (_from.index >= bodies || _target.index >= bodies || _seat.index >= bodies || _from == _target || _strengthPoints <= 0 ||
-      !IsThrustChoice(_thrustMilliG) || static_cast<std::uint8_t>(_end) >= END_CONDITION_COUNT)
+      !IsThrustChoice(_profile.thrustMilliG) || static_cast<std::uint8_t>(_end) >= END_CONDITION_COUNT)
   {
     return std::nullopt;
   }
-  const FlightProfile profile{_thrustMilliG, std::nullopt};
-  const std::optional<Flight> flight = PlanFlight(_system, _from, _target, _leaves, profile);
+  const std::optional<Flight> flight = PlanFlight(_system, _from, _target, _leaves, _profile);
   if (!flight.has_value())
   {
     return std::nullopt;
@@ -56,8 +55,8 @@ std::optional<StrikePreview> PreviewStrike(const StarSystem& _system, BodyId _fr
   {
     // By its date it leaves as late as still has it home; after an engagement, as it arrives.
     const std::optional<Flight> home = _end == EndCondition::ReturnByDate
-                                         ? PlanReturn(_system, _target, _from, flight->arrival, _returnBy, profile)
-                                         : PlanFlight(_system, _target, _from, flight->arrival, profile);
+                                         ? PlanReturn(_system, _target, _from, flight->arrival, _returnBy, _profile)
+                                         : PlanFlight(_system, _target, _from, flight->arrival, _profile);
     if (!home.has_value())
     {
       return std::nullopt;

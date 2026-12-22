@@ -194,6 +194,12 @@ inline constexpr std::array<std::int32_t, 3> OPERATION_THRUSTS_MILLI_G = {1'000,
 /// The most guard ships of one base that one strike flies together.
 inline constexpr std::size_t STRIKE_MOST_SHIPS = 12;
 
+/// A strike that runs dark (D434) burns this long at each end, at a guard ship's own thrust, and coasts
+/// unseen between. Raiders it catches at their base have not manned their ships: it counts this many
+/// points more against them.
+inline constexpr std::int64_t DARK_BURN_EACH_END_HOURS = 6;
+inline constexpr std::int32_t CAUGHT_COLD_POINTS = 1;
+
 /// How long a region waits past the moment word of a strike was due before it counts the ships lost.
 inline constexpr std::int64_t STRIKE_SILENCE_MINUTES = 10;
 

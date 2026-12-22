@@ -3,6 +3,7 @@
 #include "StrikeSheet.h"
 
 #include "SeatText.h"
+#include "ShipKind.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -53,7 +54,7 @@ constexpr std::array<std::wstring_view, 2> END_LABELS = {L"Come home", L"Stay th
 /// survey found.
 [[nodiscard]] std::wstring OddsText(const StrikeOffer& _offer, const StrikeChoice& _choice, bool _compact, bool& _turnsBack)
 {
-  const std::optional<std::int32_t> most = MostFought(_choice.ships, _choice.odds);
+  const std::optional<std::int32_t> most = MostFought(_choice.ships, _choice.odds, _choice.runsDark);
   _turnsBack = most.has_value() && *most < _offer.guardPoints;
   if (!most.has_value())
   {
@@ -188,14 +189,29 @@ StrikeSheetResult StrikeSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, st
   const auto chosen = [](const auto& _values, const auto& _value)
   { return static_cast<std::size_t>(std::ranges::find(_values, _value) - _values.begin()); };
   // Their own thrust alone until the Low-thrust drive gives a choice (D425).
-  if (std::size_t thrust = chosen(offer.thrusts, choice.thrustMilliG); offer.thrusts.size() > 1)
+  // Dark, the last of them, once its drive is researched (D434).
+  choice.runsDark = choice.runsDark && offer.canRunDark;
+  if (std::size_t thrust = choice.runsDark ? offer.thrusts.size() : chosen(offer.thrusts, choice.thrustMilliG);
+      offer.thrusts.size() > 1 || offer.canRunDark)
   {
     std::vector<std::wstring_view> labels;
     labels.reserve(offer.thrusts.size());
     std::ranges::transform(offer.thrusts, std::back_inserter(labels), ThrustLabel);
+    if (offer.canRunDark)
+    {
+      labels.emplace_back(L"Dark");
+    }
     if (choose("strike-sheet-thrust", L"THRUST", L"Thrust", labels, thrust))
     {
-      choice.thrustMilliG = offer.thrusts.at(thrust);
+      choice.runsDark = thrust == offer.thrusts.size();
+      choice.thrustMilliG = choice.runsDark ? CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Guard) : offer.thrusts.at(thrust);
+    }
+    if (choice.runsDark)
+    {
+      say(compact ? std::wstring(L"Unseen, they fight as 1 more")
+                  : std::format(L"They burn {} hours at each end and coast between. Unseen by the raiders, they fight as 1 ship more.",
+                                CommonLogic::DARK_BURN_EACH_END_HOURS),
+          theme.mutedText);
     }
   }
 

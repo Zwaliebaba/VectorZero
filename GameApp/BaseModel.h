@@ -718,6 +718,7 @@ struct StrikeOffer
   bool watched = false;                   // a buoy there tells when it changes, so it is no older than the light (D432)
   std::int64_t propellantSpareTenths = 0; // what the base's region holds above its reserve
   std::vector<std::int32_t> thrusts = {CommonLogic::MILLI_G_PER_G}; // what they may fly at, the fastest first (D425)
+  bool canRunDark = false; // the drive is researched, and the way there is long enough to coast (D434)
 };
 
 /// What a base has to inspect the site at a body with (D423): the survey ship docked there, or when the one at
@@ -734,14 +735,16 @@ struct StrikeChoice
 {
   std::size_t ships = 0;
   std::int32_t thrustMilliG = CommonLogic::MILLI_G_PER_G;
+  bool runsDark = false; // at 1 g and then dark (D434)
   CommonLogic::AcceptedOdds odds = CommonLogic::DEFAULT_ACCEPTED_ODDS;
   CommonLogic::EndCondition end = CommonLogic::EndCondition::ReturnAfterEngagement;
 
   [[nodiscard]] friend bool operator==(const StrikeChoice&, const StrikeChoice&) noexcept = default;
 };
 
-/// The most raiders _ships guard ships fight at _odds; nothing where they fight any number.
-[[nodiscard]] std::optional<std::int32_t> MostFought(std::size_t _ships, CommonLogic::AcceptedOdds _odds) noexcept;
+/// The most raiders _ships guard ships fight at _odds, landing dark or not (D434); nothing where they
+/// fight any number.
+[[nodiscard]] std::optional<std::int32_t> MostFought(std::size_t _ships, CommonLogic::AcceptedOdds _odds, bool _runsDark = false) noexcept;
 
 /// The few words that say why _option may not be sent: "It is a survey ship: it cannot found."
 [[nodiscard]] std::wstring SendRefusalText(const SendOption& _option);
