@@ -6,6 +6,7 @@
 #include "BoardSheet.h"
 #include "GroundSheet.h"
 #include "EventRail.h"
+#include "GuardSheet.h"
 #include "OfferSheet.h"
 #include "PlanSheet.h"
 #include "SupplySheet.h"
@@ -93,6 +94,7 @@ struct BaseLayout
   std::optional<NeuronClient::Rect> lightNote;         // the title's "Light to" row, which opens its note when tapped (D313)
   std::optional<NeuronClient::Rect> plan;              // a governed colony's plan, in its place (SB.9)
   std::optional<NeuronClient::Rect> supplyRule;        // home's supply rule, under its ships (SB.4)
+  std::optional<NeuronClient::Rect> guardOrders;       // what its guard ships do by themselves, under that (D433)
 };
 
 /// How far the fingers of one pinch must close, as a share of how far apart they started, before the
@@ -179,6 +181,15 @@ public:
   [[nodiscard]] const CommonLogic::GovernorPlan& SupplyEdit() const noexcept
   {
     return m_supply.Edit();
+  }
+  /// Whether the sheet of home's guard orders is open, and the orders as edited on it (D433, ADR-100).
+  [[nodiscard]] bool GuardsOpen() const noexcept
+  {
+    return m_guards.IsOpen();
+  }
+  [[nodiscard]] const CommonLogic::GuardOrders& GuardsEdit() const noexcept
+  {
+    return m_guards.Edit();
   }
   /// The request whose sheet is open, while one is (SB.6).
   [[nodiscard]] std::optional<std::uint32_t> Requesting() const noexcept
@@ -321,6 +332,8 @@ private:
   [[nodiscard]] float ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
   /// Whether the ships panel ends in home's supply rule: at home, once the seat knows a colony.
   [[nodiscard]] static bool SupplyRow(const BaseSnapshot& _base) noexcept;
+  /// Whether it ends in home's guard orders: the same, once a half of them is researched (D433).
+  [[nodiscard]] static bool GuardsRow(const BaseSnapshot& _base) noexcept;
   /// Opens the board in the sheet's place, closing any other sheet.
   void OpenBoard() noexcept;
   /// The ground below the home station (C-61), in the sheet's place, every other sheet closed.
@@ -398,6 +411,7 @@ private:
   RequestSheet m_request;
   PlanSheet m_plan;     // a governed colony's plan (SB.9)
   SupplySheet m_supply; // home's supply rule (SB.4)
+  GuardSheet m_guards;  // what home's guard ships do by themselves (D433)
   BoardSheet m_board;   // every module and level (Game/Station-Work.md, "The board")
   GroundSheet m_ground; // the ground below the home station (Game/Station-Work.md, "The ground")
   SendSheet m_send;

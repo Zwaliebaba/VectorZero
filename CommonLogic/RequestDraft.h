@@ -56,7 +56,8 @@ enum class RequestStanding : std::uint8_t
   Asks,         // it is the seat's to answer
   Answered,     // the seat has answered it, or changed the project it asks about (D431)
   WithGovernor, // the time to answer is over: its governor takes it, and the word of it is on its way
-  Taken         // the governor took it, and the seat has heard so
+  Taken,        // the governor took it, and the seat has heard so
+  Relieved      // home's relief order sent the guards it asked for, and the seat has heard so (D433)
 };
 [[nodiscard]] RequestStanding StandingOf(const PlaceView& _view, const RequestReport& _report, SimTime _now);
 

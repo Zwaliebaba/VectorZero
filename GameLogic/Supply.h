@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GuardOrders.h"
 #include "Ids.h"
 #include "Tuning.h"
 
@@ -38,6 +39,28 @@ struct Haul
   std::uint8_t convoyCount = 1;
 
   [[nodiscard]] friend bool operator==(const Haul&, const Haul&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// The rule a region that is not a colony has given its guard ships (D433), listed once a region.
+struct HeldGuardOrders
+{
+  CommonLogic::PlaceId region;
+  CommonLogic::GuardOrders rule;
+
+  [[nodiscard]] friend bool operator==(const HeldGuardOrders&, const HeldGuardOrders&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// A guard ship flying with a freighter that is hauling (D433), until the freighter lands.
+struct Escort
+{
+  std::uint32_t guard = 0;
+  std::uint32_t freighter = 0;
+
+  [[nodiscard]] friend bool operator==(const Escort&, const Escort&) noexcept = default;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

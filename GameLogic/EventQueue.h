@@ -65,9 +65,10 @@ enum class EventKind : std::uint8_t
   InspectionDone = 41,         // subject: the survey ship; value: when its inspection ends, in ms
   RequestTaken = 42,           // subject: the request: its governor takes it, if no answer has come (D431)
   BuoyLooks = 43,              // subject: the buoy, a ship; value: when its watch ends, in ms (D432)
+  ReliefHears = 44,            // subject: a request for reinforcements; value: the region whose guards may go (D433)
 };
 
-inline constexpr std::uint8_t EVENT_KIND_COUNT = 44;
+inline constexpr std::uint8_t EVENT_KIND_COUNT = 45;
 
 /// How ResponseApplies packs a situation and a response into one value.
 inline constexpr std::int64_t RESPONSE_SLOTS = 16;

@@ -91,6 +91,8 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 
 **Decided (D149). Convoy escort is ADR-012's Escort aim, unlocked by research.** The Convoy escort item (D108) unlocks the Escort aim for a guard ship. A convoy is met only at the ends of its flight (ADR-011). B scripts no raid on a convoy.
 
+**Amended (D433).** The item also gives home a standing order: guards fly with each loaded freighter without being asked (`Stage-A.md` 2.2). B still scripts no raid on a convoy.
+
 **Why.** It reuses the escort already built, and B's threat is the raid on the colony (D150).
 
 **Set aside:**
@@ -105,6 +107,8 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 **Decided (D150). B's raids.** A's raid on day 9 stays. One scripted raid falls on the colony in week 4: strength 1, launched at 10:00 on day 24 from the raiders' base and landing at 22:38 on day 26 (D213, `Outpost-Modules.md` 3.1). It is sized so that a colony with neither Defences nor a request for reinforcements answered is besieged and sacked, Arden's half of what lies above the reserve (`Outpost-Modules.md` 3.1), and a colony that digs in or is reinforced holds. That is the harm D137 deferred to B, inside D12's week. The raid stands so through G1B, whose logs are read for who was away when it fell (D267).
 
 **Amended (D431).** A colony's request for Defences left unanswered for twelve hours is taken by its governor (`Stage-A.md` 2.3), so the sack falls on a player who refused it and not on one who was away.
+
+**Amended (D433).** With the Relief standing order researched and given, home answers a colony's request for reinforcements by itself (`Stage-A.md` 2.2).
 
 **Why.** It tests the governor's temperament and its request for reinforcements (D111, D114) against a real loss.
 

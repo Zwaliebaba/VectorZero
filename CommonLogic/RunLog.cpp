@@ -35,10 +35,11 @@ constexpr std::array<std::string_view, SITUATION_KIND_COUNT> SITUATION_WORDS = {
                                                                                 "settlement-threatened", "convoy-threatened", "supply-low"};
 
 constexpr std::array<std::string_view, ORDER_KIND_COUNT> ORDER_KIND_WORDS = {
-  "ask-for-detail", "set-standing-answer", "set-accepted-odds",   "answer",         "operation",       "hold-convoy", "send-freighter",
-  "build-strength", "build-sensor",        "point-array",         "build",          "cancel-build",    "build-ship",  "cancel-ship",
-  "send-ship",      "take-opportunity",    "decline-opportunity", "start-research", "cancel-research", "set-plan",    "set-supply-rule",
-  "answer-request", "send-cargo",          "move-works",          "move-foot",      "set-run",         "prospect",    "build-parts"};
+  "ask-for-detail",  "set-standing-answer", "set-accepted-odds",   "answer",         "operation",       "hold-convoy", "send-freighter",
+  "build-strength",  "build-sensor",        "point-array",         "build",          "cancel-build",    "build-ship",  "cancel-ship",
+  "send-ship",       "take-opportunity",    "decline-opportunity", "start-research", "cancel-research", "set-plan",    "set-supply-rule",
+  "answer-request",  "send-cargo",          "move-works",          "move-foot",      "set-run",         "prospect",    "build-parts",
+  "set-guard-orders"};
 
 constexpr std::array<std::string_view, ORDER_ORIGIN_COUNT> ORDER_ORIGIN_WORDS = {"player", "offer", "request", "report", "hint"};
 

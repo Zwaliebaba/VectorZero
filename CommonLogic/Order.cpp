@@ -4,11 +4,21 @@
 
 #include "SaveArchive.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <initializer_list>
 
 namespace CommonLogic
 {
+
+namespace
+{
+
+/// More than any number of a guard rule, so that one read from disk is refused and not wrapped.
+constexpr std::uint32_t GUARD_NUMBER_OUT_OF_RANGE = 1'000;
+
+} // namespace
 
 void Order::Serialize(NeuronCore::SaveArchive& _archive)
 {
@@ -34,7 +44,11 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   std::uint32_t convoyOnDisk = answerOrder ? static_cast<std::uint32_t>(answer) : cargoOrder ? cargoPropellantTenths : convoy;
   // A ship's thrust takes the pool's place as well (D425).
   const bool sendOrder = kind == OrderKind::SendShip;
-  std::uint32_t poolOnDisk = cargoOrder ? cargoMaterialsTenths : sendOrder ? static_cast<std::uint32_t>(thrustMilliG) : pool;
+  const bool guardOrder = kind == OrderKind::SetGuardOrders;
+  std::uint32_t poolOnDisk = cargoOrder   ? cargoMaterialsTenths
+                             : sendOrder  ? static_cast<std::uint32_t>(thrustMilliG)
+                             : guardOrder ? static_cast<std::uint32_t>(guards.reliefKeeps - RELIEF_OFF)
+                                          : pool;
   _archive.Value(convoyOnDisk);
   _archive.Value(hold);
   _archive.Value(poolOnDisk);
@@ -43,7 +57,9 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   std::uint16_t towardOnDisk = planOrder ? plan.sendTo.index : toward.index;
   ModuleKind moduleOnDisk = planOrder ? plan.project : module;
   std::int32_t siteOnDisk = planOrder ? plan.projectLevel : outpostSite;
-  std::uint32_t shipPlaceOnDisk = planOrder ? static_cast<std::uint32_t>(plan.keepDays) : shipPlace;
+  std::uint32_t shipPlaceOnDisk = planOrder    ? static_cast<std::uint32_t>(plan.keepDays)
+                                  : guardOrder ? static_cast<std::uint32_t>(guards.escorts)
+                                               : shipPlace;
   _archive.Value(towardOnDisk);
   _archive.Value(outpost);
   _archive.Value(moduleOnDisk);
@@ -74,7 +90,7 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
     request = answerOrder ? subject : 0;
     convoy = answerOrder || cargoOrder ? 0 : convoyOnDisk;
     answer = answerOrder ? static_cast<RequestAnswer>(convoyOnDisk) : RequestAnswer::None;
-    pool = cargoOrder || sendOrder ? 0 : poolOnDisk;
+    pool = cargoOrder || sendOrder || guardOrder ? 0 : poolOnDisk;
     thrustMilliG = sendOrder && poolOnDisk <= INT32_MAX ? static_cast<std::int32_t>(poolOnDisk) : OWN_THRUST;
     cargoMaterialsTenths = cargoOrder ? poolOnDisk : 0;
     cargoPropellantTenths = cargoOrder ? convoyOnDisk : 0;
@@ -83,12 +99,16 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
     toward = planOrder ? PlaceId{} : PlaceId{towardOnDisk};
     module = planOrder ? ModuleKind::Command : moduleOnDisk;
     outpostSite = planOrder ? NO_SITE : siteOnDisk;
-    shipPlace = planOrder ? 0 : shipPlaceOnDisk;
+    shipPlace = planOrder || guardOrder ? 0 : shipPlaceOnDisk;
+    // Out of range either way, and refused below, where a number is more than a rule may hold.
+    guards = guardOrder ? GuardOrders{static_cast<std::int32_t>(std::min(poolOnDisk, GUARD_NUMBER_OUT_OF_RANGE)) + RELIEF_OFF,
+                                      static_cast<std::int32_t>(std::min(shipPlaceOnDisk, GUARD_NUMBER_OUT_OF_RANGE))}
+                        : GuardOrders{};
     plan = planOrder ? GovernorPlan{static_cast<Dial>(subject), moduleOnDisk, siteOnDisk, static_cast<std::int32_t>(shipPlaceOnDisk),
                                     PlaceId{towardOnDisk}}
                      : GovernorPlan{};
   }
-  if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) ||
+  if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) || (guardOrder && !IsValidGuardOrders(guards)) ||
       (sendOrder && (subject >= TEMPERAMENT_COUNT || poolOnDisk > INT32_MAX || !IsSendThrust(thrustMilliG))) ||
       (planOrder && (subject >= DIAL_COUNT || shipPlaceOnDisk > INT32_MAX ||
                      !(kind == OrderKind::SetSupplyRule ? IsValidSupplyRule(plan) : IsValidPlan(plan)))) ||

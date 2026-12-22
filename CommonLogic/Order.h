@@ -3,6 +3,7 @@
 #include "Catalogue.h"
 #include "Fight.h"
 #include "GovernorPlan.h"
+#include "GuardOrders.h"
 #include "GovernorRequest.h"
 #include "Ids.h"
 #include "Module.h"
@@ -60,10 +61,11 @@ enum class OrderKind : std::uint8_t
   MoveFoot = 24,       // a governor: the home's foot moves to a field of the ground, as a build (C-58, D384)
   SetRun = 25,         // a governor: the home's Mine or Ice works on a site is set on a run (C-59, D378)
   Prospect = 26,       // a governor: a look of the home's Array is spent on a field of its ground (C-60, D379)
-  BuildParts = 27      // a governor: the home's Shipyard queues a batch of parts (C-66, D389)
+  BuildParts = 27,     // a governor: the home's Shipyard queues a batch of parts (C-66, D389)
+  SetGuardOrders = 28  // a governor: what the region's guard ships do by themselves (D433)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 28;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 29;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor, as does a strike a base's ships fly
@@ -120,6 +122,7 @@ struct OrderRequest
   RequestAnswer answer = RequestAnswer::None;        // AnswerRequest: the seat's answer
   std::uint32_t cargoMaterialsTenths = 0;            // SendCargo: the materials it carries, in tenths
   std::uint32_t cargoPropellantTenths = 0;           // SendCargo: the propellant it carries, in tenths
+  GuardOrders guards{};                              // SetGuardOrders: the region's new rule
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -171,6 +174,9 @@ struct Order
   // pool's place and the propellant the convoy's, which the kind does not use (ADR-060).
   std::uint32_t cargoMaterialsTenths = 0;
   std::uint32_t cargoPropellantTenths = 0;
+  // SetGuardOrders: the rule (D433). On disk the guards it keeps, from 0 for none sent, take the pool's
+  // place, and its escorts the ship's place in a queue, which the kind does not use.
+  GuardOrders guards{};
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

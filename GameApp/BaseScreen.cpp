@@ -19,8 +19,11 @@
 #include <format>
 #include <limits>
 #include <numbers>
+#include <initializer_list>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace GameApp
@@ -368,6 +371,19 @@ void DrawQueuePlace(NeuronClient::Ui& _ui, Point _at, float _mark, std::size_t _
 {
   return LabSite(_base).has_value() || !_base.research.empty();
 }
+/// The first of _labels a button of _width holds on one line, or the last where none fits.
+[[nodiscard]] std::wstring FittingLabel(const NeuronClient::Ui& _ui, float _width, std::initializer_list<std::wstring> _labels)
+{
+  for (const std::wstring& label : _labels)
+  {
+    if (_ui.Measure(label, _ui.Body(), 1.0e7f).width <= _width)
+    {
+      return label;
+    }
+  }
+  return _labels.size() == 0 ? std::wstring{} : *std::prev(_labels.end());
+}
+
 } // namespace
 
 std::vector<BaseScreen::QueueRow> BaseScreen::QueueRows(const BaseSnapshot& _base, bool _landscape)
@@ -447,6 +463,7 @@ void BaseScreen::OpenSend(const SendRequest& _request) noexcept
   m_request.Close();
   m_plan.Close();
   m_supply.Close();
+  m_guards.Close();
   m_board.Close();
   m_ground.Close();
   m_selected.reset();
@@ -477,6 +494,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_guards.Close();
     m_board.Close();
     m_ground.Close();
     m_send.Close();
@@ -490,6 +508,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_guards.Close();
     m_board.Close();
     m_ground.Close();
     m_send.Close();
@@ -503,6 +522,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_guards.Close();
     m_board.Close();
     m_ground.Close();
     m_send.Close();
@@ -517,6 +537,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_send.Close();
     m_plan.Close();
     m_supply.Close();
+    m_guards.Close();
     m_board.Close();
     m_ground.Close();
     m_request.Open(_jump.index);
@@ -538,6 +559,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_guards.Close();
     m_board.Close();
     m_ground.Close();
     m_send.Close();
@@ -629,6 +651,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_guards.Close();
     m_board.Close();
     m_ground.Close();
     m_send.Close();
@@ -683,13 +706,14 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_request.Close();
     m_plan.Close();
     m_supply.Close();
+    m_guards.Close();
     m_board.Close();
     m_ground.Close();
     m_send.Close();
   }
   const bool sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
                          m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen() ||
-                         m_board.IsOpen() || m_ground.IsOpen();
+                         m_guards.IsOpen() || m_board.IsOpen() || m_ground.IsOpen();
   // On a tablet an open sheet takes the Operations rail's place, its open column, and the rail comes back when the
   // sheet closes (D311): the station keeps the middle of the screen at its size with no sheet.
   const bool sheetOverRail = landscape && sheetOpen && _ui.Class() == NeuronClient::SizeClass::TwoPanes;
@@ -1191,6 +1215,28 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
     }
   }
+  else if (sheetArea.has_value() && m_guards.IsOpen())
+  {
+    // What home's guard ships do by themselves (D433, ADR-100): sent to its own region.
+    if (!_base.guards.has_value())
+    {
+      m_guards.Close();
+    }
+    else
+    {
+      const GuardSheetResult sheet = m_guards.Show(_ui, *sheetArea, *_base.guards, _orders.GuardOrdersLand());
+      result.refused = sheet.send.has_value();
+      if (sheet.send.has_value() && _orders.SetGuardOrders(*sheet.send))
+      {
+        result.queued = true;
+        m_guards.Close();
+      }
+      if (sheet.close)
+      {
+        m_guards.Close();
+      }
+    }
+  }
   else if (sheetArea.has_value() && m_board.IsOpen())
   {
     // The board (Game/Station-Work.md): a row it opens goes to its site's sheet, on that module's next level.
@@ -1260,7 +1306,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   result.refused = result.refused && !result.queued;
   result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
                      m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen() ||
-                     m_board.IsOpen() || m_ground.IsOpen();
+                     m_guards.IsOpen() || m_board.IsOpen() || m_ground.IsOpen();
   if (m_offersSystem)
   {
     result.system = WentOut(_ui);
@@ -3505,6 +3551,7 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       m_request.Close();
       m_send.Close();
       m_supply.Close();
+      m_guards.Close();
       m_board.Close();
       m_ground.Close();
       m_plan.Open(plan);
@@ -3598,7 +3645,8 @@ float BaseScreen::ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapsh
   const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS) * (_landscape ? 1.0f : 0.5f);
   const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
   // With no ship it is its heading alone, a count of none (D180).
-  const std::size_t rows = std::min<std::size_t>(_base.ships.size(), _landscape ? 2 : 1) + (SupplyRow(_base) ? 1 : 0);
+  const std::size_t rows =
+    std::min<std::size_t>(_base.ships.size(), _landscape ? 2 : 1) + (SupplyRow(_base) ? 1 : 0) + (GuardsRow(_base) ? 1 : 0);
   return padding * 2.0f + line * 1.4f + static_cast<float>(rows) * (_ui.TargetPixels() + padding * 0.25f);
 }
 
@@ -3693,9 +3741,13 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     }
     const Rect button = {inner.left, y, inner.right, y + target};
     m_layout.supplyRule = button;
-    const std::wstring label = shown.has_value()
-                                 ? std::format(L"Supply rule: keep {} d{}", shown->keepDays, supply.sent.has_value() ? L" · sent" : L"")
-                                 : std::format(L"Supply rule: none{}", supply.sent.has_value() ? L" · sent" : L"");
+    const std::wstring sent = supply.sent.has_value() ? L" · sent" : L"";
+    const std::wstring label =
+      FittingLabel(_ui, button.Width() - spacing * 2.0f,
+                   {shown.has_value() ? std::format(L"Supply rule: keep {} d{}", shown->keepDays, sent) : L"Supply rule: none" + sent,
+                    supply.sent.has_value() ? std::wstring(L"Supply: sent")
+                    : shown.has_value()     ? std::format(L"Supply: {} d", shown->keepDays)
+                                            : std::wstring(L"Supply: none")});
     if (_ui.Button(NeuronClient::MakeId("base-supply-rule"), button, label, NeuronClient::Emphasis::Secondary))
     {
       m_selected.reset();
@@ -3707,7 +3759,40 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       m_plan.Close();
       m_board.Close();
       m_ground.Close();
+      m_guards.Close();
       m_supply.Open(supply);
+    }
+    y = button.bottom + padding * 0.25f;
+  }
+  // What its guard ships do by themselves, under that (D433, ADR-100).
+  if (GuardsRow(_base) && _base.guards.has_value())
+  {
+    const GuardOrdersKnown& guards = *_base.guards;
+    const CommonLogic::GuardOrders& shown = guards.Chosen();
+    const Rect button = {inner.left, y, inner.right, y + target};
+    m_layout.guardOrders = button;
+    const std::wstring_view given = shown.Relieves()    ? (shown.escorts > 0 ? L"relief, escort" : L"relief")
+                                    : shown.escorts > 0 ? L"escort"
+                                                        : L"no orders";
+    const std::wstring label = FittingLabel(_ui, button.Width() - spacing * 2.0f,
+                                            {std::format(L"Guards: {}{}", given, guards.sent.has_value() ? L" · sent" : L""),
+                                             guards.sent.has_value()                 ? std::wstring(L"Guards: sent")
+                                             : shown.Relieves() && shown.escorts > 0 ? std::wstring(L"Guards: both")
+                                             : shown.Relieves() || shown.escorts > 0 ? std::format(L"Guards: {}", given)
+                                                                                     : std::wstring(L"Guards: none")});
+    if (_ui.Button(NeuronClient::MakeId("base-guard-orders"), button, label, NeuronClient::Emphasis::Secondary))
+    {
+      m_selected.reset();
+      m_sheet.Close();
+      m_answer.Close();
+      m_offer.Close();
+      m_request.Close();
+      m_send.Close();
+      m_plan.Close();
+      m_supply.Close();
+      m_board.Close();
+      m_ground.Close();
+      m_guards.Open(guards);
     }
   }
 }
@@ -3722,6 +3807,7 @@ void BaseScreen::OpenBoard() noexcept
   m_send.Close();
   m_plan.Close();
   m_supply.Close();
+  m_guards.Close();
   m_ground.Close();
   m_board.Open();
 }
@@ -3736,6 +3822,7 @@ void BaseScreen::OpenGround() noexcept
   m_send.Close();
   m_plan.Close();
   m_supply.Close();
+  m_guards.Close();
   m_board.Close();
   m_ground.Open();
 }
@@ -3743,6 +3830,11 @@ void BaseScreen::OpenGround() noexcept
 bool BaseScreen::SupplyRow(const BaseSnapshot& _base) noexcept
 {
   return _base.home && _base.supply.has_value();
+}
+
+bool BaseScreen::GuardsRow(const BaseSnapshot& _base) noexcept
+{
+  return _base.home && _base.guards.has_value();
 }
 
 } // namespace GameApp

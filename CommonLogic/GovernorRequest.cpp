@@ -54,10 +54,18 @@ void RequestReport::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(plan.projectLevel);
   _archive.Value(plan.keepDays);
   _archive.Value(plan.sendTo.index);
-  const bool wasTaken = about.state == RequestState::Closed && about.answer == RequestAnswer::Taken;
+  const bool wasTaken = about.state == RequestState::Closed && IsAnsweredWithoutTheSeat(about.answer);
   if (wasTaken)
   {
     taken.Serialize(_archive);
+  }
+  if (about.answer == RequestAnswer::Relieved)
+  {
+    _archive.Value(relief);
+    if (relief <= 0 || about.kind != RequestKind::Reinforcements)
+    {
+      _archive.Fail();
+    }
   }
   if ((!wasTaken && about.state != RequestState::OnItsWay) || (wasTaken && taken < about.heard) || !IsValidPlan(plan))
   {

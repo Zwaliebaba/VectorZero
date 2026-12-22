@@ -1546,6 +1546,29 @@ public:
     Assert::IsTrue(GameApp::RequestRailItems(feed, feed.startSinceMonday).empty(), L"Old news");
   }
 
+  // D433: reinforcements home sent by its guard orders are news, with a card that has nothing to answer.
+  TEST_METHOD(ARequestHomeRelievedIsNews)
+  {
+    RaidBench bench;
+    CommonLogic::RequestReport report = HearRequest(bench, 6, CommonLogic::RequestKind::Reinforcements);
+    report.about.state = CommonLogic::RequestState::Closed;
+    report.about.answer = CommonLogic::RequestAnswer::Relieved;
+    report.taken = bench.Now();
+    report.relief = 2;
+    CommonLogic::Message message;
+    message.payload = report;
+    bench.view.Receive(message, bench.Now());
+    GameApp::SeatFeed feed = bench.Feed();
+    const std::vector<RailItem> items = GameApp::RequestRailItems(feed, feed.startSinceMonday);
+    Assert::IsTrue(items.size() == 1 && items[0].section == RailSection::News && items[0].headline);
+    Assert::AreEqual(std::wstring(L"Home sent 2 guard ships to Marrow"), items[0].title);
+    const std::optional<GameApp::RequestCard> card = GameApp::RequestCardFor(feed, bench.Orders(), 6, RaidBench::START);
+    Assert::IsTrue(card.has_value() && !card->answerable && !card->taken && !card->drafted.has_value() && card->offers.empty());
+    Assert::IsTrue(card.has_value() && card->standing == L"Answered by your guard orders");
+    feed.now = feed.now + SimDuration::Days(8);
+    Assert::IsTrue(GameApp::RequestRailItems(feed, feed.startSinceMonday).empty(), L"Old news");
+  }
+
   TEST_METHOD(WithNothingToSendARequestCanOnlyBeRefused)
   {
     RaidBench bench;
@@ -2961,6 +2984,43 @@ public:
     supply = feed.Snapshot(report.asOf).supply;
     Assert::IsTrue(supply.has_value() && !supply->inForce.has_value() && !supply->sent.has_value(), L"Lifted");
 
+    // D433: its guard orders come with a half of them researched, are known the same way, and go to the
+    // same region; one that lapsed is news.
+    Assert::IsFalse(feed.Snapshot(report.asOf).guards.has_value(), L"Nothing researched");
+    report.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::ReliefStandingOrder)] = true;
+    feed.Read(report, report.asOf);
+    std::optional<GameApp::GuardOrdersKnown> guards = feed.Snapshot(report.asOf).guards;
+    Assert::IsTrue(guards.has_value() && guards->relief && !guards->escort && guards->Chosen() == CommonLogic::GuardOrders{});
+    const GameApp::BaseOrders guarding = feed.Orders(seat, report.asOf);
+    Assert::IsFalse(guarding.GuardOrdersLand().empty());
+    Assert::IsTrue(guarding.SetGuardOrders({1, 0}));
+    Assert::IsTrue(sent.back().kind == CommonLogic::OrderKind::SetGuardOrders && sent.back().recipient == report.region &&
+                   sent.back().guards == CommonLogic::GuardOrders{1, 0});
+    const auto recordGuards = [&](std::uint64_t _id, const CommonLogic::GuardOrders& _guards)
+    {
+      CommonLogic::Order order;
+      order.id = _id;
+      order.kind = CommonLogic::OrderKind::SetGuardOrders;
+      order.recipient = report.region;
+      order.guards = _guards;
+      view.Record(order, CommonLogic::OrderMoments{});
+    };
+    recordGuards(4, {1, 0});
+    guards = feed.Snapshot(report.asOf).guards;
+    Assert::IsTrue(guards.has_value() && guards->sent == CommonLogic::GuardOrders{1, 0} && !guards->inForce.Relieves());
+    hear(CommonLogic::OrderResult{4}, report.asOf + SimDuration::Hours(4));
+    guards = feed.Snapshot(report.asOf).guards;
+    Assert::IsTrue(guards.has_value() && !guards->sent.has_value() && guards->inForce == CommonLogic::GuardOrders{1, 0});
+    recordGuards(5, {0, 2});
+    CommonLogic::OrderResult notTaken{5};
+    notTaken.lapsed = true;
+    hear(notTaken, report.asOf + SimDuration::Hours(5));
+    feed.ReadOrders(view.Orders());
+    const BaseSnapshot after = feed.Snapshot(report.asOf + SimDuration::Hours(5));
+    Assert::IsTrue(after.guards.has_value() && after.guards->Chosen() == CommonLogic::GuardOrders{1, 0});
+    Assert::IsTrue(
+      std::ranges::any_of(after.rail, [](const RailItem& _item) { return _item.title == L"Your guard orders were not taken"; }));
+
     // A base away from home has none, nor does a colony's, and neither sends one.
     GameApp::BaseFeed away;
     away.SetNames(names);
@@ -2975,7 +3035,8 @@ public:
     governed.Read(colony, report.asOf);
     Assert::IsFalse(governed.Snapshot(report.asOf).supply.has_value());
     Assert::IsFalse(governed.Orders(seat, report.asOf).SetSupplyRule(4, report.region));
-    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::IsFalse(governed.Snapshot(report.asOf).guards.has_value());
+    Assert::AreEqual(std::size_t{2}, sent.size());
   }
 };
 
@@ -4006,17 +4067,19 @@ public:
 
   /// Home's planet screen on a tablet, its supply rule _supply, with two colonies to send to: Marrow
   /// in region 3 and Splint in region 4.
-  static void AtHome(BaseHarness& _harness, std::optional<CommonLogic::GovernorPlan> _inForce = std::nullopt)
+  static void AtHome(BaseHarness& _harness, std::optional<CommonLogic::GovernorPlan> _inForce = std::nullopt,
+                     std::optional<GameApp::GuardOrdersKnown> _guards = std::nullopt)
   {
     _harness.EditScreen().OfferSystem(true);
     _harness.AmendBase(
-      [_inForce](BaseSnapshot& _base)
+      [_inForce, _guards](BaseSnapshot& _base)
       {
         _base.home = true;
         GameApp::SupplyRuleKnown supply;
         supply.inForce = _inForce;
         supply.targets = {{CommonLogic::PlaceId{3}, L"Marrow"}, {CommonLogic::PlaceId{4}, L"Splint"}};
         _base.supply = supply;
+        _base.guards = _guards;
       });
   }
 
@@ -4079,6 +4142,61 @@ public:
     Assert::IsTrue(harness.Screen().SupplyEdit().sendTo == CommonLogic::PlaceId{3});
     static_cast<void>(harness.Tap(L"Undo"));
     Assert::IsTrue(harness.Screen().SupplyEdit().sendTo == CommonLogic::PlaceId{4});
+  }
+
+  TEST_METHOD(HomesGuardOrdersAreGivenFromUnderItsShips)
+  {
+    // D433: under the supply rule, what home's guard ships do by themselves; its sheet shows each half
+    // whose research is done, keeps its numbers to what may be sent, and sends both as one order.
+    BaseHarness harness(BASE_TABLET);
+    AtHome(harness);
+    std::vector<CommonLogic::GuardOrders> sent;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.setGuardOrders = [&](const CommonLogic::GuardOrders& _guards)
+        {
+          sent.push_back(_guards);
+          return true;
+        };
+      });
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().Layout().guardOrders.has_value(), L"Nothing researched");
+    AtHome(harness, std::nullopt, GameApp::GuardOrdersKnown{{}, std::nullopt, false, true});
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Guards: no orders"));
+    const GameApp::BaseLayout& layout = harness.Screen().Layout();
+    const NeuronClient::Rect row = layout.guardOrders.value_or(NeuronClient::Rect{});
+    const NeuronClient::Rect ships = layout.ships.value_or(NeuronClient::Rect{});
+    Assert::IsTrue(row.Height() > 0.0f && row.top >= ships.top && row.bottom <= ships.bottom, L"Inside the ships panel");
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-guard-orders")));
+    Assert::IsTrue(harness.Screen().GuardsOpen());
+    Assert::IsTrue(harness.Shows(L"WITH A LOADED FREIGHTER"));
+    Assert::IsFalse(harness.Shows(L"IF A COLONY NEEDS GUARDS"), L"Relief is not researched");
+    static_cast<void>(harness.Tap(L"Send the orders"));
+    Assert::IsTrue(sent.empty(), L"Nothing changed, nothing sent");
+    for (std::int32_t tap = 0; tap <= CommonLogic::ESCORT_MOST_GUARDS; ++tap)
+    {
+      static_cast<void>(harness.TapTarget(NeuronClient::MakeId("guard-sheet-escort", 1)));
+    }
+    Assert::AreEqual(CommonLogic::ESCORT_MOST_GUARDS, harness.Screen().GuardsEdit().escorts);
+    static_cast<void>(harness.Tap(L"Send the orders"));
+    Assert::IsTrue(sent.size() == 1 && sent[0] == CommonLogic::GuardOrders{CommonLogic::RELIEF_OFF, CommonLogic::ESCORT_MOST_GUARDS});
+    Assert::IsFalse(harness.Screen().GuardsOpen());
+
+    // Both halves, from the orders in force; an undone edit sends nothing; and a sent one shows as such.
+    AtHome(harness, std::nullopt, GameApp::GuardOrdersKnown{{1, 0}, CommonLogic::GuardOrders{0, 1}, true, true});
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Guards: sent"));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-guard-orders")));
+    Assert::IsTrue(harness.Shows(L"In force: go to a colony that asks, keep 1."));
+    Assert::IsTrue(harness.Shows(L"Sent, not yet confirmed: all go to a colony that asks, 1 with each freighter."));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("guard-sheet-relief", 0)));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("guard-sheet-relief", 0)));
+    Assert::AreEqual(CommonLogic::RELIEF_OFF, harness.Screen().GuardsEdit().reliefKeeps);
+    Assert::IsTrue(harness.Shows(L"Off: you are asked"));
+    static_cast<void>(harness.Tap(L"Undo"));
+    Assert::AreEqual(0, harness.Screen().GuardsEdit().reliefKeeps);
   }
 
   TEST_METHOD(HomesSupplyRuleIsLifted)

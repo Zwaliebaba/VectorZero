@@ -245,6 +245,7 @@
     <ClInclude Include="SiteSheet.h" />
     <ClInclude Include="Soundscape.h" />
     <ClInclude Include="SupplySheet.h" />
+    <ClInclude Include="GuardSheet.h" />
     <ClInclude Include="SystemCamera.h" />
     <ClInclude Include="SystemScene.h" />
     <ClInclude Include="SystemView.h" />
@@ -322,6 +323,7 @@
     <ClCompile Include="SiteSheet.cpp" />
     <ClCompile Include="Soundscape.cpp" />
     <ClCompile Include="SupplySheet.cpp" />
+    <ClCompile Include="GuardSheet.cpp" />
     <ClCompile Include="SystemCamera.cpp" />
     <ClCompile Include="SystemScene.cpp" />
     <ClCompile Include="SystemView.cpp" />

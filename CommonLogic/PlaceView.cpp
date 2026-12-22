@@ -453,13 +453,13 @@ void PlaceView::Receive(const ResearchReport& _report, SimTime _received)
 void PlaceView::Receive(const RequestReport& _report, SimTime _received)
 {
   // Each request is sent once, and a second report of it changes nothing, but for the one that says its
-  // governor took it (D431).
+  // governor took it (D431), or home relieved it (D433).
   const auto reading = PlaceFor(m_requests, _report.request, [](const RequestReading& _held) { return _held.report.request; });
   if (reading == m_requests.end() || reading->report.request != _report.request)
   {
     m_requests.insert(reading, RequestReading{_report, _received, {}});
   }
-  else if (_report.about.answer == RequestAnswer::Taken && reading->report.about.answer != RequestAnswer::Taken)
+  else if (IsAnsweredWithoutTheSeat(_report.about.answer) && !IsAnsweredWithoutTheSeat(reading->report.about.answer))
   {
     reading->report = _report;
     reading->told = _received;
@@ -470,7 +470,7 @@ void RequestReading::Serialize(NeuronCore::SaveArchive& _archive)
 {
   report.Serialize(_archive);
   received.Serialize(_archive);
-  if (report.about.answer == RequestAnswer::Taken)
+  if (IsAnsweredWithoutTheSeat(report.about.answer))
   {
     told.Serialize(_archive);
   }
@@ -810,6 +810,28 @@ PlaceView::PlanKnown PlaceView::PlanOf(PlaceId _colony) const
 PlaceView::PlanKnown PlaceView::SupplyRuleOf(PlaceId _region) const
 {
   return KnownOf(OrderKind::SetSupplyRule, _region);
+}
+
+PlaceView::GuardsKnown PlaceView::GuardOrdersOf(PlaceId _region) const
+{
+  GuardsKnown known;
+  for (const OrderRecord& record : m_orders)
+  {
+    if (record.order.kind != OrderKind::SetGuardOrders || record.order.recipient != _region)
+    {
+      continue;
+    }
+    if (!record.resultKnown.has_value())
+    {
+      known.sent = record.order.guards;
+    }
+    else if (!record.lapsed)
+    {
+      known.inForce = record.order.guards;
+      known.sent.reset();
+    }
+  }
+  return known;
 }
 
 PlaceView::PlanKnown PlaceView::KnownOf(OrderKind _kind, PlaceId _recipient) const

@@ -58,6 +58,8 @@ constexpr std::size_t CHARTER_BYTES = 4 + 1;
 constexpr std::size_t PASSAGE_BYTES = 4 + 1 + 2;
 constexpr std::size_t SUPPLY_RULE_BYTES = 2 + 4 + 2;
 constexpr std::size_t HAUL_BYTES = 4 + 4 + 1;
+constexpr std::size_t GUARD_ORDER_BYTES = 2 + 4 + 4;
+constexpr std::size_t ESCORT_BYTES = 4 + 4;
 // A governor's request: its kind, region and seat, two times, its state and answer, the raid's contact,
 // points and arrival, the project's module and level, the good and whether its condition cleared (SB.6).
 constexpr std::size_t REQUEST_BYTES = 1 + 2 + 2 + 8 + 8 + 1 + 1 + 2 + 4 + 8 + 1 + 4 + 1 + 1;
@@ -2012,7 +2014,200 @@ std::optional<std::uint32_t> Universe::DraftRequest(CommonLogic::PlaceId _region
   {
     ScheduleTaking(index);
   }
+  if (_request.kind == CommonLogic::RequestKind::Reinforcements)
+  {
+    for (const HeldGuardOrders& order : m_guardOrders)
+    {
+      HearForRelief(index, order.region);
+    }
+  }
   return index;
+}
+
+bool Universe::SetGuardOrders(CommonLogic::PlaceId _region, const CommonLogic::GuardOrders& _rule)
+{
+  using CommonLogic::ResearchItem;
+  // The rules are saved after the sites of the missing radio, which every run of the game keeps.
+  if (_region.index >= m_world.PlaceCount() || ColonyOf(_region) != nullptr || m_world.PlaceAt(_region).kind != PlaceKind::Region ||
+      !CommonLogic::IsValidGuardOrders(_rule) || !m_discoverySites.IsKept())
+  {
+    return false;
+  }
+  const CommonLogic::EmpireId empire = m_world.PlaceAt(_region).empire;
+  if ((_rule.Relieves() && !IsUnlocked(empire, ResearchItem::ReliefStandingOrder)) ||
+      (_rule.escorts > 0 && !IsUnlocked(empire, ResearchItem::ConvoyEscort)))
+  {
+    return false;
+  }
+  const auto held = std::ranges::find(m_guardOrders, _region, &HeldGuardOrders::region);
+  if (held != m_guardOrders.end())
+  {
+    held->rule = _rule;
+  }
+  else
+  {
+    m_guardOrders.push_back({_region, _rule});
+  }
+  for (std::uint32_t index = 0; _rule.Relieves() && index < m_requests.size(); ++index)
+  {
+    const CommonLogic::GovernorRequest& request = m_requests[index];
+    if (request.kind == CommonLogic::RequestKind::Reinforcements && request.answer == CommonLogic::RequestAnswer::None &&
+        m_world.PlaceAt(request.region).empire == empire)
+    {
+      HearForRelief(index, _region);
+    }
+  }
+  return true;
+}
+
+CommonLogic::GuardOrders Universe::GuardOrdersOf(CommonLogic::PlaceId _region) const
+{
+  const auto held = std::ranges::find(m_guardOrders, _region, &HeldGuardOrders::region);
+  return held == m_guardOrders.end() ? CommonLogic::GuardOrders{} : held->rule;
+}
+
+void Universe::HearForRelief(std::uint32_t _request, CommonLogic::PlaceId _region)
+{
+  const CommonLogic::GovernorRequest& request = m_requests[_request];
+  if (m_world.PlaceAt(request.region).empire != m_world.PlaceAt(_region).empire ||
+      !m_queue.AllOf([&](const Event& _event)
+                     { return _event.kind != EventKind::ReliefHears || _event.subject != _request || _event.value != _region.index; }))
+  {
+    return;
+  }
+  const CommonLogic::SimTime heard =
+    CommonLogic::ArrivalAtReceiver(
+      m_world.PlacePositionAt(request.region, request.drafted.InSeconds()), request.drafted,
+      [&](double _timeSeconds) { return m_world.PlacePositionAt(_region, _timeSeconds); }, m_delayScaleHundredths)
+      .arrival;
+  static_cast<void>(m_queue.Schedule(m_now, std::max({m_now, heard, request.heard}), EventKind::ReliefHears, _request, _region.index));
+}
+
+std::vector<std::uint32_t> Universe::GuardsAt(CommonLogic::PlaceId _region, CommonLogic::BodyId _body) const
+{
+  std::vector<std::uint32_t> guards;
+  for (std::uint32_t index = 0; index < m_ships.size(); ++index)
+  {
+    const Ship& ship = m_ships[index];
+    if (ship.kind == CommonLogic::ShipKind::Guard && !IsShipLost(index) && ship.force.has_value() && ship.outpost < m_outposts.size() &&
+        RegionOf(m_outposts[ship.outpost]) == _region && m_world.DockedAt(*ship.force, m_now) == _body &&
+        std::ranges::find(m_escorts, index, &Escort::guard) == m_escorts.end())
+    {
+      guards.push_back(index);
+    }
+  }
+  return guards;
+}
+
+void Universe::Relieve(std::uint32_t _request, CommonLogic::PlaceId _region)
+{
+  if (_request >= m_requests.size() || _region.index >= m_world.PlaceCount())
+  {
+    return;
+  }
+  CommonLogic::GovernorRequest& request = m_requests[_request];
+  const CommonLogic::GuardOrders rule = GuardOrdersOf(_region);
+  const Colony* const colony = ColonyOf(request.region);
+  if (!rule.Relieves() || request.answer != CommonLogic::RequestAnswer::None || colony == nullptr)
+  {
+    return;
+  }
+  const CommonLogic::BodyId from = m_world.PlaceAt(_region).body;
+  const CommonLogic::BodyId to = m_world.PlaceAt(request.region).body;
+  std::vector<std::uint32_t> guards = GuardsAt(_region, from);
+  const auto needed = static_cast<std::size_t>(std::max(1, request.raidPoints));
+  if (guards.size() < needed + static_cast<std::size_t>(rule.reliefKeeps))
+  {
+    return;
+  }
+  guards.resize(needed);
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::PlanFlight(System(), from, to, m_now, {CommonLogic::MILLI_G_PER_G, std::nullopt});
+  const Settlement& there = m_world.SettlementAt(m_outposts[colony->outpost].SettlementOf());
+  if (!flight.has_value() || flight->arrival >= request.raidArrives + CommonLogic::SiegeClock(there.kind))
+  {
+    return;
+  }
+  // All of them go or none does: fewer than the raid would be lost one by one.
+  const std::int64_t chargeTenths = ShipFlightChargeTenths(m_ships[guards.front()], *flight) * static_cast<std::int64_t>(needed);
+  if (!CanPayAboveReserves(_region, {0, chargeTenths}))
+  {
+    return;
+  }
+  std::int32_t sent = 0;
+  for (const std::uint32_t guard : guards)
+  {
+    sent += SendShip(guard, to, CommonLogic::ShipErrand::Move).has_value() ? 1 : 0;
+  }
+  if (sent == 0)
+  {
+    return;
+  }
+  request.state = CommonLogic::RequestState::Closed;
+  request.answer = CommonLogic::RequestAnswer::Relieved;
+  // Home tells the seat what it has done: a colony that asked knows by the ships that come.
+  CommonLogic::RequestReport report{_request, request, to, colony->plan, m_now, sent};
+  m_world.Tell(_region, m_world.PlacePositionAt(_region, m_now.InSeconds()), request.seat, report, m_now, m_delayScaleHundredths, m_queue);
+}
+
+void Universe::SendEscorts(std::uint32_t _freighter, CommonLogic::BodyId _to)
+{
+  const Ship& freighter = m_ships[_freighter];
+  const CommonLogic::PlaceId region = RegionOf(m_outposts[freighter.outpost]);
+  const std::int32_t escorts = GuardOrdersOf(region).escorts;
+  if (escorts <= 0)
+  {
+    return;
+  }
+  const CommonLogic::FlightProfile profile{CommonLogic::FREIGHTER_THRUST_MILLI_G, std::nullopt};
+  const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(System(), freighter.body, _to, m_now, profile);
+  std::vector<std::uint32_t> guards = GuardsAt(region, freighter.body);
+  guards.resize(std::min(guards.size(), static_cast<std::size_t>(escorts)));
+  for (const std::uint32_t guard : guards)
+  {
+    const Ship& ship = m_ships[guard];
+    const CommonLogic::ModuleCost charge{0, flight.has_value() ? ShipFlightChargeTenths(ship, *flight) : 0};
+    if (!flight.has_value() || !ship.force.has_value() || !CanPayAboveReserves(region, charge))
+    {
+      return;
+    }
+    Exchange(region, charge, {});
+    for (Operation& operation : m_operations)
+    {
+      operation.Release(*this, *ship.force);
+    }
+    static_cast<void>(m_world.Dispatch(*ship.force, _to, profile, m_now, m_delayScaleHundredths, m_queue));
+    m_escorts.push_back({guard, _freighter});
+  }
+}
+
+std::vector<std::uint32_t> Universe::ReleaseEscorts(std::uint32_t _freighter)
+{
+  std::vector<std::uint32_t> guards;
+  std::erase_if(m_escorts,
+                [&](const Escort& _escort)
+                {
+                  if (_escort.freighter == _freighter)
+                  {
+                    guards.push_back(_escort.guard);
+                  }
+                  return _escort.freighter == _freighter;
+                });
+  return guards;
+}
+
+void Universe::SendEscortsHome(std::span<const std::uint32_t> _guards, CommonLogic::BodyId _body)
+{
+  for (const std::uint32_t guard : _guards)
+  {
+    const Ship& ship = m_ships[guard];
+    const CommonLogic::BodyId home = m_world.SettlementAt(m_outposts[ship.outpost].SettlementOf()).body;
+    // One its base cannot pay for stays until it is sent for.
+    if (!IsShipLost(guard) && ship.force.has_value() && m_world.DockedAt(*ship.force, m_now) == _body && _body != home)
+    {
+      static_cast<void>(SendShip(guard, home, CommonLogic::ShipErrand::Move).has_value());
+    }
+  }
 }
 
 void Universe::TellRequest(std::uint32_t _request)
@@ -2180,6 +2375,11 @@ void Universe::StartHaul(std::uint32_t _ship, CommonLogic::BodyId _to, std::arra
 {
   const Ship& ship = m_ships[_ship];
   Deliver(_from[1], -_chargeTenths);
+  // Its escorts leave first, and so land just before it does (ADR-012).
+  if (m_world.HostilesAt(ship.body, ship.empire, m_now).empty())
+  {
+    SendEscorts(_ship, _to);
+  }
   const auto first = static_cast<std::uint32_t>(m_convoys.size());
   std::uint8_t count = 0;
   for (const auto& [from, into, amount] : {std::tuple{_from[0], _into[0], _loadTenths[0]}, std::tuple{_from[1], _into[1], _loadTenths[1]}})
@@ -2211,6 +2411,10 @@ void Universe::StartHaul(std::uint32_t _ship, CommonLogic::BodyId _to, std::arra
   {
     m_hauls.push_back({_ship, first, count});
     m_ships[_ship].state = ShipState::Hauling;
+  }
+  else
+  {
+    std::erase_if(m_escorts, [_ship](const Escort& _escort) { return _escort.freighter == _ship; });
   }
   ReportOutposts(RegionOf(m_outposts[ship.outpost])); // its base's report shows it under way (ADR-034)
 }
@@ -2996,7 +3200,9 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   // The raiders' bases follow the raid sources the same way, where the universe keeps them.
   // The sites of the missing radio follow the bases the same way, where the universe keeps them, and
   // the seats' readings of their records with them.
+  // What the regions' guard ships do by themselves, and the escorts, follow the chronicles the same way.
   const bool discoverySites = m_discoverySites.IsKept();
+  const bool guardOrders = !m_guardOrders.empty();
   const bool raiderBases = m_raiderBases.IsKept() || discoverySites;
   const bool raidSources = m_world.KnowsRaidSources() || raiderBases;
   const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty() ||
@@ -3039,9 +3245,15 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
       m_world.SerializeDiscoveries(_archive);
     }
     // The chronicles, last: a save from before them ends here.
-    if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : m_world.KeepsChronicle())
+    if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : m_world.KeepsChronicle() || guardOrders)
     {
       m_world.SerializeChronicles(_archive);
+    }
+    // The guard ships' rules, last: a save from before them ends here.
+    if ((_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : guardOrders) &&
+        (!SerializeItems(_archive, m_guardOrders, GUARD_ORDER_BYTES) || !SerializeItems(_archive, m_escorts, ESCORT_BYTES)))
+    {
+      return;
     }
   }
   if (_archive.IsReading() && _archive.IsGood())
@@ -3339,6 +3551,10 @@ bool Universe::IsConsistent() const
         return _event.subject < m_requests.size() && CommonLogic::IsTakenUnanswered(m_requests[_event.subject]) &&
                m_requests[_event.subject].answer != CommonLogic::RequestAnswer::Taken &&
                _event.time > CommonLogic::AnswerUntil(m_requests[_event.subject]) && ++requestsTaken[_event.subject] == 1;
+      // A region that may relieve hears of a request for reinforcements once (D433).
+      case EventKind::ReliefHears:
+        return _event.subject < m_requests.size() && m_requests[_event.subject].kind == CommonLogic::RequestKind::Reinforcements &&
+               std::ranges::any_of(m_guardOrders, [&](const HeldGuardOrders& _order) { return _order.region.index == _event.value; });
       case EventKind::GovernorLooks:
         return _event.subject < looks.size() && IsLookedAt(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}) &&
                ++looks[_event.subject] == 1;
@@ -3682,8 +3898,7 @@ bool Universe::IsConsistent() const
       if (index >= m_requests.size() || m_world.SeatPlace(m_requests[index].seat) != id ||
           reading.report.about.kind != m_requests[index].kind || reading.report.about.region != m_requests[index].region ||
           reading.received != m_requests[index].heard ||
-          (reading.report.about.answer == CommonLogic::RequestAnswer::Taken &&
-           m_requests[index].answer != CommonLogic::RequestAnswer::Taken) ||
+          (CommonLogic::IsAnsweredWithoutTheSeat(reading.report.about.answer) && m_requests[index].answer != reading.report.about.answer) ||
           reading.told > m_now)
       {
         return false;
@@ -3702,6 +3917,30 @@ bool Universe::IsConsistent() const
         m_world.PlaceAt(rule.sendTo).empire != m_world.PlaceAt(rule.region).empire ||
         std::ranges::any_of(m_supplyRules.begin(), m_supplyRules.begin() + static_cast<std::ptrdiff_t>(index),
                             [&](const SupplyRule& _earlier) { return _earlier.region == rule.region; }))
+    {
+      return false;
+    }
+  }
+  // A guard rule is of a region that is not a colony's, listed once; and an escort is a guard ship flying
+  // with a freighter that is hauling, listed once (D433).
+  for (std::size_t index = 0; index < m_guardOrders.size(); ++index)
+  {
+    const CommonLogic::PlaceId region = m_guardOrders[index].region;
+    if (region.index >= m_world.PlaceCount() || ColonyOf(region) != nullptr || m_world.PlaceAt(region).kind != PlaceKind::Region ||
+        std::ranges::any_of(m_guardOrders.begin(), m_guardOrders.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const HeldGuardOrders& _earlier) { return _earlier.region == region; }))
+    {
+      return false;
+    }
+  }
+  for (std::size_t index = 0; index < m_escorts.size(); ++index)
+  {
+    const Escort& escort = m_escorts[index];
+    if (escort.guard >= m_ships.size() || escort.freighter >= m_ships.size() ||
+        m_ships[escort.guard].kind != CommonLogic::ShipKind::Guard || m_ships[escort.guard].outpost >= m_outposts.size() ||
+        m_ships[escort.freighter].state != ShipState::Hauling ||
+        std::ranges::any_of(m_escorts.begin(), m_escorts.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const Escort& _earlier) { return _earlier.guard == escort.guard; }))
     {
       return false;
     }
@@ -4019,6 +4258,9 @@ void Universe::Fire(const Event& _event)
   case EventKind::BuoyLooks:
     FireBuoyLooks(_event.subject);
     return;
+  case EventKind::ReliefHears:
+    Relieve(_event.subject, CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.value)});
+    return;
   case EventKind::RequestTaken:
     if (_event.subject < m_requests.size())
     {
@@ -4218,7 +4460,10 @@ void Universe::FireConvoyArrives(std::uint32_t _convoy, CommonLogic::SimTime _ar
   m_hauls.erase(haul);
   m_ships[freighter].state = ShipState::Docked;
   m_ships[freighter].body = landed;
+  // Its escorts are free before it takes its next step, so that they fly with a cargo it loads there.
+  const std::vector<std::uint32_t> escorts = ReleaseEscorts(freighter);
   FreighterDocked(freighter);
+  SendEscortsHome(escorts, landed);
   if (m_ships[freighter].outpost < m_outposts.size())
   {
     ReportOutposts(RegionOf(m_outposts[m_ships[freighter].outpost]));
@@ -4391,6 +4636,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::InspectionDone:
   case EventKind::RequestTaken:
   case EventKind::BuoyLooks:
+  case EventKind::ReliefHears:
     break;
   }
 }

@@ -3,6 +3,7 @@
 #include "Catalogue.h"
 #include "GovernorPlan.h"
 #include "GovernorRequest.h"
+#include "GuardOrders.h"
 #include "Module.h"
 #include "Order.h"
 #include "OutpostReport.h"
@@ -372,6 +373,23 @@ struct SupplyRuleKnown
   std::vector<SupplyTarget> targets;                // the colonies it may send to, never empty
 };
 
+/// What home's guard ships do by themselves as the seat knows it (D433, ADR-100): from the seat's own
+/// records of its guard orders (PlaceView::GuardOrdersOf), not from a report, and which halves of them
+/// its research has opened.
+struct GuardOrdersKnown
+{
+  CommonLogic::GuardOrders inForce;             // the last taken, none until one is
+  std::optional<CommonLogic::GuardOrders> sent; // later ones on their way, their result not yet heard
+  bool relief = false;                          // Relief standing order is researched
+  bool escort = false;                          // Convoy escort is researched
+
+  /// The orders the seat last chose: those sent, or else those in force.
+  [[nodiscard]] const CommonLogic::GuardOrders& Chosen() const noexcept
+  {
+    return sent.has_value() ? *sent : inForce;
+  }
+};
+
 /// The plan in a line: "Grow · Mine 3 · keep 2 days, the rest home".
 [[nodiscard]] std::wstring PlanText(const CommonLogic::GovernorPlan& _plan, const std::wstring& _sendTo);
 
@@ -423,6 +441,8 @@ struct BaseSnapshot
   // The supply rule of a region the seat runs itself, once it knows a colony to send to (SB.4); the
   // planet screen sets it at home.
   std::optional<SupplyRuleKnown> supply;
+  // What home's guard ships do by themselves, once a half of it is researched and the seat knows a colony (D433).
+  std::optional<GuardOrdersKnown> guards;
   // A raid on this base as the seat last heard it (C-06, D284), for the station's states (C-17): a siege standing since
   // this hour, and the hour output returns after a sack. Nothing where neither stands.
   std::optional<CommonLogic::SimTime> siegeSince;
@@ -962,6 +982,19 @@ struct BaseOrders
   bool SetSupplyRule(std::int32_t _keepDays, CommonLogic::PlaceId _sendTo) const
   {
     return setSupplyRule ? setSupplyRule(_keepDays, _sendTo) : false;
+  }
+
+  /// What home's guard ships do by themselves (D433, ADR-100): when an order sent now lands and its result
+  /// is heard, in words, and sending one (OrderKind::SetGuardOrders). True when sent.
+  std::function<std::wstring()> guardOrdersLand;
+  std::function<bool(const CommonLogic::GuardOrders&)> setGuardOrders;
+  [[nodiscard]] std::wstring GuardOrdersLand() const
+  {
+    return guardOrdersLand ? guardOrdersLand() : std::wstring{};
+  }
+  bool SetGuardOrders(const CommonLogic::GuardOrders& _guards) const
+  {
+    return setGuardOrders ? setGuardOrders(_guards) : false;
   }
 };
 

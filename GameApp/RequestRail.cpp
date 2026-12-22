@@ -28,7 +28,7 @@ using CommonLogic::SimDuration;
 
 using CommonLogic::RequestStanding;
 
-/// How long the rail keeps the news that a governor took a request.
+/// How long the rail keeps the news that a governor took a request, or that home relieved it.
 constexpr SimDuration TAKEN_NEWS_FOR = SimDuration::Days(7);
 
 [[nodiscard]] std::wstring StandingText(RequestStanding _standing)
@@ -43,6 +43,8 @@ constexpr SimDuration TAKEN_NEWS_FOR = SimDuration::Days(7);
     return L"With its governor";
   case RequestStanding::Taken:
     return L"Answered by its governor";
+  case RequestStanding::Relieved:
+    return L"Answered by your guard orders";
   }
   return {};
 }
@@ -88,6 +90,13 @@ constexpr SimDuration TAKEN_NEWS_FOR = SimDuration::Days(7);
     return colony + L" asks to found";
   }
   return colony + L" asks";
+}
+
+/// What home's guard orders did about it: "Home sent 1 guard ship to Marrow" (D433).
+[[nodiscard]] std::wstring ReliefTitle(const CommonLogic::RequestReport& _report, const SeatFeed& _feed)
+{
+  return std::format(L"Home sent {} guard ship{} to {}", _report.relief, _report.relief == 1 ? L"" : L"s",
+                     BodyName(*_feed.system, _report.body));
 }
 
 /// Why it asks, as the governor put it.
@@ -152,6 +161,10 @@ constexpr SimDuration TAKEN_NEWS_FOR = SimDuration::Days(7);
   if (_standing == RequestStanding::Taken)
   {
     return L"No answer came in time, so its governor did it. It stands unless you change the plan.";
+  }
+  if (_standing == RequestStanding::Relieved)
+  {
+    return L"Your guard orders sent them as the request was heard. They stay there until you send them on.";
   }
   if (_standing == RequestStanding::WithGovernor)
   {
@@ -225,6 +238,20 @@ std::vector<RailItem> RequestRailItems(const SeatFeed& _feed, SimDuration _start
       }
       continue;
     }
+    if (standing == RequestStanding::Relieved)
+    {
+      if (_feed.now - reading.told < TAKEN_NEWS_FOR)
+      {
+        item.section = RailSection::News;
+        item.title = ReliefTitle(reading.report, _feed);
+        item.detail = L"It asked for reinforcements, and your guard orders answered.";
+        item.at = reading.told;
+        item.headline = _feed.now - reading.told < HEADLINE_FOR;
+        item.jump = RequestJump(reading.report);
+        items.push_back(std::move(item));
+      }
+      continue;
+    }
     // A request is a decision: reinforcements by when the raid could arrive, Defences by when its governor
     // takes it, the rest with no deadline.
     item.section = RailSection::Decision;
@@ -276,6 +303,11 @@ std::optional<RequestCard> RequestCardFor(const SeatFeed& _feed, const SeatOrder
     card.asks =
       std::format(L"A raid of strength {} could reach {} from {}. It had asked you to change its project.", report.about.raidPoints,
                   BodyName(*_feed.system, report.body), DayClockText(report.about.raidArrives, _startSinceMonday));
+    card.offers.clear();
+  }
+  if (standing == RequestStanding::Relieved)
+  {
+    card.title = ReliefTitle(report, _feed);
     card.offers.clear();
   }
   if (card.drafted.has_value() && card.drafted->kind == CommonLogic::OrderKind::SendCargo)

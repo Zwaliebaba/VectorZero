@@ -233,6 +233,9 @@
     <ClInclude Include="GovernorPlan.h">
       <Filter>Outpost</Filter>
     </ClInclude>
+    <ClInclude Include="GuardOrders.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClInclude Include="GovernorRequest.h">
       <Filter>Outpost</Filter>
     </ClInclude>
