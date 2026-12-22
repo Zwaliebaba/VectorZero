@@ -16,6 +16,7 @@
 #include "DrawList.h"
 #include "FirstWeek.h"
 #include "HostedRun.h"
+#include "KnownSystem.h"
 #include "ModelTable.h"
 #include "GltfModel.h"
 #include "MeshStarShadow.h"
@@ -794,7 +795,7 @@ struct RunSystemScene
   GameLogic::HostedRun& run;
   CommonLogic::SimTime now;
   GameApp::SystemScreen screen;
-  CommonLogic::StarSystem system = CommonLogic::MakeSystem(run.Brief().system);
+  GameApp::KnownSystem known;
   std::int64_t wallMilliseconds = 1'000'000;
   // Forces the seat is told of on top of the run's view, for a scene the first week has none for
   // (D415): the view and the brief are copied each frame, each report told as its trip left.
@@ -828,7 +829,7 @@ struct RunSystemScene
         seat.view = &heardView;
         seat.brief = &heardBrief;
       }
-      seat.system = &system;
+      seat.system = &known.Of(run.Brief().system, seat.view, now);
       seat.location = run.SeatNow();
       seat.now = now;
       seat.delayScaleHundredths = run.DelayScaleHundredths();
@@ -851,6 +852,7 @@ struct RunSystemScene
     made.chooseBody = [this](const std::string& _name)
     {
       // A body by its name, or else a group's primary by its group's, as a tap on its disc chooses it.
+      const CommonLogic::StarSystem& system = known.Of(run.Brief().system, &run.View(), now);
       if (const std::optional<CommonLogic::BodyId> body = system.FindBody(_name); body.has_value())
       {
         screen.ChooseBody(*body);
@@ -967,6 +969,48 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
     return std::nullopt;
   }
   return held;
+}
+
+/// A first week with a Shipyard and a survey ship built at Cradle, restored into _run on day 10 at 09:00:
+/// the raids of days 3 and 9 have shown where they fly from (D418). With _sent, the ship went there then,
+/// and it is an hour after its report reached Cradle. The time the run is restored at, or nothing when a
+/// step is refused.
+[[nodiscard]] std::optional<CommonLogic::SimTime> TraceRaids(GameLogic::HostedRun& _run, bool _sent)
+{
+  GameLogic::FirstWeek week =
+    GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+  GameLogic::Universe& universe = week.universe;
+  if (!universe.AdvanceTo(Minutes(1)) || !universe.OrderBuild(week.start.outpost, CommonLogic::ModuleKind::Shipyard, 3).has_value() ||
+      !universe.AdvanceTo(GameLogic::FirstWeekTime(3, 0)) ||
+      !universe.OrderShip(week.start.outpost, CommonLogic::ShipKind::Survey).has_value())
+  {
+    return std::nullopt;
+  }
+  CommonLogic::SimTime now = GameLogic::FirstWeekTime(10, 9);
+  if (!universe.AdvanceTo(now))
+  {
+    return std::nullopt;
+  }
+  if (_sent)
+  {
+    const auto lands = universe.SendShip(0, week.raiders.base, CommonLogic::ShipErrand::Survey);
+    if (!lands.has_value())
+    {
+      return std::nullopt;
+    }
+    now = *lands + CommonLogic::SimDuration::Hours(1);
+    if (!universe.AdvanceTo(now))
+    {
+      return std::nullopt;
+    }
+  }
+  const NeuronCore::SaveArchive saved = universe.Save();
+  if (!_run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) ||
+      !_run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+  {
+    return std::nullopt;
+  }
+  return now;
 }
 
 // The scenes of the charter's hint, each named by its step: PlayToCharterStep.
@@ -1190,7 +1234,7 @@ struct RunArrivalScene
         GameApp::SeatFeed seat;
         seat.view = &system.run.View();
         seat.brief = &system.run.Brief();
-        seat.system = &system.system;
+        seat.system = &system.known.Of(seat.brief->system, seat.view, system.now);
         seat.location = system.run.SeatNow();
         if (arrival.Show(_ui, _ui.Bounds(), GameApp::ArrivalBase(seat), system.wallMilliseconds).begun)
         {
@@ -1216,7 +1260,8 @@ void Usage()
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-colony|system-run-day14|system-run-charter-<step>|system-run-first-<run|look|move>|base-run-requests|"
+    "system-run-offers|system-run-colony|system-run-day14|system-run-raid-source|system-run-base-found|system-run-charter-<step>|system-"
+    "run-first-<run|look|move>|base-run-requests|"
     "topbar-stores|"
     "base-shield-1..5|base-shield-struck|"
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
@@ -1473,6 +1518,16 @@ int Run(int _argc, char** _argv)
       return 1;
     }
     now = *held;
+    run.CatchUp(now);
+  }
+  else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found")
+  {
+    const std::optional<CommonLogic::SimTime> traced = TraceRaids(run, scenario == "system-run-base-found");
+    if (!traced.has_value())
+    {
+      return 1;
+    }
+    now = *traced;
     run.CatchUp(now);
   }
   else if (scenario == "system-run-day14")
@@ -1798,7 +1853,7 @@ int Run(int _argc, char** _argv)
       // The first week has no guard (D415): one of two told of on top, away on its trip from Cradle. A
       // shadow left an hour and 40 minutes ago to pass the raiders' scout 20 minutes from now; a scout
       // left for Veil 9 hours ago, and is braking for home.
-      const CommonLogic::StarSystem& system = runSystem->system;
+      const CommonLogic::StarSystem& system = runSystem->known.Of(run.Brief().system, &run.View(), now);
       const CommonLogic::BodyId home = run.View().Outposts().front().report.body;
       std::optional<CommonLogic::Trip> trip;
       std::string name;

@@ -2,7 +2,6 @@
 
 #include "Client.h"
 
-#include "Arden.h"
 #include "BodyCard.h"
 #include "Monitor.h"
 #include "GltfModel.h"
@@ -226,8 +225,7 @@ void LoadStation(StationLoad& _load) noexcept
 
 Client::Client()
   : m_ui([this](std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidthPixels)
-         { return m_text.Measure(_text, _style, _maxWidthPixels); }),
-    m_system(CommonLogic::MakeArden())
+         { return m_text.Measure(_text, _style, _maxWidthPixels); })
 {
 }
 
@@ -1060,14 +1058,9 @@ void Client::ShowLightFaults()
 
 const CommonLogic::StarSystem& Client::SystemOf(const SeatFeed& _feed)
 {
-  // The map follows the run: the system its brief names, made once when it changes (ADR-035).
+  // The map follows the run: the system its brief names, made again when it changes (ADR-035).
   const CommonLogic::SystemKind kind = _feed.brief != nullptr ? _feed.brief->system : CommonLogic::SystemKind::Arden;
-  if (kind != m_systemKind)
-  {
-    m_system = CommonLogic::MakeSystem(kind);
-    m_systemKind = kind;
-  }
-  return m_system;
+  return m_system.Of(kind, _feed.view, _feed.now);
 }
 
 double Client::ShowBase()
@@ -1075,8 +1068,8 @@ double Client::ShowBase()
   // The first week: the system screen, over what the seat was told (SA.8, ADR-037). It opens on the
   // seat's own outpost (ADR-034), and shows the home group's map until the view has heard of one.
   SeatFeed seat = m_runHost.seat();
-  seat.system = &SystemOf(seat);
   seat.now = m_clock.Now();
+  seat.system = &SystemOf(seat);
   const std::optional<BodyCard> before = m_systemScreen.ShownCard();
   const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, m_ui.Now());
   m_systemShown = true;

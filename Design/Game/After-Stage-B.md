@@ -1,6 +1,6 @@
 # Vector:Zero: After Stage B
 
-**Status.** Two decisions stand on this page, taken by the owner on 14 December 2026. D268: a run goes on past day 28, two candidate aims are named for the stage after B, and the choice between them is made when G1B closes. D279: the tester's brief names neither aim. Everything under **Proposed** is the leader's and is no rule until the owner takes it. The page is item N-04 of [the plan](../Plan.md), from the review's P-14 ([Reviews/2026-12-14/ProposedDesignChanges.md](../Reviews/2026-12-14/ProposedDesignChanges.md)). The stage itself is designed after G1B, on pages under `Design/Game/` (D273).
+**Status.** Two decisions of 14 December 2026 and one of 22 December, all the owner's, stand on this page. D268: a run goes on past day 28, two candidate aims are named for the stage after B, and the choice between them is made when G1B closes. D279: the tester's brief names neither aim. D418: the raiders' base is brought forward and built first. Everything under **Proposed** is the leader's and is no rule until the owner takes it. The page is item N-04 of [the plan](../Plan.md), from the review's P-14 ([Reviews/2026-12-14/ProposedDesignChanges.md](../Reviews/2026-12-14/ProposedDesignChanges.md)). The stage itself is designed after G1B, on pages under `Design/Game/` (D273).
 
 ## 1. The run goes on
 
@@ -8,7 +8,7 @@
 
 **Why.** A G1B player reaches day 29 on the day the gate closes, into weeks where the model has 20 to 24 visits of 28 holding stream cards only (`Reviews/2026-12-14/OwnerDecisionBacklog.md:73`). Saying nothing leaves the player to find that out; building month 2 before G1B delays the gate that is next.
 
-**What it does not change.** Nothing after day 28 is a gate's evidence, and no rule changes on day 29. Nothing is built for the days after 28 before G1B closes: G0 and G1B are played on one build, and nothing goes into it between G0's first day and G1B's close (`Plan.md`, section 5).
+**What it does not change.** Nothing after day 28 is a gate's evidence, and no rule changes on day 29. Nothing is built for the days after 28 before G1B closes: G0 and G1B are played on one build, and nothing goes into it between G0's first day and G1B's close (`Plan.md`, section 5). The raiders' base is the exception the owner made on 22 December 2026 (D418, section 2).
 
 **Decided (D279). What a tester is told,** in the brief, before the run starts: "The run does not end on day 28. Nothing after day 28 is judged. The stage after this one takes you somewhere." The brief names neither aim, so that the answer to "What will you do next week?" at G1B's debrief is unprompted (section 3). The gates are played by the owner alone (D372), so nobody is briefed for them and that question is not asked.
 
@@ -25,6 +25,16 @@
 **What it would be.** The first operation a player drafts (D40, S-02 of the plan): an aim, a force and thrust, an end, dated expectations. The player risks only what they chose to send (D11). It reopens D150's set-aside, "a raiders' base that can be found and struck, as Arden's is" (`Stage-B.md` 2.12, under D150).
 
 **Through the wreck.** The raiders killed the first expedition and still live off its wrecks (D277). Their base is where they live, so it is where the question the premise left open is answered: who the raiders are, and why they stay. D344 decides the answer, the enemy of an old war, and ring 3 is proposed as where the ruler learns it (`Game/Story-Arc.md`, section 4).
+
+**Decided (D418). It is built now, ahead of the cut and of G1B's close, in four parts:** finding it, planning a strike on it, the report of the battle, and what its fall changes. The first part is built. A raid is traced to where it came from, and a survey ship is sent there.
+
+- **Traced.** The first light of a raid's drive says where it was lit. When a region first hears of a contact burning within 100,000 km of the base, it tells its seats at once where the raiders fly from: the body, and its orbit round Hollin. In the first week the scout of day 3 shows it, and the raids of days 9 and 24 show it again.
+- **On the map from stage B.** From day 8 at 19:00 the system map draws the body as RAID SOURCE, "Raiders lit their drives here · not surveyed", and the rail's news says it was traced. Stage A's week is as it was.
+- **Surveyed.** Only a survey ship is sent there. It takes about two days at 1 g. It lands, its report leaves, and the raiders destroy it. The report gives the strength that holds the base. With its light, four minutes later, the body is named RAIDERS' BASE, "Guard 3 when surveyed", and the ship's berth is free. A base that nothing holds spares the ship.
+- **What the player is told of the risk.** The news of the trace says a survey ship may not come back.
+- **The strength is as old as the survey.** It counts every raider at the base then, so before day 24 it includes the force that waits to fly to Marrow.
+
+Set aside: a look of the Array spent on the traced place, which costs no ship and says nothing of the guard; and the base found by itself once two raids are traced, which asks nothing of the player.
 
 ### Tessaly Reach
 

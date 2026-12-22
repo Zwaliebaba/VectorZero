@@ -1271,6 +1271,88 @@ public:
       Assert::AreEqual(std::ptrdiff_t{0}, opened(from), L"A raider at its base was read as inbound to Cradle.");
     }
   }
+
+  // D418: the first light of the scout's drive says where the raiders fly from, and the seat is told it
+  // with the track: the base's own id and orbit, and that the raid of day 9 showed it again.
+  TEST_METHOD(TheFirstLightOfARaidSaysWhereItFliesFrom)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    GameLogic::Universe& universe = week.universe;
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(3, 10)));
+    Assert::IsTrue(universe.View(week.seat).RaidSources().empty(), L"Nothing before the scout is seen");
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(3, 10, 10)));
+    Assert::IsTrue(universe.View(week.seat).Find(week.raiders.raids.at(GameLogic::FIRST_WEEK_SCOUT)) != nullptr);
+    const CommonLogic::RaidSourceReading* source = universe.View(week.seat).FindRaidSource(week.raiders.base);
+    Assert::IsTrue(source != nullptr && universe.View(week.seat).RaidSources().size() == 1);
+    const CommonLogic::BoundGroup& truth = universe.System().GroupAt(universe.System().BodyAt(week.raiders.base).group);
+    Assert::IsTrue(truth.parent == source->report.parent);
+    Assert::AreEqual(truth.orbit.radiusMeters, source->report.orbit.radiusMeters);
+    Assert::AreEqual(truth.orbit.periodSeconds, source->report.orbit.periodSeconds);
+    Assert::AreEqual(truth.orbit.phaseAtStartRadians, source->report.orbit.phaseAtStartRadians);
+    Assert::IsTrue(source->report.lit < FirstWeekTime(3, 10, 1), L"Its light left as the drive was lit");
+    const SimTime heard = source->received;
+
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(9, 10, 10)));
+    source = universe.View(week.seat).FindRaidSource(week.raiders.base);
+    Assert::IsTrue(source != nullptr && source->report.contact == week.raiders.raids.at(GameLogic::FIRST_WEEK_RAID));
+    Assert::IsTrue(source->received == heard, L"It was first heard of on day 3");
+    Assert::AreEqual(universe.StateHash(), SaveAndLoad(universe).StateHash());
+  }
+
+  // ADR-090: the sources are the save's last bytes. A save without them, as one from before D418, reads
+  // back, and is given what its tracks show.
+  TEST_METHOD(ASaveFromBeforeTheRaidSourcesIsGivenThem)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    Assert::IsTrue(week.universe.AdvanceTo(FirstWeekTime(4, 0)));
+    const NeuronCore::SaveArchive written = week.universe.Save();
+    // A count a place, and one reading of 46 bytes at the seat.
+    const std::size_t section = week.universe.Truth().PlaceCount() * 8 + 46;
+    const std::vector<std::byte> before(written.Bytes().begin(), written.Bytes().end() - static_cast<std::ptrdiff_t>(section));
+    auto reader = NeuronCore::SaveArchive::ForReading(before);
+    const std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
+    Assert::IsTrue(loaded.has_value(), L"The save without the section was refused");
+    const CommonLogic::RaidSourceReading* source = loaded->View(week.seat).FindRaidSource(week.raiders.base);
+    Assert::IsTrue(source != nullptr && source->report.contact == week.raiders.raids.at(GameLogic::FIRST_WEEK_SCOUT));
+    Assert::IsTrue(source->report.lit == FirstWeekTime(3, 10));
+  }
+
+  // D418: a survey ship sent there tells what holds the base, and is destroyed. Its base holds its berth,
+  // and it takes no order, until the light of the report has come.
+  TEST_METHOD(ASurveyOfTheRaidersBaseTellsItsGuardAndCostsTheShip)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    GameLogic::Universe& universe = week.universe;
+    Assert::IsTrue(universe.AdvanceTo(SimTime::Start() + SimDuration::Minutes(1)));
+    Assert::IsTrue(universe.OrderBuild(week.start.outpost, ModuleKind::Shipyard, 3).has_value());
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(3, 0)));
+    Assert::IsTrue(universe.OrderShip(week.start.outpost, CommonLogic::ShipKind::Survey).has_value());
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(10, 9)));
+    const auto lands = universe.SendShip(0, week.raiders.base, CommonLogic::ShipErrand::Survey);
+    Assert::IsTrue(lands.has_value());
+
+    const SimTime landed = *lands + SimDuration::Minutes(1);
+    Assert::IsTrue(universe.AdvanceTo(landed));
+    Assert::IsTrue(universe.View(week.seat).FindSurvey(week.raiders.base) == nullptr, L"Its light is on the way");
+    Assert::IsFalse(universe.IsShipLost(0), L"And no one knows it is lost");
+    Assert::IsTrue(universe.SendShip(0, week.cradle).error_or(CommonLogic::SendRefusal::NoSuchShip) == CommonLogic::SendRefusal::NotDocked);
+    GameLogic::Universe loaded = SaveAndLoad(universe);
+
+    const SimTime heard = *lands + SimDuration::Minutes(10);
+    for (GameLogic::Universe* each : {&universe, &loaded})
+    {
+      Assert::IsTrue(each->AdvanceTo(heard));
+      const CommonLogic::SurveyReading* survey = each->View(week.seat).FindSurvey(week.raiders.base);
+      Assert::IsTrue(survey != nullptr && !survey->report.settledBy.has_value());
+      // The guard, and the force that waits there for the raid of day 24.
+      Assert::AreEqual(CommonLogic::FIRST_WEEK_RAIDER_BASE_GUARD_POINTS + CommonLogic::COLONY_RAID_STRENGTH_POINTS,
+                       survey->report.guardPoints.value_or(0));
+      Assert::IsTrue(each->IsShipLost(0));
+      Assert::IsTrue(each->View(week.seat).Outposts().front().report.fleet.empty(), L"Its base reports the berth free");
+      Assert::IsTrue(each->IsConsistent());
+    }
+    Assert::AreEqual(universe.StateHash(), loaded.StateHash());
+  }
 };
 
 } // namespace GameLogicTests

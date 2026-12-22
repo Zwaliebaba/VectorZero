@@ -192,6 +192,7 @@
     <ClInclude Include="Arrival.h" />
     <ClInclude Include="ArrivalScreen.h" />
     <ClInclude Include="BodyCard.h" />
+    <ClInclude Include="KnownSystem.h" />
     <ClInclude Include="BriefingText.h" />
     <ClInclude Include="ChamberlainRail.h" />
     <ClInclude Include="Client.h" />
@@ -268,6 +269,7 @@
     <ClCompile Include="Arrival.cpp" />
     <ClCompile Include="ArrivalScreen.cpp" />
     <ClCompile Include="BodyCard.cpp" />
+    <ClCompile Include="KnownSystem.cpp" />
     <ClCompile Include="BriefingText.cpp" />
     <ClCompile Include="ChamberlainRail.cpp" />
     <ClCompile Include="Client.cpp" />

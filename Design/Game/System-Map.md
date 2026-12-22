@@ -89,7 +89,7 @@ B adds two:
 | Band | What it shows | What must be legible (texts in the draw list) |
 |---|---|---|
 | **G, Cradle's group** | The moons apart: the first-visit composition. | "CRADLE · YOU" and "home base · live"; VEIL with its line; HOLLIN; every own ship and contact in view, tagged; Valen's edge light and tag; pointers to Marrow and Tessaly Reach (compact on the phone, D204). |
-| **N, Hollin's neighbourhood** | Marrow, the raiders' base once known, and the approaches. | HOLLIN with its count and "· YOU"; MARROW with its distance, light and report age; the scout, in plain words with its earliest arrival; the survey ship in flight to Marrow. |
+| **N, Hollin's neighbourhood** | Marrow, the raiders' base once a raid is traced to it (D418), and the approaches. | HOLLIN with its count and "· YOU"; MARROW with its distance, light and report age; the scout, in plain words with its earliest arrival; the survey ship in flight to Marrow. |
 | **W, the whole known system** | Valen, Hollin and Tessaly Reach. | VALEN; "HOLLIN · 3 moons · YOU" ("HOLLIN · YOU" since D236); TESSALY REACH with its distance, light and report age. |
 
 - **G and N carry every decision in A and B. W carries none.**

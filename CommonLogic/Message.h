@@ -80,13 +80,14 @@ enum class MessageKind : std::uint8_t
   SurveyReport = 12,  // SA.3 (ADR-032)
   // D120, D140 (ADR-033)
   OpportunityReport = 13,
-  ResearchReport = 14, // the Lab's queue, to the seats (ADR-031, "research orders")
-  RequestReport = 15,  // a colony governor's request, to the seat it asks (SB.6, ADR-061)
+  ResearchReport = 14,   // the Lab's queue, to the seats (ADR-031, "research orders")
+  RequestReport = 15,    // a colony governor's request, to the seat it asks (SB.6, ADR-061)
+  RaidSourceReport = 16, // where raiders fly from, to the seats (D418, ADR-090)
 };
 
-using MessagePayload =
-  std::variant<TrackReport, Order, Acknowledgement, DetailReport, LastTransmission, OrderResult, SettlementReport, Identification,
-               SituationReport, Summary, OperationReport, OutpostReport, SurveyReport, OpportunityReport, ResearchReport, RequestReport>;
+using MessagePayload = std::variant<TrackReport, Order, Acknowledgement, DetailReport, LastTransmission, OrderResult, SettlementReport,
+                                    Identification, SituationReport, Summary, OperationReport, OutpostReport, SurveyReport,
+                                    OpportunityReport, ResearchReport, RequestReport, RaidSourceReport>;
 
 inline constexpr std::uint8_t MESSAGE_KIND_COUNT = static_cast<std::uint8_t>(std::variant_size_v<MessagePayload>);
 

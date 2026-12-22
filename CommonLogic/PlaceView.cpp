@@ -38,6 +38,7 @@ constexpr std::size_t SETTLEMENT_READING_BYTES = (2 + 8 + 1 + 8 + 4 + 8 + 1) + 8
 constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
 constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1 + 1)) + 8;
 constexpr std::size_t SURVEY_READING_BYTES = (2 + 8 + 1 + 1) + 8;
+constexpr std::size_t RAID_SOURCE_READING_BYTES = (2 + 2 + 8 + 2 + 3 * 8) + 8;
 constexpr std::size_t OPPORTUNITY_READING_BYTES = (4 + 2 + (1 + 1 + 2 + 3 * 8 + 1 + 1) + 1) + 8;
 // The request's index, the request as drafted, the colony's body and its plan, and when it arrived.
 constexpr std::size_t REQUEST_READING_BYTES = (4 + (1 + 2 + 2 + 8 + 8 + 1 + 1 + 2 + 4 + 8 + 1 + 4 + 1 + 1) + 2 + (1 + 1 + 4 + 4 + 2)) + 8;
@@ -437,6 +438,41 @@ const RequestReading* PlaceView::FindRequest(std::uint32_t _request) const noexc
 {
   const auto found = std::ranges::lower_bound(m_requests, _request, {}, [](const RequestReading& _held) { return _held.report.request; });
   return found != m_requests.end() && found->report.request == _request ? &*found : nullptr;
+}
+
+void PlaceView::Receive(const RaidSourceReport& _report, SimTime _received)
+{
+  // A later raid shows it again: what was seen last is kept, and when it was first heard of.
+  const auto reading = PlaceFor(m_raidSources, _report.body, [](const RaidSourceReading& _held) { return _held.report.body; });
+  if (reading == m_raidSources.end() || reading->report.body != _report.body)
+  {
+    m_raidSources.insert(reading, RaidSourceReading{_report, _received});
+  }
+  else if (reading->report.lit < _report.lit)
+  {
+    reading->report = _report;
+  }
+}
+
+void RaidSourceReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
+void PlaceView::SerializeRaidSources(NeuronCore::SaveArchive& _archive)
+{
+  if (SerializeItems(_archive, m_raidSources, RAID_SOURCE_READING_BYTES) && _archive.IsReading() &&
+      !StrictlyRising(m_raidSources, [](const RaidSourceReading& _reading) { return _reading.report.body; }))
+  {
+    _archive.Fail();
+  }
+}
+
+const RaidSourceReading* PlaceView::FindRaidSource(BodyId _body) const noexcept
+{
+  const auto found = std::ranges::lower_bound(m_raidSources, _body, {}, [](const RaidSourceReading& _held) { return _held.report.body; });
+  return found != m_raidSources.end() && found->report.body == _body ? &*found : nullptr;
 }
 
 void ResearchReading::Serialize(NeuronCore::SaveArchive& _archive)

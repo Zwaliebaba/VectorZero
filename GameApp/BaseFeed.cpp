@@ -1034,8 +1034,18 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
       // A send of one errand, one way, and one for each temperament of governor where it founds a
       // colony under the charter, or carries a new governor to one.
       std::vector<std::pair<CommonLogic::ShipErrand, std::optional<CommonLogic::Temperament>>> sends;
+      // Where raiders fly from, only a survey ship is sent, once; any other ship is shown why not (D418).
+      const bool source = m_names.view != nullptr && m_names.view->FindRaidSource(to) != nullptr;
+      if (source && _request.to.has_value())
+      {
+        sends.emplace_back(CommonLogic::ShipErrand::Survey, std::nullopt);
+      }
       for (const CommonLogic::ShipErrand errand : errands)
       {
+        if (source && (_request.to.has_value() || errand != CommonLogic::ShipErrand::Survey))
+        {
+          continue;
+        }
         if (errand == CommonLogic::ShipErrand::Found && chartered && !system.SameGroup(m_report->body, to))
         {
           for (const CommonLogic::Temperament temperament : CommonLogic::TEMPERAMENTS)
@@ -1071,6 +1081,10 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         if (to == ship.body)
         {
           option.refusal = CommonLogic::SendRefusal::AlreadyThere;
+        }
+        else if (errand == CommonLogic::ShipErrand::Survey && ship.kind != CommonLogic::ShipKind::Survey)
+        {
+          option.refusal = CommonLogic::SendRefusal::WrongKind;
         }
         else if (errand == CommonLogic::ShipErrand::Found && !system.SameGroup(m_report->body, to) && !chartered)
         {

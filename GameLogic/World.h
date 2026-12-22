@@ -599,6 +599,16 @@ public:
   /// universe writes them with its requests, in format 14's trailing section (ADR-061).
   void SerializeRequestReadings(NeuronCore::SaveArchive& _archive);
 
+  /// Each place's raid source readings, in the order of the places, which the universe writes last of
+  /// all (ADR-090).
+  void SerializeRaidSources(NeuronCore::SaveArchive& _archive);
+  /// Whether any place holds one.
+  [[nodiscard]] bool KnowsRaidSources() const noexcept;
+  /// Gives a loaded world whose save is from before them the sources its places' tracks show: of every
+  /// raid a seat holds a track of that burned from its start, the body it flew from, as if heard when it
+  /// left (ADR-090).
+  void MendRaidSources(CommonLogic::SimTime _now);
+
   /// What a loaded world must satisfy beyond its bytes reading cleanly: every name it holds names
   /// something that exists, and nothing has been sent from the future.
   [[nodiscard]] bool IsConsistent(CommonLogic::SimTime _now) const;
@@ -650,6 +660,14 @@ private:
   /// enemy, and its own forces, with _involved among them whatever became of them (D51).
   void ReportFromSettlement(CommonLogic::BodyId _body, bool _fought, std::span<const CommonLogic::ForceId> _involved,
                             CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
+  /// The first body added to the build's Valen, which is the raiders' base (AddLoneBody), and what a
+  /// region says of it as where raiders fly from: its orbit round the group it is a moon of (D418).
+  [[nodiscard]] std::optional<CommonLogic::BodyId> FirstLoneBody() const;
+  [[nodiscard]] std::optional<CommonLogic::RaidSourceReport> RaidSourceAt(CommonLogic::BodyId _body, CommonLogic::ForceId _contact,
+                                                                          CommonLogic::SimTime _lit) const;
+  /// Where _report shows its contact's drive lit, when that is at the raiders' base.
+  [[nodiscard]] std::optional<CommonLogic::RaidSourceReport> RaidSourceSeen(const CommonLogic::TrackReport& _report) const;
 
   CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
   CommonLogic::StarSystem m_system;

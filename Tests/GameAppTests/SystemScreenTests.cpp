@@ -13,6 +13,7 @@
 #include "Framing.h"
 #include "Flight.h"
 #include "Input.h"
+#include "KnownSystem.h"
 #include "Ledger.h"
 #include "LightDelay.h"
 #include "MapMarks.h"
@@ -683,6 +684,82 @@ public:
       bench.screen.ChooseBody(splint.value_or(BodyId{}));
       static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
       Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->name == L"Splint");
+    }
+  }
+
+  TEST_METHOD(WhereRaidersFlyFromJoinsTheMapAtStageBAndIsNamedByASurvey)
+  {
+    // D418: the body the raiders were seen to leave is on the map from stage B, under the id the run gives
+    // it, as a raid source only a survey ship is sent to; the survey's report names it the raiders' base,
+    // with its guard, and nothing more is sent there.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      const BodyId source{static_cast<std::uint16_t>(CommonLogic::MakeSystem(CommonLogic::SystemKind::ValenWithSplint).BodyCount())};
+      CommonLogic::RaidSourceReport traced;
+      traced.body = source;
+      traced.contact = CommonLogic::ForceId{4};
+      traced.lit = bench.now;
+      traced.parent = bench.valen.FindGroup("Hollin").value_or(CommonLogic::GroupId{});
+      traced.orbit = CommonLogic::Orbit::Circular(CommonLogic::METERS_PER_AU * 0.5, 1.0e18, 1.0, true);
+      bench.Hear(traced, bench.now);
+
+      GameApp::KnownSystem known;
+      Assert::AreEqual(std::size_t{bench.valen.BodyCount()}, known.Of(CommonLogic::SystemKind::Valen, &bench.view, bench.now).BodyCount(),
+                       L"Not in stage A");
+      bench.now = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS);
+      bench.brief.system = CommonLogic::SystemKind::ValenWithSplint;
+      bench.valen = known.Of(bench.brief.system, &bench.view, bench.now);
+      Assert::IsTrue(bench.valen.FindBody("Raid source") == std::optional<BodyId>{source});
+
+      bench.OnTheMap();
+      bench.screen.ChooseBody(source);
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      GameApp::BodyCard card = bench.screen.ShownCard().value_or(GameApp::BodyCard{});
+      Assert::IsTrue(card.name == L"Raid source" && card.canSend);
+      Assert::IsTrue(card.kind == L"Raiders lit their drives here · not surveyed");
+
+      // A guard ship and a survey ship docked: the sheet refuses the one and sends the other.
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = bench.cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = bench.now;
+      report.fleet = {{7, CommonLogic::ShipKind::Guard, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle},
+                      {8, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle}};
+      bench.Hear(report, bench.now);
+      std::vector<CommonLogic::OrderRequest> sent;
+      bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
+      {
+        sent.push_back(_request);
+        return std::optional<std::uint64_t>{sent.size()};
+      };
+      static_cast<void>(bench.Tap(L"Send a ship here"));
+      Assert::IsTrue(bench.Shows(L"Only a survey ship surveys."));
+      static_cast<void>(bench.Tap(L"Send"));
+      Assert::AreEqual(std::size_t{1}, sent.size());
+      const CommonLogic::OrderRequest order = sent.empty() ? CommonLogic::OrderRequest{} : sent.front();
+      Assert::IsTrue(order.kind == CommonLogic::OrderKind::SendShip && order.ship == 8 && order.site == source &&
+                     order.errand == CommonLogic::ShipErrand::Survey);
+
+      CommonLogic::SurveyReport survey;
+      survey.body = source;
+      survey.surveyed = bench.now;
+      survey.guardPoints = 3;
+      bench.Hear(survey, bench.now);
+      bench.valen = known.Of(bench.brief.system, &bench.view, bench.now);
+      static_cast<void>(bench.Frame());
+      card = bench.screen.ShownCard().value_or(GameApp::BodyCard{});
+      Assert::IsTrue(card.body == source && card.name == L"Raiders' base" && card.kind == L"Guard 3 when surveyed");
+      Assert::IsFalse(card.canSend);
+
+      const std::vector<GameApp::RailItem> news = GameApp::OutcomeRailItems(bench.Feed(), {});
+      const auto told = [&](std::wstring_view _title, std::wstring_view _detail) {
+        return std::ranges::any_of(news, [&](const GameApp::RailItem& _item) { return _item.title == _title && _item.detail == _detail; });
+      };
+      Assert::IsTrue(told(L"Raiders' base found", L"The raiders fly from here. Guard 3. They destroyed the survey ship."));
+      Assert::IsTrue(
+        told(L"Raid source traced", L"Raiders lit their drives there. A survey ship can tell what it is, but may not come back."));
     }
   }
 

@@ -655,7 +655,16 @@ void World::Deliver(PlaceId _place, std::uint64_t _messageId, SimTime _now, std:
     return;
   }
 
+  // The first a region hears of a contact may show where it lit its drive (D418).
+  const auto* first = std::get_if<CommonLogic::TrackReport>(&message.payload);
+  const std::optional<CommonLogic::RaidSourceReport> source =
+    first != nullptr && place.kind == PlaceKind::Region && place.view.Find(first->contact) == nullptr ? RaidSourceSeen(*first)
+                                                                                                      : std::nullopt;
   place.view.Receive(message, _now);
+  if (source.has_value())
+  {
+    Broadcast(_place, *source, _now, _delayScaleHundredths, _queue);
+  }
   if (place.kind == PlaceKind::Seat && m_recorder != nullptr)
   {
     m_recorder->Believed(message, _now, m_system);
@@ -682,6 +691,75 @@ void World::Deliver(PlaceId _place, std::uint64_t _messageId, SimTime _now, std:
     if (m_places[seat.index].empire == empire && (urgent || !IsFar(_place, seat, _now, _delayScaleHundredths)))
     {
       Send(message.payload, here, _place, seat, _now, _delayScaleHundredths, _queue);
+    }
+  }
+}
+
+std::optional<CommonLogic::BodyId> World::FirstLoneBody() const
+{
+  // Valen's raids alone: the Ruler's Desk stays as it is (D86).
+  const std::size_t built = CommonLogic::IsValen(m_systemKind) ? CommonLogic::MakeSystem(m_systemKind).BodyCount() : m_system.BodyCount();
+  return built < m_system.BodyCount() ? std::optional<CommonLogic::BodyId>{CommonLogic::BodyId{static_cast<std::uint16_t>(built)}}
+                                      : std::nullopt;
+}
+
+std::optional<CommonLogic::RaidSourceReport> World::RaidSourceAt(CommonLogic::BodyId _body, ForceId _contact, SimTime _lit) const
+{
+  const CommonLogic::BoundGroup& group = m_system.GroupAt(m_system.BodyAt(_body).group);
+  if (!group.parent.has_value())
+  {
+    return std::nullopt;
+  }
+  return CommonLogic::RaidSourceReport{_body, _contact, _lit, *group.parent, group.orbit};
+}
+
+std::optional<CommonLogic::RaidSourceReport> World::RaidSourceSeen(const CommonLogic::TrackReport& _report) const
+{
+  if (!_report.inView || _report.braking || _report.brightness == CommonLogic::Brightness::Coasting)
+  {
+    return std::nullopt;
+  }
+  constexpr double WITHIN_METERS = CommonLogic::RAID_SOURCE_SEEN_WITHIN_KILOMETERS * CommonLogic::METERS_PER_KILOMETER;
+  const std::optional<CommonLogic::BodyId> body = FirstLoneBody();
+  if (!body.has_value() || Distance(m_system.BodyPositionAt(*body, _report.lightLeft.InSeconds()), _report.positionMeters) > WITHIN_METERS)
+  {
+    return std::nullopt;
+  }
+  return RaidSourceAt(*body, _report.contact, _report.lightLeft);
+}
+
+void World::MendRaidSources(SimTime _now)
+{
+  const std::optional<CommonLogic::BodyId> body = FirstLoneBody();
+  if (!body.has_value())
+  {
+    return;
+  }
+  for (Place& place : m_places)
+  {
+    if (place.kind != PlaceKind::Seat)
+    {
+      continue;
+    }
+    for (const CommonLogic::Track& track : place.view.Tracks())
+    {
+      if (track.contact.index >= m_forces.size())
+      {
+        continue;
+      }
+      const Force& force = m_forces[track.contact.index];
+      const std::optional<CommonLogic::Flight>& left =
+        force.previousLeg.has_value() && force.previousLeg->from == *body ? force.previousLeg : force.flight;
+      if (!left.has_value() || left->from != *body || left->profile.burnEachEnd.has_value() || left->departure > _now)
+      {
+        continue;
+      }
+      if (const std::optional<CommonLogic::RaidSourceReport> source = RaidSourceAt(*body, track.contact, left->departure))
+      {
+        CommonLogic::Message message;
+        message.payload = *source;
+        place.view.Receive(message, left->departure);
+      }
     }
   }
 }
@@ -2057,6 +2135,19 @@ void World::SerializeRequestReadings(NeuronCore::SaveArchive& _archive)
   }
 }
 
+void World::SerializeRaidSources(NeuronCore::SaveArchive& _archive)
+{
+  for (Place& place : m_places)
+  {
+    place.view.SerializeRaidSources(_archive);
+  }
+}
+
+bool World::KnowsRaidSources() const noexcept
+{
+  return std::ranges::any_of(m_places, [](const Place& _place) { return !_place.view.RaidSources().empty(); });
+}
+
 void World::Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format)
 {
   // The system the world is in, which the loader builds afresh (SA.4, ADR-033; universe format 12).
@@ -2354,6 +2445,21 @@ bool World::IsConsistent(SimTime _now) const
   const std::size_t bodies = m_system.BodyCount();
   const auto forceExists = [this](ForceId _force) { return _force.index < m_forces.size(); };
   const auto placeExists = [this](PlaceId _place) { return _place.index < m_places.size(); };
+
+  // Where raiders fly from is the one body added to Valen, a moon of a group before it (D418).
+  const std::optional<CommonLogic::BodyId> loneBody = FirstLoneBody();
+  for (const Place& place : m_places)
+  {
+    if (!std::ranges::all_of(place.view.RaidSources(),
+                             [&](const CommonLogic::RaidSourceReading& _source)
+                             {
+                               return _source.report.body == loneBody && _source.report.parent.index < m_system.GroupCount() &&
+                                      forceExists(_source.report.contact) && _source.report.lit <= _now && _source.received <= _now;
+                             }))
+    {
+      return false;
+    }
+  }
 
   for (const Force& force : m_forces)
   {

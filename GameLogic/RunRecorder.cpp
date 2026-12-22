@@ -527,8 +527,14 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   }
   if (const auto* survey = std::get_if<CommonLogic::SurveyReport>(&_payload); survey != nullptr)
   {
-    return std::format("{} surveyed at {}{}", BodyName(_system, survey->body), runTime(survey->surveyed),
-                       survey->settledBy.has_value() ? std::format(", settled by empire {}", survey->settledBy->index) : std::string());
+    return std::format("{} surveyed at {}{}{}", BodyName(_system, survey->body), runTime(survey->surveyed),
+                       survey->settledBy.has_value() ? std::format(", settled by empire {}", survey->settledBy->index) : std::string(),
+                       survey->guardPoints.has_value() ? std::format(", guard {}, ship lost", *survey->guardPoints) : std::string());
+  }
+  if (const auto* source = std::get_if<CommonLogic::RaidSourceReport>(&_payload); source != nullptr)
+  {
+    return std::format("contact {} lit its drive at {} at {}", source->contact.index, BodyName(_system, source->body),
+                       runTime(source->lit));
   }
   if (const auto* opportunity = std::get_if<CommonLogic::OpportunityReport>(&_payload); opportunity != nullptr)
   {
