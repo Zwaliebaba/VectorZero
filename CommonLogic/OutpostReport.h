@@ -75,12 +75,13 @@ struct QueuedShipReport
 /// renumbered.
 enum class ShipStatus : std::uint8_t
 {
-  Docked = 0,  // at its body
-  Flying = 1,  // on its flight, to `to`, landing at `lands`
-  Founding = 2 // a settler founding a settlement at its body until `foundingDone`
+  Docked = 0,    // at its body
+  Flying = 1,    // on its flight, to `to`, landing at `lands`
+  Founding = 2,  // a settler founding a settlement at its body until `foundingDone`
+  Inspecting = 3 // a survey ship inspecting the site at its body until `ends`
 };
 
-inline constexpr std::uint8_t SHIP_STATUS_COUNT = 3;
+inline constexpr std::uint8_t SHIP_STATUS_COUNT = 4;
 // The status byte's top bit, saved: a ship's departure time follows its report (ADR-065).
 inline constexpr std::uint8_t SHIP_DEPARTS_FLAG = 0x80;
 // A queued build's kind byte's top bit: its site follows, for a works beyond the first of its kind;
@@ -103,7 +104,7 @@ struct ShipReport
   ShipStatus status = ShipStatus::Docked;
   BodyId body;                 // docked or founding there; flying, where its flight left from
   BodyId to;                   // flying: where it lands
-  std::optional<SimTime> ends; // flying: when it lands; founding: when the founding is done
+  std::optional<SimTime> ends; // flying: when it lands; founding: when the founding is done; inspecting: when it is docked again
   ShipErrand errand = ShipErrand::Move;
   // Flying: when it left, so that the seat can plan its flight again and draw it on the way (SB.8,
   // D251). Carried by a flag in the status byte, so a report without it keeps stage A's bytes

@@ -31,6 +31,7 @@ constexpr std::int32_t DEGREES_PER_TURN = 360;
 constexpr double RADIANS_PER_DEGREE = std::numbers::pi / 180.0;
 constexpr std::uint8_t STANDS_FLAG = 1;
 constexpr std::uint8_t RAIDS_RECUR_FLAG = 2;
+constexpr std::uint8_t NOT_KEPT_FLAG = 4;
 constexpr std::int32_t APART_STEP_DEGREES = 5;
 
 /// The raids of the bases, and the raiders that move between them, burn all the way.
@@ -298,11 +299,17 @@ bool RaiderBases::IsConsistent(const Universe& _universe, const PendingEvents& _
 
 void RaiderBases::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  auto flags = static_cast<std::uint8_t>((m_standing.has_value() ? STANDS_FLAG : 0) | (m_raidsRecur ? RAIDS_RECUR_FLAG : 0));
+  auto flags =
+    static_cast<std::uint8_t>(!m_kept ? NOT_KEPT_FLAG : (m_standing.has_value() ? STANDS_FLAG : 0) | (m_raidsRecur ? RAIDS_RECUR_FLAG : 0));
   _archive.Value(flags);
-  if (!_archive.IsGood() || flags > (STANDS_FLAG | RAIDS_RECUR_FLAG))
+  if (!_archive.IsGood() || flags > NOT_KEPT_FLAG)
   {
     _archive.Fail();
+    return;
+  }
+  // A universe that keeps none writes so only where a later section follows this one.
+  if (flags == NOT_KEPT_FLAG)
+  {
     return;
   }
   std::uint16_t body = m_standing.has_value() ? m_standing->index : std::uint16_t{0};

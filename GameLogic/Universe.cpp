@@ -1021,6 +1021,11 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
       entry.status = CommonLogic::ShipStatus::Founding;
       entry.ends = ship.foundingDone;
     }
+    else if (ship.state == ShipState::Inspecting)
+    {
+      entry.status = CommonLogic::ShipStatus::Inspecting;
+      entry.ends = m_discoverySites.EndsFor(index);
+    }
     report.fleet.push_back(entry);
   }
 
@@ -1266,6 +1271,22 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
   {
     return SendRefusal::NoSuchBody;
   }
+  if (_errand == ShipErrand::Inspect)
+  {
+    // An inspection is a survey ship's, of the site at the body it is docked at; it flies nowhere, and
+    // is paid from above the reserve as a flight is.
+    if (ship.kind != ShipKind::Survey)
+    {
+      return SendRefusal::WrongKind;
+    }
+    if (const std::optional<SendRefusal> refusal = m_discoverySites.RefusalFor(*this, ship.empire, *here, _to))
+    {
+      return refusal;
+    }
+    return CanPayAboveReserves(RegionOf(m_outposts[ship.outpost]), {0, CommonLogic::INSPECTION_PROPELLANT_TENTHS})
+             ? std::nullopt
+             : std::optional<SendRefusal>{SendRefusal::GoodsShort};
+  }
   if (*here == _to)
   {
     return SendRefusal::AlreadyThere;
@@ -1367,6 +1388,10 @@ Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::Sh
   if (const std::optional<CommonLogic::SendRefusal> refusal = SendRefusalAt(_ship, _to, _errand))
   {
     return std::unexpected(*refusal);
+  }
+  if (_errand == CommonLogic::ShipErrand::Inspect)
+  {
+    return m_discoverySites.Begin(*this, _ship);
   }
   const Ship& ship = m_ships[_ship];
   const CommonLogic::FlightProfile profile{CommonLogic::ShipThrustMilliG(ship.kind), std::nullopt};
@@ -1702,6 +1727,9 @@ void Universe::FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arriva
   case CommonLogic::ShipErrand::Govern:
     GovernorLands(_ship);
     return;
+  case CommonLogic::ShipErrand::Inspect:
+    // No flight is flown on it: an inspection is made where the ship is docked.
+    return;
   }
 }
 
@@ -1769,6 +1797,7 @@ void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)
     if (FoundColony(_ship))
     {
       m_ships[_ship].state = ShipState::Gone;
+      m_discoverySites.Reached(*this, m_ships[_ship].empire, m_ships[_ship].body);
     }
     return;
   }
@@ -1797,6 +1826,8 @@ void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)
   desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Command)] = 1;
   static_cast<void>(AddOutpost(desc));
   m_ships[_ship].state = ShipState::Gone;
+  // What a settlement at the rack's body hears, where no survey heard it, leaves as it is founded.
+  m_discoverySites.Reached(*this, m_ships[_ship].empire, m_ships[_ship].body);
 }
 
 bool Universe::FoundColony(std::uint32_t _ship)
@@ -2241,6 +2272,8 @@ void Universe::Survey(std::uint32_t _ship)
       m_world.Tell(std::nullopt, from, seat, report, m_now, m_delayScaleHundredths, m_queue);
     }
   }
+  // What the first survey of the rack's body hears leaves with its report.
+  m_discoverySites.Reached(*this, ship.empire, report.body);
 }
 
 void Universe::SurveyHeard(std::size_t _survey)
@@ -2840,7 +2873,10 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   // it was.
   // D418's raid sources follow the passages the same way, which are written, empty, before them (ADR-090).
   // The raiders' bases follow the raid sources the same way, where the universe keeps them.
-  const bool raiderBases = m_raiderBases.IsKept();
+  // The sites of the missing radio follow the bases the same way, where the universe keeps them, and
+  // the seats' readings of their records with them.
+  const bool discoverySites = m_discoverySites.IsKept();
+  const bool raiderBases = m_raiderBases.IsKept() || discoverySites;
   const bool raidSources = m_world.KnowsRaidSources() || raiderBases;
   const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty() ||
                         !m_passages.empty() || raidSources;
@@ -2874,6 +2910,12 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : raiderBases)
     {
       m_raiderBases.Serialize(_archive);
+    }
+    // The sites of the missing radio, last: a save from before them ends here.
+    if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : discoverySites)
+    {
+      m_discoverySites.Serialize(_archive);
+      m_world.SerializeDiscoveries(_archive);
     }
   }
   if (_archive.IsReading() && _archive.IsGood())
@@ -2975,6 +3017,7 @@ bool Universe::IsConsistent() const
   // For each outpost on its ground, its next step pending (C-58).
   std::vector<std::uint8_t> groundSteps(m_outposts.size(), 0);
   RaiderBases::PendingEvents raiderBaseEvents;
+  DiscoverySites::PendingEvents inspectionEvents;
   const auto governorIndex = [this](std::uint32_t _subject) -> std::optional<std::size_t>
   {
     const auto found =
@@ -3187,6 +3230,9 @@ bool Universe::IsConsistent() const
       case EventKind::RaidLaunch:
       case EventKind::RaiderBaseStands:
         return m_raiderBases.Count(*this, _event, raiderBaseEvents);
+      // An inspection's end is of an inspection under way, once.
+      case EventKind::InspectionDone:
+        return m_discoverySites.Count(_event, inspectionEvents);
       }
       return false;
     });
@@ -3204,7 +3250,8 @@ bool Universe::IsConsistent() const
                         { return (m_requests[_index].state == CommonLogic::RequestState::OnItsWay) == (requestsHeard[_index] == 1); });
   if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyColonyLooks || !everyRouteIsDue || !everyRequestIsHeard ||
       !everyGroundSteps || (traderCalls == 1) != !m_traderPorts.empty() || deliveries != m_world.MessagesInFlight() ||
-      ordersDone != m_world.OrdersBeingCarriedOut() || !m_raiderBases.IsConsistent(*this, raiderBaseEvents))
+      ordersDone != m_world.OrdersBeingCarriedOut() || !m_raiderBases.IsConsistent(*this, raiderBaseEvents) ||
+      !m_discoverySites.IsConsistent(*this, inspectionEvents))
   {
     return false;
   }
@@ -3847,6 +3894,10 @@ void Universe::Fire(const Event& _event)
   case EventKind::RaiderBaseStands:
     m_raiderBases.Stand(*this);
     return;
+  case EventKind::InspectionDone:
+    m_discoverySites.Done(*this, _event.subject, CommonLogic::SimTime::Milliseconds(_event.value));
+    ReportShipBase(_event.subject);
+    return;
   }
 }
 
@@ -4176,6 +4227,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::RunEnds:
   case EventKind::RaidLaunch:
   case EventKind::RaiderBaseStands:
+  case EventKind::InspectionDone:
     break;
   }
 }

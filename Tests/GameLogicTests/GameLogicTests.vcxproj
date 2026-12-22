@@ -237,6 +237,7 @@
     <ClCompile Include="PlainOrderTests.cpp" />
     <ClCompile Include="RaidPlanTests.cpp" />
     <ClCompile Include="RaiderBaseTests.cpp" />
+    <ClCompile Include="DiscoveryTests.cpp" />
     <ClCompile Include="ResearchTests.cpp" />
     <ClCompile Include="ResearchOrderTests.cpp" />
     <ClCompile Include="RunRecorderTests.cpp" />

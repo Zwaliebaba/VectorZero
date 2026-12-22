@@ -2,6 +2,7 @@
 
 #include "BaseFeed.h"
 
+#include "Discovery.h"
 #include "Module.h"
 #include "OutpostState.h"
 #include "Flight.h"
@@ -1019,6 +1020,29 @@ CommonLogic::ShipReport ShipAsOf(const CommonLogic::ShipReport& _ship, const Com
   return docked;
 }
 
+InspectOffer BaseFeed::OfferInspection(CommonLogic::BodyId _body, SimTime _now) const
+{
+  InspectOffer offer;
+  if (!m_report.has_value())
+  {
+    return offer;
+  }
+  for (const CommonLogic::ShipReport& ship : m_report->fleet)
+  {
+    if (!offer.ship.has_value() && CommonLogic::CanInspectFrom(ship, _body))
+    {
+      offer.ship = ship.ship;
+    }
+    if (ship.status == CommonLogic::ShipStatus::Inspecting && ship.body == _body)
+    {
+      offer.ends = ship.ends;
+    }
+  }
+  const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
+  offer.propellantSpareTenths = std::max(std::int64_t{0}, propellant.amountTenths - propellant.reserveTenths);
+  return offer;
+}
+
 std::optional<StrikeOffer> BaseFeed::OfferStrike(CommonLogic::BodyId _target, SimTime _now) const
 {
   if (!m_report.has_value() || m_names.system == nullptr || m_names.view == nullptr || _target.index >= m_names.system->BodyCount())
@@ -1370,6 +1394,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.operation.ships.assign(_offer.ships.begin(), _offer.ships.begin() + static_cast<std::ptrdiff_t>(count));
     return request;
   };
+  orders.inspectOffer = [this, _now](CommonLogic::BodyId _body) { return OfferInspection(_body, _now); };
   orders.strikeOffer = [this, _now](CommonLogic::BodyId _target) { return OfferStrike(_target, _now); };
   orders.strikePreview = [this, _orders, _now, base, strikeOrder](const StrikeOffer& _offer, const StrikeChoice& _choice,
                                                                   CommonLogic::BodyId _seat) -> std::optional<CommonLogic::StrikePreview>

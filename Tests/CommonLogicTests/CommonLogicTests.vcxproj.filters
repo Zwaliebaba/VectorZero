@@ -80,6 +80,9 @@
     <ClCompile Include="ShipKindTests.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
+    <ClCompile Include="DiscoveryTests.cpp">
+      <Filter>Knowledge</Filter>
+    </ClCompile>
     <ClCompile Include="PlaceViewTests.cpp">
       <Filter>Knowledge</Filter>
     </ClCompile>

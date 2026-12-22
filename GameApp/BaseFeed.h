@@ -114,6 +114,7 @@ public:
 
   /// What the base can strike _target with at _now (D419): its docked guard ships and what the survey said;
   /// nothing for a place that is not a surveyed raid source, or with no guard ship docked.
+  [[nodiscard]] InspectOffer OfferInspection(CommonLogic::BodyId _body, CommonLogic::SimTime _now) const;
   [[nodiscard]] std::optional<StrikeOffer> OfferStrike(CommonLogic::BodyId _target, CommonLogic::SimTime _now) const;
 
   /// Every send that fits _request at _now (SA.3, D166): each docked ship of the base, to each body

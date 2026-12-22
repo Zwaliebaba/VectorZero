@@ -2224,6 +2224,14 @@ void World::SerializeRaidSources(NeuronCore::SaveArchive& _archive)
   }
 }
 
+void World::SerializeDiscoveries(NeuronCore::SaveArchive& _archive)
+{
+  for (Place& place : m_places)
+  {
+    place.view.SerializeDiscoveries(_archive);
+  }
+}
+
 bool World::KnowsRaidSources() const noexcept
 {
   return std::ranges::any_of(m_places, [](const Place& _place) { return !_place.view.RaidSources().empty(); });
@@ -2537,6 +2545,15 @@ bool World::IsConsistent(SimTime _now) const
                                return std::ranges::find(loneBodies, _source.report.body) != loneBodies.end() &&
                                       _source.report.parent.index < m_system.GroupCount() && forceExists(_source.report.contact) &&
                                       _source.report.lit <= _now && _source.received <= _now;
+                             }))
+    {
+      return false;
+    }
+    // A record of the missing radio was found at a body, and heard no sooner than it was found.
+    if (!std::ranges::all_of(place.view.Discoveries(),
+                             [&](const CommonLogic::DiscoveryReading& _discovery) {
+                               return _discovery.report.body.index < bodies && _discovery.report.observed <= _discovery.received &&
+                                      _discovery.received <= _now;
                              }))
     {
       return false;

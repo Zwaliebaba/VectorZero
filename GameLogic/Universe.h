@@ -2,6 +2,7 @@
 
 #include "Colony.h"
 #include "Convoy.h"
+#include "DiscoverySites.h"
 #include "EventQueue.h"
 #include "Governor.h"
 #include "GovernorRequest.h"
@@ -408,7 +409,10 @@ public:
   /// first sent, and the governor of _temperament (D146, D156), and founds a colony (FoundColony). On
   /// Govern, any ship of the home base docked at home carries a new governor of _temperament to a
   /// colony of its empire, who takes it when the ship lands (D113, D157; GovernorLands). A guard ship
-  /// flies as the force it is. When it lands, or why it was not sent.
+  /// flies as the force it is. On Inspect, a survey ship inspects the site at _to, the body it is docked
+  /// at, and flies nowhere (DiscoverySites): INSPECTION_PROPELLANT_TENTHS are taken from its base's
+  /// region, and it is busy there for INSPECTION_MINUTES. When it lands, or its inspection ends; or why
+  /// it was not sent.
   std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
   SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand = CommonLogic::ShipErrand::Move,
            CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady);
@@ -643,6 +647,19 @@ public:
     return m_raiderBases.Keep(*this, _base, _stands, _firstRaid);
   }
 
+  /// The sites of the missing radio, where the scenario keeps them, and which records were found.
+  [[nodiscard]] const DiscoverySites& KeptSites() const noexcept
+  {
+    return m_discoverySites;
+  }
+
+  /// Starts keeping the sites of the missing radio for _empire, the wreck at _wreck and the rack at _rack
+  /// (DiscoverySites::Keep): the first week's, in Valen. The Ruler's Desk keeps none (D86).
+  bool KeepDiscoverySites(CommonLogic::EmpireId _empire, CommonLogic::BodyId _wreck, CommonLogic::BodyId _rack)
+  {
+    return m_discoverySites.Keep(*this, _empire, _wreck, _rack);
+  }
+
   /// The universe format the save it was loaded from was written in: STAGE_A_UNIVERSE_FORMAT for a
   /// stage-A save lifted into B's build (SB.2), and this build's own otherwise, as for a universe
   /// that was built rather than loaded. It is not saved.
@@ -656,6 +673,7 @@ private:
   friend class Operation;
   friend class OpportunityStream;
   friend class RaiderBases;
+  friend class DiscoverySites;
 
   struct BuyOffTally
   {
@@ -941,6 +959,7 @@ private:
   std::vector<Haul> m_hauls;                // the freighters' cargoes on their way, in the order they left (SB.4)
   std::vector<CommonLogic::GovernorRequest> m_requests; // the governors' requests, in the order drafted (SB.6)
   RaiderBases m_raiderBases;                            // the raiders' bases, when the scenario keeps them
+  DiscoverySites m_discoverySites;                      // the sites of the missing radio, when the scenario keeps them
   std::uint64_t m_eventsFired = 0;
 };
 

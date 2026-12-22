@@ -281,7 +281,8 @@ struct RailJump
     Map,      // the system map (SA.7)
     Request,  // a governor's request: the universe's _index-th request (SB.6, ADR-062)
     Ground,   // the home's ground, its _index-th field selected (C-63)
-    Strike    // the report of the strike whose order is _index, over the map on its target (D420)
+    Strike,   // the report of the strike whose order is _index, over the map on its target (D420)
+    Discovery // the record of the missing radio whose key is _index, or with 0 the site at the body (D423)
   };
 
   Kind kind = Kind::None;
@@ -669,6 +670,15 @@ struct StrikeOffer
   std::int64_t propellantSpareTenths = 0; // what the base's region holds above its reserve
 };
 
+/// What a base has to inspect the site at a body with (D423): the survey ship docked there, or when the one at
+/// work there is done.
+struct InspectOffer
+{
+  std::optional<std::uint32_t> ship;
+  std::optional<CommonLogic::SimTime> ends;
+  std::int64_t propellantSpareTenths = 0; // what the base's region holds above its reserve
+};
+
 /// What the player chose on the strike sheet (D40, D419): the first _ships of the offer's ships go.
 struct StrikeChoice
 {
@@ -749,6 +759,9 @@ struct BaseOrders
   std::function<std::optional<CommonLogic::StrikePreview>(const StrikeOffer&, const StrikeChoice&, CommonLogic::BodyId)> strikePreview;
   /// Sends the strike as one order (OrderKind::Operation). True when it was sent.
   std::function<bool(const StrikeOffer&, const StrikeChoice&)> sendStrike;
+
+  /// What this base has at the body to inspect its site with (D423).
+  std::function<InspectOffer(CommonLogic::BodyId)> inspectOffer;
 
   /// Every module that could go on _site: its next level, allowed or not.
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;

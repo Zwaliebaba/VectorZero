@@ -60,6 +60,9 @@
     <ClInclude Include="SendSheet.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="DiscoverySheet.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="StrikeReport.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -291,6 +294,9 @@
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="SendSheet.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="DiscoverySheet.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="StrikeReport.cpp">

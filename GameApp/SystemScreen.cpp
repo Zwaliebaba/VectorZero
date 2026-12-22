@@ -507,7 +507,28 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
     m_map.SelectMark(MapMark{MapMarkKind::Body, _jump.body->index, {}}, true);
     m_send.Close();
     m_strike.Close();
+    m_discovery.Close();
     m_strikeReport.Open(_jump.index);
+    return;
+  }
+  if (_jump.kind == RailJump::Kind::Discovery && _jump.body.has_value())
+  {
+    if (m_zoom.Stage() != ZoomStage::Map)
+    {
+      GlideOut(_frame);
+    }
+    m_map.SelectMark(MapMark{MapMarkKind::Body, _jump.body->index, {}}, true);
+    m_send.Close();
+    m_strike.Close();
+    m_strikeReport.Close();
+    if (_jump.index == 0)
+    {
+      m_discovery.Open(*_jump.body);
+    }
+    else
+    {
+      m_discovery.OpenRecord(*_jump.body, static_cast<CommonLogic::DiscoveryRecord>(_jump.index));
+    }
     return;
   }
   std::optional<CommonLogic::BodyId> target = _jump.body.has_value() ? _jump.body : _owner;
@@ -1210,9 +1231,9 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       // stands on the map's foot, with no inset below it, so that on the 70 mm turned phone its 30.8 mm
       // fit the map's 31.8 mm.
       const float sheetWidth = std::max(clusterLeft - spacing - (mapArea.left + inset), mapArea.Width() * 0.5f);
+      m_layout.cardSheet = true;
       const float sheetHeight = std::min(CardHeight(_ui, *m_card, sheetWidth), mapArea.Height());
       m_layout.card = Rect{mapArea.left + inset, mapArea.bottom - sheetHeight, mapArea.left + inset + sheetWidth, mapArea.bottom};
-      m_layout.cardSheet = true;
       return;
     }
     if (!landscape)
@@ -1343,6 +1364,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     ShowSend(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
     ShowStrike(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
     ShowStrikeReport(_ui, *m_layout.sheet, _frame, _startSinceMonday);
+    ShowDiscovery(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
   }
 
   if (railSheet && portrait < 1.0f)
@@ -1507,8 +1529,10 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   const float kind = std::max(line, _ui.Measure(_card.kind, _ui.Body(), _width - padding * 2.0f).height);
   const float extra = (_card.when.empty() ? 0.0f : line) + (_card.flight.empty() ? 0.0f : line) + planted +
                       (_card.members.empty() ? 0.0f : padding * 0.5f + _ui.TargetPixels());
-  // The sky look's row, under the actions (C-63).
-  const float sky = _card.skyLooks.has_value() ? padding * 0.5f + _ui.TargetPixels() : 0.0f;
+  // The row under the actions: the sky look's (C-63), or the missing radio's (D423), which on the turned
+  // phone's sheet stands beside the card's lines instead.
+  const float sky =
+    (_card.skyLooks.has_value() || (!_card.look.empty() && !m_layout.cardSheet)) ? padding * 0.5f + _ui.TargetPixels() : 0.0f;
   if (!m_layout.landscape)
   {
     // Portrait: the name and the age on one row, what it is, and the distance and light on one line.
@@ -1571,6 +1595,11 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     _ui.LabelLine({inner.left, y, inner.right, y + line * 1.4f}, upper(_card.report), smallRight,
                   _card.live ? theme.accent : theme.mutedText);
     y += line * 1.4f;
+    if (m_layout.cardSheet)
+    {
+      // The turned phone's map has no height for one more row, and its card has the width.
+      ShowLook(_ui, {inner.Center().x, y, inner.right, y + target}, _card);
+    }
     y += std::max(line, _ui.Label({inner.left, y, inner.right, _area.bottom}, _card.kind, _ui.Body(), theme.mutedText));
     if (!_card.planted.empty())
     {
@@ -1624,6 +1653,10 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       y += target + padding * 0.5f;
     }
     ShowSkyLook(_ui, {inner.left, y, inner.right, y + target}, _card);
+    if (!m_layout.cardSheet)
+    {
+      ShowLook(_ui, {inner.left, y, inner.right, y + target}, _card);
+    }
     return;
   }
   _ui.LabelLine({inner.left, y, inner.right, y + line * 0.9f}, L"LAST REPORT", small, theme.mutedText);
@@ -1709,6 +1742,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     y += target + padding * 0.5f;
   }
   ShowSkyLook(_ui, {inner.left, y, inner.right, y + target}, _card);
+  ShowLook(_ui, {inner.left, y, inner.right, y + target}, _card);
 }
 
 void SystemScreen::ShowLastStrike(NeuronClient::Ui& _ui, const Rect& _row, const BodyCard& _card)
@@ -1717,7 +1751,65 @@ void SystemScreen::ShowLastStrike(NeuronClient::Ui& _ui, const Rect& _row, const
       _ui.Button(NeuronClient::MakeId("card-last-strike"), _row, L"Last strike", NeuronClient::Emphasis::Secondary))
   {
     m_strike.Close();
+    m_discovery.Close();
     m_strikeReport.Open(*_card.lastStrike);
+  }
+}
+
+void SystemScreen::ShowLook(NeuronClient::Ui& _ui, const Rect& _row, const BodyCard& _card)
+{
+  // Never beside a sky look: that is of another group's body, and the story's first sites are the home's.
+  if (!_card.look.empty() && !_card.skyLooks.has_value() &&
+      _ui.Button(NeuronClient::MakeId("card-look"), _row, _card.look, NeuronClient::Emphasis::Secondary))
+  {
+    m_send.Close();
+    m_strike.Close();
+    m_strikeReport.Close();
+    m_discovery.Open(_card.body);
+  }
+}
+
+void SystemScreen::ShowDiscovery(NeuronClient::Ui& _ui, const Rect& _area, const Frame& _frame, SimDuration _startSinceMonday,
+                                 SystemScreenResult& _result)
+{
+  const std::optional<CommonLogic::BodyId> body = m_discovery.Body();
+  if (!body.has_value())
+  {
+    return;
+  }
+  // The first base with a survey ship docked there, unless another's is at work there already.
+  InspectOffer offer;
+  const Pane* from = nullptr;
+  for (const Pane& pane : m_panes)
+  {
+    const InspectOffer own = pane.orders.inspectOffer ? pane.orders.inspectOffer(*body) : InspectOffer{};
+    if (own.ends.has_value() || (own.ship.has_value() && !offer.ship.has_value() && !offer.ends.has_value()))
+    {
+      offer = own;
+      from = &pane;
+    }
+  }
+  const DiscoverySheetResult sheet = m_discovery.Show(_ui, _area, _frame.feed, offer, _startSinceMonday);
+  if (sheet.inspect.has_value() && from != nullptr)
+  {
+    m_noticeAt = _ui.Now();
+    m_reported = false;
+    m_stroke = _ui.Animating();
+    m_refused = !from->orders.SendShip(*sheet.inspect, *body, CommonLogic::ShipErrand::Inspect, CommonLogic::Temperament::Steady);
+    if (!m_refused)
+    {
+      _result.queued = true;
+      m_queuedOrder = m_submitted;
+      m_discovery.Close();
+    }
+  }
+  if (sheet.show.has_value())
+  {
+    m_map.SelectMark(MapMark{MapMarkKind::Body, sheet.show->index, {}}, true);
+  }
+  if (sheet.close || sheet.show.has_value())
+  {
+    m_discovery.Close();
   }
 }
 
@@ -1919,6 +2011,7 @@ void SystemScreen::ShowStrikeReport(NeuronClient::Ui& _ui, const Rect& _area, co
 
 void SystemScreen::OpenOrders(const BodyCard& _card)
 {
+  m_discovery.Close();
   m_strikeReport.Close();
   if (_card.canStrike)
   {

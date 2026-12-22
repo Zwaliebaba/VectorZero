@@ -39,6 +39,7 @@ constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
 constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1 + 1)) + 8;
 constexpr std::size_t SURVEY_READING_BYTES = (2 + 8 + 1 + 1) + 8;
 constexpr std::size_t RAID_SOURCE_READING_BYTES = (2 + 2 + 8 + 2 + 3 * 8) + 8;
+constexpr std::size_t DISCOVERY_READING_BYTES = (1 + 2 + 8) + 8;
 constexpr std::size_t OPPORTUNITY_READING_BYTES = (4 + 2 + (1 + 1 + 2 + 3 * 8 + 1 + 1) + 1) + 8;
 // The request's index, the request as drafted, the colony's body and its plan, and when it arrived.
 constexpr std::size_t REQUEST_READING_BYTES = (4 + (1 + 2 + 2 + 8 + 8 + 1 + 1 + 2 + 4 + 8 + 1 + 4 + 1 + 1) + 2 + (1 + 1 + 4 + 4 + 2)) + 8;
@@ -165,7 +166,7 @@ void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeBuildRefusal(_archive, refusal, researchRefusal);
   // A ship order refused when it landed, and why (SA.3, ADR-034).
   SerializeRefusal(_archive, shipRefusal, ShipRefusal::NotAtHome);
-  SerializeRefusal(_archive, sendRefusal, SendRefusal::NotAColony);
+  SerializeRefusal(_archive, sendRefusal, SendRefusal::Inspected);
   static_cast<void>(SerializeItems(_archive, expected, EXPECTATION_BYTES));
 }
 
@@ -473,6 +474,38 @@ const RaidSourceReading* PlaceView::FindRaidSource(BodyId _body) const noexcept
 {
   const auto found = std::ranges::lower_bound(m_raidSources, _body, {}, [](const RaidSourceReading& _held) { return _held.report.body; });
   return found != m_raidSources.end() && found->report.body == _body ? &*found : nullptr;
+}
+
+void PlaceView::Receive(const DiscoveryReport& _report, SimTime _received)
+{
+  // Each record is kept as it was first heard: a second report of it changes nothing.
+  const auto reading = PlaceFor(m_discoveries, _report.record, [](const DiscoveryReading& _held) { return _held.report.record; });
+  if (reading == m_discoveries.end() || reading->report.record != _report.record)
+  {
+    m_discoveries.insert(reading, DiscoveryReading{_report, _received});
+  }
+}
+
+void DiscoveryReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
+void PlaceView::SerializeDiscoveries(NeuronCore::SaveArchive& _archive)
+{
+  if (SerializeItems(_archive, m_discoveries, DISCOVERY_READING_BYTES) && _archive.IsReading() &&
+      !StrictlyRising(m_discoveries, [](const DiscoveryReading& _reading) { return _reading.report.record; }))
+  {
+    _archive.Fail();
+  }
+}
+
+const DiscoveryReading* PlaceView::FindDiscovery(DiscoveryRecord _record) const noexcept
+{
+  const auto found =
+    std::ranges::lower_bound(m_discoveries, _record, {}, [](const DiscoveryReading& _held) { return _held.report.record; });
+  return found != m_discoveries.end() && found->report.record == _record ? &*found : nullptr;
 }
 
 void ResearchReading::Serialize(NeuronCore::SaveArchive& _archive)

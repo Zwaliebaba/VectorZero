@@ -633,6 +633,9 @@ public:
   /// Each place's raid source readings, in the order of the places, which the universe writes last of
   /// all (ADR-090).
   void SerializeRaidSources(NeuronCore::SaveArchive& _archive);
+  /// What each place has heard of the missing radio, saved after the raiders' bases, where the universe
+  /// keeps the sites its records are found at.
+  void SerializeDiscoveries(NeuronCore::SaveArchive& _archive);
   /// Whether any place holds one.
   [[nodiscard]] bool KnowsRaidSources() const noexcept;
   /// Gives a loaded world whose save is from before them the sources its places' tracks show: of every

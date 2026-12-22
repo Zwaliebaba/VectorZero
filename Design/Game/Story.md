@@ -1,6 +1,6 @@
 # Vector:Zero: The Story
 
-**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D298 of 15 December and D330 of 17 December amend one of them, and of 18 December, D344 answers the mystery D277 left open and D352 changes the premise's second line. What the story is, worked out from the premise, is on [Story-Arc.md](Story-Arc.md). Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
+**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D423 of 22 December builds the first discoveries (section 4); D298 of 15 December and D330 of 17 December amend one of them, and of 18 December, D344 answers the mystery D277 left open and D352 changes the premise's second line. What the story is, worked out from the premise, is on [Story-Arc.md](Story-Arc.md). Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
 
 ## 1. What is decided
 
@@ -88,6 +88,23 @@ Behind it, a first ruler laid a due on everything built under Valen and sent col
 6. **It is short and written once.** Fifty words at most, by hand, in the set the stage ships with. No text is generated.
 7. **The chronicle keeps it,** in the order found, with its date and source. The chronicle is where the story is read whole.
 
+**Decided (D423). The first three discoveries are the missing radio.** The owner put the missing radio second in the order of features on 22 December 2026, from the proposal in [the exploration review](../Reviews/2026-12-20-Exploration/ExplorationAndDiscovery.md). What follows is the leader's reading of it, and the seven rules above hold for it, but for rule 7, which waits for the chronicle (A-04).
+
+| Record | Found by | It leads to |
+|---|---|---|
+| Four clean bolts | a survey ship docked at Cradle that inspects the dark ship of the arrival: the ship is Lark, and her radio was taken out with care | Veil |
+| A voice above Veil | the first survey of Veil, or the first settlement there where no survey came before | the service rack in Veil's orbit |
+| Six empty sockets | a survey ship docked at Veil that inspects the rack, once the signal is heard | Marrow |
+
+- **Inspecting is an order.** It takes 30 minutes and 0.2 propellant, the ship is busy meanwhile, and what it finds goes to the seat by light. The core has it as an errand of a ship, and a lead is not one.
+- **Nothing forces the order of the records.** A survey of Veil on day 1 hears the voice before the bolts are found. The rack alone waits for the signal, since nothing says it is there before.
+- **Where it is shown.** The body's card opens the site, and afterwards what was found there. Each record is news on the rail, above the offers for a day, and never leaves. Its sheet turns to the records before and after it, and its lead shows the place on the map. Once a survey ship is docked at Cradle, the rail names the dark ship.
+- **It grants nothing**, by rule 4.
+
+**Set aside:** the proposal's 20 minutes at the wreck and 2 hours at the rack, one number being enough to learn; a flight on to Veil queued behind the inspection; a mark of the site's own on the map, where the body's card carries it; "weeks ago" for the rack's test, since the first expedition is older than that; and any word that ties the radio to Errand, whose call sign the first raid answers with (section 6), which stays for the trail beyond Marrow.
+
+**Not built:** what waits at Marrow, and where the six radios went. Until then the last lead shows Marrow and no more.
+
 ## 5. The arc, by distance
 
 **Proposed.** Distance is time (statement 1), so the story is paced by how far the player has sent something, and not by a clock or by the count of visits. Each ring answers the question before it and asks the next.
@@ -108,7 +125,7 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 
 - **The premise**, as in section 3 and in D352's words, at the first sitting. It is told in the arrival, as the ship closes on the dark station, on every device (D309; `Game/Station.md` section 5; ADR-073), and the first hint shows its title and its instruction alone. The arrival is shown at a new run's first launch, so the premise needs no saved state of its own.
 - **One planted line**, in the words C-06 gives the first inbound raid, the scout every player sights on day 3 (D184): "It answers with the call sign of Errand, a ship of the first expedition." It stands on the contact's card for the raid's whole life. **Amended (D414).** The line names the ship, and the contact goes by that name, Errand, on the map and on its cards from the moment the seat hears of it, through any siege it lays, to the raid's end: the call sign counts as a name, and says whose name it is, not whose ship. Later raids answer with none. Its hour and its source are filled from the report, as on any line. It ties the raiders to the wrecks on the first day without saying what happened: a reader can take the scout for the expedition's survivors as readily as for its killers, and ring 2 settles which. It is a signal the seat's sensor receives, so it says nothing the seat could not know (section 4, rule 3).
-- **Nothing that reads as an offer.** A line on a survey's result, such as old marks on a site, was weighed and left out: it hints at an action the build does not have, which is the fault P-02 names. A line on the derelict's card naming it a ship of the expedition was weighed too and left out: it would be a second line where D275 allows one, and it would tie the story to a card that pays, against rule 4 of section 4. D330's wreck is the one exception, by the owner's choice: it is seen, with no card and no line, and it does hint at an action the build does not have until A-05 gives it one.
+- **Nothing that reads as an offer.** A line on a survey's result, such as old marks on a site, was weighed and left out: it hints at an action the build does not have, which is the fault P-02 names. A line on the derelict's card naming it a ship of the expedition was weighed too and left out: it would be a second line where D275 allows one, and it would tie the story to a card that pays, against rule 4 of section 4. D330's wreck is the one exception, by the owner's choice: it is seen, with no card and no line, and it did hint at an action the build did not have until D423 gave it one.
 - **One question in G0's debrief:** "What did you want to find out?" It is asked before any question that names the raiders or the first expedition.
 
 **Decided (D309). The premise moves to the arrival.** By the owner's choice of 15 December 2026. On a phone, a rail's strip grown to hold the premise left the station some 15 mm, where its marks overlap; told in the arrival, the premise needs no room on the base screen, and the first hint holds the build alone. **Set aside:** the phone alone dropping the premise for good; no station on the phone until the first order; and the premise's card laid over the station.

@@ -61,6 +61,7 @@ struct BodyCard
   bool canSend = false;                    // "Send a ship here" opens D166's send sheet: any body, far ones too (D224)
   bool canStrike = false;                  // the raiders' base, surveyed: "Plan a strike" opens the strike sheet (D419)
   std::optional<std::uint64_t> lastStrike; // the raiders' base: the last strike whose word has come (D420)
+  std::wstring look;                       // a site of the missing radio, or what was found here (D423); empty for neither
   std::vector<CardMember> members;         // Primary: what its cluster holds, by light from the seat (M18)
   std::wstring when;                       // Contact: by when its situation must be answered, as the rail says it
   std::optional<RailJump> answer;          // Contact: the rail's card for its situation, while one is open (M20)

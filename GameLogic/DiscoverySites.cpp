@@ -1,0 +1,252 @@
+#include "pch.h"
+
+#include "DiscoverySites.h"
+
+#include "SaveArchive.h"
+#include "Tuning.h"
+#include "Universe.h"
+#include "World.h"
+
+#include <algorithm>
+
+namespace GameLogic
+{
+
+namespace
+{
+
+using CommonLogic::BodyId;
+using CommonLogic::DiscoveryRecord;
+using CommonLogic::SendRefusal;
+using CommonLogic::SimTime;
+
+// An inspection on disk: its ship and its end.
+constexpr std::size_t INSPECTION_BYTES = 4 + 8;
+
+constexpr auto ALL_RECORDS = static_cast<std::uint8_t>((1U << CommonLogic::DISCOVERY_RECORD_COUNT) - 1);
+constexpr std::size_t SITE_COUNT = 2;
+
+[[nodiscard]] constexpr std::uint8_t BitOf(DiscoveryRecord _record) noexcept
+{
+  return static_cast<std::uint8_t>(1U << (static_cast<std::uint8_t>(_record) - 1));
+}
+
+} // namespace
+
+bool DiscoverySites::IsObserved(DiscoveryRecord _record) const noexcept
+{
+  return (m_observed & BitOf(_record)) != 0;
+}
+
+std::optional<DiscoveryRecord> DiscoverySites::RecordAt(BodyId _body) const noexcept
+{
+  if (m_kept && _body == m_wreck)
+  {
+    return DiscoveryRecord::Mount;
+  }
+  if (m_kept && _body == m_rack)
+  {
+    return DiscoveryRecord::Crate;
+  }
+  return std::nullopt;
+}
+
+bool DiscoverySites::Keep(Universe& _universe, CommonLogic::EmpireId _empire, BodyId _wreck, BodyId _rack)
+{
+  const World& world = _universe.Truth();
+  const std::size_t bodies = world.System().BodyCount();
+  if (m_kept || _wreck == _rack || _wreck.index >= bodies || _rack.index >= bodies)
+  {
+    return false;
+  }
+  m_kept = true;
+  m_empire = _empire;
+  m_wreck = _wreck;
+  m_rack = _rack;
+
+  // A run taken up from before the sites: what it has surveyed or settled already has heard the signal.
+  const std::span<const Ship> ships = _universe.Ships();
+  const bool surveyed = std::ranges::any_of(_universe.Surveys(), [&](const SurveyRecord& _survey)
+                                            { return _survey.report.body == _rack && ships[_survey.ship].empire == _empire; });
+  const std::optional<SettlementId> settled = world.SettlementAtBody(_rack);
+  if (surveyed || (settled.has_value() && world.SettlementAt(*settled).empire == _empire))
+  {
+    Observe(_universe, DiscoveryRecord::Signal, _rack);
+  }
+  return true;
+}
+
+std::optional<SendRefusal> DiscoverySites::RefusalFor(const Universe& _universe, CommonLogic::EmpireId _empire, BodyId _here,
+                                                      BodyId _to) const
+{
+  const std::optional<DiscoveryRecord> record = RecordAt(_to);
+  if (_empire != m_empire || _here != _to || !record.has_value() ||
+      (*record == DiscoveryRecord::Crate && !IsObserved(DiscoveryRecord::Signal)))
+  {
+    return SendRefusal::NoSite;
+  }
+  // Which site an inspection is of is where its ship is: a ship inspecting stays at its body.
+  const std::span<const Ship> ships = _universe.Ships();
+  if (IsObserved(*record) ||
+      std::ranges::any_of(m_inspections, [&](const Inspection& _inspection) { return ships[_inspection.ship].body == _to; }))
+  {
+    return SendRefusal::Inspected;
+  }
+  return std::nullopt;
+}
+
+SimTime DiscoverySites::Begin(Universe& _universe, std::uint32_t _ship)
+{
+  Ship& ship = _universe.m_ships.at(_ship);
+  const CommonLogic::PlaceId region = _universe.RegionOf(_universe.m_outposts.at(ship.outpost));
+  _universe.Exchange(region, {0, CommonLogic::INSPECTION_PROPELLANT_TENTHS}, {});
+  const SimTime ends = _universe.m_now + CommonLogic::SimDuration::Minutes(CommonLogic::INSPECTION_MINUTES);
+  ship.state = ShipState::Inspecting;
+  ship.errand = CommonLogic::ShipErrand::Inspect;
+  m_inspections.push_back({_ship, ends});
+  static_cast<void>(_universe.m_queue.Schedule(_universe.m_now, ends, EventKind::InspectionDone, _ship, ends.InMilliseconds()));
+  _universe.ReportOutposts(region); // its base's report shows it at work (ADR-034)
+  return ends;
+}
+
+void DiscoverySites::Done(Universe& _universe, std::uint32_t _ship, SimTime _ends)
+{
+  const auto inspection = std::ranges::find_if(m_inspections, [&](const Inspection& _inspection)
+                                               { return _inspection.ship == _ship && _inspection.ends == _ends; });
+  if (inspection == m_inspections.end())
+  {
+    return;
+  }
+  m_inspections.erase(inspection);
+  Ship& ship = _universe.m_ships.at(_ship);
+  if (ship.state != ShipState::Inspecting)
+  {
+    return;
+  }
+  ship.state = ShipState::Docked;
+  ship.errand = CommonLogic::ShipErrand::Move;
+  if (const std::optional<DiscoveryRecord> record = RecordAt(ship.body); record.has_value() && !IsObserved(*record))
+  {
+    Observe(_universe, *record, ship.body);
+  }
+}
+
+void DiscoverySites::Reached(Universe& _universe, CommonLogic::EmpireId _empire, BodyId _body)
+{
+  if (m_kept && _empire == m_empire && _body == m_rack && !IsObserved(DiscoveryRecord::Signal))
+  {
+    Observe(_universe, DiscoveryRecord::Signal, _body);
+  }
+}
+
+std::optional<SimTime> DiscoverySites::EndsFor(std::uint32_t _ship) const noexcept
+{
+  const auto inspection = std::ranges::find(m_inspections, _ship, &Inspection::ship);
+  return inspection == m_inspections.end() ? std::nullopt : std::optional<SimTime>{inspection->ends};
+}
+
+void DiscoverySites::Observe(Universe& _universe, DiscoveryRecord _record, BodyId _body)
+{
+  m_observed |= BitOf(_record);
+  // The report leaves the body now, and reaches each seat when the light does, as a survey's (S3.2).
+  World& world = _universe.m_world;
+  const SimTime now = _universe.m_now;
+  const CommonLogic::Vec2 from = world.System().BodyPositionAt(_body, now.InSeconds());
+  for (std::size_t index = 0; index < world.SeatCount(); ++index)
+  {
+    const CommonLogic::SeatId seat{static_cast<std::uint16_t>(index)};
+    if (world.PlaceAt(world.SeatPlace(seat)).empire == m_empire)
+    {
+      world.Tell(std::nullopt, from, seat, CommonLogic::DiscoveryReport{_record, _body, now}, now, _universe.m_delayScaleHundredths,
+                 _universe.m_queue);
+    }
+  }
+}
+
+bool DiscoverySites::Count(const Event& _event, PendingEvents& _pending) const
+{
+  const auto inspection = std::ranges::find_if(
+    m_inspections, [&](const Inspection& _inspection)
+    { return _inspection.ship == _event.subject && _inspection.ends == _event.time && _inspection.ends.InMilliseconds() == _event.value; });
+  if (inspection == m_inspections.end())
+  {
+    return false;
+  }
+  const std::uint32_t bit = 1U << static_cast<std::uint32_t>(inspection - m_inspections.begin());
+  const bool counted = (_pending.done & bit) != 0;
+  _pending.done |= bit;
+  return !counted;
+}
+
+bool DiscoverySites::IsConsistent(const Universe& _universe, const PendingEvents& _pending) const
+{
+  const std::span<const Ship> ships = _universe.Ships();
+  // A ship inspects only for an inspection under way.
+  for (std::uint32_t index = 0; index < ships.size(); ++index)
+  {
+    const bool inspecting = ships[index].state == ShipState::Inspecting;
+    if (inspecting != (ships[index].errand == CommonLogic::ShipErrand::Inspect && ships[index].state != ShipState::Gone) ||
+        (inspecting && !EndsFor(index).has_value()))
+    {
+      return false;
+    }
+  }
+  if (!m_kept)
+  {
+    return m_observed == 0 && m_inspections.empty();
+  }
+  const std::size_t bodies = _universe.Truth().System().BodyCount();
+  if (m_wreck == m_rack || m_wreck.index >= bodies || m_rack.index >= bodies || m_observed > ALL_RECORDS ||
+      m_inspections.size() > SITE_COUNT || _pending.done != (1U << m_inspections.size()) - 1 ||
+      (IsObserved(DiscoveryRecord::Crate) && !IsObserved(DiscoveryRecord::Signal)))
+  {
+    return false;
+  }
+  // Each is of a survey ship of the empire, at work or lost at it, at a site it may inspect; one to a site.
+  for (std::size_t index = 0; index < m_inspections.size(); ++index)
+  {
+    const Inspection& inspection = m_inspections[index];
+    if (inspection.ship >= ships.size())
+    {
+      return false;
+    }
+    const Ship& ship = ships[inspection.ship];
+    const std::optional<DiscoveryRecord> record = RecordAt(ship.body);
+    if (ship.kind != CommonLogic::ShipKind::Survey || ship.empire != m_empire ||
+        (ship.state != ShipState::Inspecting && ship.state != ShipState::Gone) || !record.has_value() || IsObserved(*record) ||
+        (*record == DiscoveryRecord::Crate && !IsObserved(DiscoveryRecord::Signal)) ||
+        std::ranges::any_of(m_inspections.begin(), m_inspections.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const Inspection& _earlier) { return ships[_earlier.ship].body == ship.body; }))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+void DiscoverySites::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(m_observed);
+  _archive.Value(m_empire.index);
+  _archive.Value(m_wreck.index);
+  _archive.Value(m_rack.index);
+  std::uint64_t count = m_inspections.size();
+  _archive.Count(count, INSPECTION_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood() || m_observed > ALL_RECORDS || count > SITE_COUNT)
+    {
+      _archive.Fail();
+      return;
+    }
+    m_kept = true;
+    m_inspections.assign(static_cast<std::size_t>(count), Inspection{});
+  }
+  for (Inspection& inspection : m_inspections)
+  {
+    _archive.Value(inspection.ship);
+    inspection.ends.Serialize(_archive);
+  }
+}
+
+} // namespace GameLogic

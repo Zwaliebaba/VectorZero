@@ -57,7 +57,8 @@ enum class ShipErrand : std::uint8_t
   Found = 2,  // a settler founds a settlement on the body, which takes FOUND_BUILD_DAYS
   Trade = 3,  // a trader's ship calls at its outpost, and the goods change hands (D125)
   Leave = 4,  // a trader's ship that has called goes back where it came from, and is gone
-  Govern = 5  // a ship from home carries a new governor to a colony, who takes it on landing (D113, D157)
+  Govern = 5, // a ship from home carries a new governor to a colony, who takes it on landing (D113, D157)
+  Inspect = 6 // a survey ship inspects the site at the body it is docked at, and flies nowhere
 };
 
 /// Why a ship may not be sent. Where several apply, the first in this order is given.
@@ -66,7 +67,7 @@ enum class SendRefusal : std::uint8_t
   NoSuchShip,       // no ship of the player's has that index, or it is gone
   NotDocked,        // it is flying, founding, or has been destroyed
   NoSuchBody,       // the body does not exist
-  AlreadyThere,     // it is docked at that body
+  AlreadyThere,     // it is docked at that body; an inspection is made there, and is never refused so
   WrongKind,        // the errand is not one its kind does: a survey is a survey ship's, a founding a settler's
   OutsideHomeGroup, // a founding outside its base's bound group needs the Governor's charter, researched (D90)
   Settled,          // a founding where a settlement already stands, or a survey of a body with one of its empire's
@@ -76,7 +77,9 @@ enum class SendRefusal : std::uint8_t
   NoDestination,    // a cargo to a body with no settlement of its empire, or to one in its base's region (SB.6)
   BadLoad,          // a cargo of nothing, or of more than a freighter holds (SB.6)
   NotFromHome,      // a new governor sails from home: in a ship of the home base, docked there (D113, D157)
-  NotAColony        // a new governor goes to a colony of its empire, where its governor sits (D113)
+  NotAColony,       // a new governor goes to a colony of its empire, where its governor sits (D113)
+  NoSite,           // an inspection where its empire has no site to inspect: another body than the ship's, or a site not yet found
+  Inspected         // an inspection of a site its empire has inspected already, or is inspecting
 };
 
 /// Why a ship order may not be canceled.

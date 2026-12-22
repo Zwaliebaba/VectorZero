@@ -271,6 +271,8 @@ std::wstring SendErrandText(const SendOption& _option)
       return std::format(L"Carry a {} governor to {}", std::wstring(word.begin(), word.end()), _option.toPlace);
     }
     return L"Carry a governor to " + _option.toPlace;
+  case CommonLogic::ShipErrand::Inspect:
+    return L"Inspect at " + _option.toPlace;
   case CommonLogic::ShipErrand::Move:
   case CommonLogic::ShipErrand::Trade:
   case CommonLogic::ShipErrand::Leave:
@@ -330,6 +332,10 @@ std::wstring SendRefusalText(const SendOption& _option)
     return L"A new governor sails from home, in a ship of the home base docked there.";
   case SendRefusal::NotAColony:
     return std::format(L"A new governor goes to a colony of yours, and {} is not where one is governed.", _option.toPlace);
+  case SendRefusal::NoSite:
+    return std::format(L"There is nothing to inspect at {}.", _option.toPlace);
+  case SendRefusal::Inspected:
+    return L"It is inspected already.";
   case SendRefusal::NoFlight:
     return L"No flight can be planned there now.";
   case SendRefusal::GoodsShort:

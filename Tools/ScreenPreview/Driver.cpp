@@ -1604,6 +1604,44 @@ int Run(int _argc, char** _argv)
     }
     run.CatchUp(now);
   }
+  else if (scenario == "system-run-radio" || scenario == "system-run-radio-crate")
+  {
+    // The missing radio (D423): the dark ship at Cradle inspected, then Veil surveyed, ten minutes after its
+    // signal was heard; and the crate's record, an hour after the rack was inspected.
+    GameLogic::FirstWeek week =
+      GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+    GameLogic::Universe& universe = week.universe;
+    if (!universe.AdvanceTo(Minutes(1)) || !universe.OrderBuild(week.start.outpost, CommonLogic::ModuleKind::Shipyard, 3).has_value() ||
+        !universe.AdvanceTo(GameLogic::FirstWeekTime(2, 0)) ||
+        !universe.OrderShip(week.start.outpost, CommonLogic::ShipKind::Survey).has_value())
+    {
+      return 1;
+    }
+    now = GameLogic::FirstWeekTime(2, 9);
+    for (const auto& [body, errand] :
+         {std::pair{week.cradle, CommonLogic::ShipErrand::Inspect}, std::pair{week.veil, CommonLogic::ShipErrand::Survey},
+          std::pair{week.veil, CommonLogic::ShipErrand::Inspect}})
+    {
+      if (body == week.veil && errand == CommonLogic::ShipErrand::Inspect && scenario == "system-run-radio")
+      {
+        break;
+      }
+      static_cast<void>(universe.AdvanceTo(now));
+      const auto ends = universe.SendShip(0, body, errand);
+      if (!ends.has_value())
+      {
+        return 1;
+      }
+      now = *ends + CommonLogic::SimDuration::Minutes(10);
+    }
+    static_cast<void>(universe.AdvanceTo(now));
+    const NeuronCore::SaveArchive saved = universe.Save();
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) ||
+        !run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+  }
   else if (scenario == "system-run-day14")
   {
     // The first week run on, untouched, to day 14 at 19:00: past the week-2 raid, where no other

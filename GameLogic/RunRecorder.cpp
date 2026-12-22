@@ -55,6 +55,21 @@ namespace
   return "?";
 }
 
+/// A record of the missing radio, by its key.
+[[nodiscard]] std::string_view DiscoveryWord(CommonLogic::DiscoveryRecord _record) noexcept
+{
+  switch (_record)
+  {
+  case CommonLogic::DiscoveryRecord::Mount:
+    return "the radio's mount";
+  case CommonLogic::DiscoveryRecord::Signal:
+    return "the radio's signal";
+  case CommonLogic::DiscoveryRecord::Crate:
+    return "the radio's crate";
+  }
+  return "?";
+}
+
 [[nodiscard]] std::string_view MomentWord(CommonLogic::OperationMoment _moment) noexcept
 {
   switch (_moment)
@@ -89,6 +104,7 @@ namespace
   case EventKind::ShipBuilt:
   case EventKind::ShipArrives:
   case EventKind::FoundingDone:
+  case EventKind::InspectionDone:
   case EventKind::ResearchDone:
   case EventKind::PoolEmpty:
     return true;
@@ -181,6 +197,14 @@ namespace
                                  : std::string("founded a settlement");
       return {BodyName(system, ship.body), std::format("ship {}, {}, {}", _event.subject, CommonLogic::ShipName(ship.kind),
                                                        _event.kind == EventKind::ShipArrives ? "arrived" : done)};
+    }
+    break;
+  case EventKind::InspectionDone:
+    if (_event.subject < _universe.Ships().size())
+    {
+      const Ship& ship = _universe.Ships()[_event.subject];
+      return {BodyName(system, ship.body), std::format("ship {}, {}, {}", _event.subject, CommonLogic::ShipName(ship.kind),
+                                                       ship.state == ShipState::Docked ? "inspected its site" : "was lost at its site")};
     }
     break;
   case EventKind::ResearchDone:
@@ -536,6 +560,11 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
     return std::format("contact {} lit its drive at {} at {}", source->contact.index, BodyName(_system, source->body),
                        runTime(source->lit));
   }
+  if (const auto* discovery = std::get_if<CommonLogic::DiscoveryReport>(&_payload); discovery != nullptr)
+  {
+    return std::format("{} found at {} at {}", DiscoveryWord(discovery->record), BodyName(_system, discovery->body),
+                       runTime(discovery->observed));
+  }
   if (const auto* opportunity = std::get_if<CommonLogic::OpportunityReport>(&_payload); opportunity != nullptr)
   {
     return std::format("opportunity {}: kind {}, state {}{}", opportunity->opportunity, static_cast<int>(opportunity->offer.kind),
@@ -651,6 +680,8 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "raid-launch";
   case EventKind::RaiderBaseStands:
     return "raider-base-stands";
+  case EventKind::InspectionDone:
+    return "inspection-done";
   }
   return "?";
 }

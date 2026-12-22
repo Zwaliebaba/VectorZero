@@ -783,6 +783,93 @@ public:
     }
   }
 
+  TEST_METHOD(TheMissingRadioIsFollowedFromTheDarkShipToMarrow)
+  {
+    // D423: the dark ship on Cradle's card, inspected by a docked survey ship; its record leads to Veil, Veil's
+    // signal to the service rack, and the rack's record to Marrow. Each record stays, and turns to the others.
+    using CommonLogic::DiscoveryRecord;
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      std::vector<CommonLogic::OrderRequest> sent;
+      bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
+      {
+        sent.push_back(_request);
+        return std::optional<std::uint64_t>{sent.size()};
+      };
+      const auto select = [&](BodyId _body)
+      {
+        bench.screen.ChooseBody(_body);
+        static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      };
+      const auto news = [&](std::wstring_view _title)
+      {
+        const std::vector<GameApp::RailItem> items = GameApp::OutcomeRailItems(bench.Feed(), {});
+        return std::ranges::count(items, _title, &GameApp::RailItem::title);
+      };
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = bench.cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = bench.now;
+      report.fleet.clear();
+      bench.Hear(report, bench.now);
+      Assert::AreEqual(std::ptrdiff_t{0}, news(L"A dark ship near Cradle"), L"Nothing to do with it yet");
+
+      bench.OnTheMap();
+      select(bench.cradle);
+      static_cast<void>(bench.Tap(L"Look at the dark ship"));
+      Assert::IsTrue(bench.Shows(L"It takes a survey ship docked at Cradle."));
+      static_cast<void>(bench.TapClose("discovery-sheet"));
+
+      report.fleet = {{8, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle}};
+      bench.Hear(report, bench.now);
+      Assert::AreEqual(std::ptrdiff_t{1}, news(L"A dark ship near Cradle"));
+      static_cast<void>(bench.Tap(L"Look at the dark ship"));
+      static_cast<void>(bench.Tap(L"Inspect it"));
+      Assert::AreEqual(std::size_t{1}, sent.size());
+      const CommonLogic::OrderRequest order = sent.empty() ? CommonLogic::OrderRequest{} : sent.front();
+      Assert::IsTrue(order.kind == CommonLogic::OrderKind::SendShip && order.ship == 8 && order.site == bench.cradle &&
+                     order.errand == CommonLogic::ShipErrand::Inspect);
+
+      report.fleet.front().status = CommonLogic::ShipStatus::Inspecting;
+      report.fleet.front().ends = bench.now + SimDuration::Minutes(CommonLogic::INSPECTION_MINUTES);
+      bench.Hear(report, bench.now);
+      static_cast<void>(bench.Tap(L"Look at the dark ship"));
+      Assert::IsTrue(bench.ShowsStarting(L"The survey ship is at work there."));
+      Assert::IsFalse(bench.Shows(L"Inspect it"));
+      static_cast<void>(bench.TapClose("discovery-sheet"));
+
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Mount, bench.cradle, bench.now}, bench.now);
+      Assert::IsTrue(news(L"Four clean bolts") == 1 && news(L"A dark ship near Cradle") == 0);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"What we found here"));
+      Assert::IsTrue(bench.Shows(L"Four clean bolts"));
+      static_cast<void>(bench.Tap(L"Show Veil"));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).body == bench.veil);
+
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Signal, bench.veil, bench.now}, bench.now + SimDuration::Minutes(1));
+      bench.now = bench.now + SimDuration::Minutes(1);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"Look at the service rack"));
+      Assert::IsTrue(bench.Shows(L"It takes a survey ship docked at Veil."));
+      static_cast<void>(bench.Tap(L"What we know so far"));
+      Assert::IsTrue(bench.Shows(L"A voice above Veil"));
+      static_cast<void>(bench.Tap(L"‹ Earlier"));
+      Assert::IsTrue(bench.Shows(L"Four clean bolts") && !bench.Shows(L"Show Veil"));
+      static_cast<void>(bench.TapClose("discovery-sheet"));
+
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Crate, bench.veil, bench.now}, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"What we found here"));
+      Assert::IsTrue(bench.Shows(L"Six empty sockets"));
+      static_cast<void>(bench.Tap(L"Show Marrow"));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).name == L"Marrow");
+    }
+  }
+
   TEST_METHOD(AFallenBaseIsNamedSoAndTheNextJoinsTheMapBesideIt)
   {
     // D422: once a strike's word says that every raider at the base was destroyed, the map calls it the fallen

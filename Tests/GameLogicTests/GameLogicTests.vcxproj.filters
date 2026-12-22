@@ -110,6 +110,9 @@
     <ClCompile Include="StrikeTests.cpp">
       <Filter>Operations</Filter>
     </ClCompile>
+    <ClCompile Include="DiscoveryTests.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="RaiderBaseTests.cpp">
       <Filter>Scenario</Filter>
     </ClCompile>
