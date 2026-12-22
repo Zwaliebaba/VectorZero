@@ -1120,7 +1120,7 @@ public:
   TEST_METHOD(TheLogsNameTheInspectionAndItsRecord)
   {
     Assert::IsTrue(GameLogic::EventWord(GameLogic::EventKind::InspectionDone) == "inspection-done");
-    Assert::AreEqual(44, static_cast<int>(GameLogic::EVENT_KIND_COUNT));
+    Assert::AreEqual(45, static_cast<int>(GameLogic::EVENT_KIND_COUNT));
     const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
     const BodyId veil = Need(valen.FindBody("Veil"));
     const std::string told = GameLogic::DescribeMessage(CommonLogic::DiscoveryReport{DiscoveryRecord::Signal, veil, SimTime::Start()},

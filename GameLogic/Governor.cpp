@@ -1387,6 +1387,10 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     // there, and for a rule it cannot take, the order lapses.
     lapsed = !_universe.SetSupplyRule(m_region, _order.plan.keepDays, _order.plan.sendTo);
     break;
+  case CommonLogic::OrderKind::SetGuardOrders:
+    // What the region's guard ships do by themselves (D433); one it may not order yet lapses.
+    lapsed = !_universe.SetGuardOrders(m_region, _order.guards);
+    break;
   case CommonLogic::OrderKind::SendCargo:
   {
     // A freighter of an outpost of this region carries the cargo the seat sent, if it may now (SB.6).

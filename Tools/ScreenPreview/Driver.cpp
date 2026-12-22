@@ -901,7 +901,7 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
 /// on day 1. The colony stands from day 7, and its outpost reports to the seat across its light delay
 /// (D250, ADR-066). The time the run is restored at, half a day after the founding, or nothing when a
 /// step is refused.
-[[nodiscard]] std::optional<CommonLogic::SimTime> HoldColonyAtMarrow(GameLogic::HostedRun& _run, bool _reach = false)
+[[nodiscard]] std::optional<CommonLogic::SimTime> HoldColonyAtMarrow(GameLogic::HostedRun& _run, bool _reach = false, bool _guards = false)
 {
   using CommonLogic::ModuleKind;
   using CommonLogic::SimDuration;
@@ -964,13 +964,37 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   {
     return std::nullopt;
   }
+  if (_guards)
+  {
+    // The Guard branch done, two guard ships docked at Cradle (D433), built once
+    // the raid of day 10 has gone.
+    const CommonLogic::SimTime quiet = GameLogic::FirstWeekTime(13, 6);
+    GameLogicTests::TendTo(universe, start.outpost, quiet);
+    for (const CommonLogic::ResearchItem item : {CommonLogic::ResearchItem::GuardShip, CommonLogic::ResearchItem::DugInDefenses,
+                                                 CommonLogic::ResearchItem::ConvoyEscort, CommonLogic::ResearchItem::ReliefStandingOrder})
+    {
+      if (!universe.AddResearched(GameLogic::PLAYER_EMPIRE, item))
+      {
+        return std::nullopt;
+      }
+    }
+    if (!universe.ScheduleDelivery(start.materials, quiet + SimDuration::Minutes(1), 1'500) ||
+        !universe.ScheduleDelivery(start.propellant, quiet + SimDuration::Minutes(1), 1'000) ||
+        !universe.AdvanceTo(quiet + SimDuration::Minutes(2)) ||
+        !universe.OrderShip(start.outpost, CommonLogic::ShipKind::Guard).has_value() ||
+        !universe.OrderShip(start.outpost, CommonLogic::ShipKind::Guard).has_value() ||
+        !universe.AdvanceTo(quiet + SimDuration::Minutes(5) + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Guard) * 2))
+    {
+      return std::nullopt;
+    }
+  }
   const NeuronCore::SaveArchive saved = universe.Save();
   if (!_run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) ||
       !_run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
   {
     return std::nullopt;
   }
-  return held;
+  return universe.Now();
 }
 
 /// Builds the home of the first week what a strike needs, from goods brought in: a Dock and a larger
@@ -1384,7 +1408,8 @@ void Usage()
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-governor-<asks|decides|took>|system-run-colony|system-run-reach|system-run-day14|system-run-raid-source|"
+    "system-run-offers|system-run-governor-<asks|decides|took>|system-run-guards|system-run-guards-relief|system-run-colony|system-run-"
+    "reach|system-run-day14|system-run-raid-source|"
     "system-run-base-found|system-run-drives|system-run-sight-<docked|watching>|"
     "system-run-strike|"
     "system-run-door|system-run-door-open|system-run-inbound|system-run-raid-fought|system-run-strike-"
@@ -1645,11 +1670,13 @@ int Run(int _argc, char** _argv)
     }
     now = Minutes(100);
   }
-  else if (scenario == "system-run-colony" || scenario == "system-run-reach" || scenario.starts_with("system-run-governor-"))
+  else if (scenario == "system-run-colony" || scenario == "system-run-reach" || scenario.starts_with("system-run-governor-") ||
+           scenario.starts_with("system-run-guards"))
   {
     // A far colony held (P-21): Marrow founded on day 7 and seen half a day later, its outpost on the
     // map at the age its report has when it lands (D250, ADR-066).
-    const std::optional<CommonLogic::SimTime> held = HoldColonyAtMarrow(run, scenario == "system-run-reach");
+    const std::optional<CommonLogic::SimTime> held =
+      HoldColonyAtMarrow(run, scenario == "system-run-reach", scenario.starts_with("system-run-guards"));
     if (!held.has_value())
     {
       return 1;
@@ -1662,6 +1689,20 @@ int Run(int _argc, char** _argv)
       now = scenario == "system-run-governor-asks"      ? GameLogic::FirstWeekTime(24, 12)
             : scenario == "system-run-governor-decides" ? GameLogic::FirstWeekTime(24, 22, 12)
                                                         : GameLogic::FirstWeekTime(24, 23);
+    }
+    if (scenario == "system-run-guards-relief")
+    {
+      // The raid of day 24 sighted from Marrow, and home's guard ship on its way by its orders (D433).
+      run.CatchUp(now);
+      CommonLogic::OrderRequest order;
+      order.kind = CommonLogic::OrderKind::SetGuardOrders;
+      order.recipient = run.View().Outposts().front().report.region;
+      order.guards.reliefKeeps = 0;
+      if (!run.Submit(order).has_value())
+      {
+        return 1;
+      }
+      now = GameLogic::FirstWeekTime(24, 12);
     }
     run.CatchUp(now);
   }

@@ -33,4 +33,21 @@ void Haul::Serialize(NeuronCore::SaveArchive& _archive)
   }
 }
 
+void HeldGuardOrders::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(region.index);
+  _archive.Value(rule.reliefKeeps);
+  _archive.Value(rule.escorts);
+  if (!CommonLogic::IsValidGuardOrders(rule))
+  {
+    _archive.Fail();
+  }
+}
+
+void Escort::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(guard);
+  _archive.Value(freighter);
+}
+
 } // namespace GameLogic

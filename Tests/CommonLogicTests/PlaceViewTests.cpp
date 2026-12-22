@@ -4,6 +4,8 @@
 #include "Catalogue.h"
 #include "Doctrine.h"
 #include "Fight.h"
+#include "GovernorRequest.h"
+#include "GuardOrders.h"
 #include "Message.h"
 #include "OperationPlan.h"
 #include "OpportunityOffer.h"
@@ -442,6 +444,57 @@ public:
     message.payload = traded;
     Assert::IsTrue(message.Kind() == CommonLogic::MessageKind::OpportunityReport);
   }
+
+  // Guard orders (D433, ADR-006) take the places of a pool and a ship, so an order is as long as it was,
+  // and numbers no sheet offers are refused.
+  TEST_METHOD(GuardOrdersTakePlacesThatWereThere)
+  {
+    CommonLogic::Order plain;
+    plain.kind = CommonLogic::OrderKind::TakeOpportunity;
+    auto plainWriter = NeuronCore::SaveArchive::ForWriting();
+    plain.Serialize(plainWriter);
+    for (const CommonLogic::GuardOrders guards : {CommonLogic::GuardOrders{}, CommonLogic::GuardOrders{0, 1},
+                                                  CommonLogic::GuardOrders{CommonLogic::RELIEF_MOST_KEPT, CommonLogic::ESCORT_MOST_GUARDS}})
+    {
+      CommonLogic::Order order;
+      order.kind = CommonLogic::OrderKind::SetGuardOrders;
+      order.guards = guards;
+      auto writer = NeuronCore::SaveArchive::ForWriting();
+      order.Serialize(writer);
+      Assert::IsTrue(writer.IsGood());
+      Assert::AreEqual(plainWriter.Bytes().size(), writer.Bytes().size());
+      auto reader = NeuronCore::SaveArchive::ForReading(writer.Bytes());
+      CommonLogic::Order restored;
+      restored.Serialize(reader);
+      Assert::IsTrue(reader.IsGood() && reader.AtEnd() && restored.guards == guards && restored.pool == 0);
+    }
+    CommonLogic::Order past;
+    past.kind = CommonLogic::OrderKind::SetGuardOrders;
+    past.guards.escorts = CommonLogic::ESCORT_MOST_GUARDS + 1;
+    auto refused = NeuronCore::SaveArchive::ForWriting();
+    past.Serialize(refused);
+    Assert::IsFalse(refused.IsGood());
+
+    // A request home relieved is told with the guards sent; one that says it sent none is refused.
+    CommonLogic::RequestReport report;
+    report.about.kind = CommonLogic::RequestKind::Reinforcements;
+    report.about.state = CommonLogic::RequestState::Closed;
+    report.about.answer = CommonLogic::RequestAnswer::Relieved;
+    report.about.raidPoints = 2;
+    report.relief = 2;
+    auto told = NeuronCore::SaveArchive::ForWriting();
+    report.Serialize(told);
+    Assert::IsTrue(told.IsGood());
+    auto toldReader = NeuronCore::SaveArchive::ForReading(told.Bytes());
+    CommonLogic::RequestReport heard;
+    heard.Serialize(toldReader);
+    Assert::IsTrue(toldReader.IsGood() && toldReader.AtEnd() && heard == report);
+    report.relief = 0;
+    auto none = NeuronCore::SaveArchive::ForWriting();
+    report.Serialize(none);
+    Assert::IsFalse(none.IsGood());
+  }
+
   // Research orders (ADR-031, ADR-006): a research order's item takes the opportunity's place, and a
   // refused start the build refusal's byte, so the bytes of every earlier order and refusal are as
   // they were.

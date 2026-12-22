@@ -136,6 +136,8 @@ private:
   [[nodiscard]] std::optional<ColonyPlan> PlanNow() const;
   /// Home's supply rule as the seat knows it, once it knows a colony to send to; nothing elsewhere (SB.4).
   [[nodiscard]] std::optional<SupplyRuleKnown> SupplyNow() const;
+  /// What home's guard ships do by themselves (D433), where SupplyNow has a rule and its research is done.
+  [[nodiscard]] std::optional<GuardOrdersKnown> GuardsNow() const;
   /// The name of the body of _region's first outpost the seat has heard of; nothing when it knows none.
   [[nodiscard]] std::wstring BodyNameOf(CommonLogic::PlaceId _region) const;
   [[nodiscard]] SiteOffer OfferFor(std::uint32_t _site, ModuleKind _kind, CommonLogic::SimTime _now) const;

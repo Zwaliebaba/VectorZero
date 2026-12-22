@@ -117,6 +117,16 @@ struct ModuleAtSite
   return request;
 }
 
+/// An order for what _region's guard ships do by themselves (D433).
+[[nodiscard]] CommonLogic::OrderRequest GuardOrdersOrder(CommonLogic::PlaceId _region, const CommonLogic::GuardOrders& _guards)
+{
+  CommonLogic::OrderRequest request;
+  request.kind = CommonLogic::OrderKind::SetGuardOrders;
+  request.recipient = _region;
+  request.guards = _guards;
+  return request;
+}
+
 } // namespace
 
 std::vector<std::wstring> BaseFeed::Gives(ModuleKind _kind, std::int32_t _level)
@@ -272,6 +282,20 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       news.section = RailSection::News;
       news.title = L"Your supply rule was not taken";
       news.detail = L"It could not be taken where it landed. The rule in force stands.";
+      news.at = record.resultKnown;
+      news.orderId = order.id;
+      m_news.push_back(std::move(news));
+      continue;
+    }
+    // Guard orders that could not be taken, the same (D433).
+    if (order.kind == CommonLogic::OrderKind::SetGuardOrders && order.recipient == m_report->region && m_report->state.atHome &&
+        record.lapsed)
+    {
+      m_refusalsHeard.push_back(order.id);
+      RailItem news;
+      news.section = RailSection::News;
+      news.title = L"Your guard orders were not taken";
+      news.detail = L"They could not be taken where they landed. Those in force stand.";
       news.at = record.resultKnown;
       news.orderId = order.id;
       m_news.push_back(std::move(news));
@@ -507,6 +531,19 @@ std::optional<SupplyRuleKnown> BaseFeed::SupplyNow() const
   return supply;
 }
 
+std::optional<GuardOrdersKnown> BaseFeed::GuardsNow() const
+{
+  if (!m_report.has_value() || m_names.view == nullptr || !SupplyNow().has_value())
+  {
+    return std::nullopt; // not home, or no colony to relieve or supply
+  }
+  const CommonLogic::PlaceView::GuardsKnown known = m_names.view->GuardOrdersOf(m_report->region);
+  const auto done = [this](CommonLogic::ResearchItem _item) { return m_report->state.researched[static_cast<std::size_t>(_item)]; };
+  GuardOrdersKnown guards{known.inForce, known.sent, done(CommonLogic::ResearchItem::ReliefStandingOrder),
+                          done(CommonLogic::ResearchItem::ConvoyEscort)};
+  return guards.relief || guards.escort ? std::optional<GuardOrdersKnown>{guards} : std::nullopt;
+}
+
 BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
 {
   BaseSnapshot snapshot;
@@ -521,6 +558,7 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   }
   snapshot.plan = PlanNow();
   snapshot.supply = SupplyNow();
+  snapshot.guards = GuardsNow();
   const CommonLogic::OutpostState& state = m_report->state;
   snapshot.commandLevel = state.Level(ModuleKind::Command);
   snapshot.queueSlots = state.QueueSlots();
@@ -1504,6 +1542,11 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     };
     orders.setSupplyRule = [_orders, region](std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
     { return _orders.Submit(SupplyRuleOrder(region, _keepDays, _sendTo), CommonLogic::OrderOrigin::Player).has_value(); };
+    // What its guard ships do by themselves (D433), the same way.
+    orders.guardOrdersLand = [this, _orders, _now, region]
+    { return LandsText(_orders.Draft(GuardOrdersOrder(region, {})), _now, m_names.startSinceMonday); };
+    orders.setGuardOrders = [_orders, region](const CommonLogic::GuardOrders& _guards)
+    { return _orders.Submit(GuardOrdersOrder(region, _guards), CommonLogic::OrderOrigin::Player).has_value(); };
   }
   return orders;
 }

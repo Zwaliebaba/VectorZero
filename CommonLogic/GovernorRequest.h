@@ -46,9 +46,16 @@ enum class RequestAnswer : std::uint8_t
   Sent = 1,
   Refused = 2,
   Granted = 3, // permission to found only
-  Taken = 4    // none came in time, and the governor did what it asked for (D431): never the seat's to send
+  Taken = 4,   // none came in time, and the governor did what it asked for (D431): never the seat's to send
+  Relieved = 5 // home's relief order sent the guards it asked for (D433): never the seat's to send
 };
-inline constexpr std::uint8_t REQUEST_ANSWER_COUNT = 5;
+inline constexpr std::uint8_t REQUEST_ANSWER_COUNT = 6;
+
+/// Whether _answer is one given without the seat, which is then told of the request a second time.
+[[nodiscard]] constexpr bool IsAnsweredWithoutTheSeat(RequestAnswer _answer) noexcept
+{
+  return _answer == RequestAnswer::Taken || _answer == RequestAnswer::Relieved;
+}
 
 /// A request a colony's governor drafted (D114, D51): heard at the seat when its light gets there,
 /// answered there, and closed when the answer reaches the governor. The fields after the state are
@@ -97,14 +104,16 @@ struct GovernorRequest
 /// A request as the seat hears of it (SB.6, ADR-061): sent from the colony when the governor drafts it,
 /// it lands at the seat when the request is heard. It carries what the seat needs to draft the order
 /// the request asks for and nothing the seat could read for itself. When the governor takes the request
-/// itself, it is told a second time: closed, answered Taken, with the plan it then put in force (D431).
+/// itself, it is told a second time: closed, answered Taken, with the plan it then put in force (D431);
+/// and so it is, by home, when home's relief order answers it (D433).
 struct RequestReport
 {
   std::uint32_t request = 0; // the universe's index of it, which an AnswerRequest order names
   GovernorRequest about;     // as it was drafted: on its way, unanswered; or closed, when the governor took it
   BodyId body;               // the colony's
   GovernorPlan plan;         // the colony's plan when it was drafted, which a Project request changes; or once taken
-  SimTime taken;             // when the governor took it, where it did; it is saved only then
+  SimTime taken;             // when the governor took it or home relieved it, where either did; it is saved only then
+  std::int32_t relief = 0;   // the guards home sent, where it relieved it; saved only then
 
   [[nodiscard]] friend bool operator==(const RequestReport&, const RequestReport&) noexcept = default;
 

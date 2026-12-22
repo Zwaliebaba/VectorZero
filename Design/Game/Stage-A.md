@@ -87,7 +87,7 @@ Before the overhaul, the build started in month 3 with the empire already built 
 - **Drive:** Low-thrust drive, then Hard-burn drive, then Running dark. It decides fast and expensive against slow and cheap (D22), and whether to be seen.
 - **Guard:** Guard ship, then Dug-in defences, then Convoy escort, then the Relief standing order. It decides what to defend, and with what.
 
-Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). Low-thrust drive and Hard-burn drive returned with D425, and Picket buoy and Survey drone with D432; three stay hidden. The charter is third in Reach, so a player who rushes it reaches it in the first hours of day 8 (D96, measured), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in `Outpost-Modules.md` 3.1 and tuned on G0.
+Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). Low-thrust drive and Hard-burn drive returned with D425, Picket buoy and Survey drone with D432, and Convoy escort and the Relief standing order with D433; Running dark alone stays hidden. The charter is third in Reach, so a player who rushes it reaches it in the first hours of day 8 (D96, measured), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in `Outpost-Modules.md` 3.1 and tuned on G0.
 
 **Decided (D425). A drive opens a thrust.** Every ship can be sent at its own thrust: 1 g, or 0.3 g for a settler and a freighter. Low-thrust drive opens every thrust below a ship's own, 0.3 g and 0.1 g; Hard-burn drive opens 1 g for the ships built for 0.3 g. 1 g stays the most any ship does (D22). The choice is the same three thrusts on the send sheet and the strike sheet. Before a drive is researched neither sheet shows a choice, and a slower strike is refused as a slower ship is.
 
@@ -104,6 +104,16 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 **Why.** The branch decides how far the player sees, where to put sensor cover and what to look at (D108). The guard at the raiders' base moves as raids leave and come home (D419), so its strength on the day of a strike is what the player most wants to know. The drone answers it for one strike and the buoy keeps answering it. This is the leader's reading, in the order of features the owner approved on 22 December 2026.
 
 **Set aside:** a buoy that raiders can find and destroy, which takes away what was paid for by a throw the player cannot see; a sensor at the buoy, since the Array already sees any raid at 1 g; a drone that looks as it flies by and does not land, which needs a second law of flight; and a buoy that watches for good, after which nothing is left to buy.
+
+**Decided (D433). Guard sells two orders that home's guard ships carry out by themselves.** Both are given on one sheet, **Guard orders**, under the supply rule in home's ships panel. The sheet shows a half once its item is researched and the player holds a colony.
+
+- **Relief.** When a colony asks for reinforcements (D150), home sends one guard for each raider the colony counts, as soon as it hears the request. The player says how many guards stay at home, from none to three. Home sends all that are needed or none: if it cannot spare them, pay for them, or land them before the raid could take the place, the request is the player's as before. The guards stay at the colony until they are sent on, and the news says "Home sent 2 guard ships to Marrow". An answer the player gave first stands.
+- **Escort.** Up to two of the guards docked with a freighter fly with it each time it leaves loaded, at its own 0.3 g. They land just before it, fight raiders that wait there, and come home by themselves. One the stores cannot pay for stays docked.
+
+**Why.** The branch decides what to defend, and with what (D108). Both orders answer the same question for a player who is away: which guards may leave home. The number kept is the choice, since a guard sent to a colony is not at home when the next raid comes. This is the leader's reading, in the order of features the owner approved on 22 December 2026.
+
+**Set aside:** sending fewer guards than the raid, which loses them one by one; counting the colony's own guard, which home knows only by an old report; an escort only while raiders are near, which a freighter that leaves by itself cannot wait for; and guards that come home from a relieved colony by themselves.
+
 
 **Set aside** (D108)**:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
 

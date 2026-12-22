@@ -371,6 +371,8 @@ std::wstring_view OrderKindName(CommonLogic::OrderKind _kind) noexcept
     return L"a works moved";
   case CommonLogic::OrderKind::MoveFoot:
     return L"the foot moved";
+  case CommonLogic::OrderKind::SetGuardOrders:
+    return L"guard orders";
   case CommonLogic::OrderKind::SetRun:
     return L"a run set";
   case CommonLogic::OrderKind::Prospect:

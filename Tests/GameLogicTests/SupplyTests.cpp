@@ -4,6 +4,7 @@
 #include "Convoy.h"
 #include "Flight.h"
 #include "GovernorPlan.h"
+#include "GuardOrders.h"
 #include "Ids.h"
 #include "Order.h"
 #include "OutpostReport.h"
@@ -24,6 +25,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -151,6 +153,44 @@ struct Game
   request.plan.keepDays = _keepDays;
   request.plan.sendTo = _sendTo;
   return request;
+}
+
+/// ColonyAndFreighter's game with Convoy escort researched, one guard ship built at home, as ship 2, and
+/// home's order that _escorts of its guards fly with each freighter (D433).
+[[nodiscard]] Game WithEscorts(std::int32_t _escorts)
+{
+  Game game = ColonyAndFreighter();
+  GameLogic::Universe& universe = game.universe;
+  if (!universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::GuardShip) ||
+      !universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::DugInDefenses) ||
+      !universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::ConvoyEscort) ||
+      !universe.KeepDiscoverySites(EMPIRE, Body(universe, "Halla"), Body(universe, "Vesper Works")) ||
+      !universe.OrderShip(game.outpost, ShipKind::Guard).has_value() ||
+      !universe.AdvanceTo(universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Guard)))
+  {
+    throw std::logic_error("The guard ship was refused.");
+  }
+  CommonLogic::OrderRequest order;
+  order.kind = CommonLogic::OrderKind::SetGuardOrders;
+  order.recipient = game.region;
+  order.guards.escorts = _escorts;
+  if (!universe.Submit(game.seat, order).has_value() || !universe.AdvanceTo(universe.Now() + SimDuration::Minutes(1)))
+  {
+    throw std::logic_error("The guards' order was refused.");
+  }
+  return game;
+}
+
+/// The guard ship WithEscorts built.
+[[nodiscard]] const GameLogic::Force& GuardOf(const Game& _game)
+{
+  const std::span<const GameLogic::Ship> ships = _game.universe.Ships();
+  const std::optional<CommonLogic::ForceId> force = ships.size() < 3 ? std::nullopt : ships[2].force;
+  if (!force.has_value())
+  {
+    throw std::logic_error("There is no guard ship.");
+  }
+  return _game.universe.Truth().ForceAt(*force);
 }
 
 } // namespace
@@ -322,6 +362,74 @@ public:
     const SimTime later = universe.Convoys()[0].arrival + SimDuration::Days(1);
     Assert::IsTrue(universe.AdvanceTo(later) && loaded.AdvanceTo(later));
     Assert::IsTrue(loaded.Save().Bytes() == universe.Save().Bytes());
+  }
+
+  // D433: a freighter that leaves loaded takes a docked guard along on its own profile; once it has
+  // landed, the guard flies home by itself. A game saved on the way plays on as the one that was not.
+  TEST_METHOD(AGuardFliesWithTheFreighterAndComesHome)
+  {
+    Game game = WithEscorts(2);
+    GameLogic::Universe& universe = game.universe;
+    const CommonLogic::BodyId colony = Body(universe, "Vesper Works");
+    Assert::IsFalse(GuardOf(game).flight.has_value());
+    Assert::IsTrue(universe.Submit(game.seat, RuleOrder(game.region, 2, universe.Colonies()[0].region)).has_value());
+    Assert::IsTrue(universe.AdvanceTo(universe.Now() + SimDuration::Minutes(1)));
+    Assert::AreEqual(std::size_t{1}, universe.Convoys().size());
+    const GameLogic::Convoy convoy = universe.Convoys()[0];
+    Assert::AreEqual(std::size_t{1}, universe.Escorts().size());
+    Assert::IsTrue(universe.Escorts()[0] == GameLogic::Escort{2, 1});
+    const std::optional<CommonLogic::Flight> out = GuardOf(game).flight;
+    Assert::IsTrue(out.has_value() && out->to == colony && out->departure == convoy.departure && out->arrival == convoy.arrival);
+
+    GameLogic::Universe loaded = SaveAndLoad(universe);
+    Assert::AreEqual(universe.StateHash(), loaded.StateHash());
+    Assert::IsTrue(loaded.GuardOrdersOf(game.region) == CommonLogic::GuardOrders{CommonLogic::RELIEF_OFF, 2});
+
+    Assert::IsTrue(universe.AdvanceTo(convoy.arrival));
+    Assert::IsTrue(universe.Convoys()[0].state == GameLogic::ConvoyState::Delivered && universe.Escorts().empty());
+    const std::optional<CommonLogic::Flight> back = GuardOf(game).flight;
+    Assert::IsTrue(back.has_value() && back->to == Body(universe, "Halla") && back->departure == convoy.arrival);
+    Assert::IsTrue(loaded.AdvanceTo(convoy.arrival));
+    Assert::AreEqual(universe.StateHash(), loaded.StateHash());
+  }
+
+  // D433: a raider waiting where the cargo lands takes it from a freighter alone; an escort meets it
+  // first, and the cargo is delivered.
+  TEST_METHOD(AnEscortFightsForTheCargo)
+  {
+    const auto landed = [](std::int32_t _escorts)
+    {
+      Game game = WithEscorts(_escorts);
+      GameLogic::Universe& universe = game.universe;
+      Assert::IsTrue(universe.Submit(game.seat, RuleOrder(game.region, 2, universe.Colonies()[0].region)).has_value());
+      Assert::IsTrue(universe.AdvanceTo(universe.Now() + SimDuration::Minutes(1)));
+      const GameLogic::Convoy convoy = universe.Convoys()[0];
+      Assert::IsTrue(universe.AdvanceTo(convoy.arrival - SimDuration::Minutes(5)));
+      constexpr CommonLogic::EmpireId RAIDERS{1};
+      universe.SetHostile(EMPIRE, RAIDERS);
+      static_cast<void>(universe.AddForce(RAIDERS, 1, Body(universe, "Vesper Works")));
+      Assert::IsTrue(universe.AdvanceTo(convoy.arrival));
+      return universe.Convoys()[0].state;
+    };
+    Assert::IsTrue(landed(0) == GameLogic::ConvoyState::Raided);
+    Assert::IsTrue(landed(1) == GameLogic::ConvoyState::Delivered);
+  }
+
+  // D433: escorts wait for Convoy escort's research, and an order that asks more guards than one may
+  // send is not sent at all.
+  TEST_METHOD(EscortsAskTheirResearchAndAreFew)
+  {
+    Game game = ColonyAndFreighter();
+    Assert::IsTrue(game.universe.KeepDiscoverySites(EMPIRE, Body(game.universe, "Halla"), Body(game.universe, "Vesper Works")));
+    CommonLogic::OrderRequest order;
+    order.kind = CommonLogic::OrderKind::SetGuardOrders;
+    order.recipient = game.region;
+    order.guards.escorts = CommonLogic::ESCORT_MOST_GUARDS + 1;
+    Assert::IsFalse(game.universe.Submit(game.seat, order).has_value());
+    order.guards.escorts = 1;
+    Assert::IsTrue(game.universe.Submit(game.seat, order).has_value());
+    Assert::IsTrue(game.universe.AdvanceTo(game.universe.Now() + SimDuration::Minutes(1)));
+    Assert::AreEqual(0, game.universe.GuardOrdersOf(game.region).escorts);
   }
 
   // A rule is for a region a freighter serves from: one sent to a colony lapses, since its plan carries

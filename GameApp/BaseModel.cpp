@@ -467,10 +467,10 @@ bool LabListsItem(CommonLogic::ResearchItem _item) noexcept
   case ResearchItem::HardBurnDrive:
   case ResearchItem::PicketBuoy:
   case ResearchItem::SurveyDrone:
-    return true;
-  case ResearchItem::RunningDark:
   case ResearchItem::ConvoyEscort:
   case ResearchItem::ReliefStandingOrder:
+    return true;
+  case ResearchItem::RunningDark:
     return false;
   }
   return false;

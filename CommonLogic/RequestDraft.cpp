@@ -165,6 +165,10 @@ RequestStanding StandingOf(const PlaceView& _view, const RequestReport& _report,
   {
     return RequestStanding::Taken;
   }
+  if (about.answer == RequestAnswer::Relieved)
+  {
+    return RequestStanding::Relieved;
+  }
   const bool timed = IsTakenUnanswered(about);
   // Another project sent to the colony since is an answer too, as its governor reads it when it lands.
   if (std::ranges::any_of(_view.Orders(),

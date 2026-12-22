@@ -861,7 +861,8 @@ std::optional<CommonLogic::OrderMoments> World::Draft(CommonLogic::SeatId _seat,
   // A plan is one a governor can take (SB.5), and a supply rule one too or one that lifts it (D260):
   // where its surplus goes, the governor checks.
   if ((_request.kind == CommonLogic::OrderKind::SetPlan && !CommonLogic::IsValidPlan(_request.plan)) ||
-      (_request.kind == CommonLogic::OrderKind::SetSupplyRule && !CommonLogic::IsValidSupplyRule(_request.plan)))
+      (_request.kind == CommonLogic::OrderKind::SetSupplyRule && !CommonLogic::IsValidSupplyRule(_request.plan)) ||
+      (_request.kind == CommonLogic::OrderKind::SetGuardOrders && !CommonLogic::IsValidGuardOrders(_request.guards)))
   {
     return std::nullopt;
   }
@@ -986,6 +987,13 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
     order.cargoPropellantTenths = _request.cargoPropellantTenths;
     order.pool = 0;
     order.convoy = 0;
+  }
+  // A guard rule keeps only its numbers, in the places of the pool and the ship's in a queue (D433).
+  if (_request.kind == CommonLogic::OrderKind::SetGuardOrders)
+  {
+    order.guards = _request.guards;
+    order.pool = 0;
+    order.shipPlace = 0;
   }
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));

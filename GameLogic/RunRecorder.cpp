@@ -613,7 +613,9 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   {
     return std::format("request {}: kind {} from region {}{}", request->request, static_cast<int>(request->about.kind),
                        request->about.region.index,
-                       request->about.answer == CommonLogic::RequestAnswer::Taken ? ", taken by its governor" : "");
+                       request->about.answer == CommonLogic::RequestAnswer::Taken      ? ", taken by its governor"
+                       : request->about.answer == CommonLogic::RequestAnswer::Relieved ? ", relieved from home"
+                                                                                       : "");
   }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {
@@ -714,6 +716,8 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "request-taken";
   case EventKind::BuoyLooks:
     return "buoy-looks";
+  case EventKind::ReliefHears:
+    return "relief-hears";
   }
   return "?";
 }

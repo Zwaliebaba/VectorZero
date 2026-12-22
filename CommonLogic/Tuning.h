@@ -515,6 +515,12 @@ inline constexpr ShipTuning SURVEY_DRONE = {1, 6, 1, 60, 0, 1'000};
 inline constexpr std::int64_t BUOY_WATCH_DAYS = 14;
 inline constexpr std::int64_t BUOY_LOOK_MINUTES = 60;
 
+// The Guard branch's two standing orders (D433), provisional: the most guards the relief order may keep
+// at the base, and the most that fly with a freighter. RELIEF_OFF sends none.
+inline constexpr std::int32_t RELIEF_OFF = -1;
+inline constexpr std::int32_t RELIEF_MOST_KEPT = 3;
+inline constexpr std::int32_t ESCORT_MOST_GUARDS = 2;
+
 /// The ships a Shipyard's queue holds; it builds one at a time. Provisional (Game/Outpost-Modules.md 3.1,
 /// Tables.py SHIPYARD_QUEUE_SLOTS, tuned on G0).
 inline constexpr std::int32_t SHIPYARD_QUEUE_SLOTS = 2;

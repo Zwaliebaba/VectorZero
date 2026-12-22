@@ -6,6 +6,7 @@
 #include "FirstWeek.h"
 #include "GovernorPlan.h"
 #include "GovernorRequest.h"
+#include "GuardOrders.h"
 #include "Desk.h"
 #include "HostedRun.h"
 #include "Ids.h"
@@ -393,6 +394,48 @@ void SendDrafted(GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _
   _alter(sent);
   Assert::IsTrue(_run.Submit(sent).has_value());
   Assert::IsTrue(_run.Submit(CommonLogic::AnswerOrderFor(_report, RequestAnswer::Sent).value_or(CommonLogic::OrderRequest{})).has_value());
+}
+
+/// Orders home's guard ships to do _guards by themselves (D433), with the research it needs done where
+/// _researched, and advances until the order has landed.
+void OrderGuards(Game& _game, const CommonLogic::GuardOrders& _guards, bool _researched = true)
+{
+  GameLogic::Universe& universe = _game.universe;
+  if (!universe.KeptSites().IsKept() && !universe.KeepDiscoverySites(GameLogic::PLAYER_EMPIRE, _game.cradle, Body(universe, "Veil")))
+  {
+    throw std::logic_error("The missing radio's sites were refused.");
+  }
+  for (const CommonLogic::ResearchItem item :
+       {CommonLogic::ResearchItem::DugInDefenses, CommonLogic::ResearchItem::ConvoyEscort, CommonLogic::ResearchItem::ReliefStandingOrder})
+  {
+    if (_researched && !universe.AddResearched(GameLogic::PLAYER_EMPIRE, item))
+    {
+      throw std::logic_error("The research was refused.");
+    }
+  }
+  CommonLogic::OrderRequest order;
+  order.kind = CommonLogic::OrderKind::SetGuardOrders;
+  order.recipient = _game.region;
+  order.guards = _guards;
+  if (!universe.Submit(_game.seat, order).has_value() || !universe.AdvanceTo(universe.Now() + SimDuration::Minutes(1)))
+  {
+    throw std::logic_error("The order was refused.");
+  }
+}
+
+/// How many of home's guard ships are on their way to _body or docked there.
+[[nodiscard]] std::size_t GuardsBoundFor(const GameLogic::Universe& _universe, CommonLogic::BodyId _body)
+{
+  std::size_t count = 0;
+  for (const GameLogic::Ship& ship : _universe.Ships())
+  {
+    if (ship.kind == ShipKind::Guard && ship.force.has_value())
+    {
+      const GameLogic::Force& force = _universe.Truth().ForceAt(*ship.force);
+      count += (force.flight.has_value() ? force.flight->to : force.body) == _body ? 1 : 0;
+    }
+  }
+  return count;
 }
 
 } // namespace
@@ -1115,6 +1158,68 @@ public:
                      home[index].region == without[index].region && home[index].situations == without[index].situations &&
                      home[index].actBy == without[index].actBy && home[index].decideBy == without[index].decideBy);
     }
+  }
+
+  // D433: ordered to, home sends a guard ship for each raider a colony counts as soon as its request is
+  // heard there, tells the seat, and the colony holds with no visit made.
+  TEST_METHOD(HomeRelievesAColonyByItself)
+  {
+    Game game = MakeGame(Temperament::Steady, true);
+    OrderGuards(game, {0, 0});
+    Assert::IsTrue(game.universe.GuardOrdersOf(game.region) == CommonLogic::GuardOrders{0, 0});
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Reinforcements, true, game.RaidLaunches() + SimDuration::Hours(1));
+    Assert::IsTrue(game.Request(asked).answer == RequestAnswer::None && GuardsBoundFor(game.universe, game.marrow) == 0);
+    game.universe = SaveAndLoad(game.universe); // before home has heard
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard + SimDuration::Minutes(1)));
+    Assert::IsTrue(game.Request(asked).answer == RequestAnswer::Relieved && game.Request(asked).state == RequestState::Closed);
+    Assert::AreEqual(std::size_t{1}, GuardsBoundFor(game.universe, game.marrow));
+
+    // The seat hears it from home, and has nothing left to answer.
+    const CommonLogic::RequestReading* told = game.universe.View(game.seat).FindRequest(asked);
+    Assert::IsTrue(told != nullptr && told->report.about.answer == RequestAnswer::Relieved && told->report.relief == 1);
+    Assert::IsFalse(game.Drafted(asked).has_value());
+    const std::uint64_t saved = game.universe.StateHash();
+    Assert::AreEqual(saved, SaveAndLoad(game.universe).StateHash());
+
+    const SimTime lands = game.RaidLands();
+    Assert::IsTrue(game.universe.AdvanceTo(lands + SimDuration::Hours(CommonLogic::OUTPOST_SIEGE_CLOCK_HOURS) + SimDuration::Minutes(1)));
+    Assert::IsFalse(game.ColonySettlement().siegeSince.has_value());
+    Assert::IsFalse(game.ColonySettlement().OutputStoppedAt(game.universe.Now()));
+  }
+
+  // D433: home sends nothing it is to keep, nothing for a request the seat has answered, and nothing
+  // before Relief standing order is researched; the request is the seat's then, as it was.
+  TEST_METHOD(ReliefStaysHomeWhereTheOrderSaysSo)
+  {
+    const auto relieved = [](const CommonLogic::GuardOrders& _guards, bool _researched)
+    {
+      Game game = MakeGame(Temperament::Steady, true);
+      OrderGuards(game, _guards, _researched);
+      const std::uint32_t asked = game.AwaitRequest(RequestKind::Reinforcements, true, game.RaidLaunches() + SimDuration::Hours(1));
+      Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard + SimDuration::Minutes(1)));
+      return game.Request(asked).answer == RequestAnswer::Relieved;
+    };
+    Assert::IsTrue(relieved({0, 0}, true));
+    Assert::IsFalse(relieved({1, 0}, true), L"the one guard is to stay");
+    Assert::IsFalse(relieved({CommonLogic::RELIEF_OFF, 0}, true));
+    Assert::IsFalse(relieved({0, 0}, false), L"not researched");
+  }
+
+  // D433: the order also hears a request that is open when it lands, and one the seat refused stays so.
+  TEST_METHOD(AnOrderGivenLateStillRelieves)
+  {
+    Game game = MakeGame(Temperament::Steady, true);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Reinforcements, true, game.RaidLaunches() + SimDuration::Hours(1));
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard + SimDuration::Minutes(5)));
+    Game refused = game;
+    OrderGuards(game, {0, 0});
+    Assert::IsTrue(game.Request(asked).answer == RequestAnswer::Relieved);
+
+    const std::optional<CommonLogic::OrderRequest> no = refused.Answer(asked, RequestAnswer::Refused);
+    Assert::IsTrue(refused.universe.Submit(refused.seat, no.value_or(CommonLogic::OrderRequest{})).has_value());
+    OrderGuards(refused, {0, 0});
+    Assert::IsTrue(refused.Request(asked).answer == RequestAnswer::Refused);
+    Assert::AreEqual(std::size_t{0}, GuardsBoundFor(refused.universe, refused.marrow));
   }
 
   TEST_METHOD(RequestsAreSaved)

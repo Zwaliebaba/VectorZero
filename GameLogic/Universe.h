@@ -462,6 +462,12 @@ public:
   /// _region's supply rule (D148): a colony's, from its plan, or the one set for another region;
   /// nothing for a region without one, or whose rule was lifted (D260).
   [[nodiscard]] std::optional<SupplyRule> SupplyRuleOf(CommonLogic::PlaceId _region) const;
+  /// What _region's guard ships do by themselves (D433); nothing, where none was ordered.
+  [[nodiscard]] CommonLogic::GuardOrders GuardOrdersOf(CommonLogic::PlaceId _region) const;
+  [[nodiscard]] std::span<const Escort> Escorts() const noexcept
+  {
+    return m_escorts;
+  }
   /// Whether _region's governor looks at it every GOVERNOR_LOOKS_EVERY_MINUTES (SB.5, SB.4): a colony's,
   /// and any region whose rule was ever set, lifted or not.
   [[nodiscard]] bool IsLookedAt(CommonLogic::PlaceId _region) const;
@@ -891,6 +897,26 @@ private:
   /// Schedules when request _request's governor takes it, no earlier than now: once an answer the seat
   /// sent within its time would have landed (D431).
   void ScheduleTaking(std::uint32_t _request);
+  /// _region, a region that is not a colony's, takes _rule for its guard ships, landed by the seat's
+  /// order (D433), and a relief order hears the requests still open. False, and nothing changed, for a
+  /// rule it cannot take or one whose research is not done.
+  bool SetGuardOrders(CommonLogic::PlaceId _region, const CommonLogic::GuardOrders& _rule);
+  /// _region will hear request _request when the colony's light gets there, or now if it has; never
+  /// before the seat has, so that word of the relief follows the request itself.
+  void HearForRelief(std::uint32_t _request, CommonLogic::PlaceId _region);
+  /// _region has heard request _request: under its relief order it sends one guard for each raider the
+  /// colony counts, if it can spare and pay for them all and they would land before the raid's siege
+  /// could end, and tells the seat (D433). Otherwise the request stays the seat's.
+  void Relieve(std::uint32_t _request, CommonLogic::PlaceId _region);
+  /// The guard ships of _region's bases docked at _body that fly with no freighter.
+  [[nodiscard]] std::vector<std::uint32_t> GuardsAt(CommonLogic::PlaceId _region, CommonLogic::BodyId _body) const;
+  /// The escorts of _freighter, about to leave for _to loaded: as many of the guards docked with it as its
+  /// region's rule has fly with it, on its profile, each paid from above the reserve (D433).
+  void SendEscorts(std::uint32_t _freighter, CommonLogic::BodyId _to);
+  /// Frees _freighter's escorts, as it has landed: the guards that flew with it.
+  std::vector<std::uint32_t> ReleaseEscorts(std::uint32_t _freighter);
+  /// Those of _guards still docked at _body, away from their base, fly home.
+  void SendEscortsHome(std::span<const std::uint32_t> _guards, CommonLogic::BodyId _body);
   /// _temperament's preset takes _region (D111, SB.6): its accepted odds and standing answers. SB.7
   /// applies it again when a new governor lands.
   void ApplyTemperament(CommonLogic::PlaceId _region, CommonLogic::Temperament _temperament);
@@ -982,19 +1008,21 @@ private:
   std::vector<Convoy> m_convoys;
   std::vector<ConvoyRoute> m_routes;
   std::vector<CommonLogic::BodyId> m_traderPorts;
-  std::vector<Operation> m_operations;      // every one taken in hand; an operation's index is its events' subject
-  std::vector<BuyOffTally> m_buyOffTallies; // one for each payee paid, in the order first paid
-  std::vector<Outpost> m_outposts;          // an outpost's index is its events' subject
-  std::vector<Shipyard> m_shipyards;        // one for each outpost, in the same order (SA.3)
-  std::vector<Ship> m_ships;                // a ship's index is its events' subject (SA.3)
-  std::vector<SurveyRecord> m_surveys;      // in the order they were made (SA.3)
-  OpportunityStream m_stream;               // D120's opportunities, when the scenario runs them
-  std::vector<Research> m_research;         // one for each empire that has ordered research, in the order first ordered
-  std::vector<Colony> m_colonies;           // in the order they were founded (SB.3)
-  std::vector<Charter> m_charters;          // one for each settler sent under the charter that has not founded, in the order first sent
-  std::vector<Passage> m_passages;          // one for each new governor on its way, in the order sent (SB.7)
-  std::vector<SupplyRule> m_supplyRules;    // the rules of regions that are not colonies, in the order first set (SB.4)
-  std::vector<Haul> m_hauls;                // the freighters' cargoes on their way, in the order they left (SB.4)
+  std::vector<Operation> m_operations;        // every one taken in hand; an operation's index is its events' subject
+  std::vector<BuyOffTally> m_buyOffTallies;   // one for each payee paid, in the order first paid
+  std::vector<Outpost> m_outposts;            // an outpost's index is its events' subject
+  std::vector<Shipyard> m_shipyards;          // one for each outpost, in the same order (SA.3)
+  std::vector<Ship> m_ships;                  // a ship's index is its events' subject (SA.3)
+  std::vector<SurveyRecord> m_surveys;        // in the order they were made (SA.3)
+  OpportunityStream m_stream;                 // D120's opportunities, when the scenario runs them
+  std::vector<Research> m_research;           // one for each empire that has ordered research, in the order first ordered
+  std::vector<Colony> m_colonies;             // in the order they were founded (SB.3)
+  std::vector<Charter> m_charters;            // one for each settler sent under the charter that has not founded, in the order first sent
+  std::vector<Passage> m_passages;            // one for each new governor on its way, in the order sent (SB.7)
+  std::vector<SupplyRule> m_supplyRules;      // the rules of regions that are not colonies, in the order first set (SB.4)
+  std::vector<HeldGuardOrders> m_guardOrders; // what regions' guard ships do by themselves, in the order first ordered (D433)
+  std::vector<Escort> m_escorts;              // the guards flying with a freighter, in the order they left (D433)
+  std::vector<Haul> m_hauls;                  // the freighters' cargoes on their way, in the order they left (SB.4)
   std::vector<CommonLogic::GovernorRequest> m_requests; // the governors' requests, in the order drafted (SB.6)
   RaiderBases m_raiderBases;                            // the raiders' bases, when the scenario keeps them
   DiscoverySites m_discoverySites;                      // the sites of the missing radio, when the scenario keeps them

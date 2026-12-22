@@ -71,6 +71,8 @@ namespace
     return L"Move works";
   case OrderKind::MoveFoot:
     return L"Move the foot";
+  case OrderKind::SetGuardOrders:
+    return L"Set guard orders";
   case OrderKind::SetRun:
     return L"Set a run";
   case OrderKind::Prospect:

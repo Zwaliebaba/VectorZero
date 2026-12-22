@@ -241,6 +241,15 @@ public:
   /// its own rule orders, read as PlanOf reads plans: only the plan's days and where the surplus goes
   /// mean anything. No confirmed rule means the region has none and keeps all it makes.
   [[nodiscard]] PlanKnown SupplyRuleOf(PlaceId _region) const;
+  /// What a region's guard ships do by themselves (D433), as the seat knows it from its own orders: the
+  /// last rule it has heard was taken, none ordered being none; and one sent after it, its result not
+  /// yet heard.
+  struct GuardsKnown
+  {
+    GuardOrders inForce;
+    std::optional<GuardOrders> sent;
+  };
+  [[nodiscard]] GuardsKnown GuardOrdersOf(PlaceId _region) const;
 
   [[nodiscard]] std::span<const ForceReading> OwnForces() const noexcept
   {

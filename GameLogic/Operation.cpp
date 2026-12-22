@@ -372,7 +372,9 @@ std::optional<Operation> Operation::Begin(Universe& _universe, const CommonLogic
   switch (plan.aim)
   {
   case Aim::Escort:
-    if (plan.convoy >= _universe.m_convoys.size())
+    // An empire that keeps a research record escorts once Convoy escort is researched (D149, D340).
+    if (plan.convoy >= _universe.m_convoys.size() ||
+        (_universe.ResearchOf(empire) != nullptr && !_universe.IsUnlocked(empire, CommonLogic::ResearchItem::ConvoyEscort)))
     {
       valid = false;
       break;
