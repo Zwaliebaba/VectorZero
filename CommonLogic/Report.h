@@ -178,10 +178,12 @@ enum class DiscoveryRecord : std::uint8_t
 {
   Mount = 1,  // found by a survey ship that inspects the dark wreck at the home body
   Signal = 2, // heard above the near moon by the first survey of it, or by the first founding there
-  Crate = 3   // found by a survey ship that inspects the service rack the signal comes from
+  Crate = 3,  // found by a survey ship that inspects the service rack the signal comes from
+  Pad = 4,    // seen on the far body the crate went to, by the first survey of it or the first founding there
+  Hull = 5    // found by a survey ship that inspects the dark hull beside that pad
 };
 
-inline constexpr std::uint8_t DISCOVERY_RECORD_COUNT = 3;
+inline constexpr std::uint8_t DISCOVERY_RECORD_COUNT = 5;
 
 /// A record found: which, at which body, and when. It is sent from the body to every seat of the empire
 /// that found it, and reaches each when the light does, as a survey's report.

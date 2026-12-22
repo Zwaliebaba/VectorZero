@@ -1,6 +1,6 @@
 # Vector:Zero: The Story
 
-**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D423 of 22 December builds the first discoveries (section 4); D298 of 15 December and D330 of 17 December amend one of them, and of 18 December, D344 answers the mystery D277 left open and D352 changes the premise's second line. What the story is, worked out from the premise, is on [Story-Arc.md](Story-Arc.md). Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
+**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D423 and D424 of 22 December build the first discoveries (section 4); D298 of 15 December and D330 of 17 December amend one of them, and of 18 December, D344 answers the mystery D277 left open and D352 changes the premise's second line. What the story is, worked out from the premise, is on [Story-Arc.md](Story-Arc.md). Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
 
 ## 1. What is decided
 
@@ -103,7 +103,17 @@ Behind it, a first ruler laid a due on everything built under Valen and sent col
 
 **Set aside:** the proposal's 20 minutes at the wreck and 2 hours at the rack, one number being enough to learn; a flight on to Veil queued behind the inspection; a mark of the site's own on the map, where the body's card carries it; "weeks ago" for the rack's test, since the first expedition is older than that; and any word that ties the radio to Errand, whose call sign the first raid answers with (section 6), which stays for the trail beyond Marrow.
 
-**Not built:** what waits at Marrow, and where the six radios went. Until then the last lead shows Marrow and no more.
+**Decided (D424). The trail ends on Marrow, and names who boarded the first expedition's ships by what they did.** The leader's reading, as the first three's. Two records more, by the same rules as Veil's two:
+
+| Record | Found by | It leads to |
+|---|---|---|
+| A crate on Marrow | the first survey of Marrow, or the first settlement there where no survey came before | the dark hull behind the pad |
+| Lark called first | a survey ship docked at Marrow that inspects the hull | where the raiders fly from, once a raid is traced (D418) |
+
+- **What they say.** The crate is open, its lock cut, its six radios gone. The hull is Errand. She opened her lock because Lark hailed her, and Lark had no radio left. Lark's was unbolted with care; Errand's own was cut out.
+- **What the reader does with it.** The first raid answers with Errand's call sign (section 6). No record says so, nor uses the word raiders: the reader who has met the scout joins the two, which is ring 2's answer as D277 has it. That they are the enemy of an old war stays for ring 3 (D344), and nothing here tells what they are (D347).
+
+**Set aside:** a sixth record at the raiders' base, which is ring 3's and S-04's; and naming the scout in the record, since a ship can be on Marrow before the scout is heard.
 
 ## 5. The arc, by distance
 

@@ -73,6 +73,7 @@ constexpr SimDuration MINUTE = SimDuration::Minutes(1);
 // What the section of the sites takes in a save with no inspection under way and nothing heard: the flags,
 // the empire, the two bodies and the count of the inspections; then a count for each place.
 constexpr std::size_t SITES_BYTES = 1 + 1 + 2 + 2 + 8;
+constexpr std::size_t PAD_BYTES = 2; // the pad's body, where it is kept
 constexpr std::size_t PLACE_BYTES = 8;
 constexpr std::size_t INSPECTION_BYTES = 4 + 8;
 constexpr std::size_t READING_BYTES = 1 + 2 + 8 + 8;
@@ -391,6 +392,80 @@ public:
     Assert::IsTrue(held[0].received > held[2].received && held[2].received > held[1].received);
   }
 
+  // The far body the crate went to: its first survey sees the pad, and only then is the hull beside it a
+  // site. It waits for none of the other records, and the bytes of the sites hold it.
+  TEST_METHOD(ThePadThenTheHull)
+  {
+    Game game = MakeGame({ShipKind::Survey, ShipKind::Survey});
+    const BodyId marrow = game.Body("Vesper Works");
+    Assert::IsFalse(game.universe.KeepDiscoveryPad(game.Cradle()) || game.universe.KeepDiscoveryPad(game.Veil()) ||
+                    game.universe.KeepDiscoveryPad(BodyId{999}));
+    const std::vector<std::byte> without = game.universe.Save().Bytes();
+    Assert::IsTrue(Load(without).Save().Bytes() == without && !Load(without).KeptSites().PadBody().has_value());
+    Assert::IsTrue(game.universe.KeepDiscoveryPad(marrow) && !game.universe.KeepDiscoveryPad(marrow));
+    const std::vector<std::byte> idle = game.universe.Save().Bytes();
+    Assert::AreEqual(without.size() + PAD_BYTES, idle.size());
+    Assert::IsTrue(Load(idle).Save().Bytes() == idle && Load(idle).KeptSites().PadBody() == marrow);
+    const std::size_t flags = idle.size() - game.universe.Truth().PlaceCount() * PLACE_BYTES - SITES_BYTES - PAD_BYTES;
+    const auto with = [&](std::size_t _at, std::uint8_t _value)
+    {
+      std::vector<std::byte> bytes = idle;
+      bytes[_at] = std::byte{_value};
+      return bytes;
+    };
+    Assert::IsTrue(idle[flags] == std::byte{0x80} && Loads(with(flags, 0x88)), L"The pad seen");
+    Assert::IsFalse(Loads(with(flags, 0x90)), L"The hull is not found before the pad");
+    Assert::IsFalse(Loads(with(flags, 0xA0)), L"No record has that bit");
+    Assert::IsFalse(Loads(with(flags + 6, static_cast<std::uint8_t>(game.Veil().index))), L"One body for two sites");
+
+    // A ship that only goes there sees nothing; the survey does.
+    static_cast<void>(game.Fly(1, marrow, ShipErrand::Move));
+    Assert::IsTrue(Refused(game.Inspect(1, marrow), SendRefusal::NoSite));
+    const SimTime padAt = game.Fly(0, marrow, ShipErrand::Survey);
+    Assert::IsTrue(game.Sites().IsObserved(DiscoveryRecord::Pad) && !game.Sites().IsObserved(DiscoveryRecord::Crate));
+    const SimTime hullAt = Need(game.Inspect(1, marrow));
+    Assert::IsTrue(Refused(game.Inspect(0, marrow), SendRefusal::Inspected));
+    game.universe = SaveAndLoad(game.universe);
+    game.AtTime(hullAt);
+    Assert::IsTrue(game.Sites().IsObserved(DiscoveryRecord::Hull));
+    Assert::AreEqual(game.universe.StateHash(), SaveAndLoad(game.universe).StateHash());
+    game.AtTime(hullAt + SimDuration::Days(1));
+    const CommonLogic::DiscoveryReading* pad = game.View().FindDiscovery(DiscoveryRecord::Pad);
+    const CommonLogic::DiscoveryReading* hull = game.View().FindDiscovery(DiscoveryRecord::Hull);
+    Assert::IsTrue(pad != nullptr && pad->report == CommonLogic::DiscoveryReport{DiscoveryRecord::Pad, marrow, padAt});
+    Assert::IsTrue(hull != nullptr && hull->report == CommonLogic::DiscoveryReport{DiscoveryRecord::Hull, marrow, hullAt} &&
+                   hull->received > hullAt);
+    Assert::IsFalse(CommonLogic::SiteToInspect(game.View(), marrow, game.Cradle()).has_value());
+    Assert::IsTrue(Refused(game.Inspect(0, marrow), SendRefusal::Inspected));
+  }
+
+  // A run saved by a build that kept the wreck and the rack alone gains the pad as it is taken up; where
+  // Marrow is surveyed already, the pad is seen once, from there, and nothing found before is told again.
+  TEST_METHOD(ACarriedSaveWithTheFirstSitesGainsThePad)
+  {
+    for (const bool surveyed : {false, true})
+    {
+      GameLogic::FirstWeek old = WithASurveyShip(MakeWeekBeforeTheSites());
+      Assert::IsTrue(old.universe.KeepDiscoverySites(GameLogic::PLAYER_EMPIRE, old.cradle, old.veil));
+      Assert::IsTrue(old.universe.AdvanceTo(Need(old.universe.SendShip(0, old.cradle, ShipErrand::Inspect))));
+      const SimTime lands = Need(old.universe.SendShip(0, old.marrow, ShipErrand::Survey));
+      Assert::IsTrue(old.universe.AdvanceTo(surveyed ? lands + SimDuration::Hours(5) : lands - SimDuration::Hours(5)));
+      const SimTime saved = old.universe.Now();
+      GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+      Assert::IsTrue(run.Restore(old.universe.Save().Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+      Assert::IsTrue(HeldBy(run).KeptSites().PadBody() == old.marrow);
+      Assert::IsTrue(HeldBy(run).KeptSites().IsObserved(DiscoveryRecord::Pad) == surveyed);
+      Assert::AreEqual(std::size_t{surveyed ? 1U : 0U}, ReportsOnTheirWay(HeldBy(run)));
+      GameLogic::HostedRun again(GameLogic::HostedRun::Scenario::FirstWeek);
+      Assert::IsTrue(again.Restore(run.SaveBytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+      Assert::IsTrue(again.SaveBytes() == run.SaveBytes());
+      run.CatchUp(saved + SimDuration::Hours(6));
+      const CommonLogic::DiscoveryReading* pad = run.View().FindDiscovery(DiscoveryRecord::Pad);
+      Assert::IsTrue(pad != nullptr && pad->report.observed == (surveyed ? saved : lands));
+      Assert::IsTrue(run.View().Discoveries().size() == 2);
+    }
+  }
+
   // A settlement founded at Veil hears the signal where no survey did, as it is founded, and once.
   TEST_METHOD(AFoundingHearsTheSignalWhereNoSurveyDid)
   {
@@ -686,7 +761,7 @@ public:
     const std::size_t reading = heard.size() - READING_BYTES;
     Assert::IsTrue(heard[reading] == std::byte{1}, L"The seat is the last place, and its one reading the mount");
     Assert::IsFalse(Loads(with(heard, reading, 0)));
-    Assert::IsFalse(Loads(with(heard, reading, 4)));
+    Assert::IsFalse(Loads(with(heard, reading, 6)));
     Assert::IsFalse(Loads(with(heard, reading + 1, 0x7F)), L"A body the system has not");
     Assert::IsFalse(Loads(with(heard, heard.size() - 1, 0x40)), L"Heard later than now");
   }
@@ -794,7 +869,7 @@ public:
       Assert::AreEqual(without.universe.EventsFired(), with.universe.EventsFired());
       const std::vector<std::byte> longer = with.universe.Save().Bytes();
       const std::vector<std::byte> shorter = without.universe.Save().Bytes();
-      Assert::AreEqual(shorter.size() + SITES_BYTES + with.universe.Truth().PlaceCount() * PLACE_BYTES, longer.size());
+      Assert::AreEqual(shorter.size() + SITES_BYTES + PAD_BYTES + with.universe.Truth().PlaceCount() * PLACE_BYTES, longer.size());
       Assert::IsTrue(std::equal(shorter.begin(), shorter.end(), longer.begin()));
     }
   }
@@ -817,7 +892,8 @@ public:
       Assert::IsTrue(run.Restore(bytes, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
       GameLogic::Universe carried = HeldBy(run);
       Assert::IsTrue(carried.KeptBases().IsKept() && carried.KeptSites().IsKept());
-      for (const DiscoveryRecord record : {DiscoveryRecord::Mount, DiscoveryRecord::Signal, DiscoveryRecord::Crate})
+      for (const DiscoveryRecord record :
+           {DiscoveryRecord::Mount, DiscoveryRecord::Signal, DiscoveryRecord::Crate, DiscoveryRecord::Pad, DiscoveryRecord::Hull})
       {
         Assert::IsFalse(carried.KeptSites().IsObserved(record));
       }

@@ -24,7 +24,10 @@ using CommonLogic::SimTime;
 constexpr std::size_t INSPECTION_BYTES = 4 + 8;
 
 constexpr auto ALL_RECORDS = static_cast<std::uint8_t>((1U << CommonLogic::DISCOVERY_RECORD_COUNT) - 1);
-constexpr std::size_t SITE_COUNT = 2;
+constexpr std::size_t SITE_COUNT = 3;
+
+// The bit of the flags on disk that says the pad's body follows the rack's.
+constexpr std::uint8_t PAD_KEPT = 0x80;
 
 [[nodiscard]] constexpr std::uint8_t BitOf(DiscoveryRecord _record) noexcept
 {
@@ -48,13 +51,45 @@ std::optional<DiscoveryRecord> DiscoverySites::RecordAt(BodyId _body) const noex
   {
     return DiscoveryRecord::Crate;
   }
+  if (m_pad.has_value() && _body == *m_pad)
+  {
+    return DiscoveryRecord::Hull;
+  }
   return std::nullopt;
+}
+
+std::optional<DiscoveryRecord> DiscoverySites::FirstRecordAt(BodyId _body) const noexcept
+{
+  if (m_kept && _body == m_rack)
+  {
+    return DiscoveryRecord::Signal;
+  }
+  if (m_pad.has_value() && _body == *m_pad)
+  {
+    return DiscoveryRecord::Pad;
+  }
+  return std::nullopt;
+}
+
+bool DiscoverySites::IsOpen(DiscoveryRecord _record) const noexcept
+{
+  return (_record != DiscoveryRecord::Crate || IsObserved(DiscoveryRecord::Signal)) &&
+         (_record != DiscoveryRecord::Hull || IsObserved(DiscoveryRecord::Pad));
+}
+
+bool DiscoverySites::Knows(const Universe& _universe, CommonLogic::EmpireId _empire, BodyId _body)
+{
+  const World& world = _universe.Truth();
+  const std::span<const Ship> ships = _universe.Ships();
+  const std::optional<SettlementId> settled = world.SettlementAtBody(_body);
+  return (settled.has_value() && world.SettlementAt(*settled).empire == _empire) ||
+         std::ranges::any_of(_universe.Surveys(), [&](const SurveyRecord& _survey)
+                             { return _survey.report.body == _body && ships[_survey.ship].empire == _empire; });
 }
 
 bool DiscoverySites::Keep(Universe& _universe, CommonLogic::EmpireId _empire, BodyId _wreck, BodyId _rack)
 {
-  const World& world = _universe.Truth();
-  const std::size_t bodies = world.System().BodyCount();
+  const std::size_t bodies = _universe.Truth().System().BodyCount();
   if (m_kept || _wreck == _rack || _wreck.index >= bodies || _rack.index >= bodies)
   {
     return false;
@@ -65,13 +100,23 @@ bool DiscoverySites::Keep(Universe& _universe, CommonLogic::EmpireId _empire, Bo
   m_rack = _rack;
 
   // A run taken up from before the sites: what it has surveyed or settled already has heard the signal.
-  const std::span<const Ship> ships = _universe.Ships();
-  const bool surveyed = std::ranges::any_of(_universe.Surveys(), [&](const SurveyRecord& _survey)
-                                            { return _survey.report.body == _rack && ships[_survey.ship].empire == _empire; });
-  const std::optional<SettlementId> settled = world.SettlementAtBody(_rack);
-  if (surveyed || (settled.has_value() && world.SettlementAt(*settled).empire == _empire))
+  if (Knows(_universe, _empire, _rack))
   {
     Observe(_universe, DiscoveryRecord::Signal, _rack);
+  }
+  return true;
+}
+
+bool DiscoverySites::KeepPad(Universe& _universe, BodyId _pad)
+{
+  if (!m_kept || m_pad.has_value() || _pad == m_wreck || _pad == m_rack || _pad.index >= _universe.Truth().System().BodyCount())
+  {
+    return false;
+  }
+  m_pad = _pad;
+  if (Knows(_universe, m_empire, _pad))
+  {
+    Observe(_universe, DiscoveryRecord::Pad, _pad);
   }
   return true;
 }
@@ -80,8 +125,7 @@ std::optional<SendRefusal> DiscoverySites::RefusalFor(const Universe& _universe,
                                                       BodyId _to) const
 {
   const std::optional<DiscoveryRecord> record = RecordAt(_to);
-  if (_empire != m_empire || _here != _to || !record.has_value() ||
-      (*record == DiscoveryRecord::Crate && !IsObserved(DiscoveryRecord::Signal)))
+  if (_empire != m_empire || _here != _to || !record.has_value() || !IsOpen(*record))
   {
     return SendRefusal::NoSite;
   }
@@ -133,9 +177,9 @@ void DiscoverySites::Done(Universe& _universe, std::uint32_t _ship, SimTime _end
 
 void DiscoverySites::Reached(Universe& _universe, CommonLogic::EmpireId _empire, BodyId _body)
 {
-  if (m_kept && _empire == m_empire && _body == m_rack && !IsObserved(DiscoveryRecord::Signal))
+  if (const std::optional<DiscoveryRecord> record = FirstRecordAt(_body); _empire == m_empire && record.has_value() && !IsObserved(*record))
   {
-    Observe(_universe, DiscoveryRecord::Signal, _body);
+    Observe(_universe, *record, _body);
   }
 }
 
@@ -193,12 +237,14 @@ bool DiscoverySites::IsConsistent(const Universe& _universe, const PendingEvents
   }
   if (!m_kept)
   {
-    return m_observed == 0 && m_inspections.empty();
+    return m_observed == 0 && m_inspections.empty() && !m_pad.has_value();
   }
   const std::size_t bodies = _universe.Truth().System().BodyCount();
   if (m_wreck == m_rack || m_wreck.index >= bodies || m_rack.index >= bodies || m_observed > ALL_RECORDS ||
       m_inspections.size() > SITE_COUNT || _pending.done != (1U << m_inspections.size()) - 1 ||
-      (IsObserved(DiscoveryRecord::Crate) && !IsObserved(DiscoveryRecord::Signal)))
+      (IsObserved(DiscoveryRecord::Crate) && !IsOpen(DiscoveryRecord::Crate)) ||
+      (IsObserved(DiscoveryRecord::Hull) && !IsOpen(DiscoveryRecord::Hull)) || (IsObserved(DiscoveryRecord::Pad) && !m_pad.has_value()) ||
+      (m_pad.has_value() && (*m_pad == m_wreck || *m_pad == m_rack || m_pad->index >= bodies)))
   {
     return false;
   }
@@ -214,7 +260,7 @@ bool DiscoverySites::IsConsistent(const Universe& _universe, const PendingEvents
     const std::optional<DiscoveryRecord> record = RecordAt(ship.body);
     if (ship.kind != CommonLogic::ShipKind::Survey || ship.empire != m_empire ||
         (ship.state != ShipState::Inspecting && ship.state != ShipState::Gone) || !record.has_value() || IsObserved(*record) ||
-        (*record == DiscoveryRecord::Crate && !IsObserved(DiscoveryRecord::Signal)) ||
+        !IsOpen(*record) ||
         std::ranges::any_of(m_inspections.begin(), m_inspections.begin() + static_cast<std::ptrdiff_t>(index),
                             [&](const Inspection& _earlier) { return ships[_earlier.ship].body == ship.body; }))
     {
@@ -226,10 +272,24 @@ bool DiscoverySites::IsConsistent(const Universe& _universe, const PendingEvents
 
 void DiscoverySites::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  _archive.Value(m_observed);
+  std::uint8_t flags = m_observed;
+  if (m_pad.has_value())
+  {
+    flags |= PAD_KEPT;
+  }
+  _archive.Value(flags);
   _archive.Value(m_empire.index);
   _archive.Value(m_wreck.index);
   _archive.Value(m_rack.index);
+  if (_archive.IsReading())
+  {
+    m_observed = static_cast<std::uint8_t>(flags & ~PAD_KEPT);
+    m_pad = (flags & PAD_KEPT) != 0 ? std::optional<BodyId>{BodyId{}} : std::nullopt;
+  }
+  if (m_pad.has_value())
+  {
+    _archive.Value(m_pad->index);
+  }
   std::uint64_t count = m_inspections.size();
   _archive.Count(count, INSPECTION_BYTES);
   if (_archive.IsReading())

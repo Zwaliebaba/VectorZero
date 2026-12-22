@@ -131,7 +131,9 @@ bool CarryIntoLaterBases(FirstWeek& _week)
 bool CarryIntoDiscoveries(FirstWeek& _week)
 {
   Universe& universe = _week.universe;
-  return !universe.KeptSites().IsKept() && universe.KeepDiscoverySites(PLAYER_EMPIRE, _week.cradle, _week.veil);
+  const bool sites = !universe.KeptSites().IsKept() && universe.KeepDiscoverySites(PLAYER_EMPIRE, _week.cradle, _week.veil);
+  const bool pad = !universe.KeptSites().PadBody().has_value() && universe.KeepDiscoveryPad(_week.marrow);
+  return sites || pad;
 }
 
 FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths, CommonLogic::SystemKind _system)
@@ -179,8 +181,8 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
     throw std::logic_error("the raiders' bases cannot be kept");
   }
 
-  // The missing radio's sites: the dark wreck at Cradle, and the service rack at Veil.
-  if (!universe.KeepDiscoverySites(PLAYER_EMPIRE, week.cradle, week.veil))
+  // The missing radio's sites: the dark wreck at Cradle, the service rack at Veil, and the pad at Marrow.
+  if (!universe.KeepDiscoverySites(PLAYER_EMPIRE, week.cradle, week.veil) || !universe.KeepDiscoveryPad(week.marrow))
   {
     throw std::logic_error("the sites of the missing radio cannot be kept");
   }

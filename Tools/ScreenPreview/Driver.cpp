@@ -1604,10 +1604,10 @@ int Run(int _argc, char** _argv)
     }
     run.CatchUp(now);
   }
-  else if (scenario == "system-run-radio" || scenario == "system-run-radio-crate")
+  else if (scenario == "system-run-radio" || scenario == "system-run-radio-crate" || scenario == "system-run-radio-hull")
   {
     // The missing radio (D423): the dark ship at Cradle inspected, then Veil surveyed, ten minutes after its
-    // signal was heard; and the crate's record, an hour after the rack was inspected.
+    // signal was heard; the crate's record; and Marrow's, once its pad is seen and its hull inspected.
     GameLogic::FirstWeek week =
       GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
     GameLogic::Universe& universe = week.universe;
@@ -1620,9 +1620,11 @@ int Run(int _argc, char** _argv)
     now = GameLogic::FirstWeekTime(2, 9);
     for (const auto& [body, errand] :
          {std::pair{week.cradle, CommonLogic::ShipErrand::Inspect}, std::pair{week.veil, CommonLogic::ShipErrand::Survey},
-          std::pair{week.veil, CommonLogic::ShipErrand::Inspect}})
+          std::pair{week.veil, CommonLogic::ShipErrand::Inspect}, std::pair{week.marrow, CommonLogic::ShipErrand::Survey},
+          std::pair{week.marrow, CommonLogic::ShipErrand::Inspect}})
     {
-      if (body == week.veil && errand == CommonLogic::ShipErrand::Inspect && scenario == "system-run-radio")
+      if ((body == week.veil && errand == CommonLogic::ShipErrand::Inspect && scenario == "system-run-radio") ||
+          (body == week.marrow && scenario == "system-run-radio-crate"))
       {
         break;
       }

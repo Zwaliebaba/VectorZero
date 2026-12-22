@@ -660,6 +660,12 @@ public:
     return m_discoverySites.Keep(*this, _empire, _wreck, _rack);
   }
 
+  /// Adds the last site of them, the landing pad and the dark hull at _pad (DiscoverySites::KeepPad).
+  bool KeepDiscoveryPad(CommonLogic::BodyId _pad)
+  {
+    return m_discoverySites.KeepPad(*this, _pad);
+  }
+
   /// The universe format the save it was loaded from was written in: STAGE_A_UNIVERSE_FORMAT for a
   /// stage-A save lifted into B's build (SB.2), and this build's own otherwise, as for a universe
   /// that was built rather than loaded. It is not saved.

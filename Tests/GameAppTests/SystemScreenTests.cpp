@@ -867,6 +867,39 @@ public:
       static_cast<void>(bench.Tap(L"Show Marrow"));
       static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
       Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).name == L"Marrow");
+
+      const BodyId marrow = bench.screen.ShownCard().value_or(GameApp::BodyCard{}).body;
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Pad, marrow, bench.now}, bench.now);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(news(L"A crate on Marrow") == 1);
+      static_cast<void>(bench.Tap(L"Look at the dark hull"));
+      Assert::IsTrue(bench.Shows(L"On Marrow") && bench.Shows(L"It takes a survey ship docked at Marrow."));
+      static_cast<void>(bench.Tap(L"What we know so far"));
+      Assert::IsTrue(bench.Shows(L"A crate on Marrow") && bench.Shows(L"Look at the dark hull"));
+      static_cast<void>(bench.Tap(L"‹ Earlier"));
+      Assert::IsTrue(bench.Shows(L"Six empty sockets") && !bench.Shows(L"Show Marrow"), L"Marrow has told what it had");
+      static_cast<void>(bench.TapClose("discovery-sheet"));
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Hull, marrow, bench.now}, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"What we found here"));
+      Assert::IsTrue(bench.Shows(L"Lark called first") && !bench.Shows(L"Show where the raiders fly from"), L"No raid is traced");
+
+      // With a raid traced, and its source on the map, the last record leads there.
+      const BodyId source{static_cast<std::uint16_t>(bench.valen.BodyCount())};
+      CommonLogic::RaidSourceReport traced;
+      traced.body = source;
+      traced.parent = bench.valen.FindGroup("Hollin").value_or(CommonLogic::GroupId{});
+      traced.orbit = CommonLogic::Orbit::Circular(CommonLogic::METERS_PER_AU * 0.5, 1.0e18, 1.0, true);
+      bench.Hear(traced, bench.now);
+      static_cast<void>(bench.Frame());
+      Assert::IsFalse(bench.Shows(L"Show where the raiders fly from"), L"It is on no map yet");
+      GameApp::KnownSystem known;
+      bench.brief.system = CommonLogic::SystemKind::ValenWithSplint;
+      bench.valen = known.Of(bench.brief.system, &bench.view, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"Show where the raiders fly from"));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).body == source);
     }
   }
 
