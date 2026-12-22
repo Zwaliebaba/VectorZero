@@ -1252,7 +1252,10 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
   const std::optional<CommonLogic::BodyId> here =
     ship.force.has_value() ? m_world.DockedAt(*ship.force, m_now)
                            : (ship.state == ShipState::Docked ? std::optional<CommonLogic::BodyId>{ship.body} : std::nullopt);
-  if (!here.has_value())
+  const bool destroyed =
+    std::ranges::any_of(m_surveys, [_ship](const SurveyRecord& _record)
+                        { return _record.ship == _ship && _record.report.guardPoints.has_value() && !_record.heard.has_value(); });
+  if (!here.has_value() || destroyed)
   {
     return SendRefusal::NotDocked;
   }
@@ -2211,6 +2214,13 @@ void Universe::Survey(std::uint32_t _ship)
   {
     report.settledBy = m_world.SettlementAt(*settled).empire;
   }
+  const std::vector<CommonLogic::ForceId> hostiles = m_world.HostilesAt(ship.body, ship.empire, m_now);
+  if (!hostiles.empty() && report.settledBy != ship.empire)
+  {
+    // Whoever holds the body destroys the ship, once its report has left (D418). It holds its berth, and
+    // takes no order, until a seat hears of it (SurveyHeard, SendRefusalAt).
+    report.guardPoints = m_world.StrengthOf(hostiles);
+  }
   m_surveys.push_back(SurveyRecord{report, _ship, std::nullopt});
 
   // The report leaves the body now, and reaches each seat when the light does (S3.2).
@@ -2229,7 +2239,14 @@ void Universe::SurveyHeard(std::size_t _survey)
 {
   // THE HOOK FOR SA.4: what a survey finds feeds its opportunities (D120), and the seat knows of the
   // find from this moment, not before. SA.4 adds its call here.
-  m_surveys.at(_survey).heard = m_now;
+  SurveyRecord& survey = m_surveys.at(_survey);
+  survey.heard = m_now;
+  // The ship that made it was lost there (D418): its base reports the berth free.
+  if (survey.report.guardPoints.has_value() && m_ships[survey.ship].outpost < m_outposts.size())
+  {
+    m_ships[survey.ship].state = ShipState::Gone;
+    ReportOutposts(RegionOf(m_outposts[m_ships[survey.ship].outpost]));
+  }
 }
 
 void Universe::Trade(std::uint32_t _ship)
@@ -2813,8 +2830,10 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   // new governors on their way (ADR-064). It is written only once there is one, and read only when
   // bytes are left there, so a save without any, a lifted stage-A save among them, keeps every byte as
   // it was.
-  const bool colonies =
-    !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty() || !m_passages.empty();
+  // D418's raid sources follow the passages the same way, which are written, empty, before them (ADR-090).
+  const bool raidSources = m_world.KnowsRaidSources();
+  const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty() ||
+                        !m_passages.empty() || raidSources;
   if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : colonies)
   {
     // Stage A's saves hold no colonies (SB.2).
@@ -2831,10 +2850,22 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     }
     // The seats' readings of the requests go with them (ADR-061).
     m_world.SerializeRequestReadings(_archive);
-    // SB.7's new governors on their way (ADR-064), last; a save from before them ends here.
+    // SB.7's new governors on their way (ADR-064); a save from before them ends here.
     if ((!_archive.IsReading() || (_archive.IsGood() && !_archive.AtEnd())) && !SerializeItems(_archive, m_passages, PASSAGE_BYTES))
     {
       return;
+    }
+    // The raid sources, last (ADR-090): a save from before them ends here.
+    if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : raidSources)
+    {
+      m_world.SerializeRaidSources(_archive);
+    }
+  }
+  if (_archive.IsReading() && _archive.IsGood())
+  {
+    if (!m_world.KnowsRaidSources())
+    {
+      m_world.MendRaidSources(m_now);
     }
   }
   if (_archive.IsReading())

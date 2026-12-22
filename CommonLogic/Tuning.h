@@ -646,6 +646,11 @@ inline constexpr std::int32_t COLONY_RAID_STRENGTH_POINTS = 1;
 /// The guard of the raiders' base: the fewest section 14 allows. Nothing in stage A strikes it.
 inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_GUARD_POINTS = 2;
 
+/// A contact first seen with its drive lit this near a body on no map of the seat's lit it there, so the
+/// light says where the raiders fly from (D418). A 1 g burn covers it in about 75 minutes, and a sensor
+/// in reach looks every SENSOR_SWEEP_SECONDS. A guess.
+inline constexpr double RAID_SOURCE_SEEN_WITHIN_KILOMETERS = 100'000.0;
+
 /// The opportunity stream (D120): one about every OPPORTUNITY_EVERY_MINUTES from the end of the
 /// first session, each shifted by up to OPPORTUNITY_JITTER_MINUTES either way, its time and its kind
 /// drawn by a PCG32 of its own, pinned to OPPORTUNITY_SEED, so that every run sees the same stream.

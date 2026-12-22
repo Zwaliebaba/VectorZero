@@ -4,6 +4,8 @@
 
 #include "SaveArchive.h"
 
+#include <cmath>
+
 namespace CommonLogic
 {
 
@@ -18,6 +20,10 @@ constexpr std::size_t CONTACT_BYTES = 2;
 // The byte after a force report's body: a flight follows, and from D415 a trip too (ADR-088).
 constexpr std::uint8_t FORCE_REPORT_FLIGHT = 1;
 constexpr std::uint8_t FORCE_REPORT_TRIP = 2;
+
+// The byte after a survey's time: whose settlement stands there, and from D418 a guard follows (ADR-090).
+constexpr std::uint8_t SURVEY_SETTLED_FLAG = 1;
+constexpr std::uint8_t SURVEY_GUARD_FLAG = 2;
 
 void SerializeOptionalTime(NeuronCore::SaveArchive& _archive, std::optional<SimTime>& _time)
 {
@@ -236,13 +242,49 @@ void SurveyReport::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(body.index);
   surveyed.Serialize(_archive);
-  bool settled = settledBy.has_value();
-  _archive.Value(settled);
+  // Whether a guard follows rides on the settled byte's second bit, so a survey without one keeps the
+  // bytes it always had (ADR-090).
+  auto flags =
+    static_cast<std::uint8_t>((settledBy.has_value() ? SURVEY_SETTLED_FLAG : 0) | (guardPoints.has_value() ? SURVEY_GUARD_FLAG : 0));
+  _archive.Value(flags);
+  if ((flags & ~(SURVEY_SETTLED_FLAG | SURVEY_GUARD_FLAG)) != 0)
+  {
+    _archive.Fail();
+  }
   std::uint8_t empire = settledBy.value_or(EmpireId{}).index;
   _archive.Value(empire);
   if (_archive.IsReading())
   {
-    settledBy = settled ? std::optional<EmpireId>{EmpireId{empire}} : std::nullopt;
+    settledBy = (flags & SURVEY_SETTLED_FLAG) != 0 ? std::optional<EmpireId>{EmpireId{empire}} : std::nullopt;
+    guardPoints.reset();
+    if ((flags & SURVEY_GUARD_FLAG) != 0 && _archive.IsGood())
+    {
+      guardPoints.emplace();
+    }
+  }
+  if (guardPoints.has_value())
+  {
+    _archive.Value(*guardPoints);
+    if (*guardPoints < 1)
+    {
+      _archive.Fail();
+    }
+  }
+}
+
+void RaidSourceReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(body.index);
+  _archive.Value(contact.index);
+  lit.Serialize(_archive);
+  _archive.Value(parent.index);
+  _archive.Value(orbit.radiusMeters);
+  _archive.Value(orbit.periodSeconds);
+  _archive.Value(orbit.phaseAtStartRadians);
+  if (!std::isfinite(orbit.radiusMeters) || !std::isfinite(orbit.periodSeconds) || !std::isfinite(orbit.phaseAtStartRadians) ||
+      orbit.radiusMeters <= 0.0 || orbit.periodSeconds == 0.0)
+  {
+    _archive.Fail();
   }
 }
 

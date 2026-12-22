@@ -568,6 +568,34 @@ public:
     crowdedBack.Serialize(crowdedReader);
     Assert::IsFalse(crowdedReader.IsGood());
   }
+
+  // ADR-090: a survey's guard rides on its settled byte, so a survey without one keeps its 12 bytes, and
+  // a byte this build never wrote is refused.
+  TEST_METHOD(ASurveysGuardAddsNoBytesToASurveyWithoutOne)
+  {
+    const auto bytesOf = [](CommonLogic::SurveyReport _report)
+    {
+      auto writer = NeuronCore::SaveArchive::ForWriting();
+      _report.Serialize(writer);
+      return std::vector<std::byte>(writer.Bytes().begin(), writer.Bytes().end());
+    };
+    CommonLogic::SurveyReport report;
+    report.settledBy = CommonLogic::EmpireId{2};
+    Assert::AreEqual(std::size_t{12}, bytesOf(report).size());
+    report.guardPoints = 3;
+    std::vector<std::byte> guarded = bytesOf(report);
+    Assert::AreEqual(std::size_t{16}, guarded.size());
+    const auto read = [](const std::vector<std::byte>& _bytes)
+    {
+      auto reader = NeuronCore::SaveArchive::ForReading(_bytes);
+      CommonLogic::SurveyReport back;
+      back.Serialize(reader);
+      return reader.IsGood() && reader.AtEnd() ? std::optional<CommonLogic::SurveyReport>{back} : std::nullopt;
+    };
+    Assert::IsTrue(read(guarded) == std::optional<CommonLogic::SurveyReport>{report});
+    guarded[10] = std::byte{4};
+    Assert::IsFalse(read(guarded).has_value());
+  }
 };
 
 } // namespace CommonLogicTests

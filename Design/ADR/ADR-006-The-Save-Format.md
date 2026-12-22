@@ -454,6 +454,24 @@ It is refused when the pass is not after the departure, the landing is before tw
 
 A save from before it holds neither 2, reads unchanged and saves to its own bytes. A save holding a 2 is refused by a build from before it, as a widened range is ("What comes next"). `GameLogicTests` holds it: a save with a shadow away loads to the same bytes, and the same save cut back, each trip taken out and each 2 set back, loads with the shadow on its timer and saves to its own bytes.
 
+**Extended by D418 (ADR-090, 22 December 2026).** Where raiders fly from, and a survey's guard, in format 15. No byte moves and every earlier save still loads.
+
+- **The raid sources** are the last section of all, after the new governors on their way, by the third means: for each place its count, `u64`, then 46 bytes a reading. It is written only when a place holds one, with the sections of format 14's trailing part before it, empty or not, and read only when bytes are left.
+
+| Bytes | Field |
+|---|---|
+| 2 | the body, `u16` |
+| 2 | the contact seen to leave it last, `u16`: a force index |
+| 8 | when that light left, `i64` milliseconds |
+| 2 | the group it orbits, `u16` |
+| 8, 8, 8 | its orbit's radius, period and phase at the start, `f64`; a negative period is retrograde |
+| 8 | when the place first heard of it, `i64` milliseconds |
+
+- **A `SurveyReport`.** The byte after its time, which was 0 or 1 for whether a settlement stands there, is now bits: 1, a settlement; 2, a guard's strength follows the empire's byte, `i32`, at least 1. Any other bit is refused.
+- **A message** of kind 16 carries the first 38 of the reading's bytes.
+
+A save from before it is given the sources its seats' tracks show as it loads, so it gains the section when it is saved again.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

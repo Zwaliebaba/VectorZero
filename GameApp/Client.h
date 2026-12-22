@@ -8,6 +8,7 @@
 #include "DrawList.h"
 #include "FrameStats.h"
 #include "GraphicsDevice.h"
+#include "KnownSystem.h"
 #include "LaunchOptions.h"
 #include "LightBench.h"
 #include "MapUse.h"
@@ -199,9 +200,8 @@ private:
   RunMarks m_marks;
   VisitTracker m_visits;
   VisitQuestionsScreen m_questions;
-  MapUseTracker m_mapUse;           // the system map's tab and cards, by the wall clock visits are timed on (D225)
-  CommonLogic::StarSystem m_system; // the run's map, of the system its brief names, never the world's (ADR-014, ADR-035)
-  CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
+  MapUseTracker m_mapUse;                             // the system map's tab and cards, by the wall clock visits are timed on (D225)
+  KnownSystem m_system;                               // the run's map, of the system its brief names, never the world's (ADR-014, ADR-035)
   SystemScreen m_systemScreen;                        // the first week's map and planet screens (SA.8)
   std::optional<std::int64_t> m_glideDueMilliseconds; // the zoom's next frame, in wall milliseconds
   std::optional<SavePolicy> m_savePolicy;             // from the moment the run begins, when it is saved

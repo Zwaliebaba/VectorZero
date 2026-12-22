@@ -204,7 +204,8 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
     {
       const BodyId body{static_cast<std::uint16_t>(index)};
       const bool held = std::ranges::any_of(outposts, [body](const OutpostReading& _base) { return _base.report.body == body; });
-      if (!Far(_system, _home, body) || held || (surveyedOnly && _view.FindSurvey(body) == nullptr))
+      if (!Far(_system, _home, body) || held || _view.FindRaidSource(body) != nullptr ||
+          (surveyedOnly && _view.FindSurvey(body) == nullptr))
       {
         continue;
       }
@@ -614,7 +615,7 @@ std::optional<BodyId> NextSurveyTarget(const PlaceView& _view, const StarSystem&
   for (std::size_t index = 0; index < _system.BodyCount(); ++index)
   {
     const BodyId body{static_cast<std::uint16_t>(index)};
-    if (body == _from || body == _home || _view.FindSurvey(body) != nullptr)
+    if (body == _from || body == _home || _view.FindSurvey(body) != nullptr || _view.FindRaidSource(body) != nullptr)
     {
       continue;
     }

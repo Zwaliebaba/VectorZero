@@ -189,6 +189,9 @@
     <ClInclude Include="BodyCard.h">
       <Filter>Map</Filter>
     </ClInclude>
+    <ClInclude Include="KnownSystem.h">
+      <Filter>Map</Filter>
+    </ClInclude>
     <ClInclude Include="SystemScreen.h">
       <Filter>Map</Filter>
     </ClInclude>
@@ -405,6 +408,9 @@
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="BodyCard.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="KnownSystem.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="SystemScreen.cpp">

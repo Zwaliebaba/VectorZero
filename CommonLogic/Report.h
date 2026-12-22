@@ -3,6 +3,7 @@
 #include "Flight.h"
 #include "Ids.h"
 #include "Module.h"
+#include "Orbit.h"
 #include "ResearchTree.h"
 #include "ShipKind.h"
 #include "SimTime.h"
@@ -162,8 +163,25 @@ struct SurveyReport
   BodyId body;
   SimTime surveyed;
   std::optional<EmpireId> settledBy;
+  /// The strength of the hostile forces that hold a body with no settlement of the ship's empire: they
+  /// destroy the ship once its report has left (D418). Nothing where none does.
+  std::optional<std::int32_t> guardPoints;
 
   [[nodiscard]] friend bool operator==(const SurveyReport&, const SurveyReport&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// Where raiders fly from, as a region read it from the first light of one of their drives (D418,
+/// ADR-090): the body, which is on no map until then, and its orbit round _parent, from the place and
+/// the motion the light showed. What it is, only a survey says.
+struct RaidSourceReport
+{
+  BodyId body;
+  ForceId contact; // whose drive it was
+  SimTime lit;     // when the light that showed it left
+  GroupId parent;  // the group it orbits, as Hollin's
+  Orbit orbit;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

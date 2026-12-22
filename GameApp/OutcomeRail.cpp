@@ -13,6 +13,7 @@
 #include "ShipKind.h"
 #include "Tuning.h"
 
+#include <algorithm>
 #include <format>
 #include <optional>
 #include <span>
@@ -42,6 +43,16 @@ namespace
 [[nodiscard]] std::wstring SurveyFound(const SeatFeed& _feed, const CommonLogic::SurveyReport& _report,
                                        std::optional<CommonLogic::GroupId> _homeGroup)
 {
+  std::wstring lost =
+    _report.guardPoints.has_value() ? std::format(L"Guard {}. They destroyed the survey ship.", *_report.guardPoints) : std::wstring{};
+  if (_feed.view->FindRaidSource(_report.body) != nullptr)
+  {
+    return lost.empty() ? std::wstring(L"The raiders fly from here. No guard.") : L"The raiders fly from here. " + lost;
+  }
+  if (!lost.empty())
+  {
+    return lost;
+  }
   if (_report.settledBy.has_value())
   {
     return L"Settled by another power.";
@@ -116,10 +127,28 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
     }
     RailItem item;
     item.section = RailSection::News;
-    item.title = BodyName(*_feed.system, survey.report.body) + L" surveyed";
+    item.title =
+      BodyName(*_feed.system, survey.report.body) + (_feed.view->FindRaidSource(survey.report.body) != nullptr ? L" found" : L" surveyed");
     item.detail = SurveyFound(_feed, survey.report, homeGroup);
     item.at = survey.received;
     item.jump = {RailJump::Kind::Place, 0, survey.report.body};
+    items.push_back(std::move(item));
+  }
+
+  // Where raiders were seen to fly from (D418), from the day the map shows it: stage B's first.
+  const CommonLogic::SimTime stageB = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS);
+  for (const CommonLogic::RaidSourceReading& source : _feed.view->RaidSources())
+  {
+    if (_feed.now < stageB || source.report.body.index >= _feed.system->BodyCount())
+    {
+      continue;
+    }
+    RailItem item;
+    item.section = RailSection::News;
+    item.title = L"Raid source traced";
+    item.detail = L"Raiders lit their drives there. A survey ship can tell what it is, but may not come back.";
+    item.at = std::max(source.received, stageB);
+    item.jump = {RailJump::Kind::Place, 0, source.report.body};
     items.push_back(std::move(item));
   }
 
