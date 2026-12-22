@@ -114,6 +114,7 @@ struct OrderRequest
   std::uint32_t opportunity = 0;           // TakeOpportunity, DeclineOpportunity: the stream's index of it
   ResearchItem research = ResearchItem::SettlerShip; // StartResearch, CancelResearch: the item
   Temperament temperament = Temperament::Steady;     // SendShip, a founding in another group: its governor's (D156)
+  std::int32_t thrustMilliG = OWN_THRUST;            // SendShip: what it flies at, one of the drives' or its own (D425)
   GovernorPlan plan{};                               // SetPlan: the colony's new plan; SetSupplyRule: its rule
   std::uint32_t request = 0;                         // AnswerRequest: the universe's index of the request
   RequestAnswer answer = RequestAnswer::None;        // AnswerRequest: the seat's answer
@@ -153,6 +154,9 @@ struct Order
   // SendShip: the temperament of the governor a settler carries to found in another bound group
   // (D156). On disk it takes the opportunity's place too, which SendShip does not use (SB.3).
   Temperament temperament = Temperament::Steady;
+  // SendShip: the thrust it flies at (IsSendThrust). On disk it takes the pool's place, which SendShip
+  // does not use and wrote as 0, its own thrust, before the drives (D425).
+  std::int32_t thrustMilliG = OWN_THRUST;
   // SetPlan: the colony's new plan (SB.5). On disk it takes the places SetPlan does not use, so no
   // byte moves: its project in the module's, the project's level in the site's, the rule's days in
   // the ship's place in a queue, where the surplus goes in the array's region, and the dial in the

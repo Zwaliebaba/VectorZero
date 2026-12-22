@@ -533,6 +533,22 @@ public:
                       .has_value());
   }
 
+  // D425: guard ships fly at their own thrust until the Low-thrust drive is researched.
+  TEST_METHOD(ASlowStrikeNeedsTheLowThrustDrive)
+  {
+    Game game = MakeGame();
+    OrderRequest request = StrikeOf(game, game.ships);
+    request.operation.thrustMilliG = 300;
+    const Sent refused = Send(game, request);
+    game.Settle();
+    Assert::IsTrue(RecordOf(game, refused.order).sendRefusal == SendRefusal::DriveNeeded);
+
+    Assert::IsTrue(game.universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::LowThrustDrive));
+    const Sent sent = Send(game, request);
+    game.Settle();
+    Assert::IsTrue(OperationFor(game.universe, sent.order).Phase() == OperationPhase::Outbound);
+  }
+
   // A strike under way, saved in flight and loaded, ends as the one never saved does.
   TEST_METHOD(AStrikeSavedInFlightEndsAsOneNeverSaved)
   {

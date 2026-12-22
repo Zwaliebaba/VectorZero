@@ -952,6 +952,10 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
   order.opportunity = researchOrder ? 0 : _request.opportunity;
   order.research = researchOrder ? _request.research : CommonLogic::ResearchItem::SettlerShip;
   order.temperament = _request.kind == CommonLogic::OrderKind::SendShip ? _request.temperament : CommonLogic::Temperament::Steady;
+  order.thrustMilliG = _request.kind == CommonLogic::OrderKind::SendShip && CommonLogic::IsSendThrust(_request.thrustMilliG)
+                         ? _request.thrustMilliG
+                         : CommonLogic::OWN_THRUST;
+  order.pool = _request.kind == CommonLogic::OrderKind::SendShip ? 0 : order.pool; // its place on disk is the thrust's (D425)
   if (_request.kind == CommonLogic::OrderKind::SendShip)
   {
     order.opportunity = 0;

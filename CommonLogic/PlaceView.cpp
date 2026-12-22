@@ -166,7 +166,7 @@ void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeBuildRefusal(_archive, refusal, researchRefusal);
   // A ship order refused when it landed, and why (SA.3, ADR-034).
   SerializeRefusal(_archive, shipRefusal, ShipRefusal::NotAtHome);
-  SerializeRefusal(_archive, sendRefusal, SendRefusal::Inspected);
+  SerializeRefusal(_archive, sendRefusal, SendRefusal::DriveNeeded);
   static_cast<void>(SerializeItems(_archive, expected, EXPECTATION_BYTES));
 }
 

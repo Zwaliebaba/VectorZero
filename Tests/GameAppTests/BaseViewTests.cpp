@@ -1788,7 +1788,7 @@ public:
           option.toPlace = L"Marrow";
           return std::vector<GameApp::SendOption>{option};
         };
-        _orders.sendShip = [&](std::uint32_t _ship, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament)
+        _orders.sendShip = [&](std::uint32_t _ship, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament, std::int32_t)
         {
           shipsSent.push_back(_ship);
           return true;
@@ -2368,7 +2368,7 @@ public:
       GameApp::SendSheet sheet;
       sheet.Open({7, std::nullopt});
       ui.Begin({BASE_TABLET, {PIXELS_PER_MILLIMETER, true}, {}}, draw);
-      static_cast<void>(sheet.Show(ui, ui.Bounds(), snapshot, fromShip));
+      static_cast<void>(sheet.Show(ui, ui.Bounds(), snapshot, fromShip, std::vector<std::int32_t>{CommonLogic::OWN_THRUST}));
       ui.End();
       Assert::IsTrue(ui.PrimaryCount() <= 1);
     }
@@ -2396,6 +2396,74 @@ public:
     Assert::IsTrue(orders.SendShip(7, veil, CommonLogic::ShipErrand::Survey));
     Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SendShip && sent[0].ship == 7 && sent[0].site == veil);
     Assert::IsTrue(sent[0].errand == CommonLogic::ShipErrand::Survey && sent[0].recipient == report.region);
+    Assert::IsTrue(sent[0].thrustMilliG == CommonLogic::OWN_THRUST && orders.sendThrusts == std::vector{CommonLogic::OWN_THRUST});
+
+    // D425: another thrust needs its drive, whose name the refusal gives.
+    const auto at = [&](std::uint32_t _ship, std::int32_t _thrustMilliG)
+    { return feed.SendOptions({_ship, std::nullopt, std::nullopt, _thrustMilliG}, report.asOf); };
+    Assert::IsTrue(at(7, 300)[0].refusal == CommonLogic::SendRefusal::DriveNeeded);
+    Assert::AreEqual(std::wstring(L"Needs Low-thrust drive researched at the Lab."), GameApp::SendRefusalText(at(7, 300)[0]));
+    Assert::IsTrue(at(7, 1'000)[0].Allowed() && at(7, 1'000)[0].thrustMilliG == CommonLogic::OWN_THRUST);
+
+    report.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::LowThrustDrive)] = true;
+    report.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::HardBurnDrive)] = true;
+    feed.Read(report, report.asOf);
+    Assert::IsTrue(feed.Orders(seat, report.asOf).sendThrusts == std::vector{CommonLogic::OWN_THRUST, 1'000, 300, 100});
+    const std::vector<GameApp::SendOption> slow = at(7, 100);
+    Assert::IsTrue(slow[0].Allowed() && slow[0].lands > fromShip[0].lands);
+    Assert::IsTrue(slow[0].propellantTenths <= fromShip[0].propellantTenths);
+    Assert::IsTrue(
+      feed.Orders(seat, report.asOf).SendShip(7, veil, CommonLogic::ShipErrand::Survey, CommonLogic::Temperament::Steady, 100));
+    Assert::AreEqual(100, sent[1].thrustMilliG);
+  }
+
+  // D425: with more than one thrust to send at, a row chooses among them; the ways to go are then asked for at the
+  // one chosen, and the send carries it. With its own alone, no row.
+  TEST_METHOD(TheSendSheetChoosesAThrustOnceADriveGivesOne)
+  {
+    for (const bool drive : {false, true})
+    {
+      BaseHarness harness(BASE_DESKTOP);
+      const CommonLogic::BodyId marrow{3};
+      std::vector<std::int32_t> thrustsSent;
+      harness.Amend(
+        [&](GameApp::BaseOrders& _orders)
+        {
+          if (drive)
+          {
+            _orders.sendThrusts = {CommonLogic::OWN_THRUST, 300, 100};
+          }
+          _orders.sendOptions = [marrow](const GameApp::SendRequest& _request)
+          {
+            GameApp::SendOption option;
+            option.ship = _request.ship.value_or(0);
+            option.kind = CommonLogic::ShipKind::Survey;
+            option.to = marrow;
+            option.toPlace = L"Marrow";
+            option.thrustMilliG = _request.thrustMilliG;
+            return std::vector<GameApp::SendOption>{option};
+          };
+          _orders.sendShip =
+            [&](std::uint32_t, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament, std::int32_t _thrustMilliG)
+          {
+            thrustsSent.push_back(_thrustMilliG);
+            return true;
+          };
+        });
+      harness.EditScreen().OpenSend({7, std::nullopt});
+      static_cast<void>(harness.Frame());
+      Assert::AreEqual(drive, harness.Shows(L"THRUST") && harness.Shows(L"As built") && harness.Shows(L"0.1 g"));
+      Assert::IsFalse(harness.Shows(L"1 g"), L"The Hard-burn drive is not there");
+      if (drive)
+      {
+        static_cast<void>(harness.Tap(L"0.3 g"));
+        static_cast<void>(harness.Frame());
+        const std::optional<GameApp::SendRequest>& asked = harness.Screen().Sending();
+        Assert::IsTrue(asked.has_value() && asked->thrustMilliG == 300);
+      }
+      static_cast<void>(harness.Tap(L"Send"));
+      Assert::IsTrue(thrustsSent == std::vector<std::int32_t>{drive ? 300 : CommonLogic::OWN_THRUST});
+    }
   }
 
   TEST_METHOD(ASurveyShipSurveysOnlyWhatIsNotKnown)

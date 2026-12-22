@@ -278,6 +278,13 @@ public:
     Assert::IsTrue(flying.has_value() && !flying->unheard);
     Assert::AreEqual(0.0, CommonLogic::Distance(at(landed), arden.BodyPositionAt(vesper, after.InSeconds())), 1e-3);
 
+    // D425: sent slower than it is built for, the report says so only by when it lands, and it is carried at that.
+    const std::optional<CommonLogic::Flight> slow = CommonLogic::PlanFlight(arden, halla, vesper, At(2), {100, std::nullopt});
+    CommonLogic::ShipReport crawls = ship;
+    crawls.ends = slow.value_or(planned).arrival;
+    const std::optional<GameApp::FleetShipPlace> crawling = GameApp::PlaceFleetShip(crawls, halla, At(2), arden, after);
+    Assert::IsTrue(crawling.has_value() && crawling->flight.has_value(), L"still on its way");
+
     CommonLogic::ShipReport guard = ship;
     guard.kind = CommonLogic::ShipKind::Guard;
     Assert::IsFalse(GameApp::PlaceFleetShip(guard, halla, At(2), arden, during).has_value(), L"a guard is drawn as its force");

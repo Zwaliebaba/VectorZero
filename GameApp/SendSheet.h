@@ -3,6 +3,7 @@
 #include "BaseModel.h"
 #include "Ui.h"
 
+#include <cstdint>
 #include <optional>
 #include <span>
 
@@ -39,9 +40,11 @@ public:
     return m_request;
   }
 
-  /// _options are BaseOrders::SendOptions of Request().
+  /// _options are BaseOrders::SendOptions of Request(), and _thrusts BaseOrders::sendThrusts. With more
+  /// than one, a row chooses among them, and the request asks for the one chosen from the next frame on
+  /// (D425).
   SendSheetResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base,
-                       std::span<const SendOption> _options) const;
+                       std::span<const SendOption> _options, std::span<const std::int32_t> _thrusts);
 
 private:
   std::optional<SendRequest> m_request;

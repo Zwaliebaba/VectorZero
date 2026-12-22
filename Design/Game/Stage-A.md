@@ -87,9 +87,15 @@ Before the overhaul, the build started in month 3 with the empire already built 
 - **Drive:** Low-thrust drive, then Hard-burn drive, then Running dark. It decides fast and expensive against slow and cheap (D22), and whether to be seen.
 - **Guard:** Guard ship, then Dug-in defences, then Convoy escort, then the Relief standing order. It decides what to defend, and with what.
 
-Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). The charter is third in Reach, so a player who rushes it reaches it in the first hours of day 8 (D96, measured), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in `Outpost-Modules.md` 3.1 and tuned on G0.
+Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). Low-thrust drive and Hard-burn drive returned with D425; five stay hidden. The charter is third in Reach, so a player who rushes it reaches it in the first hours of day 8 (D96, measured), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in `Outpost-Modules.md` 3.1 and tuned on G0.
 
-**Set aside:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
+**Decided (D425). A drive opens a thrust.** Every ship can be sent at its own thrust: 1 g, or 0.3 g for a settler and a freighter. Low-thrust drive opens every thrust below a ship's own, 0.3 g and 0.1 g; Hard-burn drive opens 1 g for the ships built for 0.3 g. 1 g stays the most any ship does (D22). The choice is the same three thrusts on the send sheet and the strike sheet. Before a drive is researched neither sheet shows a choice, and a slower strike is refused as a slower ship is.
+
+**Why.** D22 makes each journey a choice between fast and expensive or slow and cheap, and D108 makes that choice what the Drive branch sells. This is the leader's reading of Q-19, in the order of features the owner approved on 22 December 2026.
+
+**Set aside:** a free "land by" control, which gives the branch away; a thrust above 1 g, against D22; and showing the locked thrusts, which adds a row that does nothing.
+
+**Set aside** (D108)**:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
 
 **Decided (D109). Research ends.** Once the tree is done, the Lab's work is over, and it can be torn down to free its site. By then the decisions have moved up a level, to regions, propellant and campaigns (D51's rule of scale). The Lab lists only the items whose rule exists (D266), so for the player the tree is done once those are researched. The Lab then says "Every item is researched.", while the core's own count of the whole tree is unchanged (D287).
 

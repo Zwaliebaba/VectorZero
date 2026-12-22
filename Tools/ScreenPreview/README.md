@@ -69,6 +69,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `system-run-raid-source` | The same run on day 10 at 09:00, with a survey ship docked: where the raids fly from is traced (D418) |
 | `system-run-base-found` | That run an hour after the survey ship's report from the raiders' base (D418) |
 | `system-run-strike` | That run with three guard ships docked at Cradle, a fourth lost to the raid of day 9, ready for a strike (D419) |
+| `system-run-drives` | `system-run-strike` with the Low-thrust and Hard-burn drives researched (D425) |
 | `system-run-strike-won`, `-thrown`, `-lost` | The survey ship of `system-run-base-found` sent with a strike of four, three or one of the home's guard ships at any odds, an hour after word of it was due (D420) |
 | `system-run-new-base` | The run of `system-run-strike-won` fourteen days on: the raiders' next base has stood for an hour, and its first flight is traced (D422) |
 | `system-run-radio`, `-crate`, `-hull` | Day 2 with the missing radio (D423): the dark ship inspected and Veil surveyed, ten minutes after its signal; ten minutes after the service rack's record; and ten minutes after the dark hull's at Marrow |

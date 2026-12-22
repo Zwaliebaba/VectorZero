@@ -1247,7 +1247,7 @@ CommonLogic::Vec2 Universe::ShipPositionAt(std::uint32_t _ship, CommonLogic::Sim
 }
 
 std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _ship, CommonLogic::BodyId _to,
-                                                                CommonLogic::ShipErrand _errand) const
+                                                                CommonLogic::ShipErrand _errand, std::int32_t _thrustMilliG) const
 {
   using CommonLogic::SendRefusal;
   using CommonLogic::ShipErrand;
@@ -1348,8 +1348,16 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
       return SendRefusal::Surveyed;
     }
   }
+  // A thrust other than its kind's own needs its drive (D425).
+  if (const std::optional<CommonLogic::ResearchItem> drive = CommonLogic::DriveNeededFor(ship.kind, _thrustMilliG);
+      drive.has_value() && !IsUnlocked(ship.empire, *drive))
+  {
+    return SendRefusal::DriveNeeded;
+  }
   const std::optional<CommonLogic::Flight> flight =
-    CommonLogic::PlanFlight(System(), *here, _to, m_now, {CommonLogic::ShipThrustMilliG(ship.kind), std::nullopt});
+    CommonLogic::IsSendThrust(_thrustMilliG)
+      ? CommonLogic::PlanFlight(System(), *here, _to, m_now, {CommonLogic::SendThrustMilliG(ship.kind, _thrustMilliG), std::nullopt})
+      : std::nullopt;
   if (!flight.has_value())
   {
     return SendRefusal::NoFlight;
@@ -1382,10 +1390,12 @@ CommonLogic::ModuleCost Universe::SendChargeTenths(std::uint32_t _ship, const Co
   return charge;
 }
 
-std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
-Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand, CommonLogic::Temperament _temperament)
+std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to,
+                                                                                 CommonLogic::ShipErrand _errand,
+                                                                                 CommonLogic::Temperament _temperament,
+                                                                                 std::int32_t _thrustMilliG)
 {
-  if (const std::optional<CommonLogic::SendRefusal> refusal = SendRefusalAt(_ship, _to, _errand))
+  if (const std::optional<CommonLogic::SendRefusal> refusal = SendRefusalAt(_ship, _to, _errand, _thrustMilliG))
   {
     return std::unexpected(*refusal);
   }
@@ -1394,7 +1404,7 @@ Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::Sh
     return m_discoverySites.Begin(*this, _ship);
   }
   const Ship& ship = m_ships[_ship];
-  const CommonLogic::FlightProfile profile{CommonLogic::ShipThrustMilliG(ship.kind), std::nullopt};
+  const CommonLogic::FlightProfile profile{CommonLogic::SendThrustMilliG(ship.kind, _thrustMilliG), std::nullopt};
   const CommonLogic::BodyId here = ship.force.has_value() ? m_world.DockedAt(*ship.force, m_now).value_or(ship.body) : ship.body;
   const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(System(), here, _to, m_now, profile);
   if (!flight.has_value())

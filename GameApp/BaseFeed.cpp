@@ -1067,6 +1067,15 @@ std::optional<StrikeOffer> BaseFeed::OfferStrike(CommonLogic::BodyId _target, Si
     return std::nullopt;
   }
   std::ranges::sort(offer.ships);
+  // A guard ship's own thrust, and what the drives open below it.
+  std::erase_if(offer.thrusts, [](std::int32_t _thrust) { return _thrust != CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Guard); });
+  for (const std::int32_t thrust : SendThrusts(m_report->state.researched))
+  {
+    if (thrust != CommonLogic::OWN_THRUST && std::ranges::find(offer.thrusts, thrust) == offer.thrusts.end())
+    {
+      offer.thrusts.push_back(thrust);
+    }
+  }
   const std::string& name = m_names.system->BodyAt(_target).name;
   offer.fromPlace = m_names.place;
   offer.targetPlace = std::wstring(name.begin(), name.end());
@@ -1177,6 +1186,10 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         option.toPlace = std::wstring(system.BodyAt(to).name.begin(), system.BodyAt(to).name.end());
         option.errand = errand;
         option.temperament = temperament;
+        // Asked for what it is built for, it is sent at its own.
+        option.thrustMilliG =
+          _request.thrustMilliG == CommonLogic::ShipThrustMilliG(ship.kind) ? CommonLogic::OWN_THRUST : _request.thrustMilliG;
+        const std::optional<CommonLogic::ResearchItem> drive = CommonLogic::DriveNeededFor(ship.kind, option.thrustMilliG);
         // What the seat can tell, in the server's order (SA.3): where it is, what its kind does, the
         // charter, a settlement it has heard of, the flight and the propellant.
         if (to == ship.body)
@@ -1195,8 +1208,12 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         {
           option.refusal = CommonLogic::SendRefusal::Settled;
         }
-        else if (const std::optional<CommonLogic::Flight> flight =
-                   CommonLogic::PlanFlight(system, ship.body, to, _now, {CommonLogic::ShipThrustMilliG(ship.kind), std::nullopt});
+        else if (drive.has_value() && !m_report->state.researched[static_cast<std::size_t>(*drive)])
+        {
+          option.refusal = CommonLogic::SendRefusal::DriveNeeded;
+        }
+        else if (const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+                   system, ship.body, to, _now, {CommonLogic::SendThrustMilliG(ship.kind, option.thrustMilliG), std::nullopt});
                  !flight.has_value())
         {
           option.refusal = CommonLogic::SendRefusal::NoFlight;
@@ -1365,8 +1382,9 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.outpost = outpost;
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
-  orders.sendShip =
-    [_orders, region](std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand, CommonLogic::Temperament _temperament)
+  orders.sendThrusts = SendThrusts(m_report->state.researched);
+  orders.sendShip = [_orders, region](std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand,
+                                      CommonLogic::Temperament _temperament, std::int32_t _thrustMilliG)
   {
     CommonLogic::OrderRequest request;
     request.kind = CommonLogic::OrderKind::SendShip;
@@ -1375,6 +1393,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.site = _to;
     request.errand = _errand;
     request.temperament = _temperament;
+    request.thrustMilliG = _thrustMilliG;
     return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   // A strike (D419): one order to the region's governor, naming the ships that fly it together.

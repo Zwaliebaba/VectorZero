@@ -33,7 +33,6 @@ constexpr float FULL_TARGETS = 6.0f;
 constexpr float FULL_LINES = 17.0f;
 constexpr float COMPACT_LABEL_SHARE = 0.3f;
 
-constexpr std::array<std::wstring_view, 3> THRUST_LABELS = {L"1 g", L"0.3 g", L"0.1 g"};
 constexpr std::array<AcceptedOdds, 4> ODDS = {AcceptedOdds::Evens, AcceptedOdds::ThreeToTwo, AcceptedOdds::TwoToOne, AcceptedOdds::Any};
 constexpr std::array<std::wstring_view, 4> ODDS_LABELS = {L"Evens", L"3 to 2", L"2 to 1", L"Any"};
 constexpr std::array<EndCondition, 2> ENDS = {EndCondition::ReturnAfterEngagement, EndCondition::Stay};
@@ -187,10 +186,16 @@ StrikeSheetResult StrikeSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, st
 
   const auto chosen = [](const auto& _values, const auto& _value)
   { return static_cast<std::size_t>(std::ranges::find(_values, _value) - _values.begin()); };
-  std::size_t thrust = chosen(CommonLogic::OPERATION_THRUSTS_MILLI_G, choice.thrustMilliG);
-  if (choose("strike-sheet-thrust", L"THRUST", L"Thrust", THRUST_LABELS, thrust))
+  // Their own thrust alone until the Low-thrust drive gives a choice (D425).
+  if (std::size_t thrust = chosen(offer.thrusts, choice.thrustMilliG); offer.thrusts.size() > 1)
   {
-    choice.thrustMilliG = CommonLogic::OPERATION_THRUSTS_MILLI_G.at(thrust);
+    std::vector<std::wstring_view> labels;
+    labels.reserve(offer.thrusts.size());
+    std::ranges::transform(offer.thrusts, std::back_inserter(labels), ThrustLabel);
+    if (choose("strike-sheet-thrust", L"THRUST", L"Thrust", labels, thrust))
+    {
+      choice.thrustMilliG = offer.thrusts.at(thrust);
+    }
   }
 
   std::size_t odds = chosen(ODDS, choice.odds);

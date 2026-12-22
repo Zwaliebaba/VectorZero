@@ -396,11 +396,12 @@ public:
   /// Where _ship is at _time, by the flight rules (S1.3).
   [[nodiscard]] CommonLogic::Vec2 ShipPositionAt(std::uint32_t _ship, CommonLogic::SimTime _time) const;
 
-  /// Why _ship may not be sent to _to on _errand now; nothing when it may.
+  /// Why _ship may not be sent to _to on _errand at _thrustMilliG now; nothing when it may.
   [[nodiscard]] std::optional<CommonLogic::SendRefusal> SendRefusalAt(std::uint32_t _ship, CommonLogic::BodyId _to,
-                                                                      CommonLogic::ShipErrand _errand) const;
+                                                                      CommonLogic::ShipErrand _errand,
+                                                                      std::int32_t _thrustMilliG = CommonLogic::OWN_THRUST) const;
 
-  /// Sends _ship, docked, to _to now on _errand, at its kind's thrust, and takes the flight's
+  /// Sends _ship, docked, to _to now on _errand, at _thrustMilliG or its kind's thrust (D425), and takes the flight's
   /// propellant from its base's region. A survey ship surveys _to when it lands, and its report
   /// reaches each seat of its empire by light (S3.2). A settler founds a settlement on _to, which takes
   /// FOUND_BUILD_DAYS. On a body of its base's bound group the settlement is in its base's region and
@@ -415,7 +416,7 @@ public:
   /// it was not sent.
   std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
   SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand = CommonLogic::ShipErrand::Move,
-           CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady);
+           CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady, std::int32_t _thrustMilliG = CommonLogic::OWN_THRUST);
   /// _ship, a freighter docked at its base, carries _materialsTenths and _propellantTenths, at most a
   /// freighter's hold together, to the settlement of its empire at _to in another region, paid with its
   /// flight from above its region's reserves: the convoy a governor's goods request drafts (D114,

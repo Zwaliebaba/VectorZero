@@ -79,7 +79,8 @@ enum class SendRefusal : std::uint8_t
   NotFromHome,      // a new governor sails from home: in a ship of the home base, docked there (D113, D157)
   NotAColony,       // a new governor goes to a colony of its empire, where its governor sits (D113)
   NoSite,           // an inspection where its empire has no site to inspect: another body than the ship's, or a site not yet found
-  Inspected         // an inspection of a site its empire has inspected already, or is inspecting
+  Inspected,        // an inspection of a site its empire has inspected already, or is inspecting
+  DriveNeeded       // a thrust above or below its kind's, whose drive is not researched (D425)
 };
 
 /// Why a ship order may not be canceled.
@@ -122,6 +123,18 @@ enum class ShipCancelRefusal : std::uint8_t
 /// The kind's strength on section 13's scale, and its thrust.
 [[nodiscard]] std::int32_t ShipStrengthPoints(ShipKind _kind) noexcept;
 [[nodiscard]] std::int32_t ShipThrustMilliG(ShipKind _kind) noexcept;
+
+/// A flight's thrust as an order names it (D425): one of OPERATION_THRUSTS_MILLI_G, or OWN_THRUST for the
+/// ship's kind's own.
+inline constexpr std::int32_t OWN_THRUST = 0;
+[[nodiscard]] bool IsSendThrust(std::int32_t _thrustMilliG) noexcept;
+
+/// The thrust a ship of _kind flies at when an order names _thrustMilliG.
+[[nodiscard]] std::int32_t SendThrustMilliG(ShipKind _kind, std::int32_t _thrustMilliG) noexcept;
+
+/// The drive _thrustMilliG needs in a ship of _kind (D22, D108, D425): the Low-thrust drive below the
+/// kind's own thrust, the Hard-burn drive above it, and none at it.
+[[nodiscard]] std::optional<ResearchItem> DriveNeededFor(ShipKind _kind, std::int32_t _thrustMilliG) noexcept;
 
 /// The berths of a base with Command at _commandLevel and a Dock at _dockLevel (D97): Command's
 /// own, and the Dock's beyond them. None without Command.

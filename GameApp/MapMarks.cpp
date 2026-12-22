@@ -170,9 +170,23 @@ std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _shi
   {
     return std::nullopt;
   }
-  // The flight the server planned at the departure, on the same rules and the same map (ADR-004).
-  const std::optional<CommonLogic::Flight> flight =
+  // The flight the server planned at the departure, on the same rules and the same map (ADR-004). The report does not
+  // say its thrust, but its landing does (D425): of the thrusts a ship is sent at, the one that lands when it says.
+  std::optional<CommonLogic::Flight> flight =
     CommonLogic::PlanFlight(_system, _ship.body, _ship.to, *_ship.departs, {CommonLogic::ShipThrustMilliG(_ship.kind), std::nullopt});
+  if (flight.has_value() && _ship.ends.has_value() && flight->arrival != *_ship.ends)
+  {
+    for (const std::int32_t thrust : CommonLogic::OPERATION_THRUSTS_MILLI_G)
+    {
+      const std::optional<CommonLogic::Flight> other =
+        CommonLogic::PlanFlight(_system, _ship.body, _ship.to, *_ship.departs, {thrust, std::nullopt});
+      if (other.has_value() && other->arrival == *_ship.ends)
+      {
+        flight = other;
+        break;
+      }
+    }
+  }
   if (!flight.has_value())
   {
     return std::nullopt;

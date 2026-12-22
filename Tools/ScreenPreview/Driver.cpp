@@ -1009,9 +1009,9 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
 /// the raids of days 3 and 9 have shown where they fly from (D418). With _sent, the ship went there then,
 /// and it is an hour after its report reached Cradle. With _strike too, that many guard ships left as it did,
 /// to fight at any odds and come home, and it is an hour after word of them was due (D420). The time the run is restored at, or nothing when a
-/// step is refused.
+/// step is refused. With _drives, the Low-thrust and Hard-burn drives are researched (D425).
 [[nodiscard]] std::optional<CommonLogic::SimTime> TraceRaids(GameLogic::HostedRun& _run, bool _sent, bool _armed = false,
-                                                             std::size_t _strike = 0)
+                                                             std::size_t _strike = 0, bool _drives = false)
 {
   GameLogic::FirstWeek week =
     GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
@@ -1023,6 +1023,11 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
     return std::nullopt;
   }
   if (_armed && !ArmFirstWeek(week, _strike > 0 ? 5 : 4))
+  {
+    return std::nullopt;
+  }
+  if (_drives && (!universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::LowThrustDrive) ||
+                  !universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::HardBurnDrive)))
   {
     return std::nullopt;
   }
@@ -1321,7 +1326,8 @@ void Usage()
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-colony|system-run-day14|system-run-raid-source|system-run-base-found|system-run-strike|system-run-strike-"
+    "system-run-offers|system-run-colony|system-run-day14|system-run-raid-source|system-run-base-found|system-run-drives|system-run-strike|"
+    "system-run-strike-"
     "won|"
     "system-run-strike-thrown|system-run-strike-lost|system-run-"
     "charter-<step>|system-"
@@ -1585,14 +1591,16 @@ int Run(int _argc, char** _argv)
     run.CatchUp(now);
   }
   else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario.starts_with("system-run-strike") ||
-           scenario == "system-run-new-base")
+           scenario == "system-run-new-base" || scenario == "system-run-drives")
   {
     const std::optional<CommonLogic::SimTime> traced =
-      TraceRaids(run, scenario != "system-run-raid-source", scenario.starts_with("system-run-strike") || scenario == "system-run-new-base",
+      TraceRaids(run, scenario != "system-run-raid-source",
+                 scenario.starts_with("system-run-strike") || scenario == "system-run-new-base" || scenario == "system-run-drives",
                  scenario == "system-run-strike-won" || scenario == "system-run-new-base" ? 4
                  : scenario == "system-run-strike-thrown"                                 ? 3
                  : scenario == "system-run-strike-lost"                                   ? 1
-                                                                                          : 0);
+                                                                                          : 0,
+                 scenario == "system-run-drives");
     if (!traced.has_value())
     {
       return 1;

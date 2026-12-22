@@ -32,7 +32,9 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   const bool answerOrder = kind == OrderKind::AnswerRequest;
   const bool cargoOrder = kind == OrderKind::SendCargo;
   std::uint32_t convoyOnDisk = answerOrder ? static_cast<std::uint32_t>(answer) : cargoOrder ? cargoPropellantTenths : convoy;
-  std::uint32_t poolOnDisk = cargoOrder ? cargoMaterialsTenths : pool;
+  // A ship's thrust takes the pool's place as well (D425).
+  const bool sendOrder = kind == OrderKind::SendShip;
+  std::uint32_t poolOnDisk = cargoOrder ? cargoMaterialsTenths : sendOrder ? static_cast<std::uint32_t>(thrustMilliG) : pool;
   _archive.Value(convoyOnDisk);
   _archive.Value(hold);
   _archive.Value(poolOnDisk);
@@ -60,7 +62,6 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   // place and no byte moves (ADR-031, SB.3, SB.5). A ship sent before the charter wrote 0 there, which
   // reads as steady.
   const bool researchOrder = kind == OrderKind::StartResearch || kind == OrderKind::CancelResearch;
-  const bool sendOrder = kind == OrderKind::SendShip;
   std::uint32_t subject = researchOrder ? static_cast<std::uint32_t>(research)
                           : sendOrder   ? static_cast<std::uint32_t>(temperament)
                           : planOrder   ? static_cast<std::uint32_t>(plan.dial)
@@ -73,7 +74,8 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
     request = answerOrder ? subject : 0;
     convoy = answerOrder || cargoOrder ? 0 : convoyOnDisk;
     answer = answerOrder ? static_cast<RequestAnswer>(convoyOnDisk) : RequestAnswer::None;
-    pool = cargoOrder ? 0 : poolOnDisk;
+    pool = cargoOrder || sendOrder ? 0 : poolOnDisk;
+    thrustMilliG = sendOrder && poolOnDisk <= INT32_MAX ? static_cast<std::int32_t>(poolOnDisk) : OWN_THRUST;
     cargoMaterialsTenths = cargoOrder ? poolOnDisk : 0;
     cargoPropellantTenths = cargoOrder ? convoyOnDisk : 0;
     research = researchOrder ? static_cast<ResearchItem>(subject) : ResearchItem::SettlerShip;
@@ -86,7 +88,8 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
                                     PlaceId{towardOnDisk}}
                      : GovernorPlan{};
   }
-  if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) || (sendOrder && subject >= TEMPERAMENT_COUNT) ||
+  if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) ||
+      (sendOrder && (subject >= TEMPERAMENT_COUNT || poolOnDisk > INT32_MAX || !IsSendThrust(thrustMilliG))) ||
       (planOrder && (subject >= DIAL_COUNT || shipPlaceOnDisk > INT32_MAX ||
                      !(kind == OrderKind::SetSupplyRule ? IsValidSupplyRule(plan) : IsValidPlan(plan)))) ||
       (answerOrder && (convoyOnDisk == 0 || convoyOnDisk >= REQUEST_ANSWER_COUNT)))
