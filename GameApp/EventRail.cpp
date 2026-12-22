@@ -372,7 +372,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
       cards.push_back(CardOf(*item, now, _base.startSinceMonday));
     }
   }
-  std::erase_if(news, &RailItem::headline);
+  std::erase_if(news, [](const RailItem* _item) { return _item->headline; });
 
   // Offers (D265): in a group of their own under what needs the player, the soonest to expire first.
   std::vector<const RailItem*> offers = ofSection(RailSection::Offer);
