@@ -272,6 +272,8 @@ void Universe::Engagements(std::span<const CommonLogic::ForceId> _engaged, std::
   {
     m_operations[index].Engagements(*this, _engaged, _clashes);
   }
+  // The raiders' base falls to a fight that destroys them there.
+  m_raiderBases.Fought(*this, _clashes);
 }
 
 void Universe::ConvoyLeaves(std::uint32_t _convoy, bool _left)
@@ -2837,7 +2839,9 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   // bytes are left there, so a save without any, a lifted stage-A save among them, keeps every byte as
   // it was.
   // D418's raid sources follow the passages the same way, which are written, empty, before them (ADR-090).
-  const bool raidSources = m_world.KnowsRaidSources();
+  // The raiders' bases follow the raid sources the same way, where the universe keeps them.
+  const bool raiderBases = m_raiderBases.IsKept();
+  const bool raidSources = m_world.KnowsRaidSources() || raiderBases;
   const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty() ||
                         !m_passages.empty() || raidSources;
   if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : colonies)
@@ -2865,6 +2869,11 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : raidSources)
     {
       m_world.SerializeRaidSources(_archive);
+    }
+    // The raiders' bases, last: a save from before them ends here.
+    if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : raiderBases)
+    {
+      m_raiderBases.Serialize(_archive);
     }
   }
   if (_archive.IsReading() && _archive.IsGood())
@@ -2965,6 +2974,7 @@ bool Universe::IsConsistent() const
   std::vector<std::uint8_t> researchDone(m_research.size(), 0);
   // For each outpost on its ground, its next step pending (C-58).
   std::vector<std::uint8_t> groundSteps(m_outposts.size(), 0);
+  RaiderBases::PendingEvents raiderBaseEvents;
   const auto governorIndex = [this](std::uint32_t _subject) -> std::optional<std::size_t>
   {
     const auto found =
@@ -3172,6 +3182,11 @@ bool Universe::IsConsistent() const
         return _event.subject < m_outposts.size() && m_outposts[_event.subject].GroundOf() != nullptr;
       case EventKind::RunEnds:
         return _event.subject < m_outposts.size() && m_outposts[_event.subject].GroundOf() != nullptr && _event.time == at(_event.value);
+      // The raiders' bases' events are of bases the universe keeps: one launch for the base that
+      // stands, and the next base's standing once.
+      case EventKind::RaidLaunch:
+      case EventKind::RaiderBaseStands:
+        return m_raiderBases.Count(*this, _event, raiderBaseEvents);
       }
       return false;
     });
@@ -3189,7 +3204,7 @@ bool Universe::IsConsistent() const
                         { return (m_requests[_index].state == CommonLogic::RequestState::OnItsWay) == (requestsHeard[_index] == 1); });
   if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyColonyLooks || !everyRouteIsDue || !everyRequestIsHeard ||
       !everyGroundSteps || (traderCalls == 1) != !m_traderPorts.empty() || deliveries != m_world.MessagesInFlight() ||
-      ordersDone != m_world.OrdersBeingCarriedOut())
+      ordersDone != m_world.OrdersBeingCarriedOut() || !m_raiderBases.IsConsistent(*this, raiderBaseEvents))
   {
     return false;
   }
@@ -3651,6 +3666,8 @@ void Universe::Fire(const Event& _event)
         {
           GovernorLands(carried->ship);
         }
+        // A raider that lands at a base that fell flies on to the one that stands.
+        m_raiderBases.Landed(*this, force);
         // A guard ship back at its base, by whatever flight, is docked there: the base says so, with what
         // the ship took back from the raiders in its stores.
         const auto back = std::ranges::find_if(m_ships, [&](const Ship& _ship)
@@ -3823,6 +3840,12 @@ void Universe::Fire(const Event& _event)
     return;
   case EventKind::RunEnds:
     FireRunEnds(_event.subject);
+    return;
+  case EventKind::RaidLaunch:
+    m_raiderBases.Launch(*this, _event.subject);
+    return;
+  case EventKind::RaiderBaseStands:
+    m_raiderBases.Stand(*this);
     return;
   }
 }
@@ -4151,6 +4174,8 @@ void Universe::FirePool(const Event& _event)
   case EventKind::GroundStep:
   case EventKind::GroundMoveEnds:
   case EventKind::RunEnds:
+  case EventKind::RaidLaunch:
+  case EventKind::RaiderBaseStands:
     break;
   }
 }

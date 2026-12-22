@@ -104,7 +104,8 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   {
     // Where raiders fly from (D418): what it is, and its guard, only a survey says.
     const std::optional<GuardHeard> guard = GuardHeardAt(_view, _body);
-    card.kind = survey == nullptr || !guard.has_value()
+    card.kind = BaseFellAt(_view, _body) ? std::wstring(L"The raiders' base until your strike")
+                : survey == nullptr || !guard.has_value()
                   ? std::wstring(L"Raiders lit their drives here · not surveyed")
                   : (guard->points > 0 ? std::format(L"Guard {}", guard->points) : std::wstring(L"No guard")) +
                       (guard->byStrike ? L" after your strike" : L" when surveyed");
@@ -188,7 +189,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   // the send sheet says why a founding there waits (D224). A far place's card gives how long a flight
   // at 1 g takes there from the seat's place, or from the home base while the seat is aboard a ship.
   card.canSend = !raidSource || survey == nullptr;
-  card.canStrike = raidSource && survey != nullptr;
+  card.canStrike = raidSource && survey != nullptr && !BaseFellAt(_view, _body);
   if (card.isFar)
   {
     const std::optional<CommonLogic::BodyId> from = !_seat.flight.has_value() ? std::optional<CommonLogic::BodyId>{_seat.body}

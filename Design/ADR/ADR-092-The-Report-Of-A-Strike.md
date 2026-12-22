@@ -36,5 +36,5 @@ Nothing here has a cost worth a figure: a clash is a few numbers, made only wher
 
 ## Not done here
 
-- What the base's fall changes: the last part of D418.
+- What the base's fall changes: the last part of D418, done in ADR-093.
 - For the few minutes between a fight and its word, a report of the base sent for another reason already leaves out a ship lost in it.

@@ -11,6 +11,7 @@
 #include "OpportunityStream.h"
 #include "Outpost.h"
 #include "Pool.h"
+#include "RaiderBases.h"
 #include "Random.h"
 #include "Research.h"
 #include "Supply.h"
@@ -628,6 +629,20 @@ public:
   /// A hash of the whole state, which is the hash of its save.
   [[nodiscard]] std::uint64_t StateHash() const;
 
+  /// The raiders' bases, where the scenario keeps them: which stands, if one does.
+  [[nodiscard]] const RaiderBases& KeptBases() const noexcept
+  {
+    return m_raiderBases;
+  }
+
+  /// Starts keeping the raiders' bases, with raids that recur from _firstRaid or none (RaiderBases::Keep):
+  /// the first week's, in Valen. The Ruler's
+  /// Desk keeps none (D86).
+  bool KeepRaiderBases(CommonLogic::BodyId _base, bool _stands, std::optional<CommonLogic::SimTime> _firstRaid)
+  {
+    return m_raiderBases.Keep(*this, _base, _stands, _firstRaid);
+  }
+
   /// The universe format the save it was loaded from was written in: STAGE_A_UNIVERSE_FORMAT for a
   /// stage-A save lifted into B's build (SB.2), and this build's own otherwise, as for a universe
   /// that was built rather than loaded. It is not saved.
@@ -640,6 +655,7 @@ private:
   friend class Governor;
   friend class Operation;
   friend class OpportunityStream;
+  friend class RaiderBases;
 
   struct BuyOffTally
   {
@@ -924,6 +940,7 @@ private:
   std::vector<SupplyRule> m_supplyRules;    // the rules of regions that are not colonies, in the order first set (SB.4)
   std::vector<Haul> m_hauls;                // the freighters' cargoes on their way, in the order they left (SB.4)
   std::vector<CommonLogic::GovernorRequest> m_requests; // the governors' requests, in the order drafted (SB.6)
+  RaiderBases m_raiderBases;                            // the raiders' bases, when the scenario keeps them
   std::uint64_t m_eventsFired = 0;
 };
 

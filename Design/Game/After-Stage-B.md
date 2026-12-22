@@ -26,7 +26,7 @@
 
 **Through the wreck.** The raiders killed the first expedition and still live off its wrecks (D277). Their base is where they live, so it is where the question the premise left open is answered: who the raiders are, and why they stay. D344 decides the answer, the enemy of an old war, and ring 3 is proposed as where the ruler learns it (`Game/Story-Arc.md`, section 4).
 
-**Decided (D418). It is built now, ahead of the cut and of G1B's close, in four parts:** finding it, planning a strike on it, the report of the battle, and what its fall changes. The first three parts are built. A raid is traced to where it came from, and a survey ship is sent there.
+**Decided (D418). It is built now, ahead of the cut and of G1B's close, in four parts:** finding it, planning a strike on it, the report of the battle, and what its fall changes. All four are built. A raid is traced to where it came from, and a survey ship is sent there.
 
 - **Traced.** The first light of a raid's drive says where it was lit. When a region first hears of a contact burning within 100,000 km of the base, it tells its seats at once where the raiders fly from: the body, and its orbit round Hollin. In the first week the scout of day 3 shows it, and the raids of days 9 and 24 show it again.
 - **On the map from stage B.** From day 8 at 19:00 the system map draws the body as RAID SOURCE, "Raiders lit their drives here · not surveyed", and the rail's news says it was traced. Stage A's week is as it was.
@@ -58,6 +58,14 @@ Under them it says when they land, when word of it comes, when they are home, an
 - **The base's ship list** follows each word, so ships thrown back are shown coming home.
 
 **Decided (D421). A strike that wins takes back what they stole.** Raiders carry their plunder home and keep it there. When a strike destroys them at their own base, what they carried goes aboard one of its ships, the report says how much, and the base's stores gain it as that ship lands. What the stores cannot hold is lost, as any delivery's is. If that ship is lost on the way, so are the goods.
+
+**Decided (D422). The base falls, and a stronger one follows farther out.** This is D47's first stage. The base falls when a fight there destroys every raider at it.
+
+- **What the map says.** The report adds "The base has fallen", and the body is named FALLEN BASE. No strike is planned there any more; its last strike's report still opens.
+- **Fourteen days later** another base stands: a lone moon of Hollin on a retrograde orbit as the first is, at 0.65 AU. The third and every later one is at 0.8 AU, since nothing stays bound to Hollin beyond 0.82 AU. Each starts well round Hollin from the others and from Marrow.
+- **Each has two more guards than the one before:** 4, then 6, and so on. Raiders who were away when the old one fell move there, with what they stole.
+- **It is found as the first was.** As it stands, one raider flies to the fallen base and back. It attacks nobody. The light of its drive is news, "Raiders lit their drives at a new place", above the offers for a day. A survey ship and a strike do the rest.
+- **It raids nobody yet.** Whether raiders raid again after day 24 is the owner's open question (section 6).
 
 Set aside, of the report: the throw of the die, since the player sees no odds of winning before; and a guess at who struck when no word comes.
 
@@ -101,5 +109,5 @@ The stage is band S of `Plan.md`. Its aim and gate are S-01, which waits for G1B
 | Question | When | Recommended |
 |---|---|---|
 | The aim: the base, Tessaly Reach, or both in an order, and the gate that tests it (Q-13) | G1B's close | chosen on the two answers; the leader's lean, no more than that, is the base first, since it is the first use of D40's operations |
-| Whether anything raids again after day 28 | G1B's close | nothing, until the aim is chosen (section 4) |
+| Whether anything raids again after day 28 | the owner, asked on 22 December 2026 | nothing raids (section 4). Built and off (D422, ADR-093): a small raid on the home every fourteen days from day 38 until the base falls, and again from the base that follows |
 | The rate of upkeep (D161) and the age's length | with the stage after B | left open |

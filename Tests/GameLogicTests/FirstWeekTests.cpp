@@ -23,6 +23,7 @@
 #include "Units.h"
 #include "Universe.h"
 #include "Valen.h"
+#include "WeekBeforeTheBases.h"
 
 #include <algorithm>
 #include <array>
@@ -1303,7 +1304,9 @@ public:
   // back, and is given what its tracks show.
   TEST_METHOD(ASaveFromBeforeTheRaidSourcesIsGivenThem)
   {
-    GameLogic::FirstWeek week = MakeWeek();
+    // A week that keeps no raiders' bases, as a build from before them made it: one that keeps them has
+    // their launch in its queue and their bytes after the sources.
+    GameLogic::FirstWeek week = MakeWeekBeforeTheBases(SEED, STREAM);
     Assert::IsTrue(week.universe.AdvanceTo(FirstWeekTime(4, 0)));
     const NeuronCore::SaveArchive written = week.universe.Save();
     // A count a place, and one reading of 46 bytes at the seat.

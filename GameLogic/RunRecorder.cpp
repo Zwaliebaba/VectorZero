@@ -647,6 +647,10 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "ground-move-ends";
   case EventKind::RunEnds:
     return "run-ends";
+  case EventKind::RaidLaunch:
+    return "raid-launch";
+  case EventKind::RaiderBaseStands:
+    return "raider-base-stands";
   }
   return "?";
 }

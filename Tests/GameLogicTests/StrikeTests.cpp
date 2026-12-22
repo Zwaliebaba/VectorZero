@@ -1073,6 +1073,60 @@ public:
       Assert::IsTrue(mark.heard == mark.due);
     }
   }
+
+  // The last part of D418: a strike by order that destroys the guard fells the base, and the base that
+  // stands fourteen days later is struck by the same order, at its own body. Eight ships go: seven are
+  // left by the guard of 2, and of those what one fight with the guard of 4 leaves.
+  TEST_METHOD(TheBaseThatFollowsIsStruckByTheSameOrder)
+  {
+    Setup eight;
+    eight.ships = 8;
+    Game game = MakeGame(eight);
+    GameLogic::Universe& universe = game.universe;
+    Assert::IsTrue(universe.KeepRaiderBases(game.raiders.base, true, universe.Now() + SimDuration::Days(60)));
+    const Sent first = Send(game, StrikeOf(game, game.ships, EndCondition::ReturnAfterEngagement));
+    const SimTime fell = MarkOf(first.preview, OperationMoment::Arrives).at;
+    Assert::IsTrue(universe.AdvanceTo(fell));
+    Assert::AreEqual(0, game.GuardLeft());
+    Assert::IsFalse(universe.KeptBases().Standing().has_value(), L"The base has fallen");
+
+    Assert::IsTrue(universe.AdvanceTo(fell + SimDuration::Days(CommonLogic::RAIDER_BASE_FOLLOWS_DAYS)));
+    const std::optional<BodyId> second = universe.KeptBases().Standing();
+    Assert::IsTrue(second.has_value() && second != game.raiders.base);
+    if (!second.has_value())
+    {
+      return;
+    }
+    std::vector<std::uint32_t> left;
+    for (const std::uint32_t ship : game.ships)
+    {
+      if (!universe.IsShipLost(ship))
+      {
+        Assert::IsTrue(game.Truth().DockedAt(game.ForceOf(ship), universe.Now()) == game.base, L"The survivors are home");
+        left.push_back(ship);
+      }
+    }
+    Assert::AreEqual(std::size_t{7}, left.size());
+    const std::vector<ForceId> guard = game.Truth().ForcesAt(*second, GameLogic::RAIDER_EMPIRE, universe.Now());
+    Assert::AreEqual(std::size_t{1}, guard.size());
+    Assert::AreEqual(4, game.Truth().ForceAt(guard.front()).strengthPoints);
+
+    // The store is filled again: the first strike's two legs left it short of this one's flight.
+    Assert::IsTrue(universe.ScheduleDelivery(game.propellant, universe.Now(), universe.PoolLimitTenths(game.propellant)));
+    game.Settle();
+    OrderRequest request = StrikeOf(game, left);
+    request.operation.target = *second;
+    request.operation.odds = AcceptedOdds::Any;
+    const Sent again = Send(game, request);
+    const CommonLogic::Expectation arrives = MarkOf(again.preview, OperationMoment::Arrives);
+    Assert::IsTrue(universe.AdvanceTo(arrives.due));
+    Assert::AreEqual(0, game.Truth().ForceAt(guard.front()).strengthPoints);
+    Assert::IsFalse(universe.KeptBases().Standing().has_value(), L"And the second has fallen");
+    Assert::IsTrue(IsOneOf(OneFight(4, 7), Outcome{0, game.StrengthOf(left)}));
+    const std::optional<CommonLogic::BattleReport> battle = LastMark(game, again.order, OperationMoment::Acts).battle;
+    Assert::IsTrue(battle.has_value() && battle->fought && battle->held && battle->enemyPoints == 4 && battle->enemyLeft == 0);
+    Assert::IsTrue(SaveAndLoad(universe).StateHash() == universe.StateHash());
+  }
 };
 
 } // namespace GameLogicTests

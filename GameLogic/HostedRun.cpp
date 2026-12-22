@@ -631,6 +631,8 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
     {
       static_cast<void>(CarryIntoStageB(*week, HOSTED_RUN_SEED));
     }
+    // A save from before the raiders' bases were kept gains them, and saves them from then on.
+    static_cast<void>(CarryIntoLaterBases(*week));
     m_brief = BriefOf(*week);
     m_week = std::move(week);
   }

@@ -54,6 +54,9 @@
     <ClInclude Include="Tending.h">
       <Filter>Outpost</Filter>
     </ClInclude>
+    <ClInclude Include="WeekBeforeTheBases.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ChamberlainHintTests.cpp">
@@ -106,6 +109,9 @@
     </ClCompile>
     <ClCompile Include="StrikeTests.cpp">
       <Filter>Operations</Filter>
+    </ClCompile>
+    <ClCompile Include="RaiderBaseTests.cpp">
+      <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="NightTests.cpp">
       <Filter>Checks</Filter>
