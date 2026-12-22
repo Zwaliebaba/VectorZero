@@ -1,6 +1,6 @@
 # ADR-094 — The missing radio's sites
 
-Status: accepted for review, 22 December 2026. Built by D423, extended by D424. Amends ADR-006 ("Extended by D423" and "by D424").
+Status: accepted for review, 22 December 2026. Built by D423, extended by D424 and D430. Amends ADR-006 ("Extended by D423", "by D424" and "by D430").
 
 ## Context
 
@@ -24,16 +24,19 @@ The story's discoveries had rules (`Game/Story.md`, section 4) and no form in th
 
 **A third site stands on Marrow (D424).** `DiscoverySites::KeepPad` adds it to the two: the first survey or founding there sees the pad, and the hull beside it is then a site, as the signal opens the rack. It is a call of its own because runs saved between the two builds keep the first two sites and gain the third as they are loaded, by the same rule as before.
 
+**A fourth stands at Tessaly Reach (D430).** `DiscoverySites::KeepDoor` adds the door in the pad's way, and with it the tallies. The tallies belong to no site: `RaiderBases` calls `BaseFell` as it finds a base fallen, and the first call records them at that base's body. A run whose base fell before this build reads them as it is loaded. Eight records fill the byte they are kept in, and a static assertion says so to whoever adds a ninth.
+
 ## What was measured
 
-An idle universe with sites saves 14 bytes more, 16 with the pad, and 8 for each place. An untouched first week runs the same with the sites as without: `AnUntouchedRunIsTheSameWithTheSites`.
+An idle universe with sites saves 14 bytes more, 16 with the pad, 19 with the door, and 8 for each place. An untouched first week runs the same with the sites as without: `AnUntouchedRunIsTheSameWithTheSites`.
 
 ## Tests
 
 - `CommonLogicTests/DiscoveryTests.cpp`: what a seat may inspect, the report's bytes, and the readings' order.
 - `GameLogicTests/DiscoveryTests.cpp`: the trail in both orders, each refusal, the charge, a run saved at each moment, the section's checks, and older saves with Veil unknown, surveyed and settled.
 - `GameAppTests/SystemScreenTests.cpp`, `TheMissingRadioIsFollowedFromTheDarkShipToMarrow`: the whole trail on phone and tablet.
-- `Tools/ScreenPreview/Shoot.py`: the `radio` shots.
+- `Tools/ScreenPreview/Shoot.py`: the `radio`, `tally` and `door` shots.
+- `GameLogicTests/RaiderBaseTests.cpp`, `TheFirstBaseToFallLeavesItsTallies`: the first base's fall, and not the second's.
 
 ## Not done here
 

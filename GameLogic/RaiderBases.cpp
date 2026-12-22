@@ -237,8 +237,10 @@ void RaiderBases::Fought(Universe& _universe, std::span<const Clash> _clashes)
   {
     return;
   }
-  // It has fallen. Raiders away still come home to it, and the next base stands later.
+  // It has fallen. Raiders away still come home to it, and the next base stands later. The first to fall
+  // tells what they kept count of (DiscoverySites::BaseFell).
   m_standing.reset();
+  _universe.m_discoverySites.BaseFell(_universe, base);
   static_cast<void>(
     _universe.m_queue.Schedule(now, now + SimDuration::Days(CommonLogic::RAIDER_BASE_FOLLOWS_DAYS), EventKind::RaiderBaseStands, 0, 0));
 }

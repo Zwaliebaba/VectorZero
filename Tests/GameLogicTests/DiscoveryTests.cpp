@@ -74,7 +74,8 @@ constexpr SimDuration MINUTE = SimDuration::Minutes(1);
 // What the section of the sites takes in a save with no inspection under way and nothing heard: the flags,
 // the empire, the two bodies and the count of the inspections; then a count for each place.
 constexpr std::size_t SITES_BYTES = 1 + 1 + 2 + 2 + 8;
-constexpr std::size_t PAD_BYTES = 2; // the pad's body, where it is kept
+constexpr std::size_t PAD_BYTES = 2;      // the pad's body, where it is kept
+constexpr std::size_t DOOR_BYTES = 2 + 1; // the door's body and the later records' flags, where it is kept
 constexpr std::size_t PLACE_BYTES = 8;
 constexpr std::size_t INSPECTION_BYTES = 4 + 8;
 constexpr std::size_t READING_BYTES = 1 + 2 + 8 + 8;
@@ -416,7 +417,7 @@ public:
     };
     Assert::IsTrue(idle[flags] == std::byte{0x80} && Loads(with(flags, 0x88)), L"The pad seen");
     Assert::IsFalse(Loads(with(flags, 0x90)), L"The hull is not found before the pad");
-    Assert::IsFalse(Loads(with(flags, 0xA0)), L"No record has that bit");
+    Assert::IsFalse(Loads(with(flags, 0xC0)), L"No record has that bit");
     Assert::IsFalse(Loads(with(flags + 6, static_cast<std::uint8_t>(game.Veil().index))), L"One body for two sites");
 
     // A ship that only goes there sees nothing; the survey does.
@@ -438,6 +439,63 @@ public:
                    hull->received > hullAt);
     Assert::IsFalse(CommonLogic::SiteToInspect(game.View(), marrow, game.Cradle()).has_value());
     Assert::IsTrue(Refused(game.Inspect(0, marrow), SendRefusal::Inspected));
+  }
+
+  // The farthest body: its first survey sees the door, and only then can a survey ship look at what it opens
+  // on. The first raiders' base to fall leaves its tallies, and no later one. A save without the door keeps
+  // its bytes, and one with it holds all eight records.
+  TEST_METHOD(TheTalliesTheDoorAndItsThreshold)
+  {
+    Game game = MakeGame({ShipKind::Survey, ShipKind::Survey});
+    const BodyId reach = game.Body("Vesper Works");
+    const BodyId tuve = game.Body("Tuve");
+    Assert::IsFalse(game.universe.KeepDiscoveryDoor(game.Cradle()) || game.universe.KeepDiscoveryDoor(game.Veil()) ||
+                    game.universe.KeepDiscoveryDoor(BodyId{999}));
+    const std::vector<std::byte> without = game.universe.Save().Bytes();
+    Assert::IsTrue(Load(without).Save().Bytes() == without && !Load(without).KeptSites().DoorBody().has_value());
+    Assert::IsTrue(game.universe.KeepDiscoveryDoor(reach) && !game.universe.KeepDiscoveryDoor(reach));
+    Assert::IsFalse(game.universe.KeepDiscoveryPad(reach), L"One body for two sites");
+    const std::vector<std::byte> idle = game.universe.Save().Bytes();
+    Assert::AreEqual(without.size() + DOOR_BYTES, idle.size());
+    Assert::IsTrue(Load(idle).Save().Bytes() == idle && Load(idle).KeptSites().DoorBody() == reach);
+    const std::size_t flags = idle.size() - game.universe.Truth().PlaceCount() * PLACE_BYTES - SITES_BYTES - DOOR_BYTES;
+    const std::size_t later = flags + 8;
+    const auto with = [&](std::size_t _at, std::uint8_t _value)
+    {
+      std::vector<std::byte> bytes = idle;
+      bytes[_at] = std::byte{_value};
+      return bytes;
+    };
+    Assert::IsTrue(idle[flags] == std::byte{0x20} && idle[later] == std::byte{0});
+    Assert::IsTrue(Loads(with(later, 0x01)) && Loads(with(later, 0x02)) && Loads(with(later, 0x07)));
+    Assert::IsTrue(Load(with(later, 0x07)).Save().Bytes() == with(later, 0x07));
+    Assert::IsFalse(Loads(with(later, 0x04)), L"The threshold is not found before the door");
+    Assert::IsFalse(Loads(with(later, 0x08)), L"No record has that bit");
+    Assert::IsFalse(Loads(with(flags + 6, static_cast<std::uint8_t>(game.Veil().index))), L"One body for two sites");
+
+    static_cast<void>(game.Fly(1, reach, ShipErrand::Move));
+    Assert::IsTrue(Refused(game.Inspect(1, reach), SendRefusal::NoSite));
+    const SimTime doorAt = game.Fly(0, reach, ShipErrand::Survey);
+    Assert::IsTrue(game.Sites().IsObserved(DiscoveryRecord::Door) && !game.Sites().IsObserved(DiscoveryRecord::Tally));
+    const SimTime thresholdAt = Need(game.Inspect(1, reach));
+    game.universe = SaveAndLoad(game.universe);
+    game.AtTime(thresholdAt);
+    Assert::IsTrue(game.Sites().IsObserved(DiscoveryRecord::Threshold));
+    Assert::AreEqual(game.universe.StateHash(), SaveAndLoad(game.universe).StateHash());
+    game.AtTime(thresholdAt + SimDuration::Days(1));
+    const CommonLogic::DiscoveryReading* door = game.View().FindDiscovery(DiscoveryRecord::Door);
+    const CommonLogic::DiscoveryReading* threshold = game.View().FindDiscovery(DiscoveryRecord::Threshold);
+    Assert::IsTrue(door != nullptr && door->report == CommonLogic::DiscoveryReport{DiscoveryRecord::Door, reach, doorAt});
+    Assert::IsTrue(threshold != nullptr &&
+                   threshold->report == CommonLogic::DiscoveryReport{DiscoveryRecord::Threshold, reach, thresholdAt} &&
+                   threshold->received > thresholdAt);
+    Assert::IsTrue(Refused(game.Inspect(0, reach), SendRefusal::Inspected));
+
+    // Kept where a base has fallen already: its tallies are read as the door is.
+    Game carried = MakeGame({});
+    Assert::IsTrue(carried.universe.KeepDiscoveryDoor(reach, tuve));
+    Assert::IsTrue(carried.Sites().IsObserved(DiscoveryRecord::Tally) && !carried.Sites().IsObserved(DiscoveryRecord::Door));
+    Assert::AreEqual(std::size_t{1}, ReportsOnTheirWay(carried.universe));
   }
 
   // A run saved by a build that kept the wreck and the rack alone gains the pad as it is taken up; where
@@ -762,7 +820,7 @@ public:
     const std::size_t reading = heard.size() - READING_BYTES;
     Assert::IsTrue(heard[reading] == std::byte{1}, L"The seat is the last place, and its one reading the mount");
     Assert::IsFalse(Loads(with(heard, reading, 0)));
-    Assert::IsFalse(Loads(with(heard, reading, 6)));
+    Assert::IsFalse(Loads(with(heard, reading, 9)));
     Assert::IsFalse(Loads(with(heard, reading + 1, 0x7F)), L"A body the system has not");
     Assert::IsFalse(Loads(with(heard, heard.size() - 1, 0x40)), L"Heard later than now");
   }
@@ -875,7 +933,7 @@ public:
       Assert::IsTrue(chronicle != nullptr);
       const std::size_t places = with.universe.Truth().PlaceCount();
       const std::size_t entries = chronicle != nullptr ? chronicle->Entries().size() : 0;
-      Assert::AreEqual(shorter.size() + SITES_BYTES + PAD_BYTES + places * PLACE_BYTES + places + 8 +
+      Assert::AreEqual(shorter.size() + SITES_BYTES + PAD_BYTES + DOOR_BYTES + places * PLACE_BYTES + places + 8 +
                          entries * CommonLogic::CHRONICLE_ENTRY_BYTES,
                        longer.size());
       Assert::IsTrue(std::equal(shorter.begin(), shorter.end(), longer.begin()));

@@ -85,6 +85,8 @@ After that the story slows. The histories say how to know that the counting is o
 
 **Decided (D347). What they are is never said.** Neither whether they are human nor what they call themselves is told, at ring 3 or after it. Nobody in the story has seen one, and the screens keep the word raiders (D277). **Set aside:** a name for them in StarWatch's history; human; not human. Proposed with it: who made the doors is never said either.
 
+**Built in part (D430).** One record of ring 3, the tallies, and two of ring 4, the door and that it stands open, are in the build (`Game/After-Stage-B.md`, Tessaly Reach). The old war is not named in them: no record of ring 1 has planted it yet.
+
 ## 5. What the built rules mean
 
 **Proposed.** No rule changes. Each is taken for one thing in the first weeks and understood as another at ring 3, so the story is told by what the player has already seen.

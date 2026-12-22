@@ -66,6 +66,7 @@ enum class HeadingLength : std::uint8_t
 
 /// The line under the active job's label: "Shipyard 2 · 1 h 7 min left" for an upgrade, which names
 /// the level it builds, and "1 h 7 min left" for a new module, whose label already names it.
+/// A far base's job may be over by now while the last word from there still has it under way: "should be done" (D429).
 [[nodiscard]] std::wstring TimeLeftText(const std::optional<std::wstring>& _upgradeTo, CommonLogic::SimDuration _left);
 
 /// What a site's or the Shield's mark shows of the queue: a progress ring for the job under way, and

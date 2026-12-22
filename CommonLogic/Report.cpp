@@ -334,7 +334,7 @@ void DiscoveryReport::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(record);
   _archive.Value(body.index);
   observed.Serialize(_archive);
-  if (record < DiscoveryRecord::Mount || record > DiscoveryRecord::Hull)
+  if (record < DiscoveryRecord::Mount || record > DiscoveryRecord::Threshold)
   {
     _archive.Fail();
   }

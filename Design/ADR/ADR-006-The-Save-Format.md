@@ -484,6 +484,8 @@ A save from before it is given the sources its seats' tracks show as it loads, s
 
 **Extended by D424 (ADR-094, 22 December 2026).** The pad on Marrow, in format 15. The byte of flags of the missing radio gains 8 the pad seen, 16 the hull found and 128 the pad kept; with 128 the pad's body follows the rack's as a `u16`. A record is at most 5, and the inspections at most 3. The hull without the pad seen, and either without 128, are refused. A save of D423's build loads, and saves again, byte for byte; `HostedRun::Restore` then gives it the pad.
 
+**Extended by D430 (ADR-094, 22 December 2026).** The door at Tessaly Reach, in format 15. The byte of flags of the missing radio gains 32, the door kept. With it the door's body follows the pad's as a `u16`, and then a byte of flags for the later records: 1 the tallies, 2 the door seen, 4 what it opens on. A record is at most 8, and the inspections at most 4. The last without the door seen, and any other bit, are refused. A save of D424's build loads, and saves again, byte for byte; `HostedRun::Restore` then gives it the door.
+
 **Extended by D425 (ADR-095, 22 December 2026).** A send order's thrust, in format 15. It takes the place of the order's `pool`, which a send order always wrote as 0, and 0 is the ship's own thrust; any other value than 0, 100, 300 or 1,000 is refused. A send's refusal ranges to 16. No byte moves, and older saves load and save again byte for byte.
 
 ## A run that cannot be read is set aside

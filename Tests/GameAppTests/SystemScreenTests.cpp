@@ -1122,6 +1122,25 @@ public:
       static_cast<void>(bench.Tap(L"Show where the raiders fly from"));
       static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
       Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).body == source);
+
+      // D430: the base's tallies lead on to Tessaly Reach, where the door is, and then what it opens on.
+      const BodyId reach = bench.valen.FindBody("Tessaly Reach").value_or(BodyId{});
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Tally, source, bench.now}, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"What we found here"));
+      Assert::IsTrue(bench.Shows(L"They were counting"));
+      static_cast<void>(bench.Tap(L"Show Tessaly Reach"));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).body == reach);
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Door, reach, bench.now}, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"Look at the door"));
+      Assert::IsTrue(bench.Shows(L"Near Tessaly Reach") && bench.Shows(L"It takes a survey ship docked at Tessaly Reach."));
+      static_cast<void>(bench.TapClose("discovery-sheet"));
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Threshold, reach, bench.now}, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"What we found here"));
+      Assert::IsTrue(bench.Shows(L"It stands open") && !bench.Shows(L"Show Tessaly Reach"));
     }
   }
 
@@ -3717,6 +3736,28 @@ public:
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
       Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle, L"The Outpost tab goes to the home base");
     }
+  }
+
+  // D429: a base the seat only hears from says how old its last report is, and a job that must be over by now
+  // is not told as time left.
+  TEST_METHOD(AFarColonysScreenSaysHowOldItsReportIs)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    // As its governor sent it, heard by light five hours later, and a day after that.
+    CommonLogic::OutpostReport colony = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    colony.body = bench.marrow;
+    colony.region = CommonLogic::PlaceId{3};
+    colony.outpost = 1;
+    colony.asOf = bench.now;
+    bench.Hear(colony, bench.now + SimDuration::Hours(5));
+    bench.now = bench.now + SimDuration::Hours(30);
+    static_cast<void>(bench.Settle());
+    bench.screen.ChooseBody(bench.marrow);
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Tap(L"View base ↗"));
+    static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+    Assert::IsTrue(bench.screen.Zoom().Subject() == bench.marrow);
+    Assert::IsTrue(bench.Shows(L"Last report") && bench.Shows(L"1 day 6 h old"));
   }
 
   TEST_METHOD(AProjectRequestOpensOnItsColonysScreenAndAltersThePlan)

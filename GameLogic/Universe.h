@@ -667,6 +667,13 @@ public:
     return m_discoverySites.KeepPad(*this, _pad);
   }
 
+  /// Adds the door at _door, and the tallies that name it (DiscoverySites::KeepDoor); _fallen is where a
+  /// raiders' base fell already, if one did.
+  bool KeepDiscoveryDoor(CommonLogic::BodyId _door, std::optional<CommonLogic::BodyId> _fallen = std::nullopt)
+  {
+    return m_discoverySites.KeepDoor(*this, _door, _fallen);
+  }
+
   /// _seat's view keeps a chronicle from now on (PlaceView::KeepChronicle), in a universe that keeps the
   /// sites of the missing radio, after which it is saved: the first week's.
   bool KeepChronicle(CommonLogic::SeatId _seat)

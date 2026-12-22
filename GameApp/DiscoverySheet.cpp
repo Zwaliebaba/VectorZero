@@ -61,7 +61,10 @@ constexpr double PADDING_MILLIMETERS = 3.0;
 
 [[nodiscard]] std::wstring_view SiteName(DiscoveryRecord _site) noexcept
 {
-  return _site == DiscoveryRecord::Mount ? L"Dark ship" : _site == DiscoveryRecord::Crate ? L"Service rack" : L"Dark hull";
+  return _site == DiscoveryRecord::Mount   ? L"Dark ship"
+         : _site == DiscoveryRecord::Crate ? L"Service rack"
+         : _site == DiscoveryRecord::Hull  ? L"Dark hull"
+                                           : L"The door";
 }
 
 /// What is known of a site before it is inspected.
@@ -69,7 +72,8 @@ constexpr double PADDING_MILLIMETERS = 3.0;
 {
   return _site == DiscoveryRecord::Mount   ? L"We passed this ship on approach. No lights. No answer."
          : _site == DiscoveryRecord::Crate ? L"The signal comes from here. No ship is alongside."
-                                           : L"It lies behind the landing pad, beside the empty crate. No lights. No answer.";
+         : _site == DiscoveryRecord::Hull  ? L"It lies behind the landing pad, beside the empty crate. No lights. No answer."
+                                           : L"No watch stands here, and no chart of ours shows it. Something small drifts in front of it.";
 }
 
 /// The words that open a site, on its body's card and on the record that leads to it.
@@ -77,7 +81,8 @@ constexpr double PADDING_MILLIMETERS = 3.0;
 {
   return _site == DiscoveryRecord::Mount   ? L"Look at the dark ship"
          : _site == DiscoveryRecord::Crate ? L"Look at the service rack"
-                                           : L"Look at the dark hull";
+         : _site == DiscoveryRecord::Hull  ? L"Look at the dark hull"
+                                           : L"Look at the door";
 }
 
 /// The head both views share: what the sheet is of, its title, and its text. Returns where it ends.
@@ -129,6 +134,18 @@ DiscoveryText DiscoveryTextOf(DiscoveryRecord _record) noexcept
     return {L"Lark called first", L"The hull is Errand. She opened her lock to Lark's call sign.",
             L"The hull is Errand, stripped bare. Her log ends at the lock: “Lark hails us and asks us to open.” Lark had no radio: it came "
             L"here in the crate. Errand's own is gone too. It was cut out, not unbolted."};
+  case DiscoveryRecord::Tally:
+    return {L"They were counting", L"The walls of the raiders' base hold tallies of us. A course on the chart table ends at Tessaly Reach.",
+            L"The walls hold tallies: what Cradle stores, how fast its help comes, at what odds it fights. They were "
+            L"counting. One course is worn into the chart table. It ends at Tessaly Reach."};
+  case DiscoveryRecord::Door:
+    return {L"A door at Tessaly Reach", L"A door stands at Tessaly Reach, like the one we came to Valen by. No chart shows it.",
+            L"A door stands off Tessaly Reach. It is old, and we did not make it. It is like the one we came to Valen by. That one has a "
+            L"watch. This one has none, and no chart of ours shows it."};
+  case DiscoveryRecord::Threshold:
+    return {L"It stands open", L"The door at Tessaly Reach is open. Empty crates marked Cradle lead into it.",
+            L"The door is open, and it leads on, away from home. Empty crates drift before it in a line, marked Cradle. The line ends at "
+            L"the door. No light comes out. Nobody shut it behind them."};
   }
   return {};
 }
@@ -295,8 +312,11 @@ void DiscoverySheet::ShowRecord(NeuronClient::Ui& _ui, const Rect& _page, const 
       return show(DiscoveryRecord::Signal, "Veil");
     case DiscoveryRecord::Crate:
       return show(DiscoveryRecord::Pad, "Marrow");
+    case DiscoveryRecord::Tally:
+      return show(DiscoveryRecord::Door, "Tessaly Reach");
     case DiscoveryRecord::Signal:
     case DiscoveryRecord::Pad:
+    case DiscoveryRecord::Door:
       if (const std::optional<DiscoveryRecord> site = KnownSiteAt(*_feed.view, _feed.brief->system, _reading.report.body); site.has_value())
       {
         return Lead{std::wstring(LookText(*site)), _reading.report.body, true};
@@ -309,6 +329,8 @@ void DiscoverySheet::ShowRecord(NeuronClient::Ui& _ui, const Rect& _page, const 
       {
         return Lead{L"Show where the raiders fly from", sources.back().report.body};
       }
+      break;
+    case DiscoveryRecord::Threshold:
       break;
     }
     return std::nullopt;

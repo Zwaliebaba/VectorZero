@@ -55,7 +55,7 @@ namespace
     return _entry.what < RESEARCH_ITEM_COUNT;
   case ChronicleKind::Found:
     return _entry.what >= static_cast<std::uint8_t>(DiscoveryRecord::Mount) &&
-           _entry.what <= static_cast<std::uint8_t>(DiscoveryRecord::Hull);
+           _entry.what <= static_cast<std::uint8_t>(DiscoveryRecord::Threshold);
   case ChronicleKind::Fought:
     return _entry.what <= (FOUGHT_BATTLE | FOUGHT_HELD | FOUGHT_LOST);
   case ChronicleKind::Fell:

@@ -70,6 +70,12 @@ namespace
     return "the radio's landing pad";
   case CommonLogic::DiscoveryRecord::Hull:
     return "the radio's dark hull";
+  case CommonLogic::DiscoveryRecord::Tally:
+    return "the raiders' tallies";
+  case CommonLogic::DiscoveryRecord::Door:
+    return "the door";
+  case CommonLogic::DiscoveryRecord::Threshold:
+    return "the door's threshold";
   }
   return "?";
 }

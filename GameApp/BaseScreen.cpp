@@ -1501,6 +1501,10 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
       parts.push_back(_base.place);
     }
     parts.push_back(std::format(L"Command {}", _base.commandLevel));
+    if (_base.pool.reportedAt.has_value())
+    {
+      parts.push_back(DurationText(_base.now - *_base.pool.reportedAt) + L" old");
+    }
     parts.push_back(std::format(L"sites {}/{}", _base.SitesUsed(), _base.sites.size()));
     parts.push_back(std::format(L"staff {}/{}", _base.staffNeeded, _base.staffHoused));
     if (!light.empty())
@@ -3078,9 +3082,12 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
     }
 
     const float textLeft = ringAt.x + ring * 0.5f + spacing;
-    const std::wstring when = DurationText(entry.finishes - _base.now);
-    const std::wstring whenLine =
-      building ? std::wstring(L"left") : L"ends " + ClockText(entry.finishes, _base.now, _base.startSinceMonday);
+    // By the last word from a far base a job can be over already (D429).
+    const bool over = entry.finishes <= _base.now;
+    const std::wstring when = over ? std::wstring(L"done") : DurationText(entry.finishes - _base.now);
+    const std::wstring whenLine = over       ? std::wstring(L"by now")
+                                  : building ? std::wstring(L"left")
+                                             : L"ends " + ClockText(entry.finishes, _base.now, _base.startSinceMonday);
     const float whenWidth =
       std::max(_ui.Measure(when, bold, inner.Width()).width, _ui.Measure(whenLine, regular, inner.Width()).width) + 2.0f;
     const float textTop = row.Center().y - lineHeight;
@@ -3171,8 +3178,8 @@ float BaseScreen::TitleHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _
 {
   const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
   // The line of where and what it is, the name with LIVE beside it, a rule, and four stats (D313), and the power where
-  // the station stands on its ground (C-61).
-  const float stats = _base.powerHeldTenths > 0 ? 5.5f : 4.4f;
+  // the station stands on its ground (C-61), and the age of the last word from a base where the seat is not (D429).
+  const float stats = (_base.powerHeldTenths > 0 ? 5.5f : 4.4f) + (_base.pool.reportedAt.has_value() ? 1.1f : 0.0f);
   return line * 0.9f + line * TITLE_NAME_LINES + line * 0.6f + line * stats;
 }
 
@@ -3236,6 +3243,10 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
     _ui.LabelLine({_area.left, y, _area.right, y + line * 1.1f}, _value, right, theme.text);
     y += line * 1.1f;
   };
+  if (_base.pool.reportedAt.has_value())
+  {
+    row(L"Last report", DurationText(_base.now - *_base.pool.reportedAt) + L" old");
+  }
   row(L"Command level", std::to_wstring(_base.commandLevel));
   // The sites and the staff open the board, which shows what holds them (Game/Station-Work.md).
   const float budgets = y;
@@ -3378,7 +3389,8 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       draw.StrokeRect(box, theme.mutedText.WithAlpha(0.5f), 1.0f);
       DrawModuleSign(draw, entry.sign, box.Center(), icon * 0.6f, building ? theme.accent : theme.text);
       const float textLeft = box.right + spacing;
-      const std::wstring left = DurationText(entry.finishes - _base.now);
+      const std::wstring left = TimeLeftText(std::nullopt, entry.finishes - _base.now);
+      const std::wstring leftShort = entry.finishes > _base.now ? DurationText(entry.finishes - _base.now) : left;
       const std::wstring ends = L"ends " + ClockText(entry.finishes, _base.now, _base.startSinceMonday);
       const float top = row.top + spacing * 0.4f;
       const Rect first = {textLeft, top, row.right - spacing, top + line};
@@ -3388,16 +3400,16 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       // line. A waiting job's end stands beside its state, or after it on the one line where both do not fit.
       if (building)
       {
-        const NamedLine beside = LayOutNamed(_ui, first, entry.title, bold, left, boldRight, false);
+        const NamedLine beside = LayOutNamed(_ui, first, entry.title, bold, leftShort, boldRight, false);
         _ui.LabelLine(beside.name, entry.title, bold, theme.text);
-        if (_ui.Measure(left, boldRight, inner.Width() * 4.0f).width <= beside.status.Width())
+        if (_ui.Measure(leftShort, boldRight, inner.Width() * 4.0f).width <= beside.status.Width())
         {
-          _ui.LabelLine(beside.status, left, boldRight, theme.text);
+          _ui.LabelLine(beside.status, leftShort, boldRight, theme.text);
           _ui.LabelLine(second, entry.state, small, theme.mutedText);
         }
         else
         {
-          _ui.LabelLine(second, left + L" left", small, theme.text);
+          _ui.LabelLine(second, left, small, theme.text);
         }
       }
       else
@@ -3464,9 +3476,19 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     // in a line, as confirmed or, while a change is on its way, as sent, and a tap opens it (SB.9).
     const ColonyPlan& plan = *_base.plan;
     const CommonLogic::GovernorPlan& shown = plan.sent.value_or(plan.inForce);
-    const std::wstring label =
-      std::format(L"Plan: {} · {} {} · keep {} d{}", shown.dial == CommonLogic::Dial::Arm ? L"Arm" : L"Grow", ModuleLabel(shown.project),
-                  shown.projectLevel, shown.keepDays, plan.sent.has_value() ? L" · sent" : L"");
+    const std::wstring dial = shown.dial == CommonLogic::Dial::Arm ? L"Plan: Arm" : L"Plan: Grow";
+    const std::wstring project = std::format(L" · {} {}", ModuleLabel(shown.project), shown.projectLevel);
+    const std::wstring sent = plan.sent.has_value() ? L" · sent" : L"";
+    // As much of it as the button has room for: a phone's narrow panel drops the days first.
+    std::wstring label = std::format(L"{}{} · keep {} d{}", dial, project, shown.keepDays, sent);
+    for (const std::wstring& shorter : {std::format(L"{}{}{}", dial, project, sent), std::format(L"{}{}", dial, sent)})
+    {
+      if (_ui.Measure(label, _ui.Body(), button.Width() - spacing).height <= button.Height())
+      {
+        break;
+      }
+      label = shorter;
+    }
     m_layout.plan = button;
     if (_ui.Button(NeuronClient::MakeId("base-plan"), button, label, NeuronClient::Emphasis::Secondary))
     {

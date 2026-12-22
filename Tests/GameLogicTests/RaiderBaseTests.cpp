@@ -497,6 +497,29 @@ public:
     Assert::IsTrue(Need(universe.Truth().ForceAt(LastForce(universe)).flight).departure == next);
   }
 
+  // D430: what the raiders kept count of is read in their base as it falls, and in no base that falls later.
+  TEST_METHOD(TheFirstBaseToFallLeavesItsTallies)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    GameLogic::Universe& universe = week.universe;
+    Assert::IsTrue(GameLogic::CarryIntoDiscoveries(week));
+    Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(25, 12)));
+    Assert::IsFalse(universe.KeptSites().IsObserved(CommonLogic::DiscoveryRecord::Tally));
+    const SimTime fell = StrikeTheBase(week);
+    Assert::IsTrue(universe.KeptSites().IsObserved(CommonLogic::DiscoveryRecord::Tally));
+    Assert::AreEqual(universe.StateHash(), SaveAndLoad(universe).StateHash());
+    Assert::IsTrue(universe.AdvanceTo(fell + SimDuration::Hours(1)));
+    const CommonLogic::DiscoveryReading* tally = universe.View(week.seat).FindDiscovery(CommonLogic::DiscoveryRecord::Tally);
+    Assert::IsTrue(tally != nullptr &&
+                   tally->report == CommonLogic::DiscoveryReport{CommonLogic::DiscoveryRecord::Tally, week.raiders.base, fell} &&
+                   tally->received > fell);
+    Assert::IsTrue(universe.AdvanceTo(fell + FOLLOWS + SimDuration::Minutes(1)));
+    static_cast<void>(StrikeTheBase(week));
+    Assert::IsTrue(universe.AdvanceTo(universe.Now() + SimDuration::Hours(1)));
+    const CommonLogic::DiscoveryReading* still = universe.View(week.seat).FindDiscovery(CommonLogic::DiscoveryRecord::Tally);
+    Assert::IsTrue(still != nullptr && still->report.observed == fell);
+  }
+
   // Such a save whose base a strike has emptied already: the next base stands fourteen days after it is
   // taken up.
   TEST_METHOD(ASaveFromBeforeTheBasesWhoseBaseFellGainsTheNextBase)
@@ -513,6 +536,9 @@ public:
     Assert::IsTrue(GameLogic::CarryIntoLaterBases(week));
     GameLogic::Universe& universe = week.universe;
     const SimTime taken = universe.Now();
+    // The tallies of the base that fell are read as the run is taken up, once.
+    Assert::IsTrue(GameLogic::CarryIntoDiscoveries(week) && !GameLogic::CarryIntoDiscoveries(week));
+    Assert::IsTrue(universe.KeptSites().IsObserved(CommonLogic::DiscoveryRecord::Tally));
     Assert::IsFalse(universe.KeptBases().Standing().has_value());
     universe = SaveAndLoad(universe);
     Assert::IsTrue(universe.KeptBases().IsKept() && !universe.KeptBases().Standing().has_value());
