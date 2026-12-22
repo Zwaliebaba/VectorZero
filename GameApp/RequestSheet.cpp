@@ -54,7 +54,10 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   const float spacing = _ui.SpacingPixels();
   // The footer holds the answers, and only while one can be given; the cross closes (D234).
   const Rect inner = _area.Inflated(-padding);
-  const NeuronClient::FooterLayout footer = _card.answerable ? _ui.PinnedFooter(inner, 1) : NeuronClient::FooterLayout{inner, {}};
+  // One its governor took can be changed where the colony's plan sheet is (D431).
+  const bool changeable = _card.taken && _card.alterable && _card.drafted.has_value();
+  const NeuronClient::FooterLayout footer =
+    _card.answerable || changeable ? _ui.PinnedFooter(inner, 1) : NeuronClient::FooterLayout{inner, {}};
   const Rect page = footer.page;
   const float target = _ui.TargetPixels();
   const TextStyle small = SmallBold(_ui);
@@ -63,8 +66,7 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
 
   // The heading: who asks and for what, and whether it is still to answer.
   y += _ui.Label({page.left, y, page.right - target - spacing, page.bottom}, _card.title, _ui.Heading(), theme.text);
-  _ui.LabelLine({page.left, y, page.right, y + smallHeight}, _card.answerable ? std::wstring(L"Asks you") : std::wstring(L"Answered"),
-                small, _card.answerable ? theme.needs : theme.mutedText);
+  _ui.LabelLine({page.left, y, page.right, y + smallHeight}, _card.standing, small, _card.answerable ? theme.needs : theme.mutedText);
   y += smallHeight + spacing;
 
   // Why it asks, and the order it drafted.
@@ -179,6 +181,11 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     {
       result.refuse = true;
     }
+  }
+  else if (changeable && _ui.Button(NeuronClient::MakeId("request-sheet-change", m_request.value_or(0)), footer.footer, L"Change the plan",
+                                    NeuronClient::Emphasis::Secondary))
+  {
+    result.alterPlan = _card.drafted->plan;
   }
   // The cross last, so that the keyboard reaches the answers first.
   if (_ui.CloseButton(NeuronClient::MakeId("request-sheet-close"), inner) || _ui.EscapePressed())

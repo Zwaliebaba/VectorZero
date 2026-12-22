@@ -30,7 +30,7 @@ The owner answered the review's first eleven questions and three more, and later
 | D264 | The gates' report prints the player's answers to "Did you want this visit?" and who began each order, beside D158's count. Nothing becomes a pass criterion. | `Game/Stage-B.md` 2.12, at D158 |
 | D265 | Offers stay in sight in a group of their own, leave "N need you", and lose the threat's colour. Amends D170. | `Game/Stage-A.md` 2.14, at D170 |
 | D266 | The Lab lists an item only once its rule exists. Claims, and finds met with no research under way, leave the stream after G1B. | `Game/Stage-A.md` 2.3, at the research tree, and 2.9, at D120 |
-| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B. | `Game/Outpost-Modules.md` 3.1, "What stays open" |
+| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B; built before it, by the owner's order of 22 December 2026 (D431). | `Game/Outpost-Modules.md` 3.1, "What stays open" |
 | D268 | A run goes on past day 28. A page names two candidate aims, the raiders' base and Tessaly Reach, and the choice is made when G1B closes. | `Game/After-Stage-B.md` |
 | D269 | A topic page says what the rule is; the log says that it was decided, when and by which numbers; an ADR says how the build does it. An amended statement is rewritten to the rule as it stands. | `Design/README.md` |
 | D270 | A leader's reading is a state of its own until the owner confirms it. D247, D255 and D256 are in it. | `Design/README.md`; `GameDesign.md`, "How to read it" |
@@ -170,7 +170,7 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
-| A-01 | A governor takes a request for Defences left unanswered for twelve hours, and reports it "answered by your governor: keep or change" | P-10; D267 | the core, the save | G-03's logs | open |
+| A-01 | A governor takes a request for Defences left unanswered for twelve hours, and reports it "answered by your governor: keep or change" | P-10; D267 | the core, the save | G-03's logs | built before G-03, in the owner's order of features (D431, ADR-098) |
 | A-02 | A record the client keeps beside the save, with its ADR | Q-15; `Archive/UIImprovementReview.md:90` | a new file format | Q-15 | built in the save and not beside it (D426, ADR-096) |
 | A-03 | What changed since the last visit: an hour on each line, "Since Wed 19:20", one line on arrival, a mark lit once | P-05 | screens | A-02 | built (D426): one card on return, a ring on the page |
 | A-04 | The chronicle, as one page | P-15; D48 | screens | A-02 | built (D426) |

@@ -132,6 +132,15 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 
 The temperament (D111) shapes how readily a governor asks. What fills a quiet visit in week 2 is these requests, with the research picks and the base builds.
 
+**Decided (D431). A governor who gets no answer acts.** A request for Defences against a sighted raid, left unanswered for twelve hours after the player could read it, is taken by the governor that sent it. It makes the Shield its project, keeps the rest of the player's plan, starts to build, and reports what it did by light: "ordered by your governor". The player keeps it by doing nothing, or changes the plan. An answer, or another project sent in time, always comes first. If the raid could land before the twelve hours are over, the request waits as it did.
+
+**Why.** An order given beforehand works while the player sleeps (D41), and at the home base a standing answer already covered this. The trade is named: a player who only was away no longer loses a colony to the raid. One who refuses still can.
+
+**Set aside:**
+
+- A wait set by the governor's temperament. One rule can be learned; three cannot.
+- The other requests taken too. Goods and guards leave the home base, and a settlement cannot be undone, so those stay the player's.
+
 ### 2.4 The base, the map and the rail
 
 **Decided (D85). The home body is drawn with a fixed set of build sites.** More sites unlock as the base's command module grows. The player taps a site to build or to upgrade.

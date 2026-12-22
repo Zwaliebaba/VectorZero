@@ -1439,7 +1439,7 @@ public:
   {
     RaidBench bench;
     const CommonLogic::RequestReport report = HearRequest(bench, 2, CommonLogic::RequestKind::Project);
-    const std::vector<RailItem> items = GameApp::RequestRailItems(bench.Feed());
+    const std::vector<RailItem> items = GameApp::RequestRailItems(bench.Feed(), bench.Feed().startSinceMonday);
     Assert::AreEqual(std::size_t{1}, items.size());
     Assert::IsTrue(items[0].section == RailSection::Decision && !items[0].decideBy.has_value());
     Assert::AreEqual(std::wstring(L"Marrow asks for a new project"), items[0].title);
@@ -1469,7 +1469,7 @@ public:
 
     // Answered, it leaves the rail and is answered no more.
     RecordAnswer(bench, report.request, CommonLogic::RequestAnswer::Sent);
-    Assert::IsTrue(GameApp::RequestRailItems(bench.Feed()).empty());
+    Assert::IsTrue(GameApp::RequestRailItems(bench.Feed(), bench.Feed().startSinceMonday).empty());
     GameApp::BaseOrders later;
     GameApp::AddRequestOrders(later, bench.Feed(), bench.Orders(), RaidBench::START);
     const std::optional<GameApp::RequestCard> answered = later.RequestCardFor(2);
@@ -1477,6 +1477,73 @@ public:
     Assert::IsFalse(later.SendForRequest(2, drafted));
     Assert::IsFalse(later.AnswerRequest(2, CommonLogic::RequestAnswer::Refused));
     Assert::AreEqual(std::size_t{2}, bench.sent.size());
+  }
+
+  // D431: Defences asked for against a raid are decided by when their governor takes them; then they are in
+  // its hands; and once it says so they are news, whose card changes the plan over the colony alone.
+  // The raid's hour in a request's words is read on the run's own clock, not on the feed's default start.
+  TEST_METHOD(ARequestTellsTheRaidsHourOnTheRunsClock)
+  {
+    RaidBench bench;
+    const CommonLogic::RequestReport report = HearRequest(bench, 2, CommonLogic::RequestKind::Reinforcements);
+    for (const SimDuration start : {SimDuration::Hours(7), SimDuration::Hours(19)})
+    {
+      const std::vector<RailItem> items = GameApp::RequestRailItems(bench.Feed(), start);
+      Assert::AreEqual(std::size_t{1}, items.size());
+      Assert::IsTrue(items[0].detail.contains(GameApp::DayClockText(report.about.raidArrives, start)));
+    }
+  }
+
+  TEST_METHOD(ARequestItsGovernorTakesIsNewsToKeepOrChange)
+  {
+    RaidBench bench;
+    CommonLogic::RequestReport report;
+    report.request = 4;
+    report.about.kind = CommonLogic::RequestKind::Project;
+    report.about.region = COLONY;
+    report.about.raidPoints = 1;
+    report.about.drafted = bench.Now() - SimDuration::Hours(2);
+    report.about.heard = bench.Now() - SimDuration::Hours(1);
+    report.about.raidArrives = bench.Now() + SimDuration::Days(2);
+    report.about.module = CommonLogic::ModuleKind::Defenses;
+    report.about.level = 1;
+    report.body = bench.valen.FindBody("Marrow").value_or(CommonLogic::BodyId{});
+    const auto hear = [&](SimTime _at)
+    {
+      CommonLogic::Message message;
+      message.payload = report;
+      bench.view.Receive(message, _at);
+    };
+    hear(report.about.heard);
+    std::vector<RailItem> items = GameApp::RequestRailItems(bench.Feed(), bench.Feed().startSinceMonday);
+    const SimTime until = report.about.heard + SimDuration::Hours(CommonLogic::GOVERNOR_TAKES_AFTER_HOURS);
+    Assert::IsTrue(items.size() == 1 && items[0].section == RailSection::Decision && items[0].decideBy == until);
+    GameApp::SeatFeed feed = bench.Feed();
+    feed.now = until;
+    items = GameApp::RequestRailItems(feed, feed.startSinceMonday);
+    Assert::IsTrue(items.size() == 1 && items[0].section == RailSection::InFlight && items[0].at == until + SimDuration::Hours(2));
+    Assert::AreEqual(std::wstring(L"Marrow's governor decides"), items[0].title);
+    std::optional<GameApp::RequestCard> card = GameApp::RequestCardFor(feed, bench.Orders(), 4, RaidBench::START);
+    Assert::IsTrue(card.has_value() && !card->answerable && !card->taken && card->standing == L"With its governor");
+
+    report.about.state = CommonLogic::RequestState::Closed;
+    report.about.answer = CommonLogic::RequestAnswer::Taken;
+    report.taken = until + SimDuration::Hours(1);
+    report.plan.project = CommonLogic::ModuleKind::Defenses;
+    report.plan.projectLevel = 1;
+    feed.now = until + SimDuration::Hours(2);
+    hear(feed.now);
+    items = GameApp::RequestRailItems(feed, feed.startSinceMonday);
+    Assert::IsTrue(items.size() == 1 && items[0].section == RailSection::News && items[0].headline && items[0].at == feed.now);
+    Assert::AreEqual(std::wstring(L"Marrow: Shield 1 ordered by your governor"), items[0].title);
+    card = GameApp::RequestCardFor(feed, bench.Orders(), 4, RaidBench::START);
+    Assert::IsTrue(card.has_value() && card->taken && !card->answerable && !card->alterable);
+    CommonLogic::OutpostReport colony;
+    colony.region = COLONY;
+    card = GameApp::RequestCardFor(feed, bench.Orders(), 4, RaidBench::START, &colony);
+    Assert::IsTrue(card.has_value() && card->alterable && card->drafted.has_value());
+    feed.now = feed.now + SimDuration::Days(8);
+    Assert::IsTrue(GameApp::RequestRailItems(feed, feed.startSinceMonday).empty(), L"Old news");
   }
 
   TEST_METHOD(WithNothingToSendARequestCanOnlyBeRefused)
@@ -1707,7 +1774,7 @@ public:
     RaidBench bench;
     const CommonLogic::RequestReport project = HearRequest(bench, 2, CommonLogic::RequestKind::Project);
     static_cast<void>(HearRequest(bench, 1, CommonLogic::RequestKind::Reinforcements));
-    for (const RailItem& item : GameApp::RequestRailItems(bench.Feed()))
+    for (const RailItem& item : GameApp::RequestRailItems(bench.Feed(), bench.Feed().startSinceMonday))
     {
       Assert::IsTrue(item.jump.index == 2 ? item.jump.body == project.body : !item.jump.body.has_value());
     }

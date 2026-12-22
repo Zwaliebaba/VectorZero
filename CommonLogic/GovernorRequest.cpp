@@ -3,6 +3,7 @@
 #include "GovernorRequest.h"
 
 #include "SaveArchive.h"
+#include "Tuning.h"
 
 namespace CommonLogic
 {
@@ -32,6 +33,17 @@ void GovernorRequest::Serialize(NeuronCore::SaveArchive& _archive)
   }
 }
 
+bool IsTakenUnanswered(const GovernorRequest& _request) noexcept
+{
+  return _request.kind == RequestKind::Project && _request.raidPoints > 0 && _request.module == ModuleKind::Defenses &&
+         AnswerUntil(_request) < _request.raidArrives;
+}
+
+SimTime AnswerUntil(const GovernorRequest& _request) noexcept
+{
+  return _request.heard + SimDuration::Hours(GOVERNOR_TAKES_AFTER_HOURS);
+}
+
 void RequestReport::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(request);
@@ -42,7 +54,12 @@ void RequestReport::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(plan.projectLevel);
   _archive.Value(plan.keepDays);
   _archive.Value(plan.sendTo.index);
-  if (about.state != RequestState::OnItsWay || !IsValidPlan(plan))
+  const bool wasTaken = about.state == RequestState::Closed && about.answer == RequestAnswer::Taken;
+  if (wasTaken)
+  {
+    taken.Serialize(_archive);
+  }
+  if ((!wasTaken && about.state != RequestState::OnItsWay) || (wasTaken && taken < about.heard) || !IsValidPlan(plan))
   {
     _archive.Fail();
   }

@@ -714,7 +714,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   std::vector<RailItem> offers = OpportunityRailItems(_feed);
   m_raids.insert(m_raids.end(), std::make_move_iterator(offers.begin()), std::make_move_iterator(offers.end()));
   // The governors' requests the seat has heard (SB.6, ADR-062): the seat's too.
-  std::vector<RailItem> requests = RequestRailItems(_feed);
+  std::vector<RailItem> requests = RequestRailItems(_feed, start);
   m_raids.insert(m_raids.end(), std::make_move_iterator(requests.begin()), std::make_move_iterator(requests.end()));
   // The chamberlain's hints (D118, SA.7): the seat's, read from its whole view.
   std::vector<RailItem> hints = ChamberlainRailItems(_feed, start);

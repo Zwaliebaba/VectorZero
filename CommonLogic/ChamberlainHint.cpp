@@ -8,6 +8,7 @@
 #include "PlaceView.h"
 #include "Pool.h"
 #include "Report.h"
+#include "RequestDraft.h"
 #include "ResearchReport.h"
 #include "Situation.h"
 #include "Tuning.h"
@@ -831,9 +832,12 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
   if (stageB && !requests.empty())
   {
     // The first request heard, until the seat answers a request, this one or any other (D261). Several
-    // may be heard between two visits: the hint waits for the seat, not for the next request.
+    // may be heard between two visits: the hint waits for the seat, not for the next request. One its
+    // governor has in hand, or took, is not the seat's to answer (D431).
     const RequestReading& first = *std::ranges::min_element(requests, {}, &RequestReading::received);
-    if (!SentOrder(_view, [](const Order& _order) { return _order.kind == OrderKind::AnswerRequest; }))
+    const RequestStanding standing = StandingOf(_view, first.report, _now);
+    if (standing != RequestStanding::WithGovernor && standing != RequestStanding::Taken &&
+        !SentOrder(_view, [](const Order& _order) { return _order.kind == OrderKind::AnswerRequest; }))
     {
       ChamberlainHint hint;
       hint.kind = HintKind::FirstRequest;

@@ -287,10 +287,7 @@ UnansweredDrafts(const CommonLogic::PlaceView& _view, const CommonLogic::StarSys
   for (const CommonLogic::RequestReading& reading : _view.Requests())
   {
     const std::uint32_t request = reading.report.request;
-    const bool answered =
-      std::ranges::any_of(_view.Orders(), [request](const CommonLogic::OrderRecord& _record)
-                          { return _record.order.kind == CommonLogic::OrderKind::AnswerRequest && _record.order.request == request; });
-    if (answered)
+    if (CommonLogic::StandingOf(_view, reading.report, _now) != CommonLogic::RequestStanding::Asks)
     {
       continue;
     }
@@ -469,6 +466,7 @@ std::optional<CommonLogic::ChoiceRecord> HostedRun::InPersonChoice(const CommonL
       word = "granted";
       break;
     case CommonLogic::RequestAnswer::None:
+    case CommonLogic::RequestAnswer::Taken: // the governor's own act (D431): the seat made no choice
       return std::nullopt;
     }
     choice.choice = std::format("request-{}-{}", RequestKindWord(reading->report.about.kind), word);
@@ -636,6 +634,8 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
     // A save from before the sites of the missing radio were kept gains them too.
     static_cast<void>(CarryIntoDiscoveries(*week));
     static_cast<void>(CarryIntoChronicle(*week));
+    // A request heard before governors took them is taken from now on too.
+    week->universe.AwaitAnswers();
     m_brief = BriefOf(*week);
     m_week = std::move(week);
   }

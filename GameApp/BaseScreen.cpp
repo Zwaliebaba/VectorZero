@@ -2203,8 +2203,8 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
   }
 }
 
-std::optional<RailJump> BaseScreen::ShowInbound(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const Rect& _region, const Rect& _box,
-                                                std::span<const Rect> _marks, float _seen)
+std::optional<RailJump> BaseScreen::ShowInbound(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const Rect& _region, float _areaTop,
+                                                const Rect& _box, std::span<const Rect> _marks, float _seen)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   std::optional<RailJump> jump;
@@ -2274,7 +2274,8 @@ std::optional<RailJump> BaseScreen::ShowInbound(NeuronClient::Ui& _ui, const Bas
       const float pad = line * 0.2f;
       const float wide = std::min(_ui.Measure(both, nameStyle, _region.Width()).width + pad * 2.0f, _region.Width());
       const float from = std::clamp(_box.Center().x - wide * 0.5f, _region.left, _region.right - wide);
-      const float top = _region.top - line * (0.75f - static_cast<float>(index) * 1.1f);
+      // Its first line stands above the region, as far as the screen's own area goes: never under the bar over it.
+      const float top = std::max(_region.top - line * 0.75f, _areaTop) + line * 1.1f * static_cast<float>(index);
       label = {from, top, from + wide, top + line};
       _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f * _seen), _ui.Pixels(0.8));
       _ui.LabelLine(label, both, nameStyle, theme.warning.WithAlpha(_seen));
@@ -2895,7 +2896,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
       marks.push_back(callout.label);
     }
   }
-  const std::optional<RailJump> jump = ShowInbound(_ui, _base, region, spireBox, marks, seen);
+  const std::optional<RailJump> jump = ShowInbound(_ui, _base, region, _sky.top, spireBox, marks, seen);
   for (const Callout& callout : callouts)
   {
     if (seen <= 0.0f)

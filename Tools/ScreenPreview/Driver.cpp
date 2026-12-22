@@ -769,7 +769,7 @@ struct RunBaseScene
         snapshot.rail.push_back(std::move(item));
       }
       GameApp::AddOpportunityOrders(baseOrders, seat, orders, start);
-      for (GameApp::RailItem& item : GameApp::RequestRailItems(seat))
+      for (GameApp::RailItem& item : GameApp::RequestRailItems(seat, start))
       {
         snapshot.rail.push_back(std::move(item));
       }
@@ -1344,7 +1344,8 @@ void Usage()
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-colony|system-run-reach|system-run-day14|system-run-raid-source|system-run-base-found|system-run-drives|"
+    "system-run-offers|system-run-governor-<asks|decides|took>|system-run-colony|system-run-reach|system-run-day14|system-run-raid-source|"
+    "system-run-base-found|system-run-drives|"
     "system-run-strike|"
     "system-run-door|system-run-door-open|system-run-inbound|system-run-raid-fought|system-run-strike-"
     "won|"
@@ -1604,7 +1605,7 @@ int Run(int _argc, char** _argv)
     }
     now = Minutes(100);
   }
-  else if (scenario == "system-run-colony" || scenario == "system-run-reach")
+  else if (scenario == "system-run-colony" || scenario == "system-run-reach" || scenario.starts_with("system-run-governor-"))
   {
     // A far colony held (P-21): Marrow founded on day 7 and seen half a day later, its outpost on the
     // map at the age its report has when it lands (D250, ADR-066).
@@ -1614,6 +1615,14 @@ int Run(int _argc, char** _argv)
       return 1;
     }
     now = *held;
+    if (scenario.starts_with("system-run-governor-"))
+    {
+      // The raid of day 24 sighted from Marrow (D431): Defences asked for, and twelve hours later, unanswered,
+      // in the governor's hands and then done.
+      now = scenario == "system-run-governor-asks"      ? GameLogic::FirstWeekTime(24, 12)
+            : scenario == "system-run-governor-decides" ? GameLogic::FirstWeekTime(24, 22, 12)
+                                                        : GameLogic::FirstWeekTime(24, 23);
+    }
     run.CatchUp(now);
   }
   else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario.starts_with("system-run-strike") ||

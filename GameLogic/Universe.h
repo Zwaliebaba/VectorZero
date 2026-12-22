@@ -667,6 +667,10 @@ public:
     return m_discoverySites.KeepPad(*this, _pad);
   }
 
+  /// Every request its governor would take unanswered, whose raid is still to come and whose taking is not
+  /// scheduled, has it scheduled: those of a save from before governors took any (D431).
+  void AwaitAnswers();
+
   /// Adds the door at _door, and the tallies that name it (DiscoverySites::KeepDoor); _fallen is where a
   /// raiders' base fell already, if one did.
   bool KeepDiscoveryDoor(CommonLogic::BodyId _door, std::optional<CommonLogic::BodyId> _fallen = std::nullopt)
@@ -882,6 +886,11 @@ private:
   /// hears it when its light gets there (D51). Its index; nothing, with nothing drafted, for a region
   /// that is not a colony's or an empire with no seat.
   std::optional<std::uint32_t> DraftRequest(CommonLogic::PlaceId _region, CommonLogic::GovernorRequest _request);
+  /// Tells the seat of request _request as it stands now, from its colony, by light (ADR-061).
+  void TellRequest(std::uint32_t _request);
+  /// Schedules when request _request's governor takes it, no earlier than now: once an answer the seat
+  /// sent within its time would have landed (D431).
+  void ScheduleTaking(std::uint32_t _request);
   /// _temperament's preset takes _region (D111, SB.6): its accepted odds and standing answers. SB.7
   /// applies it again when a new governor lands.
   void ApplyTemperament(CommonLogic::PlaceId _region, CommonLogic::Temperament _temperament);

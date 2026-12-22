@@ -3,6 +3,7 @@
 #include "Colony.h"
 #include "FirstWeek.h"
 #include "GovernorPlan.h"
+#include "GovernorRequest.h"
 #include "Ids.h"
 #include "Module.h"
 #include "Order.h"
@@ -21,8 +22,10 @@
 #include "Units.h"
 #include "Universe.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -161,7 +164,7 @@ struct Game
 TEST_CLASS(ColonyRaidTests)
 {
 public:
-  // D150, D213: against a colony with neither Defences nor a guard, the raid lays siege as it lands,
+  // D150, D213, D431: against a colony whose ruler refused it Defences, and with no guard, the raid lays siege as it lands,
   // and when the outpost's clock runs out sacks it: its output stops for SACK_OUTPUT_STOP_DAYS. While
   // it is stopped its governor builds nothing (StageB.py's "a sacked colony waits"): a plan turned to
   // arm lands, and no Defences are queued until the output resumes, though the stores could pay.
@@ -170,6 +173,16 @@ public:
     Game game = MakeGame();
     GameLogic::Universe& universe = game.universe;
     const SimTime lands = game.RaidLands();
+    Assert::IsTrue(universe.AdvanceTo(lands - SimDuration::Days(2)));
+    const std::span<const CommonLogic::GovernorRequest> requests = universe.Requests();
+    const auto asked = std::ranges::find_if(requests, &CommonLogic::IsTakenUnanswered);
+    Assert::IsTrue(asked != requests.end());
+    CommonLogic::OrderRequest refusal;
+    refusal.kind = CommonLogic::OrderKind::AnswerRequest;
+    refusal.recipient = game.Colony().region;
+    refusal.request = static_cast<std::uint32_t>(asked - requests.begin());
+    refusal.answer = CommonLogic::RequestAnswer::Refused;
+    Assert::IsTrue(universe.Submit(game.seat, refusal).has_value());
     Assert::IsTrue(universe.AdvanceTo(lands + SimDuration::Minutes(1)));
     Assert::AreEqual(0, universe.Outposts()[game.Colony().outpost].Level(ModuleKind::Defenses));
     Assert::IsTrue(game.ColonySettlement().siegeSince.has_value());

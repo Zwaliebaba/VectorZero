@@ -92,7 +92,7 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
       (sendOrder && (subject >= TEMPERAMENT_COUNT || poolOnDisk > INT32_MAX || !IsSendThrust(thrustMilliG))) ||
       (planOrder && (subject >= DIAL_COUNT || shipPlaceOnDisk > INT32_MAX ||
                      !(kind == OrderKind::SetSupplyRule ? IsValidSupplyRule(plan) : IsValidPlan(plan)))) ||
-      (answerOrder && (convoyOnDisk == 0 || convoyOnDisk >= REQUEST_ANSWER_COUNT)))
+      (answerOrder && (convoyOnDisk == 0 || convoyOnDisk > static_cast<std::uint32_t>(RequestAnswer::Granted))))
   {
     _archive.Fail();
   }

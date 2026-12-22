@@ -229,6 +229,10 @@ inline constexpr std::int32_t COLONY_PLAN_KEEP_DAYS = 2;
 /// when Command 2 is done).
 inline constexpr std::int32_t FOUND_ASK_COMMAND_LEVEL = 2;
 
+/// A request for Defences against a sighted raid that the seat has had this long, unanswered, is taken by
+/// the governor that sent it (D267, D431), the same for every temperament.
+inline constexpr std::int64_t GOVERNOR_TAKES_AFTER_HOURS = 12;
+
 // ── Plain orders (section 12, S4.6) ─────────────────────────────────────────────────────────────
 
 /// A yard builds one point of strength at a time, at this price and in this time.

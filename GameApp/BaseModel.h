@@ -649,6 +649,8 @@ struct RequestCard
   std::wstring note;                                // how an answer travels, and what a refusal does
   std::optional<CommonLogic::OrderRequest> drafted; // nothing when nothing can be sent now
   bool answerable = false;                          // heard, and not yet answered
+  std::wstring standing;                            // where it stands: "Asks you", "Answered", "With its governor"
+  bool taken = false;                               // its governor took it, and the seat may change what it did (D431)
   // The drafted order has an editor here (D243): a cargo's load split on the sheet, or the send sheet
   // for a guard docked at this base, whose fleet the send sheet reads.
   bool alterable = false;

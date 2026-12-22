@@ -34,7 +34,7 @@ enum class RequestState : std::uint8_t
   OnItsWay = 0, // drafted at the colony; its light has not reached the seat
   Open = 1,     // heard at the seat, and not yet answered
   Answered = 2, // answered at the seat; the answer is on its way to the governor
-  Closed = 3    // the answer has reached the governor, which marks the request answered
+  Closed = 3    // the answer has reached the governor, which marks the request answered; or it took it itself
 };
 inline constexpr std::uint8_t REQUEST_STATE_COUNT = 4;
 
@@ -45,9 +45,10 @@ enum class RequestAnswer : std::uint8_t
   None = 0,
   Sent = 1,
   Refused = 2,
-  Granted = 3 // permission to found only
+  Granted = 3, // permission to found only
+  Taken = 4    // none came in time, and the governor did what it asked for (D431): never the seat's to send
 };
-inline constexpr std::uint8_t REQUEST_ANSWER_COUNT = 4;
+inline constexpr std::uint8_t REQUEST_ANSWER_COUNT = 5;
 
 /// A request a colony's governor drafted (D114, D51): heard at the seat when its light gets there,
 /// answered there, and closed when the answer reaches the governor. The fields after the state are
@@ -67,7 +68,10 @@ struct GovernorRequest
   ModuleKind module = ModuleKind::Command; // Project: the project it asks for
   std::int32_t level = 0;                  // Project: its level
   Resource good = Resource::Materials;     // Goods: the store below its reserve
-  bool cleared = false; // Goods: its condition has cleared since, every store back at its reserve; the governor may ask again (D244)
+  // Goods: its condition has cleared since, every store back at its reserve; the governor may ask again
+  // (D244). A Project asked on sighting: the seat has changed the colony's project since, so the governor
+  // no longer takes the request itself (D431).
+  bool cleared = false;
 
   [[nodiscard]] friend bool operator==(const GovernorRequest&, const GovernorRequest&) noexcept = default;
 
@@ -82,15 +86,25 @@ struct GovernorRequest
          (_kind == RequestKind::Found ? _answer == RequestAnswer::Granted : _answer == RequestAnswer::Sent);
 }
 
+/// Whether _request is one its governor takes itself when the seat leaves it unanswered (D431): Defences
+/// asked for on sighting a raid that arrives after the seat's time to answer is over.
+[[nodiscard]] bool IsTakenUnanswered(const GovernorRequest& _request) noexcept;
+
+/// Until when the seat may answer a request its governor would take: an answer sent before then reaches
+/// the governor before it takes it.
+[[nodiscard]] SimTime AnswerUntil(const GovernorRequest& _request) noexcept;
+
 /// A request as the seat hears of it (SB.6, ADR-061): sent from the colony when the governor drafts it,
 /// it lands at the seat when the request is heard. It carries what the seat needs to draft the order
-/// the request asks for and nothing the seat could read for itself.
+/// the request asks for and nothing the seat could read for itself. When the governor takes the request
+/// itself, it is told a second time: closed, answered Taken, with the plan it then put in force (D431).
 struct RequestReport
 {
   std::uint32_t request = 0; // the universe's index of it, which an AnswerRequest order names
-  GovernorRequest about;     // as it was drafted: on its way, unanswered
+  GovernorRequest about;     // as it was drafted: on its way, unanswered; or closed, when the governor took it
   BodyId body;               // the colony's
-  GovernorPlan plan;         // the colony's plan when it was drafted, which a Project request changes
+  GovernorPlan plan;         // the colony's plan when it was drafted, which a Project request changes; or once taken
+  SimTime taken;             // when the governor took it, where it did; it is saved only then
 
   [[nodiscard]] friend bool operator==(const RequestReport&, const RequestReport&) noexcept = default;
 
