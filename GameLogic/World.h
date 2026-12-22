@@ -179,6 +179,8 @@ struct Clash
   std::int32_t secondCounted = 0;
   bool fought = false;
   bool firstHolds = false;
+  std::int64_t materialsTenths = 0; // what the side that holds took from one destroyed at its own base
+  std::int64_t propellantTenths = 0;
 };
 
 /// The truth of the world: its forces, its sensors, its places and the messages between them
@@ -505,6 +507,9 @@ public:
     return std::exchange(m_clashes, {});
   }
 
+  /// Takes from _force all it carries, in tenths: materials, then propellant.
+  [[nodiscard]] std::pair<std::int64_t, std::int64_t> UnloadCargo(CommonLogic::ForceId _force);
+
   /// The dug-in points the walls of bases lost since this was last called, in the order of the fights
   /// (D136). A settlement's dug-in points are lowered at once; the Universe takes these inside the
   /// event that made them and lowers each base's Defences to match, so they are never saved.
@@ -681,6 +686,9 @@ private:
 
   /// Starts, keeps or ends the siege of the settlement at _body, if there is one. Whether its clock
   /// started or stopped.
+  /// What the destroyed _from carried goes to the last of _to still standing, and _clash says how much.
+  void TakeCargo(std::span<const CommonLogic::ForceId> _from, std::span<const CommonLogic::ForceId> _to, Clash& _clash);
+
   bool UpdateSiege(CommonLogic::BodyId _body, CommonLogic::SimTime _now, EventQueue& _queue);
 
   /// The settlement at _body, if there is one, tells its region what is there now: its siege, the

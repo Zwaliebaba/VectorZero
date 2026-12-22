@@ -1581,7 +1581,8 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
       loseWalls(std::clamp(result.firstLoss - first.points, 0, dugInPoints));
     }
     const Side& loser = result.firstHolds ? second : first;
-    if (cornered(loser))
+    const bool destroyed = cornered(loser);
+    if (destroyed)
     {
       for (const ForceId force : loser.forces)
       {
@@ -1593,6 +1594,10 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
       withdrawAll(loser, false);
     }
     met(true, result.firstHolds);
+    if (destroyed)
+    {
+      TakeCargo(loser.forces, result.firstHolds ? first.forces : second.forces, m_clashes.back());
+    }
   }
 
   // D135: a base's walls defend it alone when no guard of its own stood outside them, dug in and
@@ -2112,6 +2117,31 @@ std::optional<SimTime> World::Scuttle(SettlementId _settlement, SimTime _since, 
   static_cast<void>(UpdateSiege(body, _now, _queue));
   ReportFromSettlement(body, false, garrison, _now, _delayScaleHundredths, _queue);
   return resumes;
+}
+
+void World::TakeCargo(std::span<const ForceId> _from, std::span<const ForceId> _to, Clash& _clash)
+{
+  // Losses fall on a side's first force first, so its last is the likeliest to bring it home.
+  const auto standing = [&](ForceId _force) { return m_forces[_force.index].strengthPoints > 0; };
+  const auto carrier = std::ranges::find_if(_to.rbegin(), _to.rend(), standing);
+  if (carrier == _to.rend())
+  {
+    return;
+  }
+  for (const ForceId force : _from)
+  {
+    const auto [materials, propellant] = UnloadCargo(force);
+    _clash.materialsTenths += materials;
+    _clash.propellantTenths += propellant;
+  }
+  m_forces[carrier->index].cargoMaterialsTenths += _clash.materialsTenths;
+  m_forces[carrier->index].cargoPropellantTenths += _clash.propellantTenths;
+}
+
+std::pair<std::int64_t, std::int64_t> World::UnloadCargo(ForceId _force)
+{
+  Force& force = m_forces.at(_force.index);
+  return {std::exchange(force.cargoMaterialsTenths, 0), std::exchange(force.cargoPropellantTenths, 0)};
 }
 
 void World::LoadCargo(ForceId _raider, CommonLogic::Resource _resource, std::int64_t _amountTenths)

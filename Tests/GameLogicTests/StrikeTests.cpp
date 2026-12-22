@@ -910,6 +910,47 @@ public:
     Assert::IsTrue(OperationFor(universe, sent.order).Phase() == OperationPhase::Ended);
   }
 
+  // A raider plunders Cradle and is home with what it took when the ships of Marrow strike it there. Its
+  // cargo goes to a ship that is left: the word of the fight says how much, and Marrow's stores gain it as
+  // that ship lands.
+  TEST_METHOD(AStrikeThatWinsBringsHomeWhatTheRaidersTook)
+  {
+    Setup away;
+    away.guardPoints = 0;
+    away.onMarrow = true;
+    Game game = MakeGame(away);
+    GameLogic::Universe& universe = game.universe;
+    const std::optional<ForceId> raider = universe.AddForceInFlight(
+      GameLogic::RAIDER_EMPIRE, 1, game.raiders.base, Body(universe, "Cradle"), universe.Now(), {CommonLogic::MILLI_G_PER_G, std::nullopt});
+    if (!raider.has_value() || !universe.SetHome(*raider, game.raiders.base))
+    {
+      Assert::Fail(L"The raider could not be flown.");
+      return;
+    }
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Days(14)));
+    Assert::IsTrue(game.Truth().DockedAt(*raider, universe.Now()) == game.raiders.base);
+    const std::int64_t materials = game.Truth().ForceAt(*raider).cargoMaterialsTenths;
+    const std::int64_t propellant = game.Truth().ForceAt(*raider).cargoPropellantTenths;
+    Assert::IsTrue(materials > 0 && propellant > 0);
+
+    const Sent sent = Send(game, StrikeOf(game, game.ships, EndCondition::ReturnAfterEngagement));
+    static_cast<void>(universe.AdvanceTo(MarkOf(sent.preview, OperationMoment::Acts).due));
+    const CommonLogic::BattleReport battle = LastMark(game, sent.order, OperationMoment::Acts).battle.value_or(CommonLogic::BattleReport{});
+    Assert::IsTrue(battle.held && battle.enemyLeft == 0);
+    Assert::AreEqual(materials, battle.materialsTenths);
+    Assert::AreEqual(propellant, battle.propellantTenths);
+    Assert::AreEqual(std::int64_t{0}, game.Truth().ForceAt(*raider).cargoMaterialsTenths);
+    Assert::IsTrue(SaveAndLoad(universe).StateHash() == universe.StateHash());
+
+    const std::int64_t held = universe.PoolAmountTenths(game.propellant);
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Days(6)));
+    Assert::AreEqual(std::min(held + propellant, universe.PoolLimitTenths(game.propellant)), universe.PoolAmountTenths(game.propellant));
+    for (const std::uint32_t ship : game.ships)
+    {
+      Assert::AreEqual(std::int64_t{0}, game.Truth().ForceAt(game.ForceOf(ship)).cargoPropellantTenths);
+    }
+  }
+
   // Nobody is at the base: ships sent to return after an engagement wait there, as their end
   // condition says, for days. A raider that comes home to the base, cornered there, fights them at
   // any odds and is destroyed, and that engagement sends them home together.

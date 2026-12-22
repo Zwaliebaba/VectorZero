@@ -996,6 +996,11 @@ std::optional<CommonLogic::BattleReport> Operation::BattleIn(const Universe& _un
     battle->enemyLeft += !clash.fought ? counted : first ? clash.secondLeft : clash.firstLeft;
     battle->fought = battle->fought || clash.fought;
     battle->held = clash.firstHolds == first;
+    if (battle->held)
+    {
+      battle->materialsTenths += clash.materialsTenths;
+      battle->propellantTenths += clash.propellantTenths;
+    }
   }
   return battle;
 }
