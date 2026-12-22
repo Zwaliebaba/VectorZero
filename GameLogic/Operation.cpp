@@ -770,10 +770,28 @@ void Operation::Step(Universe& _universe, OperationStep _step, EventHandle _hand
   case OperationStep::ReturnLeaves:
     GoHome(_universe);
     return;
+  case OperationStep::SilentAtLanding:
+  case OperationStep::SilentThere:
+  case OperationStep::SilentAtHome:
+  {
+    CommonLogic::OperationReport report;
+    report.order = m_order;
+    report.moment = _step == OperationStep::SilentAtLanding ? OperationMoment::Arrives
+                    : _step == OperationStep::SilentThere   ? OperationMoment::Acts
+                                                            : OperationMoment::Returns;
+    report.at = now;
+    report.body = m_plan.target;
+    report.failed = true;
+    report.lost = true;
+    const Vec2 region = at(world.PlaceAt(m_commander).body);
+    world.Tell(m_commander, region, m_seat, report, now, _universe.m_delayScaleHundredths, _universe.m_queue);
+    SendShips(_universe, region);
+    return;
+  }
   }
 }
 
-void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const ForceId> _engaged)
+void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const ForceId> _engaged, std::span<const Clash> _clashes)
 {
   if ((m_phase != OperationPhase::Outbound && m_phase != OperationPhase::Returning) || (!m_force.has_value() && !m_plan.FliesTogether()) ||
       _arrival != m_legArrival)
@@ -788,7 +806,8 @@ void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const F
   const std::vector<ForceId> members = Members(_universe);
   if (members.empty())
   {
-    End(_universe); // destroyed where it arrived: no word comes, and the seat reads the silence
+    // Destroyed where it arrived: no word comes, and the seat reads the silence.
+    FallSilent(_universe, m_phase == OperationPhase::Returning ? OperationStep::SilentAtHome : OperationStep::SilentAtLanding);
     return;
   }
   const bool fought = std::ranges::any_of(members, [&](ForceId _member) { return Contains(_engaged, _member); });
@@ -803,7 +822,7 @@ void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const F
   Report(_universe, OperationMoment::Arrives, m_plan.target, there, fought, false);
   if (m_plan.aim == Aim::Strike)
   {
-    Report(_universe, OperationMoment::Acts, m_plan.target, there, fought, false);
+    Report(_universe, OperationMoment::Acts, m_plan.target, there, fought, false, {}, BattleIn(_universe, _clashes));
   }
   if (std::ranges::any_of(members, [&](ForceId _member) { return world.DockedAt(_member, now) != m_plan.target; }))
   {
@@ -824,14 +843,33 @@ void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const F
   }
 }
 
-void Operation::Engagements(Universe& _universe, std::span<const ForceId> _engaged)
+void Operation::Engagements(Universe& _universe, std::span<const ForceId> _engaged, std::span<const Clash> _clashes)
 {
+  if (m_phase == OperationPhase::There && m_plan.FliesTogether() && Members(_universe).empty())
+  {
+    FallSilent(_universe, OperationStep::SilentThere);
+    return;
+  }
   if (m_phase != OperationPhase::There ||
       std::ranges::none_of(Members(_universe), [&](ForceId _member) { return Contains(_engaged, _member); }))
   {
     return;
   }
   m_engaged = true;
+  if (m_plan.FliesTogether() && m_legArrival != _universe.m_now)
+  {
+    // The raiders came to ships that were there already: this fight is no part of their landing's word.
+    const std::vector<ForceId> members = Members(_universe);
+    const Vec2 there = _universe.m_world.System().BodyPositionAt(m_plan.target, _universe.m_now.InSeconds());
+    const std::optional<CommonLogic::BattleReport> battle = BattleIn(_universe, _clashes);
+    Report(_universe, OperationMoment::Acts, m_plan.target, there, battle.has_value() && battle->fought, false, {}, battle);
+    if (std::ranges::any_of(members,
+                            [&](ForceId _member) { return _universe.m_world.DockedAt(_member, _universe.m_now) != m_plan.target; }))
+    {
+      TakenByTheEngine(_universe, OperationMoment::Returns); // thrown back, or they refused battle
+      return;
+    }
+  }
   if (m_plan.end == EndCondition::ReturnAfterEngagement)
   {
     GoHome(_universe);
@@ -884,7 +922,7 @@ void Operation::Supersede(Universe& _universe)
 }
 
 void Operation::Report(Universe& _universe, OperationMoment _moment, BodyId _body, Vec2 _fromMeters, bool _fought, bool _failed,
-                       std::vector<CommonLogic::Identification> _seen)
+                       std::vector<CommonLogic::Identification> _seen, std::optional<CommonLogic::BattleReport> _battle)
 {
   World& world = _universe.m_world;
   CommonLogic::OperationReport report;
@@ -906,6 +944,7 @@ void Operation::Report(Universe& _universe, OperationMoment _moment, BodyId _bod
   report.fought = _fought;
   report.failed = _failed;
   report.seen = std::move(_seen);
+  report.battle = _battle;
   world.Tell(m_commander, _fromMeters, m_seat, report, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue);
   TellShips(_universe, _fromMeters);
 }
@@ -916,6 +955,11 @@ void Operation::TellShips(Universe& _universe, Vec2 _fromMeters)
   {
     return; // with none left, no word comes
   }
+  SendShips(_universe, _fromMeters);
+}
+
+void Operation::SendShips(Universe& _universe, Vec2 _fromMeters)
+{
   World& world = _universe.m_world;
   CommonLogic::DetailReport report;
   report.order = m_order;
@@ -928,6 +972,50 @@ void Operation::TellShips(Universe& _universe, Vec2 _fromMeters)
     }
   }
   world.Tell(m_commander, _fromMeters, m_seat, report, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue);
+}
+
+std::optional<CommonLogic::BattleReport> Operation::BattleIn(const Universe& _universe, std::span<const Clash> _clashes) const
+{
+  std::optional<CommonLogic::BattleReport> battle;
+  for (const Clash& clash : _clashes)
+  {
+    const auto mine = [&](ForceId _force) { return Flies(_universe, _force); };
+    const bool first = std::ranges::any_of(clash.first, mine);
+    if (!first && std::ranges::none_of(clash.second, mine))
+    {
+      continue;
+    }
+    // Against more than one enemy in turn: the sums of theirs, and its own from the first to the last.
+    if (!battle.has_value())
+    {
+      battle.emplace().ownPoints = first ? clash.firstPoints : clash.secondPoints;
+    }
+    battle->ownLeft = first ? clash.firstLeft : clash.secondLeft;
+    const std::int32_t counted = first ? clash.secondCounted : clash.firstCounted;
+    battle->enemyPoints += !clash.fought ? counted : first ? clash.secondPoints : clash.firstPoints;
+    battle->enemyLeft += !clash.fought ? counted : first ? clash.secondLeft : clash.firstLeft;
+    battle->fought = battle->fought || clash.fought;
+    battle->held = clash.firstHolds == first;
+  }
+  return battle;
+}
+
+void Operation::FallSilent(Universe& _universe, OperationStep _step)
+{
+  const World& world = _universe.m_world;
+  const SimTime now = _universe.m_now;
+  const BodyId where = _step == OperationStep::SilentAtHome ? m_origin : m_plan.target;
+  End(_universe);
+  if (!m_plan.FliesTogether())
+  {
+    return;
+  }
+  const BodyId region = world.PlaceAt(m_commander).body;
+  const auto regionAt = [&](double _seconds) { return world.System().BodyPositionAt(region, _seconds); };
+  const SimTime due =
+    CommonLogic::ArrivalAtReceiver(world.System().BodyPositionAt(where, now.InSeconds()), now, regionAt, _universe.m_delayScaleHundredths)
+      .arrival;
+  Schedule(_universe, due + SimDuration::Minutes(CommonLogic::STRIKE_SILENCE_MINUTES), _step);
 }
 
 void Operation::Fail(Universe& _universe, OperationMoment _moment, BodyId _body, Vec2 _fromMeters)

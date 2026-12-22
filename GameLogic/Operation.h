@@ -22,6 +22,7 @@ namespace GameLogic
 {
 
 class Universe;
+struct Clash;
 
 /// Where an operation is in its life. The values are saved.
 enum class OperationPhase : std::uint8_t
@@ -37,16 +38,21 @@ enum class OperationPhase : std::uint8_t
 /// What an operation's own event does when it fires (event kind 21). The values are saved.
 enum class OperationStep : std::uint8_t
 {
-  Leaves = 0,      // its force has reached where it leaves from
-  TurnsRound = 1,  // the midpoint of its outbound flight
-  ShipArrives = 2, // a founding ship reaches the site
-  Founded = 3,     // the outpost is built
-  Passes = 4,      // a scout passes its target and looks
-  ScoutBack = 5,   // a scout is back
-  ReturnLeaves = 6 // the date to leave so as to be home by its date
+  Leaves = 0,       // its force has reached where it leaves from
+  TurnsRound = 1,   // the midpoint of its outbound flight
+  ShipArrives = 2,  // a founding ship reaches the site
+  Founded = 3,      // the outpost is built
+  Passes = 4,       // a scout passes its target and looks
+  ScoutBack = 5,    // a scout is back
+  ReturnLeaves = 6, // the date to leave so as to be home by its date
+  // Word of a strike's ships was due and none came: its region counts them lost, as they landed, while
+  // they were there, or as they came home.
+  SilentAtLanding = 7,
+  SilentThere = 8,
+  SilentAtHome = 9
 };
 
-inline constexpr std::uint8_t OPERATION_STEP_COUNT = 7;
+inline constexpr std::uint8_t OPERATION_STEP_COUNT = 10;
 
 /// An operation as its commander carries it out (D40, section 12, S4.6): one order, sent once,
 /// carried through without hearing from the seat again. Its commander reports each of its moments
@@ -85,6 +91,10 @@ public:
   {
     return m_force;
   }
+  [[nodiscard]] CommonLogic::PlaceId Commander() const noexcept
+  {
+    return m_commander;
+  }
   [[nodiscard]] OperationPhase Phase() const noexcept
   {
     return m_phase;
@@ -119,11 +129,12 @@ public:
   void Step(Universe& _universe, OperationStep _step, EventHandle _handle);
 
   /// Its force's flight that arrives at _arrival has arrived, and _engaged met an enemy there.
-  void Arrived(Universe& _universe, CommonLogic::SimTime _arrival, std::span<const CommonLogic::ForceId> _engaged);
+  void Arrived(Universe& _universe, CommonLogic::SimTime _arrival, std::span<const CommonLogic::ForceId> _engaged,
+               std::span<const Clash> _clashes);
 
   /// _engaged met an enemy at a place: if its force is among them at its target, its end condition
-  /// may answer.
-  void Engagements(Universe& _universe, std::span<const CommonLogic::ForceId> _engaged);
+  /// may answer. A strike flown together that was there already reports what it met.
+  void Engagements(Universe& _universe, std::span<const CommonLogic::ForceId> _engaged, std::span<const Clash> _clashes);
 
   /// The convoy it escorts is leaving now: it leaves with it, or the operation fails.
   void ConvoyLeaves(Universe& _universe, bool _convoyLeft);
@@ -149,11 +160,22 @@ private:
 
   /// Its commander reports _moment from _fromMeters to the seat.
   void Report(Universe& _universe, CommonLogic::OperationMoment _moment, CommonLogic::BodyId _body, CommonLogic::Vec2 _fromMeters,
-              bool _fought, bool _failed, std::vector<CommonLogic::Identification> _seen = {});
+              bool _fought, bool _failed, std::vector<CommonLogic::Identification> _seen = {},
+              std::optional<CommonLogic::BattleReport> _battle = std::nullopt);
+
+  /// What its forces met in _clashes, seen from their side; nothing when they met nobody.
+  [[nodiscard]] std::optional<CommonLogic::BattleReport> BattleIn(const Universe& _universe, std::span<const Clash> _clashes) const;
+
+  /// The last ship of a strike flown together is destroyed. It sends no word, and it ends; once word
+  /// was due and STRIKE_SILENCE_MINUTES more have gone, its region tells the seat they are lost.
+  void FallSilent(Universe& _universe, OperationStep _step);
 
   /// Tells the seat, from _fromMeters, where each ship of a strike flown together is and what is left of
   /// it, its own strength each. Nothing for an operation of one force, whose report says it.
   void TellShips(Universe& _universe, CommonLogic::Vec2 _fromMeters);
+
+  /// The same with none left: what its region sends of ships it counts lost.
+  void SendShips(Universe& _universe, CommonLogic::Vec2 _fromMeters);
 
   /// Reports that it could not go on, and ends.
   void Fail(Universe& _universe, CommonLogic::OperationMoment _moment, CommonLogic::BodyId _body, CommonLogic::Vec2 _fromMeters);

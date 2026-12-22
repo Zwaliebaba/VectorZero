@@ -166,6 +166,21 @@ struct WallLoss
   std::int32_t points = 0;
 };
 
+/// One meeting of two hostile sides at a body, for the operations whose forces were in it to report.
+struct Clash
+{
+  std::vector<CommonLogic::ForceId> first; // the side that was there first
+  std::vector<CommonLogic::ForceId> second;
+  std::int32_t firstPoints = 0; // before
+  std::int32_t secondPoints = 0;
+  std::int32_t firstLeft = 0;
+  std::int32_t secondLeft = 0;
+  std::int32_t firstCounted = 0; // as the other side counts them where neither fought
+  std::int32_t secondCounted = 0;
+  bool fought = false;
+  bool firstHolds = false;
+};
+
 /// The truth of the world: its forces, its sensors, its places and the messages between them
 /// (MvpPlan 3.5). It is internal to GameLogic; the client half reads only the views of its places,
 /// which change only when a message reaches them.
@@ -484,6 +499,12 @@ public:
     return std::exchange(m_engaged, {});
   }
 
+  /// The meetings behind TakeEngaged, in their order; one with a base's walls alone is not among them.
+  [[nodiscard]] std::vector<Clash> TakeClashes() noexcept
+  {
+    return std::exchange(m_clashes, {});
+  }
+
   /// The dug-in points the walls of bases lost since this was last called, in the order of the fights
   /// (D136). A settlement's dug-in points are lowered at once; the Universe takes these inside the
   /// event that made them and lowers each base's Defences to match, so they are never saved.
@@ -691,6 +712,7 @@ private:
   std::vector<CommonLogic::EmpireId> m_raiders;                                   // sorted
   CommonLogic::GuardRule m_guardRule = CommonLogic::GUARD_RULE;
   std::vector<CommonLogic::ForceId> m_engaged;  // taken within the event that made them; never saved
+  std::vector<Clash> m_clashes;                 // taken within the event that made them; never saved
   std::vector<WallLoss> m_wallLosses;           // taken within the event that made them; never saved
   std::vector<CommonLogic::PlaceId> m_governed; // the colonies' regions, sorted; the universe's to say, never saved here
 };

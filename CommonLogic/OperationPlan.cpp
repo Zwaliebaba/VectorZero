@@ -25,6 +25,36 @@ constexpr int RETURN_ITERATIONS = 16;
 // A scout's pass is found by doubling a bound until it holds, then halving to the millisecond.
 constexpr int PASS_DOUBLINGS = 40;
 
+// The byte that says a moment failed, 0 or 1, has these added.
+constexpr std::uint8_t FAILED_FLAG = 0x01;
+constexpr std::uint8_t LOST_FLAG = 0x02;
+constexpr std::uint8_t BATTLE_FLAG = 0x04;
+
+/// The byte of a moment that failed, was lost, or met an enemy, and the battle after it when it did.
+void SerializeMomentFlags(NeuronCore::SaveArchive& _archive, bool& _failed, bool& _lost, std::optional<BattleReport>& _battle)
+{
+  auto flags = static_cast<std::uint8_t>((_failed ? FAILED_FLAG : 0) | (_lost ? LOST_FLAG : 0) | (_battle.has_value() ? BATTLE_FLAG : 0));
+  _archive.Value(flags);
+  if (_archive.IsReading())
+  {
+    _failed = (flags & FAILED_FLAG) != 0;
+    _lost = (flags & LOST_FLAG) != 0;
+    _battle.reset();
+    if ((flags & BATTLE_FLAG) != 0)
+    {
+      _battle.emplace();
+    }
+  }
+  if (flags > (FAILED_FLAG | LOST_FLAG | BATTLE_FLAG) || (_lost && !_failed))
+  {
+    _archive.Fail();
+  }
+  if (_battle.has_value())
+  {
+    _battle->Serialize(_archive);
+  }
+}
+
 template <typename T> void SerializeOptional(NeuronCore::SaveArchive& _archive, std::optional<T>& _value, auto&& _serializeValue)
 {
   bool present = _value.has_value();
@@ -87,13 +117,27 @@ void OperationPlan::Serialize(NeuronCore::SaveArchive& _archive)
   }
 }
 
+void BattleReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(ownPoints);
+  _archive.Value(ownLeft);
+  _archive.Value(enemyPoints);
+  _archive.Value(enemyLeft);
+  _archive.Value(fought);
+  _archive.Value(held);
+  if (ownLeft < 0 || ownLeft > ownPoints || enemyLeft < 0 || enemyLeft > enemyPoints)
+  {
+    _archive.Fail();
+  }
+}
+
 void Expectation::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(moment);
   at.Serialize(_archive);
   due.Serialize(_archive);
   SerializeOptional(_archive, heard, [&](SimTime& _time) { _time.Serialize(_archive); });
-  _archive.Value(failed);
+  SerializeMomentFlags(_archive, failed, lost, battle);
   if (static_cast<std::uint8_t>(moment) >= OPERATION_MOMENT_COUNT)
   {
     _archive.Fail();
@@ -108,7 +152,7 @@ void OperationReport::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(body.index);
   SerializeOptional(_archive, force, [&](ForceReport& _force) { _force.Serialize(_archive); });
   _archive.Value(fought);
-  _archive.Value(failed);
+  SerializeMomentFlags(_archive, failed, lost, battle);
   std::uint64_t count = seen.size();
   _archive.Count(count, IDENTIFICATION_BYTES);
   if (_archive.IsReading())

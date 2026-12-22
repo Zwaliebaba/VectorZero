@@ -53,17 +53,18 @@ struct BodyCard
   std::wstring mapLine;     // the second line of its label on the map: "Home base · live", "Not surveyed", "No report yet"
   // A surveyed body of the home group: what the survey found (ADR-040, after D164's sheet). Empty
   // for a far place and for a body no survey has reached.
-  std::wstring sitesLine;          // "6 build sites · 3 free", or "4 build sites, all free · Command up to 4"
-  std::wstring surveyLine;         // "Surveyed Tue 10:00 · unclaimed"
-  bool live = false;               // the seat is docked here, so what it shows is now
-  bool isFar = false;              // outside the home group: drawn as last reported (D176)
-  bool hasBase = false;            // a base of the player's stands here: "View base"
-  bool canSend = false;            // "Send a ship here" opens D166's send sheet: any body, far ones too (D224)
-  bool canStrike = false;          // the raiders' base, surveyed: "Plan a strike" opens the strike sheet (D419)
-  std::vector<CardMember> members; // Primary: what its cluster holds, by light from the seat (M18)
-  std::wstring when;               // Contact: by when its situation must be answered, as the rail says it
-  std::optional<RailJump> answer;  // Contact: the rail's card for its situation, while one is open (M20)
-  std::wstring planted;            // Contact: the story's planted line on the first inbound raid (C-11), wrapped under the kind
+  std::wstring sitesLine;                  // "6 build sites · 3 free", or "4 build sites, all free · Command up to 4"
+  std::wstring surveyLine;                 // "Surveyed Tue 10:00 · unclaimed"
+  bool live = false;                       // the seat is docked here, so what it shows is now
+  bool isFar = false;                      // outside the home group: drawn as last reported (D176)
+  bool hasBase = false;                    // a base of the player's stands here: "View base"
+  bool canSend = false;                    // "Send a ship here" opens D166's send sheet: any body, far ones too (D224)
+  bool canStrike = false;                  // the raiders' base, surveyed: "Plan a strike" opens the strike sheet (D419)
+  std::optional<std::uint64_t> lastStrike; // the raiders' base: the last strike whose word has come (D420)
+  std::vector<CardMember> members;         // Primary: what its cluster holds, by light from the seat (M18)
+  std::wstring when;                       // Contact: by when its situation must be answered, as the rail says it
+  std::optional<RailJump> answer;          // Contact: the rail's card for its situation, while one is open (M20)
+  std::wstring planted;                    // Contact: the story's planted line on the first inbound raid (C-11), wrapped under the kind
   // A body of another group, while the home's Array stands on its ground: the looks it holds, one of
   // which points it here, at the body's group, for a day (C-63).
   std::optional<std::int32_t> skyLooks;

@@ -26,7 +26,7 @@
 
 **Through the wreck.** The raiders killed the first expedition and still live off its wrecks (D277). Their base is where they live, so it is where the question the premise left open is answered: who the raiders are, and why they stay. D344 decides the answer, the enemy of an old war, and ring 3 is proposed as where the ruler learns it (`Game/Story-Arc.md`, section 4).
 
-**Decided (D418). It is built now, ahead of the cut and of G1B's close, in four parts:** finding it, planning a strike on it, the report of the battle, and what its fall changes. The first two parts are built. A raid is traced to where it came from, and a survey ship is sent there.
+**Decided (D418). It is built now, ahead of the cut and of G1B's close, in four parts:** finding it, planning a strike on it, the report of the battle, and what its fall changes. The first three parts are built. A raid is traced to where it came from, and a survey ship is sent there.
 
 - **Traced.** The first light of a raid's drive says where it was lit. When a region first hears of a contact burning within 100,000 km of the base, it tells its seats at once where the raiders fly from: the body, and its orbit round Hollin. In the first week the scout of day 3 shows it, and the raids of days 9 and 24 show it again.
 - **On the map from stage B.** From day 8 at 19:00 the system map draws the body as RAID SOURCE, "Raiders lit their drives here · not surveyed", and the rail's news says it was traced. Stage A's week is as it was.
@@ -47,6 +47,17 @@ Under them it says when they land, when word of it comes, when they are home, an
 - **Raiders at their own base have nowhere to run.** They fight at any odds, and if they lose the field they are destroyed.
 - **The guard moves.** Raiders home from a raid are docked there too. In a run left alone the base holds 3 on days 10 to 13 and 6 on days 14 to 23. The sheet gives the survey's age and says that raids may have left or come home since; it does not say the count now.
 - **If nobody is there,** ships told to come home after the fight wait for one.
+
+**Decided (D420). The seat hears how a strike went, or that it hears nothing.** Word of the fight comes with the light, and its result stands at the top of the rail's log, above the offers, for a day. It opens the strike report over the map; the base's card opens it again with **Last strike**.
+
+- **The report** says who holds the field, both sides before and after, what the ships do now, and when each thing happened.
+- **It is one of five things:** the strike won, was thrown back, was turned back by more raiders than its odds allow, met nobody, or sent no word.
+- **No word.** If every ship is destroyed, none is left to report. Word is overdue; ten minutes later the region counts the ships lost, and the rail says so.
+- **The guard is as fresh as the last word.** The card and the strike sheet show what the strike left, "Guard 2 after your strike", in place of the older survey.
+- **Ships that stay** report every later fight there in the same way.
+- **The base's ship list** follows each word, so ships thrown back are shown coming home.
+
+Set aside, of the report: the throw of the die, since the player sees no odds of winning before; and a guess at who struck when no word comes.
 
 Set aside: a return by a date, which D40 allows and the engine carries out, but the sheet does not offer, since the raiders' base cannot be besieged; and a chance of winning, since the seat does not know what it will meet.
 

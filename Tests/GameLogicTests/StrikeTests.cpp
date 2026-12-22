@@ -274,6 +274,18 @@ struct Sent
   return *mark;
 }
 
+/// The last mark of _moment the seat holds for the order, heard or not.
+[[nodiscard]] CommonLogic::Expectation LastMark(const Game& _game, std::uint64_t _order, OperationMoment _moment)
+{
+  const std::vector<CommonLogic::Expectation>& marks = RecordOf(_game, _order).expected;
+  const auto mark = std::ranges::find(marks.rbegin(), marks.rend(), _moment, &CommonLogic::Expectation::moment);
+  if (mark == marks.rend())
+  {
+    throw std::logic_error("The order expects no such moment.");
+  }
+  return *mark;
+}
+
 /// What is left of a guard of _guardPoints, cornered at its base, and of a strike of _strikePoints
 /// after one fight, for each throw of the die: a guard that loses the field is destroyed.
 struct Outcome
@@ -389,6 +401,20 @@ public:
       const std::optional<CommonLogic::Flight>& flight = game.Truth().ForceAt(force).flight;
       Assert::IsTrue(flight.has_value() && flight->to == game.base && flight->arrival == home->arrival);
     }
+
+    // Its word gives both sides before and after (D420), and the base's list then has them coming home.
+    static_cast<void>(universe.AdvanceTo(arrives.due));
+    const CommonLogic::Expectation acts = LastMark(game, sent.order, OperationMoment::Acts);
+    Assert::IsTrue(acts.battle == CommonLogic::BattleReport{3, outcome.strikeLeft, 2, 0, true, true});
+    Assert::IsFalse(LastMark(game, sent.order, OperationMoment::Arrives).battle.has_value());
+    std::int32_t coming = 0;
+    for (const std::uint32_t ship : game.ships)
+    {
+      const std::optional<CommonLogic::ShipReport> reported = ReportedShip(game, ship);
+      Assert::AreEqual(!universe.IsShipLost(ship), reported.has_value());
+      coming += reported.has_value() && reported->status == CommonLogic::ShipStatus::Flying && reported->to == game.base ? 1 : 0;
+    }
+    Assert::AreEqual(outcome.strikeLeft, coming);
 
     static_cast<void>(universe.AdvanceTo(home->arrival + SimDuration::Hours(1)));
     Assert::IsTrue(OperationFor(universe, sent.order).Phase() == OperationPhase::Ended);
@@ -763,15 +789,12 @@ public:
     Assert::AreEqual(outcome.guardLeft, game.GuardLeft());
     Assert::AreEqual(outcome.strikeLeft, game.StrengthOf(game.ships));
     const OrderRecord& record = RecordOf(game, sent.order);
-    if (outcome.strikeLeft > 0)
-    {
-      Assert::IsTrue(record.NextExpected() == nullptr);
-      Assert::IsTrue(record.expected.back().moment == OperationMoment::Returns && record.expected.back().failed);
-    }
-    else
-    {
-      Assert::IsTrue(record.OverdueAt(universe.Now()).has_value());
-    }
+    Assert::IsTrue(record.NextExpected() == nullptr);
+    Assert::AreEqual(1, outcome.strikeLeft);
+    Assert::IsTrue(LastMark(game, sent.order, OperationMoment::Acts).battle ==
+                   CommonLogic::BattleReport{2, 1, 3, outcome.guardLeft, true, false});
+    Assert::IsTrue(record.expected.back().moment == OperationMoment::Returns && record.expected.back().failed &&
+                   !record.expected.back().lost);
   }
 
   // The plan's own accepted odds are every ship's: at evens, two ships refuse a guard of 3 and fall
@@ -795,6 +818,96 @@ public:
       Assert::IsFalse(game.Truth().DockedAt(game.ForceOf(ship), universe.Now()).has_value());
       Assert::IsFalse(game.Truth().ForceAt(game.ForceOf(ship)).odds.has_value());
     }
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Hours(1)));
+    // Word of it says so, with the raiders as its ships counted them; that it cannot stay is a mark after it.
+    const std::vector<CommonLogic::Expectation>& marks = RecordOf(game, sent.order).expected;
+    const auto met = std::ranges::find_if(marks, [](const CommonLogic::Expectation& _mark) { return _mark.battle.has_value(); });
+    Assert::IsTrue(met != marks.end() && met->moment == OperationMoment::Acts && !met->failed);
+    const CommonLogic::BattleReport battle =
+      met != marks.end() ? met->battle.value_or(CommonLogic::BattleReport{}) : CommonLogic::BattleReport{};
+    Assert::IsTrue(battle.ownPoints == 2 && battle.ownLeft == 2 && !battle.fought && !battle.held);
+    Assert::IsTrue(battle.enemyPoints >= 2 && battle.enemyPoints <= 4 && battle.enemyLeft == battle.enemyPoints);
+  }
+
+  // One ship against a guard of 3 is destroyed, and sends no word (D420). Nothing tells the seat before
+  // word was due: the mark stays open, overdue. STRIKE_SILENCE_MINUTES later its region counts it lost,
+  // which fills every mark still open and takes it off the base's list. A save made in the silence ends
+  // as the run does.
+  TEST_METHOD(AStrikeWithNoneLeftIsCountedLostOnceItsWordIsOverdue)
+  {
+    Setup alone;
+    alone.guardPoints = 3;
+    alone.ships = 1;
+    Game game = MakeGame(alone);
+    GameLogic::Universe& universe = game.universe;
+    OrderRequest request = StrikeOf(game, game.ships, EndCondition::ReturnAfterEngagement);
+    request.operation.odds = AcceptedOdds::Any;
+    const Sent sent = Send(game, request);
+    const CommonLogic::Expectation arrives = MarkOf(sent.preview, OperationMoment::Arrives);
+    static_cast<void>(universe.AdvanceTo(arrives.at));
+    Assert::AreEqual(0, game.StrengthOf(game.ships));
+    Assert::IsTrue(OperationFor(universe, sent.order).Phase() == OperationPhase::Ended);
+
+    const SimTime told = arrives.due + SimDuration::Minutes(CommonLogic::STRIKE_SILENCE_MINUTES);
+    static_cast<void>(universe.AdvanceTo(told - SimDuration::Seconds(1)));
+    Assert::IsTrue(RecordOf(game, sent.order).OverdueAt(universe.Now()).has_value());
+    Assert::IsFalse(LastMark(game, sent.order, OperationMoment::Arrives).heard.has_value());
+
+    GameLogic::Universe loaded = SaveAndLoad(universe);
+    static_cast<void>(loaded.AdvanceTo(told + SimDuration::Hours(1)));
+    static_cast<void>(universe.AdvanceTo(told + SimDuration::Hours(1)));
+    Assert::IsTrue(loaded.StateHash() == universe.StateHash());
+
+    for (const OperationMoment moment : {OperationMoment::Arrives, OperationMoment::Acts})
+    {
+      const CommonLogic::Expectation mark = LastMark(game, sent.order, moment);
+      Assert::IsTrue(mark.heard == told && mark.failed && mark.lost && !mark.battle.has_value());
+    }
+    Assert::IsTrue(RecordOf(game, sent.order).NextExpected() == nullptr);
+    Assert::IsFalse(ReportedShip(game, game.ships.front()).has_value());
+    const CommonLogic::ForceReading* const heard = universe.View(game.seat).FindForce(game.ForceOf(game.ships.front()));
+    Assert::IsTrue(heard != nullptr && heard->report.strengthPoints == 0);
+  }
+
+  // Ships that stay report each fight there: they beat a raider that comes home, and the seat hears of it
+  // beside the word of their landing; then a stronger one destroys them, and the region counts them lost.
+  TEST_METHOD(ShipsThatStayReportALaterFightAndAreMissedWhenLost)
+  {
+    Setup empty;
+    empty.guardPoints = 0;
+    empty.ships = 2;
+    Game game = MakeGame(empty);
+    GameLogic::Universe& universe = game.universe;
+    OrderRequest request = StrikeOf(game, game.ships);
+    request.operation.odds = AcceptedOdds::Any;
+    const Sent sent = Send(game, request);
+    static_cast<void>(universe.AdvanceTo(MarkOf(sent.preview, OperationMoment::Arrives).at + SimDuration::Days(1)));
+    Assert::IsFalse(LastMark(game, sent.order, OperationMoment::Acts).battle.has_value());
+
+    const auto comes = [&](std::int32_t _points)
+    {
+      const std::optional<ForceId> raider =
+        universe.AddForceInFlight(GameLogic::RAIDER_EMPIRE, _points, Body(universe, "Veil"), game.raiders.base, universe.Now(),
+                                  {CommonLogic::MILLI_G_PER_G, std::nullopt});
+      if (!raider.has_value() || !universe.SetHome(*raider, game.raiders.base) || !game.Truth().ForceAt(*raider).flight.has_value())
+      {
+        throw std::logic_error("The raider could not be flown.");
+      }
+      const SimTime lands = game.Truth().ForceAt(*raider).flight->arrival;
+      static_cast<void>(universe.AdvanceTo(lands + SimDuration::Hours(1)));
+      return lands;
+    };
+    const SimTime first = comes(1);
+    const CommonLogic::Expectation fought = LastMark(game, sent.order, OperationMoment::Acts);
+    Assert::IsTrue(fought.at == first && fought.heard.has_value() && !fought.failed);
+    Assert::IsTrue(fought.battle == CommonLogic::BattleReport{2, 2, 1, 0, true, true});
+    Assert::IsTrue(OperationFor(universe, sent.order).Phase() == OperationPhase::There);
+
+    static_cast<void>(comes(6));
+    Assert::AreEqual(0, game.StrengthOf(game.ships));
+    const CommonLogic::Expectation silent = LastMark(game, sent.order, OperationMoment::Acts);
+    Assert::IsTrue(silent.lost && silent.failed && silent.heard.has_value());
+    Assert::IsTrue(OperationFor(universe, sent.order).Phase() == OperationPhase::Ended);
   }
 
   // Nobody is at the base: ships sent to return after an engagement wait there, as their end

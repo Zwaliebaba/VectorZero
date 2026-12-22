@@ -167,6 +167,58 @@ public:
   // Ships are marked in the top bit of the aim and follow the convoy: a count, then each ship.
   // What is malformed is refused: no ships, too many, out of order, one named twice, a count the
   // bytes do not hold, and ships on a plan that is not a strike.
+  TEST_METHOD(AMarksAndAReportsBattleIsSavedByAFlagAndOneWithoutKeepsItsBytes)
+  {
+    // D420: the byte that says a moment failed, 0 or 1 before, says too that its ships were lost and that
+    // a battle follows it.
+    CommonLogic::Expectation mark{CommonLogic::OperationMoment::Acts, SimTime::Start(), SimTime::Start()};
+    const auto bytesOf = [](auto _value)
+    {
+      NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForWriting();
+      _value.Serialize(archive);
+      return archive.Bytes();
+    };
+    const auto markIn = [](std::vector<std::byte> _bytes)
+    {
+      NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForReading(std::move(_bytes));
+      CommonLogic::Expectation read;
+      read.battle.emplace(); // what a mark without one must not keep
+      read.Serialize(archive);
+      return archive.IsGood() && archive.AtEnd() ? std::optional{read} : std::nullopt;
+    };
+    constexpr std::size_t MARK_BYTES = 1 + 8 + 8 + 1 + 1;
+    std::vector<std::byte> bytes = bytesOf(mark);
+    Assert::AreEqual(MARK_BYTES, bytes.size());
+    Assert::IsTrue(bytes.back() == std::byte{0});
+    std::optional<CommonLogic::Expectation> read = markIn(bytes);
+    Assert::IsTrue(read.has_value() && !read->failed && !read->lost && !read->battle.has_value());
+    bytes.back() = std::byte{1};
+    read = markIn(bytes);
+    Assert::IsTrue(read.has_value() && read->failed && !read->lost && !read->battle.has_value());
+    bytes.back() = std::byte{2}; // lost, and not failed
+    Assert::IsFalse(markIn(bytes).has_value());
+    bytes.back() = std::byte{8};
+    Assert::IsFalse(markIn(bytes).has_value());
+
+    mark.battle = CommonLogic::BattleReport{4, 3, 3, 0, true, true};
+    read = markIn(bytesOf(mark));
+    Assert::IsTrue(read.has_value() && read->battle == mark.battle && !read->failed);
+    mark.battle->ownLeft = 5; // more than there were
+    Assert::IsFalse(markIn(bytesOf(mark)).has_value());
+
+    CommonLogic::OperationReport report;
+    report.moment = CommonLogic::OperationMoment::Arrives;
+    report.failed = true;
+    report.lost = true;
+    report.battle = CommonLogic::BattleReport{2, 0, 6, 6, true, false};
+    report.seen = {{CommonLogic::ForceId{3}, CommonLogic::EmpireId{1}, 6, SimTime::Start()}};
+    NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForReading(bytesOf(report));
+    CommonLogic::OperationReport back;
+    back.Serialize(archive);
+    Assert::IsTrue(archive.IsGood() && archive.AtEnd());
+    Assert::IsTrue(back.lost && back.failed && back.battle == report.battle && back.seen.size() == 1);
+  }
+
   TEST_METHOD(APlansShipsAreSavedAfterItAndMalformedOnesRefused)
   {
     OperationPlan plan = StrikeOfOneForce();

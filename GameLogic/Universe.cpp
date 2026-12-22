@@ -166,9 +166,10 @@ bool Universe::AdvanceTo(CommonLogic::SimTime _target)
       LowerDefenses(loss);
     }
     // An operation's end condition answers to the engagements of the event that made them.
+    const std::vector<Clash> clashes = m_world.TakeClashes();
     if (const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged(); !engaged.empty())
     {
-      Engagements(engaged);
+      Engagements(engaged, clashes);
     }
     if (recorder != nullptr)
     {
@@ -265,11 +266,11 @@ std::optional<std::uint32_t> Universe::StoreNear(CommonLogic::EmpireId _empire, 
   return nearest;
 }
 
-void Universe::Engagements(std::span<const CommonLogic::ForceId> _engaged)
+void Universe::Engagements(std::span<const CommonLogic::ForceId> _engaged, std::span<const Clash> _clashes)
 {
   for (std::size_t index = 0; index < m_operations.size(); ++index)
   {
-    m_operations[index].Engagements(*this, _engaged);
+    m_operations[index].Engagements(*this, _engaged, _clashes);
   }
 }
 
@@ -3532,6 +3533,7 @@ void Universe::Fire(const Event& _event)
     const CommonLogic::PlaceId place{static_cast<std::uint16_t>(_event.subject)};
     // A survey's report reaching a seat is when the seat hears of the find (SA.3).
     std::optional<CommonLogic::SurveyReport> survey;
+    std::optional<CommonLogic::PlaceId> strikeFrom; // the region whose ships an operation's word is of
     const std::vector<CommonLogic::Message>& messages = m_world.Messages();
     if (const auto found = std::ranges::lower_bound(messages, static_cast<std::uint64_t>(_event.value), {}, &CommonLogic::Message::id);
         found != messages.end() && found->id == static_cast<std::uint64_t>(_event.value) && found->recipient == place)
@@ -3540,9 +3542,23 @@ void Universe::Fire(const Event& _event)
       {
         survey = *report;
       }
+      if (const auto* word = std::get_if<CommonLogic::OperationReport>(&found->payload); word != nullptr)
+      {
+        const auto strike = std::ranges::find_if(m_operations, [&](const Operation& _operation)
+                                                 { return _operation.OrderId() == word->order && _operation.Plan().FliesTogether(); });
+        if (strike != m_operations.end())
+        {
+          strikeFrom = strike->Commander();
+        }
+      }
     }
     m_world.Deliver(place, static_cast<std::uint64_t>(_event.value), m_now, m_delayScaleHundredths, m_queue);
     Assess(place);
+    // Word of a strike's ships has come: their base's list says where they are, and which are lost.
+    if (strikeFrom.has_value() && place.index < m_world.PlaceCount() && m_world.PlaceAt(place).kind == PlaceKind::Seat)
+    {
+      ReportOutposts(*strikeFrom);
+    }
     if (survey.has_value() && place.index < m_world.PlaceCount() && m_world.PlaceAt(place).kind == PlaceKind::Seat)
     {
       const auto record = std::ranges::find_if(m_surveys, [&](const SurveyRecord& _record)
@@ -3617,14 +3633,15 @@ void Universe::Fire(const Event& _event)
         m_world.Arrive(force, arrival, m_now, m_delayScaleHundredths, m_queue, m_random);
       }
       const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged();
+      const std::vector<Clash> clashes = m_world.TakeClashes();
       for (std::size_t index = 0; index < m_operations.size(); ++index)
       {
         if (m_operations[index].Flies(*this, force))
         {
-          m_operations[index].Arrived(*this, arrival, engaged);
+          m_operations[index].Arrived(*this, arrival, engaged, clashes);
         }
       }
-      Engagements(engaged);
+      Engagements(engaged, clashes);
       // A guard ship carrying a new governor lands as its force arrives, or is lost with it (SB.7).
       if (lands)
       {

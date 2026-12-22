@@ -866,7 +866,7 @@ private:
   void ConvoyLeaves(std::uint32_t _convoy, bool _left);
 
   /// _engaged met an enemy: each operation whose force is among them hears of it.
-  void Engagements(std::span<const CommonLogic::ForceId> _engaged);
+  void Engagements(std::span<const CommonLogic::ForceId> _engaged, std::span<const Clash> _clashes);
 
   /// Adds _amountTenths to _pool now, or takes it when negative, and predicts the pool again.
   void Deliver(std::uint32_t _pool, std::int64_t _amountTenths);

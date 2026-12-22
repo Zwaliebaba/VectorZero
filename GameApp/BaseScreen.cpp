@@ -539,6 +539,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     OpenGround();
     m_ground.Select(static_cast<std::int32_t>(_jump.index));
     break;
+  case RailJump::Kind::Strike:
   case RailJump::Kind::Map:
     // The system screen takes the map; the base on its own has none.
     break;
@@ -581,6 +582,7 @@ bool BaseScreen::HintPrompts() const noexcept
   case RailJump::Kind::Opportunity:
   case RailJump::Kind::Map:
   case RailJump::Kind::Request:
+  case RailJump::Kind::Strike:
     break;
   }
   return false;

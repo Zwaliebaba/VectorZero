@@ -238,6 +238,7 @@
     <ClInclude Include="SeatReading.h" />
     <ClInclude Include="SeatText.h" />
     <ClInclude Include="SendSheet.h" />
+    <ClInclude Include="StrikeReport.h" />
     <ClInclude Include="StrikeSheet.h" />
     <ClInclude Include="SiteSheet.h" />
     <ClInclude Include="Soundscape.h" />
@@ -312,6 +313,7 @@
     <ClCompile Include="SeatReading.cpp" />
     <ClCompile Include="SeatText.cpp" />
     <ClCompile Include="SendSheet.cpp" />
+    <ClCompile Include="StrikeReport.cpp" />
     <ClCompile Include="StrikeSheet.cpp" />
     <ClCompile Include="SiteSheet.cpp" />
     <ClCompile Include="Soundscape.cpp" />
