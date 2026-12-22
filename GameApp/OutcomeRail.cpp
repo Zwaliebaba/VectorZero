@@ -43,7 +43,7 @@ namespace
 [[nodiscard]] std::wstring SurveyFound(const SeatFeed& _feed, const CommonLogic::SurveyReport& _report,
                                        std::optional<CommonLogic::GroupId> _homeGroup)
 {
-  const std::wstring lost =
+  std::wstring lost =
     _report.guardPoints.has_value() ? std::format(L"Guard {}. They destroyed the survey ship.", *_report.guardPoints) : std::wstring{};
   if (_feed.view->FindRaidSource(_report.body) != nullptr)
   {

@@ -1312,6 +1312,10 @@ public:
     auto reader = NeuronCore::SaveArchive::ForReading(before);
     const std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
     Assert::IsTrue(loaded.has_value(), L"The save without the section was refused");
+    if (!loaded.has_value())
+    {
+      return;
+    }
     const CommonLogic::RaidSourceReading* source = loaded->View(week.seat).FindRaidSource(week.raiders.base);
     Assert::IsTrue(source != nullptr && source->report.contact == week.raiders.raids.at(GameLogic::FIRST_WEEK_SCOUT));
     Assert::IsTrue(source->report.lit == FirstWeekTime(3, 10));
