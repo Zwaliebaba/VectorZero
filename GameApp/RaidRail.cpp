@@ -17,6 +17,7 @@
 #include "SeatReading.h"
 #include "SeatText.h"
 #include "Situation.h"
+#include "StrikeReport.h"
 #include "Track.h"
 #include "Vec2.h"
 
@@ -29,6 +30,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -49,6 +51,38 @@ using CommonLogic::SimTime;
   return _index < readings.size() ? &readings[_index].report.situation : nullptr;
 }
 
+[[nodiscard]] std::wstring Counted(std::int32_t _count, std::wstring_view _one, std::wstring_view _many)
+{
+  return std::format(L"{} {}", _count, _count == 1 ? _one : _many);
+}
+
+/// "2 of 3 raiders destroyed, 0 of 1 guard ships lost, the Shield down 1 level." or, where neither side fought, "About 4
+/// raiders met 1 guard ship and the Shield. Nobody fired."
+[[nodiscard]] std::wstring FightDetail(const CommonLogic::SettlementFight& _fight)
+{
+  if (!_fight.fought)
+  {
+    std::wstring own = _fight.guardPoints > 0 ? Counted(_fight.guardPoints, L"guard ship", L"guard ships") : std::wstring();
+    if (_fight.wallPoints > 0)
+    {
+      own += (own.empty() ? L"" : L" and ") + std::wstring(L"the Shield");
+    }
+    return std::format(L"About {} met {}. Nobody fired.", Counted(_fight.raiderPoints, L"raider", L"raiders"), own);
+  }
+  // The losses first: a phone's card has one line for them.
+  std::wstring text = std::format(L"{} of {} raiders destroyed", _fight.raiderPoints - _fight.raidersLeft, _fight.raiderPoints);
+  if (_fight.guardPoints > 0)
+  {
+    text += std::format(L", {} of {} guard ships lost", _fight.guardPoints - _fight.guardLeft, _fight.guardPoints);
+  }
+  if (_fight.wallPoints > 0)
+  {
+    const std::int32_t down = _fight.wallPoints - _fight.wallsLeft;
+    text += down == 0 ? std::wstring(L", the Shield unharmed") : L", the Shield down " + Counted(down, L"level", L"levels");
+  }
+  return text + L".";
+}
+
 /// The card's first situation, if it has one the view still holds.
 [[nodiscard]] const CommonLogic::Situation* FirstOf(const BriefingCard& _card, const SeatFeed& _feed) noexcept
 {
@@ -59,7 +93,7 @@ using CommonLogic::SimTime;
 /// raider's tag on the map both state (M44, C-06).
 [[nodiscard]] CommonLogic::SimTime CouldReachAt(const SeatFeed& _feed, const CommonLogic::Situation& _situation)
 {
-  return CommonLogic::ArrivalBoundOf(*_feed.view, _situation, *_feed.system).at;
+  return CommonLogic::ArrivalToldOf(*_feed.view, _situation, *_feed.system).at;
 }
 
 /// What a decision says, in one or two sentences, with its clock read from the run's start: the
@@ -404,6 +438,63 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
     tag.line = SpentLine(_feed, _contact, CommonLogic::BodyId{static_cast<std::uint16_t>(latest->about.subject)});
   }
   return tag;
+}
+
+std::vector<InboundRaid> InboundRaidsAt(const SeatFeed& _feed, CommonLogic::BodyId _settlement)
+{
+  std::vector<InboundRaid> raids;
+  if (!_feed.Ready())
+  {
+    return raids;
+  }
+  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
+  {
+    const CommonLogic::Situation& situation = reading.report.situation;
+    if (situation.about.kind != CommonLogic::SituationKind::UnknownContactInbound || situation.about.subject != _settlement.index ||
+        situation.ended.has_value() || !situation.contact.has_value())
+    {
+      continue;
+    }
+    const std::optional<RaidTag> tag = RaidWords(_feed, *situation.contact);
+    const CommonLogic::Track* const track = _feed.view->Find(*situation.contact);
+    const bool burning =
+      track != nullptr && track->Current().report.inView && track->Current().report.brightness != CommonLogic::Brightness::Coasting;
+    raids.push_back({situation.contact->index, tag.has_value() ? tag->name : std::wstring(L"UNKNOWN SHIPS"), situation.opened,
+                     CouldReachAt(_feed, situation), burning});
+  }
+  std::ranges::stable_sort(raids, {}, &InboundRaid::reaches);
+  return raids;
+}
+
+std::wstring FightTitle(bool _fought, bool _held, const std::wstring& _place)
+{
+  if (_held)
+  {
+    return _fought ? L"Raid on " + _place + L" beaten off" : L"Raiders turned back at " + _place;
+  }
+  return _fought ? L"Raiders won the fight at " + _place : L"The guard at " + _place + L" refused battle";
+}
+
+void AppendFightNews(std::vector<RailItem>& _items, const SeatFeed& _feed)
+{
+  for (const CommonLogic::SettlementReading& reading : _feed.view->Settlements())
+  {
+    if (!reading.report.fight.has_value())
+    {
+      continue;
+    }
+    const CommonLogic::SettlementFight& fight = *reading.report.fight;
+    RailItem item;
+    item.section = RailSection::News;
+    item.title = FightTitle(fight.fought, fight.held, BodyName(*_feed.system, reading.report.settlement));
+    item.detail = FightDetail(fight);
+    // Word of it came with the light, however much later the settlement last spoke.
+    item.at = fight.at;
+    item.threat = !fight.held;
+    item.headline = _feed.now - fight.at < HEADLINE_FOR;
+    item.jump = {RailJump::Kind::Place, 0, reading.report.settlement};
+    _items.push_back(std::move(item));
+  }
 }
 
 std::wstring HomeBaseLine(const SeatFeed& _feed, CommonLogic::BodyId _home)

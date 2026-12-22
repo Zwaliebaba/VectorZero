@@ -706,7 +706,8 @@ private:
   /// The settlement at _body, if there is one, tells its region what is there now: its siege, the
   /// enemy, and its own forces, with _involved among them whatever became of them (D51).
   void ReportFromSettlement(CommonLogic::BodyId _body, bool _fought, std::span<const CommonLogic::ForceId> _involved,
-                            CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
+                            CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                            const std::optional<CommonLogic::SettlementFight>& _fight = std::nullopt);
 
   /// What a region says of _body, one of LoneBodies, as where raiders fly from: its orbit round the
   /// group it is a moon of (D418).

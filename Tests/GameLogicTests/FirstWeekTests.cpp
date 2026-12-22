@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "FirstWeek.h"
+#include "Flight.h"
 #include "Governor.h"
 #include "HostedRun.h"
 #include "LightDelay.h"
@@ -404,6 +405,33 @@ public:
     }
     Assert::AreEqual(CommonLogic::START_MATERIALS * CommonLogic::TENTHS_PER_UNIT, materials->amountTenths);
     Assert::AreEqual(CommonLogic::START_PROPELLANT * CommonLogic::TENTHS_PER_UNIT, propellant->amountTenths);
+  }
+
+  // D428: the hour the seat is told raiders could be there from is never after they are there, though Cradle moves
+  // on its orbit to meet them.
+  TEST_METHOD(TheScoutIsNeverThereBeforeTheHourTold)
+  {
+    GameLogic::FirstWeek week =
+      GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+    const CommonLogic::ForceId scout = week.raiders.raids[GameLogic::FIRST_WEEK_SCOUT];
+    const CommonLogic::StarSystem& system = week.universe.System();
+    const CommonLogic::BodyId cradle = system.FindBody("Cradle").value_or(CommonLogic::BodyId{});
+    const std::optional<CommonLogic::Flight> flight = week.universe.Truth().ForceAt(scout).flight;
+    Assert::IsTrue(flight.has_value());
+    const SimTime arrival = flight.has_value() ? flight->arrival : SimTime{};
+    std::optional<SimTime> last;
+    for (SimTime at = FirstWeekTime(3, 11); at < arrival; at = at + SimDuration::Hours(1))
+    {
+      static_cast<void>(week.universe.AdvanceTo(at));
+      const CommonLogic::Track* const track = week.universe.View(week.seat).Find(scout);
+      Assert::IsTrue(track != nullptr);
+      if (track != nullptr)
+      {
+        last = CommonLogic::EarliestLanding(track->Current().report, system, cradle);
+        Assert::IsTrue(*last <= arrival + SimDuration::Minutes(1));
+      }
+    }
+    Assert::AreEqual(0.0, (arrival - last.value_or(SimTime{})).InHours(), 0.1, L"Seen as it brakes, to within minutes");
   }
 
   // D122 and D50: the scout leaves at 10:00 on day 3, is sighted at the seat within minutes, and

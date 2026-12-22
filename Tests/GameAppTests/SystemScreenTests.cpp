@@ -25,6 +25,7 @@
 #include "OutpostReport.h"
 #include "OutcomeRail.h"
 #include "PlaceView.h"
+#include "RaidRail.h"
 #include "Report.h"
 #include "RequestRail.h"
 #include "SeatBrief.h"
@@ -841,6 +842,101 @@ public:
   }
 
   // More than a page holds is turned through, and a page stays where it is as news comes in.
+  // D427: the last fight a settlement told of is news on the rail, in the words the chronicle keeps it in.
+  TEST_METHOD(AFightAtHomeIsNews)
+  {
+    struct Case
+    {
+      CommonLogic::SettlementFight fight;
+      std::wstring title;
+      std::wstring detail;
+    };
+    const std::vector<Case> cases = {
+      {{.guardPoints = 2, .guardLeft = 1, .wallPoints = 1, .wallsLeft = 1, .raiderPoints = 2, .fought = true, .held = true},
+       L"Raid on Cradle beaten off",
+       L"2 of 2 raiders destroyed, 1 of 2 guard ships lost, the Shield unharmed."},
+      {{.wallPoints = 1, .raiderPoints = 1, .fought = true, .held = true},
+       L"Raid on Cradle beaten off",
+       L"1 of 1 raiders destroyed, the Shield down 1 level."},
+      {{.wallPoints = 2, .wallsLeft = 2, .raiderPoints = 1, .raidersLeft = 1, .held = true},
+       L"Raiders turned back at Cradle",
+       L"About 1 raider met the Shield. Nobody fired."},
+      {{.guardPoints = 1, .raiderPoints = 4, .raidersLeft = 4, .fought = true},
+       L"Raiders won the fight at Cradle",
+       L"0 of 4 raiders destroyed, 1 of 1 guard ships lost."},
+      {{.guardPoints = 1, .guardLeft = 1, .raiderPoints = 4, .raidersLeft = 4},
+       L"The guard at Cradle refused battle",
+       L"About 4 raiders met 1 guard ship. Nobody fired."}};
+    for (const Case& shown : cases)
+    {
+      SystemBench bench(SYSTEM_TABLET);
+      Assert::IsTrue(bench.view.KeepChronicle());
+      CommonLogic::SettlementReport report;
+      report.settlement = bench.cradle;
+      report.fight = shown.fight;
+      report.fight->at = bench.now;
+      bench.Hear(report, bench.now);
+
+      std::vector<GameApp::RailItem> items;
+      GameApp::AppendFightNews(items, bench.Feed());
+      Assert::AreEqual(std::size_t{1}, items.size());
+      Assert::AreEqual(shown.title, items.front().title);
+      Assert::AreEqual(shown.detail, items.front().detail);
+      Assert::IsTrue(items.front().headline && items.front().threat != shown.fight.held);
+      const std::span<const CommonLogic::ChronicleEntry> entries = bench.view.Chronicled()->Entries();
+      Assert::AreEqual(shown.title, GameApp::ChronicleTextOf(entries.back(), bench.Feed()).title);
+
+      bench.now = bench.now + SimDuration::Days(2);
+      items.clear();
+      GameApp::AppendFightNews(items, bench.Feed());
+      Assert::IsFalse(items.front().headline, L"It goes down among the news after a day");
+    }
+  }
+
+  // D427: raiders on their way are seen in the Outpost's sky, closing in, and a tap on them shows them on the map.
+  TEST_METHOD(AnInboundRaidIsSeenInTheOutpostsSky)
+  {
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench bench(viewport);
+      const auto marks = [&]
+      {
+        const GameApp::BaseScreen* const home = bench.screen.PlanetScreen(bench.cradle);
+        return home != nullptr ? home->Layout().inbound : std::vector<GameApp::BaseLayout::InboundMark>{};
+      };
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(marks().empty());
+
+      bench.HearScout(CommonLogic::ForceId{0});
+      const std::vector<GameApp::InboundRaid> raids = GameApp::InboundRaidsAt(bench.Feed(), bench.cradle);
+      Assert::IsTrue(raids.size() == 1 && raids.front().burning && raids.front().reaches > bench.now);
+      Assert::IsTrue(GameApp::InboundRaidsAt(bench.Feed(), bench.veil).empty());
+      static_cast<void>(bench.Frame());
+      const std::vector<GameApp::BaseLayout::InboundMark> first = marks();
+      Assert::AreEqual(std::size_t{1}, first.size());
+      bench.now = raids.front().reaches - MINUTE;
+      static_cast<void>(bench.Frame());
+      const std::vector<GameApp::BaseLayout::InboundMark> last = marks();
+      Assert::IsTrue(last.size() == 1 && last.front().at.y > first.front().at.y && last.front().at.x > first.front().at.x, L"Closer");
+      Assert::IsTrue(last.front().touch.Height() >= bench.Interface().TargetPixels());
+      for (const GameApp::BaseLayout::InboundMark& mark : {first.front(), last.front()})
+      {
+        for (const NeuronClient::Rect& site : bench.screen.PlanetScreen(bench.cradle)->Layout().siteMarks)
+        {
+          const bool apart = mark.label.right <= site.left || site.right <= mark.label.left || mark.label.bottom <= site.top ||
+                             site.bottom <= mark.label.top;
+          Assert::IsTrue(apart, L"Its label is clear of the sites' marks");
+        }
+      }
+
+      static_cast<void>(bench.TapAt(last.front().at));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      static_cast<void>(bench.Frame());
+      const std::optional<GameApp::MapMark> selected = bench.screen.Map().Selected();
+      Assert::IsTrue(selected.has_value() && selected->kind == GameApp::MapMarkKind::Track && selected->index == 0);
+    }
+  }
+
   TEST_METHOD(TheChronicleTurnsItsPages)
   {
     SystemBench bench(SYSTEM_TABLET);

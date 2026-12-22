@@ -288,7 +288,7 @@ struct RailJump
     Opportunity,
     Ship,      // a docked ship of the base, by its report's _index: its send sheet (SA.7)
     Standing,  // the standing answer to situations of the kind _index, alone on the answer sheet (SA.7)
-    Map,       // the system map (SA.7)
+    Map,       // the system map (SA.7), with contact index - 1 selected, or with 0 the newest
     Request,   // a governor's request: the universe's _index-th request (SB.6, ADR-062)
     Ground,    // the home's ground, its _index-th field selected (C-63)
     Strike,    // the report of the strike whose order is _index, over the map on its target (D420)
@@ -310,6 +310,19 @@ struct RailJump
   std::optional<CommonLogic::BodyId> to;
 
   [[nodiscard]] friend bool operator==(const RailJump&, const RailJump&) noexcept = default;
+};
+
+/// A contact on its way to the base on screen, as the seat last heard of it (D427): what the station's sky
+/// shows of a raid before it lands.
+struct InboundRaid
+{
+  std::uint32_t contact = 0;
+  std::wstring name; // as the map's tag: "ERRAND", "RAIDERS"
+  CommonLogic::SimTime sighted;
+  CommonLogic::SimTime reaches; // the earliest it could be there
+  bool burning = false;         // its drive was lit when it was last seen, and it is in view
+
+  [[nodiscard]] friend bool operator==(const InboundRaid&, const InboundRaid&) noexcept = default;
 };
 
 /// One thing the rail may show. Every time on it is the rules': when it happened or falls due, by
@@ -414,6 +427,7 @@ struct BaseSnapshot
   // this hour, and the hour output returns after a sack. Nothing where neither stands.
   std::optional<CommonLogic::SimTime> siegeSince;
   std::optional<CommonLogic::SimTime> recoveringUntil;
+  std::vector<InboundRaid> inbound; // the raids on their way here that the seat has heard of, the first to arrive first (D427)
   // The ships the station shows beside its own (C-18): the seat's ship at Command's lock while the seat is docked here,
   // and when the trader's ship last docked here, as the seat heard it (D125).
   bool seatDocked = false;

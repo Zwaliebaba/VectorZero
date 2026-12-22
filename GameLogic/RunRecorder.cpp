@@ -520,10 +520,17 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   }
   if (const auto* settlement = std::get_if<CommonLogic::SettlementReport>(&_payload); settlement != nullptr)
   {
+    std::string fight;
+    if (settlement->fight.has_value())
+    {
+      const CommonLogic::SettlementFight& met = *settlement->fight;
+      fight = std::format("; guard {} to {}, walls {} to {}, raiders {} to {}, {}", met.guardPoints, met.guardLeft, met.wallPoints,
+                          met.wallsLeft, met.raiderPoints, met.raidersLeft, met.held ? "held" : "not held");
+    }
     return std::format(
-      "{} as of {}: {}, {} contacts counted at {} points{}", BodyName(_system, settlement->settlement), runTime(settlement->at),
+      "{} as of {}: {}, {} contacts counted at {} points{}{}", BodyName(_system, settlement->settlement), runTime(settlement->at),
       settlement->siegeSince.has_value() ? "besieged since " + runTime(*settlement->siegeSince) : std::string("not besieged"),
-      settlement->contacts.size(), settlement->contactPoints, settlement->fought ? ", fought" : "");
+      settlement->contacts.size(), settlement->contactPoints, settlement->fought ? ", fought" : "", fight);
   }
   if (const auto* identification = std::get_if<CommonLogic::Identification>(&_payload); identification != nullptr)
   {

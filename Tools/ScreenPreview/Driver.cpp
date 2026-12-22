@@ -1007,6 +1007,22 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   return stock();
 }
 
+/// A first week with a Shield built at Cradle before the scout of day 3 is there, restored into _run (D427).
+[[nodiscard]] bool MeetTheScout(GameLogic::HostedRun& _run)
+{
+  GameLogic::FirstWeek week =
+    GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+  GameLogic::Universe& universe = week.universe;
+  if (!universe.AdvanceTo(Minutes(1)) || !universe.OrderBuild(week.start.outpost, CommonLogic::ModuleKind::Defenses).has_value() ||
+      !universe.AdvanceTo(GameLogic::FirstWeekTime(4, 0)))
+  {
+    return false;
+  }
+  const NeuronCore::SaveArchive saved = universe.Save();
+  return _run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) &&
+         _run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+}
+
 /// A first week with a Shipyard and a survey ship built at Cradle, restored into _run on day 10 at 09:00:
 /// the raids of days 3 and 9 have shown where they fly from (D418). With _sent, the ship went there then,
 /// and it is an hour after its report reached Cradle. With _strike too, that many guard ships left as it did,
@@ -1329,7 +1345,7 @@ void Usage()
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
     "system-run-offers|system-run-colony|system-run-day14|system-run-raid-source|system-run-base-found|system-run-drives|system-run-strike|"
-    "system-run-strike-"
+    "system-run-inbound|system-run-raid-fought|system-run-strike-"
     "won|"
     "system-run-strike-thrown|system-run-strike-lost|system-run-"
     "charter-<step>|system-"
@@ -1619,6 +1635,16 @@ int Run(int _argc, char** _argv)
     {
       now += CommonLogic::SimDuration::Days(CommonLogic::RAIDER_BASE_FOLLOWS_DAYS);
     }
+    run.CatchUp(now);
+  }
+  else if (scenario == "system-run-inbound" || scenario == "system-run-raid-fought")
+  {
+    // D427: the scout of day 3 on its way, five hours before it is there; or an hour after it met a Shield built for it.
+    if (scenario == "system-run-inbound" ? !run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) : !MeetTheScout(run))
+    {
+      return 1;
+    }
+    now = scenario == "system-run-inbound" ? GameLogic::FirstWeekTime(5, 5, 40) : GameLogic::FirstWeekTime(5, 11, 40);
     run.CatchUp(now);
   }
   else if (scenario == "system-run-radio" || scenario == "system-run-radio-crate" || scenario == "system-run-radio-hull")

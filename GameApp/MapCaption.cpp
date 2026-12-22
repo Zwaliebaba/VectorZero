@@ -120,7 +120,7 @@ MapCaption CaptionForContact(const CommonLogic::Track& _track, const CommonLogic
   {
     for (const CommonLogic::BodyId settlement : _settlements)
     {
-      const CommonLogic::SimTime arrives = CommonLogic::EarliestArrival(report, _system, settlement);
+      const CommonLogic::SimTime arrives = CommonLogic::EarliestLanding(report, _system, settlement);
       if (!earliest.has_value() || arrives < earliest->first)
       {
         earliest = std::pair{arrives, settlement};

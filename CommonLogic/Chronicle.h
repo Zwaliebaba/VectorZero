@@ -21,6 +21,7 @@ struct LastTransmission;
 struct OperationReport;
 struct OutpostReport;
 struct ResearchReport;
+struct SettlementFight;
 struct SituationReport;
 
 /// What an entry of the chronicle says happened. The values are saved, so they are never renumbered.
@@ -36,7 +37,7 @@ enum class ChronicleKind : std::uint8_t
   RaidArrived = 7, // raiders at the body, a settlement
   Besieged = 8,    // the body
   SiegeEnded = 9,  // the body, which stands
-  Fought = 10,     // a strike's fight at the body; what: the FOUGHT_ bits; amount: its own points lost
+  Fought = 10,     // a fight at the body, a strike's or a settlement's; what: the FOUGHT_ bits; amount: its own points lost
   Fell = 11        // the body; what: a ChronicleFall
 };
 
@@ -95,6 +96,8 @@ public:
   /// What _report says of its situation that _before, the last heard of it or null, did not.
   void Compare(const SituationReport* _before, const SituationReport& _report, SimTime _heard);
   void Hear(const OperationReport& _report, SimTime _heard);
+  /// A fight at _settlement, the empire's own.
+  void Hear(BodyId _settlement, const SettlementFight& _fight, SimTime _heard);
   void Hear(const LastTransmission& _transmission, SimTime _heard);
 
   /// Puts the entries in the order their word came, those of one moment by when they happened.

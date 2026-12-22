@@ -1502,8 +1502,9 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
   };
 
   std::vector<CommonLogic::EmpireId> enemies;
-  std::vector<ForceId> involved; // every force that met an enemy here
-  bool guarded = false;          // a force of the settlement's own stood outside its walls
+  std::vector<ForceId> involved;                     // every force that met an enemy here
+  bool guarded = false;                              // a force of the settlement's own stood outside its walls
+  std::optional<CommonLogic::SettlementFight> fight; // the last its own met here, for its report
   for (const Side& side : gather())
   {
     if (AreHostile(arriving, side.empire))
@@ -1552,6 +1553,24 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
       m_clashes.push_back({first.forces, second.forces, first.points, second.points, StrengthOf(first.forces), StrengthOf(second.forces),
                            CountedPoints(first.forces), CountedPoints(second.forces), _fought, _firstHolds});
       m_clashes.back().body = _body;
+      if (!owns(first) && !owns(second))
+      {
+        return;
+      }
+      const Side& own = owns(first) ? first : second;
+      const Side& raiders = owns(first) ? second : first;
+      const Settlement& place = m_settlements[settlement->index];
+      const bool walls = dugIn && place.walled;
+      const std::int32_t raiderPoints = _fought ? raiders.points : CountedPoints(raiders.forces);
+      fight = CommonLogic::SettlementFight{.at = _now,
+                                           .guardPoints = own.points,
+                                           .guardLeft = StrengthOf(own.forces),
+                                           .wallPoints = walls ? dugInPoints : 0,
+                                           .wallsLeft = walls ? place.dugInPoints : 0,
+                                           .raiderPoints = raiderPoints,
+                                           .raidersLeft = _fought ? StrengthOf(raiders.forces) : raiderPoints,
+                                           .fought = _fought,
+                                           .held = _firstHolds == owns(first)};
     };
 
     // The newcomer decides first whether to fight what it finds; then the side that was there.
@@ -1629,8 +1648,12 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
     if (place.walled && wallPoints > 0 && !place.siegeSince.has_value() && AreHostile(arriving, place.empire) && raider != sides.end())
     {
       involved.insert(involved.end(), raider->forces.begin(), raider->forces.end());
+      CommonLogic::SettlementFight stand{.at = _now, .wallPoints = wallPoints, .wallsLeft = wallPoints};
       if (!CommonLogic::Accepts(OddsOf(raider->forces, _body), raider->points, wallPoints))
       {
+        stand.raiderPoints = CountedPoints(raider->forces);
+        stand.raidersLeft = stand.raiderPoints;
+        stand.held = true;
         withdrawAll(*raider, false);
       }
       else
@@ -1640,11 +1663,17 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
         const CommonLogic::FightResult result = CommonLogic::Fight({wallPoints, false, true, 0}, {raider->points, false, false}, die);
         applyLosses(*raider, result.secondLeft);
         loseWalls(wallPoints - result.firstLeft);
+        stand.wallsLeft = result.firstLeft;
+        stand.raiderPoints = raider->points;
+        stand.raidersLeft = result.secondLeft;
+        stand.fought = true;
+        stand.held = result.firstHolds;
         if (result.firstHolds)
         {
           withdrawAll(*raider, false);
         }
       }
+      fight = stand;
     }
   }
 
@@ -1654,7 +1683,7 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
   if (here.has_value() && (changed || !involved.empty() || AreHostile(arriving, m_settlements[here->index].empire)))
   {
     std::ranges::sort(involved);
-    ReportFromSettlement(_body, fought, involved, _now, _delayScaleHundredths, _queue);
+    ReportFromSettlement(_body, fought, involved, _now, _delayScaleHundredths, _queue, fight);
   }
 }
 
@@ -1712,7 +1741,8 @@ bool World::UpdateSiege(CommonLogic::BodyId _body, SimTime _now, EventQueue& _qu
 }
 
 void World::ReportFromSettlement(CommonLogic::BodyId _body, bool _fought, std::span<const ForceId> _involved, SimTime _now,
-                                 std::int32_t _delayScaleHundredths, EventQueue& _queue)
+                                 std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                                 const std::optional<CommonLogic::SettlementFight>& _fight)
 {
   const std::optional<SettlementId> found = SettlementAtBody(_body);
   if (!found.has_value())
@@ -1725,6 +1755,7 @@ void World::ReportFromSettlement(CommonLogic::BodyId _body, bool _fought, std::s
   report.at = _now;
   report.siegeSince = settlement.siegeSince;
   report.fought = _fought;
+  report.fight = _fight;
   for (std::size_t index = 0; index < m_forces.size(); ++index)
   {
     const ForceId force{static_cast<std::uint16_t>(index)};

@@ -119,6 +119,25 @@ inline constexpr std::uint8_t RESEARCH_REFUSAL_BASE = 128;
 void SerializeBuildRefusal(NeuronCore::SaveArchive& _archive, std::optional<BuildRefusal>& _refusal,
                            std::optional<ResearchRefusal>& _researchRefusal);
 
+/// The last time a settlement's own met raiders at it (D427): each side before and after, in points, and
+/// who held the field. A side that refused battle left without a fight, or went inside.
+struct SettlementFight
+{
+  SimTime at;
+  std::int32_t guardPoints = 0; // the settlement's own forces outside its walls; 0 where its walls stood alone
+  std::int32_t guardLeft = 0;
+  std::int32_t wallPoints = 0; // what its base's Defences counted; 0 where they took no part
+  std::int32_t wallsLeft = 0;
+  std::int32_t raiderPoints = 0; // where neither fought, as the settlement counted them
+  std::int32_t raidersLeft = 0;
+  bool fought = false; // neither side refused battle
+  bool held = false;   // the settlement's own held the field
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+
+  [[nodiscard]] friend bool operator==(const SettlementFight&, const SettlementFight&) noexcept = default;
+};
+
 /// What a settlement tells its region's governor whenever something happens at it: a fight, the
 /// start or end of its siege, or an enemy arriving or leaving. The governor passes it on to the
 /// seats at once (D51).
@@ -131,6 +150,9 @@ struct SettlementReport
   std::int32_t contactPoints = 0;  // as the settlement counts them
   std::vector<ForceReport> forces; // its own empire's forces there, or that fought there, as they are after it
   bool fought = false;
+  // How this fight went; in a view, how the last it told of did. Carried by a flag in the byte of `fought`, so a report
+  // without one keeps its bytes.
+  std::optional<SettlementFight> fight;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

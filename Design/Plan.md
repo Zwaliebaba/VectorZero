@@ -177,7 +177,7 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-05 | The story's discoveries: the rule of a discovery, the first set written, leads drawn on the map | D274 | screens; the core; the save | A-04, N-03 | in part: the missing radio's five, from Cradle to Marrow (D423, D424); the rest of rings 1 and 2 is open |
 | A-06 | The offers that do nothing leave the stream, or become the leads of A-05 | P-02; D266 | the core | G-04 | open |
 | A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `Archive/UIImprovementReview.md:99` | screens | Q-16; after C-12 | open |
-| A-08 | What fought in a raid, told; a contact drawn on the Outpost | P-06, P-08 | the save | Q-17 | open |
+| A-08 | What fought in a raid, told; a contact drawn on the Outpost | P-06, P-08 | the save | Q-17 | built (D427, ADR-097) |
 | A-09 | The phone's Operations as a sheet behind its bar; the ships panel folded when it says only "NONE" | F2-21; `Archive/UIImprovementReview.md:88` | screens | Q-18; C-03 | open |
 | A-10 | The pass on art direction, with mockups for the owner | D173; D301 | screens | | closed by the owner (D301): the art direction is the design system of 9 December and the station |
 | A-11 | The log moves to `Design/DecisionLog.md` with a State and a Home for every row | P-18, step 4; D295 | documents | N-06 | done: the move (D295); the State as D300 has it, what stands in the files and the rest in `Log/Retired.md`; a Home for every standing row, which `Build/CheckDesign.py` holds |
@@ -212,7 +212,7 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 | G0's debrief | Q-12, the hints; and whether the tutorial comes next (D174) | A-13 |
 | G1B's close | Q-13, the aim and its gate | S-01 to S-04, S-07 |
 | G1B's close | Q-14, the figures for D121 and for absence | S-05 |
-| G1B's close | Q-16, Cradle's day; Q-17, a contact on the Outpost; Q-18, the phone's Outpost | A-07, A-08, A-09 |
+| G1B's close | Q-16, Cradle's day; Q-17, a contact on the Outpost, answered by D427; Q-18, the phone's Outpost | A-07, A-08, A-09 |
 | G1B's close | Whether the hollow offers leave the stream or become leads | A-06 |
 | G1B's close | The story's open points (`Game/Story.md`, section 9; `Game/Story-Arc.md`, section 10) | A-05, S-04 |
 | The stage after B | Q-20, a notice | S-06 |

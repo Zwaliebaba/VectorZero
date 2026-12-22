@@ -432,13 +432,29 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 - **A settlement fallen or scuttled:** "Veil fell at 14:10 there." or "Veil was scuttled at …", then the answer. Its last transmission is told on this card, not a card of its own, as D167's sack is.
 - **No reason recorded:** a raid whose situations ended in a save from before D396 keeps "No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at 09:42 there."
 
-The answer is the one at the place struck, the siege's where there was one. "By your order" is said when the seat's order chose it, "by standing orders" when doctrine did. In D396's three cases the answer to unknown ships is told as done: "Cradle raised the alert", "Cradle sent a ship to scout them", "Cradle sent its guard out to meet them". A fight is told only where Cradle's word says one was fought; what fought is in no report (A-08).
+The answer is the one at the place struck, the siege's where there was one. "By your order" is said when the seat's order chose it, "by standing orders" when doctrine did. In D396's three cases the answer to unknown ships is told as done: "Cradle raised the alert", "Cradle sent a ship to scout them", "Cradle sent its guard out to meet them". A fight is told only where Cradle's word says one was fought; what fought there is told by the news of the fight itself (D427).
 
 **When a raid is over (D396).** A governor says why each situation ended: its contact arrived, turned away, was named by a shadow or was lost from view. A raid whose raiders arrived is over only when the place's word from after the arrival is heard. A word that tells of a siege carries the raid on (D163); a word with no raider there and no siege ends it. A raid whose raiders a shadow named waits on the seat's own track of them, until they arrive, turn away or are lost. Until then nothing of the raid's end is news, and its ended arrivals wait, as they do under a siege. Three points are the leader's readings, confirmed by the owner on 20 December 2026: that wait itself; a dark contact whose last seen line no longer threatens is lost from view, not turned away; and a contact known to be no enemy is no raid.
 
 **Why.** Every raid's card read "Standing orders met it", even when the player's own order had answered, and said nothing of how the raid ended. Then, in the owner's play of 20 December 2026, a scout reached a guarded Cradle and went home (D122), and its card read "No siege had been heard. Raise the alert at Cradle, by your order." It did not say whether the raid had taken place. The scout's situation ends in the minute it docks, and Cradle's word comes in the same minute; the card did not wait for that word (ADR-085).
 
-**Set aside (D396):** Cradle's word naming the raiders that came and went, so that the card could say they turned back for the guard. It needs more bytes in the save and in the report, and it is A-08's.
+**Set aside (D396):** Cradle's word naming the raiders that came and went, so that the card could say they turned back for the guard. It needs more bytes in the save and in the report, and it is A-08's. D427 adds what fought, and not who they were.
+
+**Decided (D427). A raid is seen: raiders on their way stand in the Outpost's sky, and a fight at home is told with what each side had and lost.**
+- **On their way.** A contact its governor counts as inbound is a star high beside the station, in a ring of the warning colour, with its name as the map has it and the hour it could be there: "ERRAND, here from 09:42". It closes on the station as that hour nears, and glows while its drive is seen lit. Two are drawn at most, the first to arrive on the right; the rail tells of the rest. A tap shows it on the map. Where a phone has no room beside the station, one line stands above it.
+- **The place in the sky is the time left,** not a bearing. In true scale the raider would stand still until its last hour.
+- **The fight.** The settlement's report says how its own fight went: the guard's ships, the Shield and the raiders, before and after, and who held. It is news, above the offers for its first day: "Raid on Cradle beaten off. 1 of 1 raiders destroyed, the Shield down 1 level." The other three are "Raiders turned back at", "Raiders won the fight at" and "The guard at Cradle refused battle", the last two in the colour of a threat. Where nobody fired, the raiders are "about" as many as were counted.
+- **It comes by light,** and the chronicle keeps it (D426). A later report that tells of no fight leaves the last one known.
+
+**Why.** Raids are the week's drama and were words on a card: the raiders were drawn at the station only once they besieged it, and a guard's or a Shield's fight left no figure behind it (P-06, P-08). It answers Q-17.
+
+**Set aside (D427):** a true bearing and size; a mark that is only an alarm, without the hour; the fight replayed as a film, since it is over before its light is seen anywhere but at home.
+
+**Decided (D428). The hour raiders could arrive from is reckoned to where the settlement will be then.** The rail, the briefing, the map and the station's sky say the same hour.
+
+**Why.** The bound took the settlement as standing still. Cradle came to meet the first week's scout along its orbit, so the rail said 10:35 and the scout was there at 09:42. A bound that is passed is a broken promise.
+
+**Set aside (D428):** the same for the governors, whose act-by and forecasts keep the old bound. Moved there it takes the player's window to answer away from a raid that starts three hours out.
 
 ### 2.14 The readings left by stage A
 

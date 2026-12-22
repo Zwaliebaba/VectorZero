@@ -4,6 +4,7 @@
 
 #include "DiscoverySheet.h"
 #include "KnownSystem.h"
+#include "RaidRail.h"
 #include "SeatText.h"
 
 #include <algorithm>
@@ -103,9 +104,9 @@ constexpr std::size_t CARD_TITLES = 3; // how many entries the headline names
 
 } // namespace
 
-ChronicleText ChronicleTextOf(const ChronicleEntry& _entry, const CommonLogic::StarSystem& _system)
+ChronicleText ChronicleTextOf(const ChronicleEntry& _entry, const SeatFeed& _feed)
 {
-  const std::wstring place = PlaceText(_system, _entry.body);
+  const std::wstring place = PlaceText(*_feed.system, _entry.body);
   switch (_entry.kind)
   {
   case ChronicleKind::Built:
@@ -129,6 +130,11 @@ ChronicleText ChronicleTextOf(const ChronicleEntry& _entry, const CommonLogic::S
   case ChronicleKind::SiegeEnded:
     return {L"Siege of " + place + L" ended", {}};
   case ChronicleKind::Fought:
+    // One of the seat's own settlements fights where it stands; anywhere else is a strike.
+    if (_feed.view->FindSettlement(_entry.body) != nullptr)
+    {
+      return {FightTitle((_entry.what & CommonLogic::FOUGHT_BATTLE) != 0, (_entry.what & CommonLogic::FOUGHT_HELD) != 0, place), {}};
+    }
     return {FoughtText(_entry.what, place), {}};
   case ChronicleKind::Fell:
     return {Capitalized(FellText(static_cast<ChronicleFall>(_entry.what), place)), {}};
@@ -173,7 +179,7 @@ void AppendChronicleCard(std::vector<RailItem>& _items, const SeatFeed& _feed, S
     for (std::size_t index = 0; index < named; ++index)
     {
       const bool last = index + 1 == entries.size();
-      item.detail += (index == 0 ? L"" : last ? L" and " : L", ") + ChronicleTextOf(entries[index], *_feed.system).title;
+      item.detail += (index == 0 ? L"" : last ? L" and " : L", ") + ChronicleTextOf(entries[index], _feed).title;
     }
     item.detail += entries.size() > named ? std::format(L" and {} more.", entries.size() - named) : std::wstring(L".");
     item.title = L"Since " + DayClockText(_feed.absence->left, _startSinceMonday);
@@ -266,7 +272,7 @@ ChronicleSheetResult ChronicleSheet::Show(NeuronClient::Ui& _ui, const Rect& _ar
     const float clockLeft = area.left + glyph * 1.6f;
     const float textLeft = clockLeft + clockWidth + spacing;
     _ui.LabelLine({clockLeft, area.top, textLeft, area.top + line}, TimeText(entry.heard, _startSinceMonday), regular, theme.mutedText);
-    const ChronicleText text = ChronicleTextOf(entry, *_feed.system);
+    const ChronicleText text = ChronicleTextOf(entry, _feed);
     _ui.LabelLine({textLeft, area.top, area.right, area.top + line}, text.title, bold, IsBad(entry) ? theme.warning : theme.text);
     // Both its times, as any report's, where they read apart (Game/Story.md, section 4, rule 3).
     std::wstring under = text.place;

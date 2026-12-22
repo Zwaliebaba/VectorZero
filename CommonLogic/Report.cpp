@@ -5,6 +5,10 @@
 #include "SaveArchive.h"
 
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <optional>
 
 namespace CommonLogic
 {
@@ -22,6 +26,9 @@ constexpr std::uint8_t FORCE_REPORT_FLIGHT = 1;
 constexpr std::uint8_t FORCE_REPORT_TRIP = 2;
 
 // The byte after a survey's time: whose settlement stands there, and from D418 a guard follows (ADR-090).
+// The byte of a settlement report's fought: 1 it fought, 2 the fight follows.
+constexpr std::uint8_t FOUGHT_FLAG = 1;
+constexpr std::uint8_t FIGHT_FLAG = 2;
 constexpr std::uint8_t SURVEY_SETTLED_FLAG = 1;
 constexpr std::uint8_t SURVEY_GUARD_FLAG = 2;
 
@@ -200,6 +207,22 @@ void OrderResult::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeRefusal(_archive, sendRefusal, SendRefusal::DriveNeeded);
 }
 
+void SettlementFight::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  at.Serialize(_archive);
+  for (std::int32_t* points : {&guardPoints, &guardLeft, &wallPoints, &wallsLeft, &raiderPoints, &raidersLeft})
+  {
+    _archive.Value(*points);
+  }
+  _archive.Value(fought);
+  _archive.Value(held);
+  const auto falls = [](std::int32_t _before, std::int32_t _after) { return _after >= 0 && _after <= _before; };
+  if (!falls(guardPoints, guardLeft) || !falls(wallPoints, wallsLeft) || !falls(raiderPoints, raidersLeft))
+  {
+    _archive.Fail();
+  }
+}
+
 void SettlementReport::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(settlement.index);
@@ -221,7 +244,25 @@ void SettlementReport::Serialize(NeuronCore::SaveArchive& _archive)
   }
   _archive.Value(contactPoints);
   SerializeItems(_archive, forces, FORCE_REPORT_BYTES);
-  _archive.Value(fought);
+  auto flags = static_cast<std::uint8_t>((fought ? FOUGHT_FLAG : 0) | (fight.has_value() ? FIGHT_FLAG : 0));
+  _archive.Value(flags);
+  if (_archive.IsReading())
+  {
+    if (flags > (FOUGHT_FLAG | FIGHT_FLAG))
+    {
+      _archive.Fail();
+    }
+    fought = (flags & FOUGHT_FLAG) != 0;
+    fight.reset();
+    if ((flags & FIGHT_FLAG) != 0)
+    {
+      fight.emplace();
+    }
+  }
+  if (fight.has_value())
+  {
+    fight->Serialize(_archive);
+  }
 }
 
 void Identification::Serialize(NeuronCore::SaveArchive& _archive)
