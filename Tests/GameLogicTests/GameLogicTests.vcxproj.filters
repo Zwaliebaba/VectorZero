@@ -104,6 +104,9 @@
     <ClCompile Include="OperationTests.cpp">
       <Filter>Operations</Filter>
     </ClCompile>
+    <ClCompile Include="StrikeTests.cpp">
+      <Filter>Operations</Filter>
+    </ClCompile>
     <ClCompile Include="NightTests.cpp">
       <Filter>Checks</Filter>
     </ClCompile>

@@ -32,7 +32,7 @@ Every document has a status, given here as it stood on 20 December 2026. A statu
 
 | Page | What it holds | Status |
 |---|---|---|
-| [ADR/](ADR/) | How the build does it: one engineering decision a file, with measured figures (`AGENTS.md` section 6) | Live. ADR-001 to ADR-090, with ADR-027 reserved for the tutorial. By their own Status lines 56 are accepted, 27 accepted for review, 3 accepted for their design with cost figures open until the owner's measure (ADR-078, ADR-079, ADR-080), and 3 draft until the owner's measures on the devices (ADR-072, ADR-073, ADR-089) |
+| [ADR/](ADR/) | How the build does it: one engineering decision a file, with measured figures (`AGENTS.md` section 6) | Live. ADR-001 to ADR-091, with ADR-027 reserved for the tutorial. By their own Status lines 56 are accepted, 28 accepted for review, 3 accepted for their design with cost figures open until the owner's measure (ADR-078, ADR-079, ADR-080), and 3 draft until the owner's measures on the devices (ADR-072, ADR-073, ADR-089) |
 | [Playtests/C12-RunSheet.md](Playtests/C12-RunSheet.md) | The owner's sitting on G0's day 0, step by step | Live. Open: it is the plan's C-12, made within G-01, before the cut (D339) |
 | [Playtests/SystemMapHardware.md](Playtests/SystemMapHardware.md) | The system map's hardware pass, H1 to H9 | Live. No result is recorded yet |
 | [Playtests/Rules1-Checks.md](Playtests/Rules1-Checks.md) | The rules' headless checks and how each was measured | Live. The Home of D56 and D285, and the tests cite its figures. The four files under `Playtests/Rules1-Checks/` are what the reruns of 5 and 6 December wrote: a record |

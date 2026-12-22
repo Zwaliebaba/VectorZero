@@ -150,6 +150,9 @@
     <ClInclude Include="StarSystem.h">
       <Filter>Space</Filter>
     </ClInclude>
+    <ClInclude Include="StrikePlan.h">
+      <Filter>Operations</Filter>
+    </ClInclude>
     <ClInclude Include="Track.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
@@ -283,6 +286,9 @@
     </ClCompile>
     <ClCompile Include="StarSystem.cpp">
       <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="StrikePlan.cpp">
+      <Filter>Operations</Filter>
     </ClCompile>
     <ClCompile Include="Track.cpp">
       <Filter>Knowledge</Filter>

@@ -642,6 +642,12 @@ private:
   /// for those on an operation, and of its region's for the rest.
   [[nodiscard]] CommonLogic::AcceptedOdds OddsOf(std::span<const CommonLogic::ForceId> _forces, CommonLogic::BodyId _body) const;
 
+  /// Where _force would go if it left _body: its home if it has one elsewhere, or else the nearest
+  /// other settlement of its empire (of the region of the settlement at _body alone, when
+  /// _sameRegion). Nothing for a force with nowhere to go.
+  [[nodiscard]] std::optional<CommonLogic::BodyId> FallBackFrom(CommonLogic::ForceId _force, CommonLogic::BodyId _body, bool _sameRegion,
+                                                                CommonLogic::SimTime _now) const;
+
   /// _force leaves _body whole: for its home if it has one, or else for the nearest other settlement
   /// of its empire (of its region alone, when _sameRegion). With nowhere to go, a force at a
   /// settlement of its own is taken inside the walls, and any other stays.

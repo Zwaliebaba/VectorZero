@@ -492,6 +492,15 @@ std::vector<RailItem> RaidRailItems(const SeatFeed& _feed, SimDuration _startSin
       item.section = RailSection::InFlight;
       item.detail = std::format(L"Arrives there {}.", ClockText(record->drafted.lands, _feed.now, _startSinceMonday));
       item.at = card.due.value_or(record->drafted.acknowledged);
+      if (record->order.operation.FliesTogether())
+      {
+        // A strike (D419): when it lands, rather than when its order did.
+        const auto lands = std::ranges::find(record->expected, CommonLogic::OperationMoment::Arrives, &CommonLogic::Expectation::moment);
+        if (lands != record->expected.end())
+        {
+          item.detail = std::format(L"Lands {}.", DayClockText(lands->at, _startSinceMonday));
+        }
+      }
       break;
     }
     case BriefingGroup::HandledForYou:

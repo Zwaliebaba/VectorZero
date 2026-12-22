@@ -191,6 +191,9 @@ inline constexpr std::int64_t SUMMARY_INTERVAL_HOURS = 24;
 /// buttons of the order composer (MvpPlan 3.10).
 inline constexpr std::array<std::int32_t, 3> OPERATION_THRUSTS_MILLI_G = {1'000, 300, 100};
 
+/// The most guard ships of one base that one strike flies together.
+inline constexpr std::size_t STRIKE_MOST_SHIPS = 12;
+
 /// Found: what an outpost costs from its region's materials, how long it takes to build once the
 /// founding ship is there, and what it adds to its region's propellant each day (section 12).
 inline constexpr std::int64_t FOUND_COST_MATERIALS = 40;

@@ -95,20 +95,23 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
   // A refusal belongs to the order, even if the ship or the sending base has since gone.
   for (const CommonLogic::OrderRecord& record : _feed.view->Orders())
   {
-    if (!record.resultKnown || !record.sendRefusal || record.order.kind != CommonLogic::OrderKind::SendShip)
+    const bool strike = record.order.kind == CommonLogic::OrderKind::Operation && record.order.operation.FliesTogether();
+    if (!record.resultKnown || !record.sendRefusal || (!strike && record.order.kind != CommonLogic::OrderKind::SendShip))
     {
       continue;
     }
     SendOption refused;
     refused.refusal = record.sendRefusal;
     refused.errand = record.order.errand;
-    refused.to = record.order.site;
+    refused.to = strike ? record.order.operation.target : record.order.site;
     refused.toPlace = refused.to.index < _feed.system->BodyCount() ? BodyName(*_feed.system, refused.to) : L"the destination";
     RailItem item;
     item.orderId = record.order.id;
-    item.title = L"Ship not sent to " + refused.toPlace;
-    item.detail =
-      *record.sendRefusal == CommonLogic::SendRefusal::GoodsShort ? L"Not enough goods above the reserve." : SendRefusalText(refused);
+    item.title = (strike ? L"Strike not sent to " : L"Ship not sent to ") + refused.toPlace;
+    item.detail = *record.sendRefusal == CommonLogic::SendRefusal::GoodsShort ? L"Not enough goods above the reserve."
+                  : strike && *record.sendRefusal == CommonLogic::SendRefusal::NotDocked
+                    ? L"A ship of it was not docked, and none leaves alone."
+                    : SendRefusalText(refused);
     item.at = record.resultKnown;
     if (refused.to.index < _feed.system->BodyCount())
     {

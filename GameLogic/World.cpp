@@ -854,9 +854,11 @@ std::optional<CommonLogic::OrderMoments> World::Draft(CommonLogic::SeatId _seat,
   {
     return std::nullopt;
   }
-  // An operation goes to the commander of its force; a founding, to the governor who pays for it.
+  // An operation goes to the commander of its force; a founding, to the governor who pays for it, and
+  // a strike a base's ships fly together, to the governor of the base's region.
   if (_request.kind == CommonLogic::OrderKind::Operation &&
-      recipient.kind != (_request.operation.aim == CommonLogic::Aim::Found ? PlaceKind::Region : PlaceKind::Command))
+      recipient.kind !=
+        (_request.operation.aim == CommonLogic::Aim::Found || _request.operation.FliesTogether() ? PlaceKind::Region : PlaceKind::Command))
   {
     return std::nullopt;
   }
@@ -984,7 +986,7 @@ std::optional<CommonLogic::Order> World::CarryOut(PlaceId _place, std::uint64_t 
   {
     return std::nullopt;
   }
-  const CommonLogic::Order order = *carried;
+  CommonLogic::Order order = *carried;
   m_carrying.erase(carried);
   if (order.kind != CommonLogic::OrderKind::AskForDetail)
   {
@@ -1358,13 +1360,9 @@ CommonLogic::AcceptedOdds World::OddsOf(std::span<const ForceId> _forces, Common
   return odds;
 }
 
-void World::Withdraw(ForceId _force, CommonLogic::BodyId _body, bool _sameRegion, SimTime _now, EventQueue& _queue)
+std::optional<CommonLogic::BodyId> World::FallBackFrom(ForceId _force, CommonLogic::BodyId _body, bool _sameRegion, SimTime _now) const
 {
   const Force& force = m_forces[_force.index];
-  if (force.strengthPoints <= 0)
-  {
-    return;
-  }
   const std::optional<SettlementId> here = SettlementAtBody(_body);
 
   std::optional<CommonLogic::BodyId> to;
@@ -1392,6 +1390,18 @@ void World::Withdraw(ForceId _force, CommonLogic::BodyId _body, bool _sameRegion
       }
     }
   }
+  return to;
+}
+
+void World::Withdraw(ForceId _force, CommonLogic::BodyId _body, bool _sameRegion, SimTime _now, EventQueue& _queue)
+{
+  const Force& force = m_forces[_force.index];
+  if (force.strengthPoints <= 0)
+  {
+    return;
+  }
+  const std::optional<SettlementId> here = SettlementAtBody(_body);
+  const std::optional<CommonLogic::BodyId> to = FallBackFrom(_force, _body, _sameRegion, _now);
 
   if (to.has_value() && Launch(_force, *to, WITHDRAWAL_PROFILE, _now, _queue))
   {
@@ -1468,6 +1478,14 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
     }
   };
 
+  // A side none of whose forces has anywhere to fall back to, and that is not at its own settlement,
+  // is cornered: it accepts battle at any odds, and is destroyed if it loses the field.
+  const auto cornered = [&](const Side& _side)
+  {
+    return !owns(_side) &&
+           std::ranges::none_of(_side.forces, [&](ForceId _force) { return FallBackFrom(_force, _body, false, _now).has_value(); });
+  };
+
   std::vector<CommonLogic::EmpireId> enemies;
   std::vector<ForceId> involved; // every force that met an enemy here
   bool guarded = false;          // a force of the settlement's own stood outside its walls
@@ -1516,12 +1534,13 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
 
     // The newcomer decides first whether to fight what it finds; then the side that was there.
     const std::int32_t firstCounted = CommonLogic::EffectivePoints(CountedPoints(first.forces), dugIn, dugInPoints);
-    if (!CommonLogic::Accepts(OddsOf(second.forces, _body), second.points, firstCounted))
+    if (!cornered(second) && !CommonLogic::Accepts(OddsOf(second.forces, _body), second.points, firstCounted))
     {
       withdrawAll(second, false);
       continue;
     }
-    if (!CommonLogic::Accepts(OddsOf(first.forces, _body), CommonLogic::EffectivePoints(first.points, dugIn, dugInPoints),
+    if (!cornered(first) &&
+        !CommonLogic::Accepts(OddsOf(first.forces, _body), CommonLogic::EffectivePoints(first.points, dugIn, dugInPoints),
                               CountedPoints(second.forces)))
     {
       if (!owns(first) || covering)
@@ -1553,7 +1572,18 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
       // D136: a guard's losses fall on its ships first, and what they cannot take on its walls.
       loseWalls(std::clamp(result.firstLoss - first.points, 0, dugInPoints));
     }
-    withdrawAll(result.firstHolds ? second : first, false);
+    const Side& loser = result.firstHolds ? second : first;
+    if (cornered(loser))
+    {
+      for (const ForceId force : loser.forces)
+      {
+        m_forces[force.index].strengthPoints = 0;
+      }
+    }
+    else
+    {
+      withdrawAll(loser, false);
+    }
   }
 
   // D135: a base's walls defend it alone when no guard of its own stood outside them, dug in and

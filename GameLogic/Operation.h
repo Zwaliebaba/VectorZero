@@ -53,6 +53,10 @@ inline constexpr std::uint8_t OPERATION_STEP_COUNT = 7;
 /// to the seat, from where it is, at the speed of light. Its end condition answers to engagements,
 /// which World::Engage records, and never to a sighting.
 ///
+/// A strike of a base's guard ships is one operation of several forces, each a ship of its plan,
+/// sent to the governor of the base's region, who reports it: they leave on one flight, land at one
+/// moment, fight as one side, and those that are left carry on together.
+///
 /// It works through the Universe that holds it, inside the Universe's events (ADR-005).
 class Operation
 {
@@ -94,6 +98,22 @@ public:
     return m_step;
   }
 
+  /// The forces that fly it and are alive: its force, or the ships of a strike flown together, in the
+  /// order of the plan.
+  [[nodiscard]] std::vector<CommonLogic::ForceId> Members(const Universe& _universe) const;
+
+  /// Whether _force flies it, alive or not.
+  [[nodiscard]] bool Flies(const Universe& _universe, CommonLogic::ForceId _force) const;
+
+  /// Whether _force is a ship of a strike flown together whose leg that arrives at _arrival has
+  /// already landed: the first of its ships to arrive met what was there for them all, so the others
+  /// meet nothing again.
+  [[nodiscard]] bool HasLanded(const Universe& _universe, CommonLogic::ForceId _force, CommonLogic::SimTime _arrival) const;
+
+  /// _force, a ship of a strike flown together, is taken for another errand: it leaves the operation,
+  /// which ends when it was the last.
+  void Release(Universe& _universe, CommonLogic::ForceId _force);
+
   /// Its own event has come: _handle is the event's, so that a step that has been replaced does
   /// nothing.
   void Step(Universe& _universe, OperationStep _step, EventHandle _handle);
@@ -117,6 +137,10 @@ public:
   [[nodiscard]] bool IsConsistent(const Universe& _universe) const;
 
 private:
+  /// A strike of a base's ships together that has just landed (Begin): every ship a guard ship of the
+  /// order's outpost docked there, or the whole order lapses and the seat hears why.
+  [[nodiscard]] static std::optional<Operation> BeginTogether(Universe& _universe, const CommonLogic::Order& _order, std::uint32_t _index);
+
   /// Leaves now from where its force is docked: it pays, sets out, and reports that it left.
   void Depart(Universe& _universe);
 
@@ -126,6 +150,10 @@ private:
   /// Its commander reports _moment from _fromMeters to the seat.
   void Report(Universe& _universe, CommonLogic::OperationMoment _moment, CommonLogic::BodyId _body, CommonLogic::Vec2 _fromMeters,
               bool _fought, bool _failed, std::vector<CommonLogic::Identification> _seen = {});
+
+  /// Tells the seat, from _fromMeters, where each ship of a strike flown together is and what is left of
+  /// it, its own strength each. Nothing for an operation of one force, whose report says it.
+  void TellShips(Universe& _universe, CommonLogic::Vec2 _fromMeters);
 
   /// Reports that it could not go on, and ends.
   void Fail(Universe& _universe, CommonLogic::OperationMoment _moment, CommonLogic::BodyId _body, CommonLogic::Vec2 _fromMeters);
@@ -149,7 +177,7 @@ private:
   CommonLogic::SeatId m_seat;
   CommonLogic::PlaceId m_commander; // who reports: the force's commander, or the governor of a founding
   CommonLogic::OperationPlan m_plan;
-  std::optional<CommonLogic::ForceId> m_force; // none for a founding ship
+  std::optional<CommonLogic::ForceId> m_force; // none for a founding ship, and for the ships of a strike flown together
   CommonLogic::BodyId m_origin;                // where it leaves from, and comes back to
   OperationPhase m_phase = OperationPhase::Waiting;
   CommonLogic::SimTime m_legDeparture; // when the leg it flies, or last flew, left

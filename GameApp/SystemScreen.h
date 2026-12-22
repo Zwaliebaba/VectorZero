@@ -6,6 +6,7 @@
 #include "BodyCard.h"
 #include "Cues.h"
 #include "SendSheet.h"
+#include "StrikeSheet.h"
 #include "EventRail.h"
 #include "Framing.h"
 #include "SystemView.h"
@@ -258,6 +259,15 @@ private:
   /// switches to as the tabs do. Returns the tab tapped.
   std::optional<SystemTab> ShowFooter(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _outpost);
   /// The send sheet over the map, opened from the card on _body (D166).
+  /// Opens what the card's button asks for: the send sheet, or on the raiders' base the strike sheet.
+  void OpenOrders(const BodyCard& _card);
+  /// Whether the send or the strike sheet is open over the map.
+  [[nodiscard]] bool HasOrderSheet() const noexcept
+  {
+    return m_send.Request().has_value() || m_strike.Target().has_value();
+  }
+  void ShowStrike(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
+                  SystemScreenResult& _result);
   void ShowSend(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                 SystemScreenResult& _result);
   [[nodiscard]] float CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _card, float _width) const;
@@ -283,7 +293,8 @@ private:
   Settings m_settings;
   std::vector<CueCard> m_cueCards;
   std::optional<BaseHearing> m_baseHearing;
-  SendSheet m_send; // over the map, opened by the card's "Send a ship here" (D166)
+  StrikeSheet m_strike; // over the map, opened by the raiders' base's "Plan a strike" (D419)
+  SendSheet m_send;     // over the map, opened by the card's "Send a ship here" (D166)
   SystemZoom m_zoom;
   SystemLayout m_layout;
   std::optional<BodyCard> m_card;

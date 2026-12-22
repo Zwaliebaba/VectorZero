@@ -279,6 +279,22 @@ std::wstring SendErrandText(const SendOption& _option)
   return L"Go to " + _option.toPlace;
 }
 
+std::optional<std::int32_t> MostFought(std::size_t _ships, CommonLogic::AcceptedOdds _odds) noexcept
+{
+  if (_odds == CommonLogic::AcceptedOdds::Any)
+  {
+    return std::nullopt;
+  }
+  // The rule itself is asked, so that the sheet and the fight can never disagree.
+  const auto own = static_cast<std::int32_t>(_ships);
+  std::int32_t most = 0;
+  while (CommonLogic::Accepts(_odds, own, most + 1))
+  {
+    ++most;
+  }
+  return most;
+}
+
 std::wstring SendRefusalText(const SendOption& _option)
 {
   if (!_option.refusal.has_value())

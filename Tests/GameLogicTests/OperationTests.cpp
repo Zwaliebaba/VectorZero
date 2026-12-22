@@ -232,13 +232,15 @@ public:
 
   // Strike, returning after an engagement: the Vesper Guard strikes at a raider at Ashfall, which
   // refuses battle at those odds, and comes home: meeting it was the engagement, fought or not. The
-  // return was not on the list; its word is added as it comes.
+  // return was not on the list; its word is added as it comes. The raider has a home elsewhere to
+  // fall back to: one with nowhere to go is cornered, and would fight.
   TEST_METHOD(AStrikeReturnsAfterItsEngagement)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     GameLogic::Universe& universe = desk.universe;
     const SeatId seat = SeatAt(universe, VESPER_WORKS);
     const ForceId raider = universe.AddForce(RAIDER_EMPIRE, 1, ASHFALL);
+    Assert::IsTrue(universe.SetHome(raider, HALLA));
 
     const Sent sent = Send(universe, seat, OperationTo(desk.vesperGuardCommand, Aim::Strike, ASHFALL, EndCondition::ReturnAfterEngagement));
     Assert::IsTrue(MomentsOf(sent.preview) == std::vector<OperationMoment>{OperationMoment::Leaves, OperationMoment::TurnsRound,

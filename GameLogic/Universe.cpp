@@ -1403,7 +1403,12 @@ Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::Sh
   const std::uint32_t base = ship.outpost;
   if (ship.force.has_value())
   {
-    // A guard ship flies, meets and fights as the force it is.
+    // A guard ship flies, meets and fights as the force it is. One sent from where a strike flown
+    // together left it has left that strike.
+    for (Operation& operation : m_operations)
+    {
+      operation.Release(*this, *ship.force);
+    }
     static_cast<void>(m_world.Dispatch(*ship.force, _to, profile, m_now, m_delayScaleHundredths, m_queue));
     const CommonLogic::SimTime arrival = m_world.ForceAt(*ship.force).flight.value_or(*flight).arrival;
     ReportOutposts(RegionOf(m_outposts[base])); // a ship of the base left (ADR-034)
@@ -3605,11 +3610,16 @@ void Universe::Fire(const Event& _event)
       const std::optional<CommonLogic::Flight> flight =
         force.index < m_world.ForceCount() ? m_world.ForceAt(force).flight : std::optional<CommonLogic::Flight>{};
       const bool lands = flight.has_value() && flight->arrival == arrival;
-      m_world.Arrive(force, arrival, m_now, m_delayScaleHundredths, m_queue, m_random);
+      // The ships of a strike flown together land at one moment and meet what is there once, as one
+      // side: the first to arrive met it for them all.
+      if (std::ranges::none_of(m_operations, [&](const Operation& _operation) { return _operation.HasLanded(*this, force, arrival); }))
+      {
+        m_world.Arrive(force, arrival, m_now, m_delayScaleHundredths, m_queue, m_random);
+      }
       const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged();
       for (std::size_t index = 0; index < m_operations.size(); ++index)
       {
-        if (m_operations[index].Force() == force)
+        if (m_operations[index].Flies(*this, force))
         {
           m_operations[index].Arrived(*this, arrival, engaged);
         }
@@ -3623,6 +3633,14 @@ void Universe::Fire(const Event& _event)
         if (carried != m_passages.end())
         {
           GovernorLands(carried->ship);
+        }
+        // A guard ship back at its base, by whatever flight, is docked there: the base says so.
+        const auto back = std::ranges::find_if(m_ships, [&](const Ship& _ship)
+                                               { return _ship.kind == CommonLogic::ShipKind::Guard && _ship.force == force; });
+        if (back != m_ships.end() && back->outpost < m_outposts.size() &&
+            m_world.DockedAt(force, m_now) == m_world.SettlementAt(m_outposts[back->outpost].SettlementOf()).body)
+        {
+          ReportOutposts(RegionOf(m_outposts[back->outpost]));
         }
       }
     }
