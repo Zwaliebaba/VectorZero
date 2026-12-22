@@ -158,6 +158,30 @@ std::optional<OrderRequest> DraftedOrderFor(const RequestReport& _report, const 
   return std::nullopt;
 }
 
+RequestStanding StandingOf(const PlaceView& _view, const RequestReport& _report, SimTime _now)
+{
+  const GovernorRequest& about = _report.about;
+  if (about.answer == RequestAnswer::Taken)
+  {
+    return RequestStanding::Taken;
+  }
+  const bool timed = IsTakenUnanswered(about);
+  // Another project sent to the colony since is an answer too, as its governor reads it when it lands.
+  if (std::ranges::any_of(_view.Orders(),
+                          [&](const OrderRecord& _record)
+                          {
+                            const Order& order = _record.order;
+                            return (order.kind == OrderKind::AnswerRequest && order.request == _report.request) ||
+                                   (timed && order.kind == OrderKind::SetPlan && order.recipient == about.region && !_record.lapsed &&
+                                    order.sent < AnswerUntil(about) && _record.drafted.lands >= about.drafted &&
+                                    (order.plan.project != _report.plan.project || order.plan.projectLevel != _report.plan.projectLevel));
+                          }))
+  {
+    return RequestStanding::Answered;
+  }
+  return timed && _now >= AnswerUntil(about) && _now < about.raidArrives ? RequestStanding::WithGovernor : RequestStanding::Asks;
+}
+
 std::optional<OrderRequest> AnswerOrderFor(const RequestReport& _report, RequestAnswer _answer)
 {
   if (!AnswerFits(_report.about.kind, _answer))

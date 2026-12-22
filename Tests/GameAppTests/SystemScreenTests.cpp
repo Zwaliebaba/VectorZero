@@ -921,6 +921,7 @@ public:
       Assert::IsTrue(last.front().touch.Height() >= bench.Interface().TargetPixels());
       for (const GameApp::BaseLayout::InboundMark& mark : {first.front(), last.front()})
       {
+        Assert::IsTrue(mark.label.top >= bench.screen.Layout().topBar.bottom, L"Its label is under the top bar");
         for (const NeuronClient::Rect& site : bench.screen.PlanetScreen(bench.cradle)->Layout().siteMarks)
         {
           const bool apart = mark.label.right <= site.left || site.right <= mark.label.left || mark.label.bottom <= site.top ||
@@ -3777,7 +3778,7 @@ public:
     request.body = bench.marrow;
     bench.Hear(request, request.about.heard);
     static_cast<void>(bench.Settle());
-    const std::vector<GameApp::RailItem> items = GameApp::RequestRailItems(bench.Feed());
+    const std::vector<GameApp::RailItem> items = GameApp::RequestRailItems(bench.Feed(), bench.Feed().startSinceMonday);
     Assert::AreEqual(std::size_t{1}, items.size());
     bench.screen.Jump(items[0].jump);
     static_cast<void>(bench.Frame());

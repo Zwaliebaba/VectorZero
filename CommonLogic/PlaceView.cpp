@@ -452,11 +452,17 @@ void PlaceView::Receive(const ResearchReport& _report, SimTime _received)
 
 void PlaceView::Receive(const RequestReport& _report, SimTime _received)
 {
-  // Each request is sent once: a second report of it changes nothing.
+  // Each request is sent once, and a second report of it changes nothing, but for the one that says its
+  // governor took it (D431).
   const auto reading = PlaceFor(m_requests, _report.request, [](const RequestReading& _held) { return _held.report.request; });
   if (reading == m_requests.end() || reading->report.request != _report.request)
   {
-    m_requests.insert(reading, RequestReading{_report, _received});
+    m_requests.insert(reading, RequestReading{_report, _received, {}});
+  }
+  else if (_report.about.answer == RequestAnswer::Taken && reading->report.about.answer != RequestAnswer::Taken)
+  {
+    reading->report = _report;
+    reading->told = _received;
   }
 }
 
@@ -464,6 +470,10 @@ void RequestReading::Serialize(NeuronCore::SaveArchive& _archive)
 {
   report.Serialize(_archive);
   received.Serialize(_archive);
+  if (report.about.answer == RequestAnswer::Taken)
+  {
+    told.Serialize(_archive);
+  }
 }
 
 void PlaceView::SerializeRequests(NeuronCore::SaveArchive& _archive)
@@ -773,7 +783,28 @@ const OrderRecord* PlaceView::FindOrder(std::uint64_t _order) const noexcept
 
 PlaceView::PlanKnown PlaceView::PlanOf(PlaceId _colony) const
 {
-  return KnownOf(OrderKind::SetPlan, _colony);
+  PlanKnown known = KnownOf(OrderKind::SetPlan, _colony);
+  // The governor's own change stands until a plan of the seat's lands after it (D431).
+  const RequestReading* last = nullptr;
+  for (const RequestReading& reading : m_requests)
+  {
+    if (reading.report.about.answer == RequestAnswer::Taken && reading.report.about.region == _colony &&
+        (last == nullptr || reading.report.taken >= last->report.taken))
+    {
+      last = &reading;
+    }
+  }
+  if (last != nullptr && std::ranges::none_of(m_orders,
+                                              [&](const OrderRecord& _record)
+                                              {
+                                                return _record.order.kind == OrderKind::SetPlan && _record.order.recipient == _colony &&
+                                                       _record.resultKnown.has_value() && !_record.lapsed &&
+                                                       _record.drafted.lands >= last->report.taken;
+                                              }))
+  {
+    known.confirmed = last->report.plan;
+  }
+  return known;
 }
 
 PlaceView::PlanKnown PlaceView::SupplyRuleOf(PlaceId _region) const

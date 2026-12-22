@@ -215,6 +215,12 @@ std::optional<std::uint64_t> Universe::Submit(CommonLogic::SeatId _seat, const C
     {
       return std::nullopt;
     }
+    // Its time over, a request its governor takes is the governor's (D431).
+    if (const CommonLogic::GovernorRequest& asked = m_requests[_request.request];
+        CommonLogic::IsTakenUnanswered(asked) && !asked.cleared && m_now >= CommonLogic::AnswerUntil(asked) && m_now < asked.raidArrives)
+    {
+      return std::nullopt;
+    }
     const std::optional<std::uint64_t> sent = m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
     if (sent.has_value())
     {
@@ -1994,12 +2000,53 @@ std::optional<std::uint32_t> Universe::DraftRequest(CommonLogic::PlaceId _region
   m_requests.push_back(_request);
   static_cast<void>(m_queue.Schedule(m_now, _request.heard, EventKind::RequestHeard, index, 0));
   // Its report leaves the colony now and lands at the seat at the same moment, by the same light (ADR-061).
-  const Colony* colony = ColonyOf(_region);
-  m_world.Tell(_region, emitter, *seat,
-               CommonLogic::RequestReport{index, _request, m_world.PlaceAt(_region).body,
-                                          colony != nullptr ? colony->plan : CommonLogic::GovernorPlan{}},
-               m_now, m_delayScaleHundredths, m_queue);
+  TellRequest(index);
+  if (CommonLogic::IsTakenUnanswered(_request))
+  {
+    ScheduleTaking(index);
+  }
   return index;
+}
+
+void Universe::TellRequest(std::uint32_t _request)
+{
+  const CommonLogic::GovernorRequest& request = m_requests[_request];
+  const Colony* colony = ColonyOf(request.region);
+  CommonLogic::RequestReport report{
+    _request, request, m_world.PlaceAt(request.region).body, colony != nullptr ? colony->plan : CommonLogic::GovernorPlan{}, {}};
+  if (request.answer == CommonLogic::RequestAnswer::Taken)
+  {
+    report.taken = m_now;
+  }
+  m_world.Tell(request.region, m_world.PlacePositionAt(request.region, m_now.InSeconds()), request.seat, report, m_now,
+               m_delayScaleHundredths, m_queue);
+}
+
+void Universe::ScheduleTaking(std::uint32_t _request)
+{
+  const CommonLogic::GovernorRequest& request = m_requests[_request];
+  const CommonLogic::SimTime until = CommonLogic::AnswerUntil(request);
+  const CommonLogic::SimTime last =
+    CommonLogic::ArrivalAtReceiver(
+      m_world.PlacePositionAt(m_world.SeatPlace(request.seat), until.InSeconds()), until,
+      [&](double _timeSeconds) { return m_world.PlacePositionAt(request.region, _timeSeconds); }, m_delayScaleHundredths)
+      .arrival;
+  static_cast<void>(
+    m_queue.Schedule(m_now, std::max(m_now, last + CommonLogic::SimDuration::Milliseconds(1)), EventKind::RequestTaken, _request, 0));
+}
+
+void Universe::AwaitAnswers()
+{
+  for (std::uint32_t index = 0; index < m_requests.size(); ++index)
+  {
+    const CommonLogic::GovernorRequest& request = m_requests[index];
+    const bool unanswered = request.state == CommonLogic::RequestState::OnItsWay || request.state == CommonLogic::RequestState::Open;
+    if (unanswered && !request.cleared && CommonLogic::IsTakenUnanswered(request) && m_now < request.raidArrives &&
+        m_queue.AllOf([index](const Event& _event) { return _event.kind != EventKind::RequestTaken || _event.subject != index; }))
+    {
+      ScheduleTaking(index);
+    }
+  }
 }
 
 void Universe::ApplyTemperament(CommonLogic::PlaceId _region, CommonLogic::Temperament _temperament)
@@ -3026,6 +3073,7 @@ bool Universe::IsConsistent() const
   std::vector<std::uint8_t> foundings(m_ships.size(), 0);
   // For each request, its light pending at the seat (SB.6).
   std::vector<std::uint8_t> requestsHeard(m_requests.size(), 0);
+  std::vector<std::uint8_t> requestsTaken(m_requests.size(), 0);
   OpportunityStream::PendingEvents opportunityEvents = m_stream.NoEventsYet();
   // For each empire's research, the completions pending of the item under way.
   std::vector<std::uint8_t> researchDone(m_research.size(), 0);
@@ -3210,6 +3258,11 @@ bool Universe::IsConsistent() const
       case EventKind::RequestHeard:
         return _event.subject < m_requests.size() && m_requests[_event.subject].state == CommonLogic::RequestState::OnItsWay &&
                _event.time == m_requests[_event.subject].heard && ++requestsHeard[_event.subject] == 1;
+      // A request its governor takes unanswered is taken once, after the seat's time to answer (D431).
+      case EventKind::RequestTaken:
+        return _event.subject < m_requests.size() && CommonLogic::IsTakenUnanswered(m_requests[_event.subject]) &&
+               m_requests[_event.subject].answer != CommonLogic::RequestAnswer::Taken &&
+               _event.time > CommonLogic::AnswerUntil(m_requests[_event.subject]) && ++requestsTaken[_event.subject] == 1;
       case EventKind::GovernorLooks:
         return _event.subject < looks.size() && IsLookedAt(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}) &&
                ++looks[_event.subject] == 1;
@@ -3550,7 +3603,10 @@ bool Universe::IsConsistent() const
       const std::uint32_t index = reading.report.request;
       if (index >= m_requests.size() || m_world.SeatPlace(m_requests[index].seat) != id ||
           reading.report.about.kind != m_requests[index].kind || reading.report.about.region != m_requests[index].region ||
-          reading.received != m_requests[index].heard)
+          reading.received != m_requests[index].heard ||
+          (reading.report.about.answer == CommonLogic::RequestAnswer::Taken &&
+           m_requests[index].answer != CommonLogic::RequestAnswer::Taken) ||
+          reading.told > m_now)
       {
         return false;
       }
@@ -3880,6 +3936,15 @@ void Universe::Fire(const Event& _event)
     if (_event.subject < m_requests.size() && m_requests[_event.subject].state == CommonLogic::RequestState::OnItsWay)
     {
       m_requests[_event.subject].state = CommonLogic::RequestState::Open;
+    }
+    return;
+  case EventKind::RequestTaken:
+    if (_event.subject < m_requests.size())
+    {
+      if (Governor* const governor = GovernorFor(m_requests[_event.subject].region); governor != nullptr)
+      {
+        governor->TakeUnanswered(*this, _event.subject);
+      }
     }
     return;
   case EventKind::OpportunityArises:
@@ -4243,6 +4308,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::RaidLaunch:
   case EventKind::RaiderBaseStands:
   case EventKind::InspectionDone:
+  case EventKind::RequestTaken:
     break;
   }
 }

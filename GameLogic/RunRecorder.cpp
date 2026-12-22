@@ -601,8 +601,9 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   }
   if (const auto* request = std::get_if<CommonLogic::RequestReport>(&_payload); request != nullptr)
   {
-    return std::format("request {}: kind {} from region {}", request->request, static_cast<int>(request->about.kind),
-                       request->about.region.index);
+    return std::format("request {}: kind {} from region {}{}", request->request, static_cast<int>(request->about.kind),
+                       request->about.region.index,
+                       request->about.answer == CommonLogic::RequestAnswer::Taken ? ", taken by its governor" : "");
   }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {
@@ -699,6 +700,8 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "raider-base-stands";
   case EventKind::InspectionDone:
     return "inspection-done";
+  case EventKind::RequestTaken:
+    return "request-taken";
   }
   return "?";
 }

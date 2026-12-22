@@ -50,4 +50,14 @@ struct CargoLimits
 /// Nothing for an answer the request does not take (AnswerFits).
 [[nodiscard]] std::optional<OrderRequest> AnswerOrderFor(const RequestReport& _report, RequestAnswer _answer);
 
+/// Where a request stands for the seat, by what it has heard and sent.
+enum class RequestStanding : std::uint8_t
+{
+  Asks,         // it is the seat's to answer
+  Answered,     // the seat has answered it, or changed the project it asks about (D431)
+  WithGovernor, // the time to answer is over: its governor takes it, and the word of it is on its way
+  Taken         // the governor took it, and the seat has heard so
+};
+[[nodiscard]] RequestStanding StandingOf(const PlaceView& _view, const RequestReport& _report, SimTime _now);
+
 } // namespace CommonLogic

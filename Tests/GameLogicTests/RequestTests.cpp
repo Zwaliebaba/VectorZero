@@ -574,6 +574,106 @@ public:
     Assert::IsTrue(game.Colony().plan.project == ModuleKind::Defenses && game.Colony().plan.projectLevel == 1);
   }
 
+  // D431: a request for Defences the seat leaves unanswered for twelve hours is taken by its governor, once
+  // an answer sent in time would have landed. The seat hears so by light, knows the plan then in force, and
+  // the colony holds. After its time the seat can no longer answer. The run is saved at each step.
+  TEST_METHOD(AnUnansweredRequestForDefencesIsTakenByItsGovernor)
+  {
+    Game game = MakeGame(Temperament::Steady);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Project, true, game.RaidLaunches() + SimDuration::Hours(1));
+    const CommonLogic::GovernorPlan before = game.Colony().plan;
+    const SimTime until = game.Request(asked).heard + SimDuration::Hours(CommonLogic::GOVERNOR_TAKES_AFTER_HOURS);
+    Assert::IsTrue(CommonLogic::IsTakenUnanswered(game.Request(asked)) && CommonLogic::AnswerUntil(game.Request(asked)) == until);
+    const auto standing = [&]
+    {
+      const CommonLogic::PlaceView& view = game.universe.View(game.seat);
+      const CommonLogic::RequestReading* const reading = view.FindRequest(asked);
+      return reading != nullptr ? std::optional{CommonLogic::StandingOf(view, reading->report, game.universe.Now())} : std::nullopt;
+    };
+
+    Assert::IsTrue(game.universe.AdvanceTo(until - SimDuration::Milliseconds(1)));
+    Assert::IsTrue(standing() == CommonLogic::RequestStanding::Asks);
+    const CommonLogic::OrderRequest refusal = game.Answer(asked, RequestAnswer::Refused).value_or(CommonLogic::OrderRequest{});
+    {
+      GameLogic::Universe answered = SaveAndLoad(game.universe);
+      Assert::IsTrue(answered.Submit(game.seat, refusal).has_value(), L"The last moment to answer");
+      Assert::IsTrue(answered.AdvanceTo(until + SimDuration::Hours(2)));
+      Assert::IsTrue(answered.Requests()[asked].answer == RequestAnswer::Refused && answered.Colonies()[0].plan == before);
+    }
+    Assert::IsTrue(game.universe.AdvanceTo(until));
+    game.universe = SaveAndLoad(game.universe);
+    Assert::IsFalse(game.universe.Submit(game.seat, refusal).has_value(), L"It is the governor's now");
+    Assert::IsTrue(standing() == CommonLogic::RequestStanding::WithGovernor);
+    Assert::IsTrue(game.Request(asked).state == RequestState::Open && game.Colony().plan == before);
+
+    // Marrow is about five light-minutes out: the governor has decided by then, and the word comes as far again.
+    for (SimTime at = until; game.Request(asked).state == RequestState::Open && at < until + SimDuration::Hours(1);
+         at = at + SimDuration::Minutes(1))
+    {
+      Assert::IsTrue(game.universe.AdvanceTo(at));
+    }
+    const SimTime takenBy = game.universe.Now();
+    Assert::IsTrue(takenBy > until + SimDuration::Minutes(1) && takenBy < until + SimDuration::Minutes(20));
+    Assert::IsTrue(game.Request(asked).state == RequestState::Closed && game.Request(asked).answer == RequestAnswer::Taken);
+    Assert::IsTrue(game.Colony().plan.project == ModuleKind::Defenses && game.Colony().plan.projectLevel == 1);
+    Assert::IsTrue(game.Colony().plan.dial == before.dial && game.Colony().plan.keepDays == before.keepDays);
+    Assert::IsTrue(standing() == CommonLogic::RequestStanding::WithGovernor, L"The word of it is on its way");
+    game.universe = SaveAndLoad(game.universe);
+    Assert::IsTrue(game.universe.AdvanceTo(takenBy + SimDuration::Minutes(20)));
+    Assert::IsTrue(standing() == CommonLogic::RequestStanding::Taken);
+    const CommonLogic::RequestReading* const reading = game.universe.View(game.seat).FindRequest(asked);
+    Assert::IsTrue(reading != nullptr && reading->received == game.Request(asked).heard && reading->told > reading->report.taken &&
+                   reading->report.taken > until && reading->report.plan == game.Colony().plan);
+    Assert::IsTrue(game.universe.View(game.seat).PlanOf(game.Colony().region).confirmed == game.Colony().plan);
+    Assert::AreEqual(game.universe.StateHash(), SaveAndLoad(game.universe).StateHash());
+
+    // A plan of the seat's that lands later is the one in force again.
+    {
+      GameLogic::Universe changed = SaveAndLoad(game.universe);
+      CommonLogic::OrderRequest change;
+      change.kind = CommonLogic::OrderKind::SetPlan;
+      change.recipient = game.Colony().region;
+      change.plan = before;
+      Assert::IsTrue(changed.Submit(game.seat, change).has_value());
+      Assert::IsTrue(changed.AdvanceTo(changed.Now() + SimDuration::Minutes(30)));
+      Assert::IsTrue(changed.Colonies()[0].plan == before && changed.View(game.seat).PlanOf(change.recipient).confirmed == before);
+    }
+
+    Assert::IsTrue(game.universe.AdvanceTo(game.RaidLands() + SimDuration::Hours(CommonLogic::OUTPOST_SIEGE_CLOCK_HOURS)));
+    Assert::AreEqual(1, game.universe.Outposts()[game.Colony().outpost].Level(ModuleKind::Defenses));
+    Assert::IsFalse(game.ColonySettlement().OutputStoppedAt(game.universe.Now()) || game.ColonySettlement().siegeSince.has_value());
+  }
+
+  // D431: another project sent to the colony is the seat's answer too, and the governor leaves it. A plan
+  // that keeps the project, and only turns the dial, is not.
+  TEST_METHOD(AnotherProjectSentIsAnAnswerToo)
+  {
+    for (const bool project : {false, true})
+    {
+      Game game = MakeGame(Temperament::Steady);
+      const std::uint32_t asked = game.AwaitRequest(RequestKind::Project, true, game.RaidLaunches() + SimDuration::Hours(1));
+      Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard + SimDuration::Hours(1)));
+      CommonLogic::OrderRequest change;
+      change.kind = CommonLogic::OrderKind::SetPlan;
+      change.recipient = game.Colony().region;
+      change.plan = game.Colony().plan;
+      change.plan.keepDays = 4;
+      if (project)
+      {
+        change.plan.project = ModuleKind::Habitat;
+        change.plan.projectLevel = 2;
+      }
+      Assert::IsTrue(game.universe.Submit(game.seat, change).has_value());
+      const CommonLogic::PlaceView& view = game.universe.View(game.seat);
+      Assert::IsTrue(CommonLogic::StandingOf(view, view.FindRequest(asked)->report, game.universe.Now()) ==
+                     (project ? CommonLogic::RequestStanding::Answered : CommonLogic::RequestStanding::Asks));
+      Assert::IsTrue(game.universe.AdvanceTo(CommonLogic::AnswerUntil(game.Request(asked)) + SimDuration::Hours(1)));
+      Assert::IsTrue((game.Request(asked).answer == RequestAnswer::Taken) == !project);
+      Assert::IsTrue(game.Colony().plan.project == (project ? ModuleKind::Habitat : ModuleKind::Defenses) &&
+                     game.Colony().plan.keepDays == 4);
+    }
+  }
+
   // ADR-071: Send on a project request builds on the plan the seat sent since, not the governor's.
   TEST_METHOD(AProjectIsDraftedOnTheSeatsLatestPlan)
   {

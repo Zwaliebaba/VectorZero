@@ -430,7 +430,7 @@ void Pair(const std::vector<Asked>& _on, const std::vector<Asked>& _off, std::in
 void LogArm(const char* _name, const std::vector<Asked>& _asked)
 {
   constexpr std::array<const char*, CommonLogic::REQUEST_KIND_COUNT> KINDS = {"reinforcements", "project", "goods", "found"};
-  constexpr std::array<const char*, CommonLogic::REQUEST_ANSWER_COUNT> ANSWERS = {"unanswered", "sent", "refused", "granted"};
+  constexpr std::array<const char*, CommonLogic::REQUEST_ANSWER_COUNT> ANSWERS = {"unanswered", "sent", "refused", "granted", "taken"};
   for (const Asked& asked : _asked)
   {
     const double day = (asked.drafted - GameLogic::FirstWeekTime(1, 0)).InHours() / 24.0 + 1.0;

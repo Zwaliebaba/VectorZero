@@ -345,7 +345,7 @@ private:
   /// The raids on their way here, each a star high beside the station that closes on it as its hour nears, with its
   /// name and that hour (D427), drawn at _seen of their strength. Returns where a tap on one leads: to it on the map.
   /// Its label keeps inside _region, clear of _marks and, where there is room, beside the station in _box.
-  std::optional<RailJump> ShowInbound(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const NeuronClient::Rect& _region,
+  std::optional<RailJump> ShowInbound(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const NeuronClient::Rect& _region, float _areaTop,
                                       const NeuronClient::Rect& _box, std::span<const NeuronClient::Rect> _marks, float _seen);
   /// What this frame lets the player hear (D329): Hearing(), from what ShowDockedShips and ShowShield drew.
   void Hear(const StationPlan& _plan, const StationCamera& _camera, double _turnRadians);

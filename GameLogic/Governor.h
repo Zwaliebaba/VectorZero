@@ -148,6 +148,11 @@ public:
   /// kind. Nothing for a region that is not a colony's.
   void AskOnSighting(Universe& _universe);
 
+  /// The seat's time to answer _request, for Defences against a raid, is over (D431): unanswered, the
+  /// governor makes it its project at once, closes the request, and tells the seat by light. Nothing
+  /// where an answer or another project has landed, or the raid could be there.
+  void TakeUnanswered(Universe& _universe, std::uint32_t _request);
+
   /// A colony's governor has finished _kind at _level: when that is its plan's project, it asks the
   /// seat for a new one, drafting the project's next level (D114, SB.6).
   void AskForANewProject(Universe& _universe, CommonLogic::ModuleKind _kind, std::int32_t _level);

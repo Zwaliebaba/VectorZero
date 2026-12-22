@@ -254,7 +254,7 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 | Tessaly beside it (D144) | The same settler, sent when the first Marrow send was, founds on day 47. Past B, as D144 said. |
 | D154 as it stood, for comparison | Run to day 21 with the raid launched on day 19, normal rushed and busy balanced found nothing by day 21, and no colony is governed for more than 2 days. |
 
-**What stays open.** The sack D150 describes does not happen to a played colony, since its governor digs in by itself; G1B shows whether players see the raid as a threat or a formality, and its logs are read for who was away between day 24 and day 26 (D267). Until G1B closes the raid stands as D150 and D213 have it. A governor that takes a request for Defences left unanswered for twelve hours is placed after G1B (D267). And B builds convoys that one run of six lands: whether the freighter, its research and the supply rules earn their place in B, rather than after it, is worth reading off G1B's logs.
+**What stays open.** The sack D150 describes does not happen to a played colony, since its governor digs in by itself; G1B shows whether players see the raid as a threat or a formality, and its logs are read for who was away between day 24 and day 26 (D267). Until G1B closes the raid stands as D150 and D213 have it. A governor that takes a request for Defences left unanswered for twelve hours was placed after G1B (D267); the owner took it up before, on 22 December 2026, and it is built (D431, `Stage-A.md` 2.3). And B builds convoys that one run of six lands: whether the freighter, its research and the supply rules earn their place in B, rather than after it, is worth reading off G1B's logs.
 
 ## 4. Open
 

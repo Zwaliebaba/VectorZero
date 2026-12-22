@@ -462,6 +462,27 @@ void Governor::AskOnSighting(Universe& _universe)
   }
 }
 
+void Governor::TakeUnanswered(Universe& _universe, std::uint32_t _request)
+{
+  CommonLogic::GovernorRequest& request = _universe.m_requests[_request];
+  const Colony* colony = _universe.ColonyOf(m_region);
+  if (colony == nullptr || request.state != CommonLogic::RequestState::Open || request.cleared || _universe.m_now >= request.raidArrives)
+  {
+    return;
+  }
+  CommonLogic::GovernorPlan plan = colony->plan;
+  plan.project = request.module;
+  plan.projectLevel = request.level;
+  if (!_universe.SetPlan(m_region, plan))
+  {
+    return;
+  }
+  request.state = CommonLogic::RequestState::Closed;
+  request.answer = CommonLogic::RequestAnswer::Taken;
+  _universe.TellRequest(_request);
+  BuildByPlan(_universe);
+}
+
 void Governor::AskForGoods(Universe& _universe)
 {
   if (_universe.ColonyOf(m_region) == nullptr)
@@ -1342,12 +1363,25 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
   case CommonLogic::OrderKind::SetPlan:
     // A colony's governor takes the plan the seat sent (D101), and builds by it at once (SB.5). A
     // region that is not a colony's, or a plan it cannot take, keeps the plan in force: it lapses.
-    lapsed = !_universe.SetPlan(m_region, _order.plan);
-    if (!lapsed)
     {
-      BuildByPlan(_universe);
+      const Colony* const colony = _universe.ColonyOf(m_region);
+      const std::optional<CommonLogic::GovernorPlan> before = colony != nullptr ? std::optional{colony->plan} : std::nullopt;
+      lapsed = !_universe.SetPlan(m_region, _order.plan);
+      if (!lapsed)
+      {
+        // Another project than the one in force is the seat's answer to what it was asked to build (D431).
+        if (before.has_value() && (before->project != _order.plan.project || before->projectLevel != _order.plan.projectLevel))
+        {
+          for (CommonLogic::GovernorRequest& request : _universe.m_requests)
+          {
+            request.cleared = request.cleared || (request.region == m_region && CommonLogic::IsTakenUnanswered(request) &&
+                                                  request.state != CommonLogic::RequestState::Closed);
+          }
+        }
+        BuildByPlan(_universe);
+      }
+      break;
     }
-    break;
   case CommonLogic::OrderKind::SetSupplyRule:
     // The region keeps so many days and sends the rest (D148, SB.4); a colony's rule is its plan's, so
     // there, and for a rule it cannot take, the order lapses.

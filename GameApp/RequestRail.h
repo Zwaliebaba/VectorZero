@@ -21,7 +21,7 @@ namespace GameApp
 [[nodiscard]] RailJump RequestJump(const CommonLogic::RequestReport& _report);
 
 /// The rail's items for the requests _feed's view has heard of and not answered.
-[[nodiscard]] std::vector<RailItem> RequestRailItems(const SeatFeed& _feed);
+[[nodiscard]] std::vector<RailItem> RequestRailItems(const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday);
 
 /// The request sheet of the universe's _request-th request, as the seat has heard of it, over the base
 /// _here reports: a drafted guard is altered on the send sheet only over its own base.
