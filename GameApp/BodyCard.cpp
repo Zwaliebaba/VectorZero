@@ -166,7 +166,9 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   card.look = DiscoveryLabel(_view, _brief.system, _body);
   if (const std::optional<CommonLogic::DiscoveryRecord> site = KnownSiteAt(_view, _brief.system, _body); !card.hasBase && site.has_value())
   {
-    card.mapLine += *site == CommonLogic::DiscoveryRecord::Hull ? L" · dark hull" : L" · signal heard";
+    card.mapLine += *site == CommonLogic::DiscoveryRecord::Hull        ? L" · dark hull"
+                    : *site == CommonLogic::DiscoveryRecord::Threshold ? L" · a door"
+                                                                       : L" · signal heard";
   }
 
   // What the survey found, for a surveyed body of the home group: its sites, how many are free, and

@@ -69,7 +69,7 @@ std::wstring QueueHeadingText(std::size_t _used, std::int32_t _slots, std::size_
 
 std::wstring TimeLeftText(const std::optional<std::wstring>& _upgradeTo, CommonLogic::SimDuration _left)
 {
-  const std::wstring left = DurationText(_left) + L" left";
+  const std::wstring left = _left > CommonLogic::SimDuration{} ? DurationText(_left) + L" left" : std::wstring(L"should be done");
   return _upgradeTo.has_value() ? *_upgradeTo + L" · " + left : left;
 }
 

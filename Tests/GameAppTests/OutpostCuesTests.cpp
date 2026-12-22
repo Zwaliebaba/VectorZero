@@ -204,6 +204,10 @@ public:
     Assert::AreEqual(std::wstring(L"Shipyard 2 · 1 h 7 min left"), GameApp::TimeLeftText(std::wstring(L"Shipyard 2"), left));
     Assert::AreEqual(std::wstring(L"1 h 7 min left"), GameApp::TimeLeftText(std::nullopt, left));
     Assert::AreEqual(std::wstring(L"52 min left"), GameApp::TimeLeftText(std::nullopt, SimDuration::Minutes(52)));
+    // By the last word from a far base, a job can be over before the word of it is here (D429).
+    Assert::AreEqual(std::wstring(L"should be done"), GameApp::TimeLeftText(std::nullopt, SimDuration{}));
+    Assert::AreEqual(std::wstring(L"Mine 2 · should be done"),
+                     GameApp::TimeLeftText(std::wstring(L"Mine 2"), SimDuration{} - SimDuration::Hours(4)));
   }
 };
 

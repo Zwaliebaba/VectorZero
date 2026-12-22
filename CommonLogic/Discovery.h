@@ -16,7 +16,8 @@ namespace CommonLogic
 
 /// The record an inspection at _body would find, as _view knows it: the mount at _home, the body the seat
 /// is told its run starts on, until it is heard; the crate at the body the signal was heard at, once the
-/// signal is heard and until the crate is; and the hull at the body the pad was seen on, in the same way.
+/// signal is heard and until the crate is; and the hull at the body the pad was seen on, and what the door
+/// opens on at the body the door was seen at, in the same way.
 /// Nothing anywhere else, and nothing for a record already heard.
 [[nodiscard]] std::optional<DiscoveryRecord> SiteToInspect(const PlaceView& _view, BodyId _body, BodyId _home) noexcept;
 

@@ -901,7 +901,7 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
 /// on day 1. The colony stands from day 7, and its outpost reports to the seat across its light delay
 /// (D250, ADR-066). The time the run is restored at, half a day after the founding, or nothing when a
 /// step is refused.
-[[nodiscard]] std::optional<CommonLogic::SimTime> HoldColonyAtMarrow(GameLogic::HostedRun& _run)
+[[nodiscard]] std::optional<CommonLogic::SimTime> HoldColonyAtMarrow(GameLogic::HostedRun& _run, bool _reach = false)
 {
   using CommonLogic::ModuleKind;
   using CommonLogic::SimDuration;
@@ -952,8 +952,8 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   {
     return std::nullopt;
   }
-  const auto lands = universe.SendShip(static_cast<std::uint32_t>(settler - ships.begin()), week.marrow, CommonLogic::ShipErrand::Found,
-                                       CommonLogic::Temperament::Steady);
+  const auto lands = universe.SendShip(static_cast<std::uint32_t>(settler - ships.begin()), _reach ? week.tessalyReach : week.marrow,
+                                       CommonLogic::ShipErrand::Found, CommonLogic::Temperament::Steady);
   if (!lands.has_value())
   {
     return std::nullopt;
@@ -1344,8 +1344,9 @@ void Usage()
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-colony|system-run-day14|system-run-raid-source|system-run-base-found|system-run-drives|system-run-strike|"
-    "system-run-inbound|system-run-raid-fought|system-run-strike-"
+    "system-run-offers|system-run-colony|system-run-reach|system-run-day14|system-run-raid-source|system-run-base-found|system-run-drives|"
+    "system-run-strike|"
+    "system-run-door|system-run-door-open|system-run-inbound|system-run-raid-fought|system-run-strike-"
     "won|"
     "system-run-strike-thrown|system-run-strike-lost|system-run-"
     "charter-<step>|system-"
@@ -1603,11 +1604,11 @@ int Run(int _argc, char** _argv)
     }
     now = Minutes(100);
   }
-  else if (scenario == "system-run-colony")
+  else if (scenario == "system-run-colony" || scenario == "system-run-reach")
   {
     // A far colony held (P-21): Marrow founded on day 7 and seen half a day later, its outpost on the
     // map at the age its report has when it lands (D250, ADR-066).
-    const std::optional<CommonLogic::SimTime> held = HoldColonyAtMarrow(run);
+    const std::optional<CommonLogic::SimTime> held = HoldColonyAtMarrow(run, scenario == "system-run-reach");
     if (!held.has_value())
     {
       return 1;
@@ -1647,10 +1648,12 @@ int Run(int _argc, char** _argv)
     now = scenario == "system-run-inbound" ? GameLogic::FirstWeekTime(5, 5, 40) : GameLogic::FirstWeekTime(5, 11, 40);
     run.CatchUp(now);
   }
-  else if (scenario == "system-run-radio" || scenario == "system-run-radio-crate" || scenario == "system-run-radio-hull")
+  else if (scenario == "system-run-radio" || scenario == "system-run-radio-crate" || scenario == "system-run-radio-hull" ||
+           scenario == "system-run-door" || scenario == "system-run-door-open")
   {
     // The missing radio (D423): the dark ship at Cradle inspected, then Veil surveyed, ten minutes after its
-    // signal was heard; the crate's record; and Marrow's, once its pad is seen and its hull inspected.
+    // signal was heard; the crate's record; and Marrow's, once its pad is seen and its hull inspected. Then the
+    // door at Tessaly Reach, seen, or looked at (D430).
     GameLogic::FirstWeek week =
       GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
     GameLogic::Universe& universe = week.universe;
@@ -1664,10 +1667,13 @@ int Run(int _argc, char** _argv)
     for (const auto& [body, errand] :
          {std::pair{week.cradle, CommonLogic::ShipErrand::Inspect}, std::pair{week.veil, CommonLogic::ShipErrand::Survey},
           std::pair{week.veil, CommonLogic::ShipErrand::Inspect}, std::pair{week.marrow, CommonLogic::ShipErrand::Survey},
-          std::pair{week.marrow, CommonLogic::ShipErrand::Inspect}})
+          std::pair{week.marrow, CommonLogic::ShipErrand::Inspect}, std::pair{week.tessalyReach, CommonLogic::ShipErrand::Survey},
+          std::pair{week.tessalyReach, CommonLogic::ShipErrand::Inspect}})
     {
       if ((body == week.veil && errand == CommonLogic::ShipErrand::Inspect && scenario == "system-run-radio") ||
-          (body == week.marrow && scenario == "system-run-radio-crate"))
+          (body == week.marrow && scenario == "system-run-radio-crate") ||
+          (body == week.tessalyReach && scenario == "system-run-radio-hull") ||
+          (body == week.tessalyReach && errand == CommonLogic::ShipErrand::Inspect && scenario == "system-run-door"))
       {
         break;
       }
@@ -1677,7 +1683,7 @@ int Run(int _argc, char** _argv)
       {
         return 1;
       }
-      now = *ends + CommonLogic::SimDuration::Minutes(10);
+      now = *ends + (body == week.tessalyReach ? CommonLogic::SimDuration::Hours(5) : CommonLogic::SimDuration::Minutes(10));
     }
     static_cast<void>(universe.AdvanceTo(now));
     const NeuronCore::SaveArchive saved = universe.Save();

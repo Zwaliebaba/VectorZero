@@ -23,11 +23,18 @@ using CommonLogic::SimTime;
 // An inspection on disk: its ship and its end.
 constexpr std::size_t INSPECTION_BYTES = 4 + 8;
 
-constexpr auto ALL_RECORDS = static_cast<std::uint8_t>((1U << CommonLogic::DISCOVERY_RECORD_COUNT) - 1);
-constexpr std::size_t SITE_COUNT = 3;
+static_assert(CommonLogic::DISCOVERY_RECORD_COUNT == 8, "A record more needs more flags, here and in the save.");
+constexpr std::size_t SITE_COUNT = 4;
+
+// The first five records are flags of the section's first byte; the rest, of the door's own.
+constexpr std::uint8_t FIRST_RECORDS = 0x1F;
+constexpr int FIRST_RECORD_COUNT = 5;
+constexpr std::uint8_t LATER_RECORDS = 0x07;
 
 // The bit of the flags on disk that says the pad's body follows the rack's.
 constexpr std::uint8_t PAD_KEPT = 0x80;
+// The bit that says the door's body and the later records' flags follow those.
+constexpr std::uint8_t DOOR_KEPT = 0x20;
 
 [[nodiscard]] constexpr std::uint8_t BitOf(DiscoveryRecord _record) noexcept
 {
@@ -55,6 +62,10 @@ std::optional<DiscoveryRecord> DiscoverySites::RecordAt(BodyId _body) const noex
   {
     return DiscoveryRecord::Hull;
   }
+  if (m_door.has_value() && _body == *m_door)
+  {
+    return DiscoveryRecord::Threshold;
+  }
   return std::nullopt;
 }
 
@@ -68,13 +79,18 @@ std::optional<DiscoveryRecord> DiscoverySites::FirstRecordAt(BodyId _body) const
   {
     return DiscoveryRecord::Pad;
   }
+  if (m_door.has_value() && _body == *m_door)
+  {
+    return DiscoveryRecord::Door;
+  }
   return std::nullopt;
 }
 
 bool DiscoverySites::IsOpen(DiscoveryRecord _record) const noexcept
 {
   return (_record != DiscoveryRecord::Crate || IsObserved(DiscoveryRecord::Signal)) &&
-         (_record != DiscoveryRecord::Hull || IsObserved(DiscoveryRecord::Pad));
+         (_record != DiscoveryRecord::Hull || IsObserved(DiscoveryRecord::Pad)) &&
+         (_record != DiscoveryRecord::Threshold || IsObserved(DiscoveryRecord::Door));
 }
 
 bool DiscoverySites::Knows(const Universe& _universe, CommonLogic::EmpireId _empire, BodyId _body)
@@ -109,7 +125,8 @@ bool DiscoverySites::Keep(Universe& _universe, CommonLogic::EmpireId _empire, Bo
 
 bool DiscoverySites::KeepPad(Universe& _universe, BodyId _pad)
 {
-  if (!m_kept || m_pad.has_value() || _pad == m_wreck || _pad == m_rack || _pad.index >= _universe.Truth().System().BodyCount())
+  if (!m_kept || m_pad.has_value() || _pad == m_wreck || _pad == m_rack || _pad == m_door ||
+      _pad.index >= _universe.Truth().System().BodyCount())
   {
     return false;
   }
@@ -119,6 +136,33 @@ bool DiscoverySites::KeepPad(Universe& _universe, BodyId _pad)
     Observe(_universe, DiscoveryRecord::Pad, _pad);
   }
   return true;
+}
+
+bool DiscoverySites::KeepDoor(Universe& _universe, BodyId _door, std::optional<BodyId> _fallen)
+{
+  if (!m_kept || m_door.has_value() || _door == m_wreck || _door == m_rack || _door == m_pad ||
+      _door.index >= _universe.Truth().System().BodyCount())
+  {
+    return false;
+  }
+  m_door = _door;
+  if (Knows(_universe, m_empire, _door))
+  {
+    Observe(_universe, DiscoveryRecord::Door, _door);
+  }
+  if (_fallen.has_value())
+  {
+    BaseFell(_universe, *_fallen);
+  }
+  return true;
+}
+
+void DiscoverySites::BaseFell(Universe& _universe, BodyId _body)
+{
+  if (m_door.has_value() && !IsObserved(DiscoveryRecord::Tally))
+  {
+    Observe(_universe, DiscoveryRecord::Tally, _body);
+  }
 }
 
 std::optional<SendRefusal> DiscoverySites::RefusalFor(const Universe& _universe, CommonLogic::EmpireId _empire, BodyId _here,
@@ -237,14 +281,16 @@ bool DiscoverySites::IsConsistent(const Universe& _universe, const PendingEvents
   }
   if (!m_kept)
   {
-    return m_observed == 0 && m_inspections.empty() && !m_pad.has_value();
+    return m_observed == 0 && m_inspections.empty() && !m_pad.has_value() && !m_door.has_value();
   }
   const std::size_t bodies = _universe.Truth().System().BodyCount();
-  if (m_wreck == m_rack || m_wreck.index >= bodies || m_rack.index >= bodies || m_observed > ALL_RECORDS ||
-      m_inspections.size() > SITE_COUNT || _pending.done != (1U << m_inspections.size()) - 1 ||
-      (IsObserved(DiscoveryRecord::Crate) && !IsOpen(DiscoveryRecord::Crate)) ||
+  if (m_wreck == m_rack || m_wreck.index >= bodies || m_rack.index >= bodies || m_inspections.size() > SITE_COUNT ||
+      _pending.done != (1U << m_inspections.size()) - 1 || (IsObserved(DiscoveryRecord::Crate) && !IsOpen(DiscoveryRecord::Crate)) ||
       (IsObserved(DiscoveryRecord::Hull) && !IsOpen(DiscoveryRecord::Hull)) || (IsObserved(DiscoveryRecord::Pad) && !m_pad.has_value()) ||
-      (m_pad.has_value() && (*m_pad == m_wreck || *m_pad == m_rack || m_pad->index >= bodies)))
+      (m_pad.has_value() && (*m_pad == m_wreck || *m_pad == m_rack || m_pad->index >= bodies)) ||
+      (IsObserved(DiscoveryRecord::Threshold) && !IsOpen(DiscoveryRecord::Threshold)) ||
+      ((m_observed & ~FIRST_RECORDS) != 0 && !m_door.has_value()) ||
+      (m_door.has_value() && (*m_door == m_wreck || *m_door == m_rack || m_door == m_pad || m_door->index >= bodies)))
   {
     return false;
   }
@@ -272,10 +318,15 @@ bool DiscoverySites::IsConsistent(const Universe& _universe, const PendingEvents
 
 void DiscoverySites::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  std::uint8_t flags = m_observed;
+  auto flags = static_cast<std::uint8_t>(m_observed & FIRST_RECORDS);
+  auto later = static_cast<std::uint8_t>(m_observed >> FIRST_RECORD_COUNT);
   if (m_pad.has_value())
   {
     flags |= PAD_KEPT;
+  }
+  if (m_door.has_value())
+  {
+    flags |= DOOR_KEPT;
   }
   _archive.Value(flags);
   _archive.Value(m_empire.index);
@@ -283,23 +334,30 @@ void DiscoverySites::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(m_rack.index);
   if (_archive.IsReading())
   {
-    m_observed = static_cast<std::uint8_t>(flags & ~PAD_KEPT);
+    m_observed = static_cast<std::uint8_t>(flags & FIRST_RECORDS);
     m_pad = (flags & PAD_KEPT) != 0 ? std::optional<BodyId>{BodyId{}} : std::nullopt;
+    m_door = (flags & DOOR_KEPT) != 0 ? std::optional<BodyId>{BodyId{}} : std::nullopt;
   }
   if (m_pad.has_value())
   {
     _archive.Value(m_pad->index);
   }
+  if (m_door.has_value())
+  {
+    _archive.Value(m_door->index);
+    _archive.Value(later);
+  }
   std::uint64_t count = m_inspections.size();
   _archive.Count(count, INSPECTION_BYTES);
   if (_archive.IsReading())
   {
-    if (!_archive.IsGood() || m_observed > ALL_RECORDS || count > SITE_COUNT)
+    if (!_archive.IsGood() || (flags & ~(FIRST_RECORDS | PAD_KEPT | DOOR_KEPT)) != 0 || later > LATER_RECORDS || count > SITE_COUNT)
     {
       _archive.Fail();
       return;
     }
     m_kept = true;
+    m_observed |= static_cast<std::uint8_t>(later << FIRST_RECORD_COUNT);
     m_inspections.assign(static_cast<std::size_t>(count), Inspection{});
   }
   for (Inspection& inspection : m_inspections)

@@ -81,6 +81,22 @@ Set aside, of the finding: a look of the Array spent on the traced place, which 
 
 **Through the wreck.** The premise gives Tessaly Reach no part. Premise A made it the first ruler's colony at the end of the collectors' chain; the wreck, as decided, says nothing about it (`Game/Story.md`, section 9). By D346, the owner's confirmation of 18 December 2026 of the leader's reading, the Reach is where a door into the Dark stands, and ring 4 is told there (`Game/Story-Arc.md`, section 2).
 
+**Decided (D429). A screen read from hours away tells no time as if it were now.** A colony can be founded at the Reach with the Governor's charter, by the rules as they stood. Its screen was made for Marrow, five minutes out, and told a job that had ended as "-4 h 39 min left".
+
+- **The report's age stands with the base's facts:** "Last report, 5 h old", and beside the name on a phone. It shows wherever the pool is a report and not live (D81).
+- **A job past its end reads "should be done".** The seat knows when it was due and has not heard that it is. In the queue's list it reads "done by now".
+- **The plan's button on a phone** drops the days kept, then the project, when its line has no room for them.
+
+Set aside: the colony shown as it probably is now, which would put a guess where every other screen has a report (statement 2).
+
+**Decided (D430). The base that falls points to the Reach, and the door stands there.** Three records, in the missing radio's form (`Game/Story.md`, section 4), give the player a reason to send something a month's flight away.
+
+- **They were counting.** The first raiders' base to fall holds tallies of what Cradle stores, how fast its help comes and at what odds it fights. A course on its chart table ends at Tessaly Reach, and the record shows the Reach on the map. A later base tells nothing more.
+- **A door at Tessaly Reach.** The first survey of the Reach, or the first founding there, sees it. It waits for no other record.
+- **It stands open.** A survey ship docked there looks at the door: 30 minutes and 0.2 propellant, as at any site.
+
+They give nothing but what they say, and no ship passes the door (D346). They do not say what the raiders are (D347), and they leave the old war out, because the build has not yet planted it. The words are the leader's, for the owner to edit. Set aside: the Reach's door hidden until a base falls, which would punish a player who went there first.
+
 ### What the premise does to the choice
 
 **Proposed, as a reading for the owner.** Under the wreck the two aims no longer weigh the same. The base carries the story's open question; Tessaly carries none. A player who follows the story is drawn to the base, so the story leans the choice there before G1B has given its answers. That is a bias in the evidence, not a reason: the three answers below are read as they come, and a player who names Tessaly unprompted counts for more because nothing in the story sent them there. Tessaly's part in the story has since been decided (D346). As worked out on 18 December 2026 the story gives both a part, in an order: the base says who the raiders are, and the Reach where they come from (`Game/Story-Arc.md`, section 4). None of it is in the build G1B is played on, so the three answers stay unprompted.
