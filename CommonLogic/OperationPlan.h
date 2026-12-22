@@ -123,6 +123,14 @@ struct BattleReport
   std::int32_t enemyLeft = 0;   // 0 when they were destroyed; otherwise they hold the field, or left it
   bool fought = false;          // neither side refused battle
   bool held = false;            // its own side holds the field
+  // What it took back from raiders destroyed at their own base, in tenths: its ships bring it home.
+  std::int64_t materialsTenths = 0;
+  std::int64_t propellantTenths = 0;
+
+  [[nodiscard]] bool HasLoot() const noexcept
+  {
+    return materialsTenths > 0 || propellantTenths > 0;
+  }
 
   [[nodiscard]] friend bool operator==(const BattleReport&, const BattleReport&) noexcept = default;
 

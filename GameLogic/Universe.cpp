@@ -3651,13 +3651,24 @@ void Universe::Fire(const Event& _event)
         {
           GovernorLands(carried->ship);
         }
-        // A guard ship back at its base, by whatever flight, is docked there: the base says so.
+        // A guard ship back at its base, by whatever flight, is docked there: the base says so, with what
+        // the ship took back from the raiders in its stores.
         const auto back = std::ranges::find_if(m_ships, [&](const Ship& _ship)
                                                { return _ship.kind == CommonLogic::ShipKind::Guard && _ship.force == force; });
         if (back != m_ships.end() && back->outpost < m_outposts.size() &&
             m_world.DockedAt(force, m_now) == m_world.SettlementAt(m_outposts[back->outpost].SettlementOf()).body)
         {
-          ReportOutposts(RegionOf(m_outposts[back->outpost]));
+          const CommonLogic::PlaceId region = RegionOf(m_outposts[back->outpost]);
+          const auto [materials, propellant] = m_world.UnloadCargo(force);
+          for (const auto& [resource, amount] :
+               {std::pair{CommonLogic::Resource::Materials, materials}, std::pair{CommonLogic::Resource::Propellant, propellant}})
+          {
+            if (const std::optional<std::uint32_t> store = StoreOf(region, resource); store.has_value() && amount > 0)
+            {
+              Deliver(*store, amount);
+            }
+          }
+          ReportOutposts(region);
         }
       }
     }

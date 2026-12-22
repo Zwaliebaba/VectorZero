@@ -29,11 +29,13 @@ constexpr int PASS_DOUBLINGS = 40;
 constexpr std::uint8_t FAILED_FLAG = 0x01;
 constexpr std::uint8_t LOST_FLAG = 0x02;
 constexpr std::uint8_t BATTLE_FLAG = 0x04;
+constexpr std::uint8_t LOOT_FLAG = 0x08; // with BATTLE_FLAG: what it took back follows the battle
 
 /// The byte of a moment that failed, was lost, or met an enemy, and the battle after it when it did.
 void SerializeMomentFlags(NeuronCore::SaveArchive& _archive, bool& _failed, bool& _lost, std::optional<BattleReport>& _battle)
 {
-  auto flags = static_cast<std::uint8_t>((_failed ? FAILED_FLAG : 0) | (_lost ? LOST_FLAG : 0) | (_battle.has_value() ? BATTLE_FLAG : 0));
+  auto flags = static_cast<std::uint8_t>((_failed ? FAILED_FLAG : 0) | (_lost ? LOST_FLAG : 0) | (_battle.has_value() ? BATTLE_FLAG : 0) |
+                                         (_battle.has_value() && _battle->HasLoot() ? LOOT_FLAG : 0));
   _archive.Value(flags);
   if (_archive.IsReading())
   {
@@ -45,13 +47,23 @@ void SerializeMomentFlags(NeuronCore::SaveArchive& _archive, bool& _failed, bool
       _battle.emplace();
     }
   }
-  if (flags > (FAILED_FLAG | LOST_FLAG | BATTLE_FLAG) || (_lost && !_failed))
+  const bool hasLoot = (flags & LOOT_FLAG) != 0;
+  if (flags > (FAILED_FLAG | LOST_FLAG | BATTLE_FLAG | LOOT_FLAG) || (_lost && !_failed) || (hasLoot && !_battle.has_value()))
   {
     _archive.Fail();
   }
   if (_battle.has_value())
   {
     _battle->Serialize(_archive);
+    if (hasLoot)
+    {
+      _archive.Value(_battle->materialsTenths);
+      _archive.Value(_battle->propellantTenths);
+      if (_battle->materialsTenths < 0 || _battle->propellantTenths < 0 || !_battle->HasLoot())
+      {
+        _archive.Fail();
+      }
+    }
   }
 }
 

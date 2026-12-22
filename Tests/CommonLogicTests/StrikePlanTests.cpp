@@ -203,6 +203,9 @@ public:
     mark.battle = CommonLogic::BattleReport{4, 3, 3, 0, true, true};
     read = markIn(bytesOf(mark));
     Assert::IsTrue(read.has_value() && read->battle == mark.battle && !read->failed);
+    mark.battle->propellantTenths = 62;
+    read = markIn(bytesOf(mark));
+    Assert::IsTrue(read.has_value() && read->battle == mark.battle);
     mark.battle->ownLeft = 5; // more than there were
     Assert::IsFalse(markIn(bytesOf(mark)).has_value());
 

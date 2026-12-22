@@ -476,6 +476,8 @@ A save from before it is given the sources its seats' tracks show as it loads, s
 
 **Extended by D420 (ADR-092, 22 December 2026).** The report of a strike, in format 15. No byte moves and every earlier save still loads. The byte that says a moment failed, in an operation report and in a mark of an order's record, was 0 or 1. It is now flags: 1 failed, 2 lost, 4 a battle follows at once: four `i32` (own before and left, enemy before and left) and two `bool` (fought, held). Lost without failed, any other bit, and a side with more left than it had are refused. An operation's step event may hold 7, 8 or 9.
 
+**Extended by D421 (ADR-092, 22 December 2026).** What a strike took back, in format 15. Bit 8 of the same byte, only with bit 4, says that two `i64` follow the battle: materials and propellant, in tenths, neither below 0 and one above it. A battle without them keeps its bytes. The goods aboard are the force's cargo, saved since raiders first carried any.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

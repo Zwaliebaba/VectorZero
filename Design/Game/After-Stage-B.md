@@ -57,6 +57,8 @@ Under them it says when they land, when word of it comes, when they are home, an
 - **Ships that stay** report every later fight there in the same way.
 - **The base's ship list** follows each word, so ships thrown back are shown coming home.
 
+**Decided (D421). A strike that wins takes back what they stole.** Raiders carry their plunder home and keep it there. When a strike destroys them at their own base, what they carried goes aboard one of its ships, the report says how much, and the base's stores gain it as that ship lands. What the stores cannot hold is lost, as any delivery's is. If that ship is lost on the way, so are the goods.
+
 Set aside, of the report: the throw of the die, since the player sees no odds of winning before; and a guess at who struck when no word comes.
 
 Set aside: a return by a date, which D40 allows and the engine carries out, but the sheet does not offer, since the raiders' base cannot be besieged; and a chance of winning, since the seat does not know what it will meet.

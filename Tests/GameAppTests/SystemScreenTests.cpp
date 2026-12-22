@@ -826,6 +826,9 @@ public:
       Assert::AreEqual(std::wstring(), storyOf({{OperationMoment::Acts, at, at}}, RETURN), L"No word yet");
       Assert::AreEqual(std::wstring(L"Strike won at Veil|3 raiders destroyed, 1 ship lost.|The other 3 are coming home."),
                        storyOf(fought({4, 3, 3, 0, true, true}), RETURN));
+      Assert::AreEqual(std::wstring(L"Strike won at Veil|3 raiders destroyed, 1 ship lost. They took back 14.0 materials and 6.2 "
+                                    L"propellant.|The other 3 are coming home."),
+                       storyOf(fought({4, 3, 3, 0, true, true, 140, 62}), RETURN));
       Assert::AreEqual(std::wstring(L"Strike won at Veil|1 raider destroyed, no ship lost.|All 4 hold the place."),
                        storyOf(fought({4, 4, 1, 0, true, true}), STAY));
       Assert::AreEqual(

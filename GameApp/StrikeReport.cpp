@@ -78,6 +78,21 @@ constexpr float LOST_PIP_ALPHA = 0.55f; // a ship lost: its outline alone
   return std::format(L"{} {}.", who, _left == 1 ? _one : _many);
 }
 
+/// "14 materials and 6.2 propellant", or the one there is.
+[[nodiscard]] std::wstring LootText(const CommonLogic::BattleReport& _battle)
+{
+  std::wstring text;
+  if (_battle.materialsTenths > 0)
+  {
+    text = TenthsText(_battle.materialsTenths) + L" materials";
+  }
+  if (_battle.propellantTenths > 0)
+  {
+    text += (text.empty() ? L"" : L" and ") + TenthsText(_battle.propellantTenths) + L" propellant";
+  }
+  return text;
+}
+
 [[nodiscard]] std::wstring_view MomentText(const Expectation& _mark) noexcept
 {
   switch (_mark.moment)
@@ -186,6 +201,10 @@ std::optional<StrikeStory> StrikeStoryOf(const OrderRecord& _record, const Commo
     story.after = story.home.has_value() ? AfterText(battle.ownLeft, ownLost > 0, L"is home", L"are home")
                                          : AfterText(battle.ownLeft, ownLost > 0, returns ? L"is coming home" : L"holds the place",
                                                      returns ? L"are coming home" : L"hold the place");
+    if (battle.HasLoot())
+    {
+      story.detail += L" They took back " + LootText(battle) + L".";
+    }
     return story;
   }
   story.bad = true;
@@ -233,7 +252,8 @@ void AppendStrikeNews(std::vector<RailItem>& _items, const SeatFeed& _feed, Comm
     {
       item.title = L"Strike home";
       const std::int64_t left = story->battle.has_value() ? story->battle->ownLeft : static_cast<std::int64_t>(story->sent);
-      item.detail = Counted(left, L"guard ship", L"guard ships") + L" back from " + story->place + L".";
+      item.detail = Counted(left, L"guard ship", L"guard ships") + L" back from " + story->place +
+                    (story->battle.has_value() && story->battle->HasLoot() ? L", with " + LootText(*story->battle) + L"." : L".");
       item.at = story->home;
       item.threat = false;
       item.headline = false;

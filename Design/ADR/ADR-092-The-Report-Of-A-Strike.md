@@ -1,6 +1,6 @@
 # ADR-092 — The report of a strike
 
-Status: accepted for review, 22 December 2026. Built by D420. Amends ADR-006 ("Extended by D420") and ADR-012 (silence).
+Status: accepted for review, 22 December 2026. Built by D420, extended by D421. Amends ADR-006 ("Extended by D420") and ADR-012 (silence).
 
 ## Context
 
@@ -20,6 +20,8 @@ An operation report said that its force fought, and gave its own strength after.
 
 **The client works out nothing.** `GameApp/StrikeReport` reads the marks of the order's record, and puts them into words for the rail, the card and the sheet. `RailItem::headline` puts a piece of news above the offers.
 
+**What the raiders stole changes hands (D421).** Raiders already carry their plunder as `Force::cargoMaterialsTenths` and `cargoPropellantTenths`, and nothing read it once they were home. When a cornered side is destroyed, `World::TakeCargo` moves what its forces carried to the last force of the winning side still standing, since losses fall on the first. The clash and the battle report say how much. A guard ship that lands at its base, by whatever flight, delivers its cargo to the region's stores (`Universe::Deliver`).
+
 ## What was measured
 
 Nothing here has a cost worth a figure: a clash is a few numbers, made only where hostile sides meet. The outcomes are ADR-091's table. In the preview's first week, a strike landing on day 12 meets a guard of 3: four ships win and lose one; three are thrown back with two left on each side; one is destroyed, and is counted lost.
@@ -27,6 +29,7 @@ Nothing here has a cost worth a figure: a clash is a few numbers, made only wher
 ## Tests
 
 - `GameLogicTests/StrikeTests.cpp`: the battle in the word of a strike won, lost and turned back; the base's list after it; a strike with none left, before and after its region says so, and from a save made in the silence; ships that stay, through a later fight won and one lost.
+- `GameLogicTests/StrikeTests.cpp`, for D421: a raider plunders Cradle and goes home, a strike destroys it there, and the stores gain what it took.
 - `CommonLogicTests/StrikePlanTests.cpp`: a mark's and a report's bytes with a battle and without, and what is refused.
 - `GameAppTests/SystemScreenTests.cpp`: the words of each outcome; the rail's headline, the card's guard, and the report sheet on phone and tablet.
 - `Tools/ScreenPreview/Shoot.py`: `{d,t,p}-strike-won`, `t-strike-won-rail`, `t-strike-thrown` and `t-strike-lost`.
