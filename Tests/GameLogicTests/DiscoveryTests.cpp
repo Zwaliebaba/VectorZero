@@ -276,11 +276,12 @@ struct Game
 /// The ship _ship of the home base, as the seat's latest report of the base has it.
 [[nodiscard]] CommonLogic::ShipReport Reported(const CommonLogic::PlaceView& _view, std::uint32_t _ship)
 {
-  if (_view.Outposts().empty())
+  const auto outposts = _view.Outposts();
+  if (outposts.empty())
   {
     throw std::logic_error("No base has reported.");
   }
-  const std::vector<CommonLogic::ShipReport>& fleet = _view.Outposts().front().report.fleet;
+  const std::vector<CommonLogic::ShipReport>& fleet = outposts.front().report.fleet;
   const auto found = std::ranges::find(fleet, _ship, &CommonLogic::ShipReport::ship);
   if (found == fleet.end())
   {
