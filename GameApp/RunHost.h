@@ -19,6 +19,7 @@ struct RunResume
 {
   ClockAnchor anchor;
   RunMarks marks;
+  CommonLogic::SimTime savedAt; // the last moment of the visit it was saved in
 };
 
 /// What the host's last catch-up covered, for the launch's timeline (ADR-081): the sim time it stepped across, in hours,

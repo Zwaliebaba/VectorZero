@@ -207,6 +207,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ArdenTests.cpp" />
+    <ClCompile Include="ChronicleTests.cpp" />
     <ClCompile Include="DeskTests.cpp" />
     <ClCompile Include="FightTests.cpp" />
     <ClCompile Include="FlightTests.cpp" />

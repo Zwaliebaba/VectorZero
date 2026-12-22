@@ -5,7 +5,9 @@
 #include "SaveArchive.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <initializer_list>
+#include <iterator>
 #include <optional>
 #include <utility>
 #include <variant>
@@ -243,6 +245,10 @@ void PlaceView::Receive(const Message& _message, SimTime _received)
 void PlaceView::Receive(const LastTransmission& _transmission, SimTime _received)
 {
   m_lastTransmissions.push_back(LastTransmissionReading{_transmission, _received});
+  if (m_chronicle.has_value())
+  {
+    m_chronicle->Hear(_transmission, _received);
+  }
 }
 
 void PlaceView::Receive(const ForceReport& _report, SimTime _asOf, SimTime _received)
@@ -328,10 +334,24 @@ void PlaceView::Receive(const OutpostReport& _report, SimTime _received)
     std::ranges::lower_bound(m_outposts, _report.outpost, {}, [](const OutpostReading& _held) { return _held.report.outpost; });
   if (reading == m_outposts.end() || reading->report.outpost != _report.outpost)
   {
+    // The first of them is where the run starts; any after it was founded.
+    if (m_chronicle.has_value() && !m_outposts.empty())
+    {
+      m_chronicle->Add({ChronicleKind::Founded, 0, 0, _report.body, _report.asOf, _received});
+    }
     m_outposts.insert(reading, OutpostReading{_report, _received});
   }
   else if (reading->report.asOf <= _report.asOf)
   {
+    if (m_chronicle.has_value())
+    {
+      std::vector<std::uint32_t> known;
+      for (const OutpostReading& outpost : m_outposts)
+      {
+        std::ranges::transform(outpost.report.fleet, std::back_inserter(known), &ShipReport::ship);
+      }
+      m_chronicle->Compare(reading->report, _report, _received, known);
+    }
     *reading = OutpostReading{_report, _received};
   }
 }
@@ -378,6 +398,10 @@ void PlaceView::Receive(const SurveyReport& _report, SimTime _received)
   const auto reading = PlaceFor(m_surveys, _report.body, [](const SurveyReading& _held) { return _held.report.body; });
   if (reading == m_surveys.end() || reading->report.body != _report.body)
   {
+    if (m_chronicle.has_value())
+    {
+      m_chronicle->Add({ChronicleKind::Surveyed, 0, 0, _report.body, _report.surveyed, _received});
+    }
     m_surveys.insert(reading, SurveyReading{_report, _received});
   }
   else if (reading->report.surveyed <= _report.surveyed)
@@ -406,6 +430,12 @@ void PlaceView::Receive(const ResearchReport& _report, SimTime _received)
   // The latest of the research's reports: one sent earlier that arrives later changes nothing.
   if (!m_research.has_value() || m_research->report.asOf <= _report.asOf)
   {
+    if (m_chronicle.has_value())
+    {
+      const OutpostReading* lab = FindOutpost(_report.outpost);
+      m_chronicle->Compare(m_research.has_value() ? m_research->report : ResearchReport{}, _report,
+                           lab != nullptr ? lab->report.body : BodyId{}, _received);
+    }
     m_research = ResearchReading{_report, _received};
   }
 }
@@ -447,6 +477,10 @@ void PlaceView::Receive(const RaidSourceReport& _report, SimTime _received)
   const auto reading = PlaceFor(m_raidSources, _report.body, [](const RaidSourceReading& _held) { return _held.report.body; });
   if (reading == m_raidSources.end() || reading->report.body != _report.body)
   {
+    if (m_chronicle.has_value())
+    {
+      m_chronicle->Add({ChronicleKind::Traced, 0, 0, _report.body, _report.lit, _received});
+    }
     m_raidSources.insert(reading, RaidSourceReading{_report, _received});
   }
   else if (reading->report.lit < _report.lit)
@@ -482,6 +516,10 @@ void PlaceView::Receive(const DiscoveryReport& _report, SimTime _received)
   const auto reading = PlaceFor(m_discoveries, _report.record, [](const DiscoveryReading& _held) { return _held.report.record; });
   if (reading == m_discoveries.end() || reading->report.record != _report.record)
   {
+    if (m_chronicle.has_value())
+    {
+      m_chronicle->Add({ChronicleKind::Found, static_cast<std::uint8_t>(_report.record), 0, _report.body, _report.observed, _received});
+    }
     m_discoveries.insert(reading, DiscoveryReading{_report, _received});
   }
 }
@@ -498,6 +536,68 @@ void PlaceView::SerializeDiscoveries(NeuronCore::SaveArchive& _archive)
       !StrictlyRising(m_discoveries, [](const DiscoveryReading& _reading) { return _reading.report.record; }))
   {
     _archive.Fail();
+  }
+}
+
+bool PlaceView::KeepChronicle()
+{
+  if (m_chronicle.has_value())
+  {
+    return false;
+  }
+  Chronicle& chronicle = m_chronicle.emplace();
+  for (const SurveyReading& survey : m_surveys)
+  {
+    chronicle.Add({ChronicleKind::Surveyed, 0, 0, survey.report.body, survey.report.surveyed, survey.received});
+  }
+  for (const RaidSourceReading& source : m_raidSources)
+  {
+    chronicle.Add({ChronicleKind::Traced, 0, 0, source.report.body, source.report.lit, source.received});
+  }
+  for (const DiscoveryReading& discovery : m_discoveries)
+  {
+    chronicle.Add({ChronicleKind::Found, static_cast<std::uint8_t>(discovery.report.record), 0, discovery.report.body,
+                   discovery.report.observed, discovery.received});
+  }
+  for (const LastTransmissionReading& last : m_lastTransmissions)
+  {
+    chronicle.Hear(last.transmission, last.received);
+  }
+  for (const OrderRecord& record : m_orders)
+  {
+    for (const Expectation& mark : record.expected)
+    {
+      if (mark.heard.has_value() && record.order.operation.FliesTogether())
+      {
+        OperationReport report;
+        report.moment = mark.moment;
+        report.at = std::min(mark.at, *mark.heard);
+        report.body = record.order.operation.target;
+        report.lost = mark.lost;
+        report.battle = mark.battle;
+        chronicle.Hear(report, *mark.heard);
+      }
+    }
+  }
+  chronicle.Order();
+  return true;
+}
+
+void PlaceView::SerializeChronicle(NeuronCore::SaveArchive& _archive)
+{
+  bool kept = m_chronicle.has_value();
+  _archive.Value(kept);
+  if (_archive.IsReading())
+  {
+    m_chronicle.reset();
+    if (kept && _archive.IsGood())
+    {
+      m_chronicle.emplace();
+    }
+  }
+  if (m_chronicle.has_value())
+  {
+    m_chronicle->Serialize(_archive);
   }
 }
 
@@ -552,6 +652,10 @@ void PlaceView::Receive(const SituationReport& _report, SimTime _received)
   const auto reading = PlaceFor(m_situations, wanted, key);
   if (reading == m_situations.end() || key(*reading) != wanted)
   {
+    if (m_chronicle.has_value())
+    {
+      m_chronicle->Compare(nullptr, _report, _received);
+    }
     m_situations.insert(reading, SituationReading{_report, _received});
     return;
   }
@@ -562,6 +666,10 @@ void PlaceView::Receive(const SituationReport& _report, SimTime _received)
   { return (_situation.ended.has_value() ? 2 : 0) + (_situation.applied.has_value() ? 1 : 0); };
   if (progress(held) <= progress(heard))
   {
+    if (m_chronicle.has_value())
+    {
+      m_chronicle->Compare(&reading->report, _report, _received);
+    }
     *reading = SituationReading{_report, _received};
   }
 }
@@ -586,6 +694,10 @@ void PlaceView::Receive(const OperationReport& _report, SimTime _received)
     // The word fills the first open mark of its moment; a moment that was not expected, such as the
     // return after an engagement, is added as it is heard. Word that it could not be done fills the
     // marks after it too: nothing more is coming, and that is not silence.
+    if (m_chronicle.has_value())
+    {
+      m_chronicle->Hear(_report, _received);
+    }
     std::vector<Expectation>& marks = record->expected;
     auto mark =
       std::ranges::find_if(marks, [&](const Expectation& _mark) { return _mark.moment == _report.moment && !_mark.heard.has_value(); });

@@ -517,3 +517,5 @@ The anchor is the client's and lives in `GameApp`, so in the one-process MVP it 
 
 - Text formats and general-purpose serialization libraries (R14).
 - Loading a save from another version, or from a build that does not know one of its event kinds.
+
+**Extended by D426 (ADR-096, 22 December 2026).** The seat's chronicle, in format 15, as the last section of a universe that keeps the missing radio's sites: for each place a flag, 1 where it keeps one, and then a count and 21 bytes an entry, its kind (0 to 11), what it is of, an amount, a body and the two times, happened and heard. A value outside its kind's range, an entry heard before it happened and entries out of the order heard are refused. A save without the section loads and saves again byte for byte; the first week gains it as it is restored.

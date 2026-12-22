@@ -123,4 +123,8 @@ bool CarryIntoLaterBases(FirstWeek& _week);
 /// and nothing changed, when the universe keeps them all already.
 bool CarryIntoDiscoveries(FirstWeek& _week);
 
+/// Gives a loaded week whose save is from before it the seat's chronicle, begun with what its view holds.
+/// False when it keeps one. After CarryIntoDiscoveries, whose sites are saved before it.
+bool CarryIntoChronicle(FirstWeek& _week);
+
 } // namespace GameLogic

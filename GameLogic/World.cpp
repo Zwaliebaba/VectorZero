@@ -2236,6 +2236,24 @@ void World::SerializeDiscoveries(NeuronCore::SaveArchive& _archive)
   }
 }
 
+bool World::KeepChronicle(CommonLogic::SeatId _seat)
+{
+  return _seat.index < m_seats.size() && m_places.at(m_seats[_seat.index].index).view.KeepChronicle();
+}
+
+void World::SerializeChronicles(NeuronCore::SaveArchive& _archive)
+{
+  for (Place& place : m_places)
+  {
+    place.view.SerializeChronicle(_archive);
+  }
+}
+
+bool World::KeepsChronicle() const noexcept
+{
+  return std::ranges::any_of(m_places, [](const Place& _place) { return _place.view.Chronicled() != nullptr; });
+}
+
 bool World::KnowsRaidSources() const noexcept
 {
   return std::ranges::any_of(m_places, [](const Place& _place) { return !_place.view.RaidSources().empty(); });
@@ -2550,6 +2568,13 @@ bool World::IsConsistent(SimTime _now) const
                                       _source.report.parent.index < m_system.GroupCount() && forceExists(_source.report.contact) &&
                                       _source.report.lit <= _now && _source.received <= _now;
                              }))
+    {
+      return false;
+    }
+    // What a chronicle tells of happened at a body, and was heard by now.
+    if (const CommonLogic::Chronicle* chronicle = place.view.Chronicled();
+        chronicle != nullptr && !std::ranges::all_of(chronicle->Entries(), [&](const CommonLogic::ChronicleEntry& _entry)
+                                                     { return _entry.body.index < bodies && _entry.heard <= _now; }))
     {
       return false;
     }

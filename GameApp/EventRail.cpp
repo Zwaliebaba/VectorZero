@@ -130,6 +130,10 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     card.tag = L"News";
     card.when = _item.at.has_value() ? ClockText(*_item.at, _now, _startSinceMonday) : std::wstring{};
     break;
+  case RailSection::Chronicle:
+    card.heading = RailHeading::News;
+    card.tag = _item.headline ? L"While you were away" : L"Log";
+    break;
   case RailSection::InFlight:
     card.heading = RailHeading::InFlight;
     card.tag = L"In flight";
@@ -362,6 +366,16 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     }
   }
 
+  // What came while the player was away stands over the day's headlines; the chronicle itself ends the Log (D426).
+  const std::vector<const RailItem*> chronicle = ofSection(RailSection::Chronicle);
+  for (const RailItem* item : chronicle)
+  {
+    if (item->headline)
+    {
+      cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+    }
+  }
+
   // News: the newest first; a headline stands above the offers, the rest under everything.
   std::vector<const RailItem*> news = ofSection(RailSection::News);
   std::ranges::stable_sort(news, std::ranges::greater{}, [](const RailItem* _item) { return _item->at.value_or(LONG_AGO); });
@@ -444,6 +458,13 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   for (const RailItem* item : news | std::views::take(_newsShown))
   {
     cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+  }
+  for (const RailItem* item : chronicle)
+  {
+    if (!item->headline)
+    {
+      cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+    }
   }
 
   // The jobs are due like the rest, for the next news, and so are the ships' landings and a colony's
@@ -839,11 +860,12 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
     {
       const std::uint64_t key = card.Key();
       const auto known = std::ranges::find(m_seenAt, key, &std::pair<std::uint64_t, double>::first);
-      if (!first && !highlight && known == m_seenAt.end())
+      const bool isOld = first || card.jump.kind == RailJump::Kind::Chronicle; // its words change as it is read
+      if (!isOld && !highlight && known == m_seenAt.end())
       {
         highlight = key;
       }
-      seen.emplace_back(key, known != m_seenAt.end() ? known->second : first ? *m_clock - NeuronClient::MOTION_NEW_ITEM_SECONDS : *m_clock);
+      seen.emplace_back(key, known != m_seenAt.end() ? known->second : isOld ? *m_clock - NeuronClient::MOTION_NEW_ITEM_SECONDS : *m_clock);
     }
     m_seenAt = std::move(seen);
     if (m_attentionRose && !cards.empty())

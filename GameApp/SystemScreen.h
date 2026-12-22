@@ -7,6 +7,7 @@
 #include "Cues.h"
 #include "SendSheet.h"
 #include "StrikeSheet.h"
+#include "ChronicleSheet.h"
 #include "DiscoverySheet.h"
 #include "EventRail.h"
 #include "Framing.h"
@@ -271,12 +272,14 @@ private:
   [[nodiscard]] bool HasOrderSheet() const noexcept
   {
     return m_send.Request().has_value() || m_strike.Target().has_value() || m_strikeReport.Order().has_value() ||
-           m_discovery.Body().has_value();
+           m_discovery.Body().has_value() || m_chronicle.IsOpen();
   }
   void ShowStrikeReport(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame,
                         CommonLogic::SimDuration _startSinceMonday);
   void ShowDiscovery(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame,
                      CommonLogic::SimDuration _startSinceMonday, SystemScreenResult& _result);
+  void ShowChronicle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame,
+                     CommonLogic::SimDuration _startSinceMonday);
   void ShowStrike(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                   SystemScreenResult& _result);
   void ShowSend(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
@@ -304,10 +307,12 @@ private:
   Settings m_settings;
   std::vector<CueCard> m_cueCards;
   std::optional<BaseHearing> m_baseHearing;
-  DiscoverySheet m_discovery;       // over the map, opened by the story's news or a body's card (D423)
-  StrikeReportSheet m_strikeReport; // over the map, opened by a strike's news or its body's card (D420)
-  StrikeSheet m_strike;             // over the map, opened by the raiders' base's "Plan a strike" (D419)
-  SendSheet m_send;                 // over the map, opened by the card's "Send a ship here" (D166)
+  ChronicleSheet m_chronicle;           // over the map, opened by the Log's card (D426)
+  std::optional<Absence> m_readAbsence; // the absence whose entries the player has opened
+  DiscoverySheet m_discovery;           // over the map, opened by the story's news or a body's card (D423)
+  StrikeReportSheet m_strikeReport;     // over the map, opened by a strike's news or its body's card (D420)
+  StrikeSheet m_strike;                 // over the map, opened by the raiders' base's "Plan a strike" (D419)
+  SendSheet m_send;                     // over the map, opened by the card's "Send a ship here" (D166)
   SystemZoom m_zoom;
   SystemLayout m_layout;
   std::optional<BodyCard> m_card;

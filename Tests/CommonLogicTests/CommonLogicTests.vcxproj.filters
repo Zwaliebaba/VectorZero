@@ -53,6 +53,9 @@
     <ClCompile Include="ArdenTests.cpp">
       <Filter>Space</Filter>
     </ClCompile>
+    <ClCompile Include="ChronicleTests.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
     <ClCompile Include="DeskTests.cpp">
       <Filter>Desk</Filter>
     </ClCompile>

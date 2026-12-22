@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Chronicle.h"
 #include "Ids.h"
 #include "Message.h"
 #include "Order.h"
@@ -331,6 +332,15 @@ public:
   }
   [[nodiscard]] const DiscoveryReading* FindDiscovery(DiscoveryRecord _record) const noexcept;
 
+  /// What the place has heard happen, where it keeps a chronicle; null where it does not.
+  [[nodiscard]] const Chronicle* Chronicled() const noexcept
+  {
+    return m_chronicle.has_value() ? &*m_chronicle : nullptr;
+  }
+  /// Starts keeping a chronicle, with what the view still holds the time of: its surveys, raid sources
+  /// and discoveries, the fights of its strikes, and the settlements that fell. False when it keeps one.
+  bool KeepChronicle();
+
   /// Where _track puts its contact at _at, by the one rule, against the place's cover.
   [[nodiscard]] TrackAssessment Assess(const Track& _track, SimTime _at, const StarSystem& _system) const;
 
@@ -351,6 +361,10 @@ public:
   /// The discovery readings, which the universe saves last of all, after the raiders' bases, and only where
   /// it keeps the sites they are found at, so that a save without them reads unchanged.
   void SerializeDiscoveries(NeuronCore::SaveArchive& _archive);
+
+  /// The chronicle, which the universe saves last of all, after the discovery readings, and only where a
+  /// place keeps one, so that a save without any reads unchanged.
+  void SerializeChronicle(NeuronCore::SaveArchive& _archive);
 
 private:
   /// The plans of _kind sent to _recipient, as PlanOf reads them.
@@ -389,6 +403,7 @@ private:
   std::vector<RequestReading> m_requests;               // in the order of the universe's requests
   std::vector<RaidSourceReading> m_raidSources;         // in the order of their bodies
   std::vector<DiscoveryReading> m_discoveries;          // in the order of their records
+  std::optional<Chronicle> m_chronicle;                 // where the place keeps one
 };
 
 } // namespace CommonLogic

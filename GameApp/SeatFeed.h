@@ -10,6 +10,7 @@
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "Tuning.h"
+#include "VisitTracker.h"
 
 #include <cstdint>
 #include <functional>
@@ -29,7 +30,7 @@ struct SeatFeed
   CommonLogic::SimTime now;
   CommonLogic::SeatLocation location;
   std::int32_t delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS;
-  std::optional<CommonLogic::SimTime> lastVisit; // when the last visit to end began, from VisitTracker
+  std::optional<Absence> absence; // the last time the player was away, once back; from VisitTracker
   // When the run starts, counted from the Monday 00:00 of its first day, for every clock the map reads:
   // 07:00 for the Ruler's Desk (MvpPlan 3.2), FIRST_WEEK_START_HOUR for the first week (ADR-035).
   CommonLogic::SimDuration startSinceMonday = CommonLogic::SimDuration::Hours(RUN_START_HOUR);

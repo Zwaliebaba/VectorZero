@@ -155,22 +155,26 @@ public:
     AssertAt(At(60), Held(visits.Asking()).start);
   }
 
-  // "Since {last visit}" is the start of the last visit to end (Archive/Interface.md 5.2): during the
-  // second visit, the first's start; after it, the second's; none in a new run.
-  TEST_METHOD(TheLastVisitsStartIsKeptUntilANewRun)
+  // "Since {last visit}" counts from the end of the visit before this one (D426), through a launch between
+  // them; none in a run's first visit.
+  TEST_METHOD(TheTimeAwayIsKeptUntilANewRun)
   {
     VisitTracker visits;
-    Assert::IsFalse(visits.LastStart().has_value());
     visits.Attend(At(0));
-    Assert::IsFalse(visits.LastStart().has_value(), L"the visit in progress is not the last");
+    Assert::IsFalse(visits.LastAbsence().has_value(), L"the first visit of a run");
     visits.Leave(At(4));
+    visits.Attend(At(5));
+    Assert::IsFalse(visits.LastAbsence().has_value(), L"back so soon, the visit goes on");
+    visits.Leave(At(6));
     visits.Attend(At(60));
-    AssertAt(At(0), Held(visits.LastStart()));
-    visits.Leave(At(70));
-    visits.Tick(At(70 + AWAY_MINUTES));
-    AssertAt(At(60), Held(visits.LastStart()));
+    Assert::IsTrue(visits.LastAbsence() == GameApp::Absence{At(6).sim, At(60).sim});
     visits.ForgetLast();
-    Assert::IsFalse(visits.LastStart().has_value());
+    Assert::IsFalse(visits.LastAbsence().has_value());
+
+    VisitTracker launched;
+    launched.ResumeFrom(At(70).sim);
+    launched.Attend(At(500));
+    Assert::IsTrue(launched.LastAbsence() == GameApp::Absence{At(70).sim, At(500).sim});
   }
 
   TEST_METHOD(IdleEndsTheVisitAtItsLastInput)

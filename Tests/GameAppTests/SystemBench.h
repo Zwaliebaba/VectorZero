@@ -110,6 +110,7 @@ public:
     feed.brief = &brief;
     feed.system = &valen;
     feed.now = now;
+    feed.absence = absence;
     feed.location = {cradle, std::nullopt};
     feed.delayScaleHundredths = delayScaleHundredths;
     return feed;
@@ -381,6 +382,7 @@ public:
   CommonLogic::SeatBrief brief;
   CommonLogic::PlaceView view;
   CommonLogic::SimTime now;
+  std::optional<GameApp::Absence> absence;
   std::int32_t delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS; // the run's (Game/System-Map.md 2.19, "the three figures")
   GameApp::SystemScreen screen;
   bool motion = false;

@@ -803,6 +803,7 @@ struct RunSystemScene
   std::vector<CommonLogic::BriefForce> heardNames;
   CommonLogic::PlaceView heardView;
   CommonLogic::SeatBrief heardBrief;
+  std::optional<GameApp::Absence> absence;
 
   Screen MakeScreen()
   {
@@ -832,6 +833,7 @@ struct RunSystemScene
       seat.system = &known.Of(run.Brief().system, seat.view, now);
       seat.location = run.SeatNow();
       seat.now = now;
+      seat.absence = absence;
       seat.delayScaleHundredths = run.DelayScaleHundredths();
       screen.SetStation(StationTable());
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), seat, orders, wallMilliseconds));
@@ -1547,7 +1549,14 @@ int Run(int _argc, char** _argv)
     Usage();
     return 2;
   }
-  const std::string scenario = _argv[1];
+  std::string scenario = _argv[1];
+  // Any run of the system screen with "-away" after it is come back to, after three days (D426).
+  constexpr std::string_view AWAY = "-away";
+  const bool away = scenario.ends_with(AWAY);
+  if (away)
+  {
+    scenario.resize(scenario.size() - AWAY.size());
+  }
   const std::string size = _argv[2];
 
   // The first week's scenes, over a real HostedRun, and the base fixture's (ADR-030). The seat
@@ -1970,6 +1979,10 @@ int Run(int _argc, char** _argv)
   else if (scenario.starts_with("system-run"))
   {
     runSystem.emplace(run, now);
+    if (away)
+    {
+      runSystem->absence = GameApp::Absence{now - CommonLogic::SimDuration::Days(3), now};
+    }
     if (scenario == "system-run-shadow" || scenario == "system-run-scout-home")
     {
       // The first week has no guard (D415): one of two told of on top, away on its trip from Cradle. A

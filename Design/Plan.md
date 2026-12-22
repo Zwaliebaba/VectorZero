@@ -171,9 +171,9 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
 | A-01 | A governor takes a request for Defences left unanswered for twelve hours, and reports it "answered by your governor: keep or change" | P-10; D267 | the core, the save | G-03's logs | open |
-| A-02 | A record the client keeps beside the save, with its ADR | Q-15; `Archive/UIImprovementReview.md:90` | a new file format | Q-15 | open |
-| A-03 | What changed since the last visit: an hour on each line, "Since Wed 19:20", one line on arrival, a mark lit once | P-05 | screens | A-02 | open |
-| A-04 | The chronicle, as one page | P-15; D48 | screens | A-02 | open |
+| A-02 | A record the client keeps beside the save, with its ADR | Q-15; `Archive/UIImprovementReview.md:90` | a new file format | Q-15 | built in the save and not beside it (D426, ADR-096) |
+| A-03 | What changed since the last visit: an hour on each line, "Since Wed 19:20", one line on arrival, a mark lit once | P-05 | screens | A-02 | built (D426): one card on return, a ring on the page |
+| A-04 | The chronicle, as one page | P-15; D48 | screens | A-02 | built (D426) |
 | A-05 | The story's discoveries: the rule of a discovery, the first set written, leads drawn on the map | D274 | screens; the core; the save | A-04, N-03 | in part: the missing radio's five, from Cradle to Marrow (D423, D424); the rest of rings 1 and 2 is open |
 | A-06 | The offers that do nothing leave the stream, or become the leads of A-05 | P-02; D266 | the core | G-04 | open |
 | A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `Archive/UIImprovementReview.md:99` | screens | Q-16; after C-12 | open |
@@ -212,7 +212,6 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 | G0's debrief | Q-12, the hints; and whether the tutorial comes next (D174) | A-13 |
 | G1B's close | Q-13, the aim and its gate | S-01 to S-04, S-07 |
 | G1B's close | Q-14, the figures for D121 and for absence | S-05 |
-| G1B's close | Q-15, the record beside the save | A-02 to A-05 |
 | G1B's close | Q-16, Cradle's day; Q-17, a contact on the Outpost; Q-18, the phone's Outpost | A-07, A-08, A-09 |
 | G1B's close | Whether the hollow offers leave the stream or become leads | A-06 |
 | G1B's close | The story's open points (`Game/Story.md`, section 9; `Game/Story-Arc.md`, section 10) | A-05, S-04 |

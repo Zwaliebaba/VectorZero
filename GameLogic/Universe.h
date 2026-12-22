@@ -667,6 +667,13 @@ public:
     return m_discoverySites.KeepPad(*this, _pad);
   }
 
+  /// _seat's view keeps a chronicle from now on (PlaceView::KeepChronicle), in a universe that keeps the
+  /// sites of the missing radio, after which it is saved: the first week's.
+  bool KeepChronicle(CommonLogic::SeatId _seat)
+  {
+    return m_discoverySites.IsKept() && m_world.KeepChronicle(_seat);
+  }
+
   /// The universe format the save it was loaded from was written in: STAGE_A_UNIVERSE_FORMAT for a
   /// stage-A save lifted into B's build (SB.2), and this build's own otherwise, as for a universe
   /// that was built rather than loaded. It is not saved.

@@ -2927,6 +2927,11 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
       m_discoverySites.Serialize(_archive);
       m_world.SerializeDiscoveries(_archive);
     }
+    // The chronicles, last: a save from before them ends here.
+    if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : m_world.KeepsChronicle())
+    {
+      m_world.SerializeChronicles(_archive);
+    }
   }
   if (_archive.IsReading() && _archive.IsGood())
   {

@@ -93,12 +93,13 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
     {
       return std::nullopt;
     }
-    GameApp::RunResume resumed{file->anchor, file->marks};
+    GameApp::RunResume resumed{file->anchor, file->marks, {}};
     if (!run.Restore(std::move(file->universe), resumed.marks.delayScaleHundredths))
     {
       return std::nullopt;
     }
     client.Startup().Mark(L"run restored");
+    resumed.savedAt = run.Now();
     // A stage-A save lifted into B's build resumes where it was saved, not weeks on, and the pause
     // between the builds is logged (D155, SB.2).
     if (run.RestoredFromStageA())

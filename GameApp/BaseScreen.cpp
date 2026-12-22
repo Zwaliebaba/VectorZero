@@ -541,6 +541,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     break;
   case RailJump::Kind::Strike:
   case RailJump::Kind::Discovery:
+  case RailJump::Kind::Chronicle:
   case RailJump::Kind::Map:
     // The system screen takes the map; the base on its own has none.
     break;
@@ -585,6 +586,7 @@ bool BaseScreen::HintPrompts() const noexcept
   case RailJump::Kind::Request:
   case RailJump::Kind::Strike:
   case RailJump::Kind::Discovery:
+  case RailJump::Kind::Chronicle:
     break;
   }
   return false;

@@ -635,6 +635,7 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
     static_cast<void>(CarryIntoLaterBases(*week));
     // A save from before the sites of the missing radio were kept gains them too.
     static_cast<void>(CarryIntoDiscoveries(*week));
+    static_cast<void>(CarryIntoChronicle(*week));
     m_brief = BriefOf(*week);
     m_week = std::move(week);
   }
