@@ -1441,7 +1441,7 @@ public:
     Assert::IsTrue(universe.AdvanceTo(watched + SimDuration::Minutes(10)));
     Assert::IsTrue(told().by == CommonLogic::Surveyor::Buoy && told().surveyed == watched);
     Assert::AreEqual(0, universe.BerthsUsed(week.start.outpost), L"A buoy on watch holds no berth");
-    const CommonLogic::ShipReport& watching = universe.View(week.seat).Outposts().front().report.fleet.front();
+    const CommonLogic::ShipReport watching = universe.View(week.seat).Outposts().front().report.fleet.front();
     Assert::IsTrue(watching.status == CommonLogic::ShipStatus::Watching && watching.body == week.raiders.base);
     const SimTime ends = watched + SimDuration::Days(CommonLogic::BUOY_WATCH_DAYS);
     Assert::IsTrue(watching.ends == ends);
