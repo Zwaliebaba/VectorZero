@@ -122,10 +122,16 @@ namespace
 bool CarryIntoLaterBases(FirstWeek& _week)
 {
   Universe& universe = _week.universe;
+  if (universe.KeptBases().IsKept())
+  {
+    // Kept before the owner chose that they raid on.
+    const std::optional<SimTime> raids = RaidsFrom();
+    return raids.has_value() && universe.StartRaiderRaids(*raids);
+  }
   const World& world = universe.Truth();
   // The guard never leaves its base, so it is destroyed only where the base fell.
   const bool stands = _week.raiders.guard.index < world.ForceCount() && world.ForceAt(_week.raiders.guard).strengthPoints > 0;
-  return !universe.KeptBases().IsKept() && universe.KeepRaiderBases(_week.raiders.base, stands, RaidsFrom());
+  return universe.KeepRaiderBases(_week.raiders.base, stands, RaidsFrom());
 }
 
 bool CarryIntoDiscoveries(FirstWeek& _week)

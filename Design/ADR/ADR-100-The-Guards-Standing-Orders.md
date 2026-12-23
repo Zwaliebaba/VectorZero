@@ -41,5 +41,5 @@ The request closes as `RequestAnswer::Relieved`, which no order may carry, and h
 
 ## Not done here
 
-- Raiders that come for a convoy. Raids end with the first four weeks while `RAIDS_RECUR` is off, so relief has the raid of day 24 to answer, and escorts meet only raiders already at the far end.
+- Raiders that come for a convoy. Raids end with the first four weeks while `RAIDS_RECUR` is off, so relief has the raid of day 24 to answer, and escorts meet only raiders already at the far end. *Since D435 raids go on, at the home alone, so both still wait for raiders that come for a colony or a convoy.*
 - Running dark, which stays hidden.

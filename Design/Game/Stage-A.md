@@ -320,7 +320,7 @@ The owner decided these on 7 December 2026, after the model of `Outpost-Modules.
 
 - "Week 2 belongs to B" on its own.
 - More to build at home, which means more content to write and balance.
-- Recurring raider pressure.
+- Recurring raider pressure. *Amended by D435:* from day 38 the raiders' base raids the home until it falls (`Game/After-Stage-B.md`, section 2).
 
 **Decided (D121, D375). Attendance does not pay beyond keeping the home station tended.**
 

@@ -654,6 +654,12 @@ public:
     return m_raiderBases.Keep(*this, _base, _stands, _firstRaid);
   }
 
+  /// The bases it keeps raid from now on (RaiderBases::StartRaids).
+  bool StartRaiderRaids(CommonLogic::SimTime _firstRaid)
+  {
+    return m_raiderBases.StartRaids(*this, _firstRaid);
+  }
+
   /// The sites of the missing radio, where the scenario keeps them, and which records were found.
   [[nodiscard]] const DiscoverySites& KeptSites() const noexcept
   {

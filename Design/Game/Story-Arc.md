@@ -117,7 +117,7 @@ After that the story slows. The histories say how to know that the counting is o
 
 **What it must not become.**
 
-- A schedule of raids. D120's set-aside of recurring raider pressure stands until this stage is designed, for the reason `Game/After-Stage-B.md` section 4 gives: stage B's one loss falls on absence, and more raids multiply it.
+- A schedule of raids. D120's set-aside of recurring raider pressure stands until this stage is designed, for the reason `Game/After-Stage-B.md` section 4 gives: stage B's one loss falls on absence, and more raids multiply it. *Amended by D435:* the raiders' base sends small raids at the home alone until it falls; the return from the Reach is still no schedule.
 - A reason to be at the screen. Whatever arrives is answered by a standing order made weeks before, as the fourth statement asks.
 - A way to lose. Earth is not on the map and cannot fall in play, and home endures (D11). What is at stake in play is Valen's far places, and whether the watch held is what the chronicle records.
 

@@ -59,8 +59,14 @@ public:
   /// nothing kept, when they are kept already or _base is no lone body.
   bool Keep(Universe& _universe, CommonLogic::BodyId _base, bool _stands, std::optional<CommonLogic::SimTime> _firstRaid);
 
+  /// A universe that keeps bases that do not raid has them raid from now on (D435): the one that stands as
+  /// Keep has it, from the next of the moments _firstRaid starts, and every one that follows. False, and
+  /// nothing changed, when it keeps none or they raid already.
+  bool StartRaids(Universe& _universe, CommonLogic::SimTime _firstRaid);
+
   /// EventKind::RaidLaunch for the base _subject: a raid leaves it for the home, and the next is
-  /// scheduled. Nothing when that base no longer stands.
+  /// scheduled. No raid leaves for a home that is besieged or recovers from a sack (D435); it stays in its
+  /// base until the next. Nothing when that base no longer stands.
   void Launch(Universe& _universe, std::uint32_t _subject);
 
   /// EventKind::RaiderBaseStands: the next base stands, and the raiders left make it their home.
@@ -92,6 +98,10 @@ public:
   void Serialize(NeuronCore::SaveArchive& _archive);
 
 private:
+  /// The standing base's next raid, at the first moment from _firstRaid on, every
+  /// RECURRING_RAID_INTERVAL_DAYS, that is not past.
+  void ScheduleRaid(Universe& _universe, CommonLogic::SimTime _firstRaid) const;
+
   bool m_kept = false;
   bool m_raidsRecur = false;
   std::optional<CommonLogic::BodyId> m_standing;

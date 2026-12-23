@@ -630,7 +630,7 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
     {
       static_cast<void>(CarryIntoStageB(*week, HOSTED_RUN_SEED));
     }
-    // A save from before the raiders' bases were kept gains them, and saves them from then on.
+    // A save from before the raiders' bases were kept, or raided on, gains that, and saves it from then on.
     static_cast<void>(CarryIntoLaterBases(*week));
     // A save from before the sites of the missing radio were kept gains them too.
     static_cast<void>(CarryIntoDiscoveries(*week));
