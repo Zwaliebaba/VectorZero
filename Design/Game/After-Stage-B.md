@@ -8,7 +8,7 @@
 
 **Why.** A G1B player reaches day 29 on the day the gate closes, into weeks where the model has 20 to 24 visits of 28 holding stream cards only (`Reviews/2026-12-14/OwnerDecisionBacklog.md:73`). Saying nothing leaves the player to find that out; building month 2 before G1B delays the gate that is next.
 
-**What it does not change.** Nothing after day 28 is a gate's evidence, and no rule changes on day 29. Nothing is built for the days after 28 before G1B closes: G0 and G1B are played on one build, and nothing goes into it between G0's first day and G1B's close (`Plan.md`, section 5). The raiders' base is the exception the owner made on 22 December 2026 (D418, section 2).
+**What it does not change.** Nothing after day 28 is a gate's evidence, and no rule changes on day 29. Nothing is built for the days after 28 before G1B closes: G0 and G1B are played on one build, and nothing goes into it between G0's first day and G1B's close (`Plan.md`, section 5). The raiders' base is the exception the owner made on 22 December 2026 (D418, section 2), and the raids that go on from day 38 are part of it (D435).
 
 **Decided (D279). What a tester is told,** in the brief, before the run starts: "The run does not end on day 28. Nothing after day 28 is judged. The stage after this one takes you somewhere." The brief names neither aim, so that the answer to "What will you do next week?" at G1B's debrief is unprompted (section 3). The gates are played by the owner alone (D372), so nobody is briefed for them and that question is not asked.
 
@@ -66,7 +66,19 @@ Under them it says when they land, when word of it comes, when they are home, an
 - **Fourteen days later** another base stands: a lone moon of Hollin on a retrograde orbit as the first is, at 0.65 AU. The third and every later one is at 0.8 AU, since nothing stays bound to Hollin beyond 0.82 AU. Each starts well round Hollin from the others and from Marrow.
 - **Each has two more guards than the one before:** 4, then 6, and so on. Raiders who were away when the old one fell move there, with what they stole.
 - **It is found as the first was.** As it stands, one raider flies to the fallen base and back. It attacks nobody. The light of its drive is news, "Raiders lit their drives at a new place", above the offers for a day. A survey ship and a strike do the rest.
-- **It raids nobody yet.** Whether raiders raid again after day 24 is the owner's open question (section 6).
+- **Its raids** are one ship stronger than those of the base before it, and start fourteen days after it stands (D435, below).
+
+**Decided (D435). The raiders raid on until their base falls.** This is the owner's choice of 22 December 2026. From day 38 the base sends one raid of one ship at the home every fourteen days. When the base falls the raids stop, until the base that follows sends its own: two ships from the second, three from the third.
+
+- **The home alone is raided.** It can be besieged and robbed but never lost (D11), where a colony would fall in days to a player who is away.
+- **A home that is already down is left alone.** No raid leaves while the home is under siege, or while its output is stopped after a sack. The leader's reading, for the player who is away: such a home is raided every fourth week and not every second.
+- **A run already past day 38** is raided from the next of the fourteen-day moments, with none of the raids it missed.
+
+**Why.** The last scripted raid leaves on day 24, so a base left standing did no more harm, and striking it later gained almost nothing. Now each raid is a reason to go, and its fall buys quiet.
+
+**What it costs.** Of every 28 days, a home that nobody defends or answers for spends 7 under siege and 7 without output, and loses stores at each sack. Defences 1 destroy one raid and are spent.
+
+Set aside: raids on colonies, whose loss falls on absence (section 4); and raids that wait for the player to come back, which make presence the danger.
 
 Set aside, of the report: the throw of the die, since the player sees no odds of winning before; and a guess at who struck when no word comes.
 
@@ -115,6 +127,8 @@ They give nothing but what they say, and no ship passes the door (D346). They do
 
 ## 4. Set aside for this stage's opening
 
+**Amended (D435).** The owner has since chosen small raids on the home alone (section 2). What follows still holds for colonies.
+
 **Raids that recur on a schedule.** D120's set-aside of recurring raider pressure stands. The one loss stage B has falls on absence: a colony is lost by two days away (review of 14 December, F2-15). More raids would multiply that loss. P-14's advocate conceded them: a run to day 56 "shows the tables run out; it does not show raiders are what should fill them". D345's tide does not reopen it: the return is paced by ages and designed with this stage, and what it must not become is on `Game/Story-Arc.md`, section 6.
 
 ## 5. What the stage needs, in the plan
@@ -126,5 +140,4 @@ The stage is band S of `Plan.md`. Its aim and gate are S-01, which waits for G1B
 | Question | When | Recommended |
 |---|---|---|
 | The aim: the base, Tessaly Reach, or both in an order, and the gate that tests it (Q-13) | G1B's close | chosen on the two answers; the leader's lean, no more than that, is the base first, since it is the first use of D40's operations |
-| Whether anything raids again after day 28 | the owner, asked on 22 December 2026 | nothing raids (section 4). Built and off (D422, ADR-093): a small raid on the home every fourteen days from day 38 until the base falls, and again from the base that follows |
 | The rate of upkeep (D161) and the age's length | with the stage after B | left open |

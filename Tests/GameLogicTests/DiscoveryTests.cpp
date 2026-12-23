@@ -261,13 +261,7 @@ struct Game
 /// The first week as a build from before the sites made it: with the raiders' bases, and without the sites.
 [[nodiscard]] GameLogic::FirstWeek MakeWeekBeforeTheSites()
 {
-  GameLogic::FirstWeek week = MakeWeekBeforeTheBases(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM);
-  if (!week.universe.KeepRaiderBases(week.raiders.base, true,
-                                     CommonLogic::RAIDS_RECUR ? std::optional<SimTime>{GameLogic::FirstRecurringRaid()} : std::nullopt))
-  {
-    throw std::logic_error("The bases cannot be kept.");
-  }
-  return week;
+  return MakeWeekBeforeTheBases(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, true);
 }
 
 /// The universe a hosted run holds, read from its own save.

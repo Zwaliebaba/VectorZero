@@ -113,7 +113,8 @@ bool CarryIntoStageB(FirstWeek& _week, std::uint64_t _seed);
 /// A first week whose universe was loaded from a save made before the raiders' bases were kept gains
 /// them: its base stands, and raids as a new run's does (RAIDS_RECUR), with none of the raids missed; or, where
 /// a strike has destroyed its guard already, the next base stands RAIDER_BASE_FOLLOWS_DAYS from now.
-/// False, and nothing changed, when the universe keeps them already.
+/// One whose bases were kept while they did not raid has them raid the same way (D435). False, and nothing
+/// changed, when the universe keeps bases that raid as a new run's do.
 bool CarryIntoLaterBases(FirstWeek& _week);
 
 /// A first week whose universe was loaded from a save made before the sites of the missing radio were

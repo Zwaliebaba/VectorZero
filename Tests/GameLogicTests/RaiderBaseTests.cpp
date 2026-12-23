@@ -138,6 +138,12 @@ SimTime StrikeTheBase(GameLogic::FirstWeek& _week)
   return lands;
 }
 
+/// A guard at Cradle that no raid of these tests fights, so that the home is never besieged.
+void HoldTheHome(GameLogic::FirstWeek& _week)
+{
+  static_cast<void>(_week.universe.AddForce(GameLogic::PLAYER_EMPIRE, STRIKE_POINTS, _week.cradle));
+}
+
 /// Where the group of _body is round what it orbits at _time, in degrees.
 [[nodiscard]] double BearingDegrees(const CommonLogic::StarSystem& _system, CommonLogic::GroupId _group, SimTime _time)
 {
@@ -157,13 +163,14 @@ SimTime StrikeTheBase(GameLogic::FirstWeek& _week)
 TEST_CLASS(RaiderBaseTests)
 {
 public:
-  // A run left alone is raided from day 38 at 10:00 and every fourteen days after: a new force of one
+  // A home that holds is raided from day 38 at 10:00 and every fourteen days after: a new force of one
   // point each time, at 1 g to Cradle, whose home is the base. The guard is as it was.
-  TEST_METHOD(AnUntouchedRunIsRaidedEveryFortnightAndTheGuardStays)
+  TEST_METHOD(AHomeThatHoldsIsRaidedEveryFortnightAndTheGuardStays)
   {
     GameLogic::FirstWeek week = MakeWeek();
     GameLogic::Universe& universe = week.universe;
-    const std::size_t scripted = week.raiders.raids.size() + 1;
+    HoldTheHome(week);
+    const std::size_t scripted = universe.Truth().ForceCount();
     Assert::IsTrue(universe.KeptBases().IsKept() && universe.KeptBases().Standing() == week.raiders.base);
     Assert::IsTrue(universe.AdvanceTo(FirstRecurringRaid() - SimDuration::Milliseconds(1)));
     Assert::AreEqual(scripted, universe.Truth().ForceCount(), L"Nothing more leaves before day 38");
@@ -189,6 +196,57 @@ public:
     }
     Assert::IsTrue(universe.KeptBases().Standing() == week.raiders.base);
     Assert::AreEqual(std::size_t{1}, universe.Truth().LoneBodies().size(), L"And no other base stands");
+  }
+
+  // D435: a home nobody answers for is sacked at day 47 and its output is stopped until day 54, so the raid
+  // of day 52 stays in its base. It is raided every other time, four weeks apart, and never lost.
+  TEST_METHOD(AHomeThatRecoversFromASackIsLeftAlone)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    GameLogic::Universe& universe = week.universe;
+    const std::size_t scripted = week.raiders.raids.size() + 1;
+    for (std::size_t round = 0; round < 3; ++round)
+    {
+      const SimTime leaves = FirstRecurringRaid() + SimDuration::Days(static_cast<std::int64_t>(round) * 28);
+      Assert::IsTrue(universe.AdvanceTo(leaves));
+      Assert::AreEqual(scripted + round + 1, universe.Truth().ForceCount(), L"A raid leaves");
+      Assert::IsTrue(universe.AdvanceTo(leaves + FORTNIGHT));
+      Assert::AreEqual(scripted + round + 1, universe.Truth().ForceCount(), L"The next stays in its base");
+      Assert::IsTrue(universe.Truth().SettlementAt(week.start.settlement).OutputStoppedAt(universe.Now()));
+      Assert::AreEqual(universe.StateHash(), SaveAndLoad(universe).StateHash());
+    }
+    Assert::IsTrue(universe.Truth().SettlementAt(week.start.settlement).empire == GameLogic::PLAYER_EMPIRE);
+  }
+
+  // D435: a run kept while the bases did not raid raids on from the next of the moments, once, whether its
+  // base stands or has fallen.
+  TEST_METHOD(ARunKeptWithoutRaidsGainsThem)
+  {
+    GameLogic::FirstWeek week = MakeWeekBeforeTheBases(SEED, STREAM);
+    GameLogic::Universe& universe = week.universe;
+    Assert::IsFalse(universe.StartRaiderRaids(FirstRecurringRaid()), L"It keeps no bases");
+    Assert::IsTrue(universe.KeepRaiderBases(week.raiders.base, true, std::nullopt));
+    Assert::IsTrue(universe.AdvanceTo(FirstRecurringRaid() + SimDuration::Days(3)));
+    const std::size_t forces = universe.Truth().ForceCount();
+    universe = SaveAndLoad(universe);
+    Assert::AreEqual(CommonLogic::RAIDS_RECUR, GameLogic::CarryIntoLaterBases(week));
+    Assert::IsFalse(GameLogic::CarryIntoLaterBases(week), L"Once");
+    universe = SaveAndLoad(universe);
+    Assert::IsTrue(universe.AdvanceTo(FirstRecurringRaid() + FORTNIGHT - SimDuration::Milliseconds(1)));
+    Assert::AreEqual(forces, universe.Truth().ForceCount(), L"The raid of day 38 is not flown");
+    Assert::IsTrue(universe.AdvanceTo(FirstRecurringRaid() + FORTNIGHT));
+    Assert::AreEqual(forces + 1, universe.Truth().ForceCount());
+
+    GameLogic::FirstWeek fallen = MakeWeekBeforeTheBases(SEED, STREAM);
+    Assert::IsTrue(fallen.universe.KeepRaiderBases(fallen.raiders.base, true, std::nullopt));
+    Assert::IsTrue(fallen.universe.AdvanceTo(FirstWeekTime(25, 12)));
+    const SimTime fell = StrikeTheBase(fallen);
+    Assert::IsTrue(fallen.universe.StartRaiderRaids(FirstRecurringRaid()));
+    fallen.universe = SaveAndLoad(fallen.universe);
+    Assert::IsTrue(fallen.universe.AdvanceTo(fell + FOLLOWS + FORTNIGHT - SimDuration::Milliseconds(1)));
+    const std::size_t before = fallen.universe.Truth().ForceCount();
+    Assert::IsTrue(fallen.universe.AdvanceTo(fell + FOLLOWS + FORTNIGHT));
+    Assert::AreEqual(before + 1, fallen.universe.Truth().ForceCount(), L"The base that follows raids");
   }
 
   // The raid lays siege to a home left open. Defences 1 alone destroy it and are spent (D136), so they
@@ -238,6 +296,7 @@ public:
   {
     GameLogic::FirstWeek week = MakeWeek();
     GameLogic::Universe& universe = week.universe;
+    HoldTheHome(week);
     Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(25, 12)));
     const SimTime fell = StrikeTheBase(week);
     Assert::AreEqual(0, universe.Truth().ForceAt(week.raiders.guard).strengthPoints);

@@ -687,9 +687,10 @@ inline constexpr double RAID_SOURCE_SEEN_WITHIN_KILOMETERS = 100'000.0;
 /// raiders' standing base launches a raid on the home every RECURRING_RAID_INTERVAL_DAYS, at
 /// RECURRING_RAID_THRUST_MILLI_G: a new force, so the base's guard stays. Its strength is
 /// RECURRING_RAID_STRENGTH_POINTS from the first base and RECURRING_RAID_STRENGTH_STEP_POINTS more from each
-/// base after it. RAIDS_RECUR says whether a new run has them: not until the owner has chosen it, since D120
-/// set recurring raids aside. A base's fall and the base that follows do not wait for that.
-inline constexpr bool RAIDS_RECUR = false;
+/// base after it. RAIDS_RECUR says whether a run has them: the owner chose it (D435), and it ends D120's
+/// set-aside. None leaves for a home that is besieged or whose output a sack still stops, so a home nobody
+/// answers for is raided every other time at most.
+inline constexpr bool RAIDS_RECUR = true;
 inline constexpr std::int64_t RECURRING_RAID_FIRST_DAY = 38;
 inline constexpr std::int64_t RECURRING_RAID_FIRST_HOUR = 10;
 inline constexpr std::int64_t RECURRING_RAID_INTERVAL_DAYS = 14;

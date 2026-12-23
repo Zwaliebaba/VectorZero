@@ -39,6 +39,14 @@ On Linux with g++, the hosted seed, stream 1.
 
 - With recurring raids on, from day 36 on four seeds: Defences 1 alone destroys one raid and is spent. One guard ship alone never holds. A guard ship behind Defences 1 holds between two raids and all four measured. An undefended home is besieged for seven days and plundered each time. These figures are for the owner's choice.
 
+## Amended by D435, 23 December 2026: the raids are on
+
+`RAIDS_RECUR` is true. `CarryIntoLaterBases` gives raids to a run whose bases were kept without them, through `RaiderBases::StartRaids`, from the next of the fourteen-day moments. A base that follows a fall schedules its own.
+
+`RaiderBases::Launch` sends nothing while the home is besieged or its output is stopped. The next launch is scheduled all the same, so the rhythm stays, and the rule reads only what the save already holds. No byte of the save moves.
+
+Measured on Linux with g++, the hosted seed and two others, a home left alone from day 36 for 168 days: 6 raids and 6 sacks, on days 47, 75, 103, 131, 159 and 187; 42 days besieged and 42 without output. The stores after each sack were 484, 392, 346, 323, 312 and 306 tenths of a unit of materials.
+
 ## What it forecloses
 
 - Two raiders' bases at once.
@@ -52,5 +60,4 @@ On Linux with g++, the hosted seed, stream 1.
 
 ## Not done here
 
-- Turning the recurring raids on in a run that was started without them.
 - Each base adds a region and a sensor that stay for good. No cap is set on how many follow.

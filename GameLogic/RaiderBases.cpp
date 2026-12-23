@@ -105,14 +105,35 @@ bool RaiderBases::Keep(Universe& _universe, BodyId _base, bool _stands, std::opt
   m_standing = _base;
   if (_firstRaid.has_value())
   {
-    SimTime raid = *_firstRaid;
-    while (raid < now)
-    {
-      raid += SimDuration::Days(CommonLogic::RECURRING_RAID_INTERVAL_DAYS);
-    }
-    static_cast<void>(_universe.m_queue.Schedule(now, raid, EventKind::RaidLaunch, _base.index, 0));
+    ScheduleRaid(_universe, *_firstRaid);
   }
   return true;
+}
+
+bool RaiderBases::StartRaids(Universe& _universe, SimTime _firstRaid)
+{
+  if (!m_kept || m_raidsRecur)
+  {
+    return false;
+  }
+  m_raidsRecur = true;
+  ScheduleRaid(_universe, _firstRaid);
+  return true;
+}
+
+void RaiderBases::ScheduleRaid(Universe& _universe, SimTime _firstRaid) const
+{
+  if (!m_standing.has_value())
+  {
+    return; // the base that follows schedules its own as it stands
+  }
+  const SimTime now = _universe.Now();
+  SimTime raid = _firstRaid;
+  while (raid < now)
+  {
+    raid += SimDuration::Days(CommonLogic::RECURRING_RAID_INTERVAL_DAYS);
+  }
+  static_cast<void>(_universe.m_queue.Schedule(now, raid, EventKind::RaidLaunch, m_standing->index, 0));
 }
 
 void RaiderBases::Launch(Universe& _universe, std::uint32_t _subject)
@@ -134,7 +155,8 @@ void RaiderBases::Launch(Universe& _universe, std::uint32_t _subject)
   const auto home = std::ranges::find_if(
     settlements, [&](const Settlement& _settlement)
     { return _settlement.kind == CommonLogic::SettlementKind::Home && world.AreHostile(_settlement.empire, RAIDER_EMPIRE); });
-  if (home == settlements.end())
+  // Nor for a home that has nothing to take: one under siege already, or that recovers from a sack.
+  if (home == settlements.end() || home->siegeSince.has_value() || home->OutputStoppedAt(now))
   {
     return;
   }
