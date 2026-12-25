@@ -200,3 +200,17 @@ Task: main's build was red, and the owner asked on 25 December 2026 for the caus
 - **Ten jobs on a push to main and nine on a pull request,** where there were eight and seven. Each logic leg builds the logic libraries again.
 - **The margin is room to grow, not a cure.** The tests the logic legs run grew from 524 to 679 in three days, nearly all of them scenario runs of days or weeks, and the heaviest part is at three quarters of the limit on a slow runner. What would end it is the owner's choice and is not made here: running the logic suites optimised, or making a sweep that sees nothing cost less.
 - **`UnknownContactInbound` is now the floor.** Over the same 45 runs it took from 82 s to 196 s.
+
+**Measured on this change's own runs,** both on e24266f. Manual run 51720647969 ran the sweeps and the ARM64 leg, as a push to main does; run 51720656135 is the pull request's, without them. Wall-clock times from the same API and the legs' logs:
+
+| | Manual run: Build | its tests | its shards | Pull request: Build | its tests | its shards |
+|---|---|---|---|---|---|---|
+| Debug\|x64 logic 1/4 | 90 s | 102 s | 86 to 97 s, 152 tests | 120 s | 137 s | 93 to 132 s, 151 tests |
+| Debug\|x64 logic 2/4 | 88 s | 137 s | 127 to 133 s, 174 tests | 119 s | 209 s | 198 to 203 s, 173 tests |
+| Debug\|x64 logic 3/4 | 93 s | 167 s | 108 to 160 s, 164 tests | 121 s | 204 s | 114 to 197 s, 162 tests |
+| Debug\|x64 logic 4/4 | 73 s | 107 s | 100 to 102 s, 190 tests | 84 s | 91 s | 85 to 86 s, 189 tests |
+
+- **The split held:** 680 tests listed, and the four parts ran 152, 174, 164 and 190 of them on the manual run. The pull request's parts are five fewer, the sweeps.
+- **The longest shard was 203 s,** on the pull request's second leg. By the two Tessaly tests together, 103 s on the manual run and 166 s on the pull request against the 105 s of the fastest runner seen before, the manual run's third leg was on a runner as fast as any and the pull request's on one about 1.6 times slower. Neither run met one of the 2.3 to 2.6 times that were killed on main, so the slow runner's 270 s above is still a figure worked out, not one seen.
+- **The new legs read their seeds' files.** The third leg restored `test-durations-Debug-x64-logic-1-51170320907-1` and knew 162 of its 164 tests, all but the two Tessaly tests; the fourth restored `test-durations-Debug-x64-logic-2-51211240441-1` and knew all 190. The two Tessaly tests took 51.9 and 51.1 s on the manual run and 83.0 and 82.9 s on the pull request, where they landed on one shard beside a third long test: 197 s, against 114 s for the lightest. The next run packs by what these measured.
+- **Debug|ARM64** built in 144 s on the manual run. The whole manual run took 608 s by the wall clock and the pull request's 621 s.
