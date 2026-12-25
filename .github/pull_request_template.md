@@ -22,7 +22,7 @@
 - [ ] `python Build\CheckProjectFiles.py`
 - [ ] `python Build\CheckFormat.py`
 - [ ] `python Build\RunClangTidy.py`
-- [ ] Release built locally (CI does not build it — AGENTS.md §6)
+- [ ] Release built locally (CI builds only the logic suites in it — AGENTS.md §6)
 - [ ] Ran the executable (**required** if this touches rendering, input, audio or presentation)
 - [ ] Ran it on an ARM64 device (**required** if it could behave differently on the mobile target)
 

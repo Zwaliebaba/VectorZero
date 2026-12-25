@@ -37,7 +37,7 @@ Both final runs landed on runners about 1.5× slower than the baseline's, going 
 
 Four concurrent shards do not get four times the throughput. Summed over the shards, GameLogicTests took 308 s, 380 s, 408 s and 702 s on four sharded runs (47504666234, 47505141886, 47503962529, 47502938466), against 256 s serial. Those runs also differed in runner speed, so the two effects cannot be separated, but the floor is clearly the longest test under contention, not the total divided by four. Run 47502938466 dealt the tests round-robin with no durations, and the slowest shard took 234 s against about 150 s for the others. That is why the shards are packed by duration.
 
-**The slow tests stay as they are.** On 5 December 2026 the owner decided to leave the slowest Debug tests unchanged: none is shortened, split, moved to Release or to a schedule, and the sharding above is what absorbs them. They were measured serially, one vstest over every suite, from the `.trx` of run 47501906949 on the commit before sharding:
+**The slow tests stay as they are.** On 5 December 2026 the owner decided to leave the slowest Debug tests unchanged: none is shortened, split, moved to Release or to a schedule, and the sharding above is what absorbs them. (Amended by ADR-053: since 25 December 2026 CI runs the logic suites in Release, by the owner's choice.) They were measured serially, one vstest over every suite, from the `.trx` of run 47501906949 on the commit before sharding:
 
 | GameLogicTests test | Class | Debug, serial |
 |---|---|---|

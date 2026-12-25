@@ -17,19 +17,21 @@ name: Build
 #
 # ── What this builds, and what it deliberately does not ────────────────────────────────────
 #
-# DEBUG ONLY. The Windows build is the slow half of the pipeline and a second configuration
-# roughly doubles it, for a tree where Debug and Release differ in exactly four things:
-# Optimization, _DEBUG vs NDEBUG, FunctionLevelLinking/IntrinsicFunctions, and the linker's
-# folding and LTCG switches. What stands in for the missing build is the "Check the build shape"
-# step below: the checker fails when Debug and Release drift apart on any setting that is not
-# about optimisation, so the Release nobody compiles here still cannot quietly lose an include
-# directory or sit on an older language standard. Before a release, somebody builds Release for
-# real -- see AGENTS.md §3.
+# ONE CONFIGURATION A LEG. The logic legs are Release and every other leg Debug (ADR-053, 25 December
+# 2026): the logic tests are long simulations, minutes in Debug and seconds in Release. No leg builds
+# both: the Windows build is the slow half of the pipeline and a second configuration roughly doubles
+# it, for a tree where Debug and Release differ in exactly four things: Optimization, _DEBUG vs
+# NDEBUG, FunctionLevelLinking/IntrinsicFunctions, and the linker's folding and LTCG switches. What
+# stands in for the missing builds is the "Check the build shape" step below: the checker fails when
+# Debug and Release drift apart on any setting that is not about optimisation, so the client's
+# Release, which nobody compiles here, still cannot quietly lose an include directory or sit on an
+# older language standard. Before a release, somebody builds Release for real -- see AGENTS.md §3.
 #
-# RELEASE ON REQUEST. A manual run (workflow_dispatch) can choose Release. Pushes and pull requests
-# always build Debug, so the option costs the pipeline nothing. It is how a change that could
-# break only under optimisation is built before anyone claims it does not, from a machine that is
-# not a Windows desktop.
+# EITHER ON REQUEST. A manual run (workflow_dispatch) builds each leg as a push does unless it chooses
+# one configuration for every leg. Debug is how the logic tests run under the debug runtime's
+# assertions and iterator checks, which no push or pull request does. Release is how a change
+# that could break only under optimisation is built before anyone claims it does not, from a machine
+# that is not a Windows desktop.
 #
 # X64 AND ARM64, and nothing else. ARM64 is the mobile target (Windows on ARM) and x64 is where the
 # game is developed, so a red leg on either is a red build. The ARM64 leg is CROSS-COMPILED on an
@@ -96,10 +98,10 @@ on:
   workflow_dispatch:
     inputs:
       configuration:
-        description: Configuration to build and test
+        description: Configuration to build and test (a push builds the logic legs in Release, the rest in Debug)
         type: choice
-        options: [Debug, Release]
-        default: Debug
+        options: [as a push, Debug, Release]
+        default: as a push
       platform:
         description: Platforms to build (the tests run on x64)
         type: choice
@@ -129,8 +131,9 @@ jobs:
   #
   # Seconds on Linux. "code" is false only for a diff that is certainly documents alone; anything
   # it cannot work out runs everything. "legs" are the Windows build legs: x64's five for a pull
-  # request, those and ARM64 on main, and the manual run's choice of platform. "skip" is what a pull
-  # request's tests leave out: the Ruler's Desk sweeps (ADR-053).
+  # request, those and ARM64 on main, and the manual run's choice of platform, each with the
+  # configuration it builds. "skip" is what a pull request's tests leave out: the Ruler's Desk sweeps
+  # (ADR-053).
   changes:
     name: what changed
     runs-on: ubuntu-latest
@@ -151,6 +154,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
           PLATFORM: ${{ inputs.platform }}
+          CONFIGURATION: ${{ inputs.configuration }}
         run: |
           set -u
           case "$EVENT" in
@@ -174,6 +178,11 @@ jobs:
             workflow_dispatch:ARM64) platforms='ARM64' ;;
             *) platforms='x64 ARM64' ;;
           esac
+          # The logic legs are Release, the rest Debug, unless a manual run chose one for all (ADR-053).
+          case "$CONFIGURATION" in
+            Debug | Release) logic="$CONFIGURATION"; rest="$CONFIGURATION" ;;
+            *) logic=Release; rest=Debug ;;
+          esac
           # A leg's id names its test durations in the cache, and the cache is restored by what the key
           # begins with: no id may be the start of another's (ADR-053). A leg with no file of its own
           # yet reads its "seed" leg's: of the four logic legs, the third and fourth hold tests that
@@ -181,13 +190,13 @@ jobs:
           legs=()
           for platform in $platforms; do
             if [ "$platform" = x64 ]; then
-              legs+=('{"id":"x64-app","seed":"x64-app","name":"x64","platform":"x64","leg":"app","part":""}')
+              legs+=("{\"id\":\"x64-app\",\"seed\":\"x64-app\",\"name\":\"x64\",\"platform\":\"x64\",\"configuration\":\"$rest\",\"leg\":\"app\",\"part\":\"\"}")
               for part in $(seq 1 "$LOGIC_PARTS"); do
                 seed=$(( (part - 1) % 2 + 1 ))
-                legs+=("{\"id\":\"x64-logic-$part\",\"seed\":\"x64-logic-$seed\",\"name\":\"x64 logic $part/$LOGIC_PARTS\",\"platform\":\"x64\",\"leg\":\"logic\",\"part\":\"$part/$LOGIC_PARTS\"}")
+                legs+=("{\"id\":\"x64-logic-$part\",\"seed\":\"x64-logic-$seed\",\"name\":\"x64 logic $part/$LOGIC_PARTS\",\"platform\":\"x64\",\"configuration\":\"$logic\",\"leg\":\"logic\",\"part\":\"$part/$LOGIC_PARTS\"}")
               done
             else
-              legs+=('{"id":"ARM64","seed":"ARM64","name":"ARM64","platform":"ARM64","leg":"build","part":""}')
+              legs+=("{\"id\":\"ARM64\",\"seed\":\"ARM64\",\"name\":\"ARM64\",\"platform\":\"ARM64\",\"configuration\":\"$rest\",\"leg\":\"build\",\"part\":\"\"}")
             fi
           done
           legs="[$(IFS=,; echo "${legs[*]}")]"
@@ -205,7 +214,7 @@ jobs:
   # the smoke test; "logic" builds the logic suites and runs its part of their tests; "build" is
   # ARM64's, the whole solution with nothing run.
   windows:
-    name: ${{ inputs.configuration || 'Debug' }}|${{ matrix.name }}
+    name: ${{ matrix.configuration }}|${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
@@ -218,7 +227,7 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.legs) }}
 
     env:
-      CONFIGURATION: ${{ inputs.configuration || 'Debug' }}
+      CONFIGURATION: ${{ matrix.configuration }}
       PLATFORM: ${{ matrix.platform }}
 
     steps:
