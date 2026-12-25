@@ -233,3 +233,17 @@ The owner's choice of 25 December 2026, between the two the amendment above left
 - **A test source of the logic suites that compiles only in Release** shows on main's ARM64 leg, which builds the whole solution in Debug, and not on the pull request.
 - **ADR-020's "moved to Release"** no longer holds for the logic suites.
 - **What it gains besides time:** the core is tested as optimised code, which is what ships, though on x64 and not on ARM64.
+
+**Measured on this change's own runs,** both on 99bcdb9, beside main's push run 51805053387 (b5c181d), the last with the logic legs in Debug. Manual run 51805282855 ran the sweeps and ARM64, as a push does; run 51805283713 is the pull request's, without the sweeps. Times from the same API and the legs' logs:
+
+| | Main, Debug: Build | its tests | longest shard | Manual run, Release: Build | its tests | longest shard | Pull request, Release: Build | its tests | longest shard |
+|---|---|---|---|---|---|---|---|---|---|
+| x64 logic 1/4 | 115 s | 162 s | 157 s | 132 s | 13 s | 5 s | 164 s | 11 s | 5 s |
+| x64 logic 2/4 | 116 s | 237 s | 231 s | 97 s | 10 s | 5 s | 131 s | 13 s | 6 s |
+| x64 logic 3/4 | 123 s | 260 s | 249 s | 130 s | 16 s | 10 s | 129 s | 14 s | 9 s |
+| x64 logic 4/4 | 116 s | 222 s | 215 s | 140 s | 14 s | 7 s | 161 s | 13 s | 7 s |
+
+- **The same 680 tests ran and passed** on main and on the manual run, 152, 174, 164 and 190 a part, and 675 on the pull request, without the five sweeps.
+- **`GameLogicTests` took 62 s, summed over its tests, against 3,135 s in Debug.** `UnknownContactInbound`, the longest, took 3.6 s against 208 s.
+- **The longest shard is 10 s against the 360 s limit.** A logic leg is now nearly all build: 133 to 206 s a job, against 309 to 414 s in Debug.
+- **The longest x64 test leg is now `Debug|x64`,** at 400 and 404 s. The logic legs no longer set how long a run takes.
