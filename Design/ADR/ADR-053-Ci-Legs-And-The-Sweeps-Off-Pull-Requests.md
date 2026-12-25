@@ -176,3 +176,27 @@ The logic legs' restore keys begin no other leg's, and on the last two of those 
 Run 50262942047, the second, on 4c38def: the client leg restored `test-durations-Debug-x64-app-50261196689-1`, the file its first run saved, knew 721 of 721, packed for 108 s a shard and ran 108, 100, 100 and 110 s. The logic legs restored the files their own first runs saved.
 
 **Not done here.** A leg with no file deals round-robin, and for the second logic leg on main that may pass the deadline, as above. That is how a leg starts once GitHub has dropped a cache unused for seven days. A run that fails saves no file, because the step that saves it is skipped once a step has failed, so the next run would deal the same way. Nothing has shown this happen, and nothing here guards against it.
+
+## Amended: four logic legs, and the Tessaly test split by book (25 December 2026)
+
+Task: main's build was red, and the owner asked on 25 December 2026 for the cause and a fix that neither raises the six-minute limit nor skips a test.
+
+**What was wrong.** Nine of main's twelve push runs of 22 December 2026 failed, the last of them run 51211240441 on b9b53e1. In each, one or both logic legs had every shard killed at the six-minute deadline. No test failed and none hung: the tests killed were still running, and the same tests passed on the runs between.
+
+- **The logic tests had grown to fill the limit.** The two logic legs ran 524 tests on 20 December (run 50641521667) and 679 on 23 December. By each test's shortest time over main's last 45 push runs, the 679 are about 1,340 s of processor time on the fastest runner seen, 580 s in the first half and 760 s in the second: 145 s and 190 s a shard on four shards.
+- **A runner is up to 2.8 times slower than the fastest.** Taking each test of 5 s or more against its shortest time, the median over a leg's tests was 1.0 to 2.8 on the 76 legs that passed, and 2.3 to 2.6 on the ten that were killed, measured on the tests that had finished. The build step on the same runner follows it: 61 s where `TheDelayAtTessalyKeepsItsMeasuredCount` took 114 s (run 50699862235), 107 s where it took 274 s (run 50700679019, seven minutes later). So a half that packs to 190 s a shard on a fast runner needs about 490 s on a slow one.
+- **One test alone neared the limit.** `TheDelayAtTessalyKeepsItsMeasuredCount` ran a fortnight twelve times: two arms, on three streams, under two books. Over those 45 runs it took from 105 s to 291 s where it finished, and on run 51211240441 it was still running when its shard was killed. No split into legs can bring a shard under its longest test.
+- **Nearly all of the time is the sensor sweep, unoptimised.** Built with g++ 13 at `-O0` and run under gprof, the Tessaly test, `ConvoyThreatened`, `ARunSavedInEachWaitEndsAsOneNeverSaved`, `ReliefStaysHomeWhereTheOrderSaysSo` and `EachReliefNightKeepsItsMeasuredShapeOnSaturdayAt2215` each spend 94 to 96 % of their time in `Universe::AdvanceTo`, and almost every event it fires is a `SensorSweep`: 11.2 of the Tessaly test's 11.2 million events, a sweep by each sensor every ten simulated seconds (`SENSOR_SWEEP_SECONDS`). Nothing in a sweep stood out as worked out twice, as `LitShare` did in ADR-020. A Release build of main's code, manual run 51719967060, ran the first half's 315 tests in shards of 5 to 8 s, and the Tessaly test in 4.8 s.
+
+**The change.**
+
+- **Four logic legs in place of two.** `LOGIC_PARTS` in the workflow is 4, and the legs are `x64 logic 1/4` to `4/4`, each `RunTests.py --part K/4`. By the same shortest times the four parts are about 215, 385, 365 and 375 s of processor time: at most 96 s a shard on the fastest runner, and about 270 s on one 2.8 times slower, against the 360 s limit.
+- **A new leg starts from the file of the leg its tests came from.** A test's part is its hash modulo the number of parts, so the third and fourth of four hold tests that were the first and second's of two. Each leg carries a `seed`, the id of that leg, and reads the seed's durations when it has none of its own. Without it the two new legs would deal round-robin on their first run on main, which the section above leaves unguarded. A leg with a file of its own never reads another's, as before.
+- **The Tessaly test is two tests, one for each book:** `TheDelayAtTessalyKeepsItsMeasuredCountWhenTheBookSendsTheDraft` and `…WhenTheBookReadsTheView`, as `NightTests`' relief nights are a test for each arrival. Each runs both arms on every stream and holds the same measured figures, and each logs its book's line for every stream. This sets "The slow tests stay as they are" (ADR-020) aside for this one test.
+- **The limit is unchanged, and no test is skipped or shortened.**
+
+**What this forecloses.**
+
+- **Ten jobs on a push to main and nine on a pull request,** where there were eight and seven. Each logic leg builds the logic libraries again.
+- **The margin is room to grow, not a cure.** The tests the logic legs run grew from 524 to 679 in three days, nearly all of them scenario runs of days or weeks, and the heaviest part is at three quarters of the limit on a slow runner. What would end it is the owner's choice and is not made here: running the logic suites optimised, or making a sweep that sees nothing cost less.
+- **`UnknownContactInbound` is now the floor.** Over the same 45 runs it took from 82 s to 196 s.

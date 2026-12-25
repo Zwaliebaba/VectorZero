@@ -495,47 +495,58 @@ constexpr std::array<std::array<Measured, STREAMS.size()>, BOOKS.size()> MEASURE
 TEST_CLASS(TessalyTests)
 {
 public:
-  TEST_METHOD(TheDelayAtTessalyKeepsItsMeasuredCount)
+  // Split by book, so that each book's six runs are a test of their own and a CI shard of their own.
+  static_assert(BOOKS.size() == 2, "Each book of BOOKS needs a test method of its own below.");
+  TEST_METHOD(TheDelayAtTessalyKeepsItsMeasuredCountWhenTheBookSendsTheDraft)
   {
-    for (std::size_t book = 0; book < BOOKS.size(); ++book)
-    {
-      const char* bookName = BOOKS[book] == Book::SendsTheDraft ? "the book that sends the draft" : "the book that reads the view";
-      Comparison total;
-      for (std::size_t stream = 0; stream < STREAMS.size(); ++stream)
-      {
-        const std::vector<Asked> on = Arm(STREAMS[stream], DELAY_SCALES[0], BOOKS[book]);
-        const std::vector<Asked> off = Arm(STREAMS[stream], DELAY_SCALES[1], BOOKS[book]);
-        const Comparison comparison = Compare(on, off);
-        const std::string line = std::format(
-          "Tessaly Reach, {}, stream {}: raised {} with the delay and {} without; matched and alike {}, matched and answered "
-          "differently {}, in one arm only {} (of them moved and alike {}, moved and answered differently {}); differing {} of {} "
-          "by the slot rule, {} of {} counting the moved; by kind and ordinal {} of {}; median wait to an answer {:.1f} h and "
-          "{:.1f} h",
-          bookName, STREAMS[stream], on.size(), off.size(), comparison.same, comparison.different, comparison.oneArmOnly, comparison.moved,
-          comparison.movedDifferent, comparison.Differing(), comparison.raised, comparison.DifferingMoved(), comparison.RaisedMoved(),
-          comparison.ordinalDiffers, comparison.ordinalRaised, MedianWaitHours(on), MedianWaitHours(off));
-        Logger::WriteMessage(line.c_str());
-        LogArm("with the delay", on);
-        LogArm("without", off);
+    TheDelayKeepsItsMeasuredCount(0);
+  }
 
-        const Measured& measured = MEASURED[book][stream];
-        Assert::AreEqual(measured.raisedOn, static_cast<std::int32_t>(on.size()), L"The colony raised other than the measured requests.");
-        Assert::AreEqual(measured.raisedOff, static_cast<std::int32_t>(off.size()), L"The colony raised other than the measured requests.");
-        Assert::AreEqual(measured.same, comparison.same, L"The requests answered alike are not as measured.");
-        Assert::AreEqual(measured.different, comparison.different, L"The requests answered differently are not as measured.");
-        Assert::AreEqual(measured.oneArmOnly, comparison.oneArmOnly, L"The requests raised in one arm only are not as measured.");
-        Assert::AreEqual(measured.moved, comparison.moved, L"The requests moved are not as measured.");
-        Assert::AreEqual(measured.movedDifferent, comparison.movedDifferent, L"The requests moved are not as measured.");
-        Assert::AreEqual(measured.ordinalDiffers, comparison.ordinalDiffers, L"The count by ordinal is not as measured.");
-        total += comparison;
-      }
-      const std::string line =
-        std::format("Tessaly Reach, {}, every stream: by the slot rule {} of {} requests differ ({} answered differently, {} in one "
-                    "arm only); counting the moved, {} of {}; by kind and ordinal {} of {}; against G1's line of 1 in {}",
-                    bookName, total.Differing(), total.raised, total.different, total.oneArmOnly, total.DifferingMoved(),
-                    total.RaisedMoved(), total.ordinalDiffers, total.ordinalRaised, LINE_ONE_IN);
+  TEST_METHOD(TheDelayAtTessalyKeepsItsMeasuredCountWhenTheBookReadsTheView)
+  {
+    TheDelayKeepsItsMeasuredCount(1);
+  }
+
+private:
+  /// Both arms on every stream, answered by the book at _book of BOOKS.
+  static void TheDelayKeepsItsMeasuredCount(std::size_t _book)
+  {
+    const char* bookName = BOOKS[_book] == Book::SendsTheDraft ? "the book that sends the draft" : "the book that reads the view";
+    Comparison total;
+    for (std::size_t stream = 0; stream < STREAMS.size(); ++stream)
+    {
+      const std::vector<Asked> on = Arm(STREAMS[stream], DELAY_SCALES[0], BOOKS[_book]);
+      const std::vector<Asked> off = Arm(STREAMS[stream], DELAY_SCALES[1], BOOKS[_book]);
+      const Comparison comparison = Compare(on, off);
+      const std::string line = std::format(
+        "Tessaly Reach, {}, stream {}: raised {} with the delay and {} without; matched and alike {}, matched and answered "
+        "differently {}, in one arm only {} (of them moved and alike {}, moved and answered differently {}); differing {} of {} "
+        "by the slot rule, {} of {} counting the moved; by kind and ordinal {} of {}; median wait to an answer {:.1f} h and "
+        "{:.1f} h",
+        bookName, STREAMS[stream], on.size(), off.size(), comparison.same, comparison.different, comparison.oneArmOnly, comparison.moved,
+        comparison.movedDifferent, comparison.Differing(), comparison.raised, comparison.DifferingMoved(), comparison.RaisedMoved(),
+        comparison.ordinalDiffers, comparison.ordinalRaised, MedianWaitHours(on), MedianWaitHours(off));
       Logger::WriteMessage(line.c_str());
+      LogArm("with the delay", on);
+      LogArm("without", off);
+
+      const Measured& measured = MEASURED[_book][stream];
+      Assert::AreEqual(measured.raisedOn, static_cast<std::int32_t>(on.size()), L"The colony raised other than the measured requests.");
+      Assert::AreEqual(measured.raisedOff, static_cast<std::int32_t>(off.size()), L"The colony raised other than the measured requests.");
+      Assert::AreEqual(measured.same, comparison.same, L"The requests answered alike are not as measured.");
+      Assert::AreEqual(measured.different, comparison.different, L"The requests answered differently are not as measured.");
+      Assert::AreEqual(measured.oneArmOnly, comparison.oneArmOnly, L"The requests raised in one arm only are not as measured.");
+      Assert::AreEqual(measured.moved, comparison.moved, L"The requests moved are not as measured.");
+      Assert::AreEqual(measured.movedDifferent, comparison.movedDifferent, L"The requests moved are not as measured.");
+      Assert::AreEqual(measured.ordinalDiffers, comparison.ordinalDiffers, L"The count by ordinal is not as measured.");
+      total += comparison;
     }
+    const std::string line =
+      std::format("Tessaly Reach, {}, every stream: by the slot rule {} of {} requests differ ({} answered differently, {} in one "
+                  "arm only); counting the moved, {} of {}; by kind and ordinal {} of {}; against G1's line of 1 in {}",
+                  bookName, total.Differing(), total.raised, total.different, total.oneArmOnly, total.DifferingMoved(), total.RaisedMoved(),
+                  total.ordinalDiffers, total.ordinalRaised, LINE_ONE_IN);
+    Logger::WriteMessage(line.c_str());
   }
 };
 

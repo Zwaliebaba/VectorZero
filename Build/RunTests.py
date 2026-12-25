@@ -3,7 +3,7 @@
 
   python Build/RunTests.py                      # Debug|x64, one shard per logical processor
   python Build/RunTests.py --configuration Release --jobs 2
-  python Build/RunTests.py --suite GameLogicTests --part 1/2 --skip SweepTests   # as one of CI's logic jobs does
+  python Build/RunTests.py --suite GameLogicTests --part 1/4 --skip SweepTests   # as one of CI's logic jobs does
 
 Run it from the repository root after building the solution. A suite is every *Tests.vcxproj in the tree, and each
 one must have produced its DLL: vstest reports "no tests found" as a pass, so a suite that did not build is not a
