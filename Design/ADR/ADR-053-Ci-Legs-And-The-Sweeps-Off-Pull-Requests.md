@@ -1,6 +1,6 @@
 # ADR-053 — CI in legs, and the sweeps off pull requests
 
-Status: accepted, 10 December 2026, and in `.github/workflows/build.yml` since (its legs). It read "proposed" until 17 December 2026. Task: make CI faster. The owner chose to split the x64 build into three legs, and to keep the Ruler's Desk sweeps but run them only on main.
+Status: accepted, 10 December 2026, and in `.github/workflows/build.yml` since (its legs); the logic legs are Release since 25 December 2026. It read "proposed" until 17 December 2026. Task: make CI faster. The owner chose to split the x64 build into three legs, and to keep the Ruler's Desk sweeps but run them only on main.
 
 ## Context
 
@@ -214,3 +214,22 @@ Task: main's build was red, and the owner asked on 25 December 2026 for the caus
 - **The longest shard was 203 s,** on the pull request's second leg. By the two Tessaly tests together, 103 s on the manual run and 166 s on the pull request against the 105 s of the fastest runner seen before, the manual run's third leg was on a runner as fast as any and the pull request's on one about 1.6 times slower. Neither run met one of the 2.3 to 2.6 times that were killed on main, so the slow runner's 270 s above is still a figure worked out, not one seen.
 - **The new legs read their seeds' files.** The third leg restored `test-durations-Debug-x64-logic-1-51170320907-1` and knew 162 of its 164 tests, all but the two Tessaly tests; the fourth restored `test-durations-Debug-x64-logic-2-51211240441-1` and knew all 190. The two Tessaly tests took 51.9 and 51.1 s on the manual run and 83.0 and 82.9 s on the pull request, where they landed on one shard beside a third long test: 197 s, against 114 s for the lightest. The next run packs by what these measured.
 - **Debug|ARM64** built in 144 s on the manual run. The whole manual run took 608 s by the wall clock and the pull request's 621 s.
+
+## Amended: the logic legs run in Release (25 December 2026)
+
+The owner's choice of 25 December 2026, between the two the amendment above left open: the logic suites are run optimised. The card the owner chose on gave the cost: that Debug's assertions and iterator checks no longer run on those suites in CI.
+
+**The change.**
+
+- **Each leg names its configuration.** `what changed` gives each leg a `configuration`: Release for the logic legs, Debug for the client's leg and ARM64. The checks are now `Release|x64 logic 1/4` to `4/4`; `Debug|x64` and `Debug|ARM64` keep their names. No check is required by name on `main`.
+- **A manual run builds as a push does unless told otherwise.** Its `configuration` is `as a push` by default, and `Debug` or `Release` builds every leg in that one. The default was `Debug`, which would now run the sweeps slowly and differently from main.
+- **The four parts, the six-minute limit and the list of tests are as they were.** The durations' keys carry the configuration, so no leg packs by the other configuration's times.
+
+**What this forecloses.**
+
+- **The debug runtime's checks on the logic suites.** The logic projects have no assertion of their own and no code under `_DEBUG`. What is lost is MSVC's: checked iterators and subscripts, and the debug heap. An index out of range in the core can now pass where it used to stop the test.
+  - The client's leg still builds the logic libraries in Debug, and its suites and the smoke test's first week run them so. They do not reach all that the logic suites do.
+  - A manual run with `Debug` runs the logic suites as before. It is worth one before merging a change that handles iterators, spans or indices in the logic libraries. Nothing in the pipeline asks for it.
+- **A test source of the logic suites that compiles only in Release** shows on main's ARM64 leg, which builds the whole solution in Debug, and not on the pull request.
+- **ADR-020's "moved to Release"** no longer holds for the logic suites.
+- **What it gains besides time:** the core is tested as optimised code, which is what ships, though on x64 and not on ARM64.
