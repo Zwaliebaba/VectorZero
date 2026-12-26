@@ -28,10 +28,15 @@ name: Build
 # older language standard. Before a release, somebody builds Release for real -- see AGENTS.md §3.
 #
 # EITHER ON REQUEST. A manual run (workflow_dispatch) builds each leg as a push does unless it chooses
-# one configuration for every leg. Debug is how the logic tests run under the debug runtime's
+# one configuration for every leg. Debug is how a branch's logic tests run under the debug runtime's
 # assertions and iterator checks, which no push or pull request does. Release is how a change
 # that could break only under optimisation is built before anyone claims it does not, from a machine
 # that is not a Windows desktop.
+#
+# THE LOGIC TESTS IN DEBUG, NIGHTLY. A scheduled run on main builds and runs the logic legs alone, in
+# Debug, sweeps included, so that an index out of range in the core shows within a day of its merge
+# (ADR-053, 26 December 2026). It is skipped when main has no new code since the last such run that
+# passed; one that failed is run again the next night.
 #
 # X64 AND ARM64, and nothing else. ARM64 is the mobile target (Windows on ARM) and x64 is where the
 # game is developed, so a red leg on either is a red build. The ARM64 leg is CROSS-COMPILED on an
@@ -107,6 +112,9 @@ on:
         type: choice
         options: [both, x64, ARM64]
         default: both
+  # The logic legs in Debug, on main (ADR-053). Off the hour, when GitHub's queue is longest.
+  schedule:
+    - cron: '23 1 * * *'
 
 # A pull request's newer push cancels its older run. Nothing else is cancelled (ADR-074): every push to main is
 # verified by its own run, keyed by its commit, and a manual run on main does not cancel main's push run, as a Release
@@ -133,11 +141,15 @@ jobs:
   # it cannot work out runs everything. "legs" are the Windows build legs: x64's five for a pull
   # request, those and ARM64 on main, and the manual run's choice of platform, each with the
   # configuration it builds. "skip" is what a pull request's tests leave out: the Ruler's Desk sweeps
-  # (ADR-053).
+  # (ADR-053). A nightly run's legs are the logic ones in Debug, and its diff is from the commit of the
+  # last nightly run that passed, which is what it reads the runs for.
   changes:
     name: what changed
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.decide.outputs.code }}
       legs: ${{ steps.decide.outputs.legs }}
@@ -155,6 +167,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           PLATFORM: ${{ inputs.platform }}
           CONFIGURATION: ${{ inputs.configuration }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -u
           case "$EVENT" in
@@ -163,6 +176,13 @@ jobs:
             *) range="" ;;
           esac
           code=true
+          if [ "$EVENT" = schedule ]; then
+            # No earlier run, or no answer, leaves the range empty, and everything runs.
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?event=schedule&status=success&branch=main&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty') || last=""
+            if [ -n "$last" ]; then range="$last..HEAD"; fi
+            if [ "$last" = "$(git rev-parse HEAD)" ]; then code=false; fi
+          fi
           if [ -n "$range" ] && changed=$(git diff --name-only "$range") && [ -n "$changed" ]; then
             code=false
             while IFS= read -r path; do
@@ -176,11 +196,14 @@ jobs:
             pull_request:*) platforms='x64' ;;
             workflow_dispatch:x64) platforms='x64' ;;
             workflow_dispatch:ARM64) platforms='ARM64' ;;
+            schedule:*) platforms='x64' ;;
             *) platforms='x64 ARM64' ;;
           esac
           # The logic legs are Release, the rest Debug, unless a manual run chose one for all (ADR-053).
-          case "$CONFIGURATION" in
-            Debug | Release) logic="$CONFIGURATION"; rest="$CONFIGURATION" ;;
+          # The nightly run is the logic legs in Debug.
+          case "$EVENT:$CONFIGURATION" in
+            schedule:*) logic=Debug; rest=Debug ;;
+            *:Debug | *:Release) logic="$CONFIGURATION"; rest="$CONFIGURATION" ;;
             *) logic=Release; rest=Debug ;;
           esac
           # A leg's id names its test durations in the cache, and the cache is restored by what the key
@@ -190,7 +213,7 @@ jobs:
           legs=()
           for platform in $platforms; do
             if [ "$platform" = x64 ]; then
-              legs+=("{\"id\":\"x64-app\",\"seed\":\"x64-app\",\"name\":\"x64\",\"platform\":\"x64\",\"configuration\":\"$rest\",\"leg\":\"app\",\"part\":\"\"}")
+              [ "$EVENT" = schedule ] || legs+=("{\"id\":\"x64-app\",\"seed\":\"x64-app\",\"name\":\"x64\",\"platform\":\"x64\",\"configuration\":\"$rest\",\"leg\":\"app\",\"part\":\"\"}")
               for part in $(seq 1 "$LOGIC_PARTS"); do
                 seed=$(( (part - 1) % 2 + 1 ))
                 legs+=("{\"id\":\"x64-logic-$part\",\"seed\":\"x64-logic-$seed\",\"name\":\"x64 logic $part/$LOGIC_PARTS\",\"platform\":\"x64\",\"configuration\":\"$logic\",\"leg\":\"logic\",\"part\":\"$part/$LOGIC_PARTS\"}")
@@ -524,7 +547,7 @@ jobs:
   clang-tidy:
     name: ${{ matrix.name }}
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'schedule'
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -744,6 +767,7 @@ jobs:
 
   format:
     name: clang-format
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
