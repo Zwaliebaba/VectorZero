@@ -1,6 +1,6 @@
 # ADR-053 — CI in legs, and the sweeps off pull requests
 
-Status: accepted, 10 December 2026, and in `.github/workflows/build.yml` since (its legs); the logic legs are Release since 25 December 2026. It read "proposed" until 17 December 2026. Task: make CI faster. The owner chose to split the x64 build into three legs, and to keep the Ruler's Desk sweeps but run them only on main.
+Status: accepted, 10 December 2026, and in `.github/workflows/build.yml` since (its legs); the logic legs are Release since 25 December 2026, with a nightly Debug run since the 26th. It read "proposed" until 17 December 2026. Task: make CI faster. The owner chose to split the x64 build into three legs, and to keep the Ruler's Desk sweeps but run them only on main.
 
 ## Context
 
@@ -229,7 +229,7 @@ The owner's choice of 25 December 2026, between the two the amendment above left
 
 - **The debug runtime's checks on the logic suites.** The logic projects have no assertion of their own and no code under `_DEBUG`. What is lost is MSVC's: checked iterators and subscripts, and the debug heap. An index out of range in the core can now pass where it used to stop the test.
   - The client's leg still builds the logic libraries in Debug, and its suites and the smoke test's first week run them so. They do not reach all that the logic suites do.
-  - A manual run with `Debug` runs the logic suites as before. It is worth one before merging a change that handles iterators, spans or indices in the logic libraries. Nothing in the pipeline asks for it.
+  - A manual run with `Debug` runs the logic suites as before. It is worth one before merging a change that handles iterators, spans or indices in the logic libraries. Nothing in the pipeline asks for it. (Amended below: a nightly run on main does the same after the merge.)
 - **A test source of the logic suites that compiles only in Release** shows on main's ARM64 leg, which builds the whole solution in Debug, and not on the pull request.
 - **ADR-020's "moved to Release"** no longer holds for the logic suites.
 - **What it gains besides time:** the core is tested as optimised code, which is what ships, though on x64 and not on ARM64.
@@ -247,3 +247,20 @@ The owner's choice of 25 December 2026, between the two the amendment above left
 - **`GameLogicTests` took 62 s, summed over its tests, against 3,135 s in Debug.** `UnknownContactInbound`, the longest, took 3.6 s against 208 s.
 - **The longest shard is 10 s against the 360 s limit.** A logic leg is now nearly all build: 133 to 206 s a job, against 309 to 414 s in Debug.
 - **The longest x64 test leg is now `Debug|x64`,** at 400 and 404 s. The logic legs no longer set how long a run takes.
+
+## Amended: the logic legs in Debug every night (26 December 2026)
+
+The owner's choice of 26 December 2026, over a weekly run and over leaving Debug to manual runs. It closes the gap the amendment above opened, a day late rather than not at all.
+
+**The change.**
+
+- **A scheduled run on `main` at 01:23 UTC** builds and runs the four logic legs in Debug, with the sweeps, and nothing else: no client leg, no ARM64, no clang-tidy and no clang-format, which main's push runs have done.
+- **It is skipped when main has no new code.** `what changed` diffs `HEAD` against the commit of the last scheduled run that passed, and runs nothing when that is the same commit or only documents changed. With no such run, or no answer from the API, everything runs.
+- **A night that failed is run again the next night,** whether main moved or not, because only a run that passed counts. A skipped night counts as passed, which is right: it skips only what an earlier night passed.
+- The `what changed` job may now read the repository's runs (`actions: read`).
+
+**What this forecloses.**
+
+- **It blocks nothing.** It runs after the merge, and a red night is a run in the Actions list that somebody must look at.
+- **The six-minute limit still stands on Debug.** Main's last Debug run held its longest shard to 249 s, and a runner can be slower than that one. A shard timeout at night is not a failed test, and the log says which it was. As the logic tests grow, the night will need more parts, not a higher limit.
+- **The Debug durations are now kept by the nights alone.** GitHub drops a cache unused for seven days, so after a week without new code the next night deals round-robin, which is slower and may pass the limit; the night after deals the same way until one passes.
