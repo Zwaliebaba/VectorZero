@@ -141,6 +141,11 @@ public:
     return m_hearing;
   }
 
+  /// Whether the ground is open, over the whole of the screen below the top bar (D442).
+  [[nodiscard]] bool GroundOpen() const noexcept
+  {
+    return m_ground.IsOpen();
+  }
   [[nodiscard]] std::optional<std::uint32_t> SheetSite() const noexcept
   {
     return m_sheet.Site();
@@ -340,6 +345,9 @@ private:
   void OpenGround() noexcept;
   /// The ground on the field the works on _site stands on (D440). False, and nothing opened, where it stands on none.
   bool OpenGroundAt(std::uint32_t _site, const BaseOrders& _orders);
+  /// The ground over _area, and what it asks for: its orders sent, a works' own sheet opened, or the way back taken.
+  void ShowGround(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const GroundView& _ground,
+                  const BaseOrders& _orders, BaseScreenResult& _result);
   void ShowShipsPanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// "+ Queue construction" (D180): the site sheet on the first free site, or, with none free, a
   /// picker of the upgrades the built sites offer.

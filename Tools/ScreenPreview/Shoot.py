@@ -13,6 +13,9 @@ sys.path.insert(0, str(HERE))
 import Build  # noqa: E402
 import Render  # noqa: E402
 
+# Four fields of the ground read, each from its card, in an order that no card stands over the next, and the last one's card left open.
+GROUND_READ = ['field:6', 'tap:Look', 'field:4', 'tap:Look', 'field:1', 'tap:Look', 'field:10', 'tap:Look', 'advance:1']
+
 # name: (scenario, size, actions before the dump). A zoom button or a key eases the map, so a route
 # that uses one ends with 'settle' (Game/System-Map.md 2.19, M8).
 SHOTS = {
@@ -61,18 +64,22 @@ SHOTS = {
   'd-ground': ('system-run-charter-settler', 'desktop', ['tap:Power']),
   't-ground': ('system-run-charter-settler', 'tablet', ['tap:Power']),
   'p-ground': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites']),
-  'd-ground-read': ('system-run-charter-settler', 'desktop', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
-  't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
-  'p-ground-read': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', 'tap:Look', 'tap:6', 'tap:Look', 'tap:5', 'tap:Look', 'advance:1', 'tap:10']),
+  'd-ground-read': ('system-run-charter-settler', 'desktop', ['tap:Power', *GROUND_READ]),
+  't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:Power', *GROUND_READ]),
+  'p-ground-read': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', *GROUND_READ]),
   't-ground-start': ('system-run', 'tablet', ['tap:Power']),
-  # D440: the ground a works tapped opens, on its own field, and the works' sheet that Upgrade there opens.
+  'l-ground-start': ('system-run', 'laptop', ['tap:Power']),
+  # D442: a tile tapped says what it takes, or why it cannot be done.
+  'l-ground-build': ('system-run-charter-settler', 'laptop', ['tap:Power', *GROUND_READ, 'field:6', 'tap:Mine']),
+  'p-ground-build': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', *GROUND_READ, 'field:6', 'tap:Mine']),
+  # D440: the ground a works tapped opens, on its own field, and what Upgrade there says (D442).
   't-works-tabs': ('system-run', 'tablet', ['site:1', 'tap:Upgrade']),
   't-works-ground': ('system-run', 'tablet', ['site:1']),
   'p-works-ground': ('system-run', 'phone', ['site:1']),
   # The same on a 13-inch 2-in-1 with its keyboard on: a tablet's width with the desktop's three panes (ADR-048).
   'l-works-tabs': ('system-run', 'laptop', ['site:1', 'tap:Upgrade']),
   'l-works-ground': ('system-run', 'laptop', ['site:1']),
-  'l-ground-read': ('system-run-charter-settler', 'laptop', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
+  'l-ground-read': ('system-run-charter-settler', 'laptop', ['tap:Power', *GROUND_READ]),
   # The ground's firsts (C-63): each hint on the rail where it first shows, and its tap, which opens the ground on its field.
   't-first-run': ('system-run-first-run', 'tablet', []),
   't-first-look': ('system-run-first-look', 'tablet', []),

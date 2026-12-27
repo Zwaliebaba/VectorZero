@@ -923,7 +923,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
       m_reported = false;
       m_stroke = _ui.Animating();
     }
-    m_footerTab = ShowFooter(_ui, footer, true);
+    m_footerTab = ShowFooter(_ui, footer, true, shown->screen.GroundOpen());
     if (planet.jump.has_value())
     {
       Route(frame, *planet.jump, shown->body);
@@ -1450,7 +1450,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       static_cast<void>(_ui.Openness(NeuronClient::MakeId("map-portrait-rail"), m_railOpen));
     }
   }
-  m_footerTab = ShowFooter(_ui, footer, false);
+  m_footerTab = ShowFooter(_ui, footer, false, false);
 }
 
 void SystemScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const Frame& _frame)
@@ -2142,7 +2142,7 @@ void SystemScreen::ShowStrike(NeuronClient::Ui& _ui, const Rect& _area, const Fr
   }
 }
 
-std::optional<SystemTab> SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const Rect& _area, bool _outpost)
+std::optional<SystemTab> SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const Rect& _area, bool _outpost, bool _ground)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
@@ -2193,7 +2193,8 @@ std::optional<SystemTab> SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const R
   const bool phone = _ui.Class() == NeuronClient::SizeClass::OneColumn;
   // On the map it teaches by the way the machine is used, and by what the player has done (M51).
   const bool mouse = _ui.Metrics().interaction == NeuronClient::InteractionMode::Mouse;
-  const std::wstring hint = _outpost           ? (phone ? L"Tap a site to build" : L"Select a site to manage construction")
+  const std::wstring hint = _ground            ? (mouse ? L"Click a field to act on it" : L"Tap a field to act on it")
+                            : _outpost         ? (phone ? L"Tap a site to build" : L"Select a site to manage construction")
                             : mouse            ? L"Click a body · drag to pan · wheel to zoom · right-drag to turn and tilt"
                             : m_map.Explored() ? L"Tap a body for its card · twist to turn"
                                                : L"Pinch to zoom · drag to pan";

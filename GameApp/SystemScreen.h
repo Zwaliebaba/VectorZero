@@ -265,7 +265,7 @@ private:
   void ShowSkyLook(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
   /// The line along the foot of either tab: what a touch does there, and the tabs' keys, which a tap
   /// switches to as the tabs do. Returns the tab tapped.
-  std::optional<SystemTab> ShowFooter(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _outpost);
+  std::optional<SystemTab> ShowFooter(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _outpost, bool _ground);
   /// The send sheet over the map, opened from the card on _body (D166).
   /// Opens what the card's button asks for: the send sheet, or on the raiders' base the strike sheet.
   void OpenOrders(const BodyCard& _card);

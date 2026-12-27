@@ -475,3 +475,13 @@ So the ship meets the review's 2 to 5 % of `accent` without moving its bands. Th
 | Laptop, 2880 × 1920, 274 mm | 20 mm | 127 mm |
 | Desktop, 3200 × 2000, 423 mm | 147 mm | 236 mm |
 | Tablet, 2560 × 1706, 274 mm | 127 mm | 127 mm |
+
+## Amended, 27 December 2026: the ground takes the whole screen (D442)
+
+**The stage.** `BaseScreen::Show` hands everything below the top bar to `ShowGround` while the ground is open, and returns before it lays out the stats, the queue, the rail or a sheet. So the ground no longer counts in `sheetOverRail`, and the paragraph above on the rail holds for the other sheets alone.
+
+**The terrain** is `DrawList::FillSurfaceNear`, the close view of a body that the arrival uses (C-19), looking straight down. No shader changed. The disc the fields lie on spans 0.3 radians of the body's round, from an eye 6 radii from its centre, so that on a wide screen the horizon lies outside the corners; a tall screen's corners lie farther out than its disc, and it spans 0.2.
+
+**The card** is drawn by `GroundSheet::ShowCard`, whose height follows what it holds. It gets the works' next level as the `SiteOffer` its site's sheet would show, and `GroundSheetResult::upgrade` asks for it. `GroundSheetResult::works` now asks for the works' own sheet only while a build is queued on its site.
+
+**Measured** in the software preview: the disc the fields lie on is 157 mm across on the laptop's size, where D440 left it 127 mm.

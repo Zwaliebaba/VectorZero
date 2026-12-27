@@ -717,20 +717,35 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_ground.Close();
     m_send.Close();
   }
+  // The ground takes the whole of the screen below the top bar, on every size (D442).
+  if (m_ground.IsOpen())
+  {
+    const GroundView ground = _orders.Ground();
+    if (ground.Has())
+    {
+      ShowGround(_ui, main, _base, ground, _orders, result);
+      m_layout.topBar = topBar;
+      if (!m_offersSystem)
+      {
+        ShowTopBar(_ui, topBar, _base);
+      }
+      return result;
+    }
+    m_ground.Close();
+  }
   const bool sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
                          m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen() ||
-                         m_guards.IsOpen() || m_board.IsOpen() || m_ground.IsOpen();
+                         m_guards.IsOpen() || m_board.IsOpen();
   // On a tablet an open sheet takes the Operations rail's place, its open column, and the rail comes back when the
   // sheet closes (D311): the station keeps the middle of the screen at its size with no sheet. So does a sheet on three
-  // panes that would leave the middle too little room beside it, as on a 13-inch laptop, and the ground's on every size,
-  // since its surface is what the player came to see (D440).
+  // panes that would leave the middle too little room beside it, as on a 13-inch laptop (D440).
   const float columnWidth = EventRail::ColumnWidth(_ui, _area.Width());
   const float besideRail = _area.Width() - columnWidth;
   const float leftBesideSheet = besideRail - std::min(_ui.Pixels(QUEUE_WIDTH_MILLIMETERS), besideRail * 0.3f) -
                                 std::min(_ui.Pixels(SHEET_WIDTH_MILLIMETERS), besideRail * SHEET_SHARE_OF_MAIN);
-  const bool sheetOverRail = landscape && sheetOpen &&
-                             (_ui.Class() == NeuronClient::SizeClass::TwoPanes || m_ground.IsOpen() ||
-                              leftBesideSheet < _ui.Pixels(STATION_ROOM_BESIDE_SHEET_MILLIMETERS));
+  const bool sheetOverRail =
+    landscape && sheetOpen &&
+    (_ui.Class() == NeuronClient::SizeClass::TwoPanes || leftBesideSheet < _ui.Pixels(STATION_ROOM_BESIDE_SHEET_MILLIMETERS));
   Rect railArea;
   if (sheetOverRail)
   {
@@ -890,19 +905,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 
   // The base is its station, and there is no other base screen (D308): the client gives every screen the table, or
   // does not start. Without one, nothing of the base is drawn.
-  // In landscape an open ground takes the station's place in the middle (C-61), and its sheet holds the rest.
-  const GroundView ground = m_ground.IsOpen() ? _orders.Ground() : GroundView{};
-  const bool groundStage = landscape && sheetArea.has_value() && ground.Has();
-  if (m_station != nullptr && groundStage)
-  {
-    const float clearRight =
-      std::max({bodyArea.left, summaryArea.right, queueArea.right, shipsArea.has_value() ? shipsArea->right : bodyArea.left,
-                standingArea.has_value() ? standingArea->right : bodyArea.left});
-    DrawStationSky(_ui, _area, m_sky);
-    m_ground.ShowSurface(_ui, Rect{clearRight + spacing, bodyArea.top + spacing, bodyArea.right - spacing, bodyArea.bottom - spacing},
-                         _base, ground);
-  }
-  else if (m_station != nullptr)
+  if (m_station != nullptr)
   {
     // In landscape the station stands to the right of the panels at the left: the stats, the queue and the ships.
     float clearRight = bodyArea.left;
@@ -1275,36 +1278,6 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       m_board.Close();
     }
   }
-  else if (sheetArea.has_value() && m_ground.IsOpen())
-  {
-    // The ground (Game/Station-Work.md): an action tapped goes as its order, and the sheet stays for the next.
-    if (!ground.Has())
-    {
-      m_ground.Close();
-    }
-    else
-    {
-      const GroundSheetResult sheet = m_ground.Show(_ui, *sheetArea, _base, ground, !groundStage);
-      result.refused = sheet.act.has_value();
-      if (sheet.act.has_value() && _orders.GroundAct(sheet.act->field, sheet.act->action))
-      {
-        result.queued = true;
-      }
-      if (sheet.close)
-      {
-        m_ground.Close();
-      }
-      if (sheet.works.has_value())
-      {
-        // The works' own sheet, on its next level, or on its build while one is queued there.
-        const std::uint32_t site = *sheet.works;
-        m_ground.Close();
-        m_selected = site;
-        m_groundSite = site;
-        m_sheet.Open(site, site < _base.sites.size() ? _base.sites[site].kind : std::nullopt);
-      }
-    }
-  }
   else if (sheetArea.has_value() && sending.has_value())
   {
     const std::vector<SendOption> options = _orders.SendOptions(*sending);
@@ -1344,6 +1317,40 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     result.redrawAfterMilliseconds = STATION_FRAME_MILLISECONDS;
   }
   return result;
+}
+
+void BaseScreen::ShowGround(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const GroundView& _ground,
+                            const BaseOrders& _orders, BaseScreenResult& _result)
+{
+  // The next level of the works on the field selected, as its own sheet would offer it.
+  std::optional<SiteOffer> upgrade;
+  const auto selected =
+    std::ranges::find_if(_ground.fields, [this](const GroundField& _field) { return _field.index == m_ground.Field(); });
+  if (selected != _ground.fields.end() && selected->works.has_value() && selected->works->site >= 0)
+  {
+    const std::vector<SiteOffer> offers = _orders.Offers(static_cast<std::uint32_t>(selected->works->site));
+    const auto offer = std::ranges::find(offers, selected->works->kind, &SiteOffer::kind);
+    upgrade = offer != offers.end() ? std::optional<SiteOffer>{*offer} : std::nullopt;
+  }
+  const GroundSheetResult sheet = m_ground.Show(_ui, _area, _base, _ground, upgrade);
+  _result.queued = (sheet.act.has_value() && _orders.GroundAct(sheet.act->field, sheet.act->action)) ||
+                   (sheet.upgrade.has_value() && upgrade.has_value() && _orders.Enqueue(*sheet.upgrade, upgrade->kind));
+  _result.refused = (sheet.act.has_value() || sheet.upgrade.has_value()) && !_result.queued;
+  if (sheet.works.has_value())
+  {
+    // The works' own sheet, on the build queued there, over the station; closed, it goes back to the ground.
+    const std::uint32_t site = *sheet.works;
+    m_ground.Close();
+    m_selected = site;
+    m_groundSite = site;
+    m_sheet.Open(site, site < _base.sites.size() ? _base.sites[site].kind : std::nullopt);
+  }
+  // A pinch out goes up to the station, as the way back does.
+  if (sheet.close || WentOut(_ui).has_value())
+  {
+    m_ground.Close();
+  }
+  _result.sheetOpen = m_sheet.Site().has_value() || m_ground.IsOpen();
 }
 
 std::optional<OutToSystem> BaseScreen::WentOut(const NeuronClient::Ui& _ui) noexcept

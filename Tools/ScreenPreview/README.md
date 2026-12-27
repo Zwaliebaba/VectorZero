@@ -95,6 +95,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `line:Prefix` | Taps the first drawn text that starts with `Prefix` |
 | `seek:Prefix` | Pages the rail on, by its `›` where it is a phone's strip and by its `▼` where it is a column, until a drawn text starts with `Prefix`. The shot fails when no page draws one |
 | `at:X,Y` | Taps a point, in pixels |
+| `field:N` | Taps field N of the open ground, counted from 1: the ground draws no numbers (D442) |
 | `site:N` | Taps site N's mark where the base view put it, or the Shield's with `site:walls`: a tablet draws its marks without labels (D304) |
 | `key:N` | Presses number key N; 1 to 4 are the tabs and the map |
 | `advance:Minutes` | Advances the real run by this many minutes, then draws again |

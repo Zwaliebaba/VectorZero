@@ -3,7 +3,6 @@
 #include "BaseModel.h"
 #include "Ui.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -18,31 +17,46 @@ struct GroundChoice
   GroundAction action;
 };
 
-/// What the ground's sheet asks for on one frame.
+/// What the ground asks for on one frame.
 struct GroundSheetResult
 {
   bool close = false;
-  std::optional<GroundChoice> act;    // an allowed action was tapped
-  std::optional<std::uint32_t> works; // "Upgrade" was tapped: the site of the field's works, for its own sheet (D440)
+  std::optional<GroundChoice> act;      // an allowed action was tapped
+  std::optional<std::uint32_t> upgrade; // the next level of the works on this site was asked for (D442)
+  std::optional<std::uint32_t> works;   // the build under way on this site was tapped: the works' own sheet cancels it (D440)
 };
 
-/// The ground below the home station (Game/Station-Work.md, "The ground"; C-61). Its surface is the
-/// body's own ground seen from above, with its fields where they lie: a read field glows with its ore
-/// and its ice, the brighter the richer and dimmer as the reading ages, and an unread one is dark, a
-/// dotted ring. On them stand the works and the foot, and dotted lines carry the power from the foot to
-/// each works. In landscape the surface takes the middle of the screen and the sheet beside it holds
-/// the rest; on a phone the sheet holds both. The head says the looks held and the power used and
-/// held. A field tapped shows its reading and its age, its works and its run, and what can be done
-/// there, each with what it costs and takes or why not; a works' next level is on its own sheet, which a button
-/// here opens (D440). Every figure is the base model's (GroundView);
-/// the sheet works none out.
+/// The tiles of a field's card: what can be done there, each a sign and a word.
+enum class GroundTile : std::uint8_t
+{
+  Upgrade,  // the next level of the works on it
+  Look,     // spend a look of the Array
+  Mine,     // build a Mine
+  IceWorks, // build an Ice works
+  Move,     // move a works here
+  Foot      // move the foot here
+};
+
+/// The ground below the home station (Game/Station-Work.md, "The ground"; C-61, D442). It takes the whole screen below
+/// the top bar: the body's own ground seen from straight above, with its fields where they lie. A read field is a soft
+/// disc in the colour of the richer of its goods, rust for ore and cyan for ice, with pips for how rich each is; it
+/// pales as the reading ages, and one not read is only a dotted edge. On them stand the works, each an icon whose ring
+/// is its state and what is left of its run, and the foot, from which a thread of light carries the power to each works.
+/// A field tapped is ringed and carries its card beside it, or below on a tall screen: its reading, its works' runs, and
+/// a tile for each thing that can be done there. A run and a look are done at once; what costs goods or stops a works
+/// says what it takes, or why it cannot be, and is done by the button beneath. A tap on bare ground, or Escape, puts the
+/// card away. Every figure is the base model's (GroundView); this works none out.
 class GroundSheet
 {
 public:
+  /// Opens it with no field selected.
   void Open() noexcept
   {
     m_open = true;
-    m_firstAction = 0;
+    m_field.reset();
+    m_tile.reset();
+    m_moving.reset();
+    m_card = {};
   }
   void Close() noexcept
   {
@@ -52,42 +66,40 @@ public:
   {
     return m_open;
   }
-  /// The field shown below the disc: the one tapped, else the foot's.
+  /// The field whose card is shown, if one is.
   [[nodiscard]] std::optional<std::int32_t> Field() const noexcept
   {
     return m_field;
   }
-  void Select(std::int32_t _field) noexcept
-  {
-    m_field = _field;
-    m_firstAction = 0;
-  }
+  void Select(std::int32_t _field) noexcept;
 
-  /// The surface over _area, and its key beneath it; a field tapped there is selected.
-  void ShowSurface(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const GroundView& _ground);
-  /// The sheet over _area: its head, the surface when _withSurface, and the field selected.
+  /// The ground over _area. _upgrade is the next level of the works on the field selected, where it has one to offer.
   GroundSheetResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const GroundView& _ground,
-                         bool _withSurface);
+                         const std::optional<SiteOffer>& _upgrade);
 
 private:
-  /// The field selected, kept on the ground: the one tapped, else the foot's, else the first.
-  void KeepField(const GroundView& _ground) noexcept;
+  /// The ground over _area, its disc of fields _radius about _center; a field tapped there is selected.
+  void ShowSurface(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, NeuronClient::Point _center, float _radius,
+                   const BaseSnapshot& _base, const GroundView& _ground);
+  /// The card of _field in _room: _clear from _beside, or along the bottom without one.
+  void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _room, std::optional<NeuronClient::Point> _beside, float _clear,
+                const BaseSnapshot& _base, const GroundField& _field, const std::optional<SiteOffer>& _upgrade, GroundSheetResult& _result);
 
   bool m_open = false;
   std::optional<std::int32_t> m_field;
-  std::size_t m_firstAction = 0; // the first action shown, when they do not all fit
+  std::optional<GroundTile> m_tile;     // the tile tapped, which says what it takes
+  std::optional<std::int32_t> m_moving; // Move, with several works to choose from: the site of the one chosen
+  NeuronClient::Rect m_card;            // the card's place in the last frame
 };
 
-/// The head of the ground's sheet: "Looks 4 of 8 · 8 a day · Power 9 of 20", or, without an Array,
-/// "No Array · Power 9 of 20".
+/// The ground's head: "Power 9 / 20 · Looks 4 / 8", or, without an Array, "Power 9 / 20 · No Array".
 [[nodiscard]] std::wstring GroundHeadText(const GroundView& _ground);
 
 /// What a field's last reading says, and how old it is: "Ore rich · Ice poor · read 2 h ago", "Ore 124% ·
 /// Ice 80% · read 10 min ago", or "Not read".
 [[nodiscard]] std::wstring FieldReadingText(const GroundField& _field, CommonLogic::SimTime _now);
 
-/// What stands on a field: "Mine 2 on site 3 · runs a day, to Tue 14:00 · draws 6", "Ice works,
-/// queued", "The foot".
+/// How what stands on a field does: "Runs to Tue 14:00 · draws 6", "Queued · draws 6", "The foot stands here".
 [[nodiscard]] std::wstring FieldWorksText(const GroundField& _field, const BaseSnapshot& _base);
 
 /// An action's name, as its row says it: "Prospect", "Build a Mine", "Move the Mine on site 3 here",
