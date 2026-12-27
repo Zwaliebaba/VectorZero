@@ -108,7 +108,7 @@ Set aside: the colony shown as it probably is now, which would put a guess where
 - **A door at Tessaly Reach.** The first survey of the Reach, or the first founding there, sees it. It waits for no other record.
 - **It stands open.** A survey ship docked there looks at the door: 30 minutes and 0.2 propellant, as at any site.
 
-They give nothing but what they say, and no ship passes the door (D346). They do not say what the raiders are (D347), and they leave the old war out, because the build has not yet planted it. The words are the leader's, for the owner to edit. Set aside: the Reach's door hidden until a base falls, which would punish a player who went there first.
+They give nothing but what they say, and no ship passes the door (D346). They do not say what the raiders are (D347), and they leave the old war out, because the build had not yet planted it; D436 has since (`Game/Story.md`, section 4). The words are the leader's, for the owner to edit. Set aside: the Reach's door hidden until a base falls, which would punish a player who went there first.
 
 ### What the premise does to the choice
 

@@ -120,7 +120,8 @@ bool CarryIntoLaterBases(FirstWeek& _week);
 /// A first week whose universe was loaded from a save made before the sites of the missing radio were
 /// kept gains them: the wreck at Cradle and the rack at Veil. Where the player has surveyed Veil already,
 /// or has a settlement there, the signal is heard once, now, from Veil; no other history is made up. The
-/// pad at Marrow is gained the same way, also by a save that has the other two and not this one. False,
+/// pad at Marrow is gained the same way, also by a save that has the other two and not this one, and so are
+/// the door and the records of the old war, whose shelter only a system with Splint has. False,
 /// and nothing changed, when the universe keeps them all already.
 bool CarryIntoDiscoveries(FirstWeek& _week);
 

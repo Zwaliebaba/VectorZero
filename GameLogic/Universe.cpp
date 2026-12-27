@@ -866,6 +866,7 @@ void Universe::FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::Rese
   // What is researched opens levels the seats judge from their reports (ADR-031).
   ReportOutposts(_empire);
   ReportResearch(_empire);
+  m_discoverySites.FoundAtHome(*this, _empire, CommonLogic::DiscoveryRecord::Minute);
 }
 
 void Universe::FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _built)
@@ -896,6 +897,11 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, const ModuleBuiltValue& _
     break;
   case CommonLogic::ModuleKind::Defenses:
     UpdateDugIn(_outpost); // its guard's dug-in points (SA.3, ADR-032)
+    if (const Settlement& built = m_world.SettlementAt(m_outposts[_outpost].SettlementOf());
+        built.kind == CommonLogic::SettlementKind::Home)
+    {
+      m_discoverySites.FoundAtHome(*this, built.empire, CommonLogic::DiscoveryRecord::Drill);
+    }
     break;
   // Command's sites, staff, slots and crews, Habitat's staff and the tiers the Lab opens (SA.2,
   // ADR-031) are read from the levels as they stand, and so are the Shipyard's ships and the Dock's
@@ -2625,6 +2631,10 @@ void Universe::Trade(std::uint32_t _ship)
     ship.traded = true;
   }
   m_stream.Traded(*this, _ship, ship.traded, ship.goods);
+  if (ship.traded)
+  {
+    m_discoverySites.FoundAtHome(*this, ship.empire, CommonLogic::DiscoveryRecord::Half);
+  }
 }
 
 CommonLogic::OutpostState Universe::StateOf(const Outpost& _outpost) const

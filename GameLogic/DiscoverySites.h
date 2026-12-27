@@ -27,7 +27,10 @@ class Universe;
 /// the rack's body, or by its first settlement there when no survey heard it. The crate is found by a
 /// survey ship that inspects the rack, once the signal has been heard there. The pad and its hull go as
 /// the signal and its rack do, and so do the door at the farthest body, where it is kept, and its threshold.
-/// The tallies are read in the first raiders' base to fall. Each is found once, and its report leaves the
+/// The tallies are read in the first raiders' base to fall. The records of the old war, where they are kept,
+/// are found at home by the first research done, the first Defenses built there and the first trade; and on
+/// the moon beside the far body, where the system has it, a shelter and its notebook as the pad and its
+/// hull. Each is found once, and its report leaves the
 /// body for every seat of the empire by light.
 ///
 /// It is state of the universe, changed only inside events, and saved with it (ADR-005, ADR-006). A
@@ -73,6 +76,29 @@ public:
     return m_door;
   }
 
+  /// Adds the records of the old war to sites that are kept, with the shelter at _shelter, or without one
+  /// in a system that has no such body. An empire that has researched anything, or has Defenses at home,
+  /// reads those records now, once, and one that has surveyed _shelter or has a settlement there sees it; a
+  /// trade comes again, so its record waits for the next. False, and nothing changed, when they are kept
+  /// already, no sites are, or _shelter is another site's body or none of the system's.
+  bool KeepOldWar(Universe& _universe, std::optional<CommonLogic::BodyId> _shelter);
+
+  /// Whether the records of the old war are kept.
+  [[nodiscard]] bool KeepsOldWar() const noexcept
+  {
+    return m_oldWar;
+  }
+
+  /// The body the shelter is on, where it is kept.
+  [[nodiscard]] std::optional<CommonLogic::BodyId> ShelterBody() const noexcept
+  {
+    return m_shelter;
+  }
+
+  /// _empire has done, now, what finds _record at its home: the minute, the drill or the half. It is found
+  /// the first time, where the records of the old war are kept.
+  void FoundAtHome(Universe& _universe, CommonLogic::EmpireId _empire, CommonLogic::DiscoveryRecord _record);
+
   /// The raiders' base at _body has fallen, now: the first time, its tallies are read there.
   void BaseFell(Universe& _universe, CommonLogic::BodyId _body);
 
@@ -89,7 +115,7 @@ public:
   void Done(Universe& _universe, std::uint32_t _ship, CommonLogic::SimTime _ends);
 
   /// A ship of _empire has surveyed _body, or _empire has founded a settlement there, now: at the rack's
-  /// body the signal is heard, and at the pad's or the door's that is seen, the first time.
+  /// body the signal is heard, and at the pad's, the door's or the shelter's that is seen, the first time.
   void Reached(Universe& _universe, CommonLogic::EmpireId _empire, CommonLogic::BodyId _body);
 
   /// When _ship's inspection ends, or nothing for a ship that is not inspecting.
@@ -108,9 +134,10 @@ public:
   [[nodiscard]] bool IsConsistent(const Universe& _universe, const PendingEvents& _pending) const;
 
   /// The section of the save (ADR-006): a byte of flags, one bit for each of the first five records found,
-  /// one where the door is kept and the highest where the pad is; the empire; the wreck's body, the rack's
-  /// and, where it is kept, the pad's; where the door is kept, its body and a byte of flags for the later
-  /// records; and the inspections under way, each its ship and its end. Reading it means the universe keeps
+  /// one where the door is kept, one where the records of the old war are and the highest where the pad is;
+  /// the empire; the wreck's body, the rack's and, where it is kept, the pad's; where the door is kept, its
+  /// body and a byte of flags for the later records; where the old war's are, a byte of flags for them, the
+  /// highest where the shelter is kept, and then its body; and the inspections under way, each its ship and its end. Reading it means the universe keeps
   /// the sites.
   void Serialize(NeuronCore::SaveArchive& _archive);
 
@@ -128,8 +155,8 @@ private:
   /// The record a first survey or founding at _body finds, or nothing where it finds none.
   [[nodiscard]] std::optional<CommonLogic::DiscoveryRecord> FirstRecordAt(CommonLogic::BodyId _body) const noexcept;
 
-  /// Whether _record may be found by an inspection yet: the crate, the hull and the threshold only
-  /// once what shows them is.
+  /// Whether _record may be found by an inspection yet: the crate, the hull, the threshold and the
+  /// notebook only once what shows them is.
   [[nodiscard]] bool IsOpen(CommonLogic::DiscoveryRecord _record) const noexcept;
 
   /// The record the site at _body gives, or nothing where there is no site.
@@ -139,12 +166,14 @@ private:
   void Observe(Universe& _universe, CommonLogic::DiscoveryRecord _record, CommonLogic::BodyId _body);
 
   bool m_kept = false;
-  std::uint8_t m_observed = 0; // a bit for each record found, the first for the mount
+  bool m_oldWar = false;        // whether the records of the old war are kept
+  std::uint16_t m_observed = 0; // a bit for each record found, the first for the mount
   CommonLogic::EmpireId m_empire;
   CommonLogic::BodyId m_wreck;
   CommonLogic::BodyId m_rack;
   std::optional<CommonLogic::BodyId> m_pad;
   std::optional<CommonLogic::BodyId> m_door;
+  std::optional<CommonLogic::BodyId> m_shelter;
   std::vector<Inspection> m_inspections; // in the order they began, one to a site at most
 };
 

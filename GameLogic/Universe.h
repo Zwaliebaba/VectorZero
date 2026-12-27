@@ -690,6 +690,13 @@ public:
     return m_discoverySites.KeepDoor(*this, _door, _fallen);
   }
 
+  /// Adds the records of the old war, with the shelter at _shelter where the system has its body
+  /// (DiscoverySites::KeepOldWar).
+  bool KeepDiscoveryOldWar(std::optional<CommonLogic::BodyId> _shelter)
+  {
+    return m_discoverySites.KeepOldWar(*this, _shelter);
+  }
+
   /// _seat's view keeps a chronicle from now on (PlaceView::KeepChronicle), in a universe that keeps the
   /// sites of the missing radio, after which it is saved: the first week's.
   bool KeepChronicle(CommonLogic::SeatId _seat)

@@ -175,6 +175,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   {
     card.mapLine += *site == CommonLogic::DiscoveryRecord::Hull        ? L" · dark hull"
                     : *site == CommonLogic::DiscoveryRecord::Threshold ? L" · a door"
+                    : *site == CommonLogic::DiscoveryRecord::Notebook  ? L" · a shelter"
                                                                        : L" · signal heard";
   }
 

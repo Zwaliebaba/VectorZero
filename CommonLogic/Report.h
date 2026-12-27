@@ -203,21 +203,32 @@ struct SurveyReport
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
-/// The records of the missing radio and of where the raiders went, by their keys; what each says is the
-/// client's. The values are saved, so they are never renumbered.
+/// The records of the missing radio, of where the raiders went and of the old war, by their keys; what each
+/// says is the client's. The values are saved, so they are never renumbered.
 enum class DiscoveryRecord : std::uint8_t
 {
-  Mount = 1,    // found by a survey ship that inspects the dark wreck at the home body
-  Signal = 2,   // heard above the near moon by the first survey of it, or by the first founding there
-  Crate = 3,    // found by a survey ship that inspects the service rack the signal comes from
-  Pad = 4,      // seen on the far body the crate went to, by the first survey of it or the first founding there
-  Hull = 5,     // found by a survey ship that inspects the dark hull beside that pad
-  Tally = 6,    // read in the first raiders' base to fall, as it falls
-  Door = 7,     // seen at the farthest body, by the first survey of it or the first founding there
-  Threshold = 8 // found by a survey ship that inspects that door
+  Mount = 1,     // found by a survey ship that inspects the dark wreck at the home body
+  Signal = 2,    // heard above the near moon by the first survey of it, or by the first founding there
+  Crate = 3,     // found by a survey ship that inspects the service rack the signal comes from
+  Pad = 4,       // seen on the far body the crate went to, by the first survey of it or the first founding there
+  Hull = 5,      // found by a survey ship that inspects the dark hull beside that pad
+  Tally = 6,     // read in the first raiders' base to fall, as it falls
+  Door = 7,      // seen at the farthest body, by the first survey of it or the first founding there
+  Threshold = 8, // found by a survey ship that inspects that door
+  Minute = 9,    // read in the station's archive, with the first research done
+  Drill = 10,    // read in the station's drill book, with the first Defenses built at home
+  Half = 11,     // told by a trader, with the first trade done at home
+  Shelter = 12,  // seen on the moon beside the far body, by the first survey of it or the first founding there
+  Notebook = 13  // found by a survey ship that inspects that shelter
 };
 
-inline constexpr std::uint8_t DISCOVERY_RECORD_COUNT = 8;
+inline constexpr std::uint8_t DISCOVERY_RECORD_COUNT = 13;
+
+/// Whether _record is one of the records: a value read from a save or a message may be none.
+[[nodiscard]] constexpr bool IsDiscoveryRecord(DiscoveryRecord _record) noexcept
+{
+  return static_cast<std::uint8_t>(_record) >= 1 && static_cast<std::uint8_t>(_record) <= DISCOVERY_RECORD_COUNT;
+}
 
 /// A record found: which, at which body, and when. It is sent from the body to every seat of the empire
 /// that found it, and reaches each when the light does, as a survey's report.
