@@ -58,7 +58,7 @@ An order refused or lapsed when it landed does not count, since it was never car
 
 **The first build points at a Shipyard on the first free site** (D262; it pointed at Mine 2 first until then). It is the free-sites nudge of D106 and D182, made one of the chamberlain's: "Your first build: a Shipyard", then the Array's "Next: an Array on a free site". `BaseFeed` no longer makes a free-sites card.
 
-**The survey ship points at the Shipyard until a survey ship stands docked, then at that ship.** It goes to the nearest body the seat has no survey of, measured from where the ship is docked: Veil from Cradle. While the ship builds, the hint says so, and a tap opens the Shipyard. **Onward (D192),** by the same rule from where the ship is docked, Veil, it goes to Marrow. No body is named in the engine: the map's positions choose, so D195's moving moons change nothing here.
+**The survey ship points at the Shipyard until a survey ship stands docked, then at that ship.** It goes to the nearest body the seat has no survey of, measured from where the ship is docked: Veil from Cradle. While the ship builds, the hint says so, and a tap opens the Shipyard. A batch of parts in the queue is not a ship being built. A survey ship moved somewhere before it has surveyed anything is on its way: the hint says where to, waits, and a tap opens that place (27 December 2026; it said until then that the ship was being built). **Onward (D192),** by the same rule from where the ship is docked, Veil, it goes to Marrow. No body is named in the engine: the map's positions choose, so D195's moving moons change nothing here.
 
 **The steps keep D184's order.** With two shown at a time, the next step comes on as one leaves, so the rail walks a newcomer through D184 in the owner's order.
 
@@ -165,6 +165,7 @@ The first hint carries the story's premise (D277; `Game/Story.md` sections 3 and
   - D262's gate: a newcomer who looks in every minute is done with D184's steps within 30 minutes, never waits more than 8 minutes with nothing to send, takes the first opportunity on the way, which is not a survey find, and sends one survey ship and D190's two research items;
   - the first hint is the Shipyard, then the Array, and canceling does not bring the first back;
   - the hints are the same after a restore;
+  - a survey ship on its way is a wait and not a ship being built, a batch of parts is no survey ship, and one landed is sent on from where it is;
   - the first threat brings the threat and old-light hints, and an answer takes both away;
   - once the first survey is heard, the onward hint points the survey ship at Marrow and leaves once it is sent, with the flight logged.
 - `GameLogicTests::FirstSessionTests`: the standing answer first, second, and after the third thing has landed (ADR-038, amended).
