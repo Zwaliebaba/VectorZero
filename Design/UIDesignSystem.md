@@ -185,6 +185,13 @@ It never gives up its amount. Staff leaves the bar first.
 
 A changed amount is lit with a fading highlight for 1.5 s.
 
+**Decided (D439). The gear at the bar's end opens the game's menu, of two items: Settings and Quit game.** The game opens full screen with no title bar, so Alt+F4 was the only way out of it, and a tablet has no such key. The owner asked for the way out as a menu item, and for it to stand apart from Settings.
+- **Settings** opens the Settings page (`Game/Sound.md`, D332). While the page is open, the gear closes it.
+- **Quit game** closes the game as Alt+F4 does: the run is saved first.
+- **The menu** is a popover (6.5): two Quiet buttons, each a full target tall. Esc, a tap elsewhere or the gear again closes it, and nothing under it.
+
+**A reading (D439).** Quit game asks for no confirmation, since the run is saved as it closes. The arrival film has no top bar, so there Alt+F4 stays the only way out. **Set aside:** a Quit button on the Settings page, which the owner wanted apart; and a second sign on the bar, for which the phone has no room.
+
 ### 6.2 The Operations panel (D208)
 
 **What it is.** A translucent column to the right of the world, or a sheet from the foot on a phone.
@@ -333,6 +340,7 @@ Keyboard focus is drawn in `focus`, and Esc closes the top-most thing.
 |---|---|
 | Tap a site's mark or label | selects it and opens its sheet |
 | Tap a store in the bar | opens its popover |
+| Tap the gear | opens the game's menu, Settings and Quit game; closes the Settings page while it is open (D439) |
 | Tap an Operations card | goes to what it concerns: a site, the queue, the map, a decision |
 | Tap the fold, or the folded panel | folds or opens Operations; the world takes the room |
 | Tap a docked ship | opens its send sheet |

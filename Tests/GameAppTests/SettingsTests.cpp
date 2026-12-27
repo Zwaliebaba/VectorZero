@@ -77,14 +77,24 @@ void WriteText(const std::filesystem::path& _path, std::string_view _text)
   return key;
 }
 
-/// The bench's screen with its Settings page opened by a tap on the gear.
+/// The middle of a control drawn on the last frame.
+[[nodiscard]] NeuronClient::Point CenterOf(const SystemBench& _bench, NeuronClient::WidgetId _control)
+{
+  const std::optional<NeuronClient::Rect> drawn = _bench.Interface().TargetRect(_control);
+  Assert::IsTrue(drawn.has_value(), L"The control is drawn");
+  return drawn.value_or(NeuronClient::Rect{}).Center();
+}
+
+/// The bench's screen with its Settings page opened from the gear's menu (D439).
 void OpenSettings(SystemBench& _bench)
 {
   static_cast<void>(_bench.Frame());
   const std::optional<NeuronClient::Rect> gear = _bench.screen.Bar().Layout().gear;
   Assert::IsTrue(gear.has_value(), L"The top bar has its gear");
   static_cast<void>(_bench.TapAt(gear.value_or(NeuronClient::Rect{}).Center()));
-  Assert::IsTrue(_bench.screen.SettingsOpen(), L"The gear opens the page");
+  Assert::IsFalse(_bench.screen.SettingsOpen(), L"The gear opens its menu, not the page");
+  static_cast<void>(_bench.TapAt(CenterOf(_bench, GameApp::GAME_MENU_SETTINGS)));
+  Assert::IsTrue(_bench.screen.SettingsOpen(), L"Settings opens the page");
 }
 
 /// How many interface cues _event plays, on its own frame and the thirty after it, read as Client::Redraw reads them.
@@ -242,7 +252,7 @@ public:
   }
 };
 
-// D332: the Settings page, opened by the gear on the top bar of the Outpost and System map screens.
+// D332, D439: the Settings page, opened from the gear's menu on the top bar of the Outpost and System map screens.
 TEST_CLASS(SettingsPageTests)
 {
 public:
@@ -284,6 +294,45 @@ public:
       }
       Assert::IsFalse(bench.ShowsStarting(L"Kept on this device"), L"The owner's choice: only its controls");
     }
+  }
+
+  TEST_METHOD(TheGearsMenuHoldsSettingsAndQuitGameOnEverySize)
+  {
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench bench(viewport);
+      static_cast<void>(bench.Frame());
+      const NeuronClient::Point gear = bench.screen.Bar().Layout().gear.value_or(NeuronClient::Rect{}).Center();
+      Assert::IsFalse(bench.TapAt(gear).quit);
+      Assert::IsTrue(bench.Shows(L"Settings") && bench.Shows(L"Quit game"));
+      const NeuronClient::Rect settings = bench.Interface().TargetRect(GameApp::GAME_MENU_SETTINGS).value_or(NeuronClient::Rect{});
+      const NeuronClient::Rect quit = bench.Interface().TargetRect(GameApp::GAME_MENU_QUIT).value_or(NeuronClient::Rect{});
+      Assert::IsTrue(settings.Height() >= 89.9f && quit.Height() >= 89.9f, L"A full 9 mm each");
+      Assert::IsTrue(settings.bottom < quit.top, L"Settings over Quit game, apart");
+      Assert::IsTrue(settings.left >= 0.0f && settings.right <= viewport.width && quit.bottom <= viewport.height);
+      Assert::IsTrue(bench.TapAt(quit.Center()).quit, L"Quit game asks the client to close");
+      Assert::IsFalse(bench.Frame().quit, L"Once");
+      Assert::IsFalse(bench.screen.SettingsOpen());
+    }
+  }
+
+  TEST_METHOD(EscapeOrATapElsewhereClosesTheMenuAndNothingUnderIt)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    bench.screen.Jump({GameApp::RailJump::Kind::Site, 4, std::nullopt});
+    static_cast<void>(bench.Frame());
+    const NeuronClient::Point gear = bench.screen.Bar().Layout().gear.value_or(NeuronClient::Rect{}).Center();
+    static_cast<void>(bench.TapAt(gear));
+    Assert::IsTrue(bench.Interface().AnyPopoverOpen());
+    bench.Press(NeuronClient::Key::Escape);
+    Assert::IsFalse(bench.Interface().AnyPopoverOpen());
+    static_cast<void>(bench.TapAt(gear));
+    Assert::IsTrue(bench.Interface().AnyPopoverOpen());
+    static_cast<void>(bench.TapAt(gear));
+    Assert::IsFalse(bench.Interface().AnyPopoverOpen(), L"The gear again");
+    Assert::IsFalse(bench.screen.SettingsOpen());
+    Assert::IsTrue(bench.screen.PlanetScreen(bench.cradle)->SheetSite() == 4u, L"The site sheet stays open");
   }
 
   TEST_METHOD(TheGearOnTheMapOpensItTooAndAgainClosesIt)
@@ -350,10 +399,10 @@ public:
     const NeuronClient::Point edge = {layout.mapTab.right - 0.5f, layout.mapTab.Center().y};
     const GameApp::TopBarResult atEdge = frame(bar, true, {TapEvent(edge)});
     Assert::IsTrue(atEdge.chosen == GameApp::SystemTab::SystemMap, L"The tab's drawn edge is the tab's");
-    Assert::IsFalse(atEdge.settings);
+    Assert::IsFalse(ui.AnyPopoverOpen());
     const GameApp::TopBarResult onGear = frame(bar, true, {TapEvent(gear.Center())});
-    Assert::IsTrue(onGear.settings);
     Assert::IsFalse(onGear.chosen.has_value());
+    Assert::IsTrue(ui.AnyPopoverOpen(), L"The gear's menu");
   }
 
   TEST_METHOD(EscapeClosesThePageAndLeavesTheSiteSheetOpen)
@@ -471,10 +520,12 @@ public:
       static_cast<void>(bench.Frame());
       const NeuronClient::Point gear = bench.screen.Bar().Layout().gear.value_or(NeuronClient::Rect{}).Center();
       Assert::AreEqual(1, Clicks(bench, TapEvent(gear)), L"The gear");
+      Assert::AreEqual(1, Clicks(bench, TapEvent(CenterOf(bench, GameApp::GAME_MENU_SETTINGS))), L"Settings, in its menu");
       Assert::IsTrue(bench.screen.SettingsOpen());
       Assert::AreEqual(0, Clicks(bench, KeyEvent(Key::Escape)), L"Escape");
       Assert::IsFalse(bench.screen.SettingsOpen());
       Assert::AreEqual(1, Clicks(bench, TapEvent(gear)));
+      Assert::AreEqual(1, Clicks(bench, TapEvent(CenterOf(bench, GameApp::GAME_MENU_SETTINGS))));
       const NeuronClient::Rect cross = bench.Interface().TargetRect(GameApp::SETTINGS_CLOSE).value_or(NeuronClient::Rect{});
       Assert::AreEqual(1, Clicks(bench, TapEvent(cross.Center())), L"The cross is a control");
       Assert::IsFalse(bench.screen.SettingsOpen());

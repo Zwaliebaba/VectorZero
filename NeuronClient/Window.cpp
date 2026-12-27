@@ -255,6 +255,14 @@ std::vector<InputEvent> Window::TakeInput()
   return std::exchange(m_input, {});
 }
 
+void Window::RequestClose() noexcept
+{
+  if (m_handle != nullptr)
+  {
+    PostMessageW(m_handle, WM_CLOSE, 0, 0);
+  }
+}
+
 void Window::RequestRedraw() noexcept
 {
   // Through WM_PAINT, so that a loop waiting for a message wakes up for it.

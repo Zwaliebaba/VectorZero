@@ -1087,6 +1087,11 @@ double Client::ShowBase()
   {
     OutputDebugStringW(std::format(L"Vector:Zero settings: {} could not be written.\n", m_settingsFile.wstring()).c_str());
   }
+  if (result.quit)
+  {
+    // The loop ends on it and Finish saves the run, as for Alt+F4 (D439).
+    m_window.RequestClose();
+  }
   // The map's use, for MapUse.csv (D225): its tab on screen, and each card opened on it.
   const std::optional<BodyCard>& after = m_systemScreen.ShownCard();
   const bool opened = after.has_value() && (!before.has_value() || !after->SameSubject(*before));

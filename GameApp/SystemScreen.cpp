@@ -1013,7 +1013,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   TopBarResult chosen = m_bar.Show(_ui, bar, facts);
   if (chosen.settings)
   {
-    // The gear opens the page, and closes it again.
+    // Settings in the gear's menu opens the page (D439), and the gear closes it again.
     if (m_settingsPage.IsOpen())
     {
       result.settingsKeep = m_settingsPage.Close() || result.settingsKeep;
@@ -1023,6 +1023,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
       m_settingsPage.Open();
     }
   }
+  result.quit = chosen.quit;
   if (m_bar.Layout().flashing)
   {
     result.redrawAfterWallMilliseconds =

@@ -35,6 +35,8 @@ constexpr double TAB_WIDTH_MILLIMETERS = 30.0;
 /// first row's end after the tabs, and its target is a full 9 mm about its middle, as every target is (Layout.h).
 constexpr double GEAR_MOST_MILLIMETERS = 9.0;
 constexpr double GEAR_LEAST_MILLIMETERS = 5.0;
+/// The gear's menu (D439): its items are this wide, a full target tall each.
+constexpr double GAME_MENU_WIDTH_MILLIMETERS = 40.0;
 
 [[nodiscard]] TextStyle Styled(const NeuronClient::Ui& _ui, float _scale, NeuronClient::FontWeight _weight)
 {
@@ -108,6 +110,7 @@ void DrawStaffSign(NeuronClient::DrawList& _draw, Point _center, float _size, Co
 
 constexpr std::int64_t MILLISECONDS_PER_DAY = 86'400'000;
 constexpr NeuronClient::WidgetId STORE_POPOVER = NeuronClient::MakeId("top-store-popover");
+constexpr NeuronClient::WidgetId GAME_MENU = NeuronClient::MakeId("game-menu");
 
 /// An amount on the top bar in whole units, rounded down: what is there to spend (D313). The rate and the detail keep
 /// their tenths.
@@ -367,7 +370,8 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     const float width = m_layout.twoRows ? std::clamp(firstRow.right - x, _ui.Pixels(GEAR_LEAST_MILLIMETERS), most) : most;
     const Rect box = {firstRow.right - width, firstRow.top, firstRow.right, firstRow.bottom};
     m_layout.gear = box;
-    if (_facts.settingsOpen)
+    const bool lit = _facts.settingsOpen || _ui.PopoverOpen(GAME_MENU);
+    if (lit)
     {
       draw.FillRect(box, theme.raised.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA));
       _ui.Underline(NeuronClient::MakeId("top-gear-underline"), {box.left, box.bottom - _ui.Pixels(0.45), box.right, box.bottom});
@@ -376,11 +380,37 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     const NeuronClient::Point gearCenter = box.Center();
     _ui.DrawGlyph(NeuronClient::Glyph::Gear,
                   {gearCenter.x - glyph * 0.5f, gearCenter.y - glyph * 0.5f, gearCenter.x + glyph * 0.5f, gearCenter.y + glyph * 0.5f},
-                  _facts.settingsOpen ? theme.text : theme.mutedText);
+                  lit ? theme.text : theme.mutedText);
     if (_ui.Area(TOP_BAR_GEAR, box))
     {
-      result.settings = true;
+      // The gear closes the Settings page it led to, and opens the menu otherwise.
+      if (_facts.settingsOpen)
+      {
+        result.settings = true;
+      }
+      else
+      {
+        _ui.OpenPopover(GAME_MENU);
+      }
     }
+    // The game's menu (D439): Settings, and Quit game apart from it.
+    const float rowStep = target + spacing * 0.5f;
+    _ui.Popover(GAME_MENU, box, {_ui.Pixels(GAME_MENU_WIDTH_MILLIMETERS), rowStep + target},
+                [&result, target, rowStep](NeuronClient::Ui& _inner, const Rect& _content)
+                {
+                  const Rect first = {_content.left, _content.top, _content.right, _content.top + target};
+                  if (_inner.Button(GAME_MENU_SETTINGS, first, L"Settings", NeuronClient::Emphasis::Quiet))
+                  {
+                    result.settings = true;
+                    _inner.ClosePopover();
+                  }
+                  const Rect second = {first.left, first.top + rowStep, first.right, first.bottom + rowStep};
+                  if (_inner.Button(GAME_MENU_QUIT, second, L"Quit game", NeuronClient::Emphasis::Quiet))
+                  {
+                    result.quit = true;
+                    _inner.ClosePopover();
+                  }
+                });
     if (!m_layout.twoRows)
     {
       right = box.left - spacing;
