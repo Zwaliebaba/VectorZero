@@ -737,7 +737,8 @@ void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const Rect& _room, std::option
     {
       const Tile& tile = tiles[index];
       const float left = in.left + static_cast<float>(index % columns) * (side + gap);
-      const float top = y + static_cast<float>(index / columns) * (tileHeight + gap);
+      const std::size_t row = index / columns;
+      const float top = y + static_cast<float>(row) * (tileHeight + gap);
       const Rect visual = {left, top, left + side, top + tileHeight};
       const bool upgrade = tile.kind == GroundTile::Upgrade;
       const bool allowed = upgrade ? building || (_upgrade.has_value() && _upgrade->Allowed()) : tile.Allowed();
