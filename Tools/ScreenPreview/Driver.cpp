@@ -335,6 +335,12 @@ public:
   {
   }
 
+  /// How the machine is used: with a keyboard and a pointer three panes start at a narrower width (ADR-048).
+  void SetInteraction(NeuronClient::InteractionMode _interaction) noexcept
+  {
+    m_interaction = _interaction;
+  }
+
   void Frame(std::vector<NeuronClient::InputEvent> _input = {})
   {
     if (m_beginFrame)
@@ -342,7 +348,7 @@ public:
       m_beginFrame();
     }
     m_draw.Clear();
-    m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true}, std::move(_input), m_time, m_reduced}, m_draw);
+    m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true, m_interaction}, std::move(_input), m_time, m_reduced}, m_draw);
     m_screen.show(m_ui);
     m_ui.End();
   }
@@ -662,6 +668,7 @@ private:
   NeuronClient::DrawList m_draw;
   NeuronClient::Size m_viewport;
   double m_pixelsPerMillimeter;
+  NeuronClient::InteractionMode m_interaction = NeuronClient::InteractionMode::Touch;
   Screen m_screen;
   std::function<void()> m_beginFrame;
 };
@@ -1429,7 +1436,7 @@ void Usage()
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
     "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival|textured-slab|"
     "textured-slab-bare|textured-slab-lit-rooms|engine-face|engine-plume> "
-    "<phone|tablet|desktop> [action...]\n"
+    "<phone|tablet|laptop|desktop> [action...]\n"
     "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
     "   or: Driver --star-parity out.json   (a known case of the star's shadow, for StarParity.py; D321)\n"
     "actions: tap:Text  line:TextPrefix  seek:TextPrefix  at:X,Y  key:N  advance:Minutes  motion  reduced  wait:Milliseconds  body:Name  "
@@ -2106,6 +2113,7 @@ int Run(int _argc, char** _argv)
   // A phone 70 mm wide, a tablet 274 mm wide, and a desktop at 192 dpi (200% scale).
   NeuronClient::Size viewport;
   double pixelsPerMillimeter = 0.0;
+  NeuronClient::InteractionMode interaction = NeuronClient::InteractionMode::Touch;
   if (size == "phone")
   {
     viewport = {780.0f, 1688.0f};
@@ -2120,6 +2128,13 @@ int Run(int _argc, char** _argv)
   {
     viewport = {1916.0f, 1080.0f};
     pixelsPerMillimeter = 144.0 / 25.4;
+  }
+  else if (size == "laptop")
+  {
+    // A 13-inch 2-in-1 with its keyboard on: a tablet's width, and the desktop's three panes on it (ADR-048).
+    viewport = {2880.0f, 1920.0f};
+    pixelsPerMillimeter = 2880.0 / 274.0;
+    interaction = NeuronClient::InteractionMode::Mouse;
   }
   else if (size == "desktop")
   {
@@ -2515,6 +2530,7 @@ int Run(int _argc, char** _argv)
     screen = base->MakeScreen();
   }
   Driver driver(std::move(screen), viewport, pixelsPerMillimeter, std::move(measure), std::move(beginFrame));
+  driver.SetInteraction(interaction);
   driver.Frame();
   driver.Frame();
   driver.Frame();

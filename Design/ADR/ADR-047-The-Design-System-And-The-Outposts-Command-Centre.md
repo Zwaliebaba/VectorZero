@@ -459,3 +459,19 @@ So the ship meets the review's 2 to 5 % of `accent` without moving its bands. Th
 | The phone at the dock | 0.00 % |
 
 **Checked.** `Check.py` reads the 28 parts clean: 90,458 of 100,000 vertices, 105,460 triangles, and 5,970,696 of 6,500,000 bytes as a table. `TestCheck.py` passes every case. The script asserts that every triangle winds the way its normal looks, and it refuses a second run. Under the Linux stand-in, the suites that read the ship pass: `ArrivalTests` 72, `BaseStationTests` 26, `LightBenchTests` 5 and `BaseViewTests` 119.
+
+## Amended, 27 December 2026: a works tapped opens the ground, and a sheet over the rail where the middle is narrow (D440)
+
+**The tap.** `ShowStation` notes a tapped Mine or Ice works that has a run, which only home's have, and `Show` opens the ground on its field with `OpenGroundAt`. Where the base has no ground, or the works stands on no field, its site's sheet opens as before. `GroundSheetResult::works` asks for the works' own sheet; `BaseScreen` keeps the site it came from, and a close, an order queued or a build canceled there opens the ground again.
+
+**The rail.** `sheetOverRail` was the tablet's alone. It now holds in landscape for the ground's sheet on every size, and for any sheet where the screen less the rail's open column, the left column and the sheet leaves under `STATION_ROOM_BESIDE_SHEET_MILLIMETERS`, 120 mm. It reads the rail's open column whether the rail is open or folded, so folding it never moves a sheet from one place to the other.
+
+**Why it was missed.** The preview's sizes were a phone, a tablet by touch and a 423 mm desktop. A 13-inch 2-in-1 with its keyboard on is 274 mm wide and has three panes (ADR-048), which none of them is. `Tools/ScreenPreview` gains that size as `laptop`.
+
+**Measured** in the software preview, the surface's diameter on each size:
+
+| Size | Before | After |
+|---|---|---|
+| Laptop, 2880 × 1920, 274 mm | 20 mm | 127 mm |
+| Desktop, 3200 × 2000, 423 mm | 147 mm | 236 mm |
+| Tablet, 2560 × 1706, 274 mm | 127 mm | 127 mm |

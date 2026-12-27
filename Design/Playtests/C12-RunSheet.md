@@ -154,7 +154,7 @@ None of this has run on a device but where a step says so. It was tested by the 
 
 | When | What to do | What to expect | From |
 |---|---|---|---|
-| Day 1 | Open the Mine's sheet and press **Ground**; then open the ground from **Power** in the stats | Both open the ground, the first on the Mine's own field. Power carries a chevron; a phone's stats have no Power, so there the tab is the way in | D417 |
+| Day 1 | Tap the Mine on the station; press **Upgrade**, and close that sheet; then open the ground from **Power** in the stats | The Mine opens the ground on its own field, the surface filling the middle of the screen; the closed sheet goes back to it. Power carries a chevron; a phone's stats have no Power, so there the works is the way in | D417, D440 |
 | Day 1 | Let Shield 1 finish | "Drill nine" is news, and its button shows Marrow on the map | D436 |
 | Days 1 to 2 | Finish the first research; take a trader's offer and wait for the trader to land | "A minute's silence", then "Their half" | D436 |
 | Day 2 | With a survey ship docked at Cradle, open Cradle's card and press **Look at the dark ship**, then **Inspect it** | 30 minutes later "Four clean bolts", which leads to Veil. **‹ Earlier** and **Later ›** turn through the records | D423 |
