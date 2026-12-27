@@ -367,7 +367,7 @@ jobs:
           path: |
             ${{ matrix.platform }}/${{ env.CONFIGURATION }}/VectorZero.exe
             ${{ matrix.platform }}/${{ env.CONFIGURATION }}/msquic.dll
-            ${{ matrix.platform }}/${{ env.CONFIGURATION }}/GameData/Models/*
+            ${{ matrix.platform }}/${{ env.CONFIGURATION }}/GameData/**
           if-no-files-found: error
 
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
