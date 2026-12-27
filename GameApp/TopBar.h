@@ -39,7 +39,7 @@ struct TopBarFacts
   std::optional<double> wallSeconds; // the wall clock while the screen is awake, for a changed figure's flash
   CommonLogic::SimTime now;
   CommonLogic::SimDuration startSinceMonday;
-  bool gear = false;         // the gear that opens the Settings page (D332), on the Outpost and System map screens
+  bool gear = false;         // the gear that opens the game's menu (D332, D439), on the Outpost and System map screens
   bool settingsOpen = false; // the page is open: the gear is lit as a tab shown is
 };
 
@@ -47,11 +47,14 @@ struct TopBarFacts
 struct TopBarResult
 {
   std::optional<SystemTab> chosen; // a tab tapped, or its key pressed: 1 for the outpost, 2 for the map
-  bool settings = false;           // the gear tapped
+  bool settings = false;           // Settings chosen in the gear's menu, or the gear tapped while the page is open, to close it
+  bool quit = false;               // Quit game chosen in the gear's menu (D439)
 };
 
-/// The gear's target on the top bar, for tests to touch.
+/// The gear's target on the top bar, and the two items of the menu it opens (D439), for tests to touch.
 inline constexpr NeuronClient::WidgetId TOP_BAR_GEAR = NeuronClient::MakeId("top-gear");
+inline constexpr NeuronClient::WidgetId GAME_MENU_SETTINGS = NeuronClient::MakeId("game-menu-settings");
+inline constexpr NeuronClient::WidgetId GAME_MENU_QUIT = NeuronClient::MakeId("game-menu-quit");
 
 /// How much of each store the top bar shows (D201): a store never leaves the bar. Where both do not fit,
 /// the limit ("/ 150") goes first, or else the word over the amount, which the sign already says, then

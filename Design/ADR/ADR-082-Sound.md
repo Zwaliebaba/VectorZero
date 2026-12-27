@@ -1,6 +1,6 @@
 # ADR-082 — Sound: XAudio2 and X3DAudio, WAV files, a background from launch and the arrival's engine
 
-Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. **Amended for D361**, below: the voice's bus and slider. **Amended for D370**, below: the first line heard after any launch, and the station's voice. **Amended for D373**, below: that voice is the charter's, heard as the charter comes up. **Amended for D437**, below: the film's score. **Amended for D438**, below: the sheets' two cues taken out. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
+Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. **Amended for D361**, below: the voice's bus and slider. **Amended for D370**, below: the first line heard after any launch, and the station's voice. **Amended for D373**, below: that voice is the charter's, heard as the charter comes up. **Amended for D437**, below: the film's score. **Amended for D438**, below: the sheets' two cues taken out. **Amended for D439**, below: the gear opens a menu, of Settings and Quit game. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
 
 ## Context
 
@@ -291,3 +291,15 @@ The owner heard two sounds for a click that opened a window. C-38 meant one: a f
 **Tests.** `CueTests.AWindowOpenedClicksOnceAndEscapeClosesItInSilence` counts the cues over 31 frames on the three sizes: the gear, its page's cross, a body tapped and Page Down one each, and Escape none. `CueTests.EachInterfaceCueIsFiredByItsEventAndByNothingElse` and `UiTests` hold the rule and the input it reads. They ran on Linux under a stand-in for CppUnitTest.
 
 **Not done here.** Hearing it.
+
+## Amended, 27 December 2026: the gear's menu (D439)
+
+It is recorded here because the gear and the Settings page are this ADR's. It was written on Linux: `TopBar` and `SystemScreen` were compiled and tested there; `Client.cpp` and `Window.cpp` were not, and CI's MSVC build is their first compile.
+
+**The menu** is a `Ui::Popover` that `TopBar` draws on the gear, 40 mm wide, with two Quiet buttons each a full target tall. `TopBarResult::settings` is now Settings chosen, or the gear tapped while the page is open, which closes the page as before. The gear's place, width and target are unchanged.
+
+**Quitting** goes the one way there was. `TopBarResult::quit` passes through `SystemScreenResult::quit` to `Client::ShowBase`, which calls `Window::RequestClose`. That posts `WM_CLOSE`, the message Alt+F4 ends in, so the loop ends, `Client::Finish` closes the visit and saves the run, and the swap chain is released before the window is destroyed (ADR-002). Settings are already written: the page closes, and keeps what changed, before the menu can open.
+
+**Tests.** `SettingsPageTests`: the menu's two items on the three sizes, a full 9 mm each, Quit game asked for once, and Escape and the gear closing the menu and leaving a site's sheet open. `CueTests`: one click for the gear and one for Settings.
+
+**Not done here.** Quitting on a device.
