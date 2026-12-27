@@ -24,6 +24,7 @@ namespace
 void Soundscape::Start(const std::filesystem::path& _audioFolder)
 {
   m_background = m_engine.Load(_audioFolder / BACKGROUND_SOUND_FILE);
+  m_filmScore = m_engine.Load(_audioFolder / FILM_SCORE_SOUND_FILE);
   m_coreFlow = m_engine.Load(_audioFolder / CORE_FLOW_SOUND_FILE);
   m_shipEngine = m_engine.Load(_audioFolder / SHIP_ENGINE_SOUND_FILE);
   m_thrusters = m_engine.Load(_audioFolder / THRUSTERS_SOUND_FILE);
@@ -46,12 +47,21 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
 
 void Soundscape::StartBackground()
 {
-  if (m_backgroundStarted)
+  if (m_backgroundVoice == 0)
   {
-    return;
+    m_backgroundVoice =
+      m_engine.Play(m_background, NeuronClient::AudioBus::Music, BACKGROUND_VOLUME, true, BACKGROUND_FADE_IN_MILLISECONDS);
   }
-  m_backgroundStarted = true;
-  static_cast<void>(m_engine.Play(m_background, NeuronClient::AudioBus::Music, BACKGROUND_VOLUME, true, BACKGROUND_FADE_IN_MILLISECONDS));
+}
+
+void Soundscape::BeginArrival()
+{
+  EndArrival();
+  if (m_backgroundVoice != 0)
+  {
+    m_engine.Stop(m_backgroundVoice, BACKGROUND_FADE_OUT_MILLISECONDS);
+    m_backgroundVoice = 0;
+  }
 }
 
 void Soundscape::HearArrival(const ArrivalHearing& _hearing)
@@ -176,6 +186,24 @@ void Soundscape::HearArrival(const ArrivalHearing& _hearing)
       voices.premise = m_engine.Play(m_premiseVoices[index], NeuronClient::AudioBus::Voice, PREMISE_VOICE_VOLUME, false);
     }
   }
+
+  // The film's score (D437), in time with the film while it runs, and standing down while a line's voice may speak.
+  const bool underVoice = voices.premise != 0;
+  const float scoreVolume = underVoice ? FILM_SCORE_UNDER_VOICE_VOLUME : FILM_SCORE_VOLUME;
+  if (!_hearing.filmMilliseconds.has_value())
+  {
+    stop(voices.score, ARRIVAL_END_MILLISECONDS);
+  }
+  else if (voices.score == 0)
+  {
+    voices.score = m_engine.PlayInTime(m_filmScore, NeuronClient::AudioBus::Music, scoreVolume, *_hearing.filmMilliseconds,
+                                       FILM_SCORE_JOIN_MILLISECONDS);
+  }
+  else if (voices.scoreUnderVoice != underVoice)
+  {
+    m_engine.SetVolume(voices.score, scoreVolume, FILM_SCORE_CHANGE_MILLISECONDS);
+  }
+  voices.scoreUnderVoice = underVoice;
 
   // The charter spoken (D373): once, as it comes up at the lock, and left to play out.
   if (_hearing.charter && voices.charter == 0)
@@ -323,7 +351,7 @@ void Soundscape::EndArrival()
   {
     m_engine.Stop(voices.engine, SHIP_ENGINE_CUTOFF_MILLISECONDS);
   }
-  for (const NeuronClient::VoiceId voice : {voices.flow, voices.thrusters, voices.vents[0], voices.vents[1], voices.premise})
+  for (const NeuronClient::VoiceId voice : {voices.score, voices.flow, voices.thrusters, voices.vents[0], voices.vents[1], voices.premise})
   {
     if (voice != 0)
     {
