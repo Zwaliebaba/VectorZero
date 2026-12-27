@@ -1326,10 +1326,11 @@ void BaseScreen::ShowGround(NeuronClient::Ui& _ui, const Rect& _area, const Base
   std::optional<SiteOffer> upgrade;
   const auto selected =
     std::ranges::find_if(_ground.fields, [this](const GroundField& _field) { return _field.index == m_ground.Field(); });
-  if (selected != _ground.fields.end() && selected->works.has_value() && selected->works->site >= 0)
+  const std::optional<GroundWorks> works = selected != _ground.fields.end() ? selected->works : std::nullopt;
+  if (works.has_value() && works->site >= 0)
   {
-    const std::vector<SiteOffer> offers = _orders.Offers(static_cast<std::uint32_t>(selected->works->site));
-    const auto offer = std::ranges::find(offers, selected->works->kind, &SiteOffer::kind);
+    const std::vector<SiteOffer> offers = _orders.Offers(static_cast<std::uint32_t>(works->site));
+    const auto offer = std::ranges::find(offers, works->kind, &SiteOffer::kind);
     upgrade = offer != offers.end() ? std::optional<SiteOffer>{*offer} : std::nullopt;
   }
   const GroundSheetResult sheet = m_ground.Show(_ui, _area, _base, _ground, upgrade);

@@ -629,7 +629,7 @@ void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const Rect& _room, std::option
   }
   else if (chosen != tiles.end() && m_moving.has_value())
   {
-    const auto moved = std::ranges::find_if(chosen->actions, [this](const GroundAction* _each) { return _each->site == *m_moving; });
+    const auto moved = std::ranges::find_if(chosen->actions, [this](const GroundAction* _each) { return _each->site == m_moving; });
     action = moved != chosen->actions.end() ? *moved : nullptr;
   }
   const bool picks = chosen != tiles.end() && chosen->actions.size() > 1;
