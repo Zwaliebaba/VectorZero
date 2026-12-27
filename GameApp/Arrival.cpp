@@ -1114,6 +1114,10 @@ ArrivalHearing ArrivalHearingAt(const Arrival& _arrival, const StationPlan& _pla
     static_cast<std::int64_t>(std::llround(heat * ARRIVAL_CORE_KELVIN / ARRIVAL_CORE_FALL_KELVIN_PER_SECOND * 1000.0));
   hearing.lock = ArrivalDockPoint(_turnRadians, _lockHeightMeters, _plan.geometry);
   hearing.docked = _arrival.DockedOnCourse(_nowMilliseconds);
+  if (const std::int64_t film = _arrival.FilmMilliseconds(_nowMilliseconds); film < ARRIVAL_SHOTS.back().fromMilliseconds)
+  {
+    hearing.filmMilliseconds = film;
+  }
   hearing.premise = ArrivalPremiseVoiceAt(_arrival, _nowMilliseconds);
   hearing.charter = _arrival.ControlShare(_nowMilliseconds) > 0.0f || _arrival.RisingMilliseconds(_nowMilliseconds).has_value();
   return hearing;

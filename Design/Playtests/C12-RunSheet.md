@@ -97,7 +97,7 @@ Record: the red and the two switches with the leader, who amends `UIDesignSystem
 
 ADR-082 and `Game/Sound.md`; Plan C-37 and C-38. Every file is a placeholder under the name yours will take (D328). 
 
-1. **The background.** Judge its level and its loop's seam.
+1. **The background.** Judge its level and its loop's seam. **The film's score** (D437), on a new run: judge its level, and whether each line of the premise is heard clearly over it. Click another window for some ten seconds during the film and come back: the music joins where the film then is. Skip the film once: the music is gone within half a second, and nothing plays until the lights.
 2. **The engine** in the arrival, from where it burns, panned and pitched by speed (D328; Plan C-37). Judge the placing.
 3. **The six cues** (ADR-082's table): `UiPress`, `OrderConfirmed`, `PanelOpen`, `PanelClose`, `Report`, `Threat` (D337). Provoke each on the `--dev` run and judge its level against the others and whether any is too frequent.
 4. **The Settings page,** opened by the gear. Move both sliders by touch, mouse and Left and Right (5% a step); mute; press Escape, which closes the page and leaves a sheet beneath it open. Relaunch: the settings are kept in `%LOCALAPPDATA%\VectorZero\Settings.txt`, never in a run. Approve the page's layout on each size (`Game/Sound.md` section 3).

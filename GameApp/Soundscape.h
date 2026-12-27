@@ -22,11 +22,22 @@ namespace GameApp
 /// The background, looped on the music bus from when the run begins for as long as the game runs: at the launch of a
 /// restored run, and when a new run's station is brought up (D330).
 inline constexpr const wchar_t* BACKGROUND_SOUND_FILE = L"Background.wav";
+/// The arrival film's score (D437): played once on the music bus, in time with the film from its first frame, and gone at
+/// its last cut or a skip, so that the music that enters at the lights still enters on silence.
+inline constexpr const wchar_t* FILM_SCORE_SOUND_FILE = L"AmbientIntro.wav";
 /// The seat's ship's main engine, looped on the effects bus and placed at its bell's exit while it burns in the arrival.
 inline constexpr const wchar_t* SHIP_ENGINE_SOUND_FILE = L"ShipEngine.wav";
 
 inline constexpr float BACKGROUND_VOLUME = 0.6f;
 inline constexpr std::int64_t BACKGROUND_FADE_IN_MILLISECONDS = 2'000;
+/// How long the background takes to give way to a film begun while it plays, as a run a developer begins does.
+inline constexpr std::int64_t BACKGROUND_FADE_OUT_MILLISECONDS = 500;
+/// The score as the owner mixed it, and under a line of the premise while its voice may speak: the owner's track and voices
+/// stand within 2 LU of each other there, and at this share, -9 dB, the voice stands 8 to 11 LU over it.
+inline constexpr float FILM_SCORE_VOLUME = 1.0f;
+inline constexpr float FILM_SCORE_UNDER_VOICE_VOLUME = 0.35f;
+inline constexpr std::int64_t FILM_SCORE_CHANGE_MILLISECONDS = 500;
+inline constexpr std::int64_t FILM_SCORE_JOIN_MILLISECONDS = 100; // where it begins, or joins the film again
 inline constexpr float SHIP_ENGINE_VOLUME = 1.0f;
 /// The engine is heard whole out to this distance, and beyond it falls as one over the distance: 0.2 of its volume, -14
 /// dB, from where the camera stands at the burn's start, some 740 m off, to whole from the last of the burn.
@@ -109,7 +120,9 @@ struct BaseVoices
 /// The voices of the arrival's sounds at a moment, for tests: 0 where a sound does not play.
 struct ArrivalVoices
 {
-  NeuronClient::VoiceId flow = 0; // the core's low flow, while it warms
+  NeuronClient::VoiceId score = 0; // the film's (D437)
+  bool scoreUnderVoice = false;    // and whether it stands down for a line of the premise
+  NeuronClient::VoiceId flow = 0;  // the core's low flow, while it warms
   NeuronClient::VoiceId engine = 0;
   NeuronClient::VoiceId thrusters = 0;
   std::array<NeuronClient::VoiceId, 2> vents = {};
@@ -132,11 +145,19 @@ public:
   /// The run has begun: the background starts, once.
   void StartBackground();
 
-  /// A frame of the arrival: the ear at its camera, the core's flow while it warms, and the ship's engine where it burns,
-  /// faded out at the cut-off.
+  /// A new arrival begins while the game runs, as a developer's new run does: what an arrival before it still plays dies
+  /// away, and the background with it, until StartBackground.
+  void BeginArrival();
+  /// A frame of the arrival: the ear at its camera, the film's score, the core's flow while it warms, and the ship's engine
+  /// where it burns, faded out at the cut-off.
   void HearArrival(const ArrivalHearing& _hearing);
   /// The arrival is over or set aside: what of it is still heard dies away.
   void EndArrival();
+  /// The background's voice, for tests: 0 while it has not started.
+  [[nodiscard]] NeuronClient::VoiceId BackgroundVoice() const noexcept
+  {
+    return m_backgroundVoice;
+  }
   [[nodiscard]] const ArrivalVoices& ArrivalVoicesNow() const noexcept
   {
     return m_arrivalVoices;
@@ -162,6 +183,7 @@ public:
 private:
   NeuronClient::AudioEngine m_engine;
   NeuronClient::SoundId m_background = 0;
+  NeuronClient::SoundId m_filmScore = 0;
   NeuronClient::SoundId m_coreFlow = 0;
   NeuronClient::SoundId m_shipEngine = 0;
   NeuronClient::SoundId m_thrusters = 0;
@@ -190,7 +212,7 @@ private:
   std::size_t m_strikes = 0;
   std::array<NeuronClient::SoundId, 4> m_controlCues = {}; // by ControlCue
   std::array<NeuronClient::SoundId, 2> m_alertCues = {};   // by AlertCue
-  bool m_backgroundStarted = false;
+  NeuronClient::VoiceId m_backgroundVoice = 0;             // 0 until the background starts
 };
 
 } // namespace GameApp
