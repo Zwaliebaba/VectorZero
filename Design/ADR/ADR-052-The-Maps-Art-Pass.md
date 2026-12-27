@@ -120,7 +120,7 @@ The owner answered what PR 4 left open on the same day, with the captures beside
 - Overlays in colours of their own. A new overlay colour is a theme token first.
 - Rings under the bodies, and point marks among them.
 - A second clock-driven fade. D228's tag fade is the one; every other opacity on the map stays a function of the pose.
-- A sky brighter or busier than AC-1, AC-4 and AC-6 allow. They held it to the approved mockups (D226) until D364 made it darker and emptier than the mockups; see the amendment of 18 December 2026.
+- A sky brighter or busier than AC-1, AC-4 and AC-6 allow. They held it to the approved mockups (D226) until D364 made it darker and emptier than the mockups; see the amendment of 18 December 2026. D440 changes what AC-4 asks; see the amendment of 27 December 2026.
 
 ## Amended, 15 December 2026: the sky behind the station (D307, C-22)
 
@@ -204,3 +204,41 @@ The upper-left diagonal beside Hollin followed the second cloud octave across la
 **Verification.** On an Adreno X1-85 at 2878 by 1918, the old and revised shaders were rendered offscreen through the same camera. At film 26.4 s the absolute step in trimmed mean luma across the recorded diagonal fell from 5.43 to 0.06 levels out of 255. Samples were four pixels either side of the line at y = 721.68 minus 0.814 times x, for x from 120 through 479, dropping the lowest 10 and highest 60 values on each side. In the upper right, the correlation of high-pass green samples after reprojecting the same sky directions 100 ms later rose from 0.016 to 0.947 at 33 s and from 0.007 to 0.946 at 81 s. These are frame comparisons, not a frame-rate benchmark.
 
 ArrivalTests checks both zooms on each frame size. MeshParityTests checks matching rays at threefold magnification, the recorded diagonal and the unchanged fixed-lens fixture. The diagonal was device-specific, so repeat the hardware check in C-12 even when WARP passes.
+
+## Amended, 27 December 2026: a natural sky (D440)
+
+**Why.** The owner saw the arrival's first shot on a device and found that the space does not look natural, above all the nebula. D364's clouds were smooth noise bent by more smooth noise, which reads as marble: round blobs with hard dark folds, no structure finer than a fold, violet and teal in equal strength, and nothing to say what they are. The stars were as many everywhere, and many of them carried the same small cross.
+
+**The sky** (`BackdropPS.hlsl`, mirrored by `Render.py`'s `BackdropNebula` and `BackdropStars`).
+
+- *One band.* Far starlight lies about a great circle whose pole is `BAND_POLE`, 0.20 wide as the sine of the angle off it, bent by slow noise. It is warm in the middle, (0.158, 0.135, 0.114), and cool at the edges, (0.064, 0.080, 0.114). Its clouds are five octaves, drawn out along the band by laying the noise 1.8 times finer across it.
+- *Dust.* Five more octaves, only where the band is. It absorbs rather than being painted dark: what is behind it is multiplied by e^(−depth × (0.75, 1.0, 1.3)), up to a depth of 3, so its thin parts redden and its thick parts go dark, as dust between the stars does. The stars behind it take 0.8 of the same depth.
+- *Gas.* Pockets of rose and blue where a slow noise is high, mostly in the band, and blue wisps at 0.30 of that light off it.
+- *The stars* keep their cells, their sizes and their cap. A cell off the band holds one at 0.35 and in its middle at 1.0, where it was 0.75 everywhere. The chance is taken along the star's own direction, so a star does not depend on the pixel that asks. The faintest rises from 0.015 to 0.017. The cross starts at forty times the cap, where it was ten.
+- *The band's faint stars* are a second set in cells 2.6 times finer, at most 0.07 bright, only where the band is. They are laid on the reference lens too, so a zoom keeps them.
+- *The pole* is a choice of composition: the band crosses the arrival's first shot from corner to corner, stands at the left of the map's first view and the station's on the tablet and the desktop, and is out of the phone's first view of the map, where the labels need the room.
+
+**The cost.** Nine octaves of noise a pixel off the band and fourteen in it, against nine off a cloud and twelve in one before. In the band the faint stars add a second search of eight cells. Nothing of the GPU's time was measured here, and the arrival's first shot, which is sky alone and mostly band, is where to measure it.
+
+**The checks** (`MapMetrics.py`). AC-4 asked every view to hold both violet and teal, which one band cannot do, nor should it. It now measures the whole sphere, 100,000 directions, for the band, both gases and the dark, and caps the share of any one map view at 65%. The leader set its figures around what was measured. AC-3's cross moves to forty times the cap. AC-6's empty sky is where the nebula adds under 0.5/255. AC-1, AC-2, AC-5 and AC-6's ceilings stand as they were.
+
+**Measured.** On the nine map shots through `Render.py`, every one of the 137 checks passes. Each device gives the same sky at its three poses.
+
+| Check | Desktop | Tablet | Phone |
+|---|---|---|---|
+| AC-1 bright stars per 100 mm² (at least 0.4 on the desktop) | 0.46 | 0.52 | 0.38 |
+| AC-1 stars per 100 mm² (at least 2.0 on the desktop) | 6.28 | 7.02 | 2.42 |
+| AC-3 crosses (at least 3 on the desktop) | 18 | 7 | 1 |
+| AC-4 clouds in the view (at most 65%) | 55% | 59% | 14% |
+| AC-6 backdrop mean (at most 25/255) | 7.8 | 8.1 | 3.0 |
+| AC-6 clouds at the 98th percentile (at most 28), chroma at the 90th (at most 27) | 27.9, 8.0 | 26.9, 8.2 | 7.9, 4.5 |
+| AC-6 empty sky: share, median, standard deviation (/255) | 30%, 2.1, 0.13 | 27%, 2.1, 0.13 | 64%, 2.1, 0.11 |
+| AC-11 the weakest tag, without its halo | 9.2:1 | 7.2:1 | 9.7:1 |
+
+Over the whole sphere the nebula is on 42%, the starlight on 27%, the rose on 1.8% and the blue on 19.4%, with 28.0/255 at the 98th percentile. The desktop's clouds sit 0.1 under AC-6's ceiling, so a brighter band needs that ceiling raised first. A map turned by the player can bring the band's middle behind the tags; the nine shots do not measure that.
+
+**Held to the shader.** `BackdropPreview.png` is drawn again, and `TheGamesBackdropAndThePreviewDrawTheSkyAlike` compares it with WARP in CI. The figures of the two other sky tests were worked out in the preview before the push: 0.16 levels across the recorded diagonal, against a limit of 2, and 11.4 between the stars of the wide and the narrow lens, against a limit of 12. The second is close because the test averages five sampled pixels.
+
+**What this forecloses.** Clouds with no place in the sky's one structure, and a view that is held to show every colour.
+
+**Not done.** The sky on a GPU, its frame time on the ARM64 tablet and its look on a screen are the owner's to see.
