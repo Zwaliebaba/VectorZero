@@ -213,8 +213,8 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 
 **Built (C-61).** The ground has a view. It opens from Power in the outpost's stats and from the power in the board's head.
 
-**Decided (D417). A Mine's or an Ice works' sheet opens the ground.** Its third tab, Ground, beside Run and Upgrade, opens the ground on the field the works stands on, and Power carries the chevron that says it opens something. The owner found in play that tapping the Mine gave only its sheet, with no way to the ground, and that Power read as a figure. On the phone, whose stats are one line without power, the tab is the way in from the station. **Set aside:** a works that opens the ground in place of its sheet, with its next level moved there; and the chevron alone.
-- **The surface.** In landscape it takes the middle of the screen. It is the body's own ground seen from above, dimmed so that the marks read over it.
+**Decided (D417, D440). A Mine or an Ice works tapped on the station opens the ground.** The ground opens on the field the works stands on, with its run, in place of its site's sheet. The owner asked for it on 27 December 2026: tapping the Mine had shown its run where he expected the surface of the planet, where he can pick and choose. **Upgrade**, beside the field's name, opens the works' own sheet on its next level, or, as **Build**, on the build queued there; closed, that sheet goes back to the ground, and so does its Ground tab. Power opens the ground too, and carries the chevron that says it opens something. **Set aside:** the Ground tab as the only way there from the works, which D417 chose; and the chevron alone.
+- **The surface.** In landscape it takes the middle of the screen, and the ground's sheet takes the Operations rail's place on every size (D440). It is the body's own ground seen from above, dimmed so that the marks read over it.
 - **A read field** carries two translucent patches with a rim: its ore in rust over it, and its ice in cyan at its upper right. Each is wider and brighter by its word, poor, fair or rich, and dimmer as the reading ages.
 - **An unread field** is a dark node in a ring of dots.
 - **A works** is a ring around its field, in the colour of its state: amber while its first level is queued, blue-grey on the move, green while its run goes, and red once it has ended. A square marks a Mine and a diamond an Ice works.
@@ -233,7 +233,7 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 - a figure of Array 2 is drawn by its word too, and the words stand beside it in the sheet;
 - a reading's glow halves over its first three days and holds there;
 - a patch keeps within half the least distance between fields;
-- the run of a works is set on the ground and on its site's sheet both, so D406's Run tab stays: a run is set where the works is tapped, on the station or on the ground;
+- the run of a works is set on the ground and on its site's sheet both, so D406's Run tab stays: a works tapped opens the ground (D440), and its sheet, opened from there or from a hint, keeps the run beside its next level;
 - the look at the sky moves to C-63. The order of C-60 names a region, and a region stands only where an empire has settled. A newcomer before its first colony would have nothing to point at, so the order must first name a group or a body. That is a change to the wire, and belongs with C-63's hints for looks.
 
 ### The sky

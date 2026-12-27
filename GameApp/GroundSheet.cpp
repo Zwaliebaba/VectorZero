@@ -486,13 +486,27 @@ GroundSheetResult GroundSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   }
   if (shown != nullptr)
   {
-    _ui.LabelLine({inner.left, y, inner.right, y + lineHeight}, std::format(L"Field {}", shown->index + 1), bold, theme.text);
+    // Beside them, the way to its works' next level, or to the build queued on its site (D440).
+    const float headTop = y;
+    const bool works = shown->works.has_value() && shown->works->site >= 0;
+    const float headRight = works ? inner.right - buttonWidth - spacing : inner.right;
+    _ui.LabelLine({inner.left, y, headRight, y + lineHeight}, std::format(L"Field {}", shown->index + 1), bold, theme.text);
     y += lineHeight;
-    y += _ui.Label({inner.left, y, inner.right, inner.bottom}, FieldReadingText(*shown, _base.now), body, theme.text);
-    const std::wstring works = FieldWorksText(*shown, _base);
-    if (!works.empty())
+    y += _ui.Label({inner.left, y, headRight, inner.bottom}, FieldReadingText(*shown, _base.now), body, theme.text);
+    if (works)
     {
-      y += _ui.Label({inner.left, y, inner.right, inner.bottom}, works, body, theme.mutedText);
+      const auto site = static_cast<std::uint32_t>(shown->works->site);
+      if (_ui.Button(NeuronClient::MakeId("ground-works", site), {inner.right - buttonWidth, headTop, inner.right, headTop + target},
+                     _base.QueuedOn(site) != nullptr ? L"Build" : L"Upgrade", NeuronClient::Emphasis::Secondary))
+      {
+        result.works = site;
+      }
+      y = std::max(y, headTop + target);
+    }
+    const std::wstring worksText = FieldWorksText(*shown, _base);
+    if (!worksText.empty())
+    {
+      y += _ui.Label({inner.left, y, inner.right, inner.bottom}, worksText, body, theme.mutedText);
     }
     y += spacing * 0.5f;
 

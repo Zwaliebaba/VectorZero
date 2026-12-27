@@ -24,6 +24,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -44,10 +45,11 @@ constexpr float CLIMB_RAMP_SHARE = 0.15f;
 constexpr double QUEUE_WIDTH_MILLIMETERS = 80.0;
 constexpr double SHEET_WIDTH_MILLIMETERS = 105.0;
 constexpr float SHEET_SHARE_OF_MAIN = 0.58f;
-constexpr float BODY_SHARE_OF_SQUARE = 0.45f;            // the body's radius against the side of the square it has
-constexpr double BODY_LARGEST_RADIUS_MILLIMETERS = 85.0; // on a large desktop the body stops growing
-constexpr float DOCKED_ORBIT_SHARE = 1.16f;              // the old body's outermost ring, which the body's area keeps clear of the stats
-constexpr int BODY_CLEARING_STEPS = 24;                  // halvings of the search for the body's left edge beside the title
+constexpr double STATION_ROOM_BESIDE_SHEET_MILLIMETERS = 120.0; // narrower than this, a sheet takes the rail's place (D440)
+constexpr float BODY_SHARE_OF_SQUARE = 0.45f;                   // the body's radius against the side of the square it has
+constexpr double BODY_LARGEST_RADIUS_MILLIMETERS = 85.0;        // on a large desktop the body stops growing
+constexpr float DOCKED_ORBIT_SHARE = 1.16f; // the old body's outermost ring, which the body's area keeps clear of the stats
+constexpr int BODY_CLEARING_STEPS = 24;     // halvings of the search for the body's left edge beside the title
 
 // The light falls from the upper left and a little towards the viewer, as on the map's spheres. Inside
 // the system screen it falls from the star instead, exactly as the map has it (D189, D193).
@@ -637,6 +639,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     m_markQueue = false;
   }
+  if (m_groundSite.has_value() && m_sheet.Site() != m_groundSite)
+  {
+    m_groundSite.reset();
+  }
   BaseScreenResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
   m_layout = {};
@@ -715,12 +721,20 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
                          m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen() ||
                          m_guards.IsOpen() || m_board.IsOpen() || m_ground.IsOpen();
   // On a tablet an open sheet takes the Operations rail's place, its open column, and the rail comes back when the
-  // sheet closes (D311): the station keeps the middle of the screen at its size with no sheet.
-  const bool sheetOverRail = landscape && sheetOpen && _ui.Class() == NeuronClient::SizeClass::TwoPanes;
+  // sheet closes (D311): the station keeps the middle of the screen at its size with no sheet. So does a sheet on three
+  // panes that would leave the middle too little room beside it, as on a 13-inch laptop, and the ground's on every size,
+  // since its surface is what the player came to see (D440).
+  const float columnWidth = EventRail::ColumnWidth(_ui, _area.Width());
+  const float besideRail = _area.Width() - columnWidth;
+  const float leftBesideSheet = besideRail - std::min(_ui.Pixels(QUEUE_WIDTH_MILLIMETERS), besideRail * 0.3f) -
+                                std::min(_ui.Pixels(SHEET_WIDTH_MILLIMETERS), besideRail * SHEET_SHARE_OF_MAIN);
+  const bool sheetOverRail = landscape && sheetOpen &&
+                             (_ui.Class() == NeuronClient::SizeClass::TwoPanes || m_ground.IsOpen() ||
+                              leftBesideSheet < _ui.Pixels(STATION_ROOM_BESIDE_SHEET_MILLIMETERS));
   Rect railArea;
   if (sheetOverRail)
   {
-    railArea = {_area.right - EventRail::ColumnWidth(_ui, _area.Width()), topBar.bottom, _area.right, _area.bottom};
+    railArea = {_area.right - columnWidth, topBar.bottom, _area.right, _area.bottom};
     main.right = railArea.left;
   }
   else if (landscape)
@@ -777,8 +791,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   m_layout.ships = shipsArea;
 
-  // The sheet: in the rail's place on a tablet (D311), beside the body in landscape on a desktop, over the lower screen
-  // in portrait.
+  // The sheet: in the rail's place on a tablet (D311) and wherever the middle is short of room (D440), beside the body in
+  // landscape on a desktop, over the lower screen in portrait.
   std::optional<Rect> sheetArea;
   if (sheetOpen)
   {
@@ -898,6 +912,13 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
                              standingArea.has_value() ? standingArea->right : clearRight});
     }
     result.jump = ShowStation(_ui, _area, bodyArea, clearRight, _base);
+    // A Mine or an Ice works tapped at home opens the ground, on the field it stands on (D440); where the station has no
+    // ground, its sheet.
+    if (const std::optional<std::uint32_t> works = std::exchange(m_tappedWorks, std::nullopt);
+        works.has_value() && !OpenGroundAt(*works, _orders))
+    {
+      m_sheet.Open(*works);
+    }
     result.redrawAfterMilliseconds = m_turn.NextFrameMilliseconds(m_clockMilliseconds);
     if (m_climbing)
     {
@@ -1003,6 +1024,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     const SiteSheetResult sheet = m_sheet.Show(_ui, *sheetArea, _base, offers, ships, research);
     result.refused = sheet.startResearch || sheet.cancelResearch || sheet.orderShip || sheet.orderParts || sheet.cancelShip ||
                      sheet.enqueue || sheet.cancel || sheet.setRun;
+    bool leaves = sheet.close;
     if (sheet.setRun.has_value() && _orders.SetRun(site, *sheet.setRun))
     {
       result.queued = true;
@@ -1030,35 +1052,28 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     if (sheet.enqueue.has_value())
     {
       result.queued = _orders.Enqueue(site, *sheet.enqueue);
-      if (result.queued)
-      {
-        m_sheet.Close();
-        m_selected.reset();
-      }
+      leaves = leaves || result.queued;
     }
     if (sheet.cancel.has_value() && _orders.CancelAt(site, *sheet.cancel))
     {
       result.queued = true;
-      m_sheet.Close();
-      m_selected.reset();
+      leaves = true;
     }
-    if (sheet.close)
+    if (leaves)
     {
+      // A sheet the ground opened for a works' next level goes back to the ground (D440).
+      const bool fromGround = m_groundSite == site;
       m_sheet.Close();
       m_selected.reset();
+      if (fromGround)
+      {
+        static_cast<void>(OpenGroundAt(site, _orders));
+      }
     }
     // The works' Ground tab (D417): the ground, on the field the works stands on.
-    if (sheet.ground)
+    if (sheet.ground && !OpenGroundAt(site, _orders))
     {
-      const GroundView below = _orders.Ground();
-      const auto field =
-        std::ranges::find_if(below.fields, [site](const GroundField& _field)
-                             { return _field.works.has_value() && _field.works->site == static_cast<std::int32_t>(site); });
       OpenGround();
-      if (field != below.fields.end())
-      {
-        m_ground.Select(field->index);
-      }
     }
   }
   else if (sheetArea.has_value() && answering.has_value())
@@ -1278,6 +1293,15 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       if (sheet.close)
       {
         m_ground.Close();
+      }
+      if (sheet.works.has_value())
+      {
+        // The works' own sheet, on its next level, or on its build while one is queued there.
+        const std::uint32_t site = *sheet.works;
+        m_ground.Close();
+        m_selected = site;
+        m_groundSite = site;
+        m_sheet.Open(site, site < _base.sites.size() ? _base.sites[site].kind : std::nullopt);
       }
     }
   }
@@ -3055,7 +3079,15 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     if (tapped && !_base.foundingEnds.has_value())
     {
       m_selected = callout.site;
-      m_sheet.Open(callout.site);
+      const BaseSite* held = walls ? nullptr : &_base.sites[callout.site];
+      if (held != nullptr && held->kind.has_value() && CommonLogic::IsWorks(*held->kind) && held->run.has_value())
+      {
+        m_tappedWorks = callout.site;
+      }
+      else
+      {
+        m_sheet.Open(callout.site);
+      }
       m_markQueue = false;
       m_markPlace.reset();
     }
@@ -3825,6 +3857,20 @@ void BaseScreen::OpenGround() noexcept
   m_guards.Close();
   m_board.Close();
   m_ground.Open();
+}
+
+bool BaseScreen::OpenGroundAt(std::uint32_t _site, const BaseOrders& _orders)
+{
+  const GroundView below = _orders.Ground();
+  const auto field = std::ranges::find_if(below.fields, [_site](const GroundField& _field)
+                                          { return _field.works.has_value() && _field.works->site == static_cast<std::int32_t>(_site); });
+  if (field == below.fields.end())
+  {
+    return false;
+  }
+  OpenGround();
+  m_ground.Select(field->index);
+  return true;
 }
 
 bool BaseScreen::SupplyRow(const BaseSnapshot& _base) noexcept

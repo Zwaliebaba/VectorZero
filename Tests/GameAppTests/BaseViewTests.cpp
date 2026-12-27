@@ -153,7 +153,7 @@ public:
   GameApp::BaseScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
   {
     m_draw.Clear();
-    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
+    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true, m_interaction}, _input}, m_draw);
     GameApp::BaseSnapshot snapshot = m_fixture.Snapshot();
     if (m_amendBase)
     {
@@ -196,6 +196,12 @@ public:
   [[nodiscard]] bool Shows(std::wstring_view _text) const
   {
     return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
+  }
+
+  /// A keyboard and a pointer, with which three panes start at a tablet's width (ADR-048).
+  void UseMouse() noexcept
+  {
+    m_interaction = NeuronClient::InteractionMode::Mouse;
   }
 
   /// Changes the fixture's orders before each frame: a test's own halves, where the fixture has none.
@@ -261,6 +267,7 @@ private:
   NeuronClient::Ui m_ui;
   NeuronClient::DrawList m_draw;
   NeuronClient::Size m_viewport;
+  NeuronClient::InteractionMode m_interaction = NeuronClient::InteractionMode::Touch;
   BaseFixture m_fixture;
   GameApp::BaseScreen m_screen;
   std::function<void(GameApp::BaseOrders&)> m_amend;
@@ -3612,10 +3619,11 @@ public:
     }
   }
 
-  TEST_METHOD(AWorksSheetsGroundTabOpensTheGroundOnItsField)
+  TEST_METHOD(AWorksTappedOpensTheGroundOnItsFieldAndItsSheetComesBackToIt)
   {
-    // D417: a works' sheet has a Ground tab beside Run and Upgrade, which opens the ground on the field the
-    // works stands on; and the power, which opens the ground too, carries a chevron.
+    // D440: a Mine tapped opens the ground on the field it stands on. Upgrade there opens the Mine's sheet on its next
+    // level, and closed, the sheet goes back to the ground, as its Ground tab does. The power, which opens the ground
+    // too, carries a chevron (D417).
     for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
     {
       BaseHarness harness(viewport);
@@ -3653,24 +3661,53 @@ public:
           };
         });
       static_cast<void>(harness.Frame());
-      // The phone's stats are one line, with no power in it: there the board and this tab open the ground.
+      // The phone's stats are one line, with no power in it: there the works and the board open the ground.
       Assert::IsTrue(viewport.width < BASE_TABLET.width || harness.Shows(L"8.6 / 10 ›"), L"The power opens the ground, and says so");
       static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[mine].Center()));
-      Assert::IsTrue(harness.Screen().SheetSite() == mine);
-      Assert::IsTrue(harness.Shows(L"Run") && harness.Shows(L"Upgrade") && harness.Shows(L"Ground"));
-
-      static_cast<void>(harness.Tap(L"Ground"));
-      static_cast<void>(harness.Frame());
-      Assert::IsFalse(harness.Screen().SheetSite().has_value(), L"The ground takes the site sheet's place");
+      Assert::IsFalse(harness.Screen().SheetSite().has_value(), L"The ground, and not the site's sheet");
       Assert::IsTrue(harness.Shows(L"Field 6"), L"The ground opens on the works' own field");
 
-      // Closed, and back on the site, its sheet opens on the run again, not on the Ground tab.
+      static_cast<void>(harness.Tap(L"Upgrade"));
+      static_cast<void>(harness.Frame());
+      Assert::IsTrue(harness.Screen().SheetSite() == mine);
+      Assert::IsTrue(harness.ShowsStarting(L"Upgrade to"), L"Its sheet opens on its next level");
+      static_cast<void>(harness.TapClose("site-sheet"));
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.Screen().SheetSite().has_value());
+      Assert::IsTrue(harness.Shows(L"Field 6"), L"Closed, it goes back to the ground");
+
+      static_cast<void>(harness.Tap(L"Upgrade"));
+      static_cast<void>(harness.Frame());
+      static_cast<void>(harness.Tap(L"Ground"));
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.Screen().SheetSite().has_value());
+      Assert::IsTrue(harness.Shows(L"Field 6"));
+
+      // Closed, the station is back.
       static_cast<void>(harness.TapClose("ground-sheet"));
       Assert::IsFalse(harness.Shows(L"Field 6"));
       Assert::IsTrue(mine < harness.Screen().Layout().siteMarks.size());
-      static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[mine].Center()));
-      Assert::IsTrue(harness.Screen().SheetSite() == mine);
-      Assert::IsTrue(harness.Shows(L"Half a day · 100%"));
+    }
+  }
+
+  TEST_METHOD(WhereTheMiddleIsShortOfRoomASheetTakesTheRailsPlace)
+  {
+    // D440: on a 13-inch laptop, whose keyboard gives it the desktop's three panes (ADR-048), a sheet beside the rail
+    // left the station a strip whose marks fell under the panels at the left. It takes the rail's place, as on a tablet.
+    BaseHarness harness(BASE_TABLET);
+    harness.UseMouse();
+    static_cast<void>(harness.Frame());
+    const std::uint32_t free = FreeSite(harness.Fixture().Snapshot());
+    static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[free].Center()));
+    Assert::IsTrue(harness.Screen().SheetSite() == free);
+    const GameApp::BaseLayout& open = harness.Screen().Layout();
+    Assert::IsTrue(open.sheet.has_value());
+    Assert::IsTrue(open.sheet.value_or(NeuronClient::Rect{}) == open.rail);
+    Assert::IsFalse(harness.Shows(L"OPERATIONS"));
+    for (const NeuronClient::Rect& mark : open.siteMarks)
+    {
+      Assert::IsTrue(mark.left >= open.queue.right || mark.bottom <= open.queue.top, L"No mark under the queue");
+      Assert::IsTrue(mark.right <= open.rail.left, L"nor under the sheet");
     }
   }
 
