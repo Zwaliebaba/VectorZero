@@ -338,6 +338,8 @@ private:
   void OpenBoard() noexcept;
   /// The ground below the home station (C-61), in the sheet's place, every other sheet closed.
   void OpenGround() noexcept;
+  /// The ground on the field the works on _site stands on (D440). False, and nothing opened, where it stands on none.
+  bool OpenGroundAt(std::uint32_t _site, const BaseOrders& _orders);
   void ShowShipsPanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// "+ Queue construction" (D180): the site sheet on the first free site, or, with none free, a
   /// picker of the upgrades the built sites offer.
@@ -432,6 +434,8 @@ private:
   bool m_wentOut = false;               // this pinch has already gone out to the map
   EventRail m_rail;
   std::optional<std::uint32_t> m_selected;             // the site whose sheet is open, ringed on the body
+  std::optional<std::uint32_t> m_tappedWorks;          // the works at home whose mark was tapped on this frame (D440)
+  std::optional<std::uint32_t> m_groundSite;           // the works whose sheet the ground opened, and which goes back to it
   bool m_markQueue = false;                            // a card jumped to the queue
   std::optional<RailJump> m_hintSheet;                 // the hint's jump that opened the sheet on screen (C-01)
   std::optional<std::uint32_t> m_markPlace;            // a card jumped to another place of the group

@@ -22,7 +22,8 @@ struct GroundChoice
 struct GroundSheetResult
 {
   bool close = false;
-  std::optional<GroundChoice> act; // an allowed action was tapped
+  std::optional<GroundChoice> act;    // an allowed action was tapped
+  std::optional<std::uint32_t> works; // "Upgrade" was tapped: the site of the field's works, for its own sheet (D440)
 };
 
 /// The ground below the home station (Game/Station-Work.md, "The ground"; C-61). Its surface is the
@@ -32,7 +33,8 @@ struct GroundSheetResult
 /// each works. In landscape the surface takes the middle of the screen and the sheet beside it holds
 /// the rest; on a phone the sheet holds both. The head says the looks held and the power used and
 /// held. A field tapped shows its reading and its age, its works and its run, and what can be done
-/// there, each with what it costs and takes or why not. Every figure is the base model's (GroundView);
+/// there, each with what it costs and takes or why not; a works' next level is on its own sheet, which a button
+/// here opens (D440). Every figure is the base model's (GroundView);
 /// the sheet works none out.
 class GroundSheet
 {

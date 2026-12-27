@@ -65,10 +65,14 @@ SHOTS = {
   't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
   'p-ground-read': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', 'tap:Look', 'tap:6', 'tap:Look', 'tap:5', 'tap:Look', 'advance:1', 'tap:10']),
   't-ground-start': ('system-run', 'tablet', ['tap:Power']),
-  # D417: a works' sheet's Ground tab beside Run and Upgrade, and the ground it opens on the works' own field.
-  't-works-tabs': ('system-run', 'tablet', ['site:1']),
-  't-works-ground': ('system-run', 'tablet', ['site:1', 'tap:Ground']),
-  'p-works-ground': ('system-run', 'phone', ['site:1', 'tap:Ground']),
+  # D440: the ground a works tapped opens, on its own field, and the works' sheet that Upgrade there opens.
+  't-works-tabs': ('system-run', 'tablet', ['site:1', 'tap:Upgrade']),
+  't-works-ground': ('system-run', 'tablet', ['site:1']),
+  'p-works-ground': ('system-run', 'phone', ['site:1']),
+  # The same on a 13-inch 2-in-1 with its keyboard on: a tablet's width with the desktop's three panes (ADR-048).
+  'l-works-tabs': ('system-run', 'laptop', ['site:1', 'tap:Upgrade']),
+  'l-works-ground': ('system-run', 'laptop', ['site:1']),
+  'l-ground-read': ('system-run-charter-settler', 'laptop', ['tap:Power', 'tap:Look', 'tap:4', 'tap:Look', 'tap:6', 'tap:Look', 'tap:10', 'tap:Look', 'advance:1']),
   # The ground's firsts (C-63): each hint on the rail where it first shows, and its tap, which opens the ground on its field.
   't-first-run': ('system-run-first-run', 'tablet', []),
   't-first-look': ('system-run-first-look', 'tablet', []),
