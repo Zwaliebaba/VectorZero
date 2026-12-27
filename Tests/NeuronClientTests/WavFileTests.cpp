@@ -241,8 +241,8 @@ public:
       ++read;
     }
     Assert::IsTrue(
-      read >= 21,
-      L"The background, the film's score, the ship's engine and its core's flow, the six cues, the arrival's three, the world's "
+      read >= 19,
+      L"The background, the film's score, the ship's engine and its core's flow, the four cues, the arrival's three, the world's "
       L"four, the premise's three lines and the charter at least");
   }
 };

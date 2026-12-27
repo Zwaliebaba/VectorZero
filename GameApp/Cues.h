@@ -12,16 +12,15 @@ namespace GameApp
 {
 
 // The interface's, the reports' and the alerts' cues (D329), played plain on the effects bus. Each fires from what the
-// client already shows, never from the deterministic core: a control activated, a sheet opened or closed, an order sent,
+// client already shows, never from the deterministic core: a control activated, a sheet opened, an order sent,
 // a card new to what the seat was told. Their sounds are WAV files the owner supplies in GameData\Audio, with placeholders under
 // the same names until then.
 
-/// A control activated by a tap, a click or Enter: a button, a tab, a card, a mark of the world.
+/// A control activated by a tap, a click or Enter: a button, a tab, a card, a mark of the world. Or a sheet opened by a tap
+/// or a key on no control: a body of the map, or Page Down through them (D438).
 inline constexpr const wchar_t* PRESS_SOUND_FILE = L"UiPress.wav";
 /// An order sent: the client queued it, as D331's stroke shows.
 inline constexpr const wchar_t* ORDER_SOUND_FILE = L"OrderConfirmed.wav";
-inline constexpr const wchar_t* PANEL_OPEN_SOUND_FILE = L"PanelOpen.wav";
-inline constexpr const wchar_t* PANEL_CLOSE_SOUND_FILE = L"PanelClose.wav";
 /// A new card of the log or of what requires attention: news, a decision, an offer, a request.
 inline constexpr const wchar_t* REPORT_SOUND_FILE = L"Report.wav";
 /// A new card of a threat: a raid to answer, an assault, a siege, a store losing its output.
@@ -34,8 +33,6 @@ inline constexpr float ALERT_CUE_VOLUME = 0.8f;
 enum class ControlCue : std::uint8_t
 {
   OrderConfirmed,
-  PanelOpen,
-  PanelClose,
   Press
 };
 
@@ -66,7 +63,7 @@ struct CueFrame
 {
   std::size_t activations = 0;  // Ui::Activations()
   std::size_t sheetsOpened = 0; // Ui::SheetsOpened()
-  std::size_t sheetsClosed = 0; // Ui::SheetsClosed()
+  bool tappedOrKeyed = false;   // Ui::TappedOrKeyed()
   bool orderSent = false;
   std::span<const CueCard> cards; // what the seat is shown now
   bool attending = true;          // the game has the player's attention (D329)

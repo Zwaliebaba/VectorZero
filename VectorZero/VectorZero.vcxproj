@@ -336,12 +336,6 @@
     <CopyFileToFolders Include="..\GameData\Audio\OrderConfirmed.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>
-    <CopyFileToFolders Include="..\GameData\Audio\PanelOpen.wav">
-      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="..\GameData\Audio\PanelClose.wav">
-      <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
-    </CopyFileToFolders>
     <CopyFileToFolders Include="..\GameData\Audio\Report.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>
     </CopyFileToFolders>

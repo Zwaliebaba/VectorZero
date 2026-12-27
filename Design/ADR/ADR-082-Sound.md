@@ -1,6 +1,6 @@
 # ADR-082 — Sound: XAudio2 and X3DAudio, WAV files, a background from launch and the arrival's engine
 
-Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. **Amended for D361**, below: the voice's bus and slider. **Amended for D370**, below: the first line heard after any launch, and the station's voice. **Amended for D373**, below: that voice is the charter's, heard as the charter comes up. **Amended for D437**, below: the film's score. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
+Status: accepted for review, 17 December 2026. It records D328 (`Design/Game/Sound.md`), built on the owner's request of the same day. **Amended for C-38 (D329, D332)**, below: the Settings page and its file, the quiet on losing attention, and the interface's, the reports' and the alerts' cues. **Amended for C-40 (D329)**, below: the arrival's thrusters, cooldown vents and docking clamps, and the base view's world events. **Amended for D356**, below: the premise spoken. **Amended for D361**, below: the voice's bus and slider. **Amended for D370**, below: the first line heard after any launch, and the station's voice. **Amended for D373**, below: that voice is the charter's, heard as the charter comes up. **Amended for D437**, below: the film's score. **Amended for D438**, below: the sheets' two cues taken out. It was written on Linux: the WAV reader, the arrival's hearing and its tests were compiled and run there with g++ 13; `NeuronClient/AudioEngine.cpp`, which calls XAudio2, was not, and CI's MSVC build is its first compile. Nobody has heard it yet. Its figures are the arrival's own code, run on Linux; none is a cost on a device.
 
 ## Context
 
@@ -72,14 +72,12 @@ It records the half of D329 that does not touch the arrival, and D332, as the ow
 
 **The quiet on losing attention** (`AttentionFade`, `AudioEngine::SetAttending`): without the player's attention, focused, not minimised and not asleep, the mastering voice fades from 1 to 0 over 500 ms (`ATTENTION_FADE_MILLISECONDS`); once it is out, `IXAudio2::StopEngine` stops every voice where it is, the background's too. Back, `StartEngine` runs them on from there and the mix fades in over 500 ms. A change midway turns the fade about from where it stands, at the whole fade's pace. A device made again while the player is away is stopped again on its first pass. `Client::ObserveAttention` sets it on every pass of the loop, before the minimised frame's early return. Sleep reaches the game as `WM_POWERBROADCAST`: `PBT_APMSUSPEND` sets the window asleep and `PBT_APMRESUMEAUTOMATIC` or `PBT_APMRESUMESUSPEND` wakes it (`Window::IsSuspended`). A tablet's minimise and a window behind another reach it as `WM_SIZE` and `WM_KILLFOCUS`, as before. **None of the three has been tried here**, sleep least of all: a desktop process on Windows is not suspended as an app of the Store is, and the order of the sleep notice against the loop's next pass is for the owner's tablet run.
 
-**The cues** (`GameApp/Cues.h`), plain on the effects bus, six WAV files under the names the owner can replace, made by `MakePlaceholderSounds.py`, each mono 16-bit at 44,100 Hz, played once, from silence to silence:
+**The cues** (`GameApp/Cues.h`), plain on the effects bus, six WAV files, four since D438, under the names the owner can replace, made by `MakePlaceholderSounds.py`, each mono 16-bit at 44,100 Hz, played once, from silence to silence:
 
 | File | Event | Length | Bytes | Peak | Voice |
 |---|---|---|---|---|---|
 | `UiPress.wav` | a control activated, by a tap, a click or Enter, the world's marks included | 40 ms | 3,572 | −9.0 dBFS | 0.5 |
 | `OrderConfirmed.wav` | an order sent | 220 ms | 19,448 | −6.0 dBFS | 0.5 |
-| `PanelOpen.wav` | a sheet opened | 150 ms | 13,274 | −9.0 dBFS | 0.5 |
-| `PanelClose.wav` | a sheet begun to close | 120 ms | 10,628 | −9.0 dBFS | 0.5 |
 | `Report.wav` | a new card of the log or of what requires attention, offers and requests included | 450 ms | 39,734 | −6.0 dBFS | 0.8 |
 | `Threat.wav` | a new card of a raid to answer, an assault, a siege or a store losing its output | 900 ms | 79,424 | −3.0 dBFS | 0.8 |
 
@@ -283,3 +281,13 @@ The owner's `AmbientIntro.wav` plays under the arrival film, which had no music 
 **Tests.** `AudioEngineTests`: the frame reached before, in and past a sound. `SoundscapeArrivalTests`: one voice through the film, standing down for a line, kept through a quiet, gone at the last cut; and a film begun over the background. `ArrivalSoundsTests`: the film's time until the last cut, and none after a skip. These ran on Linux under a stand-in for CppUnitTest. The engine's joining ran there too, against a stand-in for XAudio2 that records what it is asked: after a quiet and after a lost device the voice began again at the film's moment. XAudio2 itself has not run it.
 
 **Not done here.** Hearing it, and the memory's cost on the tablet.
+
+## Amended, 27 December 2026: one click for a window opened (D438)
+
+The owner heard two sounds for a click that opened a window. C-38 meant one: a frame plays one interface cue, a sheet opened over a press. But the press is counted on its own frame and the sheet is first drawn on the next, so each played. Measured on the bench at the three sizes: the gear, a site's mark and the crosses are activated on frame 0 and the sheet opens or begins to close on frame 1; after a jump from the map it opens some 16 frames of 16 ms later, as the glide ends.
+
+**`PanelOpen.wav` and `PanelClose.wav` are gone,** with their `ControlCue`s and `Ui::SheetsClosed`. `ControlCue::Press` is now an activation, or a sheet opened on a frame that a tap or a key reached (`Ui::TappedOrKeyed`). The second is for what is no control: a body of the map, tapped or reached with Page Down, opens its card on the input's own frame with no activation counted. A sheet that a control opened comes on a later frame, with no tap or key of its own, and adds nothing however late it is drawn.
+
+**Tests.** `CueTests.AWindowOpenedClicksOnceAndEscapeClosesItInSilence` counts the cues over 31 frames on the three sizes: the gear, its page's cross, a body tapped and Page Down one each, and Escape none. `CueTests.EachInterfaceCueIsFiredByItsEventAndByNothingElse` and `UiTests` hold the rule and the input it reads. They ran on Linux under a stand-in for CppUnitTest.
+
+**Not done here.** Hearing it.

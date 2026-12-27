@@ -128,15 +128,9 @@ CuePlay CueDirector::Frame(const CueFrame& _frame)
   {
     play.control = ControlCue::OrderConfirmed;
   }
-  else if (_frame.sheetsOpened > 0)
-  {
-    play.control = ControlCue::PanelOpen;
-  }
-  else if (_frame.sheetsClosed > 0)
-  {
-    play.control = ControlCue::PanelClose;
-  }
-  else if (_frame.activations > 0)
+  // A control's sheet is drawn a frame or more after its press, which has clicked already: a sheet clicks only where a tap
+  // or a key opens it at once, on no control (D438).
+  else if (_frame.activations > 0 || (_frame.sheetsOpened > 0 && _frame.tappedOrKeyed))
   {
     play.control = ControlCue::Press;
   }

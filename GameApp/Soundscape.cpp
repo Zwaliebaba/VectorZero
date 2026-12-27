@@ -39,8 +39,7 @@ void Soundscape::Start(const std::filesystem::path& _audioFolder)
   m_shipDrive = m_engine.Load(_audioFolder / SHIP_DRIVE_SOUND_FILE);
   m_berthClamp = m_engine.Load(_audioFolder / BERTH_CLAMP_SOUND_FILE);
   m_shieldStrike = m_engine.Load(_audioFolder / SHIELD_STRIKE_SOUND_FILE);
-  m_controlCues = {m_engine.Load(_audioFolder / ORDER_SOUND_FILE), m_engine.Load(_audioFolder / PANEL_OPEN_SOUND_FILE),
-                   m_engine.Load(_audioFolder / PANEL_CLOSE_SOUND_FILE), m_engine.Load(_audioFolder / PRESS_SOUND_FILE)};
+  m_controlCues = {m_engine.Load(_audioFolder / ORDER_SOUND_FILE), m_engine.Load(_audioFolder / PRESS_SOUND_FILE)};
   m_alertCues = {m_engine.Load(_audioFolder / REPORT_SOUND_FILE), m_engine.Load(_audioFolder / THREAT_SOUND_FILE)};
   m_engine.Start();
 }

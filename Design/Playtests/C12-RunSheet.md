@@ -99,7 +99,7 @@ ADR-082 and `Game/Sound.md`; Plan C-37 and C-38. Every file is a placeholder und
 
 1. **The background.** Judge its level and its loop's seam. **The film's score** (D437), on a new run: judge its level, and whether each line of the premise is heard clearly over it. Click another window for some ten seconds during the film and come back: the music joins where the film then is. Skip the film once: the music is gone within half a second, and nothing plays until the lights.
 2. **The engine** in the arrival, from where it burns, panned and pitched by speed (D328; Plan C-37). Judge the placing.
-3. **The six cues** (ADR-082's table): `UiPress`, `OrderConfirmed`, `PanelOpen`, `PanelClose`, `Report`, `Threat` (D337). Provoke each on the `--dev` run and judge its level against the others and whether any is too frequent.
+3. **The four cues** (ADR-082's table): `UiPress`, `OrderConfirmed`, `Report`, `Threat` (D337). A window opened makes one click and no other sound (D438). Provoke each on the `--dev` run and judge its level against the others and whether any is too frequent.
 4. **The Settings page,** opened by the gear. Move both sliders by touch, mouse and Left and Right (5% a step); mute; press Escape, which closes the page and leaves a sheet beneath it open. Relaunch: the settings are kept in `%LOCALAPPDATA%\VectorZero\Settings.txt`, never in a run. Approve the page's layout on each size (`Game/Sound.md` section 3).
 5. **Quiet on losing attention:** click another window; the sound fades over 500 ms and stops, and fades in on return. Minimise and restore.
 6. **Sleep, on the tablet.** Sleep and wake with the game running. The order of the sleep notice against the loop's next pass was never tried (ADR-082).
