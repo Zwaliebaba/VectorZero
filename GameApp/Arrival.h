@@ -463,6 +463,8 @@ struct ArrivalHearing
   std::int64_t ventColdInMilliseconds = 0; // how long until the core is cold and the vents fall silent
   std::array<double, 3> lock = {0.0, 0.0, 0.0};
   bool docked = false; // Arrival::DockedOnCourse
+  // How far into the film it is, for its score (D437), while the film runs: none from the last cut, or from a skip.
+  std::optional<std::int64_t> filmMilliseconds;
   // The premise spoken (D356), plain, not placed.
   ArrivalPremiseVoice premise;
   // The charter (D370 as amended by D373): due from the moment it comes up with the control at the lock, and on past the

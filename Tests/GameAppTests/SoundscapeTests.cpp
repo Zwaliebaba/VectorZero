@@ -138,6 +138,58 @@ public:
     Assert::AreEqual(std::size_t{0}, voices.clamps);
   }
 
+  TEST_METHOD(TheScorePlaysThroughTheFilmAndStandsDownForALine)
+  {
+    // D437: one voice from the film's first frame to its last cut, quieter while a line of the premise may be spoken.
+    GameApp::Soundscape sound;
+    GameApp::ArrivalHearing hearing;
+    hearing.filmMilliseconds = 0;
+    sound.HearArrival(hearing);
+    const NeuronClient::VoiceId score = sound.ArrivalVoicesNow().score;
+    Assert::IsTrue(score != 0 && sound.Engine().Playing(score), L"From the film's first frame");
+    Assert::IsFalse(sound.ArrivalVoicesNow().scoreUnderVoice);
+    hearing.filmMilliseconds = 26'500;
+    hearing.premise = {2};
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().scoreUnderVoice, L"Under the second line");
+    hearing.filmMilliseconds = 31'500;
+    hearing.premise = {};
+    sound.HearArrival(hearing);
+    Assert::IsFalse(sound.ArrivalVoicesNow().scoreUnderVoice, L"And back as it fades");
+    sound.SetAttending(false);
+    sound.HearArrival(hearing);
+    sound.SetAttending(true);
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().score == score, L"The same voice through a quiet");
+
+    hearing.filmMilliseconds.reset();
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().score == 0, L"Gone at the last cut or a skip");
+    Assert::IsTrue(sound.BackgroundVoice() == 0, L"And nothing in its place until the lights");
+  }
+
+  TEST_METHOD(AFilmBegunWhileTheBackgroundPlaysQuietsItUntilTheLights)
+  {
+    // A developer's new run opens on its film with the last run's background still playing.
+    GameApp::Soundscape sound;
+    sound.StartBackground();
+    const NeuronClient::VoiceId before = sound.BackgroundVoice();
+    Assert::IsTrue(before != 0);
+    sound.StartBackground();
+    Assert::IsTrue(sound.BackgroundVoice() == before, L"Once");
+    GameApp::ArrivalHearing hearing;
+    hearing.filmMilliseconds = 5'000;
+    sound.HearArrival(hearing);
+    const NeuronClient::VoiceId first = sound.ArrivalVoicesNow().score;
+    sound.BeginArrival();
+    Assert::IsTrue(sound.BackgroundVoice() == 0 && sound.ArrivalVoicesNow().score == 0);
+    hearing.filmMilliseconds = 0;
+    sound.HearArrival(hearing);
+    Assert::IsTrue(sound.ArrivalVoicesNow().score != 0 && sound.ArrivalVoicesNow().score != first, L"The new film's own score");
+    sound.StartBackground();
+    Assert::IsTrue(sound.BackgroundVoice() != 0 && sound.BackgroundVoice() != before, L"Again at the lights");
+  }
+
   TEST_METHOD(EachLineOfThePremiseIsSpokenOnceAndEndsWithItsLine)
   {
     // D356: a line's voice begins on the first frame the line stands, is the same voice while it stands, and ends as it

@@ -887,6 +887,7 @@ void Client::ShowDeveloperControls()
       m_ui.ResetMotion();
       m_arrival.emplace(WallClock::MonotonicNow());
       m_arrivalDrawn = false;
+      m_sound.BeginArrival();
       m_arrival->SetStation(&m_stationTable);
       m_devOpen = false;
       m_devStatus = L"A new run began.";

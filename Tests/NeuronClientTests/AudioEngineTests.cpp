@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <thread>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -226,6 +227,17 @@ public:
 TEST_CLASS(AudioEngineTests)
 {
 public:
+  TEST_METHOD(ASoundInTimeWithAPictureIsJoinedWhereThePictureIs)
+  {
+    // Two seconds at 48,000 Hz: from its first frame, from the middle, to its last frame, and not once it is over.
+    Assert::IsTrue(NeuronClient::FrameReached(0, 48'000, 96'000) == std::optional<std::uint32_t>{0});
+    Assert::IsTrue(NeuronClient::FrameReached(-20, 48'000, 96'000) == std::optional<std::uint32_t>{0});
+    Assert::IsTrue(NeuronClient::FrameReached(1'500, 48'000, 96'000) == std::optional<std::uint32_t>{72'000});
+    Assert::IsTrue(NeuronClient::FrameReached(1'999, 48'000, 96'000) == std::optional<std::uint32_t>{95'952});
+    Assert::IsFalse(NeuronClient::FrameReached(2'000, 48'000, 96'000).has_value());
+    Assert::IsFalse(NeuronClient::FrameReached(0, 48'000, 0).has_value());
+  }
+
   TEST_METHOD(AnEngineNeverStartedTakesEveryCall)
   {
     NeuronClient::AudioEngine engine;
@@ -234,6 +246,8 @@ public:
     const NeuronClient::VoiceId first = engine.Play(sound, NeuronClient::AudioBus::Music, 0.5f, true, 100);
     const NeuronClient::VoiceId second = engine.PlayAt(sound, NeuronClient::AudioSource{}, 1.0f, false);
     Assert::IsTrue(first != 0 && second != 0 && first != second);
+    const NeuronClient::VoiceId third = engine.PlayInTime(sound, NeuronClient::AudioBus::Music, 1.0f, 5'000, 100);
+    Assert::IsTrue(third > second && engine.Playing(third));
     engine.Place(second, NeuronClient::AudioSource{});
     engine.SetVolume(first, 0.2f, 50);
     engine.SetListener(NeuronClient::AudioListener{});
