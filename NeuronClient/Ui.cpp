@@ -378,10 +378,6 @@ void Ui::End()
                   if (!_surface.closing)
                   {
                     _surface.closing = Now();
-                    if (_surface.sheet)
-                    {
-                      ++m_sheetsClosed;
-                    }
                   }
                   const float u = Progress(*_surface.closing, _surface.closeDuration);
                   if (u >= 1.0f)
@@ -438,7 +434,6 @@ void Ui::End()
   m_previousBlocks.swap(m_blocks);
   m_blocks.clear();
   m_previousSheetsOpened = std::exchange(m_sheetsOpened, 0);
-  m_previousSheetsClosed = std::exchange(m_sheetsClosed, 0);
   m_previousRemembered.swap(m_remembered);
   m_draw = nullptr;
   m_pageDraw = nullptr;

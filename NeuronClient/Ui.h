@@ -477,14 +477,16 @@ public:
   {
     return m_activated.size();
   }
-  /// How many sheets opened in the last frame drawn, and how many began to close.
+  /// Whether a tap, a click or a key pressed down reached this frame, on a control or not.
+  [[nodiscard]] bool TappedOrKeyed() const noexcept
+  {
+    return std::ranges::any_of(m_frame.input,
+                               [](const InputEvent& _event) { return _event.kind == InputKind::Tap || _event.kind == InputKind::KeyDown; });
+  }
+  /// How many sheets opened in the last frame drawn.
   [[nodiscard]] std::size_t SheetsOpened() const noexcept
   {
     return m_previousSheetsOpened;
-  }
-  [[nodiscard]] std::size_t SheetsClosed() const noexcept
-  {
-    return m_previousSheetsClosed;
   }
 
 private:
@@ -555,7 +557,7 @@ private:
     std::int64_t closeDuration;
     std::optional<std::int64_t> closing;
     bool visible;
-    bool sheet = false; // a sheet, whose opening and closing the cues hear; not a popover's panel
+    bool sheet = false; // a sheet, whose opening the cues hear; not a popover's panel
   };
   std::vector<Motion> m_motion;
   std::vector<Surface> m_surfaces;
@@ -616,9 +618,7 @@ private:
   std::vector<WidgetId> m_blocks;
   std::vector<WidgetId> m_previousBlocks;
   std::size_t m_sheetsOpened = 0;
-  std::size_t m_sheetsClosed = 0;
   std::size_t m_previousSheetsOpened = 0;
-  std::size_t m_previousSheetsClosed = 0;
 };
 
 } // namespace NeuronClient

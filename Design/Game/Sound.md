@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** D437, taken by the owner on 27 December 2026, gives the arrival film a score. D397 updates the arrival timing and mix. The earlier decisions are D328, D329, D330 and D332, taken by the owner on 17 December 2026, D337, D351, D356 and D361, taken or confirmed on 18 December 2026, and D370 and D373, taken on 20 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** D437 and D438, taken by the owner on 27 December 2026, give the arrival film a score and a window opened one click. D397 updates the arrival timing and mix. The earlier decisions are D328, D329, D330 and D332, taken by the owner on 17 December 2026, D337, D351, D356 and D361, taken or confirmed on 18 December 2026, and D370 and D373, taken on 20 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -25,7 +25,7 @@
 
 **Decided (D329). Three families of events have sounds,** by the owner's choice of 17 December 2026:
 
-- **the interface:** a button pressed, an order confirmed, a panel opened or closed. These play plain, on the effects bus, not placed in the world;
+- **the interface:** a button pressed, an order confirmed, a window opened (D438). These play plain, on the effects bus, not placed in the world;
 - **reports and alerts:** a cue when a report arrives, such as an order done or an outpost under assault, and a stronger one for a threat. These play plain too;
 - **world events:** what the 3D views show happening, such as a ship departing or arriving, or weapons. These are placed, heard from the camera as the arrival's engine is.
 
@@ -34,9 +34,8 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 | Event | File | Fired by |
 |---|---|---|
 | A control activated by a tap, a click or Enter: a button, a tab, a card, a mark of the world | `UiPress.wav` | `Ui::Activations()`, read by `Client::Redraw` after the system screen's frame |
+| A window opened by a tap or a key on no control: a body of the map, or Page Down through them (D438) | `UiPress.wav` | `Ui::SheetsOpened()` on a frame of `Ui::TappedOrKeyed()` |
 | An order sent | `OrderConfirmed.wav` | `SystemScreenResult::queued`, the moment D331's stroke shows |
-| A sheet opened, the Settings page's too | `PanelOpen.wav` | `Ui::SheetsOpened()` |
-| A sheet closed | `PanelClose.wav` | `Ui::SheetsClosed()` |
 | A new card of the log or of what requires attention: news such as an order done, a decision, an offer, a request | `Report.wav` | `SystemScreen::CueCards()`, a card not shown on the frame before |
 | A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
 | The arrival film's score (D437) | `AmbientIntro.wav` | `ArrivalHearing::filmMilliseconds`, plain on the music bus, in time with the film |
@@ -56,7 +55,16 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 - **Every new card sounds.** A raid to answer, the assault and an output lost play the threat's cue; every other new card of the log or of what requires attention plays the report's, offers and requests included.
 - **A press is every activation,** the world's marks included. A drag, a pan or a pinch is none, and plays nothing.
 
-**As built.** A frame plays one interface cue at most, the most particular: an order sent, then a sheet opened, then one closed, then a press. It plays one cue of what arrived at most, a threat over a report. A launch, a restored run and its catch-up play none for what is already shown. While the player is away nothing plays, and the first frame back plays one cue for everything that arrived meanwhile, a threat if any of it was one.
+**Decided (D438). One action makes one sound, and a window opened makes the click,** by the owner's request of 27 December 2026: a click that opened a window was heard twice, its own click and then the window's rush of air, which the owner does not like. The rush of air is gone, for closing as for opening. The leader's readings, for the owner to hear on a device:
+
+- **A control still clicks when it opens nothing,** since a press without a sound says nothing of whether it landed.
+- **A window opened without a control clicks too:** a body tapped on the map, or reached with Page Down. By touch it is as by the mouse. A window that only comes back into view, as a tab is changed by its key or a glide ends, adds nothing.
+- **A window closing has no sound of its own.** Its cross clicks, as a control; Escape is silent.
+- **Selecting something in the world without opening a window is as it was:** a site or a mark that is a control clicks, and another body of the map tapped while the card is open, or empty space, is silent.
+
+**Set aside (D438):** no sound for a press, and the click for a window opened alone, which leaves a button that opens nothing silent.
+
+**As built.** A frame plays one interface cue at most, an order sent before a press. It plays one cue of what arrived at most, a threat over a report. A launch, a restored run and its catch-up play none for what is already shown. While the player is away nothing plays, and the first frame back plays one cue for everything that arrived meanwhile, a threat if any of it was one.
 
 **Decided (D329). The arrival's thrusters, the cooldown's vents and the docking are placed, as its engine is:** each is heard from its own nozzle, vent or clamp, from the camera, under D328's exception to D193. Placeholders stand in until the owner's files.
 

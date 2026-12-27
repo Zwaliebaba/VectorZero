@@ -210,7 +210,7 @@ private:
   std::optional<std::int64_t> m_lastStrike; // when the last strike heard landed, on the view's clock
   std::size_t m_berthClamps = 0;
   std::size_t m_strikes = 0;
-  std::array<NeuronClient::SoundId, 4> m_controlCues = {}; // by ControlCue
+  std::array<NeuronClient::SoundId, 2> m_controlCues = {}; // by ControlCue
   std::array<NeuronClient::SoundId, 2> m_alertCues = {};   // by AlertCue
   NeuronClient::VoiceId m_backgroundVoice = 0;             // 0 until the background starts
 };

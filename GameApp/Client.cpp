@@ -634,7 +634,7 @@ bool Client::Redraw()
     CueFrame cues;
     cues.activations = m_ui.Activations();
     cues.sheetsOpened = m_ui.SheetsOpened();
-    cues.sheetsClosed = m_ui.SheetsClosed();
+    cues.tappedOrKeyed = m_ui.TappedOrKeyed();
     cues.orderSent = std::exchange(m_orderSent, false);
     cues.cards = m_systemScreen.CueCards();
     cues.attending = m_hearing;

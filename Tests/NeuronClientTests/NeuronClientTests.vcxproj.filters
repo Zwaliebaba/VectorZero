@@ -207,12 +207,6 @@
     <CopyFileToFolders Include="..\..\GameData\Audio\OrderConfirmed.wav">
       <Filter>Audio</Filter>
     </CopyFileToFolders>
-    <CopyFileToFolders Include="..\..\GameData\Audio\PanelClose.wav">
-      <Filter>Audio</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="..\..\GameData\Audio\PanelOpen.wav">
-      <Filter>Audio</Filter>
-    </CopyFileToFolders>
     <CopyFileToFolders Include="..\..\GameData\Audio\Report.wav">
       <Filter>Audio</Filter>
     </CopyFileToFolders>
@@ -369,12 +363,6 @@
       <Filter>Assets</Filter>
     </CopyFileToFolders>
     <CopyFileToFolders Include="..\..\GameData\Audio\OrderConfirmed.wav">
-      <Filter>Assets</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="..\..\GameData\Audio\PanelClose.wav">
-      <Filter>Assets</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="..\..\GameData\Audio\PanelOpen.wav">
       <Filter>Assets</Filter>
     </CopyFileToFolders>
     <CopyFileToFolders Include="..\..\GameData\Audio\Report.wav">

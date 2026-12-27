@@ -794,17 +794,15 @@ public:
     Assert::IsTrue(under, L"Outside the page, what is under is touched as ever");
   }
 
-  TEST_METHOD(ASheetOpeningAndClosingIsCountedOnceAndAPopoverNot)
+  TEST_METHOD(ASheetOpeningIsCountedOnceAndAPopoverNot)
   {
     Harness harness;
     bool sheet = true;
     bool popover = false;
     std::size_t opened = 0;
-    std::size_t closed = 0;
     const auto build = [&](NeuronClient::Ui& _ui)
     {
       opened = _ui.SheetsOpened();
-      closed = _ui.SheetsClosed();
       if (sheet)
       {
         _ui.Sheet(SHEET, {100, 100, 600, 900}, _ui.Colors().panel);
@@ -823,11 +821,26 @@ public:
     sheet = false;
     harness.Frame({}, build);
     harness.Frame({}, build);
-    Assert::AreEqual(std::size_t{1}, closed);
+    Assert::AreEqual(std::size_t{0}, opened, L"Closing is no opening");
     popover = true;
     harness.Frame({}, build);
     harness.Frame({}, build);
     Assert::AreEqual(std::size_t{0}, opened, L"A popover is a press, not a panel");
+  }
+
+  TEST_METHOD(ATapOrAKeyIsHeardOnAControlOrNot)
+  {
+    Harness harness;
+    bool heard = false;
+    const auto build = [&](NeuronClient::Ui& _ui) { heard = _ui.TappedOrKeyed(); };
+    harness.Frame({}, build);
+    Assert::IsFalse(heard);
+    harness.Frame({Event(InputKind::Tap, {600, 600})}, build);
+    Assert::IsTrue(heard);
+    harness.Frame({KeyPress(NeuronClient::Key::PageDown)}, build);
+    Assert::IsTrue(heard);
+    harness.Frame({Event(InputKind::PanStart, {600, 600}), Event(InputKind::Pan, {700, 600}), Event(InputKind::PanEnd, {700, 600})}, build);
+    Assert::IsFalse(heard, L"A drag is neither");
   }
 
   TEST_METHOD(EscapeTakenIsSeenByNoOneAfter)

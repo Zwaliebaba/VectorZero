@@ -87,6 +87,27 @@ void OpenSettings(SystemBench& _bench)
   Assert::IsTrue(_bench.screen.SettingsOpen(), L"The gear opens the page");
 }
 
+/// How many interface cues _event plays, on its own frame and the thirty after it, read as Client::Redraw reads them.
+[[nodiscard]] int Clicks(SystemBench& _bench, const NeuronClient::InputEvent& _event)
+{
+  GameApp::CueDirector cues;
+  int clicks = 0;
+  const auto hear = [&]
+  {
+    const NeuronClient::Ui& ui = _bench.Interface();
+    clicks += cues.Frame({ui.Activations(), ui.SheetsOpened(), ui.TappedOrKeyed(), false, {}, true}).control.has_value() ? 1 : 0;
+  };
+  const std::vector<NeuronClient::InputEvent> input = {_event};
+  static_cast<void>(_bench.Frame(input));
+  hear();
+  for (int frame = 0; frame < 30; ++frame)
+  {
+    static_cast<void>(_bench.Wait(16));
+    hear();
+  }
+  return clicks;
+}
+
 } // namespace
 
 // D329, D332: the settings kept by the device, in a file of their own.
@@ -428,14 +449,50 @@ public:
     GameApp::CueDirector cues;
     static_cast<void>(cues.Frame({}));
     Assert::IsTrue(cues.Frame({}) == CuePlay{}, L"Nothing happened, nothing plays");
-    Assert::IsTrue(cues.Frame({1, 0, 0, false, {}, true}).control == ControlCue::Press);
-    Assert::IsTrue(cues.Frame({1, 1, 0, false, {}, true}).control == ControlCue::PanelOpen, L"The sheet it opened, not the press");
-    Assert::IsTrue(cues.Frame({1, 0, 1, false, {}, true}).control == ControlCue::PanelClose);
-    Assert::IsTrue(cues.Frame({1, 1, 1, true, {}, true}).control == ControlCue::OrderConfirmed, L"The order, before all");
-    Assert::IsTrue(cues.Frame({0, 0, 0, true, {}, true}).control == ControlCue::OrderConfirmed);
-    for (const CueFrame& frame : {CueFrame{1, 0, 0, false}, CueFrame{0, 1, 0, false}, CueFrame{0, 0, 0, true}})
+    Assert::IsTrue(cues.Frame({1, 0, true, false, {}, true}).control == ControlCue::Press);
+    Assert::IsTrue(cues.Frame({0, 1, true, false, {}, true}).control == ControlCue::Press, L"A sheet a tap on no control opened");
+    Assert::IsFalse(cues.Frame({0, 1, false, false, {}, true}).control.has_value(), L"A sheet drawn after its press adds nothing");
+    Assert::IsFalse(cues.Frame({0, 0, true, false, {}, true}).control.has_value(), L"A tap or a key that does nothing");
+    Assert::IsTrue(cues.Frame({1, 1, true, true, {}, true}).control == ControlCue::OrderConfirmed, L"The order, before all");
+    Assert::IsTrue(cues.Frame({0, 0, false, true, {}, true}).control == ControlCue::OrderConfirmed);
+    for (const CueFrame& frame : {CueFrame{1, 0, true, false}, CueFrame{0, 1, true, false}, CueFrame{0, 0, false, true}})
     {
       Assert::IsFalse(cues.Frame(frame).alert.has_value(), L"No control plays a report");
+    }
+  }
+
+  // D438: one click for a window opened, whatever opened it, and none more as it appears or closes.
+  TEST_METHOD(AWindowOpenedClicksOnceAndEscapeClosesItInSilence)
+  {
+    using NeuronClient::Key;
+    for (const NeuronClient::Size size : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench bench(size);
+      static_cast<void>(bench.Frame());
+      const NeuronClient::Point gear = bench.screen.Bar().Layout().gear.value_or(NeuronClient::Rect{}).Center();
+      Assert::AreEqual(1, Clicks(bench, TapEvent(gear)), L"The gear");
+      Assert::IsTrue(bench.screen.SettingsOpen());
+      Assert::AreEqual(0, Clicks(bench, KeyEvent(Key::Escape)), L"Escape");
+      Assert::IsFalse(bench.screen.SettingsOpen());
+      Assert::AreEqual(1, Clicks(bench, TapEvent(gear)));
+      const NeuronClient::Rect cross = bench.Interface().TargetRect(GameApp::SETTINGS_CLOSE).value_or(NeuronClient::Rect{});
+      Assert::AreEqual(1, Clicks(bench, TapEvent(cross.Center())), L"The cross is a control");
+      Assert::IsFalse(bench.screen.SettingsOpen());
+
+      bench.OnTheMap();
+      bench.Press(Key::Escape);
+      Assert::IsFalse(bench.screen.Layout().card.has_value());
+      const NeuronClient::Rect map = bench.screen.Layout().map;
+      const auto& discs = bench.screen.Map().Scene().discs;
+      const auto home = std::ranges::find(discs, std::optional{bench.cradle}, &GameApp::SceneDisc::body);
+      Assert::IsTrue(home != discs.end());
+      const NeuronClient::Point at = {home->pixel.x + map.left, home->pixel.y + map.top};
+      Assert::AreEqual(1, Clicks(bench, TapEvent(at)), L"A body of the map, which is no control");
+      Assert::IsTrue(bench.screen.Layout().card.has_value());
+      Assert::AreEqual(0, Clicks(bench, KeyEvent(Key::Escape)));
+      Assert::IsFalse(bench.screen.Layout().card.has_value());
+      Assert::AreEqual(1, Clicks(bench, KeyEvent(Key::PageDown)), L"A key");
+      Assert::IsTrue(bench.screen.Layout().card.has_value());
     }
   }
 
@@ -443,36 +500,36 @@ public:
   {
     GameApp::CueDirector cues;
     const std::vector<CueCard> launch = {{1, false}, {2, true}};
-    Assert::IsTrue(cues.Frame({0, 0, 0, false, launch, true}) == CuePlay{}, L"A launch, a restore and its catch-up play nothing");
-    Assert::IsTrue(cues.Frame({0, 0, 0, false, launch, true}) == CuePlay{});
+    Assert::IsTrue(cues.Frame({0, 0, false, false, launch, true}) == CuePlay{}, L"A launch, a restore and its catch-up play nothing");
+    Assert::IsTrue(cues.Frame({0, 0, false, false, launch, true}) == CuePlay{});
     const std::vector<CueCard> news = {{1, false}, {2, true}, {3, false}};
-    Assert::IsTrue(cues.Frame({0, 0, 0, false, news, true}).alert == AlertCue::Report);
-    Assert::IsFalse(cues.Frame({0, 0, 0, false, news, true}).alert.has_value(), L"Once");
+    Assert::IsTrue(cues.Frame({0, 0, false, false, news, true}).alert == AlertCue::Report);
+    Assert::IsFalse(cues.Frame({0, 0, false, false, news, true}).alert.has_value(), L"Once");
     const std::vector<CueCard> raid = {{3, false}, {4, false}, {5, true}};
-    const CuePlay both = cues.Frame({1, 0, 0, false, raid, true});
+    const CuePlay both = cues.Frame({1, 0, true, false, raid, true});
     Assert::IsTrue(both.alert == AlertCue::Threat, L"A threat over a report in the same frame");
     Assert::IsTrue(both.control == ControlCue::Press, L"A press and an arrival each play");
-    Assert::IsFalse(cues.Frame({0, 0, 0, false, {}, true}).alert.has_value(), L"A card gone plays nothing");
+    Assert::IsFalse(cues.Frame({0, 0, false, false, {}, true}).alert.has_value(), L"A card gone plays nothing");
   }
 
   TEST_METHOD(WhileAwayNothingPlaysAndOnReturnOneCueStandsForAllThatArrived)
   {
     GameApp::CueDirector cues;
     std::vector<CueCard> shown = {{1, false}};
-    static_cast<void>(cues.Frame({0, 0, 0, false, shown, true}));
+    static_cast<void>(cues.Frame({0, 0, false, false, shown, true}));
     // Behind another window the screen still draws, and what arrives is heard of, not played.
     for (const CueCard card : {CueCard{2, false}, CueCard{3, true}, CueCard{4, false}})
     {
       shown.push_back(card);
-      Assert::IsTrue(cues.Frame({1, 1, 0, true, shown, false}) == CuePlay{}, L"Nothing plays while away");
+      Assert::IsTrue(cues.Frame({1, 1, true, true, shown, false}) == CuePlay{}, L"Nothing plays while away");
     }
-    const CuePlay back = cues.Frame({0, 0, 0, false, shown, true});
+    const CuePlay back = cues.Frame({0, 0, false, false, shown, true});
     Assert::IsTrue(back.alert == AlertCue::Threat, L"One cue for all of it: a threat, since one of them was");
-    Assert::IsFalse(cues.Frame({0, 0, 0, false, shown, true}).alert.has_value(), L"And no more");
+    Assert::IsFalse(cues.Frame({0, 0, false, false, shown, true}).alert.has_value(), L"And no more");
 
     const std::vector<CueCard> next = {{5, false}};
-    static_cast<void>(cues.Frame({0, 0, 0, false, next, false}));
-    Assert::IsTrue(cues.Frame({0, 0, 0, false, next, true}).alert == AlertCue::Report, L"A report, where none was a threat");
+    static_cast<void>(cues.Frame({0, 0, false, false, next, false}));
+    Assert::IsTrue(cues.Frame({0, 0, false, false, next, true}).alert == AlertCue::Report, L"A report, where none was a threat");
   }
 
   TEST_METHOD(AfterASleepTheFirstFrameBackPlaysOneCue)
@@ -480,9 +537,9 @@ public:
     // Asleep or minimised, no frame is drawn: everything that arrived is new on the first frame back, and plays as one.
     GameApp::CueDirector cues;
     const std::vector<CueCard> slept = {{1, false}};
-    static_cast<void>(cues.Frame({0, 0, 0, false, slept, true}));
+    static_cast<void>(cues.Frame({0, 0, false, false, slept, true}));
     const std::vector<CueCard> woke = {{1, false}, {2, false}, {3, false}, {4, true}, {5, false}};
-    const CuePlay back = cues.Frame({0, 0, 0, false, woke, true});
+    const CuePlay back = cues.Frame({0, 0, false, false, woke, true});
     Assert::IsTrue(back.alert == AlertCue::Threat);
     Assert::IsFalse(back.control.has_value());
   }
@@ -491,10 +548,10 @@ public:
   {
     GameApp::CueDirector cues;
     const std::vector<CueCard> old = {{1, false}};
-    static_cast<void>(cues.Frame({0, 0, 0, false, old, true}));
+    static_cast<void>(cues.Frame({0, 0, false, false, old, true}));
     cues.Forget();
     const std::vector<CueCard> fresh = {{7, false}, {8, true}};
-    Assert::IsTrue(cues.Frame({0, 0, 0, false, fresh, true}) == CuePlay{});
+    Assert::IsTrue(cues.Frame({0, 0, false, false, fresh, true}) == CuePlay{});
   }
 
   TEST_METHOD(TheCardsACueHearsAndTheirKeys)
