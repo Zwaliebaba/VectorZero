@@ -1418,7 +1418,8 @@ void Usage()
     "reach|system-run-day14|system-run-raid-source|"
     "system-run-base-found|system-run-drives|system-run-dark|system-run-sight-<docked|watching>|"
     "system-run-strike|"
-    "system-run-door|system-run-door-open|system-run-inbound|system-run-raid-fought|system-run-strike-"
+    "system-run-old-war|system-run-old-war-read|system-run-door|system-run-door-open|system-run-inbound|system-run-raid-fought|system-run-"
+    "strike-"
     "won|"
     "system-run-strike-thrown|system-run-strike-lost|system-run-"
     "charter-<step>|system-"
@@ -1788,6 +1789,54 @@ int Run(int _argc, char** _argv)
       now = *ends + (body == week.tessalyReach ? CommonLogic::SimDuration::Hours(5) : CommonLogic::SimDuration::Minutes(10));
     }
     static_cast<void>(universe.AdvanceTo(now));
+    const NeuronCore::SaveArchive saved = universe.Save();
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) ||
+        !run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+  }
+  else if (scenario == "system-run-old-war" || scenario == "system-run-old-war-read")
+  {
+    // The old war's records (D436): a trade, a Shield and a first research at Cradle in days 1 to 3, then Splint
+    // surveyed once it is on the map, and its shelter looked into; each ten minutes after the last is heard.
+    GameLogic::FirstWeek week =
+      GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+    GameLogic::Universe& universe = week.universe;
+    constexpr std::int64_t LOAD_TENTHS = 200 * CommonLogic::TENTHS_PER_UNIT;
+    const GameLogic::TraderGoods goods{{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}};
+    const auto fill = [&](CommonLogic::SimTime _at)
+    {
+      return universe.ScheduleDelivery(week.start.materials, _at, LOAD_TENTHS) &&
+             universe.ScheduleDelivery(week.start.propellant, _at, LOAD_TENTHS) && universe.AdvanceTo(_at);
+    };
+    const std::optional<CommonLogic::BodyId> splint = universe.System().FindBody("Splint");
+    if (!splint.has_value() || !universe.AdvanceTo(Minutes(1)) ||
+        !universe.DispatchTrader(week.start.outpost, week.veil, goods).has_value() ||
+        !universe.OrderBuild(week.start.outpost, CommonLogic::ModuleKind::Shipyard, 3).has_value() ||
+        !fill(GameLogic::FirstWeekTime(2, 0)) || !universe.OrderShip(week.start.outpost, CommonLogic::ShipKind::Survey).has_value() ||
+        !universe.OrderBuild(week.start.outpost, CommonLogic::ModuleKind::Defenses).has_value() || !fill(GameLogic::FirstWeekTime(3, 0)) ||
+        !universe.OrderBuild(week.start.outpost, CommonLogic::ModuleKind::Lab, 4).has_value() || !fill(GameLogic::FirstWeekTime(4, 0)) ||
+        !universe.OrderResearch(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::SettlerShip).has_value() ||
+        !fill(GameLogic::FirstWeekTime(9, 0)))
+    {
+      return 1;
+    }
+    now = universe.Now();
+    for (const CommonLogic::ShipErrand errand : {CommonLogic::ShipErrand::Survey, CommonLogic::ShipErrand::Inspect})
+    {
+      if (errand == CommonLogic::ShipErrand::Inspect && scenario == "system-run-old-war")
+      {
+        break;
+      }
+      const auto ends = universe.SendShip(1, *splint, errand); // the trader's ship is 0
+      if (!ends.has_value())
+      {
+        return 1;
+      }
+      now = *ends + CommonLogic::SimDuration::Minutes(10);
+      static_cast<void>(universe.AdvanceTo(now));
+    }
     const NeuronCore::SaveArchive saved = universe.Save();
     if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) ||
         !run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))

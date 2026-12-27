@@ -998,6 +998,10 @@ public:
     Assert::IsTrue(game.universe.Submit(game.seat, grant.value_or(CommonLogic::OrderRequest{})).has_value());
 
     const CommonLogic::BodyId splint = Body(game.universe, "Splint");
+    Assert::IsTrue(game.universe.KeptSites().IsKept() ||
+                   game.universe.KeepDiscoverySites(GameLogic::PLAYER_EMPIRE, game.cradle, Body(game.universe, "Veil")));
+    Assert::IsTrue(game.universe.KeptSites().KeepsOldWar() || game.universe.KeepDiscoveryOldWar(splint));
+    Assert::IsFalse(game.universe.KeptSites().IsObserved(CommonLogic::DiscoveryRecord::Shelter));
     std::optional<GameLogic::SettlementId> settled;
     for (SimTime at = game.universe.Now(); at <= game.RaidLaunches() && !settled.has_value(); at = at + SimDuration::Hours(1))
     {
@@ -1010,6 +1014,8 @@ public:
       return;
     }
     Assert::IsTrue(game.Request(asked).state == RequestState::Closed);
+    // The governor's settlement there sees the shelter, as a survey would (D436).
+    Assert::IsTrue(game.universe.KeptSites().IsObserved(CommonLogic::DiscoveryRecord::Shelter));
     Assert::IsTrue(game.universe.Truth().SettlementAt(*settled).region == game.Colony().region);
     Assert::AreEqual(std::size_t{1}, game.universe.Colonies().size());
     Assert::IsTrue(game.universe.Charters().empty());

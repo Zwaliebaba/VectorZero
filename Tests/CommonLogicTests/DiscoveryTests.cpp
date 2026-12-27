@@ -96,6 +96,11 @@ public:
     Assert::AreEqual(6, static_cast<int>(DiscoveryRecord::Tally));
     Assert::AreEqual(7, static_cast<int>(DiscoveryRecord::Door));
     Assert::AreEqual(8, static_cast<int>(DiscoveryRecord::Threshold));
+    Assert::AreEqual(9, static_cast<int>(DiscoveryRecord::Minute));
+    Assert::AreEqual(10, static_cast<int>(DiscoveryRecord::Drill));
+    Assert::AreEqual(11, static_cast<int>(DiscoveryRecord::Half));
+    Assert::AreEqual(12, static_cast<int>(DiscoveryRecord::Shelter));
+    Assert::AreEqual(13, static_cast<int>(DiscoveryRecord::Notebook));
   }
 
   // The rule the client asks: the mount at home until it is heard; the crate at the body the signal named,
@@ -136,6 +141,18 @@ public:
     Assert::IsTrue(CommonLogic::SiteToInspect(view, FARTHEST, HOME) == DiscoveryRecord::Threshold);
     Hear(view, {DiscoveryRecord::Threshold, FARTHEST, at}, at + SimDuration::Hours(6));
     Assert::IsFalse(CommonLogic::SiteToInspect(view, FARTHEST, HOME).has_value());
+
+    // The records of the old war found at home open nothing; the shelter, seen, can be looked into, once.
+    constexpr CommonLogic::BodyId BESIDE{static_cast<std::uint16_t>(FARTHEST.index + 1)};
+    for (const DiscoveryRecord record : {DiscoveryRecord::Minute, DiscoveryRecord::Drill, DiscoveryRecord::Half})
+    {
+      Hear(view, {record, HOME, at}, at);
+      Assert::IsFalse(CommonLogic::SiteToInspect(view, HOME, HOME).has_value());
+    }
+    Hear(view, {DiscoveryRecord::Shelter, BESIDE, at}, at + SimDuration::Minutes(5));
+    Assert::IsTrue(CommonLogic::SiteToInspect(view, BESIDE, HOME) == DiscoveryRecord::Notebook);
+    Hear(view, {DiscoveryRecord::Notebook, BESIDE, at}, at + SimDuration::Minutes(6));
+    Assert::IsFalse(CommonLogic::SiteToInspect(view, BESIDE, HOME).has_value());
 
     // The crate heard with no signal, as no run tells it, offers nothing at the near moon.
     CommonLogic::PlaceView odd;
@@ -204,9 +221,9 @@ public:
     DiscoveryReport read;
     read.Serialize(reader);
     Assert::IsTrue(reader.IsGood() && reader.AtEnd() && read == report);
-    Assert::IsTrue(Reads<DiscoveryReport>(With(bytes, 0, 1)) && Reads<DiscoveryReport>(With(bytes, 0, 8)));
+    Assert::IsTrue(Reads<DiscoveryReport>(With(bytes, 0, 1)) && Reads<DiscoveryReport>(With(bytes, 0, 13)));
     Assert::IsFalse(Reads<DiscoveryReport>(With(bytes, 0, 0)));
-    Assert::IsFalse(Reads<DiscoveryReport>(With(bytes, 0, 9)));
+    Assert::IsFalse(Reads<DiscoveryReport>(With(bytes, 0, 14)));
     Assert::IsFalse(Reads<DiscoveryReport>(std::vector<std::byte>(bytes.begin(), bytes.end() - 1)));
   }
 
@@ -267,7 +284,7 @@ public:
     CommonLogic::PlaceView refused;
     Assert::IsFalse(reads(With(bytes, 8, 3), refused), L"The crate twice");
     Assert::IsFalse(reads(With(With(bytes, 8, 3), 8 + 19, 1), refused), L"Out of order");
-    Assert::IsFalse(reads(With(bytes, 8 + 19, 9), refused), L"No such record");
+    Assert::IsFalse(reads(With(bytes, 8 + 19, 14), refused), L"No such record");
     Assert::IsFalse(reads(With(bytes, 0, 3), refused), L"More than there are bytes for");
   }
 

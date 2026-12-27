@@ -1232,6 +1232,69 @@ public:
     }
   }
 
+  TEST_METHOD(TheOldWarIsFollowedFromHomeToTheShelterOnSplint)
+  {
+    // D436: the records found at Cradle lead on to where the story is told next, the trader's word to Splint once
+    // it is on the map, and the shelter there to its notebook.
+    using CommonLogic::DiscoveryRecord;
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      const auto select = [&](BodyId _body)
+      {
+        bench.screen.ChooseBody(_body);
+        static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      };
+      const auto shown = [&] { return bench.screen.ShownCard().value_or(GameApp::BodyCard{}); };
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = bench.cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = bench.now;
+      report.fleet.clear();
+      bench.Hear(report, bench.now);
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Mount, bench.cradle, bench.now}, bench.now);
+      bench.OnTheMap();
+
+      const auto open = [&](DiscoveryRecord _record, std::wstring_view _title)
+      {
+        bench.now = bench.now + SimDuration::Minutes(1);
+        bench.Hear(CommonLogic::DiscoveryReport{_record, bench.cradle, bench.now}, bench.now);
+        select(bench.cradle);
+        static_cast<void>(bench.Tap(L"What we found here"));
+        Assert::IsTrue(bench.Shows(_title));
+      };
+      open(DiscoveryRecord::Minute, L"A minute's silence");
+      static_cast<void>(bench.Tap(L"Show Veil"));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      Assert::IsTrue(shown().body == bench.veil);
+      open(DiscoveryRecord::Drill, L"Drill nine");
+      static_cast<void>(bench.Tap(L"Show Marrow"));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      Assert::IsTrue(shown().name == L"Marrow");
+      open(DiscoveryRecord::Half, L"Their half");
+      Assert::IsFalse(bench.Shows(L"Show Splint"), L"Splint is on no map before stage B");
+
+      bench.valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::ValenWithSplint);
+      bench.brief.system = CommonLogic::SystemKind::ValenWithSplint;
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"Show Splint"));
+      static_cast<void>(bench.Wait(GameApp::HANDOFF_MILLISECONDS));
+      const BodyId splint = shown().body;
+      Assert::IsTrue(shown().name == L"Splint");
+
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Shelter, splint, bench.now}, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"Look inside the shelter"));
+      Assert::IsTrue(bench.Shows(L"On Splint") && bench.Shows(L"It takes a survey ship docked at Splint."));
+      static_cast<void>(bench.TapClose("discovery-sheet"));
+      bench.Hear(CommonLogic::DiscoveryReport{DiscoveryRecord::Notebook, splint, bench.now}, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"What we found here"));
+      Assert::IsTrue(bench.Shows(L"Read before") && !bench.Shows(L"Look inside the shelter"));
+    }
+  }
+
   TEST_METHOD(AFallenBaseIsNamedSoAndTheNextJoinsTheMapBesideIt)
   {
     // D422: once a strike's word says that every raider at the base was destroyed, the map calls it the fallen

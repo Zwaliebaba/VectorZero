@@ -144,7 +144,8 @@ bool CarryIntoDiscoveries(FirstWeek& _week)
   const bool fell = _week.raiders.guard.index < world.ForceCount() && world.ForceAt(_week.raiders.guard).strengthPoints <= 0;
   const bool door = !universe.KeptSites().DoorBody().has_value() &&
                     universe.KeepDiscoveryDoor(_week.tessalyReach, fell ? std::optional{_week.raiders.base} : std::nullopt);
-  return sites || pad || door;
+  const bool oldWar = !universe.KeptSites().KeepsOldWar() && universe.KeepDiscoveryOldWar(universe.System().FindBody("Splint"));
+  return sites || pad || door || oldWar;
 }
 
 bool CarryIntoChronicle(FirstWeek& _week)
@@ -198,9 +199,9 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
   }
 
   // The missing radio's sites: the dark wreck at Cradle, the service rack at Veil, and the pad at Marrow;
-  // and the door at Tessaly Reach, where the raiders went.
+  // and the door at Tessaly Reach, where the raiders went; with them the records of the old war.
   if (!universe.KeepDiscoverySites(PLAYER_EMPIRE, week.cradle, week.veil) || !universe.KeepDiscoveryPad(week.marrow) ||
-      !universe.KeepDiscoveryDoor(week.tessalyReach))
+      !universe.KeepDiscoveryDoor(week.tessalyReach) || !universe.KeepDiscoveryOldWar(valen.FindBody("Splint")))
   {
     throw std::logic_error("the sites of the missing radio cannot be kept");
   }

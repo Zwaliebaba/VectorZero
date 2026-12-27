@@ -1,6 +1,6 @@
 # ADR-094 — The missing radio's sites
 
-Status: accepted for review, 22 December 2026. Built by D423, extended by D424 and D430. Amends ADR-006 ("Extended by D423", "by D424" and "by D430").
+Status: accepted for review, 22 December 2026. Built by D423, extended by D424, D430 and D436. Amends ADR-006 ("Extended by D423", "by D424", "by D430" and "by D436").
 
 ## Context
 
@@ -24,18 +24,26 @@ The story's discoveries had rules (`Game/Story.md`, section 4) and no form in th
 
 **A third site stands on Marrow (D424).** `DiscoverySites::KeepPad` adds it to the two: the first survey or founding there sees the pad, and the hull beside it is then a site, as the signal opens the rack. It is a call of its own because runs saved between the two builds keep the first two sites and gain the third as they are loaded, by the same rule as before.
 
-**A fourth stands at Tessaly Reach (D430).** `DiscoverySites::KeepDoor` adds the door in the pad's way, and with it the tallies. The tallies belong to no site: `RaiderBases` calls `BaseFell` as it finds a base fallen, and the first call records them at that base's body. A run whose base fell before this build reads them as it is loaded. Eight records fill the byte they are kept in, and a static assertion says so to whoever adds a ninth.
+**A fourth stands at Tessaly Reach (D430).** `DiscoverySites::KeepDoor` adds the door in the pad's way, and with it the tallies. The tallies belong to no site: `RaiderBases` calls `BaseFell` as it finds a base fallen, and the first call records them at that base's body. A run whose base fell before this build reads them as it is loaded. A static assertion on the count of records says to whoever adds one that the flags need room.
+
+**The old war's records come with a fifth site (D436, 27 December 2026).** `DiscoverySites::KeepOldWar` adds five records, and the shelter's body where the system has Splint. Three have no site: `FoundAtHome` records them at the home body, called where a research ends, where Defenses are built at the home settlement and where a trade changes hands. The records found are kept in sixteen bits, and the section of the save gains a byte of flags of their own.
+
+**An act that cannot come a first time again is read as the run is taken up.** Research done and Defenses standing at home are; a trade comes again, so its record waits for the next one.
+
+**Every one of the three follows an act of the player's.** A record on a raid's arrival was weighed: it would send a message in a run nobody touches, and a run with the sites would no longer fire the same events as one without.
 
 ## What was measured
 
-An idle universe with sites saves 14 bytes more, 16 with the pad, 19 with the door, and 8 for each place. An untouched first week runs the same with the sites as without: `AnUntouchedRunIsTheSameWithTheSites`.
+An idle universe with sites saves 14 bytes more, 16 with the pad, 19 with the door, 22 with the old war's records and the shelter, and 8 for each place. An untouched first week runs the same with the sites as without: `AnUntouchedRunIsTheSameWithTheSites`.
 
 ## Tests
 
 - `CommonLogicTests/DiscoveryTests.cpp`: what a seat may inspect, the report's bytes, and the readings' order.
 - `GameLogicTests/DiscoveryTests.cpp`: the trail in both orders, each refusal, the charge, a run saved at each moment, the section's checks, and older saves with Veil unknown, surveyed and settled.
 - `GameAppTests/SystemScreenTests.cpp`, `TheMissingRadioIsFollowedFromTheDarkShipToMarrow`: the whole trail on phone and tablet.
-- `Tools/ScreenPreview/Shoot.py`: the `radio`, `tally` and `door` shots.
+- `GameLogicTests/DiscoveryTests.cpp`, `TheOldWarIsReadAtHome`, `TheOldWarIsReadOnlyWhereItIsKept`, `TheShelterThenTheNotebook` and `ACarriedSaveGainsTheOldWar`; and a governor's founding on Splint in `RequestTests.cpp`.
+- `GameAppTests/SystemScreenTests.cpp`, `TheOldWarIsFollowedFromHomeToTheShelterOnSplint`: the leads on phone and tablet.
+- `Tools/ScreenPreview/Shoot.py`: the `radio`, `tally`, `door` and `old-war` shots.
 - `GameLogicTests/RaiderBaseTests.cpp`, `TheFirstBaseToFallLeavesItsTallies`: the first base's fall, and not the second's.
 
 ## Not done here

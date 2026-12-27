@@ -16,7 +16,7 @@
 namespace GameApp
 {
 
-/// A record of the missing radio in the client's words (D423): the engine knows only its key.
+/// A record of the story in the client's words (D423): the engine knows only its key.
 struct DiscoveryText
 {
   std::wstring_view title; // "A voice above Veil"

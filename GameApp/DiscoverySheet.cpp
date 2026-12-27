@@ -61,10 +61,11 @@ constexpr double PADDING_MILLIMETERS = 3.0;
 
 [[nodiscard]] std::wstring_view SiteName(DiscoveryRecord _site) noexcept
 {
-  return _site == DiscoveryRecord::Mount   ? L"Dark ship"
-         : _site == DiscoveryRecord::Crate ? L"Service rack"
-         : _site == DiscoveryRecord::Hull  ? L"Dark hull"
-                                           : L"The door";
+  return _site == DiscoveryRecord::Mount      ? L"Dark ship"
+         : _site == DiscoveryRecord::Crate    ? L"Service rack"
+         : _site == DiscoveryRecord::Hull     ? L"Dark hull"
+         : _site == DiscoveryRecord::Notebook ? L"The shelter"
+                                              : L"The door";
 }
 
 /// What is known of a site before it is inspected.
@@ -73,16 +74,19 @@ constexpr double PADDING_MILLIMETERS = 3.0;
   return _site == DiscoveryRecord::Mount   ? L"We passed this ship on approach. No lights. No answer."
          : _site == DiscoveryRecord::Crate ? L"The signal comes from here. No ship is alongside."
          : _site == DiscoveryRecord::Hull  ? L"It lies behind the landing pad, beside the empty crate. No lights. No answer."
-                                           : L"No watch stands here, and no chart of ours shows it. Something small drifts in front of it.";
+         : _site == DiscoveryRecord::Notebook
+           ? L"It was built for one. A notebook lies on the sill, inside the glass."
+           : L"No watch stands here, and no chart of ours shows it. Something small drifts in front of it.";
 }
 
 /// The words that open a site, on its body's card and on the record that leads to it.
 [[nodiscard]] std::wstring_view LookText(DiscoveryRecord _site) noexcept
 {
-  return _site == DiscoveryRecord::Mount   ? L"Look at the dark ship"
-         : _site == DiscoveryRecord::Crate ? L"Look at the service rack"
-         : _site == DiscoveryRecord::Hull  ? L"Look at the dark hull"
-                                           : L"Look at the door";
+  return _site == DiscoveryRecord::Mount      ? L"Look at the dark ship"
+         : _site == DiscoveryRecord::Crate    ? L"Look at the service rack"
+         : _site == DiscoveryRecord::Hull     ? L"Look at the dark hull"
+         : _site == DiscoveryRecord::Notebook ? L"Look inside the shelter"
+                                              : L"Look at the door";
 }
 
 /// The head both views share: what the sheet is of, its title, and its text. Returns where it ends.
@@ -146,6 +150,27 @@ DiscoveryText DiscoveryTextOf(DiscoveryRecord _record) noexcept
     return {L"It stands open", L"The door at Tessaly Reach is open. Empty crates marked Cradle lead into it.",
             L"The door is open, and it leads on, away from home. Empty crates drift before it in a line, marked Cradle. The line ends at "
             L"the door. No light comes out. Nobody shut it behind them."};
+  case DiscoveryRecord::Minute:
+    return {L"A minute's silence", L"The station's archive is open. One date in it is marked, for an old war.",
+            L"Our first research opened the station's archive. One date is marked in it, for every outpost: a minute's silence for the old "
+            L"war. It does not say which war. The duty log for that day reads: “Skipped. Radio test above Veil.”"};
+  case DiscoveryRecord::Drill:
+    return {
+      L"Drill nine", L"The Shield's desk holds the station's old drill book. One page was never used.",
+      L"The Shield's desk still holds the station's drill book. Drill nine: never open to a name, ask for a voice. In the margin: “For "
+      L"the ceremony only. Nobody has needed this since the war.” The crew bound for Marrow never signed for it."};
+  case DiscoveryRecord::Half:
+    return {L"Their half", L"The trader asked whether they had come for their half yet.",
+            L"“Have they come for their half yet?” the trader asked. They took half from the station before ours, it says, and never what "
+            L"kept it running. Long after the station went dark, a lamp still burned beside Marrow. We have only the trader's word."};
+  case DiscoveryRecord::Shelter:
+    return {L"A shelter on Splint", L"A StarWatch shelter for one stands on Splint. Its window faces Marrow.",
+            L"A StarWatch shelter for one stands on Splint, its lamp burned out. The window faces the landing pad on Marrow. Nineteen days "
+            L"are scratched beside it. Nobody is here. Through the glass we can see a notebook."};
+  case DiscoveryRecord::Notebook:
+    return {L"Read before", L"The survey officer counted what the ships took. The last page is cut out.",
+            L"The first expedition's survey officer sat here and counted: each ship that set down on Marrow, and what it carried. Half a "
+            L"store, every time. The last line reads: “I have read this before.” The page after it is cut out."};
   }
   return {};
 }
@@ -236,7 +261,8 @@ void DiscoverySheet::ShowSite(NeuronClient::Ui& _ui, const Rect& _page, Discover
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   const std::wstring place = Name(_feed, m_body.value_or(BodyId{}));
-  float y = ShowHead(_ui, _page, SiteName(_site), (_site == DiscoveryRecord::Hull ? L"On " : L"Near ") + place, SiteText(_site));
+  float y = ShowHead(_ui, _page, SiteName(_site),
+                     (_site == DiscoveryRecord::Hull || _site == DiscoveryRecord::Notebook ? L"On " : L"Near ") + place, SiteText(_site));
   const auto say = [&](const std::wstring& _text, const NeuronClient::Color& _ink)
   { y += _ui.Label({_page.left, y, _page.right, _page.bottom}, _text, _ui.Body(), _ink) + spacing; };
   if (_offer.ends.has_value())
@@ -309,20 +335,26 @@ void DiscoverySheet::ShowRecord(NeuronClient::Ui& _ui, const Rect& _page, const 
     switch (_reading.report.record)
     {
     case DiscoveryRecord::Mount:
+    case DiscoveryRecord::Minute:
       return show(DiscoveryRecord::Signal, "Veil");
     case DiscoveryRecord::Crate:
+    case DiscoveryRecord::Drill:
       return show(DiscoveryRecord::Pad, "Marrow");
     case DiscoveryRecord::Tally:
       return show(DiscoveryRecord::Door, "Tessaly Reach");
+    case DiscoveryRecord::Half:
+      return show(DiscoveryRecord::Shelter, "Splint"); // once Splint is on the map (D248)
     case DiscoveryRecord::Signal:
     case DiscoveryRecord::Pad:
     case DiscoveryRecord::Door:
+    case DiscoveryRecord::Shelter:
       if (const std::optional<DiscoveryRecord> site = KnownSiteAt(*_feed.view, _feed.brief->system, _reading.report.body); site.has_value())
       {
         return Lead{std::wstring(LookText(*site)), _reading.report.body, true};
       }
       break;
     case DiscoveryRecord::Hull:
+    case DiscoveryRecord::Notebook:
       // Somebody answers in the expedition's names. Once a raid is traced and its source is on the map, the
       // seat knows from where.
       if (const auto sources = _feed.view->RaidSources(); !sources.empty() && sources.back().report.body.index < _feed.system->BodyCount())

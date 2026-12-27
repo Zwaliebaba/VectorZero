@@ -76,6 +76,16 @@ namespace
     return "the door";
   case CommonLogic::DiscoveryRecord::Threshold:
     return "the door's threshold";
+  case CommonLogic::DiscoveryRecord::Minute:
+    return "the minute's silence";
+  case CommonLogic::DiscoveryRecord::Drill:
+    return "drill nine";
+  case CommonLogic::DiscoveryRecord::Half:
+    return "the trader's word";
+  case CommonLogic::DiscoveryRecord::Shelter:
+    return "the shelter";
+  case CommonLogic::DiscoveryRecord::Notebook:
+    return "the shelter's notebook";
   }
   return "?";
 }

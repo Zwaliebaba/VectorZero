@@ -486,6 +486,8 @@ A save from before it is given the sources its seats' tracks show as it loads, s
 
 **Extended by D430 (ADR-094, 22 December 2026).** The door at Tessaly Reach, in format 15. The byte of flags of the missing radio gains 32, the door kept. With it the door's body follows the pad's as a `u16`, and then a byte of flags for the later records: 1 the tallies, 2 the door seen, 4 what it opens on. A record is at most 8, and the inspections at most 4. The last without the door seen, and any other bit, are refused. A save of D424's build loads, and saves again, byte for byte; `HostedRun::Restore` then gives it the door.
 
+**Extended by D436 (ADR-094, 27 December 2026).** The old war's records, in format 15. The byte of flags of the missing radio gains 64, the old war's records kept. With it a byte of flags follows the door's: 1 the minute read, 2 the drill, 4 the trader's word, 8 the shelter seen, 16 its notebook read, and 128 the shelter kept, after which its body follows as a `u16`. A record is at most 13, in a report, a reading and a chronicle's entry, and the inspections at most 5. The notebook without the shelter seen, the shelter seen without 128, and any other bit are refused. A save of the build before loads, and saves again, byte for byte; `HostedRun::Restore` then gives it the records.
+
 **Extended by D425 (ADR-095, 22 December 2026).** A send order's thrust, in format 15. It takes the place of the order's `pool`, which a send order always wrote as 0, and 0 is the ship's own thrust; any other value than 0, 100, 300 or 1,000 is refused. A send's refusal ranges to 16. No byte moves, and older saves load and save again byte for byte.
 
 ## A run that cannot be read is set aside

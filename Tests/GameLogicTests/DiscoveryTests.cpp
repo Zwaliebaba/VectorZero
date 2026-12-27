@@ -76,6 +76,8 @@ constexpr SimDuration MINUTE = SimDuration::Minutes(1);
 constexpr std::size_t SITES_BYTES = 1 + 1 + 2 + 2 + 8;
 constexpr std::size_t PAD_BYTES = 2;      // the pad's body, where it is kept
 constexpr std::size_t DOOR_BYTES = 2 + 1; // the door's body and the later records' flags, where it is kept
+constexpr std::size_t OLD_WAR_BYTES = 1;  // the flags of the old war's records, where they are kept
+constexpr std::size_t SHELTER_BYTES = 2;  // the shelter's body, where it is kept too
 constexpr std::size_t PLACE_BYTES = 8;
 constexpr std::size_t INSPECTION_BYTES = 4 + 8;
 constexpr std::size_t READING_BYTES = 1 + 2 + 8 + 8;
@@ -411,7 +413,7 @@ public:
     };
     Assert::IsTrue(idle[flags] == std::byte{0x80} && Loads(with(flags, 0x88)), L"The pad seen");
     Assert::IsFalse(Loads(with(flags, 0x90)), L"The hull is not found before the pad");
-    Assert::IsFalse(Loads(with(flags, 0xC0)), L"No record has that bit");
+    Assert::IsFalse(Loads(with(flags, 0xC0)), L"The old war's records have a byte of their own");
     Assert::IsFalse(Loads(with(flags + 6, static_cast<std::uint8_t>(game.Veil().index))), L"One body for two sites");
 
     // A ship that only goes there sees nothing; the survey does.
@@ -490,6 +492,186 @@ public:
     Assert::IsTrue(carried.universe.KeepDiscoveryDoor(reach, tuve));
     Assert::IsTrue(carried.Sites().IsObserved(DiscoveryRecord::Tally) && !carried.Sites().IsObserved(DiscoveryRecord::Door));
     Assert::AreEqual(std::size_t{1}, ReportsOnTheirWay(carried.universe));
+  }
+
+  // The old war, planted at home by what the player does there: the first research done, the first Defenses
+  // built and the first trade each find a record, once, and a second of any finds none.
+  TEST_METHOD(TheOldWarIsReadAtHome)
+  {
+    GameLogic::FirstWeek week = GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM);
+    GameLogic::Universe& universe = week.universe;
+    const auto deliver = [&]
+    {
+      const SimTime at = universe.Now() + MINUTE;
+      Assert::IsTrue(universe.ScheduleDelivery(week.start.materials, at, 200 * CommonLogic::TENTHS_PER_UNIT) &&
+                     universe.ScheduleDelivery(week.start.propellant, at, 200 * CommonLogic::TENTHS_PER_UNIT) && universe.AdvanceTo(at));
+    };
+    const auto finds = [&](DiscoveryRecord _record, SimTime _at)
+    {
+      Assert::IsTrue(universe.AdvanceTo(_at - SimDuration::Milliseconds(1)));
+      Assert::IsFalse(universe.KeptSites().IsObserved(_record));
+      Assert::IsTrue(universe.AdvanceTo(_at));
+      Assert::IsTrue(universe.KeptSites().IsObserved(_record));
+      const CommonLogic::DiscoveryReading* const read = universe.View(week.seat).FindDiscovery(_record);
+      Assert::IsTrue(read != nullptr && read->report == CommonLogic::DiscoveryReport{_record, week.cradle, _at} && read->received == _at);
+      Assert::AreEqual(universe.StateHash(), SaveAndLoad(universe).StateHash());
+    };
+    Assert::IsTrue(universe.AdvanceTo(SimTime::Start() + MINUTE));
+
+    const std::optional<std::uint32_t> trader = universe.DispatchTrader(
+      week.start.outpost, week.veil, {{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}});
+    const std::optional<CommonLogic::Flight> flight = universe.Ships()[Need(trader)].flight;
+    finds(DiscoveryRecord::Half, Need(flight).arrival);
+
+    deliver();
+    Assert::IsTrue(universe.OrderBuild(week.start.outpost, ModuleKind::Defenses).has_value());
+    finds(DiscoveryRecord::Drill, Need(universe.Outposts()[week.start.outpost].Queue().front().done));
+
+    deliver();
+    Assert::IsTrue(universe.OrderBuild(week.start.outpost, ModuleKind::Lab, 3).has_value());
+    Assert::IsTrue(universe.AdvanceTo(Need(universe.Outposts()[week.start.outpost].Queue().front().done)));
+    deliver();
+    Assert::IsTrue(universe.OrderResearch(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::SettlerShip).has_value());
+    const auto researched = [&]
+    {
+      const GameLogic::Research* const research = universe.ResearchOf(GameLogic::PLAYER_EMPIRE);
+      return Need(research != nullptr && !research->Queue().empty() ? research->Queue().front().done : std::nullopt);
+    };
+    finds(DiscoveryRecord::Minute, researched());
+
+    // A second trade, a second research: no record, and none of them opens a site at home.
+    Assert::AreEqual(std::size_t{3}, universe.View(week.seat).Discoveries().size());
+    deliver();
+    Assert::IsTrue(universe.OrderResearch(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::GuardShip).has_value());
+    Assert::IsTrue(
+      universe.DispatchTrader(week.start.outpost, week.veil, {{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}})
+        .has_value());
+    Assert::IsTrue(universe.AdvanceTo(researched()));
+    Assert::AreEqual(std::size_t{3}, universe.View(week.seat).Discoveries().size());
+    Assert::AreEqual(std::size_t{0}, ReportsOnTheirWay(universe));
+    Assert::IsTrue(CommonLogic::SiteToInspect(universe.View(week.seat), week.cradle, week.cradle) == DiscoveryRecord::Mount);
+  }
+
+  // Without the records of the old war, as in a build before them, the same acts find nothing.
+  TEST_METHOD(TheOldWarIsReadOnlyWhereItIsKept)
+  {
+    Game game = MakeGame({});
+    Assert::IsFalse(game.Sites().KeepsOldWar());
+    Assert::IsTrue(game.universe.OrderBuild(game.outpost, ModuleKind::Defenses).has_value());
+    game.AtTime(Need(game.universe.Outposts()[game.outpost].Queue().front().done));
+    Assert::AreEqual(1, game.universe.Outposts()[game.outpost].Level(ModuleKind::Defenses));
+    Assert::IsTrue(game.View().Discoveries().empty() && ReportsOnTheirWay(game.universe) == 0);
+  }
+
+  // The moon beside Marrow: its first survey sees the shelter, and only then is the notebook in it to be
+  // found. The bytes of the sites hold both, with the shelter's body or without one.
+  TEST_METHOD(TheShelterThenTheNotebook)
+  {
+    Game game = MakeGame({ShipKind::Survey, ShipKind::Survey});
+    const BodyId splint = game.Body("Tuve");
+    Assert::IsFalse(game.universe.KeepDiscoveryOldWar(game.Cradle()) || game.universe.KeepDiscoveryOldWar(game.Veil()) ||
+                    game.universe.KeepDiscoveryOldWar(BodyId{999}));
+    const std::vector<std::byte> without = game.universe.Save().Bytes();
+    Assert::IsTrue(Load(without).Save().Bytes() == without && !Load(without).KeptSites().KeepsOldWar());
+    GameLogic::Universe bare = Load(without);
+    // The setup's research was done before the records were kept: its record is found as they are.
+    Assert::IsTrue(bare.KeepDiscoveryOldWar(std::nullopt) && !bare.KeepDiscoveryOldWar(splint));
+    Assert::IsTrue(bare.KeptSites().IsObserved(DiscoveryRecord::Minute) && !bare.KeptSites().IsObserved(DiscoveryRecord::Drill));
+    Assert::IsTrue(bare.KeptSites().KeepsOldWar() && !bare.KeptSites().ShelterBody().has_value());
+    Assert::AreEqual(bare.StateHash(), SaveAndLoad(bare).StateHash());
+
+    Assert::IsTrue(game.universe.KeepDiscoveryOldWar(splint) && !game.universe.KeepDiscoveryOldWar(splint));
+    Assert::IsFalse(game.universe.KeepDiscoveryPad(splint) || game.universe.KeepDiscoveryDoor(splint), L"One body for two sites");
+    game.AtTime(game.universe.Now() + MINUTE);
+    const std::vector<std::byte> idle = game.universe.Save().Bytes();
+    Assert::AreEqual(without.size() + OLD_WAR_BYTES + SHELTER_BYTES + READING_BYTES, idle.size());
+    Assert::IsTrue(Load(idle).Save().Bytes() == idle && Load(idle).KeptSites().ShelterBody() == splint);
+    const std::size_t flags =
+      idle.size() - READING_BYTES - game.universe.Truth().PlaceCount() * PLACE_BYTES - SITES_BYTES - OLD_WAR_BYTES - SHELTER_BYTES;
+    const std::size_t oldWar = flags + 6;
+    const auto with = [&](std::size_t _at, std::uint8_t _value)
+    {
+      std::vector<std::byte> bytes = idle;
+      bytes[_at] = std::byte{_value};
+      return bytes;
+    };
+    Assert::IsTrue(idle[flags] == std::byte{0x40} && idle[oldWar] == std::byte{0x81}, L"The minute found, and the shelter kept");
+    Assert::IsTrue(Loads(with(oldWar, 0x87)) && Loads(with(oldWar, 0x89)) && Loads(with(oldWar, 0x9F)));
+    Assert::IsTrue(Load(with(oldWar, 0x9F)).Save().Bytes() == with(oldWar, 0x9F));
+    Assert::IsFalse(Loads(with(oldWar, 0x91)), L"The notebook is not found before the shelter");
+    Assert::IsFalse(Loads(with(oldWar, 0xA1)), L"No record has that bit");
+    Assert::IsFalse(Loads(with(oldWar, 0x01)), L"The shelter's body left over");
+    Assert::IsFalse(Loads(with(oldWar + 1, static_cast<std::uint8_t>(game.Veil().index))), L"One body for two sites");
+    Assert::IsFalse(Loads(with(oldWar + 2, 0x7F)), L"A body the system has not");
+
+    static_cast<void>(game.Fly(1, splint, ShipErrand::Move));
+    Assert::IsTrue(Refused(game.Inspect(1, splint), SendRefusal::NoSite));
+    const SimTime shelterAt = game.Fly(0, splint, ShipErrand::Survey);
+    Assert::IsTrue(game.Sites().IsObserved(DiscoveryRecord::Shelter));
+    const SimTime notebookAt = Need(game.Inspect(1, splint));
+    Assert::IsTrue(Refused(game.Inspect(0, splint), SendRefusal::Inspected));
+    game.universe = SaveAndLoad(game.universe);
+    game.AtTime(notebookAt);
+    Assert::IsTrue(game.Sites().IsObserved(DiscoveryRecord::Notebook));
+    Assert::AreEqual(game.universe.StateHash(), SaveAndLoad(game.universe).StateHash());
+    game.AtTime(notebookAt + MINUTE);
+    const CommonLogic::DiscoveryReading* shelter = game.View().FindDiscovery(DiscoveryRecord::Shelter);
+    const CommonLogic::DiscoveryReading* notebook = game.View().FindDiscovery(DiscoveryRecord::Notebook);
+    Assert::IsTrue(shelter != nullptr && shelter->report == CommonLogic::DiscoveryReport{DiscoveryRecord::Shelter, splint, shelterAt});
+    Assert::IsTrue(notebook != nullptr && notebook->report == CommonLogic::DiscoveryReport{DiscoveryRecord::Notebook, splint, notebookAt} &&
+                   notebook->received > notebookAt);
+    Assert::IsFalse(CommonLogic::SiteToInspect(game.View(), splint, game.Cradle()).has_value());
+  }
+
+  // A run saved by the build before the old war's records gains them as it is taken up: research and
+  // Defenses it has already are read then, once, and a trade it made waits for the next. One from stage A
+  // has no Splint, and gains them without the shelter.
+  TEST_METHOD(ACarriedSaveGainsTheOldWar)
+  {
+    for (const bool done : {false, true})
+    {
+      GameLogic::FirstWeek old = MakeWeekBeforeTheSites();
+      GameLogic::Universe& universe = old.universe;
+      Assert::IsTrue(universe.KeepDiscoverySites(GameLogic::PLAYER_EMPIRE, old.cradle, old.veil) && universe.KeepDiscoveryPad(old.marrow) &&
+                     universe.KeepDiscoveryDoor(old.tessalyReach));
+      Assert::IsTrue(universe.AdvanceTo(SimTime::Start() + MINUTE));
+      if (done)
+      {
+        Assert::IsTrue(universe.AddResearched(GameLogic::PLAYER_EMPIRE, CommonLogic::ResearchItem::SettlerShip));
+        Assert::IsTrue(universe.OrderBuild(old.start.outpost, ModuleKind::Defenses).has_value());
+        Assert::IsTrue(
+          universe
+            .DispatchTrader(old.start.outpost, old.veil, {{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}})
+            .has_value());
+      }
+      Assert::IsTrue(universe.AdvanceTo(FirstWeekTime(2, 12)));
+      Assert::IsTrue(universe.View(old.seat).Discoveries().empty());
+      const std::vector<std::byte> bytes = universe.Save().Bytes();
+      Assert::IsTrue(Load(bytes).Save().Bytes() == bytes, L"Not carried, it saves to its own bytes");
+
+      GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+      Assert::IsTrue(run.Restore(bytes, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+      const GameLogic::Universe carried = HeldBy(run);
+      const GameLogic::DiscoverySites& sites = carried.KeptSites();
+      Assert::IsTrue(sites.KeepsOldWar() && sites.ShelterBody() == carried.System().FindBody("Splint") && sites.ShelterBody().has_value());
+      Assert::IsTrue(sites.IsObserved(DiscoveryRecord::Minute) == done && sites.IsObserved(DiscoveryRecord::Drill) == done);
+      Assert::IsFalse(sites.IsObserved(DiscoveryRecord::Half) || sites.IsObserved(DiscoveryRecord::Shelter));
+      GameLogic::HostedRun again(GameLogic::HostedRun::Scenario::FirstWeek);
+      Assert::IsTrue(again.Restore(run.SaveBytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+      Assert::IsTrue(again.SaveBytes() == run.SaveBytes());
+      again.CatchUp(FirstWeekTime(2, 13));
+      Assert::AreEqual(std::size_t{done ? 2U : 0U}, again.View().Discoveries().size());
+    }
+
+    std::vector<std::byte> stageA;
+    stageA.reserve(STAGE_A_SAVE.size());
+    for (const std::uint8_t value : STAGE_A_SAVE)
+    {
+      stageA.push_back(static_cast<std::byte>(value));
+    }
+    GameLogic::HostedRun carried(GameLogic::HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(carried.Restore(stageA, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+    Assert::IsTrue(HeldBy(carried).KeptSites().KeepsOldWar() && !HeldBy(carried).KeptSites().ShelterBody().has_value());
   }
 
   // A run saved by a build that kept the wreck and the rack alone gains the pad as it is taken up; where
@@ -814,7 +996,7 @@ public:
     const std::size_t reading = heard.size() - READING_BYTES;
     Assert::IsTrue(heard[reading] == std::byte{1}, L"The seat is the last place, and its one reading the mount");
     Assert::IsFalse(Loads(with(heard, reading, 0)));
-    Assert::IsFalse(Loads(with(heard, reading, 9)));
+    Assert::IsFalse(Loads(with(heard, reading, CommonLogic::DISCOVERY_RECORD_COUNT + 1)));
     Assert::IsFalse(Loads(with(heard, reading + 1, 0x7F)), L"A body the system has not");
     Assert::IsFalse(Loads(with(heard, heard.size() - 1, 0x40)), L"Heard later than now");
   }
@@ -927,8 +1109,8 @@ public:
       Assert::IsTrue(chronicle != nullptr);
       const std::size_t places = with.universe.Truth().PlaceCount();
       const std::size_t entries = chronicle != nullptr ? chronicle->Entries().size() : 0;
-      Assert::AreEqual(shorter.size() + SITES_BYTES + PAD_BYTES + DOOR_BYTES + places * PLACE_BYTES + places + 8 +
-                         entries * CommonLogic::CHRONICLE_ENTRY_BYTES,
+      Assert::AreEqual(shorter.size() + SITES_BYTES + PAD_BYTES + DOOR_BYTES + OLD_WAR_BYTES + SHELTER_BYTES + places * PLACE_BYTES +
+                         places + 8 + entries * CommonLogic::CHRONICLE_ENTRY_BYTES,
                        longer.size());
       Assert::IsTrue(std::equal(shorter.begin(), shorter.end(), longer.begin()));
     }

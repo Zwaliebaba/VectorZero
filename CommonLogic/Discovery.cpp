@@ -25,8 +25,12 @@ std::optional<DiscoveryRecord> SiteToInspect(const PlaceView& _view, BodyId _bod
   {
     return DiscoveryRecord::Hull;
   }
-  return opens(DiscoveryRecord::Door, DiscoveryRecord::Threshold) ? std::optional<DiscoveryRecord>{DiscoveryRecord::Threshold}
-                                                                  : std::nullopt;
+  if (opens(DiscoveryRecord::Door, DiscoveryRecord::Threshold))
+  {
+    return DiscoveryRecord::Threshold;
+  }
+  return opens(DiscoveryRecord::Shelter, DiscoveryRecord::Notebook) ? std::optional<DiscoveryRecord>{DiscoveryRecord::Notebook}
+                                                                    : std::nullopt;
 }
 
 bool CanInspectFrom(const ShipReport& _ship, BodyId _body) noexcept
