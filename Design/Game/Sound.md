@@ -23,7 +23,7 @@
 - **reports and alerts:** a cue when a report arrives, such as an order done or an outpost under assault, and a stronger one for a threat. These play plain too;
 - **world events:** what the 3D views show happening, such as a ship departing or arriving, or weapons. These are placed, heard from the camera as the arrival's engine is.
 
-Which cue each event gets is named as each is built. **The interface's, the reports' and the alerts' cues are built (C-38),** each a WAV file of `GameData/Audio` under its name, made by `Tools/Sounds/MakePlaceholderSounds.py` until the owner's own replace it, and each fired by the client from what it already shows, never by the deterministic core (`GameApp/Cues.h`, ADR-082):
+Which cue each event gets is named as each is built. **The interface's, the reports' and the alerts' cues are built (C-38),** each a WAV file of `GameData/Audio` under its name, a placeholder until the owner's own replaces it, and each fired by the client from what it already shows, never by the deterministic core (`GameApp/Cues.h`, ADR-082):
 
 | Event | File | Fired by |
 |---|---|---|
