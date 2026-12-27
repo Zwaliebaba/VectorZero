@@ -1,12 +1,15 @@
 # G0's day 0: the owner's runs (C-12)
 
-**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11, rewritten on 18 December 2026, carried past C-44 to C-54 on 20 December 2026, and written for station work, C-56 to C-67, on 21 December 2026 (C-64). By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, on the build with station work (D382), and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in; the gates are then the owner's alone (D372). The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 12 collects them.
+**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11, rewritten on 18 December 2026, carried past C-44 to C-54 on 20 December 2026, written for station work, C-56 to C-67, on 21 December 2026 (C-64), and carried past everything merged up to 27 December 2026 (section 11). By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, on the build with station work (D382) and the features the owner placed after it, and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in; the gates are then the owner's alone (D372). The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 13 collects them.
 
 ## 0. The builds
 
 **From CI**, which needs no Windows build machine (`AGENTS.md`, `build.yml`):
-1. Open Actions, choose "Build", then "Run workflow" on the cut build, with configuration **Release** and platform **both**.
-2. Download `VectorZero-Release-x64` and `VectorZero-Release-ARM64`. Each holds `VectorZero.exe` and `msquic.dll`; keep the two files together.
+1. Open Actions, choose "Build", then "Run workflow" on main, with configuration **Release** and platform **both**. A push builds the application in Debug, so its download is not the one to measure.
+2. Download `VectorZero-Release-x64` and `VectorZero-Release-ARM64` from the foot of the run's page. Each holds `VectorZero.exe`, `msquic.dll` and the folder `GameData` with `Models` and `Audio`. Unpack the whole zip and keep them together: without `Audio` the game runs silent.
+3. A machine without Visual Studio also needs Microsoft's Visual C++ v14 Redistributable, for x64 or ARM64 as the machine is ([Microsoft's downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)). Without it Windows names a missing DLL, such as `VCRUNTIME140.dll`, and the game does not start.
+
+Section 4's four samples need a changed build, and section 5's textures a checkout with Python: neither is in the download.
 
 **Locally**, with Visual Studio 2026, build `VectorZero.slnx` for `Release|x64` and `Release|ARM64`, after `msbuild VectorZero.slnx /t:Restore /p:RestorePackagesConfig=true`. The output is `<Platform>\Release\VectorZero.exe`; the ARM64 build runs only on the tablet.
 
@@ -16,7 +19,7 @@
 
 ## 1. The order of the sitting
 
-Take them in order, section 5 after the first launch's checks, since it takes the machine over; section 10 is on the `--dev` run, and section 11 comes last. A fault is fixed in the build before it is cut (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md`, "Paused, 7 December 2026": SB.2).
+Take them in order, section 5 after the first launch's checks, since it takes the machine over; sections 10 and 11 are on the `--dev` run, and section 12, the first week in real time, comes last. If time is short, take sections 2, 3, 7 and 11 first: they hold what no device has shown yet. A fault is fixed in the build before it is cut (D339); one that changes the first week's save means SB.2's fixture is written again (`MvpPlan.md`, "Paused, 7 December 2026": SB.2).
 
 ## 2. The first launch
 
@@ -84,7 +87,9 @@ Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, ADR-045 and
 5. **The 3D view** (ADR-045). Its GPU cost was estimated, not measured: does it stutter on the tablet?
 6. **The models' corrections (Plan C-47 to C-54; `Reviews/2026-12-18-Models`).** None has run on a GPU, and every picture they were judged by is the software preview's. On each device judge: an unlit lamp as a dark lens; the free site and the build frame with their patterned tiles; the seat's ship's rebuilt hull; the raiders at 750 m in a siege; the accent's stronger blue and where it sits on the Guard; the radiators, pale and in slats.
 7. **The lit rooms and the depth drawn first (Plan C-47; ADR-072, "The switch").** Each is off as built and asked for on the `--dev` run by `--lit-rooms` and `--depth-first`. Judge the lit rooms' look, and take `--frame-log` with and without `--lit-rooms`, and `--measure-lights` with and without `--depth-first`, on the tablet. **Decide** whether each ships.
-8. **Plating by the shader (Plan C-50; D365).** It was not compiled where it was made. Judge the plates on `hull` and `panel` at the Dock's close view and in the arrival, and note the tablet's frame time with them.
+8. **The ship's and the station's finishes (ADR-089).** They were seen on an Adreno X1-85 and never on the x64 machine's GPU. In the film, look at 20, 66, 74, 97, 110 and 118 s: a heat-stained collar, pale tank ends, sharp lettering, the bell's ribs behind the orange light, and a dark lining once it has cooled. At 57 and 103 s, before the station wakes, Command's panels and the docking sleeve show and its windows stay dark. Then compare the lit base. The frame time was not measured: section 4's figures now include it.
+9. **The planet and the moons (ADR-041).** Seen on the Adreno too, not on x64. Hollin's bands turn round three storms, Cradle has a polar rift and broken ice, and Veil, Marrow and Tessaly Reach have crater walls lit from the star. Zoom in and out slowly: detail fades near the edge and on a small disc, with no shimmer.
+10. **Plating by the shader (Plan C-50; D365).** It was not compiled where it was made. Judge the plates on `hull` and `panel` at the Dock's close view and in the arrival, and note the tablet's frame time with them.
 
 Record: the red and the two switches with the leader, who amends `UIDesignSystem.md`, ADR-072 and the log; the rest as a line each.
 
@@ -141,7 +146,48 @@ Start the run from the developer page's new run. It opens on the arrival (D315):
 | SB.9, 1st to 3rd | the far colony's plan, Alter and Send on a project request | ADR-068, ADR-069, ADR-071 |
 | SB.11 | the chamberlain's hints for B's firsts | ADR-070 |
 
-## 11. The first week, on x64 and on the tablet
+## 11. What was added from 21 to 27 December
+
+None of this has run on a device but where a step says so. It was tested by the suites and judged from the software preview. Play it on the `--dev` run of section 9, after H1 to H9, at ×3600, where a day passes in 24 seconds, and drop to ×60 or ×1 to look. The developer page also jumps an hour or a day. The days below come from the rules (`CommonLogic/Tuning.h`); nobody has played this order through by hand, so say where it does not fit.
+
+**What to build for it.** On day 1 order a Shipyard, a Lab and Shield 1. Research the Reach branch first, for the colony at Marrow, then Guard ship, then Drive and Sight. Add Command 2, a Dock and Shipyard 2 for the guard ships, and Lab 3 for the last items.
+
+| When | What to do | What to expect | From |
+|---|---|---|---|
+| Day 1 | Open the Mine's sheet and press **Ground**; then open the ground from **Power** in the stats | Both open the ground, the first on the Mine's own field. Power carries a chevron; a phone's stats have no Power, so there the tab is the way in | D417 |
+| Day 1 | Let Shield 1 finish | "Drill nine" is news, and its button shows Marrow on the map | D436 |
+| Days 1 to 2 | Finish the first research; take a trader's offer and wait for the trader to land | "A minute's silence", then "Their half" | D436 |
+| Day 2 | With a survey ship docked at Cradle, open Cradle's card and press **Look at the dark ship**, then **Inspect it** | 30 minutes later "Four clean bolts", which leads to Veil. **‹ Earlier** and **Later ›** turn through the records | D423 |
+| Day 2 on | Send the survey ship to Veil; look at the map while it flies and after it lands | It is a small hull on its course, dashed behind and bright ahead, turned about once it brakes, then parked beside Veil as "docked at Veil". "A voice above Veil" is news, and the rack can be inspected | D411, D412, D423 |
+| Day 3 10:00 | Watch the first raid leave | The raider is ERRAND on the map and the cards | D414 |
+| Days 3 to 5 | Look at the Outpost's sky, and tap the ringed star | It closes in as the hour nears. The rail, the map and the sky all say 09:42 on day 5. The tap opens the map on it | D427, D428 |
+| Day 5 09:42 | See the fight, with Shield 1 and no guard ship at home: with a guard ship the raider may turn back instead | "Raid on Cradle beaten off", with the raiders lost and the Shield down 1 level. A raid that is over reads "at", "holding … off" or "leaving Cradle" while its ships are in sight | D413, D427 |
+| Day 8 19:00 | Open the map | RAID SOURCE is on it, "not surveyed", and the news says it was traced | D418 |
+| Day 9 10:00, with a guard ship at home | Answer the second raid with "Send a ship to scout them" | The ship's trip is drawn on the map, out past the raiders and back, tagged "shadowing" with the hour it is back; at a phone's first zoom only its name fits | D415 |
+| From day 8 | Survey Splint, then press **Look inside the shelter** on its card | "A shelter on Splint", then "Read before" | D436 |
+| From day 8 | Survey Marrow, then inspect the dark hull there | "A crate on Marrow", then "Lark called first" | D424 |
+| From day 10 | Send a survey ship to the raid source | About two days later its report names it RAIDERS' BASE with a guard, and the ship is lost | D418 |
+| After Low-thrust drive, then Hard-burn drive | Open the send sheet for a guard ship, then for a freighter or a settler | A THRUST row is there only once researched: 0.3 g and 0.1 g are slower and cheaper; 1 g for the freighter or the settler is faster and dearer | D425 |
+| After Picket buoy, then Survey drone | Build one of each, and use the raiders' base's card to send them | The drone gives one new count and is spent. Under the buoy the card says "your buoy is watching", for 14 days | D432 |
+| Day 24 10:00, with a colony at Marrow | Leave its governor's request for Defences unanswered for twelve hours | "'s governor decides", then "ordered by your governor", with a way to change the plan | D431 |
+| After Convoy escort, with a colony | Open **Guards** under home's supply rule, give an escort, and send a loaded freighter with a guard docked | The guard leaves with it, lands just before it and comes home by itself | D433 |
+| Day 38 10:00 | Leave the raiders' base standing | A raid of one ship leaves for Cradle. No such raid leaves while Cradle is besieged or recovering from a sack | D435 |
+| After day 38 | On the raiders' base's card press **Plan a strike**. Send more guard ships than the guard counted, at any odds | The sheet says when they land, when word comes and when they are home. They fly as one, and the report opens from the rail and from **Last strike** | D419, D420 |
+| After Running dark | Choose **Dark** on the strike sheet | It takes about four and a half days for far less propellant. If the raiders did not see it, the report says "They never saw it coming." | D434 |
+| When a strike destroys every raider there | Read the report and the map | FALLEN BASE, what they stole comes home aboard a ship, and "They were counting" leads to Tessaly Reach | D421, D422, D430 |
+| 14 days after the fall | Wait | "Raiders lit their drives at a new place", and a new RAID SOURCE farther out | D422 |
+| Any day after a few of these | Close the game and start it with `--dev --run "%LOCALAPPDATA%\VectorZero\Hardware" --away 3` | One card above the offers, "Since Day …", with up to three things. It opens the Chronicle; a tap on a line goes to its place, and **Older ›** turns the page. The card is gone once the page was opened | D426 |
+| Last, if there is time | Send a survey ship to Tessaly Reach, about 17 days at 1 g, and inspect the door | "A door at Tessaly Reach", then "It stands open", each about five hours after it happened | D430 |
+
+**On the tablet** judge besides whether each new sheet, the strike's, the guard orders' and the chronicle's, is read and hit by a finger in landscape and in portrait. In a window as narrow as a phone, check that the Shipyard's list pages to every ship.
+
+**An older save.** Start this build on a copy of a run from before 27 December, with `--run`. It opens where it was, and if its first research was done, "A minute's silence" is in the news.
+
+**What this run will hardly show.** Relief (D433) needs the last item of the Guard branch before the raid of day 24, and that is the only raid on a colony, so a run that also founds one is unlikely to have it. A colony at Tessaly Reach, whose screen tells its report's age in hours (D429), takes a settler a month at 0.3 g. The suites and the preview hold both.
+
+Record: a line for each row that went wrong or read badly, with the device and the day; the words of the records are the owner's to edit (D423, D430, D436).
+
+## 12. The first week, on x64 and on the tablet
 
 Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 
@@ -151,7 +197,7 @@ Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 4. **The ground's view on the device (C-61).** Open it from Power in the outpost's stats, on the tablet in landscape and in portrait, and on x64 in a window as narrow as a phone. Judge whether a field is hit by a finger the first time, whether the five run chips fit in a row, and whether a reading's patches read over the ground and its age shows. Take `--frame-log` with the ground open, as section 4 does.
 5. **The sky look (C-63).** From a far body's card on the system map, point the Array there, and see the answer come back with its age.
 
-## 12. What the leader needs back
+## 13. What the leader needs back
 
 | What | Where it goes |
 |---|---|
@@ -168,6 +214,8 @@ Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 | The sound, the phone gear's width and the cost | ADR-082, "Not done here"; Plan C-37, C-38 |
 | The motion and press timings | ADR-083, "Consequences" |
 | A line for each part of stage B | `MvpPlan.md`, "Paused, 7 December 2026": "Begun" |
+| What section 11 found | The decision named in its row, on its page under `Game/` |
+| The finishes and the planet on x64 | ADR-089, ADR-041 |
 | The film's end, the charter's line, the camera's moves and the engine seen | ADR-073; Plan C-44, C-45, C-46 |
 | The models' corrections, the two switches and the plating | ADR-072; Plan C-47 to C-54 |
 | C-40's sounds: place, level, and the world events' list | ADR-082, "Amended, 18 December 2026 (C-40)"; `Game/Sound.md` section 2 |

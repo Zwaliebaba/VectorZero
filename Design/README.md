@@ -25,7 +25,7 @@ Every document has a status, given here as it stood on 20 December 2026. A statu
 | Page | What it holds | Status |
 |---|---|---|
 | [DecisionLog.md](DecisionLog.md) | The decision log, one file per hundred rows under [Log/](Log/): that a decision was taken, when, and by which numbers | Live. A row is added with every decision. The files hold what stands; `Log/Retired.md` holds the rest (D300) |
-| [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) | Live. Band N is done. Band C's code was done until the owner placed station work before the cut on 20 December 2026 (D377): the model, C-56, has run, the owner has answered it (D389 to D392), C-57 to C-67 are open in the order of `Game/Station-Work.md` 7.5, and after them the owner's runs, C-12, made at G0's day 0 (D339), and the cut, C-13. The gates are open, and so is nearly all of the two bands after them |
+| [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) | Live. Band N is done. Band C's code was done until the owner placed station work before the cut on 20 December 2026 (D377): C-55 to C-67 are done, and what is left of the band is the owner's runs, C-12, made at G0's day 0 (D339), and the cut, C-13. The gates are open, and so is nearly all of the two bands after them |
 | [MvpPlan.md](MvpPlan.md) | The record of the stages built and how they were built, and the gates whole in section 15 | Record, with section 15 live: G0 and G1B are judged by it. `Plan.md` is followed for what comes next (D276) |
 
 ### The build, the runs, the pictures and the reviews

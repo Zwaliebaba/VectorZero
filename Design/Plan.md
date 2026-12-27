@@ -18,7 +18,7 @@
 - **Stage A** is on main, every task of it (`MvpPlan.md`, "Paused, 7 December 2026": "Where it stands, 9 December 2026").
 - **Stage B** is begun in every task and finished in none by the plan's own words: most parts read "Built, not yet run on x64 or the ARM64 tablet" (`MvpPlan.md`, "Paused, 7 December 2026": "Begun").
 - **The continuous system map** is built, with the owner's answers after its fourth pull request (D226 to D232). Its hardware pass, H1 to H9, has no result recorded ([Playtests/SystemMapHardware.md](Playtests/SystemMapHardware.md)).
-- **The owner has played once, and the run has not begun.** The owner's sitting is G0's day 0 (D382), and what it found is station work (`Game/Station-Work.md`), which goes in before the cut (D377). The gates are the owner's alone (D372). No date is set for the cut: it follows station work and its parts, C-57 to C-67, eleven pull requests in the order of `Game/Station-Work.md` 7.5 (D390). Both gates are whole in `MvpPlan.md` section 15, G1B's debrief questions with them (N-02).
+- **The owner has played once, and the run has not begun.** The owner's sitting is G0's day 0 (D382), and what it found is station work (`Game/Station-Work.md`), which goes in before the cut (D377). Station work and its parts, C-57 to C-67, are built, and so are the features the owner placed before the cut after them (D418 to D436). The gates are the owner's alone (D372). What comes next is C-12's runs on x64 and on the tablet (`Playtests/C12-RunSheet.md`), then their fixes, then the cut, for which no date is set (D390). Both gates are whole in `MvpPlan.md` section 15, G1B's debrief questions with them (N-02).
 
 ## 2. Decided on 14 December 2026
 
