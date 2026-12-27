@@ -2583,6 +2583,30 @@ public:
     Assert::AreEqual<int>(0, GameApp::ArrivalPremiseVoiceAt(arrival, START + 27'000).line, L"And no later line is spoken");
   }
 
+  TEST_METHOD(TheScoreHasTheFilmsTimeUntilTheLastCutOrASkip)
+  {
+    // D437: the score is in time with the film from its first frame, and is gone at the last cut, before the control.
+    ArrivalBench bench;
+    bench.now = START + 5'000;
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Hearing().filmMilliseconds == std::optional<std::int64_t>{5'000});
+    bench.now = AT_LOCK - 1;
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Hearing().filmMilliseconds.has_value());
+    bench.now = AT_LOCK;
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.screen.Hearing().filmMilliseconds.has_value(), L"None from the cut to the whole station");
+
+    ArrivalBench skipped;
+    skipped.now = START + 5'000;
+    static_cast<void>(skipped.Frame());
+    NeuronClient::InputEvent escape;
+    escape.kind = NeuronClient::InputKind::KeyDown;
+    escape.key = NeuronClient::Key::Escape;
+    static_cast<void>(skipped.Frame({escape}));
+    Assert::IsFalse(skipped.screen.Hearing().filmMilliseconds.has_value(), L"Nor from a skip");
+  }
+
   TEST_METHOD(TheCharterIsHeardFromItsComingUpPastThePress)
   {
     // D373: the charter's voice is due on the frame the charter is first drawn with the control at the lock, not before,

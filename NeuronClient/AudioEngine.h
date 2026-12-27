@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <stop_token>
 #include <thread>
 #include <vector>
@@ -21,7 +22,7 @@ namespace NeuronClient
 // voices are made, moved and destroyed there. The caller's thread only says what it wants, under a lock, and is never
 // held by the device, a file or a voice's end. A machine with no sound device is silent: every call is taken and does
 // nothing. A device lost while playing (a headset unplugged) is made again on the default device, and every looping voice
-// starts again from its beginning; a sound played once is not.
+// starts again from its beginning; a sound played once is not, unless it keeps time with a picture (PlayInTime).
 
 /// A sound the engine knows, by the order it was loaded, from 1; 0 is none.
 using SoundId = std::uint32_t;
@@ -136,6 +137,11 @@ private:
   VolumeRamp m_ramp{1.0f};
 };
 
+/// The frame a sound of _frames frames at _samplesPerSecond has reached _elapsedMilliseconds after its first: 0 before
+/// it, and nothing once the sound is over.
+[[nodiscard]] std::optional<std::uint32_t> FrameReached(std::int64_t _elapsedMilliseconds, std::uint32_t _samplesPerSecond,
+                                                        std::size_t _frames) noexcept;
+
 /// The engine: the device, the buses and every voice, on a thread of its own.
 class AudioEngine
 {
@@ -157,6 +163,10 @@ public:
 
   /// Plays _sound on _bus, as it is, at _volume, faded in over _fadeMilliseconds; looping until it is stopped, or once.
   VoiceId Play(SoundId _sound, AudioBus _bus, float _volume, bool _loop, std::int64_t _fadeMilliseconds = 0);
+  /// Plays _sound once on _bus, as it is, in time with a picture that is _elapsedMilliseconds past the sound's first frame.
+  /// It keeps that time: begun late, after a quiet on losing attention or on a device made again, it joins where the
+  /// picture then is, faded in over _fadeMilliseconds, and ends if the picture is past its end.
+  VoiceId PlayInTime(SoundId _sound, AudioBus _bus, float _volume, std::int64_t _elapsedMilliseconds, std::int64_t _fadeMilliseconds = 0);
   /// Plays _sound on the effects bus, placed in the world at _source.
   VoiceId PlayAt(SoundId _sound, const AudioSource& _source, float _volume, bool _loop, std::int64_t _fadeMilliseconds = 0);
   /// Moves a placed voice. Nothing for a voice that is not placed, or has ended.

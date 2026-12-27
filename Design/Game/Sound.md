@@ -1,6 +1,6 @@
 # Vector:Zero: Sound
 
-**Status.** D397 updates the arrival timing and mix. The earlier decisions are D328, D329, D330 and D332, taken by the owner on 17 December 2026, D337, D351, D356 and D361, taken or confirmed on 18 December 2026, and D370 and D373, taken on 20 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
+**Status.** D437, taken by the owner on 27 December 2026, gives the arrival film a score. D397 updates the arrival timing and mix. The earlier decisions are D328, D329, D330 and D332, taken by the owner on 17 December 2026, D337, D351, D356 and D361, taken or confirmed on 18 December 2026, and D370 and D373, taken on 20 December 2026. Statements marked **a reading** are the leader's, and stay readings until the owner confirms them. How the build does it is ADR-082.
 
 ## 1. What is decided
 
@@ -8,7 +8,13 @@
 
 **Why.** In the owner's words on 17 December 2026: "add XAudio2 and 3D audio to the game code and support event sounds and background music using wav files as source", with a background for the start and an engine for the ship that arrives as its test.
 
-**Decided (D328, as D330 amends it). The background plays from the launch of a restored run,** from the moment the device is ready. **On a new run the music waits for the lights (D330):** the arrival's black is silent, the premise is spoken as its lines are laid in (D356), the ship's own sounds carry the approach, and the music enters when the station is brought up and plays on as the background. A skipped arrival is quiet until then too. **Set aside (D330):** the loop under the whole arrival, as first built; and two pieces, one for the approach and one from the lights.
+**Decided (D328, as D330 amends it). The background plays from the launch of a restored run,** from the moment the device is ready. **On a new run the background waits for the lights (D330):** the film has a score of its own (D437, below), which is gone before its last cut, and the background enters when the station is brought up and plays on. A skipped arrival is quiet until then too. **Set aside (D330):** the loop under the whole arrival, as first built.
+
+**Decided (D437). The arrival film has a score,** by the owner's request of 27 December 2026: `AmbientIntro.wav`, the owner's track, plays once on the music bus, in time with the film from its first frame. It takes up one of the two pieces D330 had set aside. The leader's readings, for the owner to hear on a device:
+
+- **It ends with the film.** At the last cut, or at a skip, it dies away over half a second, so the whole station stands in silence and the background still enters at the lights. Reduced motion shows no film and plays no score.
+- **It keeps the film's time.** The film runs on while the player is away (D329), so back at the game the score is joined where the film then is, and its cuts still land.
+- **It stands down for the voice.** While a line of the premise may be spoken it falls by 9 dB over half a second, and comes back as the line fades. As supplied, track and voice are about as loud as each other there; so lowered, the voice stands 8 to 11 LU over it.
 
 **Decided (D328). The arrival's engine is heard from where it is while it burns,** panned, quietened with distance and shifted in pitch by the ship's speed. **Sound is an exception to D193:** in vacuum nothing would carry the engine to the camera, and the owner chose to hear it. It was the one exception until D355 made the burn's plume the second.
 
@@ -23,7 +29,7 @@
 - **reports and alerts:** a cue when a report arrives, such as an order done or an outpost under assault, and a stronger one for a threat. These play plain too;
 - **world events:** what the 3D views show happening, such as a ship departing or arriving, or weapons. These are placed, heard from the camera as the arrival's engine is.
 
-Which cue each event gets is named as each is built. **The interface's, the reports' and the alerts' cues are built (C-38),** each a WAV file of `GameData/Audio` under its name, made by `Tools/Sounds/MakePlaceholderSounds.py` until the owner's own replace it, and each fired by the client from what it already shows, never by the deterministic core (`GameApp/Cues.h`, ADR-082):
+Which cue each event gets is named as each is built. **The interface's, the reports' and the alerts' cues are built (C-38),** each a WAV file of `GameData/Audio` under its name, a placeholder until the owner's own replaces it, and each fired by the client from what it already shows, never by the deterministic core (`GameApp/Cues.h`, ADR-082):
 
 | Event | File | Fired by |
 |---|---|---|
@@ -33,6 +39,7 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 | A sheet closed | `PanelClose.wav` | `Ui::SheetsClosed()` |
 | A new card of the log or of what requires attention: news such as an order done, a decision, an offer, a request | `Report.wav` | `SystemScreen::CueCards()`, a card not shown on the frame before |
 | A new card of a threat: a raid to answer, an assault, a siege, a store losing its output | `Threat.wav` | the same, for a card marked a threat |
+| The arrival film's score (D437) | `AmbientIntro.wav` | `ArrivalHearing::filmMilliseconds`, plain on the music bus, in time with the film |
 | The core's low flow while it warms, before the burn (C-44, D351) | `CoreFlow.wav` | `Arrival::WarmingShare`, placed at the bell's exit |
 | The premise's three lines spoken, each as it is laid in (D356) | `Intro1.wav`, `Intro2.wav`, `Intro3.wav` | `ArrivalPremiseVoiceAt`, plain on the voice bus (D361) |
 | The charter, "Your charter: restore the outpost.", spoken as it comes up at the lock (D370, D373) | `Intro4.wav` | `ArrivalHearing::charter`, plain on the voice bus |
@@ -84,9 +91,9 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **A reading. The world events placed are a ship leaving its berth, a ship arriving at it, and the Shield struck,** the leader's of 18 December 2026 for D329's third family, and only what the base view already draws: a ship leaving backs off on its thrusters and its drive takes it (C-18), heard from where it is drawn, on the frame its move starts, until the map takes it; a ship arriving does the same backwards, and the clamps hold it at its berth as its move ends; and a raider's fire landing on a built Shield (C-21) is heard where it lands, once, at the strike's moment. Each is read from the view's own drawing, never from the run, and none plays on the map, while the player is away, or for a ship at rest. **Left out:** the map's darts and orbits, since the map is a chart at the scale of astronomical units, where a sound placed at a dart would place it nowhere a listener could be; the wreck of the first expedition, which is dead; and the light climbing as a station is brought up, which is not in D329's words and where the music enters (D330). It stays a reading until the owner hears it at G0.
 
-**Decided (D351). The core's low flow is heard while it warms,** by the owner's confirmation of 18 December 2026 of the leader's reading on the owner's brief for the film's polish, which asked what physically sourced sound could carry the 87 s before the burn with the opening left silent. The core is brought up from 54.7 s at a flow of hydrogen too small to brake the ship (D333): that flow is heard, placed at the bell as the engine is (D328), as loud as the core is hot, and it gives way to the engine as the burn starts. It is next to nothing from behind the ship and from behind Command and present close on the bell, so the film's first 55 s hear nothing of the ship, only the premise spoken (D356), and the music still waits for the lights (D330). **Left out:** an ambience under the coast, which no source in the picture makes; and the wreck, which is dead. How loud it stands against the engine is the owner's to hear at G0 (D339).
+**Decided (D351). The core's low flow is heard while it warms,** by the owner's confirmation of 18 December 2026 of the leader's reading on the owner's brief for the film's polish, which asked what physically sourced sound could carry the 87 s before the burn with the opening left silent. The core is brought up from 54.7 s at a flow of hydrogen too small to brake the ship (D333): that flow is heard, placed at the bell as the engine is (D328), as loud as the core is hot, and it gives way to the engine as the burn starts. It is next to nothing from behind the ship and from behind Command and present close on the bell, so the film's first 55 s hear nothing of the ship, only the premise spoken (D356) and the score (D437). **Left out:** an ambience of the ship under the coast, which no source in the picture makes; and the wreck, which is dead. How loud it stands against the engine is the owner's to hear at G0 (D339).
 
-**Decided (D356). The premise is spoken,** by the owner's request of 18 December 2026, with the first line's voice, `Intro1.wav`, as its test, and the owner's condition that it keep in step with the words. Each of the premise's three lines has a voice of its own, begun as the line is laid in and heard only until the line begins to fade, so that voice and words come and go together. The first is the film's first sound, at 1.2 s, as the black lifts. D351's opening is silent no longer: until the core's flow, some 55 s in, only the premise is heard.
+**Decided (D356). The premise is spoken,** by the owner's request of 18 December 2026, with the first line's voice, `Intro1.wav`, as its test, and the owner's condition that it keep in step with the words. Each of the premise's three lines has a voice of its own, begun as the line is laid in and heard only until the line begins to fade, so that voice and words come and go together. The first is the film's first sound, at 1.2 s, as the black lifts. D351's opening is silent no longer: until the core's flow, some 55 s in, only the premise and the score (D437) are heard.
 
 **Decided (D361). The spoken word has a volume of its own,** by the owner's choice of 18 December 2026 on the leader's question in D356: a third bus, the voice's, with its own slider on the Settings page, under the effects' and over the mute. The premise plays plain on it, at its whole volume, not placed, since it is nobody's in the world. So a player who turns the music or the effects off still hears the story told, and one who wants it quieter than the ship can have it. The mute silences it with the rest. A settings file kept before it has no line for the voice, which then stands at its default, the whole. **Set aside:** the voice on the effects bus, the leader's reading of D356, which muted the story with the clicks; and on the music's, which muted it with the score.
 
@@ -98,10 +105,11 @@ Which cue each event gets is named as each is built. **The interface's, the repo
 
 **A reading (D356). The second and third lines are `Intro2.wav` and `Intro3.wav`.** A voice longer than its line is cut with the line's fade: line 1 gives a voice 6.8 s, line 2 5.0 s and line 3 5.5 s. As the owner supplied them, `Intro1.wav` is 2.59 s, `Intro2.wav` 4.75 s and `Intro3.wav` 4.05 s, so each is heard whole, the second with about 246 ms to spare on an on-time frame.
 
-**Arrival mix (D397).** The second line begins at 26.5 s and the third at 34 s. The core first sounds far away across the empty lock. The braking engine rises and falls over 350 ms. The two rotation pushes stand out above quieter braking and the hiss recedes faster than the heat. Contact at 107.2 s produces one impact with two successive jaws seating. The charter still speaks on reveal and music waits for activation.
+**Arrival mix (D397).** The second line begins at 26.5 s and the third at 34 s. The core first sounds far away across the empty lock. The braking engine rises and falls over 350 ms. The two rotation pushes stand out above quieter braking and the hiss recedes faster than the heat. Contact at 107.2 s produces one impact with two successive jaws seating. The charter still speaks on reveal and the background waits for activation.
 
 ## 3. Open
 
+- How loud the film's score stands, whole and under the voice (D437), for the owner on a device.
 - How loud the core's flow stands against the engine, for the owner at G0.
 
 - Whether the world events placed are the right ones, for the owner at G0.

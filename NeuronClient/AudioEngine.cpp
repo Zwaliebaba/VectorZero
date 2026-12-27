@@ -20,6 +20,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -214,6 +215,17 @@ float VolumeRamp::At(std::int64_t _nowMilliseconds) const noexcept
   return m_from + (m_to - m_from) * share;
 }
 
+std::optional<std::uint32_t> FrameReached(std::int64_t _elapsedMilliseconds, std::uint32_t _samplesPerSecond, std::size_t _frames) noexcept
+{
+  const std::uint64_t elapsed = _elapsedMilliseconds > 0 ? static_cast<std::uint64_t>(_elapsedMilliseconds) : 0;
+  const std::uint64_t frame = elapsed * _samplesPerSecond / 1000;
+  if (frame >= _frames || frame > std::numeric_limits<std::uint32_t>::max())
+  {
+    return std::nullopt;
+  }
+  return static_cast<std::uint32_t>(frame);
+}
+
 /// What the caller's thread and the engine's share, under the lock; and what only the engine's thread touches, below it.
 struct AudioEngine::State
 {
@@ -240,6 +252,7 @@ struct AudioEngine::State
     AudioSource source;
     VolumeRamp ramp;
     std::int64_t fadeInMilliseconds = 0; // the fade in asked for, from when the voice starts
+    std::optional<std::int64_t> firstAt; // in time with a picture: when the sound's first frame was due
     SourceVoice voice;                   // the engine's thread alone
   };
 
@@ -384,6 +397,16 @@ struct AudioEngine::State
   /// Makes and starts _voice's source voice. False when it cannot be, and the voice is to end.
   bool Begin(Voice& _voice, const WavSound& _wav, std::int64_t _nowMilliseconds)
   {
+    std::uint32_t firstFrame = 0;
+    if (_voice.firstAt.has_value())
+    {
+      const std::optional<std::uint32_t> reached = FrameReached(_nowMilliseconds - *_voice.firstAt, _wav.samplesPerSecond, _wav.Frames());
+      if (!reached.has_value())
+      {
+        return false;
+      }
+      firstFrame = *reached;
+    }
     WAVEFORMATEX format = {};
     format.wFormatTag = _wav.formatTag;
     format.nChannels = _wav.channels;
@@ -405,6 +428,7 @@ struct AudioEngine::State
     buffer.Flags = XAUDIO2_END_OF_STREAM;
     buffer.AudioBytes = static_cast<UINT32>(_wav.samples.size());
     buffer.pAudioData = reinterpret_cast<const BYTE*>(_wav.samples.data());
+    buffer.PlayBegin = firstFrame;
     buffer.LoopCount = _voice.loop ? XAUDIO2_LOOP_INFINITE : 0;
     if (FAILED(source->SubmitSourceBuffer(&buffer)))
     {
@@ -446,9 +470,9 @@ struct AudioEngine::State
   {
     const bool faded = _voice.stopping && _voice.ramp.Settled(_nowMilliseconds);
     const Sound* sound = _voice.sound >= 1 && _voice.sound <= sounds.size() ? sounds[_voice.sound - 1].get() : nullptr;
-    // Without a device a looping voice waits for one to be made again; a sound played once is lost, and so is every voice
-    // on a machine that never had a device.
-    const bool lost = !active && (!_voice.loop || !everMade);
+    // Without a device a looping voice, or one in time with a picture, waits for one to be made again; a sound played once
+    // is lost, and so is every voice on a machine that never had a device.
+    const bool lost = !active && (!(_voice.loop || _voice.firstAt.has_value()) || !everMade);
     if (faded || lost || sound == nullptr || sound->stage == Stage::Failed)
     {
       _outEnded.push_back(std::move(_voice.voice));
@@ -506,6 +530,14 @@ struct AudioEngine::State
       {
         if (run)
         {
+          // The picture ran on through the quiet, so a voice in time with it is begun again where the picture now is.
+          for (const std::unique_ptr<Voice>& voice : voices)
+          {
+            if (voice->firstAt.has_value() && voice->voice != nullptr)
+            {
+              _outEnded.push_back(std::move(voice->voice));
+            }
+          }
           static_cast<void>(engine->StartEngine());
         }
         else
@@ -560,6 +592,25 @@ VoiceId AudioEngine::Play(SoundId _sound, AudioBus _bus, float _volume, bool _lo
   voice->loop = _loop;
   voice->ramp = VolumeRamp(_volume);
   voice->fadeInMilliseconds = _fadeMilliseconds;
+  const VoiceId id = voice->id;
+  state.voices.push_back(std::move(voice));
+  state.Poke();
+  return id;
+}
+
+VoiceId AudioEngine::PlayInTime(SoundId _sound, AudioBus _bus, float _volume, std::int64_t _elapsedMilliseconds,
+                                std::int64_t _fadeMilliseconds)
+{
+  const std::int64_t firstAt = SteadyMilliseconds() - _elapsedMilliseconds;
+  State& state = *m_state;
+  const std::scoped_lock lock(state.mutex);
+  auto voice = std::make_unique<State::Voice>();
+  voice->id = state.nextVoice++;
+  voice->sound = _sound;
+  voice->bus = _bus;
+  voice->ramp = VolumeRamp(_volume);
+  voice->fadeInMilliseconds = _fadeMilliseconds;
+  voice->firstAt = firstAt;
   const VoiceId id = voice->id;
   state.voices.push_back(std::move(voice));
   state.Poke();
