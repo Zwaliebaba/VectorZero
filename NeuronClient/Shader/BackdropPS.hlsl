@@ -37,8 +37,8 @@ static const float BAND_STRETCH = 0.8;
 // Empty space: near black, a little blue, and smooth (AC-6).
 static const float3 SKY = float3(0.007, 0.008, 0.012);
 // The band lies about the great circle whose pole this is, one unit long. It crosses the arrival's first shot from corner
-// to corner, stands at the left of the system map's first view and of the station's, clear of the bodies, and is out of the
-// phone's first view of the map.
+// to corner, stands at the left of the system map's first view and is out of the phone's, and shows only its outskirts
+// behind the station.
 static const float3 BAND_POLE = float3(-0.8786, -0.2714, 0.3928);
 // The band's half width, as the sine of the angle off its circle, and how far slow noise bends it off that circle.
 static const float BAND_WIDTH = 0.20;

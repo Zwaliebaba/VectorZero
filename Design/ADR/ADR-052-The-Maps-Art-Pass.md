@@ -216,7 +216,7 @@ ArrivalTests checks both zooms on each frame size. MeshParityTests checks matchi
 - *Gas.* Pockets of rose and blue where a slow noise is high, mostly in the band, and blue wisps at 0.30 of that light off it.
 - *The stars* keep their cells, their sizes and their cap. A cell off the band holds one at 0.35 and in its middle at 1.0, where it was 0.75 everywhere. The chance is taken along the star's own direction, so a star does not depend on the pixel that asks. The faintest rises from 0.015 to 0.017. The cross starts at forty times the cap, where it was ten.
 - *The band's faint stars* are a second set in cells 2.6 times finer, at most 0.07 bright, only where the band is. They are laid on the reference lens too, so a zoom keeps them.
-- *The pole* is a choice of composition: the band crosses the arrival's first shot from corner to corner, stands at the left of the map's first view and the station's on the tablet and the desktop, and is out of the phone's first view of the map, where the labels need the room.
+- *The pole* is a choice of composition: the band crosses the arrival's first shot from corner to corner, stands at the left of the map's first view on the tablet and the desktop, and is out of the phone's first view of the map, where the labels need the room. Behind the station only its faint outskirts show at rest.
 
 **The cost.** Nine octaves of noise a pixel off the band and fourteen in it, against nine off a cloud and twelve in one before. In the band the faint stars add a second search of eight cells. Nothing of the GPU's time was measured here, and the arrival's first shot, which is sky alone and mostly band, is where to measure it.
 
