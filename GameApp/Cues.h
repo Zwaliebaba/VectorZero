@@ -13,8 +13,8 @@ namespace GameApp
 
 // The interface's, the reports' and the alerts' cues (D329), played plain on the effects bus. Each fires from what the
 // client already shows, never from the deterministic core: a control activated, a sheet opened, an order sent,
-// a card new to what the seat was told. Their sounds are WAV files the owner supplies in GameData\Audio, made until then by
-// Tools/Sounds/MakePlaceholderSounds.py under the same names.
+// a card new to what the seat was told. Their sounds are WAV files the owner supplies in GameData\Audio, with placeholders under
+// the same names until then.
 
 /// A control activated by a tap, a click or Enter: a button, a tab, a card, a mark of the world. Or a sheet opened by a tap
 /// or a key on no control: a body of the map, or Page Down through them (D438).
