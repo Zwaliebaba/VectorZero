@@ -43,6 +43,7 @@ struct SystemScreenResult
   double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
   bool settingsKeep = false;                             // the settings stand after a change: CurrentSettings() is to be written
   bool settingsChanged = false; // a setting moved on the Settings page: CurrentSettings() holds it, to be heard and kept
+  bool quit = false;            // Quit game chosen in the gear's menu (D439): the game is to close, as its window closed closes it
 };
 
 /// Where the system screen put things on its last frame.
@@ -61,7 +62,7 @@ struct SystemLayout
   std::optional<NeuronClient::Rect> card;     // the body card (D177)
   bool cardSheet = false;                     // the card is a sheet up from the foot, and the title and Legend stand aside (D229)
   std::optional<NeuronClient::Rect> sheet;    // the send sheet, opened from the card (D166)
-  std::optional<NeuronClient::Rect> settings; // the Settings page, opened by the top bar's gear (D332)
+  std::optional<NeuronClient::Rect> settings; // the Settings page, opened from the top bar's gear (D332, D439)
 };
 
 /// The system screen (SA.8, D100, ADR-037, ADR-040): the system map, which is the 3D system view of

@@ -79,6 +79,10 @@ public:
   /// The input since the last call, oldest first.
   [[nodiscard]] std::vector<InputEvent> TakeInput();
 
+  /// Asks for the window to close, as Alt+F4 or its title bar's cross does: WaitAndDispatch returns false once the
+  /// message is dispatched.
+  void RequestClose() noexcept;
+
   /// Asks for a redraw as soon as the message loop next runs.
   void RequestRedraw() noexcept;
 
