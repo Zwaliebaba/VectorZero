@@ -135,7 +135,7 @@ class Shot:
 
 
 def WholeSky():
-  # The sky in every direction, evenly over the sphere (AC-4, D440): one band, both gases, and dark sky for the most part.
+  # The sky in every direction, evenly over the sphere (AC-4, D441): one band, both gases, and dark sky for the most part.
   count = 100_000
   index = np.arange(count) + 0.5
   up = 1 - 2 * index / count
@@ -182,7 +182,7 @@ def Backdrop(_shot, _results):
   enough = crosses >= 3 or not _shot.name.endswith('widest') or _shot.name[0] != 'd'
   _shot.Check('AC-3', enough and longest <= 1.5 * _shot.ppm,
               f'{crosses} crosses, the longest arm {longest / _shot.ppm:.2f} mm')
-  # The map stays a quiet ground (D440): the nebula's light passes 2/255 over the dark on no more than this share of it.
+  # The map stays a quiet ground (D441): the nebula's light passes 2/255 over the dark on no more than this share of it.
   light = Luma(layers['nebula'] - Render.BACKDROP_SKY)
   cover = float((light > CLOUD_LIGHT).mean())
   _shot.Check('AC-4', cover <= 0.65, f'clouds on {cover:.0%} (at most 65%)')

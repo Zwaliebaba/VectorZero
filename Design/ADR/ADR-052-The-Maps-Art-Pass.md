@@ -120,7 +120,7 @@ The owner answered what PR 4 left open on the same day, with the captures beside
 - Overlays in colours of their own. A new overlay colour is a theme token first.
 - Rings under the bodies, and point marks among them.
 - A second clock-driven fade. D228's tag fade is the one; every other opacity on the map stays a function of the pose.
-- A sky brighter or busier than AC-1, AC-4 and AC-6 allow. They held it to the approved mockups (D226) until D364 made it darker and emptier than the mockups; see the amendment of 18 December 2026. D440 changes what AC-4 asks; see the amendment of 27 December 2026.
+- A sky brighter or busier than AC-1, AC-4 and AC-6 allow. They held it to the approved mockups (D226) until D364 made it darker and emptier than the mockups; see the amendment of 18 December 2026. D441 changes what AC-4 asks; see the amendment of 27 December 2026.
 
 ## Amended, 15 December 2026: the sky behind the station (D307, C-22)
 
@@ -205,7 +205,7 @@ The upper-left diagonal beside Hollin followed the second cloud octave across la
 
 ArrivalTests checks both zooms on each frame size. MeshParityTests checks matching rays at threefold magnification, the recorded diagonal and the unchanged fixed-lens fixture. The diagonal was device-specific, so repeat the hardware check in C-12 even when WARP passes.
 
-## Amended, 27 December 2026: a natural sky (D440)
+## Amended, 27 December 2026: a natural sky (D441)
 
 **Why.** The owner saw the arrival's first shot on a device and found that the space does not look natural, above all the nebula. D364's clouds were smooth noise bent by more smooth noise, which reads as marble: round blobs with hard dark folds, no structure finer than a fold, violet and teal in equal strength, and nothing to say what they are. The stars were as many everywhere, and many of them carried the same small cross.
 

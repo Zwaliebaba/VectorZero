@@ -492,7 +492,7 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba, _window=None):
   return Image.fromarray(pixels)
 
 
-# BackdropPS.hlsl's (D364, D440): empty space, the band of starlight, its dust and its gas, and the stars' power law and knee.
+# BackdropPS.hlsl's (D364, D441): empty space, the band of starlight, its dust and its gas, and the stars' power law and knee.
 NEBULA_SCALE = 5.4
 BAND_STRETCH = 0.8
 BACKDROP_SKY = np.array([0.007, 0.008, 0.012])
@@ -663,7 +663,7 @@ def BackdropNebula(_look):
 
 
 def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis=(0, 0), _starFocal=0.0):
-  # The same sky as BackdropPS.hlsl (D200, ADR-045, D364, D440): a band of starlight with its dust and its gas, and a
+  # The same sky as BackdropPS.hlsl (D200, ADR-045, D364, D441): a band of starlight with its dust and its gas, and a
   # starfield, on the look direction, about the view's axis, _axis pixels right of and below the viewport's middle (D307).
   # Its parts apart, as MapMetrics.py measures them: BackdropNebula's, and the stars as seen through the dust.
   y, x = np.mgrid[:_height, :_width].astype(float)

@@ -5,7 +5,7 @@
 // station camera's basis, about its own axis on the screen (D307). One shape instance covers the rectangle:
 //   ends = the rectangle, radius = the focal length in pixels, thickness = a star cell's side in pixels,
 //   padding = the reference focal length for star placement, color = a tint, alpha 1 for an opaque sky.
-// The sky reads as deep space (D364) and as a natural one (D440): one band of far starlight crosses it, the galaxy
+// The sky reads as deep space (D364) and as a natural one (D441): one band of far starlight crosses it, the galaxy
 // seen from inside, warm in its middle and cool at its edges, broken by dust that dims and reddens it. A few pockets of
 // glowing gas lie along the band, faint wisps lie off it, and the rest is near black and smooth. The stars follow a
 // power law, many faint and few bright, and crowd towards the band.

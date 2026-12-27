@@ -261,7 +261,7 @@ At the full system the inner moons sit on Hollin's disc (D236). Tessaly Reach is
 - **The star is `StarPS.hlsl`'s photosphere and corona (D189),** with a stronger bloom that is always visible:
   - D197's 250 ms boil stays.
   - D199's ordered size is replaced by the rule above.
-- **The backdrop is procedural, behind everything, and reads as deep space (D364) and as a natural sky (D440).** The same sky is drawn behind the station and in the arrival (D307):
+- **The backdrop is procedural, behind everything, and reads as deep space (D364) and as a natural sky (D441).** The same sky is drawn behind the station and in the arrival (D307):
   - most of it is empty space, near black and smooth;
   - one band of far starlight crosses it, the galaxy seen from inside: a dim warm white along its middle, cooler and fainter at its edges, fading into the dark on both sides. Dust lies along its middle, drawn out along the band, and dims and reddens what is behind it;
   - a few pockets of glowing gas lie mostly along the band, in a muted rose or blue, and faint blue wisps lie off it;
