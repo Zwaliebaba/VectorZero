@@ -840,6 +840,41 @@ public:
                    L"The part held: the Ice Works rise");
   }
 
+  // D184's survey ship, moved somewhere before it surveyed anything: the hint waits for it to land, and never
+  // says that one is being built. A batch of parts in the queue is no survey ship, though it stands there as one.
+  TEST_METHOD(ASurveyShipOnItsWayIsNotOneBeingBuilt)
+  {
+    StageBBench bench;
+    CommonLogic::QueuedShipReport queued;
+    queued.kind = CommonLogic::ShipKind::Survey;
+    queued.parts = 1;
+    bench.home.ships.push_back(queued);
+    bench.HearHome();
+    Assert::IsTrue(bench.Expect(HintKind::SurveyShip).point == HintPoint::Ship, L"A batch of parts: there is a ship to build");
+
+    CommonLogic::ShipReport ship;
+    ship.ship = 7;
+    ship.status = CommonLogic::ShipStatus::Flying;
+    ship.body = bench.cradle;
+    ship.to = bench.marrow;
+    bench.home.fleet.push_back(ship);
+    bench.HearHome();
+    ChamberlainHint hint = bench.Expect(HintKind::SurveyShip);
+    Assert::IsTrue(hint.point == HintPoint::Send && hint.waiting && hint.ship == 7 && hint.to == bench.marrow, L"On its way: a wait");
+
+    bench.home.fleet.back().status = CommonLogic::ShipStatus::Docked;
+    bench.home.fleet.back().body = bench.marrow;
+    bench.HearHome();
+    hint = bench.Expect(HintKind::SurveyShip);
+    Assert::IsTrue(hint.point == HintPoint::Send && !hint.waiting && hint.from == bench.marrow, L"Landed: sent from there");
+    Assert::IsTrue(hint.to != bench.marrow && hint.to != bench.cradle, L"And not to where it already is");
+
+    bench.home.fleet.clear();
+    bench.home.ships.back().parts = 0;
+    bench.HearHome();
+    Assert::IsTrue(bench.Expect(HintKind::SurveyShip).point == HintPoint::ShipQueue, L"One being built");
+  }
+
   // D261: a level the rules of the queue refuse for want of staff points at a Habitat on a free site,
   // and at Command when no site is free.
   TEST_METHOD(TheCharterRaisesWhatTheLabNeedsFirst)

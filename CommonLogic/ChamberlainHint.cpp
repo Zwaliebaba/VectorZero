@@ -708,13 +708,15 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
     hint.kind = HintKind::SurveyShip;
     hint.site = SiteFor(state, ModuleKind::Shipyard);
     hint.shipKind = ShipKind::Survey;
-    const std::optional<BodyId> target = NextSurveyTarget(_view, _system, home.body, home.body, _now);
     const ShipReport* docked = DockedSurveyShip(home);
-    bool queued = false;
-    for (const QueuedShipReport& ship : home.ships)
-    {
-      queued = queued || ship.kind == ShipKind::Survey;
-    }
+    // Measured from where the ship is docked: one moved to a body first cannot be sent to that body again.
+    const std::optional<BodyId> target = docked != nullptr ? NextSurveyTarget(_view, _system, docked->body, home.body, _now) : std::nullopt;
+    // A batch of parts stands in the queue as a survey ship's kind, and is none (C-66).
+    const bool queued =
+      std::ranges::any_of(home.ships, [](const QueuedShipReport& _ship) { return _ship.kind == ShipKind::Survey && _ship.parts == 0; });
+    // One sent somewhere without surveying is on its way: there is nothing to build, and nothing to send until it lands.
+    const auto away = std::ranges::find_if(home.fleet, [](const ShipReport& _ship)
+                                           { return _ship.kind == ShipKind::Survey && _ship.status == ShipStatus::Flying; });
     if (docked != nullptr && target.has_value())
     {
       hint.point = HintPoint::Send;
@@ -722,6 +724,15 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
       hint.from = docked->body;
       hint.to = *target;
       hint.errand = ShipErrand::Survey;
+    }
+    else if (away != home.fleet.end())
+    {
+      hint.point = HintPoint::Send;
+      hint.ship = away->ship;
+      hint.from = away->body;
+      hint.to = away->to;
+      hint.errand = ShipErrand::Survey;
+      hint.waiting = true;
     }
     else
     {

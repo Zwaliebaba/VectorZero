@@ -1234,6 +1234,19 @@ public:
     Assert::IsTrue(later.detail.starts_with(L"Answer them, "));
   }
 
+  TEST_METHOD(ASurveyShipOnItsWayIsNamedWithWhereItGoes)
+  {
+    const RaidBench bench;
+    CommonLogic::ChamberlainHint hint;
+    hint.kind = CommonLogic::HintKind::SurveyShip;
+    hint.point = CommonLogic::HintPoint::Send;
+    hint.to = bench.Feed().system->FindBody("Veil").value_or(CommonLogic::BodyId{});
+    hint.waiting = true;
+    const RailItem item = GameApp::HintRailItem(hint, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"The survey ship is on its way to Veil"), item.title);
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Place && item.jump.body == hint.to);
+  }
+
   TEST_METHOD(TheFirstHintCarriesNoPremise)
   {
     // D309 (Game/Story.md, section 6): the premise is told in the arrival (C-19), and the first hint holds the build

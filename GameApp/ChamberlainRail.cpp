@@ -279,7 +279,13 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     break;
   case HintKind::SurveyOnward:
   case HintKind::SurveyShip:
-    if (_hint.point == HintPoint::Send)
+    if (_hint.point == HintPoint::Send && _hint.waiting)
+    {
+      item.title = std::format(L"The survey ship is on its way to {}", BodyName(_feed, _hint.to));
+      item.detail = L"It was sent there, not to survey. Send it to survey once it lands.";
+      item.jump = {RailJump::Kind::Place, 0, _hint.to};
+    }
+    else if (_hint.point == HintPoint::Send)
     {
       item.title = std::format(L"Survey {}", BodyName(_feed, _hint.to));
       item.detail = FlightLine(_hint, _feed, _startSinceMonday);

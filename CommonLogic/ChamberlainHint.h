@@ -115,8 +115,8 @@ struct ChamberlainHint
   ForceId contact;
   ResearchItem research = ResearchItem::SettlerShip;
   ShipErrand errand = ShipErrand::Move; // Send: what the ship does there
-  // Module, Research and Send: nothing to do but wait, for the level or item under way, or for the
-  // stores to hold the send's goods.
+  // Module, Research and Send: nothing to do but wait, for the level or item under way, for the stores to
+  // hold the send's goods, or for the survey ship to land where it flies, which is then its to.
   bool waiting = false;
   std::uint32_t request = 0;
   std::optional<SimTime> at; // Outpost, for a cargo: when it lands
