@@ -18,8 +18,8 @@ namespace NeuronClient
 // pipeline draws by them (MeshPipeline.h, Shader/MeshPS.hlsl); everything here is tested without a GPU.
 
 /// The most lights one part is lit by: the loop of Shader/MeshPS.hlsl, which names the same limit. A part met by more
-/// takes the strongest at its nearest point.
-inline constexpr std::uint32_t MESH_LIGHTS_PER_PART = 8;
+/// takes the strongest at its nearest point. No part of the full station is met by more than 48 (D454), so it loses none.
+inline constexpr std::uint32_t MESH_LIGHTS_PER_PART = 64;
 /// A light reaches as far as it gives this share of the star's illuminance, unless its file gives it a shorter range.
 inline constexpr double MESH_LIGHT_REACH_SHARE = 1.0e-3;
 /// A light's shadow map: square faces of this many texels a side, of 16-bit depth, six for a point light and one for a

@@ -57,10 +57,6 @@ constexpr std::uint8_t DEVELOPER_KEY_DIGIT = 9;
 /// However fast sim time runs, the system screen is drawn no more often than this.
 constexpr double SEAT_FRAME_FLOOR_SECONDS = 0.1;
 
-/// The station is drawn at one sample a pixel. The mesh pipeline can draw it at four; whether that ships is open until
-/// the tablet's figures are measured (ADR-072).
-constexpr bool STATION_MULTISAMPLE = false;
-
 /// The folder the executable is in, from its own path; empty when Windows cannot say.
 [[nodiscard]] std::filesystem::path ExecutableFolder()
 {
@@ -241,6 +237,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   m_dev = DevControls(m_options.dev);
   m_renderer.SetLitRooms(m_options.litRooms);
   m_renderer.SetDepthFirst(m_options.depthFirst);
+  m_renderer.SetLightsPerPart(m_options.lampsPerPart);
   std::error_code folderError;
   std::filesystem::create_directories(m_options.runFolder, folderError);
   if (folderError)
@@ -784,7 +781,7 @@ std::optional<std::wstring> Client::CreateStation(StationLoad& _load)
     return _load.fault;
   }
   m_stationTable = std::move(_load.table);
-  if (!m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE, &_load.mips))
+  if (!m_renderer.CreateMeshes(m_device, m_stationTable, m_options.fourSamples, &_load.mips))
   {
     return std::wstring(L"The station's models could not be drawn on this machine.");
   }
@@ -966,7 +963,7 @@ void Client::StartTextureBench(const std::filesystem::path& _folder)
   textures.folder = Utf8FromWide(_folder.wstring());
   textures.images = m_measureTable.images.size();
   textures.readMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-  if (!m_renderer.CreateMeshes(m_device, m_measureTable, STATION_MULTISAMPLE))
+  if (!m_renderer.CreateMeshes(m_device, m_measureTable, m_options.fourSamples))
   {
     m_measureTable = {};
     m_lightBenchDone = L"The textured parts could not be drawn on this machine.";
@@ -981,7 +978,7 @@ void Client::StartTextureBench(const std::filesystem::path& _folder)
 
 void Client::RestoreStationMeshes()
 {
-  if (!m_renderer.CreateMeshes(m_device, m_stationTable, STATION_MULTISAMPLE))
+  if (!m_renderer.CreateMeshes(m_device, m_stationTable, m_options.fourSamples))
   {
     m_lightBenchDone += L" The station's own models could not be drawn again.";
   }
@@ -1015,8 +1012,9 @@ void Client::FinishLightBench()
   {
     return;
   }
-  const LightBenchDevice device = {Utf8FromWide(m_device.AdapterName()), m_window.ClientWidthPixels(),  m_window.ClientHeightPixels(),
-                                   m_renderer.MeshesMultisampled(),      m_renderer.MeshesDepthFirst(), m_renderer.LitRooms()};
+  const LightBenchDevice device = {
+    Utf8FromWide(m_device.AdapterName()), m_window.ClientWidthPixels(), m_window.ClientHeightPixels(), m_renderer.MeshesMultisampled(),
+    m_renderer.MeshesDepthFirst(),        m_renderer.LitRooms(),        m_renderer.LightsPerPart()};
   const std::string json = (*m_lightBench).Json(device);
   const bool textured = m_lightBench->MeasuresTextures();
   m_lightBench.reset();

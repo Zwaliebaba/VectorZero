@@ -163,7 +163,7 @@ static const float LAMP_FACE_LEVEL = 3.0;
 static const float SHOULDER = 0.6;
 
 // NeuronClient/MeshLights.h: the most lights a part is lit by, a light with no map, a spot, and the maps' size.
-static const uint MESH_LIGHTS_PER_PART = 8;
+static const uint MESH_LIGHTS_PER_PART = 64;
 static const uint MESH_NO_SHADOW = 0xFFFFFFFF;
 static const uint MESH_LIGHT_SPOT = 1;
 static const float SHADOW_SIZE = 256.0;

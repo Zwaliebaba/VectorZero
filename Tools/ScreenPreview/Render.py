@@ -852,8 +852,8 @@ def Footprint(_uv, _levels, _across):
 
 
 GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
-# The lit rooms, as MeshPS.hlsl: a pass draws them where its star's fourth value is above 0, as the game's renderer sets it
-# for --lit-rooms, or wherever SCREEN_PREVIEW_LIT_ROOMS is 1, which is that switch here.
+# The lit rooms, as MeshPS.hlsl: drawn at every launch (D453), so in every picture but where SCREEN_PREVIEW_LIT_ROOMS is 0,
+# which is the game's --no-lit-rooms here; and always in a pass whose star's fourth value is above 0.
 LIT_GLASS_LEVEL = 3.0
 EMISSION_LEVEL = 3.0
 LAMP_FACE_LEVEL = 3.0
@@ -1620,10 +1620,9 @@ def DrawMeshes(_image, _pass):
   # part's lamps. The lamps' lights and their shadow maps (ADR-078) are left out unless SCREEN_PREVIEW_LIGHTS=1, which
   # draws them by LampLight above, each light's maps made here as the game makes them: slow, so it is asked for. Then the
   # parts of the glow material, as MeshGlowPS.hlsl draws them (C-21), the core's face and its plume among them (C-46):
-  # both sides, behind the solids' depth and writing none, their light added. One sample a pixel, as the game draws the
-  # station (ADR-072); with
-  # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
-  # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
+  # both sides, behind the solids' depth and writing none, their light added. One sample a pixel, for speed; with
+  # SCREEN_PREVIEW_MSAA=4, four, as the game draws the station (D453), as a 2 x 2 grid where the GPU takes its own
+  # pattern, cleared to nothing and laid over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
   parts, positions, normals, materials, indices, uvs, tangents, looks, textures = StationTable(_pass.get('table', ''))
   width, height = _image.size
   frame = np.asarray(_image).astype(float) / 255.0
@@ -1645,7 +1644,7 @@ def DrawMeshes(_image, _pass):
   ambient = np.array(_pass['ambient'][:3])
   palette = np.array([m[:3] for m in _pass['materials']], dtype=float)
   lampColor = palette[3]
-  litRooms = (len(_pass['star']) > 3 and _pass['star'][3] > 0) or os.environ.get('SCREEN_PREVIEW_LIT_ROOMS') == '1'
+  litRooms = (len(_pass['star']) > 3 and _pass['star'][3] > 0) or os.environ.get('SCREEN_PREVIEW_LIT_ROOMS') != '0'
   glowing = 'glowColor' in _pass
   starMap, starView = StarShadowOf(_pass, parts, positions, materials, indices, lambda _part: (looks[_part]['low'], looks[_part]['high']))
   lamps = [LampOf(light) for light in _pass.get('lights', [])] if os.environ.get('SCREEN_PREVIEW_LIGHTS') == '1' else []

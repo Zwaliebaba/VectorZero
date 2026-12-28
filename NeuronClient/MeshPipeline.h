@@ -101,6 +101,15 @@ public:
   {
     m_depthFirst = _depthFirst;
   }
+  /// Lights each part by no more than its _most strongest lamps, for the measure of what the rest cost (ADR-078).
+  void SetLightsPerPart(std::uint32_t _most) noexcept
+  {
+    m_lightsPerPart = _most;
+  }
+  [[nodiscard]] std::uint32_t LightsPerPart() const noexcept
+  {
+    return m_lightsPerPart;
+  }
   [[nodiscard]] bool DepthFirst() const noexcept
   {
     return m_depthPipeline != nullptr;
@@ -244,6 +253,7 @@ private:
   ID3D12Device* m_device = nullptr;
   bool m_multisample = false;
   bool m_depthFirst = false;
+  std::uint32_t m_lightsPerPart = MESH_LIGHTS_PER_PART;
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_shadowRootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipeline;

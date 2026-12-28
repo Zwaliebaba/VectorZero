@@ -29,8 +29,10 @@ constexpr std::wstring_view STATION_MULTISAMPLE_ARGUMENT = L"--station-msaa";
 constexpr std::wstring_view BASE_ARGUMENT = L"--base";
 constexpr std::wstring_view DESK_ARGUMENT = L"--desk";
 constexpr std::wstring_view AWAY_ARGUMENT = L"--away";
-constexpr std::wstring_view LIT_ROOMS_ARGUMENT = L"--lit-rooms";
-constexpr std::wstring_view DEPTH_FIRST_ARGUMENT = L"--depth-first";
+constexpr std::wstring_view NO_LIT_ROOMS_ARGUMENT = L"--no-lit-rooms";
+constexpr std::wstring_view NO_DEPTH_FIRST_ARGUMENT = L"--no-depth-first";
+constexpr std::wstring_view NO_MULTISAMPLE_ARGUMENT = L"--no-msaa";
+constexpr std::wstring_view LAMPS_ARGUMENT = L"--lamps";
 constexpr std::int32_t MOST_AWAY_DAYS = 365;
 
 [[nodiscard]] LaunchParse Failure(std::wstring _error)
@@ -40,27 +42,27 @@ constexpr std::int32_t MOST_AWAY_DAYS = 365;
   return parse;
 }
 
-/// _text as a whole number of days from 1 to MOST_AWAY_DAYS, or nothing.
-[[nodiscard]] std::optional<std::int32_t> AwayDays(const std::wstring& _text) noexcept
+/// _text as a whole number from 1 to _most, of three digits at most, or nothing.
+[[nodiscard]] std::optional<std::int32_t> CountUpTo(const std::wstring& _text, std::int32_t _most) noexcept
 {
   if (_text.empty() || _text.size() > 3)
   {
     return std::nullopt;
   }
-  std::int32_t days = 0;
+  std::int32_t count = 0;
   for (const wchar_t digit : _text)
   {
     if (digit < L'0' || digit > L'9')
     {
       return std::nullopt;
     }
-    days = days * 10 + (digit - L'0');
+    count = count * 10 + (digit - L'0');
   }
-  if (days < 1 || days > MOST_AWAY_DAYS)
+  if (count < 1 || count > _most)
   {
     return std::nullopt;
   }
-  return days;
+  return count;
 }
 
 } // namespace
@@ -130,7 +132,8 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
       {
         return Failure(L"--away is given more than once.");
       }
-      const std::optional<std::int32_t> days = index + 1 < _arguments.size() ? AwayDays(_arguments[index + 1]) : std::nullopt;
+      const std::optional<std::int32_t> days =
+        index + 1 < _arguments.size() ? CountUpTo(_arguments[index + 1], MOST_AWAY_DAYS) : std::nullopt;
       if (!days.has_value())
       {
         return Failure(L"--away needs the days after it, a whole number from 1 to 365.");
@@ -138,13 +141,30 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
       options.awayDays = *days;
       ++index;
     }
-    else if (argument == LIT_ROOMS_ARGUMENT)
+    else if (argument == NO_LIT_ROOMS_ARGUMENT)
     {
-      options.litRooms = true;
+      options.litRooms = false;
     }
-    else if (argument == DEPTH_FIRST_ARGUMENT)
+    else if (argument == NO_DEPTH_FIRST_ARGUMENT)
     {
-      options.depthFirst = true;
+      options.depthFirst = false;
+    }
+    else if (argument == NO_MULTISAMPLE_ARGUMENT)
+    {
+      options.fourSamples = false;
+    }
+    else if (argument == LAMPS_ARGUMENT)
+    {
+      const std::optional<std::int32_t> most =
+        index + 1 < _arguments.size() ? CountUpTo(_arguments[index + 1], static_cast<std::int32_t>(NeuronClient::MESH_LIGHTS_PER_PART))
+                                      : std::nullopt;
+      if (!most.has_value())
+      {
+        return Failure(std::format(L"--lamps needs the most lamps that light a part after it, a whole number from 1 to {}.",
+                                   NeuronClient::MESH_LIGHTS_PER_PART));
+      }
+      options.lampsPerPart = static_cast<std::uint32_t>(*most);
+      ++index;
     }
     else if (argument == BASE_ARGUMENT)
     {
@@ -157,8 +177,8 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     else
     {
       return Failure(std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --frame-log, "
-                                 L"--measure-lights, --measure-textures <folder>, --away <days> (with --dev), --lit-rooms (with --dev), "
-                                 L"--depth-first (with --dev) and --base.",
+                                 L"--measure-lights, --measure-textures <folder>, --away <days> (with --dev), --no-lit-rooms, "
+                                 L"--no-depth-first, --no-msaa and --lamps <most> (each with --dev) and --base.",
                                  argument));
     }
   }
@@ -171,13 +191,10 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
   {
     return Failure(L"--away requires --dev.");
   }
-  if (options.litRooms && !options.dev)
+  if (!options.dev &&
+      (!options.litRooms || !options.depthFirst || !options.fourSamples || options.lampsPerPart != NeuronClient::MESH_LIGHTS_PER_PART))
   {
-    return Failure(L"--lit-rooms requires --dev.");
-  }
-  if (options.depthFirst && !options.dev)
-  {
-    return Failure(L"--depth-first requires --dev.");
+    return Failure(L"--no-lit-rooms, --no-depth-first, --no-msaa and --lamps require --dev.");
   }
   if (options.measureLights && !options.measureTextures.empty())
   {

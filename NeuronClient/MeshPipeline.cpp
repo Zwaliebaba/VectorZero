@@ -525,6 +525,7 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
       const ModelPart& part = m_parts[instance.part];
       MeshInstance placed = instance;
       placed.world = MeshThen(instance.world, _stationFrame);
+      placed.lightCount = static_cast<std::uint16_t>(std::min<std::uint32_t>(instance.lightCount, m_lightsPerPart)); // strongest first
       commandList->SetGraphicsRoot32BitConstants(ROOT_INSTANCE, INSTANCE_CONSTANT_COUNT, &placed, 0);
       // A part's images, or the neutral ones, which no material takes.
       const PartTextures& textures = m_partTextures[instance.part];

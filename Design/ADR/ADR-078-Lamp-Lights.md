@@ -48,7 +48,7 @@ Measured on Linux, from the committed files and the game's own code (`LightBench
 
 - **The star casts no shadow yet.** It stays out of scope (D319's step). The facility allows it: it would be one more view, an orthographic one over the station's bounds in the station's space, at higher resolution than a lamp's 256, so a texture of its own beside the array, for example 2,048 x 2,048 of 16-bit depth, 8 MiB; the star's term in `MeshPS.hlsl` multiplied by its comparison, as a lamp's is; and its map made again whenever the star's direction changes in the station's space, which a drag that turns the station does every frame, a single view of the whole station.
 - **Every lamp light has its map.** A light without one is not drawn: none passes through a hull.
-- **Eight lights a part.** More need the limit raised in `MeshLights.h` and `MeshPS.hlsl` together, or lights culled by screen tiles rather than by part.
+- **Eight lights a part.** *Sixty-four since D454, below.* More need the limit raised in `MeshLights.h` and `MeshPS.hlsl` together, or lights culled by screen tiles rather than by part.
 - **The moving parts cast no shadow from the lamps that stand still.** Making the still lights' maps again every frame a ship moves would make dozens of maps a frame; the seat's ship, the ships under way and the raiders are seen lit, but do not shade the station from its lamps.
 - **The preview has no lamp lights.** `Tools/ScreenPreview` has no shadow maps, and a light without its map would reach through a hull.
 
@@ -100,7 +100,7 @@ On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2
 
 **Frames are missed at rest.** At least one frame in twenty took about 32 ms of wall time, two refreshes, in every run, while the GPU's 95th percentile stayed under 10.8 ms. The GPU's drawing does not account for it. The cause was the animations' timer (ADR-073), and the section below has the figures without it.
 
-**The limit of eight is not settled by this.** The figures give what eight cost, not whether eight look right, nor what more would cost. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.
+**The limit of eight is not settled by this.** *It was raised the same day (D454), below.* The figures give what eight cost, not whether eight look right, nor what more would cost. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.
 
 ### Measured again the same day, with the display keeping the pace
 
@@ -116,3 +116,11 @@ The measure asks for its next frame at once, but `Client::Redraw` made even that
 | The star's map made again (ADR-080) | 0.52 | 0.52 to 0.53 | 0.52 |
 
 The GPU's figures agree with the first runs', and so does what they say: the depth drawn first saves about 0.7 ms a frame and lengthens the slowest making of the maps. The making of every map on a change of the station is still longer than two refreshes. No light went without a map.
+
+## Amended, 28 December 2026: sixty-four lamps a part (D454)
+
+By the owner's choice the limit of eight goes. `MESH_LIGHTS_PER_PART` is 64 in `MeshLights.h` and in `MeshPS.hlsl`: the full station's most lit part is met by 48, so no lamp is left out anywhere today, and the limit stays only to bound the shader's loop. The lamps still come strongest first.
+
+**The cost is not measured.** The maps are the same, since every lamp had one already. A lit pixel now walks up to 48 lamps where it walked eight. One beyond its reach or behind the face costs a read and a comparison; one that lights the pixel costs its map's nine taps. Eight took 9.8 to 9.9 ms of the tablet's 16.7 ms on battery, so on the full station this may cost the 60 frames a second. `--lamps <most>`, with `--dev`, holds each part to its strongest lamps, 1 to 64, so that one build measures both: `--measure-lights` alone and with `--dev --lamps 8`. The record's `lightsPerPartLimit` is the limit it ran under, and `partsMetByMore` the parts that limit kept from some of their lamps. If it costs too much, the next step is to give each region of the screen the lamps that reach it, rather than each part.
+
+**Tests.** `MeshLightsTests`: a part met by two more than the limit takes the strongest. `LaunchOptionsTests` and `LightBenchTests`: the switch, and the record's limit.

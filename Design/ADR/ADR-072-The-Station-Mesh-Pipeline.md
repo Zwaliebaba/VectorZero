@@ -1,6 +1,6 @@
 # ADR-072 — The station's mesh pipeline: a depth buffer, lit triangles and the baked table
 
-Status: **draft, 15 December 2026, for the leader's review.** It records the spike of C-14 (`Design/Archive/3DPlan.md`, section 8), which D299 put before G0's build is cut. Nothing in it has run on a GPU: it was written and tested on Linux, where there is no Direct3D, and compiled by CI. Every figure that needs hardware reads "not yet measured", and the owner fills them from the base screen, by `--frame-log` and PIX, on an x64 PC and on the ARM64 tablet. The record is not accepted until they are. **Amended for the Shield's glow (C-21, D305, D306)**, below; **by ADR-076 (C-28):** the table is no longer baked into the executable but read at startup from one OBJ file a part in GameData/Models, which the owner edits in Blender, and the sections "The baked table", "The reader" and "The table is a resource of the executable" are history; **by ADR-077 (C-29):** the files are glTF and give the six materials' colours, which were the theme's here (`StationMaterials`, section "Amended, 15 December 2026: light in light"), and the points ships stand by; and **by D308 (C-23):** the developer bench this record built is gone, with `--station` and `--station-msaa`; the base screen is the station at every launch, and a table or a pipeline that cannot be made stops the launch. **By ADR-078 (C-30, D319):** the lamps' lights light what is round them and cast shadows, and every face's tenth of the lamp's colour (section "The light") is gone. **By ADR-079 (C-31, D320):** a part may carry a base colour, an emission and a normal map, and the vertex is 52 bytes.
+Status: **draft, 15 December 2026, for the leader's review.** It records the spike of C-14 (`Design/Archive/3DPlan.md`, section 8), which D299 put before G0's build is cut. It was written and tested on Linux, where there is no Direct3D, and compiled by CI; the tablet's first figures, on battery, are in it since 28 December 2026, and nothing from the x64 PC but the Shield's. Every other figure that needs hardware reads "not yet measured", and the owner fills them from the base screen, by `--frame-log` and PIX, on an x64 PC and on the ARM64 tablet. The record is not accepted until they are. **Amended for the Shield's glow (C-21, D305, D306)**, below; **by ADR-076 (C-28):** the table is no longer baked into the executable but read at startup from one OBJ file a part in GameData/Models, which the owner edits in Blender, and the sections "The baked table", "The reader" and "The table is a resource of the executable" are history; **by ADR-077 (C-29):** the files are glTF and give the six materials' colours, which were the theme's here (`StationMaterials`, section "Amended, 15 December 2026: light in light"), and the points ships stand by; and **by D308 (C-23):** the developer bench this record built is gone, with `--station` and `--station-msaa`; the base screen is the station at every launch, and a table or a pipeline that cannot be made stops the launch. **By ADR-078 (C-30, D319):** the lamps' lights light what is round them and cast shadows, and every face's tenth of the lamp's colour (section "The light") is gone. **By ADR-079 (C-31, D320):** a part may carry a base colour, an emission and a normal map, and the vertex is 52 bytes.
 
 It adds to ADR-045's renderer and takes nothing from it. Its last line of "What it forecloses", "No depth buffer", now holds for everything but a mesh pass.
 
@@ -145,7 +145,7 @@ There are no shadows and no textures. A face on the night side is close to the s
 
 Made with one sample, none of this is made: no second target, no resolve pipeline, no table in the root signature.
 
-**The base screen draws at one sample a pixel for now** (`STATION_MULTISAMPLE` in `GameApp/Client.cpp`). Whether four samples ship is open until the tablet's figures are measured, and the owner decides it then; until D308 only the bench could turn them on. Measuring them takes a build with that constant set true, since no launch option chooses it.
+**The base screen draws at four samples a pixel** since 28 December 2026 (D453, below), and at one under `--dev --no-msaa`. It drew at one until then, by a constant in `GameApp/Client.cpp`.
 
 ### The developer view, removed
 
@@ -209,7 +209,7 @@ Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms
 - Launch `VectorZero.exe --frame-log`, under a debugger or DebugView with its output saved to a file, on the device's own screen, and open the home base's Outpost tab.
 - **Turning:** drag across the station without letting go for ten seconds or more; every frame of the drag is drawn. **At rest:** let go and wait; the last four frames before the screen stops asking are a station at rest. Take the mean and the most of each column over the frames of each state; the GPU's times come two frames after the frame they time.
 - **The cross-check** is a PIX GPU capture of a frame of each state, timing the "Draw Meshes" event; PIX's CPU markers (`Client.Show`, `Renderer.Record`) give the CPU side.
-- **Four samples** need a build with `STATION_MULTISAMPLE` true (`GameApp/Client.cpp`), measured the same way.
+- **One sample a pixel** is measured the same way, under `--dev --no-msaa` (D453).
 
 The station on the base screen is the base's own, not the heaviest the table can make: a fuller base is measured by playing it up, or on a run whose base has grown.
 
@@ -224,7 +224,7 @@ The station on the base screen is the base's own, not the heaviest the table can
 
 **How the tablet was measured,** 28 December 2026 (C-12), by the leader: `Release|ARM64` at 60 Hz, **on battery, at about 61 per cent, on Windows' Balanced power plan**, and not plugged in at Best performance as the run sheet asks (`Design/Playtests/C12-RunSheet.md`, section 0). The build held the change that lets the display pace the animations (commit `fbac64a3`), and for 4x `STATION_MULTISAMPLE` set true for the measure alone. Three drags of ten seconds, made by a script with the mouse, each let go and left: 1,689 frames of turning for each row, and at rest the last four frames after each drag's ease, twelve in all. The GPU's times are moved back to the frame they time. The station turned at 56 to 57 frames a second in both, and nearly every frame took one refresh; the few gaps of six to eight refreshes are where the script's pointer turned back and stood still.
 
-**Four samples cost the station's pass 1.1 ms turning and 1.0 ms at rest,** and the frame 0.5 ms turning; at rest the whole frame was no dearer with them, which is within what the GPU's clock moves it by. The station is an eighth of the frame without them and a fifth with. Whether they ship is the owner's to decide, from the look.
+**Four samples cost the station's pass 1.1 ms turning and 1.0 ms at rest,** and the frame 0.5 ms turning; at rest the whole frame was no dearer with them, which is within what the GPU's clock moves it by. The station is an eighth of the frame without them and a fifth with. *They ship since (D453).*
 
 **An idle screen's frames cost more each.** Left alone, the base screen drew four frames a second for the few seconds seen, and their GPU time climbed from one to the next, to 27 ms with four samples off and 42 ms with them on. The GPU most likely lowers its clock when it has so little to do; its clock was not read. These frames are in no row above.
 
@@ -385,7 +385,7 @@ A sunlit face is untouched: the palest is 0.65 in light, and the shoulder moves 
 
 **The mirrors and the tests.** `Render.py` draws the look where a pass's star carries the fourth value or `SCREEN_PREVIEW_LIT_ROOMS=1` is set. `NeuronClient::MeshSurfaceColor` states the rule with `MeshShouldered`, and `TexturesTests` holds it: a lamp that is off is the panel lit, a lit one its own colour, the lit rooms keep an amber's ratios, and a recovering lamp is not lifted. `MeshParityTests` draws the textured slab with the look on WARP against a third preview picture, `TexturedSlabLitRoomsPreview.png`, which `SlabGolden.py` writes, and holds the game's picture to it where the look shows: on the 967 pixels the look moves by 16 levels or more. `LaunchOptionsTests` holds the switch. The slab's two older pictures came out of `SlabGolden.py` byte for byte as they were.
 
-**Provisional.** The look stays behind its switch until the owner has seen it on native captures beside the look as built. A lamp also lights the hull beside it (ADR-078), which no software preview draws, and that may change what level a face wants. Bloom (the review's R4) is not built: the owner takes it if the tablet holds it, and it is the only way a lamp's level shows beyond its face.
+**Provisional.** *On at every launch since D453, below.* The look stays behind its switch until the owner has seen it on native captures beside the look as built. A lamp also lights the hull beside it (ADR-078), which no software preview draws, and that may change what level a face wants. Bloom (the review's R4) is not built: the owner takes it if the tablet holds it, and it is the only way a lamp's level shows beyond its face.
 
 ## Amended, 18 December 2026: the solids' depth first, behind a switch (D360)
 
@@ -492,4 +492,14 @@ On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2
 
 **The slowest making of the lamps' maps was longer with it:** 102.0 to 104.0 ms in five runs of six and 84.5 ms in the sixth. The depth pass takes no part in those maps, and why they took longer is not known.
 
-**The switch stays off.** Whether it ships is the owner's to decide. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop. The tables of "The cost of a frame" are `--frame-log`'s on the base screen, and these figures fill none of them. `--lit-rooms` and four samples were not measured.
+**The switch stays off.** *On at every launch since D453, below.* **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop. The tables of "The cost of a frame" are `--frame-log`'s on the base screen, and these figures fill none of them. `--lit-rooms` and four samples were not measured.
+
+## Amended, 28 December 2026: four samples, the lit rooms and the depth first at every launch (D453)
+
+By the owner's choice, before the look or its whole cost was seen on a device. `LaunchOptions` holds the three on, `Client` passes them to the renderer, and `--lit-rooms` and `--depth-first` are gone. In their place a developer turns one off, to measure what it costs on the same build: `--no-msaa`, `--no-lit-rooms` and `--no-depth-first`, each with `--dev`. `LightMeasure` records which were on, as before.
+
+**What is known of the cost,** on the tablet on battery: four samples took 1.0 ms more of the station's pass on the base screen, and the depth first gave back 0.6 to 0.8 ms on the full station. **Not measured:** the lit rooms, the three together, and four samples on the full station, whose pass took 9.8 to 9.9 ms at one sample with eight lamps a part. ADR-078 raises that limit in the same build, so the full station may no longer hold 60 frames a second there. The run sheet's section 4 measures each.
+
+**The memory.** At 2,880 x 1,920 the four-sample colour is 88 MB and its depth as much again at four bytes a sample, where one sample's depth is 22 MB: by arithmetic, not read from the device.
+
+**Tests.** `MeshParityTests`: the depth drawn first leaves the slab's picture as it was, byte for byte, at one sample and at four; and four samples change its edges and not its faces. `LaunchOptionsTests`: the look is on at a launch, and only a developer turns a part of it off. `Tools/ScreenPreview` draws the lit rooms by default, and four samples when `SCREEN_PREVIEW_MSAA=4` asks, since they take it four times as long.
