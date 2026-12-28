@@ -1,6 +1,6 @@
 # ADR-078 — The lamps light what is round them, and cast shadows
 
-Status: accepted for its design, 16 December 2026; its cost figures are open until the owner's measure. It records C-30, built from D319 (`Design/Game/Station.md`): point and spot lights placed on the parts in Blender light the station and its ships by the inverse square, go up and down with their part's lamps, and cast shadows. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below was measured on one. It is not accepted until those figures are in. It amends ADR-072's light and ADR-077's files. **Amended by ADR-079 (C-31):** a normal map turns the normal the lamps' lights meet.
+Status: accepted for its design, 16 December 2026; its cost figures are open until the owner's measure. It records C-30, built from D319 (`Design/Game/Station.md`): point and spot lights placed on the parts in Blender light the station and its ships by the inverse square, go up and down with their part's lamps, and cast shadows. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below but the last section, the tablet's on battery, was measured on one. It is not accepted until those figures are in, the desktop's and the tablet's plugged in among them. It amends ADR-072's light and ADR-077's files. **Amended by ADR-079 (C-31):** a normal map turns the normal the lamps' lights meet.
 
 ## Context
 
@@ -81,3 +81,23 @@ The arrival adds one light that is in no part's file: the core's face lighting t
 - **A light of six views may fall off round an axis.** `MeshPS.hlsl` has always applied a light's cone whatever its kind; a point light's is 1 everywhere. The core's light has six shadow views and a cone of scale and offset 0.5, which is cos⁴ of half the angle from its axis. No shader changed for it, and `MeshLight`'s 64 bytes are as they were.
 
 It is marked as moving while its ship moves, so its maps are made each frame then; what that costs on a GPU is not measured (ADR-073).
+
+## Measured, 28 December 2026: the tablet, on battery (C-12)
+
+On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2,880 x 1,920 at 60 Hz, one sample a pixel, Release|ARM64 built from commit `c8464409`. **It ran on battery, at 68 to 70 per cent, on Windows' Balanced power plan,** by the owner's choice, and not plugged in at Best performance as the run sheet asks (`Design/Playtests/C12-RunSheet.md`, section 0). `--measure-lights`, six runs. A range is the least and the most of six runs' own figures, in two sets of three some nine minutes apart.
+
+| | Median, ms | 95th percentile, ms |
+|---|---|---|
+| Wall time between frames at rest | 15.90 to 16.03 | 31.82 to 32.17 |
+| GPU, the frame at rest | 10.57 to 10.71 | 10.68 to 10.76 |
+| GPU, the lit pass at rest, eight lights a part | 9.81 to 9.94 | 9.91 to 9.99 |
+| GPU, the shadow maps at rest | 0.0003 | 0.0003 |
+
+- **A change of the station,** every map made again, 1,314 views: a median of 42.9 to 43.9 ms over a run's ten changes. The slowest, 80.8 to 86.4 ms, was the first of the ten in every run. Either is longer than a frame of 60 Hz.
+- **The first making of every map:** 101.5 to 153.1 ms.
+- **The shadows' GPU memory** as Direct3D allocates it: 193,003,520 bytes, 184 MiB, for 1,344 slices and the star's map (ADR-080).
+- **No light went without a map,** in any run.
+
+**Frames are missed at rest.** At least one frame in twenty took about 32 ms of wall time, two refreshes, in every run, while the GPU's 95th percentile stayed under 10.8 ms. The GPU's drawing does not account for it, and the cause is not known: battery power is one possibility, which the runs plugged in will test.
+
+**The limit of eight is not settled by this.** The figures give what eight cost, not whether eight look right, nor what more would cost. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.

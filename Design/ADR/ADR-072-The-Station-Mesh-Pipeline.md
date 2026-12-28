@@ -400,7 +400,7 @@ The models review of 18 December 2026 (item R2 of its backlog) found that the li
 
 **The picture is the same,** but where two faces lie at one depth on one pixel: there the last drawn shows, where the first did. The count found 7 such pixels on the full station and none on the other three frames. `MeshParityTests` holds the textured slab drawn both ways on WARP to the same bytes.
 
-**What it costs** is every solid's vertices carried twice and its triangles drawn twice to depth, twice the draws, and two more pipelines, made only when it is asked for. Whether that is less than the lit fragments it saves is the tablet's to say, and it has not been measured: its GPU bins a frame's triangles into tiles, and the saving on such a GPU is not the saving on a desktop's.
+**What it costs** is every solid's vertices carried twice and its triangles drawn twice to depth, twice the draws, and two more pipelines, made only when it is asked for. Whether that is less than the lit fragments it saves is the tablet's to say, and on battery it is (the last section): its GPU bins a frame's triangles into tiles, and the saving on such a GPU is not the saving on a desktop's.
 
 **The switch.** It is off, and the pass as built draws as it did but for the one word above. `--depth-first`, which needs `--dev`, asks for it: `Renderer::SetDepthFirst` before the pipeline is made. The lamps' lights' measure (`--measure-lights`, ADR-078) times the lit pass with the depth pass inside it, and its record's `device` now says which switches it ran under, `depthFirst` and `litRooms`, so two runs on the tablet, with and without, are the measure.
 
@@ -467,3 +467,23 @@ The textured hull, panels and glazing return a broad share of the existing plane
 **Not measured.** What the set costs a frame. The models review said it: what a vertex costs is shadow-map work, and that is the device's to give. With the budget gone, nothing stops the set growing before that measure is taken. The leader advised taking the measure first and setting a budget from it; the owner ruled without it.
 
 **Checked.** `Check.py` reads the 28 parts clean: 95,836 vertices, 108,936 triangles, 6,292,064 bytes as a table. `TestCheck.py` passes every case. The reader compiles under the software preview's Linux build. The tests were not run here: they need Windows, and CI runs them.
+
+## Measured, 28 December 2026: the depth drawn first, on the tablet on battery (C-12)
+
+On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2,880 x 1,920 at 60 Hz, one sample a pixel, Release|ARM64 built from commit `c8464409`. **It ran on battery, at 68 to 70 per cent, on Windows' Balanced power plan,** by the owner's choice, and not plugged in at Best performance as the run sheet asks (`Design/Playtests/C12-RunSheet.md`, section 0). The full station of ADR-078's measure, `--measure-lights` with and without `--dev --depth-first`, six runs of each. A range is the least and the most of six runs' own figures, in two sets of three some nine minutes apart.
+
+| GPU time, ms | As built | Depth first |
+|---|---|---|
+| Frame at rest, median | 10.57 to 10.71 | 9.92 to 9.98 |
+| Frame at rest, 95th percentile | 10.68 to 10.76 | 9.96 to 13.58 |
+| Lit pass at rest, median | 9.81 to 9.94 | 9.20 to 9.26 |
+| Frame in a drag, median | 8.64 to 8.73 | 8.15 to 8.31 |
+| Frame in a drag, 95th percentile | 11.04 to 11.16 | 10.29 to 10.37 |
+| Every lamp's map made again, median of ten changes | 42.9 to 43.9 | 42.0 to 51.2 |
+| The slowest of the ten | 80.8 to 86.4 | 84.5 to 104.0 |
+
+**It saves at rest and in a drag.** Between any run as built and any with the depth first the frame at rest is 0.59 to 0.79 ms less, 5.6 to 7.4 per cent. The 13.58 ms is one run's; the other five gave at most 10.03 ms.
+
+**The slowest making of the lamps' maps was longer with it:** 102.0 to 104.0 ms in five runs of six and 84.5 ms in the sixth. The depth pass takes no part in those maps, and why they took longer is not known.
+
+**The switch stays off.** Whether it ships is the owner's to decide. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop. The tables of "The cost of a frame" are `--frame-log`'s on the base screen, and these figures fill none of them. `--lit-rooms` and four samples were not measured.
