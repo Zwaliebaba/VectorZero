@@ -117,12 +117,13 @@ struct TrackAssessment
 /// owner's answer of 5 December 2026): it is not at the settlement already, docked or leaving, it
 /// is not moving away and is not lost, and either it could arrive within INBOUND_REACH_HOURS or it
 /// is burning on a course that leads into the settlement's group. A bounded contact is taken where
-/// its last seen line has carried it, not at the nearest point of its circle (C-08).
+/// its last seen line has carried it, not at the nearest point of its circle (C-08). One no sensor has
+/// seen for INBOUND_UNSEEN_DAYS threatens nothing (D444).
 [[nodiscard]] bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, BodyId _settlement,
                              std::span<const SensorCover> _cover);
 
 /// Why the contact of _track does not threaten _settlement at _now, by IsInbound's rule, or none while
-/// it does (A-15): Lost out of all cover; Arrived when it is at the settlement; TurnedAway when it is
+/// it does (A-15): Lost out of all cover, or unseen too long; Arrived when it is at the settlement; TurnedAway when it is
 /// moving away, or could no longer arrive within reach and is not burning on a course into the group,
 /// as seen in view. A dark contact that no longer threatens by its last seen line is Lost.
 [[nodiscard]] std::optional<SituationEnd> NotInboundBecause(const Track& _track, SimTime _now, const StarSystem& _system,

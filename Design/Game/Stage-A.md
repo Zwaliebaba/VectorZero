@@ -135,7 +135,7 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 
 **Set aside:** the dial and the supply rule only, with the governor choosing every build; and an ordered list of builds, which means more taps, with every change delayed.
 
-**Decided (D111). A governor has a temperament, chosen when the settler is sent, and again for each replacement.** Cautious, steady or bold: a preset of the doctrine defaults the colony starts with, such as its accepted odds and what the governor asks for. It reuses doctrine, so it is cheap, and it gives each colony a character.
+**Decided (D111). A governor has a temperament, chosen when the settler is sent, and again for each replacement.** Cautious, steady or bold: a preset of the doctrine defaults the colony starts with, such as its accepted odds and what the governor asks for. It reuses doctrine, so it is cheap, and it gives each colony a character. Cautious fights only when it is not outnumbered and turns a threatened convoy back; steady is the governor's default, at three to two with no standing answer; bold fights when outnumbered by up to two to one and relieves a threatened settlement at once (D247, D445).
 
 **Set aside:** identical governors; and named characters with traits and loyalty, a richer story but much more content.
 
@@ -405,6 +405,10 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 **Decided (D135). A base's Defences defend it with their dug-in points even when no ship stands there.** With no guard, the walls are the defender, dug in and there first; the raider decides first, at 3:2, whether to fight them. With a guard, the guard's points and the dug-in points add up. Dug-in points come only from Defences' levels, none at level 0. This applies to bases only, not to Arden's settlements.
 
 **Decided (D136). A fight at the walls costs the base Defences levels.** Each dug-in point the walls lose in a fight takes the Defences level down, so that the level's dug-in points equal what is left. The lost levels are rebuilt at their normal cost and time. Losses follow `CommonLogic::Fight`: at double strength or better the stronger side wins outright and loses half the loser's strength; otherwise each side loses half the other's points, and at least 1. With a guard and the walls together, the losses fall on the ships first, then on the walls. So a 1-point scout against Defences 1 is destroyed, the walls hold, and Defences drop to 0.
+
+**Decided (D443). The walls fight on when their last guard is lost.** They hold or lose the base with what is left of them, as they do with no guard at all, and they deal losses beside the guard as they do alone: half of what the ships and the walls count together. So a guard more never makes a raid likelier to besiege a base, and what a governor foresees of a raid is what the fight gives.
+
+**Why.** The walls stopped counting with the last ship, whole as they were. A guard and Defences 2 against the week-2 raid's 2 points ended in a siege on five throws of six, where Defences 2 alone always held, and where the pacing model that D137 and D195's figures rest on has the raid driven off.
 
 **Why.** Under D135 the walls lost nothing, so a fight at them cost the base nothing and the week-2 raid no longer hurt a rushed player (`Outpost-Modules.md` 3.1).
 

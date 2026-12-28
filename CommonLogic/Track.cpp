@@ -315,6 +315,12 @@ std::optional<SituationEnd> NotInboundBecause(const Track& _track, SimTime _now,
   {
     return SituationEnd::Lost;
   }
+  // The line of a contact at rest at its own base drifts within a day's reach of a settlement again and
+  // again, for months after it landed: unseen for longer than any flight takes, it is not on its way.
+  if (assessment.state != TrackState::Held && _now - seen.lightLeft > SimDuration::Days(INBOUND_UNSEEN_DAYS))
+  {
+    return SituationEnd::Lost;
+  }
   // A bounded contact is judged where its last seen line has carried it, not at the nearest point of
   // its circle: the circle grows without end, and would in time bring a contact sitting at its own
   // base within a day of any settlement, and then to it (C-08).

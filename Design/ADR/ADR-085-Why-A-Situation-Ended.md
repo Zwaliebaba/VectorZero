@@ -64,3 +64,11 @@ On Linux, with g++ 13 and a stand-in for the test framework, these four tests pa
 
 - **Who came and went.** Cradle's word does not name raiders that arrived and withdrew at once, because they are no longer docked when it is sent. So the card says that they left, not that they turned back for the guard. The owner set that aside on 20 December 2026; it belongs with A-08.
 - **The run logs** do not carry the reason. `Events.log` and `Choices.csv` keep their columns, which `Tools/G0Report` reads.
+
+## Amended, 28 December 2026: a contact unseen too long (D444)
+
+A contact dark for longer than `INBOUND_UNSEEN_DAYS`, 42, is not inbound, and ends its situation as Lost. The line of a contact last seen near its own base drifts within a day's reach of a settlement again and again, so raiders that had gone home, or had been destroyed, were raised as inbound for months.
+
+Measured on a Linux g++ build over 99 days of seven recurring raids on a home with a guard, on four streams, reading hourly: the home stood on an alert for 976 to 1,446 of 2,376 hours before, and 297 to 362 after. Every raid on its way was held in view the whole time. The contacts wrongly raised again had been unseen for 1,042 hours or more, against the limit's 1,008, except one: a raid's ships on their way home, unseen for 26 to 87 hours, still hold the home on alert for about 59 hours on three streams of four. That is open question 9 of `GameDesign.md`, and it stays open.
+
+`COAST_LONGEST_FLIGHT_DAYS` may not exceed the limit; a `static_assert` holds it. `TrackTests::AContactUnseenLongerThanAnyFlightThreatensNothing` and `RaiderBaseTests::RaidersLongGoneRaiseNoAlert` hold the rule, and the second fails on the rule before it. The save does not change.

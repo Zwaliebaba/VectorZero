@@ -30,7 +30,7 @@ Two things the model takes for granted were missing here.
   - Its inputs are the raid's band middle (`BandPointsOf`, as the governor counts any contact), the strength of its own forces docked at the settlement, its walls' dug-in points, and its region's odds. The raider is taken to fight at the default odds.
   - `AsksForReinforcements` is the model's rule by temperament (D247). `Governor::AskOnSighting` runs at the end of every assessment for a colony's region. It drafts once for each raid and kind, for any track that may be hostile, is inbound to the settlement, and shows its strength by burning.
   - `Governor::AskForANewProject` runs when a colony's outpost finishes its plan's project. It drafts the project's next level, held at the module's highest.
-- **The temperament's preset is one function,** `Universe::ApplyTemperament`. It applies `PresetOf`'s odds and standing answers to the region at founding, and SB.7 will call it again when a new governor lands. The values are the leader's (D247).
+- **The temperament's preset is one function,** `Universe::ApplyTemperament`. It applies `PresetOf`'s odds and standing answers to the region at founding, and SB.7 will call it again when a new governor lands. The values are the leader's (D247). Since D445 (28 December 2026) cautious stands at `Evens` and bold at `TwoToOne`, the other way round from before. A colony already founded keeps the odds it was given, since a region's odds are saved.
 - **The lookout is a sensor of `PaleHarborReach`,** the home's reach, added at the colony's body for its region when it is founded (D246).
 
 ## Measured

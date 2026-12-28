@@ -67,6 +67,51 @@ public:
     }
   }
 
+  // D443: at a base, whatever its odds, one guard more never makes a raid likelier to besiege it, and the
+  // outlook is the fight's: a raid it says is held is held on some throw, and a siege is not held on all.
+  TEST_METHOD(AGuardNeverWeakensTheWallsAndTheOutlookIsTheFights)
+  {
+    // On how many throws of the die the base is not besieged.
+    const auto throwsHeld = [](std::int32_t _guard, std::int32_t _walls, std::int32_t _raid, AcceptedOdds _odds)
+    {
+      const std::int32_t counted = _guard + _walls;
+      if (counted == 0 || (_guard > 0 && !CommonLogic::Accepts(_odds, counted, _raid)))
+      {
+        return 0;
+      }
+      if (!CommonLogic::Accepts(CommonLogic::DEFAULT_ACCEPTED_ODDS, _raid, counted))
+      {
+        return 6;
+      }
+      const CommonLogic::FightSide own =
+        _guard > 0 ? CommonLogic::FightSide{.points = _guard, .dugIn = true, .thereFirst = true, .dugInPoints = _walls, .walled = true}
+                   : CommonLogic::FightSide{.points = _walls, .thereFirst = true};
+      std::int32_t held = 0;
+      for (std::int32_t die = 1; die <= 6; ++die)
+      {
+        held += CommonLogic::Fight(own, {.points = _raid}, die).firstHolds ? 1 : 0;
+      }
+      return held;
+    };
+    for (const AcceptedOdds odds : {AcceptedOdds::Evens, AcceptedOdds::ThreeToTwo, AcceptedOdds::TwoToOne, AcceptedOdds::Any})
+    {
+      for (std::int32_t walls = 0; walls <= 5; ++walls)
+      {
+        for (std::int32_t raid = 1; raid <= 12; ++raid)
+        {
+          for (std::int32_t guard = 0; guard <= 8; ++guard)
+          {
+            const std::int32_t held = throwsHeld(guard, walls, raid, odds);
+            Assert::IsTrue(guard == 0 || held >= throwsHeld(guard - 1, walls, raid, odds), L"A guard more made it worse");
+            const RaidOutlook outlook = CommonLogic::Foresee(guard, walls, raid, odds);
+            const bool holds = outlook == RaidOutlook::HoldsWhole || outlook == RaidOutlook::HoldsAtACost;
+            Assert::IsTrue(holds ? held > 0 : held < 6, L"The outlook is not the fight's");
+          }
+        }
+      }
+    }
+  }
+
   TEST_METHOD(EachTemperamentAsksAsTheModelDoes)
   {
     constexpr std::array OUTLOOKS{RaidOutlook::HoldsWhole, RaidOutlook::HoldsAtACost, RaidOutlook::Siege, RaidOutlook::NoDefender};
@@ -85,8 +130,9 @@ public:
     }
   }
 
-  // D246: steady is the governor's default; cautious fights at two to one and turns a threatened convoy
-  // back; bold fights at evens and relieves a threatened settlement at once.
+  // D247, D445: steady is the governor's default; cautious fights only when not outnumbered and turns a
+  // threatened convoy back; bold fights when outnumbered by up to two to one and relieves a threatened
+  // settlement at once.
   TEST_METHOD(EachTemperamentHasItsPreset)
   {
     const CommonLogic::TemperamentPreset steady = CommonLogic::PresetOf(Temperament::Steady);
@@ -97,13 +143,13 @@ public:
     }
 
     const CommonLogic::TemperamentPreset cautious = CommonLogic::PresetOf(Temperament::Cautious);
-    Assert::IsTrue(cautious.odds == AcceptedOdds::TwoToOne);
+    Assert::IsTrue(cautious.odds == AcceptedOdds::Evens);
     Assert::IsTrue(cautious.doctrine.AnswerTo(CommonLogic::SituationKind::ConvoyThreatened) == CommonLogic::Response::TurnBack);
     Assert::IsTrue(cautious.doctrine.AnswerTo(CommonLogic::SituationKind::SettlementThreatened) ==
                    CommonLogic::DefaultResponse(CommonLogic::SituationKind::SettlementThreatened));
 
     const CommonLogic::TemperamentPreset bold = CommonLogic::PresetOf(Temperament::Bold);
-    Assert::IsTrue(bold.odds == AcceptedOdds::Evens);
+    Assert::IsTrue(bold.odds == AcceptedOdds::TwoToOne);
     Assert::IsTrue(bold.doctrine.AnswerTo(CommonLogic::SituationKind::SettlementThreatened) == CommonLogic::Response::RelieveAtOnce);
     Assert::IsTrue(bold.doctrine.AnswerTo(CommonLogic::SituationKind::ConvoyThreatened) ==
                    CommonLogic::DefaultResponse(CommonLogic::SituationKind::ConvoyThreatened));

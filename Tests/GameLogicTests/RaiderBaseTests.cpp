@@ -2,6 +2,7 @@
 
 #include "FirstWeek.h"
 #include "Flight.h"
+#include "Governor.h"
 #include "HostedRun.h"
 #include "Ids.h"
 #include "Module.h"
@@ -16,6 +17,7 @@
 #include "StageASave.h"
 #include "StarSystem.h"
 #include "StartingOutpost.h"
+#include "Track.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
@@ -286,6 +288,34 @@ public:
     Assert::IsFalse(guarded.universe.Truth().ForceAt(guard).inside);
     Assert::IsTrue(guarded.universe.Truth().DockedAt(LastForce(guarded.universe), landed) != guarded.cradle,
                    L"No raider lies before Cradle");
+  }
+
+  // D444: the raiders that have come and gone raise no alert again. Three fortnights of raids on, no contact
+  // stands inbound to Cradle but one the raid of the day may be; before the rule, the day-3 scout's and the
+  // week-2 raiders' old lines each brought them back as inbound for days at a time.
+  TEST_METHOD(RaidersLongGoneRaiseNoAlert)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    HoldTheHome(week);
+    GameLogic::Universe& universe = week.universe;
+    const SimTime end = FirstRecurringRaid() + FORTNIGHT + FORTNIGHT + FORTNIGHT;
+    for (SimTime at = FirstRecurringRaid(); at < end; at = at + SimDuration::Hours(6))
+    {
+      Assert::IsTrue(universe.AdvanceTo(at));
+      const CommonLogic::PlaceView& view = universe.Truth().PlaceAt(week.start.region).view;
+      const GameLogic::Governor* governor = universe.GovernorOf(week.start.region);
+      Assert::IsNotNull(governor);
+      for (const CommonLogic::Situation& situation : governor->Situations())
+      {
+        if (situation.about.kind != CommonLogic::SituationKind::UnknownContactInbound || situation.ended.has_value())
+        {
+          continue;
+        }
+        const CommonLogic::Track* track = view.Find(Need(situation.contact));
+        Assert::IsNotNull(track);
+        Assert::IsTrue(track->Current().report.lightLeft + FORTNIGHT >= at, L"An alert on raiders a fortnight unseen");
+      }
+    }
   }
 
   // A fight that destroys the raiders at their base fells it. Nothing is launched while none stands; the

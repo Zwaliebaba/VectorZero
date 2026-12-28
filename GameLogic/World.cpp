@@ -1621,8 +1621,10 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
 
     fought = true;
     const std::int32_t die = CommonLogic::ThrowDie(_random);
+    const bool walled = dugIn && settlement.has_value() && m_settlements[settlement->index].walled;
     const CommonLogic::FightResult result =
-      CommonLogic::Fight({first.points, dugIn, true, dugInPoints}, {second.points, false, false, 0, surprisePoints}, die);
+      CommonLogic::Fight({.points = first.points, .dugIn = dugIn, .thereFirst = true, .dugInPoints = dugInPoints, .walled = walled},
+                         {.points = second.points, .dugInPoints = 0, .surprisePoints = surprisePoints}, die);
     applyLosses(first, result.firstLeft);
     applyLosses(second, result.secondLeft);
     if (dugIn)

@@ -319,7 +319,7 @@ public:
     Assert::AreEqual(std::wstring(L"Marrow"), GameApp::RegionName(feed, CommonLogic::PlaceId{3}));
     Assert::AreEqual(std::wstring(L"Region 9"), GameApp::RegionName(feed, CommonLogic::PlaceId{9}), L"A region the brief does not list");
     const GameApp::KnownDoctrine known = GameApp::KnownDoctrineOf(brief.regions[1], view);
-    Assert::IsTrue(known.odds == CommonLogic::AcceptedOdds::Evens);
+    Assert::IsTrue(known.odds == CommonLogic::AcceptedOdds::TwoToOne);
     Assert::IsTrue(known.doctrine.AnswerTo(CommonLogic::SituationKind::SettlementThreatened) == CommonLogic::Response::RelieveAtOnce);
     Assert::IsTrue(known.inFlight.empty());
     const GameApp::KnownDoctrine home = GameApp::KnownDoctrineOf(brief.regions[0], view);
