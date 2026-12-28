@@ -188,7 +188,8 @@ void DrawList::FillSurfaceNear(const Rect& _area, const NearBodyView& _view, Sur
   shape.y0 = _area.top;
   shape.x1 = _area.right;
   shape.y1 = _area.bottom;
-  shape.radius = static_cast<float>(static_cast<std::uint32_t>(_palette) * SURFACE_SEED_SPAN + _seed % SURFACE_SEED_SPAN);
+  const std::uint32_t palette = static_cast<std::uint32_t>(_palette) + (_view.relief ? SURFACE_RELIEF_SPAN : 0u);
+  shape.radius = static_cast<float>(palette * SURFACE_SEED_SPAN + _seed % SURFACE_SEED_SPAN);
   shape.thickness = _lightRight / length;
   shape.padding = _lightUp / length;
   shape.kind = _lightToward >= 0.0f ? ShapeKind::SurfaceNearFront : ShapeKind::SurfaceNearBehind;

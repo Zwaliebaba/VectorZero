@@ -102,6 +102,9 @@
     <ClInclude Include="Json.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="StationPlating.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="StationParts.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -192,6 +195,9 @@
       <Filter>Audio</Filter>
     </ClCompile>
     <ClCompile Include="Png.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="StationPlating.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="TextureMips.cpp">

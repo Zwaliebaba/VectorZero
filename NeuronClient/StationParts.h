@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ModelTable.h"
+
 #include <array>
 #include <cstdint>
 #include <string_view>
@@ -51,6 +53,48 @@ inline constexpr std::array<std::string_view, STATION_PART_COUNT> STATION_PART_N
   "ArrayTip",  "Collar",      "BuildFrame",  "ShieldField", "ShieldCoil",  "SeatShip",    "SurveyShip",
   "GuardShip", "Freighter",   "Settler",     "Trader",      "Raider",      "Exhaust",     "Plume",
 };
+
+/// What each part's plain walls take of the station's plating (D457, ModelPlating's values): its panels, and lit windows as
+/// well where people live and work. The ships take none: their own finish is drawn close, and their size is not the
+/// station's. The glow has no walls.
+[[nodiscard]] constexpr ModelPlating StationPartPlating(StationPart _part) noexcept
+{
+  switch (_part)
+  {
+  case StationPart::HabitatRing:
+  case StationPart::DockHub:
+  case StationPart::CommandCore:
+  case StationPart::CommandDeck:
+  case StationPart::LabCore:
+    return ModelPlating::Windows;
+  case StationPart::Keel:
+  case StationPart::DepotTier:
+  case StationPart::DepotTank:
+  case StationPart::ShipyardEnd:
+  case StationPart::ShipyardBay:
+  case StationPart::DockArm:
+  case StationPart::CommandCap:
+  case StationPart::LabBoom:
+  case StationPart::ArrayMast:
+  case StationPart::ArrayTip:
+  case StationPart::Collar:
+  case StationPart::BuildFrame:
+  case StationPart::ShieldCoil:
+    return ModelPlating::Panels;
+  case StationPart::ShieldField:
+  case StationPart::SeatShip:
+  case StationPart::SurveyShip:
+  case StationPart::GuardShip:
+  case StationPart::Freighter:
+  case StationPart::Settler:
+  case StationPart::Trader:
+  case StationPart::Raider:
+  case StationPart::Exhaust:
+  case StationPart::Plume:
+    break;
+  }
+  return ModelPlating::None;
+}
 
 /// A named point of a part that the game places by (ADR-077): an empty node of that name in the part's file. A part
 /// whose file lacks one the game needs is refused at load.

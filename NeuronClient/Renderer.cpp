@@ -31,7 +31,7 @@ namespace
 constexpr UINT ROOT_CONSTANTS = 0;
 constexpr UINT ROOT_INSTANCES = 1;
 constexpr UINT ROOT_ATLAS = 2;
-// The viewport, the time and a spare, then the view basis's right, up and toward, each padded to four
+// The viewport, the time and whether near ground has its relief (D456), then the view basis's right, up and toward, each padded to four
 // (ADR-045), the padding of right and up holding where the view's axis meets the screen (D307), and toward's the
 // distance of a near surface's eye from its body's centre (C-19). The
 // basis starts at BASIS_CONSTANT_OFFSET, and is set again for a batch laid on another.
@@ -215,7 +215,7 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   const D3D12_VIEWPORT viewport = {0.0f, 0.0f, static_cast<float>(_frame.widthPixels), static_cast<float>(_frame.heightPixels), 0.0f, 1.0f};
   const D3D12_RECT scissor = {0, 0, static_cast<LONG>(_frame.widthPixels), static_cast<LONG>(_frame.heightPixels)};
   const std::array<float, BASIS_CONSTANT_COUNT> identity = BasisConstants(ViewBasis{});
-  std::array<float, ROOT_CONSTANT_COUNT> constants = {viewport.Width, viewport.Height, 0.0f, 0.0f};
+  std::array<float, ROOT_CONSTANT_COUNT> constants = {viewport.Width, viewport.Height, 0.0f, m_relief ? 1.0f : 0.0f};
   std::copy(identity.begin(), identity.end(), constants.begin() + BASIS_CONSTANT_OFFSET);
   ID3D12DescriptorHeap* const heaps[] = {m_atlasHeap.Get()};
 

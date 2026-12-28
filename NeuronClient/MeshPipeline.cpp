@@ -41,7 +41,8 @@ constexpr UINT ROOT_PART = 6;          // t0, space2: every part's materials' lo
 constexpr UINT ROOT_TEXTURES = 7;      // t0 to t17, space1: the part's images, three a material
 constexpr UINT ROOT_STAR_MAP = 8;      // t8: the star's shadow map (D321)
 constexpr UINT ROOT_STAR = 9;          // b3: the world to it and its texels' size, as root constants
-constexpr UINT ROOT_SAMPLES = 10;      // t0: the multisampled colour target, for the resolve
+constexpr UINT ROOT_PLATING = 10;      // t0 and t1, space3: the plating's colour and its normals (D457)
+constexpr UINT ROOT_SAMPLES = 11;      // t0: the multisampled colour target, for the resolve
 constexpr UINT INSTANCE_CONSTANT_COUNT = static_cast<UINT>(sizeof(MeshInstance) / sizeof(std::uint32_t));
 // The lit pass's root signature's size in DWORDs: a root view takes two, a table one, a constant one; static samplers
 // take none. At most 64 (ROOT_SIGNATURE_DWORDS, below).
@@ -50,12 +51,14 @@ constexpr UINT RESOLVE_VERTICES = 3;
 // A frame's first pass: its start, the end of its copies to the GPU (the first pass's alone), the end of the lamps' shadow
 // maps, the end of the star's, and its end.
 constexpr UINT QUERIES_PER_FRAME = 5;
-// The shader-visible heap: the multisampled target's view, the shadow array's, the star's map's, the neutral textures'
-// eighteen, then eighteen for each part with an image. There is no sampler heap: every sampler is static.
+// The shader-visible heap: the multisampled target's view, the shadow array's, the star's map's, the plating's two, the
+// neutral textures' eighteen, then eighteen for each part with an image. There is no sampler heap: every sampler is static.
 constexpr UINT HEAP_SAMPLES = 0;
 constexpr UINT HEAP_SHADOWS = 1;
 constexpr UINT HEAP_STAR = 2;
-constexpr UINT HEAP_NEUTRAL = 3;
+constexpr UINT HEAP_PLATING = 3;
+constexpr UINT PLATING_COUNT = 2;
+constexpr UINT HEAP_NEUTRAL = HEAP_PLATING + PLATING_COUNT;
 // A part's images: three a material, for each of the six with a colour (ADR-079), t0 to t17 in space 1.
 constexpr UINT IMAGE_COUNT = static_cast<UINT>(MODEL_SURFACE_COUNT * MODEL_SLOT_COUNT);
 constexpr UINT HEAP_FIXED = HEAP_NEUTRAL + IMAGE_COUNT;
@@ -93,16 +96,21 @@ struct StarConstants
 };
 constexpr UINT STAR_CONSTANT_COUNT = static_cast<UINT>(sizeof(StarConstants) / sizeof(std::uint32_t));
 static_assert(STAR_CONSTANT_COUNT == 20, "the star's map's constants are 20 root constants");
-// The lit pass's root signature's size: 5 root views, the instance's and the star's constants, and 4 tables, the shadow
-// array's, the images', the star's map's and the resolve's.
-constexpr UINT ROOT_SIGNATURE_DWORDS = (5 * ROOT_VIEW_DWORDS) + INSTANCE_CONSTANT_COUNT + STAR_CONSTANT_COUNT + 4;
-static_assert(ROOT_SIGNATURE_DWORDS == 50, "the lit pass's root signature is 50 DWORDs: change ADR-079 and D321's ADR when it changes");
+// The lit pass's root signature's size: 5 root views, the instance's and the star's constants, and 5 tables, the shadow
+// array's, the images', the star's map's, the plating's and the resolve's.
+constexpr UINT ROOT_SIGNATURE_DWORDS = (5 * ROOT_VIEW_DWORDS) + INSTANCE_CONSTANT_COUNT + STAR_CONSTANT_COUNT + 5;
+static_assert(ROOT_SIGNATURE_DWORDS == 51, "the lit pass's root signature is 51 DWORDs: change ADR-079 and D321's ADR when it changes");
 static_assert(ROOT_SIGNATURE_DWORDS <= 64, "a root signature is at most 64 DWORDs");
+
+// The bits of PartLook::images above the images': its plain walls take the plating, and that with its windows lit (D457).
+constexpr std::uint32_t LOOK_PLATED = 1u << IMAGE_COUNT;
+constexpr std::uint32_t LOOK_WINDOWS = 1u << (IMAGE_COUNT + 1);
 
 /// How a part's materials look, as Shader/MeshPS.hlsl reads it from g_partLooks by the instance's part: each material's
 /// emission factor times its strength, the fourth its normal map's scale; and which of its eighteen images it has, bit
 /// 3 x material + slot. A part with none has no bit set, and is drawn as it was before images. And each image's wraps,
-/// WrapCode's, WRAP_BITS an image, image i in wraps[i / WRAPS_PER_WORD]: the static sampler it is read through.
+/// WrapCode's, WRAP_BITS an image, image i in wraps[i / WRAPS_PER_WORD]: the static sampler it is read through. Above the
+/// images' bits, LOOK_PLATED: its plain walls take the plating; and LOOK_WINDOWS: with its windows lit (D457).
 struct PartLook
 {
   std::array<std::array<float, 4>, MODEL_SURFACE_COUNT> emission = {};
@@ -452,6 +460,7 @@ void MeshPipeline::Record(const FrameTarget& _frame, D3D12_GPU_VIRTUAL_ADDRESS _
   commandList->SetGraphicsRootDescriptorTable(ROOT_SHADOWS, viewsAt(HEAP_SHADOWS));
   commandList->SetGraphicsRootShaderResourceView(ROOT_PART, m_looks->GetGPUVirtualAddress());
   commandList->SetGraphicsRootDescriptorTable(ROOT_TEXTURES, viewsAt(HEAP_NEUTRAL));
+  commandList->SetGraphicsRootDescriptorTable(ROOT_PLATING, viewsAt(HEAP_PLATING));
   // The star's map, seen from the world as the lamps' are.
   StarConstants star;
   if (m_starView.valid)
@@ -585,8 +594,11 @@ bool MeshPipeline::CreateRootSignatures() noexcept
   texturesRange.RegisterSpace = 1;
   D3D12_DESCRIPTOR_RANGE starRange = samplesRange;
   starRange.BaseShaderRegister = 8; // t8
+  D3D12_DESCRIPTOR_RANGE platingRange = samplesRange;
+  platingRange.NumDescriptors = PLATING_COUNT;
+  platingRange.RegisterSpace = 3; // t0 and t1, space 3
 
-  std::array<D3D12_ROOT_PARAMETER, 11> parameters = {};
+  std::array<D3D12_ROOT_PARAMETER, 12> parameters = {};
   parameters[ROOT_SCENE].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
   parameters[ROOT_SCENE].Descriptor.ShaderRegister = 0; // b0
   parameters[ROOT_SCENE].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -620,6 +632,10 @@ bool MeshPipeline::CreateRootSignatures() noexcept
   parameters[ROOT_STAR].Constants.ShaderRegister = 3; // b3
   parameters[ROOT_STAR].Constants.Num32BitValues = STAR_CONSTANT_COUNT;
   parameters[ROOT_STAR].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[ROOT_PLATING].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[ROOT_PLATING].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[ROOT_PLATING].DescriptorTable.pDescriptorRanges = &platingRange;
+  parameters[ROOT_PLATING].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
   parameters[ROOT_SAMPLES].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
   parameters[ROOT_SAMPLES].DescriptorTable.NumDescriptorRanges = 1;
   parameters[ROOT_SAMPLES].DescriptorTable.pDescriptorRanges = &samplesRange;
@@ -955,6 +971,12 @@ bool MeshPipeline::CreateHeaps() noexcept
     }
   };
   place(neutral);
+  // The plating's two, or the neutral white and flat, which no part's look then takes.
+  for (UINT at = 0; at < PLATING_COUNT; ++at)
+  {
+    const D3D12_CPU_DESCRIPTOR_HANDLE view = {viewStart.ptr + static_cast<SIZE_T>(HEAP_PLATING + at) * m_shaderDescriptorBytes};
+    m_device->CreateShaderResourceView(m_textures[m_platingTextures[at]].Get(), nullptr, view);
+  }
   for (const PartTextures& textures : m_partTextures)
   {
     if (textures.views != HEAP_NEUTRAL)
@@ -1072,6 +1094,7 @@ bool MeshPipeline::CreateTextures(const ModelTable& _table, const TableMips* _mi
   m_textureStaging.Reset();
   m_textureBytes = 0;
   m_partTextures.assign(m_parts.size(), PartTextures{});
+  m_platingTextures = {0, 2};
 
   // What each texture is made from: the neutral three, white, black and flat, then each image of the table once for each
   // way its mipmaps are made, a colour's or a normal map's.
@@ -1124,6 +1147,32 @@ bool MeshPipeline::CreateTextures(const ModelTable& _table, const TableMips* _mi
         textures.texture[image] = found->second;
         looks[at].images |= 1u << image;
         looks[at].wraps[image / WRAPS_PER_WORD] |= WrapCode(texture->wrap) << ((image % WRAPS_PER_WORD) * WRAP_BITS);
+      }
+    }
+  }
+  if (_table.plating.has_value())
+  {
+    const std::array<std::pair<std::uint32_t, MipKind>, PLATING_COUNT> images = {
+      {{_table.plating->color, MipKind::Color}, {_table.plating->relief, MipKind::Normal}}};
+    for (std::size_t at = 0; at < images.size(); ++at)
+    {
+      const auto& [image, kind] = images[at];
+      if (image >= _table.images.size())
+      {
+        return false;
+      }
+      const auto [found, isNew] = made.try_emplace({image, kind}, static_cast<UINT>(sources.size()));
+      if (isNew)
+      {
+        sources.push_back({&_table.images[image], kind, image});
+      }
+      m_platingTextures[at] = found->second;
+    }
+    for (std::size_t at = 0; at < m_parts.size(); ++at)
+    {
+      if (m_parts[at].plating != ModelPlating::None)
+      {
+        looks[at].images |= LOOK_PLATED | (m_parts[at].plating == ModelPlating::Windows ? LOOK_WINDOWS : 0u);
       }
     }
   }

@@ -105,6 +105,9 @@
     <ClInclude Include="BaseStation.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="StationTags.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="Arrival.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -345,6 +348,9 @@
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="BaseStation.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="StationTags.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="Arrival.cpp">

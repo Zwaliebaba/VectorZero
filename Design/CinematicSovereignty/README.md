@@ -36,7 +36,7 @@ These are the three original generated concept images liked by the owner; they a
 
 Read [AGENTS.md](../../AGENTS.md), [Design/README.md](../README.md), [GameDesign.md](../GameDesign.md), [UIDesignSystem.md](../UIDesignSystem.md), [Plan.md](../Plan.md), and relevant topic pages and ADRs first. D269/D270/D273 govern status and recording. Existing R14 (no third-party runtime dependencies), native ARM64 and x64, C++23, Windows SDK/D3D12, 9 mm touch targets, reliable seat-only knowledge, original content, and the one live plan all stand. The owner chooses any departure from an existing rule. Update its owning topic and plan, ADR with implementation, and decision log according to the existing process; do not silently give this package authority.
 
-D403 removed geometry caps; do not reinstate one by stealth. D452 leaves real textures out until their cost and budget are considered. D453/D454 just enabled MSAA, lit rooms, depth-first and up to 64 lamps in reach. No assumption that these are missing. C-12 physical hardware checks and C-13 are still owed; prioritize the baseline and ask whether this transformation is before or after G0. Do not start a redesign that invalidates a live playtest or change its criteria.
+D403 removed geometry caps; do not reinstate one by stealth. The parts have carried textures since C-31 and D457 sets their budget. D453/D454 just enabled MSAA, lit rooms, depth-first and up to 64 lamps in reach. No assumption that these are missing. C-12 physical hardware checks and C-13 are still owed; prioritize the baseline and ask whether this transformation is before or after G0. Do not start a redesign that invalidates a live playtest or change its criteria.
 
 ## Non-goals
 
@@ -52,5 +52,7 @@ No faster-than-light effects presented as fact; no time controls; no tactical co
 | CS-Q4 | Should station overview hide more of the Operations rail and labels? | Keep access and current auto-open; approve focus mode experiments after usability tests. |
 | CS-Q5 | Should map causal layers and ground terrain extend existing views? | Approve after station slice; preserve topology, no guessed data. |
 | CS-Q6 | What are actual reference devices and quality goals? | Owner names Snapdragon X tablet and x64 desktop, default resolutions/power modes; use acceptance targets as proposals. |
+
+**Answered by the owner on 28 December 2026:** CS-Q1, the first phase starts now, before the tablet's test (D455); CS-Q2, the station stays upright and the camera tilts (D455); CS-Q3, textures come in the first phase (D457). CS-Q4 to CS-Q6 are open.
 
 **Review condition:** record explicit rulings on these questions in the appropriate live documents, not by treating this PR as acceptance of all proposed choices.

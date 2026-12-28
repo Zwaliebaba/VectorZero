@@ -4,6 +4,8 @@
 #include "Json.h"
 #include "Png.h"
 #include "StationParts.h"
+#include "StationPlating.h"
+#include "TextureMips.h"
 
 #include <algorithm>
 #include <array>
@@ -1018,6 +1020,43 @@ public:
     {
       Assert::IsTrue(from.has_value(), L"every surface has a colour from some part");
     }
+  }
+
+  TEST_METHOD(ThePlatingIsReadIntoTheStationsTableInsideTheBudget)
+  {
+    // D457 (ADR-079): the plating's two images join the table, each part's plain walls take what its kind takes, the
+    // ships none, and every image the game holds, with its mipmaps, keeps inside the budget.
+    std::array<std::vector<std::string_view>, NeuronClient::STATION_PART_COUNT> required;
+    ModelTable table;
+    std::size_t dropped = 0;
+    Assert::IsFalse(NeuronClient::LoadGltfFolder(ModelsFolder(), StationFiles(required), table, dropped).has_value());
+    const std::uint64_t before = NeuronClient::TableTextureBytes(table);
+    const std::size_t images = table.images.size();
+    const std::filesystem::path textures = ModelsFolder().parent_path() / L"Textures";
+    const std::string fault = NeuronClient::LoadStationPlating(textures, table).value_or(std::string{});
+    Assert::AreEqual(std::string{}, fault);
+    Assert::AreEqual(images + 2, table.images.size());
+    Assert::IsTrue(table.plating.has_value());
+    const std::uint64_t bytes = NeuronClient::TableTextureBytes(table);
+    Assert::AreEqual(std::uint64_t{2 * 5'592'404}, bytes - before, L"Two of 1,024 a side with their mipmaps");
+    Assert::IsTrue(bytes <= NeuronClient::MODEL_TEXTURE_BUDGET_BYTES, L"Every image inside the budget");
+    const auto platingOf = [&](NeuronClient::StationPart _part)
+    { return table.parts.at(table.Find(static_cast<std::uint32_t>(_part)).value_or(table.parts.size())).plating; };
+    Assert::IsTrue(platingOf(NeuronClient::StationPart::CommandCore) == NeuronClient::ModelPlating::Windows);
+    Assert::IsTrue(platingOf(NeuronClient::StationPart::DepotTank) == NeuronClient::ModelPlating::Panels);
+    Assert::IsTrue(platingOf(NeuronClient::StationPart::SeatShip) == NeuronClient::ModelPlating::None);
+    // Its mipmaps are made with the parts', the window's light in the colour's alpha among them.
+    const NeuronClient::TableMips mips = NeuronClient::MakeTableMips(table);
+    const NeuronClient::ModelTable::PlatingImages plating = table.plating.value_or(NeuronClient::ModelTable::PlatingImages{});
+    const NeuronClient::TableMips::Chain* const color = mips.Find(plating.color, NeuronClient::MipKind::Color);
+    Assert::IsTrue(color != nullptr && color->mips.size() == 10 && color->mips.back().rgba[3] > 0);
+    Assert::IsTrue(mips.Find(plating.relief, NeuronClient::MipKind::Normal) != nullptr);
+
+    // A folder without them names the file, and leaves the table as it was.
+    ModelTable bare;
+    const std::string missing = NeuronClient::LoadStationPlating(textures / L"Nowhere", bare).value_or(std::string{});
+    Assert::IsTrue(missing.starts_with("PlatingColor.png"));
+    Assert::IsTrue(bare.images.empty() && !bare.plating.has_value());
   }
 
   TEST_METHOD(TheLoadSideBySideMakesTheTableReadingInOrderMakes)

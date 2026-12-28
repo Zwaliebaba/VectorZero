@@ -64,6 +64,8 @@ enum class SurfacePalette : std::uint8_t
 
 /// The seeds a procedural surface takes: one less than the span the shader unpacks them by.
 inline constexpr std::uint32_t SURFACE_SEED_SPAN = 4096;
+/// What a near surface's palette carries on top of its own number, where its ground has relief (NearBodyView::relief).
+inline constexpr std::uint32_t SURFACE_RELIEF_SPAN = 8;
 
 /// The star's animation (StarPS.hlsl) repeats over this many seconds of the wall clock: the caller
 /// sends its time into the period, and every motion turns a whole number of times in it (ADR-043).
@@ -193,6 +195,7 @@ struct NearBodyView
   std::array<float, 2> axisOffsetPixels = {0.0f, 0.0f};
   float focalPixels = 1.0f;
   float distanceRadii = 2.0f;
+  bool relief = false; // the ground's craters and ridges, where the renderer draws them (Renderer::SetRelief, D456)
 };
 
 /// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.
