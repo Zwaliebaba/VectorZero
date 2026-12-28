@@ -234,6 +234,9 @@
     <CopyFileToFolders Include="..\..\GameData\Audio\VentHiss.wav">
       <Filter>Audio</Filter>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="Fixtures\BackdropBehindPreview.png">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\BackdropPreview.png">
       <Filter>Models</Filter>
     </CopyFileToFolders>

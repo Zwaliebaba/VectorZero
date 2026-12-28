@@ -37,8 +37,8 @@ struct LaunchParse
 ///   --run <folder>  the run folder, so that one run can live in a folder both devices reach;
 ///   --dev           offers the developer controls;
 ///   --software      selects WARP for diagnostics, only with --dev;
-///   --frame-log     writes each frame's CPU and GPU time, its glyph count and the station's pass on the GPU to
-///                   the debugger, as "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms", which the
+///   --frame-log     writes each frame's CPU and GPU time, its glyph count and the station's pass and the sky on the GPU to
+///                   the debugger, as "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms", which the
 ///                   application smoke test reads and a device is measured by (ADR-072); without it a run writes
 ///                   nothing a frame;
 ///   --measure-lights  runs the measure of the lamps' lights once the station is read (ADR-078, LightBench.h) and writes

@@ -492,7 +492,7 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba, _window=None):
   return Image.fromarray(pixels)
 
 
-# BackdropPS.hlsl's (D364, D441): empty space, the band of starlight, its dust and its gas, and the stars' power law and knee.
+# NebulaPS.hlsl's and BackdropPS.hlsl's (D364, D441, D446): empty space, the band of starlight, its dust and its gas, and the stars' power law and knee.
 NEBULA_SCALE = 5.4
 BAND_STRETCH = 0.8
 BACKDROP_SKY = np.array([0.007, 0.008, 0.012])
@@ -547,7 +547,7 @@ def BackdropHash3(_point):
 
 
 def BackdropNoise(_point):
-  # BackdropPS.hlsl's Noise, on BackdropHash.
+  # NebulaPS.hlsl's Noise, on BackdropHash.
   cell = np.floor(_point)
   f = Frac(_point)
   w = f * f * (3 - 2 * f)
@@ -560,7 +560,7 @@ def BackdropNoise(_point):
 
 
 def BackdropFractal(_point, _octaves):
-  # BackdropPS.hlsl's Fractal: _octaves octaves, each turned from the last.
+  # NebulaPS.hlsl's Fractal: _octaves octaves, each turned from the last.
   total = np.zeros(_point.shape[:-1])
   weight, whole, p = 0.5, 0.0, _point
   for _ in range(_octaves):
@@ -639,7 +639,7 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis, _starFoc
 
 
 def BackdropNebula(_look):
-  # BackdropPS.hlsl's nebula in each direction of _look: its colour, and its parts apart, the starlight, the rose and the
+  # NebulaPS.hlsl's nebula in each direction of _look, worked out there where the game reads it from a cube (D446): its colour, and its parts apart, the starlight, the rose and the
   # blue light and the dust's depth.
   bend = BackdropFractal(_look * (NEBULA_SCALE * 0.45) + [3.1, 0, 0], 2) - 0.5
   p = (_look + BAND_POLE * ((_look @ BAND_POLE) * BAND_STRETCH)[..., None]) * NEBULA_SCALE

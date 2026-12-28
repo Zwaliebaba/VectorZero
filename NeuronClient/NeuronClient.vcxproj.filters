@@ -271,6 +271,9 @@
     <FxCompile Include="Shader\MeshVS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
+    <FxCompile Include="Shader\NebulaPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
     <FxCompile Include="Shader\PlanetPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>

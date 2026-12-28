@@ -3,6 +3,7 @@
 #include "Renderer.h"
 
 #include "CompiledShader/BackdropPS.h"
+#include "CompiledShader/NebulaPS.h"
 #include "CompiledShader/PlanetPS.h"
 #include "CompiledShader/ShapePS.h"
 #include "CompiledShader/ShapeVS.h"
@@ -45,6 +46,28 @@ constexpr UINT BASIS_CONSTANT_COUNT = 12;
           _basis.toward[0], _basis.toward[1], _basis.toward[2], _basis.bodyDistanceRadii};
 }
 constexpr UINT QUAD_VERTICES = 4;
+
+// The table's two views: the glyph atlas (t1), first, and the sky's clouds (t2).
+constexpr UINT TABLE_CLOUDS = 1;
+constexpr UINT TABLE_VIEWS = 2;
+
+// The sky's clouds (D446, ADR-052). At this side a texel is at most two thousandths of a radian, and what is read back lies
+// within half a level of 255 of the noise itself at 99 pixels in 100. A half float holds the near-black sky's steps.
+constexpr UINT CLOUDS_SIDE_TEXELS = 1024;
+constexpr DXGI_FORMAT CLOUDS_FORMAT = DXGI_FORMAT_R16G16B16A16_FLOAT;
+// The camera of each face in a cube texture's own order, +X, -X, +Y, -Y, +Z and -Z: right is where the face's columns run,
+// up is against its rows, and toward is against the way it faces.
+constexpr std::array<ViewBasis, 6> CLOUDS_FACES = {{
+  {.right = {0.0f, 0.0f, -1.0f}, .up = {0.0f, 1.0f, 0.0f}, .toward = {-1.0f, 0.0f, 0.0f}},
+  {.right = {0.0f, 0.0f, 1.0f}, .up = {0.0f, 1.0f, 0.0f}, .toward = {1.0f, 0.0f, 0.0f}},
+  {.right = {1.0f, 0.0f, 0.0f}, .up = {0.0f, 0.0f, -1.0f}, .toward = {0.0f, -1.0f, 0.0f}},
+  {.right = {1.0f, 0.0f, 0.0f}, .up = {0.0f, 0.0f, 1.0f}, .toward = {0.0f, 1.0f, 0.0f}},
+  {.right = {1.0f, 0.0f, 0.0f}, .up = {0.0f, 1.0f, 0.0f}, .toward = {0.0f, 0.0f, -1.0f}},
+  {.right = {-1.0f, 0.0f, 0.0f}, .up = {0.0f, 1.0f, 0.0f}, .toward = {0.0f, 0.0f, 1.0f}},
+}};
+
+// A sky is timed from before its draw to after it.
+constexpr UINT SKY_QUERIES = 2;
 constexpr std::uint64_t INSTANCE_ALIGNMENT = 256;
 constexpr std::uint64_t CONSTANT_BUFFER_ALIGNMENT = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
 
@@ -109,13 +132,15 @@ constexpr std::array<const char*, 5> DRAW_GROUP_NAMES = {"Draw Backdrop", "Draw 
 bool Renderer::Create(GraphicsDevice& _device) noexcept
 {
   m_device = _device.Device();
+  CreateSkyTimestamps(_device);
   return m_ring.Create(m_device) && CreateRootSignature() &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_ShapePS, sizeof(g_ShapePS), m_shapePipeline) &&
-         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_planetPipeline, false, true) &&
-         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_starPipeline, false, true) &&
-         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_coronaPipeline, true, true) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_planetPipeline, false, PipelineTarget::Linear) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_starPipeline, false, PipelineTarget::Linear) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_coronaPipeline, true, PipelineTarget::Linear) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_BackdropPS, sizeof(g_BackdropPS), m_backdropPipeline) &&
-         CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas();
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_NebulaPS, sizeof(g_NebulaPS), m_cloudsPipeline, false, PipelineTarget::Clouds) &&
+         CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas() && CreateClouds();
 }
 
 bool Renderer::CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips)
@@ -136,6 +161,12 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
     const std::uint64_t pitch = AlignUp(upload.width, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
     bytes += UploadRing::Reserve(pitch * upload.height, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
   }
+  const bool drawsClouds = !m_cloudsDrawn && std::ranges::contains(_draw.Batches(), BatchKind::Backdrop, &Batch::kind);
+  if (drawsClouds)
+  {
+    bytes += UploadRing::Reserve(sizeof(ShapeInstance), INSTANCE_ALIGNMENT);
+  }
+  ReadSkyTimestamps(_frame.frameIndex);
   if (m_meshes.Ready())
   {
     // A mesh pass's scene is a constant buffer (ADR-072), and its lights, their indices and views buffers (ADR-078).
@@ -167,6 +198,19 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
     return false;
   }
   TransitionAtlas(commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  if (drawsClouds)
+  {
+    // The first sky the renderer draws has its clouds drawn before it, for good (D446).
+    constexpr float SIDE = static_cast<float>(CLOUDS_SIDE_TEXELS);
+    const ShapeInstance face = {.x1 = SIDE, .y1 = SIDE, .radius = SIDE * 0.5f, .kind = ShapeKind::Backdrop};
+    const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> instance = Upload(m_ring, &face, 1);
+    if (!instance.has_value())
+    {
+      return false;
+    }
+    DrawClouds(commandList, *instance);
+    commandList->OMSetRenderTargets(1, &_frame.renderTarget, FALSE, nullptr);
+  }
 
   const D3D12_VIEWPORT viewport = {0.0f, 0.0f, static_cast<float>(_frame.widthPixels), static_cast<float>(_frame.heightPixels), 0.0f, 1.0f};
   const D3D12_RECT scissor = {0, 0, static_cast<LONG>(_frame.widthPixels), static_cast<LONG>(_frame.heightPixels)};
@@ -298,9 +342,109 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
       bound = pipeline;
     }
     commandList->SetGraphicsRootShaderResourceView(ROOT_INSTANCES, address);
+    // Only the frame's first sky is timed.
+    const bool timed = batch.kind == BatchKind::Backdrop && m_skyTimestampHeap != nullptr && !m_skyTimestampsWritten[_frame.frameIndex];
+    const UINT firstQuery = _frame.frameIndex * SKY_QUERIES;
+    if (timed)
+    {
+      commandList->EndQuery(m_skyTimestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery);
+    }
     commandList->DrawInstanced(QUAD_VERTICES, static_cast<UINT>(count), 0, 0);
+    if (timed)
+    {
+      commandList->EndQuery(m_skyTimestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery + 1);
+      commandList->ResolveQueryData(m_skyTimestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstQuery, SKY_QUERIES,
+                                    m_skyTimestampReadback.Get(), static_cast<UINT64>(firstQuery) * sizeof(std::uint64_t));
+      m_skyTimestampsWritten[_frame.frameIndex] = true;
+    }
   }
   return true;
+}
+
+void Renderer::DrawClouds(ID3D12GraphicsCommandList* _commandList, std::uint64_t _face) noexcept
+{
+  const GpuScope event(_commandList, "Draw Clouds");
+  constexpr float SIDE = static_cast<float>(CLOUDS_SIDE_TEXELS);
+  const D3D12_VIEWPORT viewport = {0.0f, 0.0f, SIDE, SIDE, 0.0f, 1.0f};
+  const D3D12_RECT scissor = {0, 0, static_cast<LONG>(CLOUDS_SIDE_TEXELS), static_cast<LONG>(CLOUDS_SIDE_TEXELS)};
+  _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+  _commandList->SetPipelineState(m_cloudsPipeline.Get());
+  _commandList->SetGraphicsRootShaderResourceView(ROOT_INSTANCES, _face);
+  _commandList->RSSetViewports(1, &viewport);
+  _commandList->RSSetScissorRects(1, &scissor);
+  _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+  const UINT targetBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+  D3D12_CPU_DESCRIPTOR_HANDLE target = m_cloudsTargetHeap->GetCPUDescriptorHandleForHeapStart();
+  for (const ViewBasis& face : CLOUDS_FACES)
+  {
+    const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(face);
+    std::array<float, ROOT_CONSTANT_COUNT> constants = {SIDE, SIDE, 0.0f, 0.0f};
+    std::copy(basis.begin(), basis.end(), constants.begin() + BASIS_CONSTANT_OFFSET);
+    _commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
+    _commandList->OMSetRenderTargets(1, &target, FALSE, nullptr);
+    _commandList->DrawInstanced(QUAD_VERTICES, 1, 0, 0);
+    target.ptr += targetBytes;
+  }
+  const D3D12_RESOURCE_BARRIER barrier =
+    Transition(m_clouds.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  _commandList->ResourceBarrier(1, &barrier);
+  m_cloudsDrawn = true;
+}
+
+void Renderer::CreateSkyTimestamps(GraphicsDevice& _device) noexcept
+{
+  if (FAILED(_device.Queue()->GetTimestampFrequency(&m_timestampFrequency)) || m_timestampFrequency == 0)
+  {
+    return;
+  }
+  D3D12_QUERY_HEAP_DESC heapDesc = {};
+  heapDesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+  heapDesc.Count = SwapChain::FRAME_COUNT * SKY_QUERIES;
+  if (FAILED(m_device->CreateQueryHeap(&heapDesc, IID_PPV_ARGS(&m_skyTimestampHeap))))
+  {
+    m_skyTimestampHeap.Reset();
+    return;
+  }
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_READBACK};
+  D3D12_RESOURCE_DESC buffer = {};
+  buffer.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+  buffer.Width = sizeof(std::uint64_t) * SwapChain::FRAME_COUNT * SKY_QUERIES;
+  buffer.Height = 1;
+  buffer.DepthOrArraySize = 1;
+  buffer.MipLevels = 1;
+  buffer.SampleDesc.Count = 1;
+  buffer.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  if (FAILED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &buffer, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                               IID_PPV_ARGS(&m_skyTimestampReadback))))
+  {
+    m_skyTimestampHeap.Reset();
+  }
+}
+
+void Renderer::ReadSkyTimestamps(std::uint32_t _frameIndex) noexcept
+{
+  // The frame's index comes round once the GPU has finished with it, so its two timestamps are resolved.
+  m_lastSkyGpuMilliseconds.reset();
+  if (!m_skyTimestampsWritten[_frameIndex])
+  {
+    return;
+  }
+  m_skyTimestampsWritten[_frameIndex] = false;
+  const SIZE_T first = static_cast<SIZE_T>(_frameIndex) * SKY_QUERIES * sizeof(std::uint64_t);
+  const D3D12_RANGE readRange = {first, first + SKY_QUERIES * sizeof(std::uint64_t)};
+  void* mapped = nullptr;
+  if (FAILED(m_skyTimestampReadback->Map(0, &readRange, &mapped)))
+  {
+    return;
+  }
+  std::array<std::uint64_t, SKY_QUERIES> ticks = {};
+  std::memcpy(ticks.data(), static_cast<const std::byte*>(mapped) + first, sizeof(ticks));
+  const D3D12_RANGE nothingWritten = {0, 0};
+  m_skyTimestampReadback->Unmap(0, &nothingWritten);
+  if (ticks[1] >= ticks[0])
+  {
+    m_lastSkyGpuMilliseconds = static_cast<double>(ticks[1] - ticks[0]) * 1000.0 / static_cast<double>(m_timestampFrequency);
+  }
 }
 
 bool Renderer::UploadGlyphs(ID3D12GraphicsCommandList* _commandList, const TextSystem& _text) noexcept
@@ -360,8 +504,8 @@ bool Renderer::CreateRootSignature() noexcept
 {
   D3D12_DESCRIPTOR_RANGE atlasRange = {};
   atlasRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-  atlasRange.NumDescriptors = 1;
-  atlasRange.BaseShaderRegister = 1; // t1
+  atlasRange.NumDescriptors = TABLE_VIEWS;
+  atlasRange.BaseShaderRegister = 1; // t1, the atlas, and t2, the sky's clouds
   atlasRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
   std::array<D3D12_ROOT_PARAMETER, 3> parameters = {};
@@ -378,9 +522,25 @@ bool Renderer::CreateRootSignature() noexcept
   parameters[ROOT_ATLAS].DescriptorTable.pDescriptorRanges = &atlasRange;
   parameters[ROOT_ATLAS].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
+  // The sky's clouds are read between texels, and across the cube's edges.
+  const D3D12_STATIC_SAMPLER_DESC cloudsSampler = {
+    .Filter = D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT,
+    .AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+    .AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+    .AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+    .MaxAnisotropy = 1,
+    .ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER,
+    .BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK,
+    .MaxLOD = D3D12_FLOAT32_MAX,
+    .ShaderRegister = 0, // s0
+    .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
+  };
+
   D3D12_ROOT_SIGNATURE_DESC desc = {};
   desc.NumParameters = static_cast<UINT>(parameters.size());
   desc.pParameters = parameters.data();
+  desc.NumStaticSamplers = 1;
+  desc.pStaticSamplers = &cloudsSampler;
   desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS | D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS |
                D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
 
@@ -395,15 +555,16 @@ bool Renderer::CreateRootSignature() noexcept
 }
 
 bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexBytes, const void* _pixelShader, std::size_t _pixelBytes,
-                              Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline, bool _additive, bool _linear) noexcept
+                              Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline, bool _additive, PipelineTarget _target) noexcept
 {
   // Every state is spelled out: several of D3D12's enums have no zero value, so a zeroed
   // description is not a default but an invalid one.
 
   // Premultiplied alpha: what is drawn covers what is behind it by its own alpha. Additive: what is
-  // drawn is added to what is behind it, whose alpha stays as it was (the corona, ADR-043).
+  // drawn is added to what is behind it, whose alpha stays as it was (the corona, ADR-043). The sky's
+  // clouds are written as they are, since their alpha is the dust's depth (D446).
   const D3D12_RENDER_TARGET_BLEND_DESC blend = {
-    .BlendEnable = TRUE,
+    .BlendEnable = _target == PipelineTarget::Clouds ? FALSE : TRUE,
     .LogicOpEnable = FALSE,
     .SrcBlend = D3D12_BLEND_ONE,
     .DestBlend = _additive ? D3D12_BLEND_ONE : D3D12_BLEND_INV_SRC_ALPHA,
@@ -444,6 +605,15 @@ bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexByte
     .BackFace = keep,
   };
 
+  DXGI_FORMAT format = SwapChain::BACK_BUFFER_FORMAT;
+  if (_target == PipelineTarget::Linear)
+  {
+    format = SwapChain::LINEAR_TARGET_FORMAT;
+  }
+  else if (_target == PipelineTarget::Clouds)
+  {
+    format = CLOUDS_FORMAT;
+  }
   const D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {
     .pRootSignature = m_rootSignature.Get(),
     .VS = {_vertexShader, _vertexBytes},
@@ -456,7 +626,7 @@ bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexByte
     .DepthStencilState = depthStencil,
     .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
     .NumRenderTargets = 1,
-    .RTVFormats = {_linear ? SwapChain::LINEAR_TARGET_FORMAT : SwapChain::BACK_BUFFER_FORMAT},
+    .RTVFormats = {format},
     .SampleDesc = {1, 0},
   };
   return SUCCEEDED(m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&_outPipeline)));
@@ -482,7 +652,7 @@ bool Renderer::CreateAtlas() noexcept
 
   D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
   heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-  heapDesc.NumDescriptors = 1;
+  heapDesc.NumDescriptors = TABLE_VIEWS;
   heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
   if (FAILED(m_device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_atlasHeap))))
   {
@@ -495,6 +665,56 @@ bool Renderer::CreateAtlas() noexcept
   view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
   view.Texture2D.MipLevels = 1;
   m_device->CreateShaderResourceView(m_atlas.Get(), &view, m_atlasHeap->GetCPUDescriptorHandleForHeapStart());
+  return true;
+}
+
+bool Renderer::CreateClouds() noexcept
+{
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
+  D3D12_RESOURCE_DESC desc = {};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  desc.Width = CLOUDS_SIDE_TEXELS;
+  desc.Height = CLOUDS_SIDE_TEXELS;
+  desc.DepthOrArraySize = static_cast<UINT16>(CLOUDS_FACES.size());
+  desc.MipLevels = 1;
+  desc.Format = CLOUDS_FORMAT;
+  desc.SampleDesc.Count = 1;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+  desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+  if (FAILED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr,
+                                               IID_PPV_ARGS(&m_clouds))))
+  {
+    return false;
+  }
+
+  D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+  heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+  heapDesc.NumDescriptors = static_cast<UINT>(CLOUDS_FACES.size());
+  if (FAILED(m_device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_cloudsTargetHeap))))
+  {
+    return false;
+  }
+  const UINT targetBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+  D3D12_CPU_DESCRIPTOR_HANDLE target = m_cloudsTargetHeap->GetCPUDescriptorHandleForHeapStart();
+  for (UINT face = 0; face < heapDesc.NumDescriptors; ++face)
+  {
+    D3D12_RENDER_TARGET_VIEW_DESC view = {};
+    view.Format = CLOUDS_FORMAT;
+    view.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
+    view.Texture2DArray.FirstArraySlice = face;
+    view.Texture2DArray.ArraySize = 1;
+    m_device->CreateRenderTargetView(m_clouds.Get(), &view, target);
+    target.ptr += targetBytes;
+  }
+
+  D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
+  view.Format = CLOUDS_FORMAT;
+  view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
+  view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  view.TextureCube.MipLevels = 1;
+  D3D12_CPU_DESCRIPTOR_HANDLE table = m_atlasHeap->GetCPUDescriptorHandleForHeapStart();
+  table.ptr += static_cast<SIZE_T>(TABLE_CLOUDS) * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+  m_device->CreateShaderResourceView(m_clouds.Get(), &view, table);
   return true;
 }
 

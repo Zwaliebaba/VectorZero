@@ -691,6 +691,7 @@ bool Client::Redraw()
   m_stats.cpuMilliseconds = std::max(0.0, wallMilliseconds - m_swapChain.LastWaitMilliseconds());
   m_stats.gpuMilliseconds = m_swapChain.LastGpuMilliseconds();
   m_stats.meshGpuMilliseconds = m_renderer.LastMeshGpuMilliseconds();
+  m_stats.skyGpuMilliseconds = m_renderer.LastSkyGpuMilliseconds();
   m_stats.glyphs = m_renderer.LastGlyphCount();
   if (m_lightBench.has_value())
   {
@@ -714,14 +715,14 @@ bool Client::Redraw()
   }
   // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it, a device is
   // measured by it (ADR-072), and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time
-  // frames. The station's pass is its own GPU time, "-" in a frame that drew no station or where the queue cannot time.
+  // frames. The station's pass and the sky are their own GPU time, "-" in a frame that drew none or where the queue cannot time.
   if (m_options.frameLog)
   {
     const auto milliseconds = [](const std::optional<double>& _value)
     { return _value.has_value() ? std::format(L"{:.3f}", *_value) : std::wstring(L"-"); };
-    const std::wstring line =
-      std::format(L"Vector:Zero frame: CPU {:.3f} ms, GPU {} ms, {} glyphs, station {} ms\n", m_stats.cpuMilliseconds,
-                  milliseconds(m_stats.gpuMilliseconds), m_stats.glyphs, milliseconds(m_stats.meshGpuMilliseconds));
+    const std::wstring line = std::format(L"Vector:Zero frame: CPU {:.3f} ms, GPU {} ms, {} glyphs, station {} ms, sky {} ms\n",
+                                          m_stats.cpuMilliseconds, milliseconds(m_stats.gpuMilliseconds), m_stats.glyphs,
+                                          milliseconds(m_stats.meshGpuMilliseconds), milliseconds(m_stats.skyGpuMilliseconds));
     OutputDebugStringW(line.c_str());
   }
 
