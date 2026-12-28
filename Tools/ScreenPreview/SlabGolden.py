@@ -39,6 +39,8 @@ SCENARIOS = (('textured-slab', 'TexturedSlabPreview.png'), ('textured-slab-bare'
 
 
 def Main():
+  # The slab's scenes say for themselves whether they are drawn with the lit rooms.
+  Render.os.environ['SCREEN_PREVIEW_LIT_ROOMS'] = '0'
   if subprocess.run([sys.executable, str(HERE / 'Build.py')]).returncode != 0:
     return 1
   with tempfile.TemporaryDirectory() as directory:

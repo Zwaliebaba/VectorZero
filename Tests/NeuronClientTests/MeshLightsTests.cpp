@@ -161,31 +161,33 @@ public:
 
   TEST_METHOD(APartTakesTheStrongestLightsThatReachIt)
   {
-    // Ten lights in a row along +X, 3 m apart, each reaching 31.6 m; a part at the origin, one beyond them all, and a glow.
-    ModelTable table = Boxes(12, 10, 1'000.0f);
-    table.parts[11].glow = true;
+    // Two lights more than the limit in a row along +X, 0.25 m apart from 5 m out, each reaching 31.6 m; a part at the
+    // origin, one beyond them all, and a glow.
+    constexpr std::uint32_t LIGHTS = NeuronClient::MESH_LIGHTS_PER_PART + 2;
+    ModelTable table = Boxes(LIGHTS + 2, LIGHTS, 1'000.0f);
+    table.parts[LIGHTS + 1].glow = true;
     std::vector<MeshInstance> instances;
-    instances.reserve(13);
-    for (std::uint32_t at = 0; at < 10; ++at)
+    instances.reserve(LIGHTS + 3);
+    for (std::uint32_t at = 0; at < LIGHTS; ++at)
     {
-      instances.push_back(At(at, 3.0f * static_cast<float>(at + 1), 0.0f, 0.0f));
+      instances.push_back(At(at, 5.0f + 0.25f * static_cast<float>(at), 0.0f, 0.0f));
     }
-    instances.push_back(At(10, 0.0f, 0.0f, 0.0f));
-    instances.push_back(At(11, 0.0f, 0.0f, 0.0f));
-    instances.push_back(At(10, 200.0f, 0.0f, 0.0f));
+    instances.push_back(At(LIGHTS, 0.0f, 0.0f, 0.0f));
+    instances.push_back(At(LIGHTS + 1, 0.0f, 0.0f, 0.0f));
+    instances.push_back(At(LIGHTS, 200.0f, 0.0f, 0.0f));
     const std::vector<MeshLight> lights = NeuronClient::MeshLightsOf(table, instances, SCALE);
-    Assert::AreEqual(std::size_t{10}, lights.size());
+    Assert::AreEqual(std::size_t{LIGHTS}, lights.size());
     const NeuronClient::MeshLightAssignment assignment = NeuronClient::AssignMeshLights(table, instances, lights);
 
-    const MeshInstance& middle = instances[10];
+    const MeshInstance& middle = instances[LIGHTS];
     Assert::AreEqual(std::uint16_t{NeuronClient::MESH_LIGHTS_PER_PART}, middle.lightCount);
     for (std::uint32_t at = 0; at < NeuronClient::MESH_LIGHTS_PER_PART; ++at)
     {
       Assert::AreEqual(at, assignment.indices[middle.lightFirst + at], L"the nearest first");
     }
-    Assert::AreEqual(std::uint16_t{0}, instances[11].lightCount, L"a glow is lit by none");
-    Assert::AreEqual(std::uint16_t{0}, instances[12].lightCount, L"beyond every reach");
-    Assert::AreEqual(10u, assignment.mostMet);
+    Assert::AreEqual(std::uint16_t{0}, instances[LIGHTS + 1].lightCount, L"a glow is lit by none");
+    Assert::AreEqual(std::uint16_t{0}, instances[LIGHTS + 2].lightCount, L"beyond every reach");
+    Assert::AreEqual(LIGHTS, assignment.mostMet);
     Assert::IsTrue(assignment.capped >= 1u);
   }
 

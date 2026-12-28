@@ -65,6 +65,16 @@ public:
     return m_meshes.DepthFirst();
   }
 
+  /// The most lamps that light one part (MeshPipeline::SetLightsPerPart).
+  void SetLightsPerPart(std::uint32_t _most) noexcept
+  {
+    m_meshes.SetLightsPerPart(_most);
+  }
+  [[nodiscard]] std::uint32_t LightsPerPart() const noexcept
+  {
+    return m_meshes.LightsPerPart();
+  }
+
   /// Records _draw into the open frame. False when the frame's upload memory could not be had, in
   /// which case nothing was recorded.
   [[nodiscard]] bool Record(const FrameTarget& _frame, const DrawList& _draw, TextSystem& _text);

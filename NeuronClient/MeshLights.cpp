@@ -226,7 +226,7 @@ MeshLightAssignment AssignMeshLights(const ModelTable& _table, std::span<MeshIns
   MeshLightAssignment assignment;
   std::vector<std::pair<float, std::uint32_t>> met;
   met.reserve(_lights.size());
-  assignment.indices.reserve(_instances.size() * MESH_LIGHTS_PER_PART);
+  assignment.indices.reserve(_instances.size() * std::min<std::size_t>(_lights.size(), MESH_LIGHTS_PER_PART));
   for (MeshInstance& instance : _instances)
   {
     instance.lightFirst = static_cast<std::uint32_t>(assignment.indices.size());

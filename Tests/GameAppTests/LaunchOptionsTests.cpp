@@ -88,30 +88,37 @@ public:
     Assert::IsTrue(Held(ParseLaunchOptions(alone, {}).options).frameLog);
   }
 
-  TEST_METHOD(TheLitRoomsAreExplicitAndRequireDeveloperMode)
+  TEST_METHOD(TheStationsLookIsOnAndOnlyADeveloperTurnsAPartOfItOff)
   {
-    // ADR-072, amended 18 December 2026: the look is the owner's to judge on a device before it is the look.
-    const std::vector<std::wstring> normal = {L"--dev", L"--run", L"review"};
-    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).litRooms);
-    const std::vector<std::wstring> lit = {L"--lit-rooms", L"--run", L"review", L"--dev"};
-    Assert::IsTrue(Held(ParseLaunchOptions(lit, {}).options).litRooms);
-    const std::vector<std::wstring> refused = {L"--lit-rooms", L"--run", L"review"};
-    const LaunchParse parse = ParseLaunchOptions(refused, {});
-    Assert::IsFalse(parse.options.has_value());
-    Assert::IsTrue(parse.error.find(L"--lit-rooms") != std::wstring::npos);
-  }
+    // D453, D454: the lit rooms, the depth first, four samples and every lamp are what a launch draws; a switch takes one
+    // away, to measure what it costs.
+    const std::vector<std::wstring> normal = {L"--run", L"review"};
+    const GameApp::LaunchOptions shipped = Held(ParseLaunchOptions(normal, {}).options);
+    Assert::IsTrue(shipped.litRooms && shipped.depthFirst && shipped.fourSamples);
+    Assert::AreEqual(NeuronClient::MESH_LIGHTS_PER_PART, shipped.lampsPerPart);
 
-  TEST_METHOD(TheDepthFirstIsExplicitAndRequiresDeveloperMode)
-  {
-    // ADR-072, amended 18 December 2026: what the depth drawn first saves is measured on a device before it is the pass.
-    const std::vector<std::wstring> normal = {L"--dev", L"--run", L"review"};
-    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).depthFirst);
-    const std::vector<std::wstring> first = {L"--depth-first", L"--run", L"review", L"--dev"};
-    Assert::IsTrue(Held(ParseLaunchOptions(first, {}).options).depthFirst);
-    const std::vector<std::wstring> refused = {L"--depth-first", L"--run", L"review"};
-    const LaunchParse parse = ParseLaunchOptions(refused, {});
-    Assert::IsFalse(parse.options.has_value());
-    Assert::IsTrue(parse.error.find(L"--depth-first") != std::wstring::npos);
+    const std::vector<std::wstring> plain = {L"--no-lit-rooms", L"--no-depth-first", L"--no-msaa", L"--lamps", L"8",
+                                             L"--run",          L"review",           L"--dev"};
+    const GameApp::LaunchOptions measured = Held(ParseLaunchOptions(plain, {}).options);
+    Assert::IsFalse(measured.litRooms || measured.depthFirst || measured.fourSamples);
+    Assert::AreEqual(8u, measured.lampsPerPart);
+
+    for (const std::vector<std::wstring>& alone :
+         {std::vector<std::wstring>{L"--no-lit-rooms"}, {L"--no-depth-first"}, {L"--no-msaa"}, {L"--lamps", L"8"}})
+    {
+      std::vector<std::wstring> refused = normal;
+      refused.insert(refused.end(), alone.begin(), alone.end());
+      const LaunchParse parse = ParseLaunchOptions(refused, {});
+      Assert::IsFalse(parse.options.has_value());
+      Assert::IsTrue(parse.error.find(alone.front()) != std::wstring::npos);
+      refused.emplace_back(L"--dev");
+      Assert::IsTrue(ParseLaunchOptions(refused, {}).options.has_value());
+    }
+    for (const wchar_t* const most : {L"0", L"65", L"all", L""})
+    {
+      const std::vector<std::wstring> refused = {L"--dev", L"--run", L"review", L"--lamps", most};
+      Assert::IsFalse(ParseLaunchOptions(refused, {}).options.has_value());
+    }
   }
 
   TEST_METHOD(AwayMovesAResumedRunsClockOnOnlyForADeveloper)

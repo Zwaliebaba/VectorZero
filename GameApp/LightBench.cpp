@@ -292,6 +292,9 @@ std::string LightBench::Json(const LightBenchDevice& _device) const
     R"("drag": {{"frames": {}, "radiansPerFrame": {}, "remakeMilliseconds": {}, "gpuFrameMilliseconds": {}, "litPassMilliseconds": {}}}}})",
     m_latest.starShadowBytes, m_latest.starTexelMeters[0], m_latest.starTexelMeters[1], m_latest.starDepthMeters, Spread(m_starAtRest),
     LIGHT_BENCH_DRAG_FRAMES, LIGHT_BENCH_DRAG_RADIANS_PER_FRAME, Spread(m_dragStar), Spread(m_dragGpu), Spread(m_dragLit));
+  // The parts that the limit the measure ran under keeps from some of their lamps.
+  const auto capped = std::ranges::count_if(m_instances, [&_device](const NeuronClient::MeshInstance& _instance)
+                                            { return _instance.lightCount > _device.lightsPerPart; });
   return std::format(
     "{{\n"
     "  \"measure\": \"{}\",\n"
@@ -310,9 +313,9 @@ std::string LightBench::Json(const LightBenchDevice& _device) const
                            : "the lamps' lights and their shadows (ADR-078, D319)",
     Escaped(_device.adapter), _device.widthPixels, _device.heightPixels, _device.multisampled ? "true" : "false",
     _device.depthFirst ? "true" : "false", _device.litRooms ? "true" : "false", m_instances.size(), m_lit.lights.size(),
-    NeuronClient::MESH_LIGHTS_PER_PART, m_lit.assignment.mostMet, m_lit.assignment.capped, m_latest.shadowSlices, m_latest.shadowBytes,
-    m_latest.shadowFaults, m_wall.size(), Spread(m_wall), Spread(m_gpu), Spread(m_shadow), Spread(m_litPass), m_firstMake, m_changes.size(),
-    m_changeViews, changes, Spread(m_changes), textures, star);
+    _device.lightsPerPart, m_lit.assignment.mostMet, capped, m_latest.shadowSlices, m_latest.shadowBytes, m_latest.shadowFaults,
+    m_wall.size(), Spread(m_wall), Spread(m_gpu), Spread(m_shadow), Spread(m_litPass), m_firstMake, m_changes.size(), m_changeViews,
+    changes, Spread(m_changes), textures, star);
 }
 
 } // namespace GameApp

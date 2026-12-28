@@ -9,7 +9,7 @@
 2. Download `VectorZero-Release-x64` and `VectorZero-Release-ARM64` from the foot of the run's page. Each holds `VectorZero.exe`, `msquic.dll` and the folder `GameData` with `Models` and `Audio`. Unpack the whole zip and keep them together: without `Audio` the game runs silent.
 3. A machine without Visual Studio also needs Microsoft's Visual C++ v14 Redistributable, for x64 or ARM64 as the machine is ([Microsoft's downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)). Without it Windows names a missing DLL, such as `VCRUNTIME140.dll`, and the game does not start.
 
-Section 4's four samples need a changed build, and section 5's textures a checkout with Python: neither is in the download.
+Section 5's textures need a checkout with Python: they are not in the download.
 
 **Locally**, with Visual Studio 2026, build `VectorZero.slnx` for `Release|x64` and `Release|ARM64`, after `msbuild VectorZero.slnx /t:Restore /p:RestorePackagesConfig=true`. The output is `<Platform>\Release\VectorZero.exe`; the ARM64 build runs only on the tablet.
 
@@ -56,10 +56,11 @@ ADR-072, "The cost of a frame". Plan C-14 names what is open: the Shield's figur
 Launch `VectorZero.exe --frame-log` under a debugger or DebugView with its output saved, on the device's own screen, and open the home base's Outpost tab. Each line is `Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms`; the GPU's times come two frames late.
 
 1. **Turning:** drag across the station for ten seconds or more. **At rest:** let go and take the last four frames before the screen stops asking. Take the mean and the most of each column.
-2. Do both on x64 with four samples off, and on the tablet with them off and on. Four samples need a build with `STATION_MULTISAMPLE` true in `GameApp/Client.cpp`.
-3. **The Shield's glow:** with a Shield built, the mean of 120 frames at rest with it on screen, and again during a strike, on both devices, four samples off and on (ADR-072, "The glow, not yet measured"). 
+2. Do both on each device as the game ships, and again with `--dev --no-msaa`, which draws at one sample a pixel.
+3. **The Shield's glow:** with a Shield built, the mean of 120 frames at rest with it on screen, and again during a strike, on both devices, with `--dev --no-msaa` and without (ADR-072, "The glow, not yet measured"). 
 4. **The battery (D306):** on the tablet, on battery, an hour with a built Shield on screen and nothing else moving, then an hour with it off screen. Write down the share of the battery each took.
-5. **Judge on the tablet** whether the fine parts, the truss most of all, alias without four samples and whether four are enough, and the video memory the depth and four-sample targets take. **Decide** whether four samples ship (ADR-072; Plan C-23).
+5. **Judge on the tablet** whether the fine parts, the truss most of all, are smooth enough at the four samples that now ship (D453), and note the video memory in Task Manager.
+6. **The full station's cost (D453, D454).** Run `--measure-lights` as the game ships, then with `--dev --lamps 8`, `--dev --no-msaa`, `--dev --no-lit-rooms` and `--dev --no-depth-first` in turn. Expect `gpuFrameMilliseconds` under 16.7 at rest. Four samples, the lit rooms and every lamp have never been measured together, and the full station may miss it on the tablet: then the run that comes under says which one to give up. Send the five files.
 
 Record: the figures go to ADR-072's tables; the decision to the leader, who logs it.
 
@@ -69,10 +70,10 @@ ADR-078, ADR-079 and ADR-080 (D319, D320, D321; Plan C-30, C-31, C-33). The game
 
 1. **Lamps and star's shadows:** `VectorZero.exe --measure-lights` (or **Measure the lamps' lights** on the developer page), three times on each machine. It writes `LightMeasure-<date>-<time>.json` to the run folder. A red line naming lights with no shadow map should not appear.
 2. **Textures:** `python Tools\StationModels\MakeTextureMeasure.py C:\VZ\TextureMeasure` (never into `GameData`), then `VectorZero.exe --measure-textures C:\VZ\TextureMeasure`, three times on each machine, and `--measure-lights` once on the same build for the figures without images.
-3. **The light limit of 8 a part (ADR-078).** 52 of the full station's 60 parts meet more than eight lights. Judge from the pictures and figures whether eight is enough or the count or reach must come down.
+3. **Every lamp lights the parts it reaches (D454, ADR-078).** Look at a full station's shaded side: no part should be too dark beside lit lamps, and none washed out. Section 4's step 6 has the cost.
 4. **The seeds' brightness (ADR-078, Plan C-30).** Judge each part's lamps on the device and say which are too bright or too dim; you tune them in Blender.
 5. **The textures' byte budget (ADR-079, Plan C-31).** It is set when you add textures (D452), so step 2 can wait until then. From their GPU memory (about 400 MiB for the measure's 75 images by arithmetic), the mipmaps' time and the folder's reading time, set how many images, how large, and whether a normal map should be RG8 or the images compressed.
-6. **The star's shadows (ADR-080, Plan C-33).** Read `starShadow`: the pass at rest (should be none), the drag's remake as median and 95th percentile, and the map's memory. **Choose** between the 2,048² map kept, a 4,096² map (32 MiB, halves the texel), and two fixed maps (one over the core's 150 m, one over the whole). Judge the Dock's close view of a full station.
+6. **The star's shadows (ADR-080, Plan C-33).** Read `starShadow`: the pass at rest (should be none), the drag's remake as median and 95th percentile, and the map's memory. **Choose** between the 2,048² map kept, a 4,096² map (32 MiB, halves the texel), and two fixed maps (one over the core's 150 m, one over the whole). Judge the Dock's close view of a full station: if the shadows' edges look coarse, say so, and the sharper map is built and timed. You chose on 28 December 2026 to judge this on the tablet first.
 
 Record: send the files; the leader writes the figures to the three ADRs and logs your choices.
 
@@ -86,13 +87,13 @@ Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, ADR-045 and
 4. **The red (D449).** It is now `#DB7272`, 4.71:1 on a panel. On each device check that a warning reads easily as body text and is still red beside the amber.
 5. **The 3D view** (ADR-045). Its GPU cost was estimated, not measured: does it stutter on the tablet?
 6. **The models' corrections (Plan C-47 to C-54; `Reviews/2026-12-18-Models`).** None has run on a GPU, and every picture they were judged by is the software preview's. On each device judge: an unlit lamp as a dark lens; the free site and the build frame with their patterned tiles; the seat's ship's rebuilt hull; the raiders at 750 m in a siege; the accent's stronger blue and where it sits on the Guard; the radiators, pale and in slats.
-7. **The lit rooms and the depth drawn first (Plan C-47; ADR-072, "The switch").** Each is off as built and asked for on the `--dev` run by `--lit-rooms` and `--depth-first`. Judge the lit rooms' look, and take `--frame-log` with and without `--lit-rooms`, and `--measure-lights` with and without `--depth-first`, on the tablet. **Decide** whether each ships.
+7. **The lit rooms (D453).** They are on at every launch. Windows and lamps should glow amber and never turn white. Compare with `--dev --no-lit-rooms`, and say if they are too bright.
 8. **The ship's and the station's finishes (ADR-089).** They were seen on an Adreno X1-85 and never on the x64 machine's GPU. In the film, look at 20, 66, 74, 97, 110 and 118 s: a heat-stained collar, pale tank ends, sharp lettering, the bell's ribs behind the orange light, and a dark lining once it has cooled. At 57 and 103 s, before the station wakes, Command's panels and the docking sleeve show and its windows stay dark. Then compare the lit base. The frame time was not measured: section 4's figures now include it.
 9. **The planet and the moons (ADR-041).** Seen on the Adreno too, not on x64. Hollin's bands turn round three storms, Cradle has a polar rift and broken ice, and Veil, Marrow and Tessaly Reach have crater walls lit from the star. Zoom in and out slowly: detail fades near the edge and on a small disc, with no shimmer.
 10. **The sky on the map (D441).** Turn the system map right round. The bright band passes behind the tags, and only the starting angle was measured: every label must stay readable over it. Behind the station only the band's faint outskirts show.
 11. **Plating by the shader (Plan C-50; D365).** It was not compiled where it was made. Judge the plates on `hull` and `panel` at the Dock's close view and in the arrival, and note the tablet's frame time with them.
 
-Record: the two switches with the leader, who amends `UIDesignSystem.md`, ADR-072 and the log; the rest as a line each.
+Record: a line each.
 
 ## 7. Sound
 
@@ -211,8 +212,8 @@ Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 | The sky's look and its frame time | `Game/System-Map-Look.md`; ADR-052, "A natural sky (D441)" |
 | The H table filled in | `Playtests/SystemMapHardware.md`, the Result column |
 | The lit look; lines for the 3D view, the night fill and the stats column | `Game/Station.md` section 9; ADR-045, ADR-047 |
-| The station's, the glow's and the battery's figures; whether four samples ship | ADR-072; Plan C-14, C-21, C-23 |
-| The lamps' files, the limit of 8, the seeds' brightness | ADR-078; Plan C-30 |
+| The station's, the glow's and the battery's figures; the five measures of the full station | ADR-072; Plan C-14, C-21, C-23 |
+| The lamps' files, the look with every lamp, the seeds' brightness | ADR-078; Plan C-30 |
 | The textures' files and the byte budget | ADR-079; Plan C-31 |
 | The star's shadow figures, and the 2,048², 4,096² or two-map choice | ADR-080; Plan C-33 |
 | The arrival's lines and its frame times; the launch timeline | ADR-073, "Not done here"; ADR-081 |
@@ -222,7 +223,7 @@ Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 | What section 11 found | The decision named in its row, on its page under `Game/` |
 | The finishes and the planet on x64 | ADR-089, ADR-041 |
 | The film's end, the charter's line, the camera's moves and the engine seen | ADR-073; Plan C-44, C-45, C-46 |
-| The models' corrections, the two switches and the plating | ADR-072; Plan C-47 to C-54 |
+| The models' corrections, the lit rooms and the plating | ADR-072; Plan C-47 to C-54 |
 | C-40's sounds: place, level, and the world events' list | ADR-082, "Amended, 18 December 2026 (C-40)"; `Game/Sound.md` section 2 |
 
 Anything wrong goes to the leader, who fixes it before the build is cut (D339).

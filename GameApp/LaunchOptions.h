@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MeshLights.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -19,8 +21,11 @@ struct LaunchOptions
   bool measureLights = false;            // the measure of the lamps' lights, at launch, written into the run folder (ADR-078)
   std::filesystem::path measureTextures; // the folder of textured parts to measure, at launch; empty for none (ADR-079)
   std::int32_t awayDays = 0;             // only with --dev: a resumed run caught up as if left this many days more (ADR-081)
-  bool litRooms = false;                 // only with --dev: the station drawn with its lit rooms above the screen's white (ADR-072)
-  bool depthFirst = false;               // only with --dev: the station's depth drawn before it is lit (ADR-072)
+  // The station's look (D453, D454), which only --dev changes, for the measure of what each part of it costs:
+  bool litRooms = true;                                            // its lit rooms above the screen's white (ADR-072)
+  bool depthFirst = true;                                          // its depth drawn before it is lit (ADR-072)
+  bool fourSamples = true;                                         // four samples a pixel, where the device can (ADR-072)
+  std::uint32_t lampsPerPart = NeuronClient::MESH_LIGHTS_PER_PART; // the most lamps that light one part (ADR-078)
 };
 
 /// LaunchOptions, or why there are none.
@@ -48,12 +53,12 @@ struct LaunchParse
 ///                   found as TextureMeasure-<date>-<time>.json (ADR-079); not with --measure-lights;
 ///   --away <days>   only with --dev: a run restored from its save is caught up as if it had been left <days> more days,
 ///                   1 to 365, its clock moved on so; for the smoke's measure of a resumed launch (ADR-081);
-///   --lit-rooms     only with --dev: the station and the ships are drawn with their lit rooms, lit glass, windows and
-///                   a lit lamp's face at three times their light under a shoulder that keeps their amber, for the
-///                   owner's judgment of the look on a device before it is the look (ADR-072, amended 18 December 2026);
-///   --depth-first   only with --dev: the station's and the ships' depth is drawn before they are lit, so that a pixel
-///                   is lit once; for the measure of what that saves on a device, by --measure-lights with it and
-///                   without (ADR-072, amended 18 December 2026);
+///   --no-lit-rooms, --no-depth-first, --no-msaa  only with --dev: the station and the ships drawn without their lit
+///                   rooms, without their depth drawn before they are lit, or at one sample a pixel; each to measure,
+///                   by --frame-log or --measure-lights with it and without, what that part of the look costs on a
+///                   device (ADR-072, amended 28 December 2026);
+///   --lamps <most>  only with --dev: each part lit by no more than its <most> strongest lamps, 1 to
+///                   MESH_LIGHTS_PER_PART, for the same measure (ADR-078);
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is
 ///                   what a launch runs (D138). It was the first week's option before, and
 ///                   shortcuts that still pass it keep working.

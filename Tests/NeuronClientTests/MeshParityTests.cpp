@@ -209,14 +209,16 @@ template <typename Record> [[nodiscard]] std::vector<std::uint8_t> DrawOnWarp(Ne
 }
 
 /// One part of _table, _instance, under _sceneValue, drawn by the game's mesh pass on _device as the frame's pass draws it
-/// (Renderer.cpp), through the target's sRGB view; with the solids' depth drawn first where _depthFirst.
+/// (Renderer.cpp), through the target's sRGB view; with the solids' depth drawn first where _depthFirst, and at four
+/// samples a pixel where _fourSamples.
 [[nodiscard]] std::vector<std::uint8_t> DrawPass(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
                                                  const NeuronClient::MeshScene& _sceneValue, const NeuronClient::MeshInstance& _instance,
-                                                 bool _depthFirst = false)
+                                                 bool _depthFirst = false, bool _fourSamples = false)
 {
   NeuronClient::MeshPipeline pipeline;
   pipeline.SetDepthFirst(_depthFirst);
-  Assert::IsTrue(pipeline.Create(_device, _table, false), L"the mesh pipeline is made on WARP");
+  Assert::IsTrue(pipeline.Create(_device, _table, _fourSamples), L"the mesh pipeline is made on WARP");
+  Assert::IsTrue(pipeline.Multisampled() == _fourSamples, L"WARP draws at four samples where it is asked to");
   Assert::IsTrue(pipeline.DepthFirst() == _depthFirst, L"the depth is drawn first where it was asked for, and only there");
   NeuronClient::UploadRing ring;
   Assert::IsTrue(ring.Create(_device.Device()));
@@ -279,11 +281,12 @@ constexpr float SKY_CELL_PIXELS = 18.9f; // 2.5 mm at the desktop's 7.56 px/mm
                     { Assert::IsTrue(renderer.Record(_frame, draw, text), L"the renderer records the sky"); });
 }
 
-/// The slab drawn so; with its lit rooms where _litRooms, and its depth drawn first where _depthFirst.
+/// The slab drawn so; with its lit rooms where _litRooms, its depth drawn first where _depthFirst, and four samples a
+/// pixel where _fourSamples.
 [[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
-                                                 bool _litRooms = false, bool _depthFirst = false)
+                                                 bool _litRooms = false, bool _depthFirst = false, bool _fourSamples = false)
 {
-  return DrawPass(_device, _table, TexturedSlab::Scene(_table, _litRooms), TexturedSlab::Instance(), _depthFirst);
+  return DrawPass(_device, _table, TexturedSlab::Scene(_table, _litRooms), TexturedSlab::Instance(), _depthFirst, _fourSamples);
 }
 
 /// The game's picture against the preview's, in 8-bit levels: the mean absolute difference of the three channels over the
@@ -392,15 +395,41 @@ public:
     NeuronClient::GraphicsDevice device;
     Assert::IsTrue(device.Create(true), L"a WARP device");
     const NeuronClient::ModelTable table = SlabTable(false);
-    const std::vector<std::uint8_t> asBuilt = DrawSlab(device, table);
-    const std::vector<std::uint8_t> depthFirst = DrawSlab(device, table, false, true);
-    Assert::AreEqual(asBuilt.size(), depthFirst.size());
-    std::size_t differing = 0;
-    for (std::size_t at = 0; at < asBuilt.size(); ++at)
+    // At one sample a pixel, and at the four the game draws (D453).
+    for (const bool fourSamples : {false, true})
     {
-      differing += asBuilt[at] != depthFirst[at] ? std::size_t{1} : std::size_t{0};
+      const std::vector<std::uint8_t> litAlone = DrawSlab(device, table, false, false, fourSamples);
+      const std::vector<std::uint8_t> depthFirst = DrawSlab(device, table, false, true, fourSamples);
+      Assert::AreEqual(litAlone.size(), depthFirst.size());
+      std::size_t differing = 0;
+      for (std::size_t at = 0; at < litAlone.size(); ++at)
+      {
+        differing += litAlone[at] != depthFirst[at] ? std::size_t{1} : std::size_t{0};
+      }
+      Assert::AreEqual(std::size_t{0}, differing, L"bytes of the picture that the depth drawn first changed");
     }
-    Assert::AreEqual(std::size_t{0}, differing, L"bytes of the picture that the depth drawn first changed");
+  }
+
+  TEST_METHOD(FourSamplesSmoothTheSlabsEdgesAndLeaveItsFaces)
+  {
+    // D453: the resolve gives a pixel inside a face what one sample gave it, near enough, and only an edge a new colour.
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    const NeuronClient::ModelTable table = SlabTable(true);
+    const std::vector<std::uint8_t> one = DrawSlab(device, table);
+    const std::vector<std::uint8_t> four = DrawSlab(device, table, false, false, true);
+    Assert::AreEqual(one.size(), four.size());
+    std::size_t drawn = 0;
+    std::size_t moved = 0;
+    for (std::size_t at = 0; at < one.size(); at += 4)
+    {
+      const int before = one[at] + one[at + 1] + one[at + 2];
+      const int after = four[at] + four[at + 1] + four[at + 2];
+      drawn += before + after > 0 ? std::size_t{1} : std::size_t{0};
+      moved += std::abs(before - after) > 6 ? std::size_t{1} : std::size_t{0};
+    }
+    Assert::IsTrue(moved > 0, L"an edge is smoothed");
+    Assert::IsTrue(moved * 10 < drawn, L"and the faces stand as they were");
   }
 
   TEST_METHOD(TheGamesPassAndThePreviewDrawTheTexturedSlabAsAlikeAsTheBareOne)
