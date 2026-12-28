@@ -1,6 +1,6 @@
 # ADR-073 — The arrival: a new run's first launch, before the run begins
 
-Status: **draft, 15 December 2026, for the leader's review.** It records C-19 (`Design/Game/Station.md` section 5 and `Design/Archive/3DPlan.md` section 8), built from D298 as D309 amends D288. It was written and tested on Linux, where there is no Direct3D, and compiled by CI. Nothing in it has run on a GPU or on the tablet: its cost there is ADR-072's to measure, and no figure below is a frame time. **Amended for the braking burn (C-36)**, below: a new course, the engine's light, and the camera. **Amended for the film (C-39)**, below: about two minutes in cuts, the course's coast, the core's warm-up, the wreck and the music's start (D330, D333).
+Status: **draft, 15 December 2026, for the leader's review.** It records C-19 (`Design/Game/Station.md` section 5 and `Design/Archive/3DPlan.md` section 8), built from D298 as D309 amends D288. It was written and tested on Linux, where there is no Direct3D, and compiled by CI. Nothing in it had run on a GPU or on the tablet until 28 December 2026: the last section holds the film's frame times there, and no figure before it is one. **Amended for the braking burn (C-36)**, below: a new course, the engine's light, and the camera. **Amended for the film (C-39)**, below: about two minutes in cuts, the course's coast, the core's warm-up, the wreck and the music's start (D330, D333).
 
 ## Context
 
@@ -425,3 +425,32 @@ At 75.5 s, the nearest the sixth shot comes, the hatch's plate of 0.66 m measure
 **Follow-up on roughness.** ADR-089 adds the material response to the arriving ship and records the finish of its tank ends and engine. The shader still leaves the glTF metal and roughness factors unused.
 
 **Checked.** `Check.py` reads the 28 parts clean with the figures above. `TestCheck.py` passes every case, `Edits/TestEnclosed.py` passes its checks, and `Edits/Lettering.py` counts 634 triangles on lettered tiles and none to turn. `ArrivalTests`, `BaseStationTests` and `MeshParityTests` read the ship's box, the bell's figures, `Exhaust.glb` and `Plume.glb`, none of which changed; they were not run here, and neither was anything on Windows.
+
+## Amended, 28 December 2026: the display keeps the animations' pace, and the film measured on the tablet (C-12)
+
+**What was wrong.** A screen that moves asks for its next frame in 16 ms (`STATION_FRAME_MILLISECONDS`), by which the design means the display's pace (D306). `Client::Redraw` set that as a timer once the frame was done, after `Present` had already waited for the display. The timer is `SetTimer`'s, which is no finer than the system's tick, and the next frame's own work came after it. So most frames came a refresh late.
+
+**What is built.** A frame due within `STATION_FRAME_MILLISECONDS` is asked for at once, as a drag's always was, and `Present`, at a sync interval of 1, keeps the pace. It holds for everything that asks at that pace: the arrival, the station's ease, the Dock's glide, a strike on the Shield and the map's glide. A later frame is still a timer's: the Shield's drift at fifteen a second, the seat's clock and the map's stars. The screens ask as they did, so no screen's rule and no test of one changed. An animation asks for no frame while the window has not the player, so a hidden window draws none at this pace.
+
+**Measured** on the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, 2,880 x 1,920 at 60 Hz, one sample a pixel, Release|ARM64. **It ran on battery, on Windows' Balanced power plan,** and not plugged in at Best performance as the run sheet asks (`Design/Playtests/C12-RunSheet.md`, section 0). The film was played whole once before the change and once after, with `--frame-log`, each line stamped as it reached a reader of the debug output. The GPU's times are the run's after the change.
+
+| Film time, s | Frames a second, before | After | GPU, mean, ms | GPU, 95th percentile, ms | Station pass, mean, ms |
+|---|---|---|---|---|---|
+| 0 to 9.0 | 34.2 | 58.4 | 13.0 | 13.0 | 0.6 |
+| 9.0 to 26.0 | 31.7 | 41.0 | 16.7 | 19.9 | 0.9 |
+| 26.0 to 40.0 | 33.4 | 56.3 | 15.3 | 15.6 | 0.6 |
+| 40.0 to 51.0 | 33.0 | 59.2 | 14.3 | 14.4 | 0.9 |
+| 51.0 to 64.0 | 33.2 | 59.2 | 12.2 | 12.5 | 1.8 |
+| 64.0 to 76.0 | 33.3 | 56.5 | 15.0 | 15.4 | 1.9 |
+| 76.0 to 95.5 | 31.5 | 43.5 | 15.7 | 24.1 | 1.1 |
+| 95.5 to 109.2 | 33.0 | 59.1 | 12.8 | 13.6 | 2.4 |
+| 109.2 to 121.7 | 33.8 | 58.3 | 14.3 | 14.8 | 2.9 |
+| **The film** | **32.8** | **53.4** | **14.4** | **19.3** | **1.5** |
+| The sky alone, 0 to 10 | 34.1 | 58.5 | 13.2 | 14.9 | 0.6 |
+| The burn, 87.2 to 97.2 | 30.5 | 35.1 | 17.9 | 25.3 | 1.7 |
+
+Of the film's frames, 78 in 100 took two refreshes before and 87 in 100 take one now.
+
+**What is left is the GPU's.** Two shots, 9.0 to 26.0 s and 76.0 to 95.5 s, and the burn inside the second, still miss refreshes, because their frames take longer than one, 16.7 ms. The station's pass is 3 ms at most of any shot's mean, so the rest of the picture is what costs; which part of it was not measured. The whole station after the last cut, 121.7 s on, takes 16.6 ms and ran at 30 frames a second both times.
+
+**Not measured.** The tablet plugged in at Best performance, the RTX 4070 desktop, a display faster than 60 Hz, where an animation now draws at that display's rate, and what the added frames cost in battery.
