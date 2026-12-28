@@ -492,28 +492,36 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba, _window=None):
   return Image.fromarray(pixels)
 
 
-# BackdropPS.hlsl's (D364): empty space, the clouds' colours and shape, the lanes, and the stars' power law and knee.
+# BackdropPS.hlsl's (D364, D441): empty space, the band of starlight, its dust and its gas, and the stars' power law and knee.
 NEBULA_SCALE = 5.4
+BAND_STRETCH = 0.8
 BACKDROP_SKY = np.array([0.007, 0.008, 0.012])
-BACKDROP_VIOLET = np.array([0.22, 0.10, 0.34])
-BACKDROP_TEAL = np.array([0.04, 0.19, 0.25])
-CLOUD_START = 0.54
-CLOUD_SPAN = 0.22
-CLOUD_CURVE = 1.6
-SKIRT = 0.12
-FILAMENT_SCALE = 1.7
-FILAMENT_SHARE = 0.3
-LANE_START = 0.75
-LANE_FULL = 0.97
-LANE_DEPTH = 0.8
-LANE_STARS = 0.85
-STAR_CHANCE = 0.75
-STAR_FAINTEST = 0.015
+BAND_POLE = np.array([-0.8786, -0.2714, 0.3928])
+BAND_WIDTH = 0.20
+BAND_BEND = 0.35
+STARLIGHT_COOL = np.array([0.064, 0.080, 0.114])
+STARLIGHT_WARM = np.array([0.158, 0.135, 0.114])
+DUST_START = 0.40
+DUST_FULL = 0.85
+DUST_DEPTH = 3.0
+DUST_REDDENING = np.array([0.75, 1.0, 1.3])
+STAR_DUST = 0.8
+GAS_ROSE = np.array([0.27, 0.081, 0.126])
+GAS_BLUE = np.array([0.045, 0.135, 0.198])
+WISP_SHARE = 0.30
+STAR_CHANCE_OFF_BAND = 0.35
+STAR_CHANCE_IN_BAND = 1.0
+STAR_FAINTEST = 0.017
 STAR_SLOPE = 0.97
 STAR_MOST = 0.20
+FAINT_STAR_FINER = 2.6
+FAINT_STAR_CHANCE = 0.6
+FAINT_STAR_MOST = 0.07
+FAINT_STAR_CORE = 0.4
+BAND_LEAST = 0.02
 STAR_CORE_SHARE = 1.6 / 9.45**2
 STAR_ARM_SHARE = 0.35 / 9.45**2
-CROSS_BRIGHTNESS = 10.0
+CROSS_BRIGHTNESS = 40.0
 STAR_WARM = np.array([1.0, 0.80, 0.62])
 STAR_COOL = np.array([0.72, 0.84, 1.0])
 OCTAVE_TURN = np.array([[0.00, 0.80, 0.60], [-0.80, 0.36, -0.48], [-0.60, -0.48, 0.64]])
@@ -563,6 +571,11 @@ def BackdropFractal(_point, _octaves):
   return total / whole
 
 
+def Band(_offset):
+  # BackdropPS.hlsl's Band: how much of the band stands at _offset off its circle.
+  return np.exp(-(_offset / BAND_WIDTH) ** 2)
+
+
 def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis, _starFocal=0.0):
   # BackdropPS.hlsl's stars: cells of _cellPixels on the screen, each point on the sphere it is seen along,
   # searched in the eight cells nearest the pixel; a power law under a soft knee, under half a point mark's ring.
@@ -577,8 +590,9 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis, _starFoc
     cell = base + [corner & 1, (corner >> 1) & 1, (corner >> 2) & 1]
     spot = cell + BackdropHash3(cell)
     reach = np.linalg.norm(spot, axis=-1)
-    lit = (np.abs(reach - cells) < 0.5) & (BackdropHash(cell + [17.0, 3.0, 9.0]) < STAR_CHANCE)
     seen = spot / reach[..., None]
+    chance = STAR_CHANCE_OFF_BAND + (STAR_CHANCE_IN_BAND - STAR_CHANCE_OFF_BAND) * Band(seen @ BAND_POLE)
+    lit = (np.abs(reach - cells) < 0.5) & (BackdropHash(cell + [17.0, 3.0, 9.0]) < chance)
     depth = seen @ -_basis[2]
     lit = lit & (depth > 0)
     depth = np.where(depth > 0, depth, 1.0)
@@ -596,33 +610,72 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis, _starFoc
     tint = np.where(temperature < 0.5, STAR_WARM + (1.0 - STAR_WARM) * temperature * 2.0,
                     1.0 + (STAR_COOL - 1.0) * (temperature * 2.0 - 1.0))
     light = np.maximum(light, tint * np.where(lit, luminance * glow, 0.0)[..., None])
+  # The band's faint stars, in finer cells on the same sphere.
+  inBand = Band(_look @ BAND_POLE) > BAND_LEAST
+  if not inBand.any():
+    return light
+  look, across, upward = _look[inBand], _across[inBand], _upward[inBand]
+  faintCells = cells * FAINT_STAR_FINER
+  core = STAR_CORE_SHARE * FAINT_STAR_CORE * cellPixels * cellPixels
+  base = np.floor(look * faintCells - 0.5)
+  faint = np.zeros(look.shape[0])
+  for corner in range(8):
+    cell = base + [corner & 1, (corner >> 1) & 1, (corner >> 2) & 1]
+    spot = cell + BackdropHash3(cell)
+    reach = np.linalg.norm(spot, axis=-1)
+    seen = spot / reach[..., None]
+    depth = seen @ -_basis[2]
+    chance = np.maximum(FAINT_STAR_CHANCE * Band(seen @ BAND_POLE), 1e-9)
+    draw = BackdropHash(cell + [17.0, 3.0, 9.0])
+    lit = (np.abs(reach - faintCells) < 0.5) & (draw < chance) & (depth > 0)
+    depth = np.where(depth > 0, depth, 1.0)
+    x = (across - (seen @ _basis[0]) / depth) * _focal
+    y = (upward - (seen @ _basis[1]) / depth) * _focal
+    rank = 1.0 - draw / chance
+    luminance = FAINT_STAR_MOST * (0.25 + 0.75 * rank * rank)
+    faint = np.maximum(faint, np.where(lit, luminance * np.exp(-(x * x + y * y) / core), 0.0))
+  light[inBand] = np.maximum(light[inBand], faint[..., None] * [1.0, 0.95, 0.90])
   return light
 
 
+def BackdropNebula(_look):
+  # BackdropPS.hlsl's nebula in each direction of _look: its colour, and its parts apart, the starlight, the rose and the
+  # blue light and the dust's depth.
+  bend = BackdropFractal(_look * (NEBULA_SCALE * 0.45) + [3.1, 0, 0], 2) - 0.5
+  p = (_look + BAND_POLE * ((_look @ BAND_POLE) * BAND_STRETCH)[..., None]) * NEBULA_SCALE
+  drift = BackdropFractal(p + [7.7, 2.0, 0], 2) - 0.5
+  offset = _look @ BAND_POLE + bend * BAND_BEND
+  band = Band(offset)
+  q = p * 1.6 + np.array([1.3, -0.9, 0.7]) * bend[..., None] + np.array([0.5, 0.8, -0.6]) * drift[..., None]
+  gas = BackdropFractal(q, 5)
+  lane = BackdropFractal(q * 1.9 + [11.0, 4.0, 0], 5) + 0.10 * (Band(offset / 0.45) - 0.5)
+  dust = np.where(band > BAND_LEAST, DUST_DEPTH * Smooth(DUST_START, DUST_FULL, lane) * Smooth(0.05, 0.6, band), 0.0)
+  through = np.exp(-dust[..., None] * DUST_REDDENING)
+  starlight = ((STARLIGHT_COOL + (STARLIGHT_WARM - STARLIGHT_COOL) * Band(offset / 0.55)[..., None]) *
+               (band * (0.35 + 1.1 * Smooth(0.25, 0.8, gas)))[..., None] * through)
+  pocket = Smooth(0.08, 0.24, drift) * (0.15 + 0.85 * band) * Smooth(0.42, 0.8, gas)
+  hue = Smooth(-0.12, 0.12, bend)
+  wisp = WISP_SHARE * np.clip((gas - 0.5) / 0.3, 0, 1) ** 1.5
+  rose = GAS_ROSE * (pocket * (1 - hue))[..., None] * through
+  blue = GAS_BLUE * (pocket * hue)[..., None] * through + GAS_BLUE * wisp[..., None]
+  nebula = BACKDROP_SKY + starlight + rose + blue
+  return dict(nebula=nebula, starlight=starlight, rose=rose, blue=blue, dust=dust)
+
+
 def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis=(0, 0), _starFocal=0.0):
-  # The same sky as BackdropPS.hlsl (D200, ADR-045, D364): sparse clouds and a starfield on the look direction,
-  # about the view's axis, _axis pixels right of and below the viewport's middle (D307).
-  # Its parts apart, as MapMetrics.py measures them: the nebula, its violet and teal light, its lanes, the stars
-  # as seen through the lanes.
+  # The same sky as BackdropPS.hlsl (D200, ADR-045, D364, D441): a band of starlight with its dust and its gas, and a
+  # starfield, on the look direction, about the view's axis, _axis pixels right of and below the viewport's middle (D307).
+  # Its parts apart, as MapMetrics.py measures them: BackdropNebula's, and the stars as seen through the dust.
   y, x = np.mgrid[:_height, :_width].astype(float)
   basis = np.array(_basis, dtype=float).reshape(3, 3)
   across = (x + _left + 0.5 - _viewport[0] * 0.5 - _axis[0]) / _focal
   upward = (_viewport[1] * 0.5 + _axis[1] - (y + _top + 0.5)) / _focal
   look = -basis[2] + across[..., None] * basis[0] + upward[..., None] * basis[1]
   look = look / np.linalg.norm(look, axis=-1)[..., None]
-  p = look * NEBULA_SCALE
-  warp = np.stack([BackdropFractal(p + [3.1, 0, 0], 2), BackdropFractal(p + [7.7, 0, 0], 2), np.zeros_like(x)], axis=-1)
-  q = p * 1.3 + warp * 1.8
-  cloud = BackdropFractal(q, 4)
-  density = np.clip((cloud - CLOUD_START) / CLOUD_SPAN, 0, 1) ** CLOUD_CURVE
-  ridge = np.where(density > 0, 1.0 - np.abs(2.0 * BackdropFractal(q * FILAMENT_SCALE + [11.0, 0, 0], 3) - 1.0), 0.0)
-  lanes = Smooth(LANE_START, LANE_FULL, ridge) * Smooth(0.0, 0.35, density)
-  hue = Smooth(0.35, 0.65, BackdropNoise(p * 0.9 + [21.0, -0.07, -0.28]))
-  skirt = Smooth(CLOUD_START - 0.10, CLOUD_START + 0.12, cloud)
-  glow = (SKIRT * skirt + density * (1.0 - FILAMENT_SHARE + FILAMENT_SHARE * ridge)) * (1.0 - LANE_DEPTH * lanes)
-  nebula = BACKDROP_SKY + (BACKDROP_VIOLET + (BACKDROP_TEAL - BACKDROP_VIOLET) * hue[..., None]) * glow[..., None]
-  stars = BackdropStars(look, across, upward, _focal, _cellPixels, basis, _starFocal) * (1.0 - LANE_STARS * lanes)[..., None]
-  return dict(nebula=nebula, violet=glow * (1 - hue), teal=glow * hue, lanes=lanes, stars=stars)
+  layers = BackdropNebula(look)
+  layers['stars'] = (BackdropStars(look, across, upward, _focal, _cellPixels, basis, _starFocal) *
+                     np.exp(-layers['dust'][..., None] * STAR_DUST * DUST_REDDENING))
+  return layers
 
 
 def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _rgba, _axis=(0, 0), _starFocal=0.0):
