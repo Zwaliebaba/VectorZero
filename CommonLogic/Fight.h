@@ -56,6 +56,11 @@ struct FightSide
   /// What catching the other side cold adds while it has any strength (D434): counted as dug-in points
   /// are, in every comparison and in none of the losses it deals.
   std::int32_t surprisePoints = 0;
+
+  /// Whether its dug-in points are a base's walls: they fight beside its ships as they do alone, dealing
+  /// losses with them, taking what the ships cannot, and standing on when the last ship is gone (D135,
+  /// D136, D443). A dug-in point that is no wall goes with the ships and deals nothing.
+  bool walled = false;
 };
 
 /// What a side counts in a comparison: its strength, and its dug-in points while it has any.

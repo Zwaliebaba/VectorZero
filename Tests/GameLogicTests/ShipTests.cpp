@@ -798,6 +798,7 @@ public:
   // D136: a guard and its walls fight as one, and the losses fall on the guard's ships first, then on
   // the walls (a guess, ADR-032). Against 2 points the fight deals the guard 1, which it takes, and
   // Defences stay at 3; against 4 it deals 2, one to the guard and one to the walls, and they fall to 2.
+  // The walls left standing hold the field without her (D443): as strong as the raiders, and there first.
   TEST_METHOD(AGuardTakesTheLossesBeforeTheWalls)
   {
     for (const std::int32_t points : {2, 4})
@@ -814,7 +815,8 @@ public:
       const std::int32_t defenses = points == 2 ? 3 : 2;
       Assert::AreEqual(0, world.ForceAt(guard).strengthPoints);
       Assert::IsTrue(game.universe.IsShipLost(0));
-      Assert::AreEqual(points == 2 ? 0 : 3, world.ForceAt(raider).strengthPoints);
+      Assert::AreEqual(points == 2 ? 0 : 2, world.ForceAt(raider).strengthPoints);
+      Assert::IsFalse(world.SettlementAt(game.settlement).siegeSince.has_value());
       Assert::AreEqual(defenses, game.universe.Outposts()[game.outpost].Level(ModuleKind::Defenses));
       Assert::AreEqual(defenses, world.SettlementAt(game.settlement).dugInPoints);
       AssertFight({.guardPoints = 1,
@@ -822,10 +824,34 @@ public:
                    .wallPoints = 3,
                    .wallsLeft = defenses,
                    .raiderPoints = points,
-                   .raidersLeft = points == 2 ? 0 : 3,
+                   .raidersLeft = points == 2 ? 0 : 2,
                    .fought = true,
-                   .held = points == 2},
+                   .held = true},
                   game);
+    }
+  }
+
+  // D443: the week-2 raid's 2 points against Defences 2 with a guard ship. She is lost, and the walls,
+  // whole behind her, hold the base as they do with no guard at all.
+  TEST_METHOD(TheWallsHoldOnWhenTheirLastGuardIsLost)
+  {
+    for (const std::int32_t guards : {0, 1})
+    {
+      Game game = MakeGame(Levels(2, 2, 0, 2));
+      if (guards > 0)
+      {
+        Assert::IsTrue(game.Order(ShipKind::Guard).has_value());
+      }
+      game.At(SimDuration::Hours(12));
+      static_cast<void>(SendRaider(game, 2, std::nullopt));
+      game.At(SimDuration::Hours(17));
+      const GameLogic::Settlement& place = game.universe.Truth().SettlementAt(game.settlement);
+      Assert::IsFalse(place.siegeSince.has_value());
+      Assert::AreEqual(guards > 0 ? 2 : 1, place.dugInPoints);
+      if (guards > 0)
+      {
+        Assert::IsTrue(game.universe.IsShipLost(0));
+      }
     }
   }
 

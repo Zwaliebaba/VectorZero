@@ -11,27 +11,27 @@ namespace CommonLogic
 
 /// What a governor's temperament sets when it takes a colony (D111, SB.6): the accepted odds its
 /// region fights by, and its standing answers; the rest is the governor's default. The values are
-/// the leader's choice, not the model's, and are logged as such (D247).
+/// the leader's choice, not the model's, and are logged as such (D247, D445).
 struct TemperamentPreset
 {
   AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS;
   Doctrine doctrine;
 };
 
-/// The preset of _temperament. Steady is the governor's default; cautious fights only at two to one
-/// and turns a threatened convoy back; bold fights at evens and relieves a threatened settlement at
-/// once.
+/// The preset of _temperament. Steady is the governor's default; cautious fights only when it is not
+/// outnumbered and turns a threatened convoy back; bold fights when outnumbered by up to two to one and
+/// relieves a threatened settlement at once.
 [[nodiscard]] inline TemperamentPreset PresetOf(Temperament _temperament) noexcept
 {
   TemperamentPreset preset;
   switch (_temperament)
   {
   case Temperament::Cautious:
-    preset.odds = AcceptedOdds::TwoToOne;
+    preset.odds = AcceptedOdds::Evens;
     preset.doctrine.Stand(Response::TurnBack);
     break;
   case Temperament::Bold:
-    preset.odds = AcceptedOdds::Evens;
+    preset.odds = AcceptedOdds::TwoToOne;
     preset.doctrine.Stand(Response::RelieveAtOnce);
     break;
   case Temperament::Steady:

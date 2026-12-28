@@ -100,6 +100,10 @@ inline constexpr std::int64_t HOME_PLUNDER_CLOCK_DAYS = 7;
 /// 5 December 2026).
 inline constexpr std::int64_t INBOUND_REACH_HOURS = 24;
 
+/// A contact no sensor has seen for this long threatens nothing (D444): whatever it was flying to, it has
+/// landed there by now. The longest flight a raid makes dark, COAST_LONGEST_FLIGHT_DAYS below, is no longer.
+inline constexpr std::int64_t INBOUND_UNSEEN_DAYS = 42;
+
 /// How often a governor looks again while a contact threatens its region. A steady burn is reported
 /// once (S3.2), so nothing else tells it that the contact has come within reach of an act-by or gone
 /// out of reach. It is a tolerance of the engine, not a value a playtest would change.
@@ -299,6 +303,7 @@ inline constexpr std::int64_t COAST_BURN_EACH_END_MINUTES = 60;
 /// A generated raid coasts only to a target it reaches within this long; a longer dark approach
 /// starts so long before the run that a fortnight would not be about it.
 inline constexpr std::int64_t COAST_LONGEST_FLIGHT_DAYS = 42;
+static_assert(COAST_LONGEST_FLIGHT_DAYS <= INBOUND_UNSEEN_DAYS, "A raid could coast in after its contact stopped counting as inbound.");
 
 /// A raid on a convoy arrives at the end of the convoy's flight this long before the convoy leaves
 /// or arrives there, drawn evenly in whole minutes.

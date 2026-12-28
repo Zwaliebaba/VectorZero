@@ -369,6 +369,34 @@ public:
                    L"A contact closing on its line was not read as inbound.");
   }
 
+  // D444: a contact dark on a line that keeps it within a day's reach of Halla threatens it for as long as
+  // the longest dark flight a raid makes, and no longer. One held in view threatens it however long its
+  // steady course goes unreported.
+  TEST_METHOD(AContactUnseenLongerThanAnyFlightThreatensNothing)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    const auto because = [&](SimDuration _unseen, bool _inView)
+    {
+      const SimTime at = seen + _unseen;
+      // At a twentieth of an AU from Halla when it is judged, closing slowly on the line it was last seen on.
+      const Vec2 velocity = BodyVelocityAt(arden, HALLA, at.InSeconds()) + Vec2{-100.0, 0.0};
+      CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {});
+      report.positionMeters = arden.BodyPositionAt(HALLA, at.InSeconds()) + Vec2{0.05 * AU, 0.0} - velocity * _unseen.InSeconds();
+      report.velocityMetersPerSecond = velocity;
+      report.brightness = Brightness::Coasting;
+      report.inView = _inView;
+      CommonLogic::Track track;
+      track.readings.push_back({report, seen});
+      return CommonLogic::NotInboundBecause(track, at, arden, HALLA, HomeArray());
+    };
+    const SimDuration longest = SimDuration::Days(CommonLogic::INBOUND_UNSEEN_DAYS);
+    Assert::IsFalse(because(SimDuration::Days(2), false).has_value());
+    Assert::IsFalse(because(longest, false).has_value());
+    Assert::IsTrue(because(longest + SimDuration::Hours(1), false) == CommonLogic::SituationEnd::Lost);
+    Assert::IsFalse(because(longest + SimDuration::Hours(1), true).has_value());
+  }
+
   // A-15: why a contact no longer threatens, by the same rule. Inbound, it has no reason. At Halla it
   // arrived; seen moving away, or at rest beyond a day's reach, it turned away; out of all cover it is
   // lost, and so is a dark one whose last seen line no longer threatens, which says nothing of where
