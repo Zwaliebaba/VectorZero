@@ -353,6 +353,12 @@ public:
     m_ui.End();
   }
 
+  /// Where a control was drawn on the last frame, if it was.
+  [[nodiscard]] std::optional<NeuronClient::Rect> Target(NeuronClient::WidgetId _id) const
+  {
+    return m_ui.TargetRect(_id);
+  }
+
   /// Where the base view on screen put its marks on the last frame, or nothing where no base view is shown.
   [[nodiscard]] const GameApp::BaseLayout* Layout() const
   {
@@ -2598,6 +2604,20 @@ int Run(int _argc, char** _argv)
       else
       {
         driver.TapAt((which == "walls" ? layout->walls : layout->siteMarks[site]).Center());
+      }
+    }
+    else if (action.starts_with("field:"))
+    {
+      // A tap on a field of the open ground, by its number from 1: the ground draws no numbers (D442).
+      const auto field = static_cast<std::uint32_t>(std::max(1, std::atoi(action.c_str() + 6)) - 1);
+      if (const std::optional<NeuronClient::Rect> target = driver.Target(NeuronClient::MakeId("ground-field", field)); target.has_value())
+      {
+        driver.TapAt(target->Center());
+      }
+      else
+      {
+        std::fprintf(stderr, "::error::Driver: no field %u on screen\n", field + 1);
+        ++failures;
       }
     }
     else if (action.starts_with("key:"))

@@ -2292,7 +2292,7 @@ public:
     Assert::IsTrue(view.fields[1].works.has_value() && view.fields[1].works.value_or(GameApp::GroundWorks{}).kind == ModuleKind::Mine);
     Assert::AreEqual(std::wstring(L"The foot stands here"), GameApp::FieldWorksText(view.fields[0], snapshot));
     const std::wstring works = GameApp::FieldWorksText(view.fields[1], snapshot);
-    Assert::IsTrue(works.starts_with(std::format(L"Mine 1 on site {} · runs to ", mineSite + 1)), works.c_str());
+    Assert::IsTrue(works.starts_with(L"Runs to "), works.c_str());
     Assert::AreEqual(std::wstring(L"Not read"), GameApp::FieldReadingText(view.fields[0], report.asOf));
     Assert::AreEqual(std::wstring(L"Ore rich · Ice poor · read 2 h ago"), GameApp::FieldReadingText(view.fields[2], report.asOf));
     // A free field offers a look, a Mine and an Ice works, the Mine's move and the foot's.
@@ -3632,11 +3632,12 @@ public:
     }
   }
 
-  TEST_METHOD(AWorksTappedOpensTheGroundOnItsFieldAndItsSheetComesBackToIt)
+  TEST_METHOD(AWorksTappedOpensTheGroundOnItsFieldWhereItIsUpgraded)
   {
-    // D440: a Mine tapped opens the ground on the field it stands on. Upgrade there opens the Mine's sheet on its next
-    // level, and closed, the sheet goes back to the ground, as its Ground tab does. The power, which opens the ground
-    // too, carries a chevron (D417).
+    // D440 and D442: a Mine tapped opens the ground over the whole screen, with the card of the field it stands on.
+    // Upgrade there says what the next level takes, and the button beneath queues it. While a build is queued there, the
+    // tile opens the Mine's own sheet, and closed, the sheet goes back to the ground, as its Ground tab does. The power,
+    // which opens the ground too, carries a chevron (D417).
     for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
     {
       BaseHarness harness(viewport);
@@ -3678,28 +3679,109 @@ public:
       Assert::IsTrue(viewport.width < BASE_TABLET.width || harness.Shows(L"8.6 / 10 ›"), L"The power opens the ground, and says so");
       static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[mine].Center()));
       Assert::IsFalse(harness.Screen().SheetSite().has_value(), L"The ground, and not the site's sheet");
-      Assert::IsTrue(harness.Shows(L"Field 6"), L"The ground opens on the works' own field");
+      Assert::IsTrue(harness.Screen().GroundOpen() && harness.Shows(L"No run set · draws 0"), L"With the works' own card");
+      Assert::IsFalse(harness.Shows(L"Operations"), L"Nothing of the station's panels stands over it");
 
       static_cast<void>(harness.Tap(L"Upgrade"));
       static_cast<void>(harness.Frame());
-      Assert::IsTrue(harness.Screen().SheetSite() == mine);
-      Assert::IsTrue(harness.ShowsStarting(L"Upgrade to"), L"Its sheet opens on its next level");
+      Assert::IsTrue(harness.ShowsStarting(L"Mine 2: "), L"What the next level takes, before it is asked for");
+      Assert::IsTrue(harness.Tap(L"Build it").queued);
+      Assert::IsTrue(harness.Screen().GroundOpen(), L"The ground stays for the next");
+      static_cast<void>(harness.Frame());
+
+      static_cast<void>(harness.Tap(L"Building"));
+      static_cast<void>(harness.Frame());
+      Assert::IsTrue(harness.Screen().SheetSite() == mine, L"The build under way is on the Mine's own sheet");
       static_cast<void>(harness.TapClose("site-sheet"));
       static_cast<void>(harness.Frame());
       Assert::IsFalse(harness.Screen().SheetSite().has_value());
-      Assert::IsTrue(harness.Shows(L"Field 6"), L"Closed, it goes back to the ground");
+      Assert::IsTrue(harness.Screen().GroundOpen(), L"Closed, it goes back to the ground");
 
-      static_cast<void>(harness.Tap(L"Upgrade"));
+      static_cast<void>(harness.Tap(L"Building"));
       static_cast<void>(harness.Frame());
       static_cast<void>(harness.Tap(L"Ground"));
       static_cast<void>(harness.Frame());
       Assert::IsFalse(harness.Screen().SheetSite().has_value());
-      Assert::IsTrue(harness.Shows(L"Field 6"));
+      Assert::IsTrue(harness.Screen().GroundOpen());
 
-      // Closed, the station is back.
+      // Back, the station stands again.
       static_cast<void>(harness.TapClose("ground-sheet"));
-      Assert::IsFalse(harness.Shows(L"Field 6"));
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.Screen().GroundOpen());
       Assert::IsTrue(mine < harness.Screen().Layout().siteMarks.size());
+    }
+  }
+
+  TEST_METHOD(AFieldOfTheGroundIsActedOnFromItsCard)
+  {
+    // D442: a field tapped has a card with a tile for each thing that can be done there. A look is spent at once. What
+    // costs goods says so and waits for its button; what cannot be done says why, and has no button. A tap on bare
+    // ground puts the card away, and Escape puts it away before it closes the ground.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
+    {
+      BaseHarness harness(viewport);
+      std::vector<std::pair<std::int32_t, GameApp::GroundActionKind>> sent;
+      harness.AmendBase(
+        [](GameApp::BaseSnapshot& _base)
+        {
+          _base.powerUsedTenths = 86;
+          _base.powerHeldTenths = 100;
+        });
+      harness.Amend(
+        [&sent](GameApp::BaseOrders& _orders)
+        {
+          _orders.ground = []
+          {
+            GameApp::GroundView view;
+            for (std::int32_t index = 0; index < 3; ++index)
+            {
+              GameApp::GroundField field;
+              field.index = index;
+              field.place = {(index * 700) - 700, 700 - (index * 700)};
+              field.foot = index == 1;
+              GameApp::GroundAction look;
+              GameApp::GroundAction build;
+              build.kind = GameApp::GroundActionKind::Build;
+              build.cost.materialsTenths = 400;
+              GameApp::GroundAction foot;
+              foot.kind = GameApp::GroundActionKind::MoveFoot;
+              foot.refusal = GameApp::BuildRefusal::QueueFull;
+              field.actions = {look, build, foot};
+              view.fields.push_back(field);
+            }
+            return view;
+          };
+          _orders.groundAct = [&sent](std::int32_t _field, const GameApp::GroundAction& _action)
+          {
+            sent.emplace_back(_field, _action.kind);
+            return true;
+          };
+        });
+      static_cast<void>(harness.Frame());
+      harness.EditScreen().Jump({GameApp::RailJump::Kind::Ground, 2, std::nullopt});
+      static_cast<void>(harness.Frame());
+      static_cast<void>(harness.Frame());
+      Assert::IsTrue(harness.Shows(L"Field 3") && harness.Shows(L"Not read"));
+
+      Assert::IsTrue(harness.Tap(L"Look").queued);
+      Assert::IsTrue(sent.size() == 1 && sent.back() == std::pair{2, GameApp::GroundActionKind::Prospect});
+
+      Assert::IsFalse(harness.Tap(L"Mine").queued, L"It says what it takes first");
+      static_cast<void>(harness.Frame());
+      Assert::IsTrue(harness.ShowsStarting(L"40 materials"));
+      Assert::IsTrue(harness.Tap(L"Build it here").queued);
+      Assert::IsTrue(sent.size() == 2 && sent.back() == std::pair{2, GameApp::GroundActionKind::Build});
+
+      static_cast<void>(harness.Tap(L"Foot"));
+      static_cast<void>(harness.Frame());
+      Assert::IsTrue(harness.ShowsStarting(L"The queue is full") && !harness.Shows(L"Move it here"));
+
+      static_cast<void>(harness.TapAt({4.0f, viewport.height * 0.5f}));
+      static_cast<void>(harness.Frame());
+      Assert::IsTrue(harness.Screen().GroundOpen() && !harness.Shows(L"Field 3"), L"Bare ground puts the card away");
+      static_cast<void>(harness.TapClose("ground-sheet"));
+      Assert::IsFalse(harness.Screen().GroundOpen());
+      Assert::AreEqual(std::size_t{2}, sent.size());
     }
   }
 

@@ -207,32 +207,33 @@ Parts add at most one action a visit, so a visit at two a day comes to 12 to 14 
 
 **Decided (D407). The ground looks like a planet worked from above, as EVE's planetary view does, in look only.** The owner asked on 20 December 2026 that the mining look like EVE's planetary interaction, and chose, of the leader's three questions:
 - **look only.** The fields stay twelve and fixed, one works to a field, with the foot. D383 set aside a works with several heads, and section 3 set aside links and routes; neither comes back.
-- **the middle of the screen.** In landscape, the open ground takes the station's place, and its sheet beside it holds the rest. On a phone the sheet holds both.
+- **the middle of the screen.** In landscape, the open ground takes the station's place, and its sheet beside it holds the rest. On a phone the sheet holds both. D442 gives it the whole screen instead.
 - **dark until read.** A field glows only once a look has read it, and an unread field is a faint dotted ring, so a look lights the map.
 - **Set aside:** heads placed on the ground; links that carry ore from the works to the foot; and keeping the disc inside the sheet.
 
 **Built (C-61).** The ground has a view. It opens from Power in the outpost's stats and from the power in the board's head.
 
-**Decided (D417, D440). A Mine or an Ice works tapped on the station opens the ground.** The ground opens on the field the works stands on, with its run, in place of its site's sheet. The owner asked for it on 27 December 2026: tapping the Mine had shown its run where he expected the surface of the planet, where he can pick and choose. **Upgrade**, beside the field's name, opens the works' own sheet on its next level, or, as **Build**, on the build queued there; closed, that sheet goes back to the ground, and so does its Ground tab. Power opens the ground too, and carries the chevron that says it opens something. **Set aside:** the Ground tab as the only way there from the works, which D417 chose; and the chevron alone.
-- **The surface.** In landscape it takes the middle of the screen, and the ground's sheet takes the Operations rail's place on every size (D440). It is the body's own ground seen from above, dimmed so that the marks read over it.
-- **A read field** carries two translucent patches with a rim: its ore in rust over it, and its ice in cyan at its upper right. Each is wider and brighter by its word, poor, fair or rich, and dimmer as the reading ages.
-- **An unread field** is a dark node in a ring of dots.
-- **A works** is a ring around its field, in the colour of its state: amber while its first level is queued, blue-grey on the move, green while its run goes, and red once it has ended. A square marks a Mine and a diamond an Ice works.
-- **The foot** is two rings and a triangle in the accent. Dotted lines carry the power from the foot to each works.
-- **The sheet.** Its head gives the looks held, earned a day, and the power used and held. A field tapped shows its reading and its age, what stands on it and its run, and what can be done there, each with what it costs and takes, or why not:
-  - prospect it;
-  - build a Mine or an Ice works on the first free site;
-  - move a works to it;
-  - move the foot to it;
-  - set the run of the works on it, as five chips.
-- **The phone.** The sheet holds a smaller surface above the field, with a one-line key, and the chips take short names where the long ones do not fit in a row.
+**Decided (D417, D440). A Mine or an Ice works tapped on the station opens the ground.** The ground opens on the field the works stands on, with its run, in place of its site's sheet. The owner asked for it on 27 December 2026: tapping the Mine had shown its run where he expected the surface of the planet, where he can pick and choose. Power opens the ground too, with no field chosen, and carries the chevron that says it opens something. **Set aside:** the Ground tab as the only way there from the works, which D417 chose; and the chevron alone.
+
+**Decided (D442). The ground takes the whole screen below the top bar, and a field is acted on where it is tapped.** The owner asked on 27 December 2026 for a surface as good to look at as EVE's planetary view, and found the disc with its sheet too clunky. How it does so is the leader's reading, for the owner to judge on the pictures. No panel of the station's stands over it, on any size. **Back**, Escape or a pinch out goes back to the station. **Set aside:** the sheet beside the surface, with its rows of words; and the key under it.
+- **The surface** is the body's own ground, seen from straight above and close, out to the corners of the screen. It is dark, and lit low from one side, so that the marks glow on it and its relief shows.
+- **A read field** is a soft disc, denser towards its edge, in the colour of the richer of its two goods: rust for ore, cyan for ice. It is stronger the richer it is, and pales as the reading ages. Its pips give each good's word: one lit is poor, two fair, three rich.
+- **An unread field** has no colour, only a dotted edge.
+- **A works** is an icon with its module's sign and, where there is room, its name. Its ring has the colour of its state: amber while its first level is queued, blue-grey on the move, green while its run goes, and red once it has ended. The ring empties as the run goes.
+- **The foot** is an icon of its own, beside the works it shares a field with. A thread of light carries the power from it to each works.
+- **The head**, at the upper left, holds the way back, the power used and held, and the looks held.
+- **The card.** A field tapped is ringed, and its card stands beside it, or along the bottom of a tall screen, where the ground moves up until the field is clear of it. The card gives the reading and its age, the works' run, a chip for each of the five runs with its share of the rate, and a tile for each thing that can be done there: **Upgrade**, **Look**, **Mine**, **Ice works**, **Move** and **Foot**.
+  - A run and a look are done at once.
+  - What costs goods or stops a works first says what it takes, and is done by the button beneath it. What cannot be done is dim, and says why when tapped.
+  - **Upgrade** queues the works' next level from here. While a build is queued on its site it reads **Building**, and opens the works' own sheet, where the build is canceled; closed, that sheet goes back to the ground, and so does its Ground tab.
+  - A tap on bare ground, or Escape, puts the card away.
 - **A fix.** With every site taken, a new works on a field was offered as the next level of the works already built, and could be refused as "Needs 0 parts". It is now refused for the site.
 - **Pictures** on the three sizes are the owner's.
 
 **The leader's readings (D408),** confirmed by the owner as they stand on 21 December 2026:
 - a figure of Array 2 is drawn by its word too, and the words stand beside it in the sheet;
 - a reading's glow halves over its first three days and holds there;
-- a patch keeps within half the least distance between fields;
+- a patch keeps within half the least distance between fields, as the disc of D442 does;
 - the run of a works is set on the ground and on its site's sheet both, so D406's Run tab stays: a works tapped opens the ground (D440), and its sheet, opened from there or from a hint, keeps the run beside its next level;
 - the look at the sky moves to C-63. The order of C-60 names a region, and a region stands only where an empire has settled. A newcomer before its first colony would have nothing to point at, so the order must first name a group or a body. That is a change to the wire, and belongs with C-63's hints for looks.
 
