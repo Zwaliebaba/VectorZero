@@ -1,0 +1,39 @@
+# Renderer gap analysis — current source
+
+**Record of sampled static inspection at 5f55f5a047db3937e0be254bb778757405370890; proposed remedial work.** This is a source and design review, not a source-wide correctness audit, GPU capture or device benchmark. Paths/line references below refer to that revision. Recheck after main moves.
+
+## What already exists
+
+| Area | Evidence from implementation | Implication |
+| --- | --- | --- |
+| Device | [GraphicsDevice.h](../../NeuronClient/GraphicsDevice.h), [SwapChain.h](../../NeuronClient/SwapChain.h): hardware D3D12 direct queue, fence, optional WARP; R8G8B8A8 UNORM backbuffer with sRGB view | Keep Windows SDK and existing lifetime/swapchain; no Unity/Unreal or new engine. |
+| Composition | [Renderer.h](../../NeuronClient/Renderer.h), [Renderer.cpp](../../NeuronClient/Renderer.cpp), [DrawList.h](../../NeuronClient/DrawList.h): ordered shapes, text atlas and mesh passes, procedural planet/surface/star and sky; cloud cube texture in R16G16B16A16_FLOAT | Preserve ordered UI; float cloud cache is not whole-scene HDR. |
+| Station meshes | [MeshPipeline.cpp](../../NeuronClient/MeshPipeline.cpp) around 289, 504, 790, 1025: checks MSAA support; per-part indexed draws; optional 4x color/depth targets, resolve. [Client.cpp](../../GameApp/Client.cpp) 237–240 wires options | C-73 already defaults MSAA, depth-first, lit rooms, every reachable lamp up to 64; measure this baseline. |
+| Materials | [MeshPS.hlsl](../../NeuronClient/Shader/MeshPS.hlsl) around 313–402, 506, 550–594: bounded reflection lobes, star, ground fill, ambient, lamp shadows, hue-preserving shoulder and final saturate | Stylish shading already present, not full metallic-roughness PBR. Improve finish incrementally; don't assume no specular or no tone shoulder. |
+| Lighting | [MeshLights.h](../../NeuronClient/MeshLights.h), [MeshStarShadow.h](../../NeuronClient/MeshStarShadow.h), ADR-078/080: punctual point/spot lights, cached shadow views and separate star shadow | Reuse existing light placement/visibility, invalidate only scene changes; actual cost of all lights unknown. |
+| GLB | [GltfModel.h](../../NeuronClient/GltfModel.h), [ModelTable.h](../../NeuronClient/ModelTable.h): own GLB loader, 7 named materials, 52-byte vertex, UV/tangent, embedded PNG, base/emission/normal slots, named attachments and lights | Existing asset pipeline is the right one. No new loader, DDS, arbitrary PBR textures or imported assets. |
+| Texture path | ADR-079, [MeshPS.hlsl](../../NeuronClient/Shader/MeshPS.hlsl): color/emission sRGB vs normal linear, 18 texture descriptors and nine wrap samplers with shadow sampler; CPU mips, shared images; 2048 side limit | Capability exists; D452 says no textures in game today pending budget. Adding a fourth texture slot is not a cosmetic change. |
+| Procedural world | [DrawList.h](../../NeuronClient/DrawList.h), PlanetPS, StarPS, BackdropPS/NebulaPS; D441/D446 | Keep sky and astronomical shaders; improve local apparent terrain, not true body geometry. |
+| Frame instrumentation | [Renderer.h](../../NeuronClient/Renderer.h), [FrameStats.h](../../GameApp/FrameStats.h), Client workbench: frame, mesh, sky, lamp and star-shadow timestamps, upload/texture bytes and startup | Extend only what is not measured; capture device results before fixing a budget. |
+| Station scene | [BaseStation.cpp](../../GameApp/BaseStation.cpp) PlanStation at 442, [BaseStation.h](../../GameApp/BaseStation.h), [BaseScreen.cpp](../../GameApp/BaseScreen.cpp) Show at 628, site and ship helpers | A genuine station already assembled from snapshot and GLB; improve staging, labels and module focus rather than rebuild. |
+| Ground | [GroundSheet.cpp](../../GameApp/GroundSheet.cpp) ShowSurface at 427, ShowCard at 588; BaseModel::GroundView | Current top-down body disc, field/works/foot marks and actions. Terrain is a potential later visual upgrade; retain reading and order seams. |
+| Navigation | [SystemCamera.h](../../GameApp/SystemCamera.h), [SystemCamera.cpp](../../GameApp/SystemCamera.cpp), [SystemScreen.cpp](../../GameApp/SystemScreen.cpp), SystemZoom and MapTransit | Existing double-relative continuous system camera and handoffs, not a missing camera system. |
+| Knowledge | [SeatFeed.h](../../GameApp/SeatFeed.h), [MapTransit.cpp](../../GameApp/MapTransit.cpp) 107/142, BaseModel/BaseFeed, KnownSystem | Render from seat knowledge; no access to world state; use persisted order and journey read models. |
+| Validation | [Tools/ScreenPreview/README.md](../../Tools/ScreenPreview/README.md), Tools/StationModels, Tests/NeuronClientTests and Tests/GameAppTests | Existing Linux drawlist software preview, WARP parity, application smoke, fixture/test infrastructure; WARP is not a device performance result. |
+
+## Gap hypotheses and priority
+
+| ID | Gap | Proposed response/experiment | Gate |
+| --- | --- | --- | --- |
+| RG-01 P0 | Real device cost of C-73 not measured (Plan C-12) | Reproduce hardware run, p50/p95 CPU and GPU active frames; record full station, shadow change, idle, resume, device loss and memory. Compare options only in dev runs. | Baseline record first |
+| RG-02 P0 | Concept framing and silhouette vs current approved spire | Compose three repeatable camera poses, improve one existing module in GLB under current palette; compare same snapshots and interaction/readability. | Owner chooses |
+| RG-03 P0 | Large BaseScreen implementation couples layout, scene and actions | Extract only reusable layout/picking/composition seams when needed; no rewrite; tests at each step | Same commands and input |
+| RG-04 P1 | Material finish limited to palette, base/emission/normal and hard-coded lobe | Evaluate existing finishes, then proposed scalar roughness by named material, maintaining legacy default. If approved, extend loader/preview/gpu consistently and test parity. | D360/C-68 + ADR |
+| RG-05 P1 | Real texture art not in game, despite tools | D452: trial self-produced small texture set only with permission and measure startup, residency and render change; compare bare. | Owner ruling/budget |
+| RG-06 P1 | Scene LDR clamps strong light; no end-to-end float HDR composition shown | Measure whether existing shoulder suffices. Optional float intermediate for opaque world + additive glow, resolve in linear light and tone-map before SDR UI. Retain old path and shader parity. | HDR ADR and performance |
+| RG-07 P1 | Pixel/shadow/draw cost for larger visual scenes | Profile depth-first, shadow reuse, screen cost, draws, material binding. First use existing culling/assembly; consider batching repeated compatible parts only after measured bottleneck. | No speculative renderer rewrite |
+| RG-08 P2 | Richer surface environment while preserving 12 fields | Prototype procedural patch/disc shading, field markers and foot/works links derived from snapshot; use existing planet seed and no gameplay terrain. Add mesh relief only after 2D preview supports it. | Surface approval |
+| RG-09 P2 | Explicit time layers and operational route affordances | Add selectable derived overlays to existing SystemScene/MapMarks/MapTransit and BodyCard, no new contacts or probability. | Knowledge tests |
+| RG-10 P2 | More precise silhouettes and spatial selection | Existing anchors + selection hit tests first; add projected part bounds/ray hit only if tested ambiguity demands. | 9 mm minima, no hidden target |
+
+No scores here assert measured current performance. At baseline log hardware adapter, CPU, display and internal render resolution, scaling mode, MSAA, shadow settings, driver, build SHA and power state. Report counts and GPU bytes rather than reintroduce D403 limits. Use PIX markers and existing renderer timing; avoid new packages or unsupported GPU feature assumptions. Prioritize RG-01–03 before shader or format changes. If existing art/framing achieves the concept with lower cost, stop there.
