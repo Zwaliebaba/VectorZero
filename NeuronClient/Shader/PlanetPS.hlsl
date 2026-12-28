@@ -284,6 +284,7 @@ static const float CRATER_SHARES[5] = {0.30, 0.34, 0.40, 0.45, 0.50};       // o
 static const float CRATER_DEPTHS[5] = {0.085, 0.11, 0.13, 0.13, 0.12};      // of its radius
 static const float RIDGE_CELLS[6] = {14.0, 33.0, 75.0, 170.0, 390.0, 900.0};
 static const float RIDGE_SLOPES[6] = {0.028, 0.031, 0.034, 0.034, 0.034, 0.031};
+static const float RIDGE_CREST = 0.25;       // how far from its crest a ridge is rounded: sharp ones read as shingles
 static const float CRATER_LIP = 0.42;         // the lip's height over the ground, of the basin's depth
 static const float CRATER_FLOOR = 0.22;       // the share of a basin's radius squared that its flat floor takes
 static const float LIP_INSIDE = 0.13;         // how fast the lip falls to the basin and to the plain, of the radius
@@ -350,7 +351,7 @@ float4 Relief(float3 _n, float3 _offset, float _scale)
       const float4 noise = NoiseAndSlope(_n * RIDGE_CELLS[fold] + _offset + 0.37 * RIDGE_CELLS[fold]);
       const float fromCrest = 2.0 * noise.w - 1.0;
       const float crest = 1.0 - abs(fromCrest);
-      slope -= noise.xyz * (RIDGE_SLOPES[fold] * shown * 4.0 * crest * (fromCrest < 0.0 ? -1.0 : 1.0));
+      slope -= noise.xyz * (RIDGE_SLOPES[fold] * shown * 4.0 * crest * clamp(fromCrest / RIDGE_CREST, -1.0, 1.0));
     }
   }
   return float4(slope, shade);

@@ -268,6 +268,7 @@ def Minnaert(_incidence, _emission, _k):
 RELIEF_SPAN = 8
 CRATERS = ((13.0, 0.30, 0.085), (31.0, 0.34, 0.11), (74.0, 0.40, 0.13), (176.0, 0.45, 0.13), (400.0, 0.50, 0.12))
 RIDGES = ((14.0, 0.028), (33.0, 0.031), (75.0, 0.034), (170.0, 0.034), (390.0, 0.034), (900.0, 0.031))
+RIDGE_CREST = 0.25
 CRATER_LIP = 0.42
 CRATER_FLOOR = 0.22
 LIP_INSIDE = 0.13
@@ -319,7 +320,7 @@ def Relief(_n, _offset, _scale):
     shown = Smooth(1.5, 6.0, _scale / cells)
     value, change = NoiseAndSlope(_n * cells + _offset + 0.37 * cells)
     fromCrest = 2 * value - 1
-    slope -= change * (steep * shown * 4 * (1 - np.abs(fromCrest)) * np.where(fromCrest < 0, -1, 1))[:, None]
+    slope -= change * (steep * shown * 4 * (1 - np.abs(fromCrest)) * np.clip(fromCrest / RIDGE_CREST, -1, 1))[:, None]
   return slope, shade
 
 
