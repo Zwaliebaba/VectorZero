@@ -1,6 +1,6 @@
 # ADR-079 — The parts carry textures
 
-Status: accepted for its design, 16 December 2026; its cost figures and the budget are open until the owner's measure. It records C-31, built from D320 (`Design/Game/Station.md`): a part's file may carry three images, a base colour, an emission and a normal map, PNG inside its `.glb`. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below was measured on one. The images' budget is set from those figures, and the record is not accepted until they are in. It amends ADR-072's vertex and pixel shader, ADR-077's files and ADR-078's lit pass.
+Status: accepted for its design, 16 December 2026; its cost figures and the budget are open until the owner's measure. It records C-31, built from D320 (`Design/Game/Station.md`): a part's file may carry three images, a base colour, an emission and a normal map, PNG inside its `.glb`. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below but the last section, the tablet's on battery, was measured on one. The images' budget is set from those figures, and the record is not accepted until they are in. It amends ADR-072's vertex and pixel shader, ADR-077's files and ADR-078's lit pass.
 
 ## Context
 
@@ -79,3 +79,23 @@ The owner's models (PR #218, D316: the files are the source) give the hull and t
 ## Amended, 20 December 2026: no budget of vertices or bytes (D403)
 
 The amendment above set the models' bytes at 6,500,000 and kept the vertices at 100,000. Both are gone (ADR-072). The images' own budget is still to be set from the owner's measure, and an image is still at most 2,048 pixels a side.
+
+## Measured, 28 December 2026: the tablet, on battery (C-12)
+
+On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2,880 x 1,920 at 60 Hz, one sample a pixel, Release|ARM64 built from commit `c8464409`. **It ran on battery, at 68 to 70 per cent, on Windows' Balanced power plan,** by the owner's choice, and not plugged in at Best performance as the run sheet asks (`Design/Playtests/C12-RunSheet.md`, section 0). `--measure-textures` over the 28 parts and 75 images `MakeTextureMeasure.py` writes today, 115,758,576 bytes, and `--measure-lights` on the same build, six runs of each. A range is the least and the most of six runs' own figures, in two sets of three some nine minutes apart.
+
+| | The station's own parts | 75 images of 1,024 x 1,024 |
+|---|---|---|
+| GPU, the frame at rest, median, ms | 10.57 to 10.71 | 10.82 to 11.30 |
+| GPU, the frame at rest, 95th percentile, ms | 10.68 to 10.76 | 10.87 to 11.65 |
+| GPU, the lit pass at rest, median, ms | 9.81 to 9.94 | 10.04 to 10.10 |
+| Wall time at rest, median, ms | 15.90 to 16.03 | 15.99 to 16.03 |
+| Wall time at rest, 95th percentile, ms | 31.82 to 32.17 | 32.10 to 32.19 |
+| The textures' GPU memory, bytes | 73,793,536 | 427,819,008 |
+| Mipmaps made and laid in upload memory, CPU, ms | 15.8 to 24.7 | 740 to 870 |
+| The first pass's copies, GPU, ms | 1.9 to 2.5 | 8.2 to 16.6 |
+| The folder read, ms | not recorded | 358 to 567 |
+
+**The images cost memory and load time more than frame time:** 408 MiB against 70, and 1.1 to 1.4 s to read them and make their mipmaps, against 0.1 to 0.3 ms of the lit pass. The missed frames at rest are ADR-078's, and no worse here.
+
+**The budget is not set by this.** How many images, how large, and whether a normal map should be RG8 or the images compressed are the owner's to choose. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.

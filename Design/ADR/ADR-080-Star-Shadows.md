@@ -1,6 +1,6 @@
 # ADR-080 — The star casts shadows
 
-Status: accepted for its design, 16 December 2026; its cost figures are open until the owner's measure. It records C-33, built from D321 (`Design/Game/Station.md`): every solid part and ship shades what lies behind it from the star, with the edge Valen's disc gives. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with `--measure-lights` as section 7 of `Tools/StationModels/README.md` says; CI's runner has no real GPU, so none are given here. It is a record of its own rather than an amendment of ADR-078, since the star's map is a second shadow system beside the lamps', with its own view, filter and remake rule; ADR-078's amendment of the same day records where the two differ.
+Status: accepted for its design, 16 December 2026; its cost figures are open until the owner's measure. It records C-33, built from D321 (`Design/Game/Station.md`): every solid part and ship shades what lies behind it from the star, with the edge Valen's disc gives. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with `--measure-lights` as section 7 of `Tools/StationModels/README.md` says; CI's runner has no real GPU, so none are given here but in the last section, the tablet's on battery. It is a record of its own rather than an amendment of ADR-078, since the star's map is a second shadow system beside the lamps', with its own view, filter and remake rule; ADR-078's amendment of the same day records where the two differ.
 
 ## Context
 
@@ -61,3 +61,20 @@ Measured on Linux, from the committed files and the game's own code, 16 December
 - `GameApp`: `LightBench`'s drag and the `starShadow` section of `--measure-lights`; the client fills the readings.
 - Tests: `StarShadowTests` (the fit, the key, the moving parts, the penumbra against the distance, the floor, no grazing acne); `LightBenchTests` (the fit at both heights, the texels, the drag phase); `BaseViewTests` (the remake rules above).
 - `Tools/ScreenPreview`: `Render.py`'s star map and its reading; `Driver`'s table carries each part's box and its pass its parts' moving flags; `Driver --star-parity` and `StarParity.py`; the station's shots taken again. `Tools/StationModels/Render.py`: the sun's disc, and the pictures rendered again.
+
+## Measured, 28 December 2026: the tablet, on battery (C-12)
+
+On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2,880 x 1,920 at 60 Hz, one sample a pixel, Release|ARM64 built from commit `c8464409`. **It ran on battery, at 68 to 70 per cent, on Windows' Balanced power plan,** by the owner's choice, and not plugged in at Best performance as the run sheet asks (`Design/Playtests/C12-RunSheet.md`, section 0). `starShadow` of `--measure-lights`, six runs, over the full station with the Dock full. A range is the least and the most of six runs' own figures, in two sets of three some nine minutes apart.
+
+| GPU time, ms | Median | 95th percentile |
+|---|---|---|
+| The star's pass at rest | 0.0003 | 0.0003 |
+| The star's map made again, in a drag | 0.518 to 0.522 | 0.661 to 0.663 |
+| The frame in a drag | 8.64 to 8.73 | 11.04 to 11.16 |
+| The lit pass in a drag | 7.50 to 7.58 | 9.61 to 9.72 |
+
+- **The map's GPU memory** as Direct3D allocates it: 8,585,216 bytes. Its texel at this station was 0.151 x 0.297 m, over a depth of 398.4 m.
+- **At rest nothing is made,** as D321 asks: 0.0003 ms is what the timestamps give for an empty pass.
+- **The lit pass at rest** is ADR-078's, 9.81 to 9.94 ms. There is no figure without the star's map to set beside it, since no build draws without it.
+
+**The choice of map is still the owner's:** the 2,048 x 2,048 kept, one of 4,096 x 4,096, or two. Only the first was measured. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.
