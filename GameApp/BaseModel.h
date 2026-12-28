@@ -225,8 +225,9 @@ struct SendOption
   std::optional<CommonLogic::Temperament> temperament;
   std::int32_t thrustMilliG = CommonLogic::OWN_THRUST; // as the request asks; its own where that is what it asks
   std::optional<CommonLogic::SimTime> lands;
-  std::int64_t propellantTenths = 0; // the flight's, and the colony's cargo of it (D146)
-  std::int64_t materialsTenths = 0;  // the colony's cargo (D146); none for any other send
+  std::optional<CommonLogic::SimTime> founded; // a settler founding where it is docked flies nowhere: when it is done (D447)
+  std::int64_t propellantTenths = 0;           // the flight's, and the colony's cargo of it (D146)
+  std::int64_t materialsTenths = 0;            // the colony's cargo (D146); none for any other send
   std::optional<CommonLogic::SendRefusal> refusal;
 
   [[nodiscard]] bool Allowed() const noexcept

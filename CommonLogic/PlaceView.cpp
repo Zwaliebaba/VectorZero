@@ -168,7 +168,7 @@ void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeBuildRefusal(_archive, refusal, researchRefusal);
   // A ship order refused when it landed, and why (SA.3, ADR-034).
   SerializeRefusal(_archive, shipRefusal, ShipRefusal::NotAtHome);
-  SerializeRefusal(_archive, sendRefusal, SendRefusal::DriveNeeded);
+  SerializeRefusal(_archive, sendRefusal, SendRefusal::HostilesThere);
   static_cast<void>(SerializeItems(_archive, expected, EXPECTATION_BYTES));
 }
 
@@ -805,6 +805,18 @@ PlaceView::PlanKnown PlaceView::PlanOf(PlaceId _colony) const
     known.confirmed = last->report.plan;
   }
   return known;
+}
+
+bool PlaceView::CarriesColonyCargo(std::uint32_t _ship, const StarSystem& _system, BodyId _home) const
+{
+  return std::ranges::any_of(m_orders,
+                             [&](const OrderRecord& _record)
+                             {
+                               const Order& order = _record.order;
+                               return order.kind == OrderKind::SendShip && order.errand == ShipErrand::Found && order.ship == _ship &&
+                                      !_record.lapsed && !_record.sendRefusal.has_value() && order.site.index < _system.BodyCount() &&
+                                      _home.index < _system.BodyCount() && !_system.SameGroup(_home, order.site);
+                             });
 }
 
 PlaceView::PlanKnown PlaceView::SupplyRuleOf(PlaceId _region) const

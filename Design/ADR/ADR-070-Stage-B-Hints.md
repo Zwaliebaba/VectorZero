@@ -39,7 +39,7 @@ Stage B's firsts break the obvious triggers of that rule:
    - built: Ship, then ShipQueue while it is in the queue;
    - docked: sent to found at the nearest body in another group with no base of the seat's, surveyed if any such is.
    
-   While the home stores do not hold the founding's goods above their reserves (the flight's propellant and `COLONY_CARGO`), the Send waits. While they do not hold the settler's own cost (`ShipCost`), the Ship step waits too (amended 11 December 2026, below). No body is named in the engine or in fixed text.
+   While the home stores do not hold the founding's goods above their reserves (the flight's propellant and `COLONY_CARGO`), the Send waits. While they do not hold the settler's own cost (`ShipCost`), the Ship step waits too (amended 11 December 2026, below). No body is named in the engine or in fixed text. *Since D448 the engine names Marrow, below.*
 
 **FirstFarReport (D93, D101).** Shown once the far founding's colony has reported. It goes when either happens first:
 - the seat sends a SetPlan to the colony's region;
@@ -159,3 +159,7 @@ Mutations, each failing at least one test:
 - the Shield's jump sent to the queue.
 
 Lowering the Ice Works target to 2 fails nothing, as measured above.
+
+## Amended, 28 December 2026: the charter hint names Marrow (D448)
+
+From stage B, Splint and Marrow took turns as the nearest body by Splint's phase round Marrow (ADR-063), so the hint could send the player's first colony to the smaller of the two. By the owner's choice `FoundTarget` returns Marrow while it lies outside the home's group, the seat has no base there and the seat does not know it as a raid source. Otherwise the old rule stands: the nearest, surveyed first. The Send's goods follow ADR-055's amendment: no cargo when it is aboard, and no flight for a settler docked at the site. `StageBHintTests`' `TheCharterNamesMarrowAndNotSplint` holds it over 28 days in steps of 6 hours, with Splint alone surveyed.

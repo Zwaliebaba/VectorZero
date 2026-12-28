@@ -55,7 +55,11 @@ Splint is not in a carried stage-A run, and a run carried into B never asks to f
 
 ## Not done here
 
-- **The charter hint may point at Splint.** From stage B, the hint's founding target (ADR-070) is the nearest far body with no base, surveyed first. With nothing surveyed in Marrow's group, Splint or Marrow is nearer by its phase round Marrow: over 28 days from stage B in 6-hour steps, a diagnostic test (since removed) found Splint named 59 times and Marrow 53. A colony founded on Splint makes Marrow the group's second body, which its governor then asks to found on. No rule was invented; it is the owner's.
+- **The charter hint may point at Splint.** From stage B, the hint's founding target (ADR-070) is the nearest far body with no base, surveyed first. With nothing surveyed in Marrow's group, Splint or Marrow is nearer by its phase round Marrow: over 28 days from stage B in 6-hour steps, a diagnostic test (since removed) found Splint named 59 times and Marrow 53. A colony founded on Splint makes Marrow the group's second body, which its governor then asks to found on. No rule was invented; it is the owner's. *Decided since: Marrow, always (D448, ADR-070).*
 
 - Splint does not fold into Marrow's pointer on the system map: Marrow's group has no primary disc, so a body of it off the view is pointed at alone. SB.8's map for B.
-- A settler that docks at the second body without founding there, under hostiles, stays docked; the governor does not send it again.
+- A settler that docks at the second body without founding there, under hostiles, stays docked; the governor does not send it again. *Done since: D447, below.*
+
+## Amended, 28 December 2026: the governor founds once the enemy has left (D447)
+
+`Governor`'s plan sent a settler to the second body only when it was docked somewhere else, so one that had landed among raiders was never told to found again, and stood as a settler built, so no other was built either. The condition is gone: at every look the governor gives the order again, `SendRefusal::HostilesThere` refuses it while an enemy is there, and once it has left the settler founds where it is docked (ADR-055). `RequestTests`' `AGovernorsSettlerPreventedOnSplintFoundsOnceTheRaidersLeave` holds it, and that no second settler is built.

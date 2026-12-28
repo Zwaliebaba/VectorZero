@@ -65,6 +65,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `base-run-requests` | The same on day 2 at 10:00, with two requests from a colony at Marrow told to the seat on top of the run's view: a project and goods (SB.6, ADR-062) |
 | `system-run` | The system screen over the same run a minute in, on Cradle's outpost: what the default launch opens on (D138, ADR-037) |
 | `system-run-colony` | The same with a far colony held: Marrow founded on day 7 by a settler sent on day 1, seen half a day later, its outpost reporting across its light delay (D90, D250). Its stores are topped up on the universe for the settler's cargo and flight, as the trader's scenario calls its trader there (P-21) |
+| `system-run-settler-kept-out`, `-waits` | Day 8 with a settler docked at Marrow, its founding prevented by raiders there (D447); and twelve hours after they left |
 | `system-run-frame` | The owner's review of the base screen (D313): the first week with Lab 1 built, the settler ship and the guard ship researched, then Mine 2 under way and Command 2 queued behind it, which fills Command 1's two slots |
 | `system-run-raid-source` | The same run on day 10 at 09:00, with a survey ship docked: where the raids fly from is traced (D418) |
 | `system-run-base-found` | That run an hour after the survey ship's report from the raiders' base (D418) |

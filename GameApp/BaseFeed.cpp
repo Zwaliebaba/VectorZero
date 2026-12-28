@@ -1177,10 +1177,19 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
     {
       errands.push_back(CommonLogic::ShipErrand::Move);
     }
+    // A settler already sent under the charter has the colony's cargo aboard, and pays for it no more (D146). One
+    // whose founding was prevented where it is docked may begin it there (D447).
+    const bool loaded = ship.kind == CommonLogic::ShipKind::Settler && m_names.view != nullptr &&
+                        m_names.view->CarriesColonyCargo(ship.ship, system, m_report->body);
+    const bool foundsHere =
+      ship.kind == CommonLogic::ShipKind::Settler && ship.body != m_report->body &&
+      (system.SameGroup(m_report->body, ship.body) || loaded) &&
+      !(m_names.view != nullptr && std::ranges::any_of(m_names.view->Outposts(), [&](const CommonLogic::OutpostReading& _base)
+                                                       { return _base.report.body == ship.body; }));
     for (std::size_t index = 0; index < system.BodyCount(); ++index)
     {
       const CommonLogic::BodyId to{static_cast<std::uint16_t>(index)};
-      if ((_request.to.has_value() && *_request.to != to) || (!_request.to.has_value() && to == ship.body))
+      if ((_request.to.has_value() && *_request.to != to) || (!_request.to.has_value() && to == ship.body && !foundsHere))
       {
         continue;
       }
@@ -1231,6 +1240,11 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
       }
       for (const auto& [errand, temperament] : sends)
       {
+        const bool here = to == ship.body && foundsHere && errand == CommonLogic::ShipErrand::Found;
+        if (to == ship.body && foundsHere && !here)
+        {
+          continue; // where it is docked, founding there is all there is to do
+        }
         if (errand == CommonLogic::ShipErrand::Survey && known && !(source && CommonLogic::SurveysAgain(ship.kind)))
         {
           continue;
@@ -1248,7 +1262,12 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         const std::optional<CommonLogic::ResearchItem> drive = CommonLogic::DriveNeededFor(ship.kind, option.thrustMilliG);
         // What the seat can tell, in the server's order (SA.3): where it is, what its kind does, the
         // charter, a settlement it has heard of, the flight and the propellant.
-        if (to == ship.body)
+        if (here)
+        {
+          option.thrustMilliG = CommonLogic::OWN_THRUST;
+          option.founded = _now + CommonLogic::SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS);
+        }
+        else if (to == ship.body)
         {
           option.refusal = CommonLogic::SendRefusal::AlreadyThere;
         }
@@ -1278,7 +1297,7 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         {
           option.lands = flight->arrival;
           option.propellantTenths = CommonLogic::PropellantChargeTenths(*flight, std::max(1, CommonLogic::ShipStrengthPoints(ship.kind)));
-          if (errand == CommonLogic::ShipErrand::Found && option.temperament.has_value())
+          if (errand == CommonLogic::ShipErrand::Found && option.temperament.has_value() && !loaded)
           {
             option.materialsTenths = CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT;
             option.propellantTenths += CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT;

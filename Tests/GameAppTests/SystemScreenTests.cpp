@@ -3820,6 +3820,39 @@ public:
     Assert::IsFalse(GameApp::FirstReportAt(bench.Feed(), bench.marrow).has_value(), L"Heard: no first report to wait for");
   }
 
+  TEST_METHOD(ASettlerToldToFoundWhereItIsDockedCountsFromTheOrder)
+  {
+    // D447: the first send flew to Marrow and its founding was prevented, so no first report is on its way. Told
+    // again there, the settler founds from when that order lands, with no flight before it.
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.fleet = {{7, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Docked, bench.marrow, bench.marrow, std::nullopt,
+                     CommonLogic::ShipErrand::Move}};
+    CommonLogic::Order order;
+    order.id = 900;
+    order.kind = CommonLogic::OrderKind::SendShip;
+    order.errand = CommonLogic::ShipErrand::Found;
+    order.ship = 7;
+    order.site = bench.marrow;
+    CommonLogic::OrderMoments drafted;
+    drafted.lands = bench.now;
+    bench.view.Record(order, drafted);
+    Assert::IsTrue(GameApp::FoundedAt(bench.Feed(), bench.marrow).has_value(), L"Sent, and not yet seen prevented");
+
+    bench.now = bench.now + SimDuration::Days(3);
+    report.asOf = bench.now;
+    bench.Hear(report, bench.now);
+    Assert::IsFalse(GameApp::FoundedAt(bench.Feed(), bench.marrow).has_value(), L"Docked there: nothing is on its way");
+
+    order.id = 901;
+    drafted.lands = bench.now;
+    bench.view.Record(order, drafted);
+    Assert::IsTrue(GameApp::FoundedAt(bench.Feed(), bench.marrow) == bench.now + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS));
+  }
+
   TEST_METHOD(AColonyFadesByHowLateItsReportIs)
   {
     // D250, ADR-009: a colony on Marrow is drawn in full colour while its report is on time, faded to a

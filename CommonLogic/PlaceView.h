@@ -7,6 +7,7 @@
 #include "Report.h"
 #include "Sensing.h"
 #include "SimTime.h"
+#include "StarSystem.h"
 #include "Track.h"
 
 #include <cstdint>
@@ -237,6 +238,9 @@ public:
     std::optional<GovernorPlan> sent;
   };
   [[nodiscard]] PlanKnown PlanOf(PlaceId _colony) const;
+  /// Whether settler _ship, of a base at _home, has the colony's cargo aboard: the seat has sent it to found in
+  /// another bound group, and the send was not refused (D146). The server loads it once, at that send.
+  [[nodiscard]] bool CarriesColonyCargo(std::uint32_t _ship, const StarSystem& _system, BodyId _home) const;
   /// The supply rule of a region that is not a colony, home's (D148, SB.4), as the seat knows it from
   /// its own rule orders, read as PlanOf reads plans: only the plan's days and where the surplus goes
   /// mean anything. No confirmed rule means the region has none and keeps all it makes.

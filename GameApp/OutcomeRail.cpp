@@ -118,7 +118,11 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDu
     refused.toPlace = refused.to.index < _feed.system->BodyCount() ? BodyName(*_feed.system, refused.to) : L"the destination";
     RailItem item;
     item.orderId = record.order.id;
-    item.title = (strike ? L"Strike not sent to " : L"Ship not sent to ") + refused.toPlace;
+    // A settler refused while an enemy is there is docked at the site already (D447).
+    const std::wstring_view what = strike                                                           ? L"Strike not sent to "
+                                   : *record.sendRefusal == CommonLogic::SendRefusal::HostilesThere ? L"Colony not founded at "
+                                                                                                    : L"Ship not sent to ";
+    item.title = std::wstring(what) + refused.toPlace;
     item.detail = *record.sendRefusal == CommonLogic::SendRefusal::GoodsShort ? L"Not enough goods above the reserve."
                   : strike && *record.sendRefusal == CommonLogic::SendRefusal::NotDocked
                     ? L"A ship of it was not docked, and none leaves alone."

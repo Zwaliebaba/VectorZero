@@ -190,13 +190,23 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
   return ship != _home.fleet.end() ? &*ship : nullptr;
 }
 
-/// Where the charter's settler founds: the nearest body to _from at _now in another group than the
-/// home's, with no base of the seat's, surveyed if any such is. No body is named: the map chooses.
+/// Where the charter's settler founds: Marrow, by the owner's choice (D448), while the seat has no base there and
+/// raiders are not known to fly from it. Otherwise the nearest body to _from at _now in another group than the
+/// home's, with no base of the seat's, surveyed if any such is.
 [[nodiscard]] std::optional<BodyId> FoundTarget(const PlaceView& _view, const StarSystem& _system, BodyId _home, BodyId _from, SimTime _now)
 {
   const double seconds = _now.InSeconds();
   const Vec2 here = _system.BodyPositionAt(_from, seconds);
   const std::span<const OutpostReading> outposts = _view.Outposts();
+  const auto open = [&](BodyId _body)
+  {
+    const bool held = std::ranges::any_of(outposts, [_body](const OutpostReading& _base) { return _base.report.body == _body; });
+    return Far(_system, _home, _body) && !held && _view.FindRaidSource(_body) == nullptr;
+  };
+  if (const std::optional<BodyId> marrow = _system.FindBody("Marrow"); marrow.has_value() && open(*marrow))
+  {
+    return marrow;
+  }
   for (const bool surveyedOnly : {true, false})
   {
     std::optional<BodyId> nearest;
@@ -204,9 +214,7 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
     for (std::size_t index = 0; index < _system.BodyCount(); ++index)
     {
       const BodyId body{static_cast<std::uint16_t>(index)};
-      const bool held = std::ranges::any_of(outposts, [body](const OutpostReading& _base) { return _base.report.body == body; });
-      if (!Far(_system, _home, body) || held || _view.FindRaidSource(body) != nullptr ||
-          (surveyedOnly && _view.FindSurvey(body) == nullptr))
+      if (!open(body) || (surveyedOnly && _view.FindSurvey(body) == nullptr))
       {
         continue;
       }
@@ -410,12 +418,16 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
     hint.from = settler->body;
     hint.to = *target;
     hint.errand = ShipErrand::Found;
-    // The goods the send takes from home (D45): the flight's propellant, and the colony's cargo.
-    hint.materialsTenths = COLONY_CARGO_MATERIALS * TENTHS_PER_UNIT;
-    hint.propellantTenths = COLONY_CARGO_PROPELLANT * TENTHS_PER_UNIT;
+    // The goods the send takes from home (D45): the flight's propellant, and the colony's cargo unless it is
+    // aboard already. A settler founding where it is docked flies nowhere (D447).
+    if (!_view.CarriesColonyCargo(settler->ship, _system, _home.body))
+    {
+      hint.materialsTenths = COLONY_CARGO_MATERIALS * TENTHS_PER_UNIT;
+      hint.propellantTenths = COLONY_CARGO_PROPELLANT * TENTHS_PER_UNIT;
+    }
     if (const std::optional<Flight> flight =
           PlanFlight(_system, settler->body, *target, _now, {ShipThrustMilliG(ShipKind::Settler), std::nullopt});
-        flight.has_value())
+        settler->body != *target && flight.has_value())
     {
       hint.propellantTenths += PropellantChargeTenths(*flight, std::max(1, ShipStrengthPoints(ShipKind::Settler)));
     }

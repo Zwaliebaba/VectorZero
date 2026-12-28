@@ -99,7 +99,7 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     y += target + spacing;
   }
 
-  // Each send: where and why, when it lands and what it burns, and Send; or why not.
+  // Each send: where and why, when it lands and what it burns, and Send, or Found where it is docked; or why not.
   const float buttonWidth = std::min(page.Width() * 0.3f, _ui.Pixels(22.0));
   for (std::size_t index = 0; index < _options.size() && y + target <= page.bottom; ++index)
   {
@@ -125,13 +125,19 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
       }
       lineHeight = _ui.Label({page.left, y, textRight, page.bottom}, line, _ui.Body(), theme.mutedText);
     }
+    else if (option.founded.has_value())
+    {
+      lineHeight = _ui.Label({page.left, y, textRight, page.bottom},
+                             std::format(L"Docked there · Founded {}", DayClockText(*option.founded, _base.startSinceMonday)), _ui.Body(),
+                             theme.mutedText);
+    }
     if (option.Allowed())
     {
       const float top = y - smallHeight;
       if (_ui.Button(NeuronClient::ChildId(NeuronClient::ChildId(NeuronClient::MakeId("send-sheet-send", option.ship), option.to.index),
                                            static_cast<std::uint64_t>(option.errand)),
-                     {page.right - buttonWidth, top, page.right, std::max(top + target, y + lineHeight)}, L"Send",
-                     NeuronClient::Emphasis::Secondary))
+                     {page.right - buttonWidth, top, page.right, std::max(top + target, y + lineHeight)},
+                     option.founded.has_value() ? L"Found" : L"Send", NeuronClient::Emphasis::Secondary))
       {
         result.send = option;
       }

@@ -48,6 +48,7 @@ namespace
 constexpr std::uint64_t SEED = 20261210;
 constexpr std::uint64_t STREAM = 3;
 constexpr CommonLogic::EmpireId EMPIRE{0};
+constexpr CommonLogic::EmpireId RAIDERS{1};
 
 constexpr std::int64_t CARGO_MATERIALS_TENTHS = CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT;
 constexpr std::int64_t CARGO_PROPELLANT_TENTHS = CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT;
@@ -252,6 +253,55 @@ public:
     Assert::IsTrue(game.universe.SendShip(0, Body(game.universe, "Tuve"), ShipErrand::Found).has_value());
     Assert::AreEqual(materials, game.Materials());
     Assert::IsTrue(game.universe.Charters().empty());
+  }
+
+  // D447: a settler whose founding an enemy prevented stays docked with its cargo. It is refused while the
+  // enemy is there, and once it has gone it founds where it is, flying nowhere and paying nothing more.
+  TEST_METHOD(ASettlerWhoseFoundingWasPreventedFoundsWhereItIsDocked)
+  {
+    Game game = MakeGame();
+    game.Settler();
+    game.Charter();
+    game.universe.SetHostile(EMPIRE, RAIDERS);
+    const CommonLogic::ForceId raider = game.universe.AddForce(RAIDERS, 1, game.Far());
+    const auto lands = game.universe.SendShip(0, game.Far(), ShipErrand::Found, Temperament::Bold);
+    Assert::IsTrue(lands.has_value());
+    game.universe.AdvanceTo(lands.value_or(SimTime::Start()) + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS));
+    Assert::IsTrue(game.universe.Ships()[0].state == GameLogic::ShipState::Docked && game.universe.Colonies().empty());
+    Assert::IsTrue(game.universe.SendRefusalAt(0, game.Far(), ShipErrand::Found) == SendRefusal::HostilesThere);
+    Assert::IsTrue(game.universe.SendRefusalAt(0, game.Far(), ShipErrand::Move) == SendRefusal::AlreadyThere);
+
+    Assert::IsTrue(game.universe.Dispatch(raider, Body(game.universe, "Tuve"), {1'000, std::nullopt}));
+    game.universe.AdvanceTo(game.universe.Now() + SimDuration::Hours(12));
+    const std::int64_t materials = game.Materials();
+    const std::int64_t propellant = game.Propellant();
+    const auto done = game.universe.SendShip(0, game.Far(), ShipErrand::Found, Temperament::Cautious);
+    Assert::IsTrue(done.has_value() && *done == game.universe.Now() + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS));
+    Assert::AreEqual(materials, game.Materials());
+    Assert::AreEqual(propellant, game.Propellant());
+
+    // Founding there is saved as any founding is.
+    GameLogic::Universe loaded = SaveAndLoad(game.universe);
+    for (GameLogic::Universe* universe : {&game.universe, &loaded})
+    {
+      Assert::IsTrue(universe->AdvanceTo(done.value_or(SimTime::Start())));
+      Assert::AreEqual(std::size_t{1}, universe->Colonies().size());
+      Assert::IsTrue(universe->Colonies()[0].temperament == Temperament::Cautious, L"The governor last chosen");
+      Assert::IsTrue(universe->Charters().empty() && universe->Ships()[0].state == GameLogic::ShipState::Gone);
+    }
+  }
+
+  // D447: only a settler with the cargo aboard founds a colony where it is docked, and never on a settled body.
+  TEST_METHOD(ASettlerWithoutTheCargoDoesNotFoundWhereItIsDocked)
+  {
+    Game game = MakeGame();
+    game.Settler();
+    game.Charter();
+    Assert::IsTrue(game.universe.SendRefusalAt(0, Body(game.universe, "Halla"), ShipErrand::Found) == SendRefusal::AlreadyThere);
+    const auto lands = game.universe.SendShip(0, game.Far(), ShipErrand::Move);
+    Assert::IsTrue(lands.has_value());
+    game.universe.AdvanceTo(lands.value_or(SimTime::Start()));
+    Assert::IsTrue(game.universe.SendRefusalAt(0, game.Far(), ShipErrand::Found) == SendRefusal::AlreadyThere);
   }
 
   // The colony's outpost reports to the seat at its light delay, as every outpost does (ADR-034).

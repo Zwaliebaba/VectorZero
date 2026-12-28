@@ -94,7 +94,7 @@ inline constexpr Theme DEFAULT_THEME = {
   {0.835f, 0.698f, 0.451f, 1.0f}, // amber #D5B273
   {0.694f, 0.753f, 0.796f, 1.0f}, // neutral steel standing orders
   {0.600f, 0.722f, 0.812f, 1.0f}, // blue-grey communication #99B8CF
-  {0.827f, 0.404f, 0.404f, 1.0f}, // muted red #D36767
+  {0.859f, 0.447f, 0.447f, 1.0f}, // muted red #DB7272
   {0.475f, 0.710f, 0.627f, 1.0f}, // muted green #79B5A0
   {0.906f, 0.835f, 0.690f, 1.0f}, // champagne #E7D5B0
   {0.475f, 0.839f, 0.894f, 1.0f}, // cyan #79D6E4

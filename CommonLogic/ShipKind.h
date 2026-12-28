@@ -69,7 +69,7 @@ enum class SendRefusal : std::uint8_t
   NoSuchShip,       // no ship of the player's has that index, or it is gone
   NotDocked,        // it is flying, founding, or has been destroyed
   NoSuchBody,       // the body does not exist
-  AlreadyThere,     // it is docked at that body; an inspection is made there, and is never refused so
+  AlreadyThere,     // it is docked at that body; an inspection is made there, and so is a founding that can begin there
   WrongKind,        // the errand is not one its kind does: a survey is a survey ship's, a founding a settler's
   OutsideHomeGroup, // a founding outside its base's bound group needs the Governor's charter, researched (D90)
   Settled,          // a founding where a settlement already stands, or a survey of a body with one of its empire's
@@ -82,7 +82,8 @@ enum class SendRefusal : std::uint8_t
   NotAColony,       // a new governor goes to a colony of its empire, where its governor sits (D113)
   NoSite,           // an inspection where its empire has no site to inspect: another body than the ship's, or a site not yet found
   Inspected,        // an inspection of a site its empire has inspected already, or is inspecting
-  DriveNeeded       // a thrust above or below its kind's, whose drive is not researched (D425)
+  DriveNeeded,      // a thrust above or below its kind's, whose drive is not researched (D425)
+  HostilesThere     // a founding begun where the settler is docked, while an enemy is at the body (D447)
 };
 
 /// Why a ship order may not be canceled.

@@ -33,7 +33,7 @@ The owner chose, from options put to them on 9 December 2026:
 | `text` | `#DCE5ED` | text |
 | `accent` | `#8EB4CC` | the accent |
 | `needs` | `#D5B273` | amber |
-| `warning` | `#D36767` | red |
+| `warning` | `#DB7272` (D449; `#D36767` until then) | red |
 | `positive` | `#79B5A0` | green |
 
 - **`positive` is new,** for "ALL CLEAR" and a store that fills with room to spare.
@@ -171,7 +171,7 @@ The review's own pictures showed the tablet's body running under the stats colum
 - **No Windows build or run here.** The tests ran on Linux under a g++ stand-in for CppUnitTest, 249 run with only the Windows-path test failing, as it must on Linux. The MSVC build, the real test DLLs and clang-tidy ran in CI, dispatched on the branch.
 - **The shader change was not compiled here.** It compiles in CI's `FXCompile` step, and the pictures are the numpy mirror's.
 - **There was no ARM64 device run.** The lights, the night fill and the orbiting ships are draw-list and shader work, and should be looked at on the device the game ships for.
-- **`warning` on `panel` is 4.18:1,** under WCAG AA's 4.5:1 for body text. It is the brief's value, and it is kept until the owner chooses. `#DB7272` reaches 4.71:1 (see `UIDesignSystem.md`).
+- **`warning` on `panel` is 4.18:1,** under WCAG AA's 4.5:1 for body text. It is the brief's value, and it is kept until the owner chooses. `#DB7272` reaches 4.71:1 (see `UIDesignSystem.md`). *Decided since: `#DB7272` (D449).*
 - **Hover tooltips** are not built: the input model is touch-first and has no hover (ADR-008). Disclosure is by tap, selection and focus.
 
 ## Amends
