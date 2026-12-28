@@ -68,7 +68,7 @@ Measured, on the committed files:
 - **Counts:** 26 parts, 23,089 vertices and 22,340 triangles; no triangle dropped; six colours; 23 named points, of which 22 are required; a Blender round trip keeps all 23, every position bit-equal.
 - **Load time on Linux:** `LoadGltfFolder` over the 26 files, best of 20 on a four-core container: 15.4 ms with g++ -O2, 161 ms at -O0. `Check.py` takes 0.1 s.
 - **Load time on Windows, the figure that matters: 57.0 ms in Release.** Measured by the timed test `GltfModelTests.EveryCommittedFileReadsClean`: one cold call of `LoadGltfFolder` over the 26 files beside the test DLL, reading and parsing included, on CI's `windows-latest` x64 runner, in a manual Release run on the branch (run 49731708043). C-28's OBJ files took 43.3 ms and 34.8 ms the same way (ADR-076). The same test in Debug, as every push and pull request builds it, took 601.4 ms and 827.9 ms (runs 49729805066 and 49731698012). Each is one cold call on a shared runner, not a best of several. It is paid once, at launch, before the first frame.
-- **Not measured:** the load on the ARM64 tablet, which is the owner's device run (AGENTS.md section 3).
+- **The load on the ARM64 tablet** (Snapdragon X), 28 December 2026, `Release|ARM64`, on battery on Windows' Balanced power plan, three launches of new runs, the files most likely in Windows' cache: the parts are read by 115 to 126 ms after the launch, their mipmaps made by 149 to 159 ms, and the station is on the GPU at 173 to 182 ms (ADR-081's timeline).
 
 ## What it forecloses
 

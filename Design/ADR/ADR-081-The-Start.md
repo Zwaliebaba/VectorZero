@@ -1,6 +1,6 @@
 # ADR-081 — The start: no white screen, and the station read beside the device
 
-Status: accepted, 17 December 2026. It answers the owner's report of the same day: "When it starts, I see a white screen and it takes 5 seconds or so before something happens." Its figures are CI's, on the Windows runner's four processors and its WARP adapter, read from the startup timeline this record adds. The owner's processor and GPU are not CI's and are not measured here; the timeline is how they would be (below).
+Status: accepted, 17 December 2026. It answers the owner's report of the same day: "When it starts, I see a white screen and it takes 5 seconds or so before something happens." Its figures are CI's, on the Windows runner's four processors and its WARP adapter, read from the startup timeline this record adds. The owner's processors and GPUs are not CI's, and only the tablet's first Present is measured here; the timeline is how they would be (below).
 
 ## Context
 
@@ -73,7 +73,8 @@ What they say:
 - **The first Present comes four times sooner in Debug and three times in Release**: 9,313 to 2,357 ms, and 1,529 to 458. In Release the station is finished 72 ms after DirectWrite, so the device and the renderer are now most of the wait; in Debug the station's thread is the wait, ending at 2.05 s: the parse 0.97 s of it, the decode 0.46 s and the mipmaps 0.52 s.
 - **The steps beside the station's thread are slower than they were**: the window's own step by 20 to 40 ms, the device by 20 to 90 ms, and the renderer by 0.34 s in Debug, since they share the four processors with its threads. What they cost is far under what the overlap saves.
 - **The debug heap was the D3D12 debug layer's cost and the Release parse's**, as above: CI's first figures overstated both, for a cause the owner's runs do not have.
-- **The owner's machine is not measured.** The read side by side takes as many threads as it runs, so a desktop of eight or more processors should read the station faster than CI's four; the timeline, in Visual Studio's output window, says by how much.
+- **The tablet's first Present comes at 209 to 221 ms,** 28 December 2026 (C-12): Snapdragon X, Adreno X1-85, `Release|ARM64`, three launches of new runs, on battery on Windows' Balanced power plan. The window is shown at 48 to 57 ms and the station is waited for until 149 to 159 ms. The files were most likely in Windows' cache: a launch after a restart was not measured. Whether the window is dark from the moment it opens is the owner's to see.
+- **The owner's desktop is not measured.** The read side by side takes as many threads as it runs, so a desktop of eight or more processors should read the station faster than CI's four; the timeline, in Visual Studio's output window, says by how much.
 
 ## A resumed run's catch-up
 

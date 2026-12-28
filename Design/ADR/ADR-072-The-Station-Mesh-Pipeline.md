@@ -217,10 +217,16 @@ The station on the base screen is the base's own, not the heaviest the table can
 |---|---|---|---|---|---|---|---|
 | x64 PC: NVIDIA GeForce RTX 4070 | 1920 × 1080 | off | home at the start | turning | not yet measured | not yet measured | not yet measured |
 | | | off | home at the start | at rest | not yet measured | not yet measured | not yet measured |
-| ARM64 tablet: not yet measured | not yet measured | off | home at the start | turning | not yet measured | not yet measured | not yet measured |
-| | | off | home at the start | at rest | not yet measured | not yet measured | not yet measured |
-| | | 4x | home at the start | turning | not yet measured | not yet measured | not yet measured |
-| | | 4x | home at the start | at rest | not yet measured | not yet measured | not yet measured |
+| ARM64 tablet: Snapdragon X, Adreno X1-85, on battery | 2880 × 1920 | off | home at the start | turning | 1.61 (1.85) | 12.60 (13.67) | 2.40 (20.90) |
+| | | off | home at the start | at rest | 1.62 (1.70) | 13.44 (13.53) | 3.47 (14.12) |
+| | | 4x | home at the start | turning | 2.69 (3.18) | 13.09 (13.89) | 2.42 (6.81) |
+| | | 4x | home at the start | at rest | 2.65 (2.90) | 13.16 (14.70) | 2.63 (4.28) |
+
+**How the tablet was measured,** 28 December 2026 (C-12), by the leader: `Release|ARM64` at 60 Hz, **on battery, at about 61 per cent, on Windows' Balanced power plan**, and not plugged in at Best performance as the run sheet asks (`Design/Playtests/C12-RunSheet.md`, section 0). The build held the change that lets the display pace the animations (commit `fbac64a3`), and for 4x `STATION_MULTISAMPLE` set true for the measure alone. Three drags of ten seconds, made by a script with the mouse, each let go and left: 1,689 frames of turning for each row, and at rest the last four frames after each drag's ease, twelve in all. The GPU's times are moved back to the frame they time. The station turned at 56 to 57 frames a second in both, and nearly every frame took one refresh; the few gaps of six to eight refreshes are where the script's pointer turned back and stood still.
+
+**Four samples cost the station's pass 1.1 ms turning and 1.0 ms at rest,** and the frame 0.5 ms turning; at rest the whole frame was no dearer with them, which is within what the GPU's clock moves it by. The station is an eighth of the frame without them and a fifth with. Whether they ship is the owner's to decide, from the look.
+
+**An idle screen's frames cost more each.** Left alone, the base screen drew four frames a second for the few seconds seen, and their GPU time climbed from one to the next, to 27 ms with four samples off and 42 ms with them on. The GPU most likely lowers its clock when it has so little to do; its clock was not read. These frames are in no row above.
 
 **History: measured on the bench before D308.** The Shield's lattice is the finest thing in the table, and the heaviest station with it was measured on the bench, at rest, lit, the Shield drawn:
 
