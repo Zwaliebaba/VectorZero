@@ -1539,6 +1539,8 @@ WEAR_BLEACH = 0.16
 WEAR_SEAM_METERS = 0.30
 WEAR_CHIP_METERS = 0.09
 WEAR_GLOSS = 1.0
+WEAR_WIDE_METERS = 16.0
+WEAR_FAR = (0.10, 0.25)
 
 
 def ValueNoise(_at, _seed):
@@ -1564,11 +1566,14 @@ def Wear(_local, _cover, _toEdge, _gloss, _plain, _clean, _metal, _base):
   broad, middle, fine = [ValueNoise(_local / size, 1000 * (1 + index) + 320) * (1.0 - Smoothstep(0.35 * size, 0.9 * size, foot))
                          for index, size in enumerate(WEAR_PATCH_METERS)]
   own = np.where(_plain, _gloss, 0.0)  # the plate's own age: some are new, some have hung there for years
-  patch = broad + 0.6 * middle + 0.35 * fine + 0.55 * own
-  grime = 0.70 * Smoothstep(-0.25, 0.85, patch)
+  # From far, where the plates and the small patches are too fine to read, the wear is larger and deeper.
+  far = Smoothstep(WEAR_FAR[0], WEAR_FAR[1], foot)
+  wide = ValueNoise(_local / WEAR_WIDE_METERS, 6000) * far if (far > 0).any() else 0.0
+  patch = broad + 0.6 * middle + 0.35 * fine + 0.55 * own + 0.9 * wide
+  grime = (0.70 + 0.25 * far) * Smoothstep(-0.25, 0.85 - 0.40 * far, patch)
   seam = np.where(_plain, (1.0 - Smoothstep(0.0, WEAR_SEAM_METERS, _toEdge)) * (1.0 - Smoothstep(0.15, 0.5, foot)), 0.0)
   grime = np.clip(grime + 0.45 * seam * Smoothstep(-0.6, 0.3, broad + middle + fine), 0.0, 0.95) * strength * np.where(_clean, 0.15, 1.0)
-  bleach = WEAR_BLEACH * Smoothstep(0.1, 0.8, -patch) * strength * ~_clean
+  bleach = WEAR_BLEACH * (1.0 + far) * Smoothstep(0.1, 0.8, -patch) * strength * ~_clean
   color = _base * (1.0 + bleach)[..., None] * (1.0 - grime[..., None] * (1.0 - WEAR_GRIME))
   near = 1.0 - Smoothstep(0.04, 0.12, foot)
   chip = np.zeros(foot.shape)

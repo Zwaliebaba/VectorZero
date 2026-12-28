@@ -516,6 +516,8 @@ static const float WEAR_BLEACH = 0.16;
 static const float WEAR_SEAM_METERS = 0.30;
 static const float WEAR_CHIP_METERS = 0.09;
 static const float WEAR_CLEAN_SHARE = 0.15;
+static const float WEAR_WIDE_METERS = 16.0;
+static const float2 WEAR_FAR = float2(0.10, 0.25); // the metres a pixel covers between which the far wear comes in
 
 // Smooth noise over a lattice of 1, -1 to 1.
 float WearNoise(float3 _at, uint _seed)
@@ -556,15 +558,21 @@ Worn Wear(float3 _base, float3 _local, float3 _cover, float _toEdge, float _age,
       grain[size] = fade * WearNoise(_local / WEAR_PATCH_METERS[size], 1000u * (1u + size) + 320u);
     }
   }
-  const float patch = grain.x + 0.6 * grain.y + 0.35 * grain.z + 0.55 * _age;
-  float grime = 0.70 * smoothstep(-0.25, 0.85, patch);
+  // From far, where the plates and the small patches are too fine to read, the wear is larger and deeper.
+  const float far = smoothstep(WEAR_FAR.x, WEAR_FAR.y, foot);
+  float patch = grain.x + 0.6 * grain.y + 0.35 * grain.z + 0.55 * _age;
+  [branch] if (far > 0.0)
+  {
+    patch += 0.9 * far * WearNoise(_local / WEAR_WIDE_METERS, 6000u);
+  }
+  float grime = (0.70 + 0.25 * far) * smoothstep(-0.25, 0.85 - 0.40 * far, patch);
   if (_plain)
   {
     const float seam = (1.0 - smoothstep(0.0, WEAR_SEAM_METERS, _toEdge)) * (1.0 - smoothstep(0.15, 0.5, foot));
     grime += 0.45 * seam * smoothstep(-0.6, 0.3, grain.x + grain.y + grain.z);
   }
   grime = min(grime, 0.95) * (_clean ? WEAR_CLEAN_SHARE : 1.0);
-  const float bleach = _clean ? 0.0 : WEAR_BLEACH * smoothstep(0.1, 0.8, -patch);
+  const float bleach = _clean ? 0.0 : WEAR_BLEACH * (1.0 + far) * smoothstep(0.1, 0.8, -patch);
   Worn result;
   result.base = _base * (1.0 + bleach) * (1.0 - grime * (1.0 - WEAR_GRIME));
   float chip = 0.0;
