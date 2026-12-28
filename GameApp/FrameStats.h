@@ -12,6 +12,7 @@ struct FrameStats
   double cpuMilliseconds = 0.0;              // building the interface and recording the frame
   std::optional<double> gpuMilliseconds;     // the GPU's own time for the frame, from timestamps
   std::optional<double> meshGpuMilliseconds; // of a frame's mesh pass alone, the last read back (ADR-072)
+  std::optional<double> skyGpuMilliseconds;  // of a frame's sky alone, the last read back (D446)
   std::size_t glyphs = 0;                    // glyph quads drawn
 };
 

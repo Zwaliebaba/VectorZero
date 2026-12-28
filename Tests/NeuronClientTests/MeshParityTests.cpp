@@ -252,6 +252,16 @@ constexpr float SKY_CELL_PIXELS = 18.9f; // 2.5 mm at the desktop's 7.56 px/mm
   return basis;
 }
 
+/// The camera turned about to look the other way, its up as it was: between them the two see all six faces of the cube the
+/// sky's clouds are kept in (D446).
+[[nodiscard]] NeuronClient::ViewBasis SkyBehindBasis() noexcept
+{
+  NeuronClient::ViewBasis basis = SkyBasis();
+  basis.right = {-0.8f, 0.0f, -0.6f};
+  basis.toward = {0.48f, 0.6f, -0.64f};
+  return basis;
+}
+
 /// That sky, drawn by the game's renderer on _device as a frame draws its list.
 [[nodiscard]] std::vector<std::uint8_t> DrawSky(NeuronClient::GraphicsDevice& _device, const NeuronClient::ViewBasis& _basis,
                                                 float _focalPixels, float _starFocalPixels)
@@ -559,14 +569,20 @@ public:
   TEST_METHOD(TheGamesBackdropAndThePreviewDrawTheSkyAlike)
   {
     // D364: BackdropPS.hlsl as the game compiles it, run on WARP, against Tools/ScreenPreview/Render.py's mirror of it, which
-    // MapMetrics.py measures: the clouds, their lanes, the stars and their crosses, and the dither.
+    // MapMetrics.py measures: the clouds, their lanes, the stars and their crosses, and the dither. The mirror works the
+    // clouds out at each pixel, so this holds the cube they are read from to the noise it was drawn from as well (D446).
     NeuronClient::GraphicsDevice device;
     Assert::IsTrue(device.Create(true), L"a WARP device");
-    const Difference sky = Compare(DrawSky(device, SkyBasis(), SKY_FOCAL_PIXELS, 0.0f), Preview(L"BackdropPreview.png"));
-    const std::wstring figures = std::format(L"MeshParity: the sky {:.3f} levels over {} pixels", sky.meanLevels, sky.pixels);
-    Logger::WriteMessage(figures.c_str());
-    Assert::IsTrue(sky.pixels > 100'000, figures.c_str());
-    Assert::IsTrue(sky.meanLevels <= SKY_LIMIT_LEVELS, figures.c_str());
+    for (const auto& [basis, preview] :
+         {std::pair{SkyBasis(), L"BackdropPreview.png"}, std::pair{SkyBehindBasis(), L"BackdropBehindPreview.png"}})
+    {
+      const Difference sky = Compare(DrawSky(device, basis, SKY_FOCAL_PIXELS, 0.0f), Preview(preview));
+      const std::wstring figures =
+        std::format(L"MeshParity: the sky of {} {:.3f} levels over {} pixels", preview, sky.meanLevels, sky.pixels);
+      Logger::WriteMessage(figures.c_str());
+      Assert::IsTrue(sky.pixels > 100'000, figures.c_str());
+      Assert::IsTrue(sky.meanLevels <= SKY_LIMIT_LEVELS, figures.c_str());
+    }
   }
 
 private:
@@ -575,7 +591,8 @@ private:
   // CI's WARP gave 0.047 levels for the face and 0.315 for the plume (run 50302549535).
   static constexpr double FACE_LIMIT_LEVELS = 0.1;
   static constexpr double PLUME_LIMIT_LEVELS = 0.5;
-  // CI's WARP gave 0.000 levels for the sky, once the preview hashed in float32 as the GPU does (run 50350226384).
+  // CI's WARP gave 0.000 levels for the sky, once the preview hashed in float32 as the GPU does (run 50350226384). Read
+  // from the clouds' cube, the preview's own arithmetic puts it at 0.004 (D446).
   static constexpr double SKY_LIMIT_LEVELS = 0.05;
 };
 

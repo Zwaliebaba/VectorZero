@@ -242,3 +242,30 @@ Over the whole sphere the nebula is on 42%, the starlight on 27%, the rose on 1.
 **What this forecloses.** Clouds with no place in the sky's one structure, and a view that is held to show every colour.
 
 **Not done.** The sky on a GPU, its frame time on the ARM64 tablet and its look on a screen are the owner's to see.
+
+## Amended, 28 December 2026: the clouds are drawn once (D446)
+
+**Why.** The tablet's figures of C-12 put the arrival's opening shot, which is sky alone, at 13.0 ms a frame on the GPU with the station's pass at 0.6 (ADR-073), and the starting station at rest at 13.4 ms with its pass at 3.5 (ADR-072). The measure of the lamps' lights, a frame with no sky, spends under 1 ms outside its lit pass (ADR-078). So the sky took some 10 to 12 ms, by subtraction: nothing timed it alone. ADR-045 had estimated some 250 operations a pixel for it, and left a texture for a later slice if the device showed a cost.
+
+**What is built.**
+
+- `NebulaPS.hlsl` holds the clouds, D441's noise and figures unchanged, and draws them into a cube texture: the light in its colour, the dust's depth in its alpha. `Renderer` draws the six faces on the first frame whose list has a sky, and never again, since the clouds stand still on the sphere of directions.
+- `BackdropPS.hlsl` reads the cube along each pixel's look and works out only the stars, which the dust still dims and reddens, and the dither. The stars stay in the frame because a texture would blur them at every zoom.
+- The cube is 1,024 texels a side of `R16G16B16A16_FLOAT`, 48 MiB before Direct3D's own alignment. Six faces are 6.3 million pixels, a little more than one frame of the tablet, so the first sky should cost about one old sky more.
+- `--frame-log` ends its line with the sky's own time, `sky … ms`.
+
+**Measured,** in the preview's arithmetic (float64, the hash in float32), a cube read between its texels against the noise itself, in levels of 255:
+
+| Side, texels | Memory | In the band: mean, 99th percentile, most | Anywhere: mean, 99th percentile, most |
+|---|---|---|---|
+| **1,024** | 48 MiB | 0.083, 0.63, 2.75 | 0.022, 0.31, 1.74 |
+| 1,536 | 108 MiB | 0.041, 0.32, 1.36 | 0.011, 0.16, 1.13 |
+| 2,048 | 192 MiB | 0.024, 0.19, 0.86 | 0.006, 0.09, 0.71 |
+
+The dither alone moves a pixel by up to half a level, so the smallest is enough. At the arrival's narrowest lens, ten degrees, where a texel covers eleven pixels of the tablet, no edge of a texel shows in the band at three times its light. A half float's rounding is not in these figures.
+
+**Held to the shader.** `TheGamesBackdropAndThePreviewDrawTheSkyAlike` compares the game's sky on WARP with the preview's, which works the clouds out at every pixel, so it holds the cube to its noise too. It now looks both ways along its camera, since one view sees three of the six faces. The limit stays 0.05 levels; the arithmetic above gives 0.003 and 0.004.
+
+**What this forecloses.** Clouds that move or change with time, unless the cube is drawn again.
+
+**Not done.** What it saves is the tablet's to measure, and nothing here was run on a device. The stars' own cost, two searches of eight cells in the band, is what is left; the new figure says whether it is worth work. Clouds at half the screen's resolution each frame were set aside: they cost again whenever the camera moves.

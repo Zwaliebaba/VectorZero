@@ -11,6 +11,7 @@
 #include "SwapChain.h"
 #include "UploadRing.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -25,7 +26,7 @@ class TextSystem;
 /// Draws a DrawList into a frame with the two pipelines of MvpPlan 3.9: instanced quads for shapes,
 /// smoothed by signed distances, and glyph quads from an R8 atlas. Both share one root signature —
 /// four root constants (the viewport), a root shader-resource view for the instances, and a table
-/// with the atlas — and premultiplied-alpha blending. Batches are drawn in the order of the list.
+/// with the atlas and the sky's clouds — and premultiplied-alpha blending. Batches are drawn in the order of the list.
 class Renderer
 {
 public:
@@ -86,7 +87,14 @@ public:
     return m_meshes.LastGpuMilliseconds();
   }
 
-  /// Of the same pass, the lamps' lights' shadow maps it made alone, and its lit pass alone (ADR-078).
+  /// The GPU's time for the first sky of the most recent frame read back, in milliseconds (D446); nothing where that frame
+  /// drew none. The drawing of its clouds, on the first frame with a sky, is not in it.
+  [[nodiscard]] std::optional<double> LastSkyGpuMilliseconds() const noexcept
+  {
+    return m_lastSkyGpuMilliseconds;
+  }
+
+  /// Of the mesh pass, the lamps' lights' shadow maps it made alone, and its lit pass alone (ADR-078).
   [[nodiscard]] std::optional<double> LastShadowGpuMilliseconds() const noexcept
   {
     return m_meshes.LastShadowGpuMilliseconds();
@@ -177,14 +185,28 @@ public:
 
 private:
   [[nodiscard]] bool CreateRootSignature() noexcept;
-  /// Premultiplied-alpha blending, or with _additive the colour added to the target's and its alpha kept. With _linear it
-  /// draws through the back buffer's sRGB view, for a 3D pass that gives light, which the view encodes and blends as
-  /// light (C-25); otherwise through its own, for the interface's display values.
+  /// What a pipeline draws into: the back buffer's own view, for the interface's display values; its sRGB view, for a 3D
+  /// pass that gives light, which the view encodes and blends as light (C-25); or the sky's clouds, written as they are
+  /// with no blending (D446).
+  enum class PipelineTarget : std::uint8_t
+  {
+    Display,
+    Linear,
+    Clouds
+  };
+  /// Premultiplied-alpha blending, or with _additive the colour added to the target's and its alpha kept.
   [[nodiscard]] bool CreatePipeline(const void* _vertexShader, std::size_t _vertexBytes, const void* _pixelShader, std::size_t _pixelBytes,
                                     Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline, bool _additive = false,
-                                    bool _linear = false) noexcept;
+                                    PipelineTarget _target = PipelineTarget::Display) noexcept;
   [[nodiscard]] bool CreateAtlas() noexcept;
   void TransitionAtlas(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept;
+  /// The cube texture the sky's clouds are kept in, and its views (D446).
+  [[nodiscard]] bool CreateClouds() noexcept;
+  /// Draws the clouds into it, once. It leaves the command list on states of its own, the frame's target among them.
+  void DrawClouds(ID3D12GraphicsCommandList* _commandList, std::uint64_t _face) noexcept;
+  /// The sky's GPU timestamps, as the mesh pipeline's: a queue that cannot time itself still draws.
+  void CreateSkyTimestamps(GraphicsDevice& _device) noexcept;
+  void ReadSkyTimestamps(std::uint32_t _frameIndex) noexcept;
   [[nodiscard]] bool UploadGlyphs(ID3D12GraphicsCommandList* _commandList, const TextSystem& _text) noexcept;
 
   ID3D12Device* m_device = nullptr;
@@ -194,10 +216,19 @@ private:
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_starPipeline;     // the shapes' vertex shader with StarPS.hlsl
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_coronaPipeline;   // the same, blending additively
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_backdropPipeline; // the shapes' vertex shader with BackdropPS.hlsl (ADR-045)
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_cloudsPipeline;   // the same with NebulaPS.hlsl, into the clouds' cube (D446)
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_textPipeline;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_atlas;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_atlasHeap;
   D3D12_RESOURCE_STATES m_atlasState = D3D12_RESOURCE_STATE_COPY_DEST;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_clouds; // six faces, the sky's light and its dust's depth
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_cloudsTargetHeap;
+  bool m_cloudsDrawn = false;
+  Microsoft::WRL::ComPtr<ID3D12QueryHeap> m_skyTimestampHeap;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_skyTimestampReadback;
+  std::uint64_t m_timestampFrequency = 0;
+  std::array<bool, SwapChain::FRAME_COUNT> m_skyTimestampsWritten = {};
+  std::optional<double> m_lastSkyGpuMilliseconds;
   UploadRing m_ring;
   MeshPipeline m_meshes; // made by CreateMeshes alone (ADR-072)
   bool m_litRooms = false;
