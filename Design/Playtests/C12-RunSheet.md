@@ -1,6 +1,6 @@
 # G0's day 0: the owner's runs (C-12)
 
-**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11, rewritten on 18 December 2026, carried past C-44 to C-54 on 20 December 2026, written for station work, C-56 to C-67, on 21 December 2026 (C-64), and carried past everything merged up to 27 December 2026 (section 11). By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, on the build with station work (D382) and the features the owner placed after it, and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in; the gates are then the owner's alone (D372). The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 13 collects them.
+**Status.** The leader's run sheet for plan item C-12, written on 14 December 2026 for C-01 to C-11, rewritten on 18 December 2026, carried past C-44 to C-54 on 20 December 2026, written for station work, C-56 to C-67, on 21 December 2026 (C-64), and carried past everything merged up to 28 December 2026 (section 11). By the owner's choice (D339), the runs are no longer a step of band C: they are made at G0, on band C's finished build, as part of G-01. This sheet is the owner's own sitting on G0's day 0, on x64 and on the tablet, on the build with station work (D382) and the features the owner placed after it, and what it finds may still go into the build (D339). The build is cut after it, once its fixes are in; the gates are then the owner's alone (D372). The figures C-14, C-30, C-31 and C-33 wait on stand in the build at their present values until then. Each step says what to do, what to judge, and where the result goes; section 13 collects them.
 
 ## 0. The builds
 
@@ -45,7 +45,7 @@ About two minutes (D330, `Game/Station.md` section 5; ADR-073, "Amended, 17 Dece
 9. **The film's end and its words (Plan C-44; D351, D352, D353).** The cut to the whole station in place of the draw-back, and the station waking in order over 6.5 s. The premise's second line names StarWatch and breaks at its comma. "Your charter: restore the outpost." stands over the one control, on a plate of the control's width. Judge the look and the sound, and how the charter's line is drawn (D353).
 10. **The camera's moves (Plan C-45; D354).** One authored move a shot, eased from rest to rest, and a late follow where the camera follows the ship. Each move is the leader's reading and none has been seen on a GPU: judge each shot's move, whether it reads as operated, and its pace.
 11. **The engine seen (Plan C-46; D355).** The core's face with a hotter middle, a cooler rim and its fuel assemblies, seen from 65.2 to 79.6 s and from 104.8 to 119.2 s and white between; its light on the inside of the bell; and a faint plume while the engine burns, seen from the side for 1.7 s. The bell's inner wall is dark and ribbed (C-48) and a chamber stands behind its throat (C-52). The coolers, the light's reach and the plume's amount are the leader's readings: say what is wrong. The light's and the plume's cost on a GPU is unmeasured: read the frame times of step 8 through the burn, 87.2 to 97.2 s.
-12. **Sky continuity (ADR-052).** On the hardware adapter, inspect the upper-left violet cloud at film 26.4 s. Check that no straight diagonal divides it. Follow a small group of stars beside Hollin at 33 s and through the pullback at 81 s. The group should expand or contract smoothly around the camera axis, without stars exchanging places. Repeat with a drag and compare against the fixed lens at 88 s.
+12. **The sky (D441; ADR-052).** The film's first ten seconds are sky alone: one band of pale starlight from corner to corner, warm in its middle and cool at its edges, broken by dust, with a few muted rose and blue pockets. Judge whether it looks natural, and that the dark shows no steps of colour. It is also the dearest view of the sky, and its GPU time was never measured: take the first ten seconds' `--frame-log` figures apart from the rest of the film's, on the tablet above all. Then its continuity: no straight diagonal divides the sky at 26.4 s. Follow a small group of stars beside Hollin at 33 s and through the pullback at 81 s. The group should expand or contract smoothly around the camera axis, without stars exchanging places. Repeat with a drag and compare against the fixed lens at 88 s.
 
 Record: a line each for 1 to 7 and 9 to 12, per device, with the leader; the frame times go to ADR-073, "Not done here".
 
@@ -89,7 +89,8 @@ Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, ADR-045 and
 7. **The lit rooms and the depth drawn first (Plan C-47; ADR-072, "The switch").** Each is off as built and asked for on the `--dev` run by `--lit-rooms` and `--depth-first`. Judge the lit rooms' look, and take `--frame-log` with and without `--lit-rooms`, and `--measure-lights` with and without `--depth-first`, on the tablet. **Decide** whether each ships.
 8. **The ship's and the station's finishes (ADR-089).** They were seen on an Adreno X1-85 and never on the x64 machine's GPU. In the film, look at 20, 66, 74, 97, 110 and 118 s: a heat-stained collar, pale tank ends, sharp lettering, the bell's ribs behind the orange light, and a dark lining once it has cooled. At 57 and 103 s, before the station wakes, Command's panels and the docking sleeve show and its windows stay dark. Then compare the lit base. The frame time was not measured: section 4's figures now include it.
 9. **The planet and the moons (ADR-041).** Seen on the Adreno too, not on x64. Hollin's bands turn round three storms, Cradle has a polar rift and broken ice, and Veil, Marrow and Tessaly Reach have crater walls lit from the star. Zoom in and out slowly: detail fades near the edge and on a small disc, with no shimmer.
-10. **Plating by the shader (Plan C-50; D365).** It was not compiled where it was made. Judge the plates on `hull` and `panel` at the Dock's close view and in the arrival, and note the tablet's frame time with them.
+10. **The sky on the map (D441).** Turn the system map right round. The bright band passes behind the tags, and only the starting angle was measured: every label must stay readable over it. Behind the station only the band's faint outskirts show.
+11. **Plating by the shader (Plan C-50; D365).** It was not compiled where it was made. Judge the plates on `hull` and `panel` at the Dock's close view and in the arrival, and note the tablet's frame time with them.
 
 Record: the red and the two switches with the leader, who amends `UIDesignSystem.md`, ADR-072 and the log; the rest as a line each.
 
@@ -146,7 +147,7 @@ Start the run from the developer page's new run. It opens on the arrival (D315):
 | SB.9, 1st to 3rd | the far colony's plan, Alter and Send on a project request | ADR-068, ADR-069, ADR-071 |
 | SB.11 | the chamberlain's hints for B's firsts | ADR-070 |
 
-## 11. What was added from 21 to 27 December
+## 11. What was added from 21 to 28 December
 
 None of this has run on a device but where a step says so. It was tested by the suites and judged from the software preview. Play it on the `--dev` run of section 9, after H1 to H9, at ×3600, where a day passes in 24 seconds, and drop to ×60 or ×1 to look. The developer page also jumps an hour or a day. The days below come from the rules (`CommonLogic/Tuning.h`); nobody has played this order through by hand, so say where it does not fit.
 
@@ -155,6 +156,7 @@ None of this has run on a device but where a step says so. It was tested by the 
 | When | What to do | What to expect | From |
 |---|---|---|---|
 | Day 1 | Tap the Mine on the station; press **Upgrade**, read what it takes, and tap bare ground; then press **Back**, and open the ground from **Power** in the stats | The surface fills the screen, with the Mine's card beside it. **Upgrade** says its cost and time and waits for **Build it**. Bare ground puts the card away. From Power no card is open. A phone's stats have no Power, so there the works is the way in | D417, D440, D442 |
+| Day 1 | Open the Shipyard's sheet, on a 13-inch screen with its keyboard on | The sheet covers the Operations rail and the station keeps the middle; closing it brings the rail back | D440 |
 | Day 1 | Let Shield 1 finish | "Drill nine" is news, and its button shows Marrow on the map | D436 |
 | Days 1 to 2 | Finish the first research; take a trader's offer and wait for the trader to land | "A minute's silence", then "Their half" | D436 |
 | Day 2 | With a survey ship docked at Cradle, open Cradle's card and press **Look at the dark ship**, then **Inspect it** | 30 minutes later "Four clean bolts", which leads to Veil. **‹ Earlier** and **Later ›** turn through the records | D423 |
@@ -194,7 +196,7 @@ Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 1. Start from an empty run folder, as in section 2, and play it in real time, visiting when the game says the next news comes. One run per device is the plan. The week holds the station's work: each works' run is set before it ends, the ground is read with the Array's looks, and a works or the foot moves when a field reads richer. Its hints come after the first session's (ADR-086, "Extended by C-63").
 2. Run `python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"` (Python 3.11 or later) and send the leader its output, with anything that looked wrong, the device and the day. It prints the mean actions a visit by day, against D376's about 20, and the orders by kind, the station's work named. Once the run reaches day 28, send `--weeks` too.
 3. Say what the models' load took on the tablet, from the launch's timeline: ADR-076 and ADR-077 have only CI's x64 figures ("Not measured").
-4. **The ground's view on the device (C-61).** Open it from Power in the outpost's stats, on the tablet in landscape and in portrait, and on x64 in a window as narrow as a phone. Judge whether a field is hit by a finger the first time, whether the five run chips fit in a row, and whether a reading's patches read over the ground and its age shows. Take `--frame-log` with the ground open, as section 4 does.
+4. **The ground's view on the device (C-61; D440, D442).** Open it by tapping the Mine, on the tablet in landscape and in portrait, and on x64 full screen and in a window as narrow as a phone. The terrain fills the screen below the top bar, with a small card beside the field you tap. Judge whether the terrain is too dark or the discs too strong; whether a field is hit by a finger the first time; whether the card hides a neighbour you want, which bare ground puts away; whether the five runs fit in the card; and whether a read field's disc and pips tell ore from ice and rich from poor. **Back** and a pinch out both return to the station. Take `--frame-log` with the ground open, as section 4 does: the terrain now covers the whole screen, and the tablet should stay as smooth as with the station.
 5. **The sky look (C-63).** From a far body's card on the system map, point the Array there, and see the answer come back with its age.
 
 ## 13. What the leader needs back
@@ -202,7 +204,8 @@ Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 | What | Where it goes |
 |---|---|
 | G0Report's output, for each device | `MvpPlan.md` section 15 |
-| The ground's view and the sky look on the device; the station's work in the report | `Game/Station-Work.md`, "The ground", "The sky" and "A visit, on paper"; D408, D409 |
+| The ground's view and the sky look on the device; the station's work in the report | `Game/Station-Work.md`, "The ground", "The sky" and "A visit, on paper"; D408, D409, D442 |
+| The sky's look and its frame time | `Game/System-Map-Look.md`; ADR-052, "A natural sky (D441)" |
 | The H table filled in | `Playtests/SystemMapHardware.md`, the Result column |
 | The red: `#DB7272` or keep | D207's row, `UIDesignSystem.md` |
 | The lit look; lines for the 3D view, the night fill and the stats column | `Game/Station.md` section 9; ADR-045, ADR-047 |
