@@ -268,4 +268,23 @@ The dither alone moves a pixel by up to half a level, so the smallest is enough.
 
 **What this forecloses.** Clouds that move or change with time, unless the cube is drawn again.
 
-**Not done.** What it saves is the tablet's to measure, and nothing here was run on a device. The stars' own cost, two searches of eight cells in the band, is what is left; the new figure says whether it is worth work. Clouds at half the screen's resolution each frame were set aside: they cost again whenever the camera moves.
+**Not done.** What it saves was the tablet's to measure, and is measured below; nothing else here was run on a device. The stars' own cost, two searches of eight cells in the band, is what is left; the new figure says whether it is worth work. Clouds at half the screen's resolution each frame were set aside: they cost again whenever the camera moves.
+
+**Measured on the tablet,** 28 December 2026 (C-12): Snapdragon X, Adreno X1-85, 2,880 x 1,920 at 60 Hz, one sample a pixel, `Release|ARM64` built from `7d52228e`, **on battery, on Windows' Balanced power plan**, as the figures before it were. The arrival film was played whole once, and the starting station dragged three times for ten seconds, with `--frame-log`. "Before" is the build with the animations' pacing mended and the sky as it was (ADR-073).
+
+| | Frames a second, before | After | GPU, the frame, mean, before, ms | After | The sky alone, after, ms |
+|---|---|---|---|---|---|
+| The film, 0 to 121.7 s | 53.4 | 58.8 | 14.4 | 12.6 | 0.7 |
+| The sky alone, 0 to 10 s | 58.5 | 59.6 | 13.2 | 11.8 | 0.8 |
+| 9.0 to 26.0 s | 41.0 | 59.8 | 16.7 | 13.0 | 0.8 |
+| 76.0 to 95.5 s | 43.5 | 53.9 | 15.7 | 13.2 | 0.5 |
+| The burn, 87.2 to 97.2 s | 35.1 | 48.6 | 17.9 | 13.4 | 0.3 |
+| The whole station, 121.7 s on | 29.8 | 59.6 | 16.6 | 13.0 | 0.7 |
+| The station turned by a drag | 56 | 57 | 12.6 | 13.1 | 0.5 |
+
+- **The sky is no longer a cost to work on:** 1.3 ms at the most of any frame of the film. The stars' two searches are inside that.
+- **The first sky did not lengthen the launch's worst frame:** the dearest frame of the film's start took 54 ms on the GPU, and 56 ms before.
+- **The burn still misses refreshes.** Its 95th percentile is 19.6 ms a frame, of which the sky is 0.7 ms at the most; what takes the rest was not measured.
+- **A GPU time on the tablet is not a cost alone.** The station's pass, whose work did not change, took 2.6 ms in the drag where it had taken 1.6, while the frame stayed near 13 ms. The GPU most likely lowers its clock when a frame leaves it time; its clock was not read. The frames a second are the surer figure.
+
+Whether the clouds look as they did is the owner's to judge.

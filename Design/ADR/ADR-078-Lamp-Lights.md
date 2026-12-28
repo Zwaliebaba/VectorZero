@@ -98,9 +98,24 @@ On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2
 - **The shadows' GPU memory** as Direct3D allocates it: 193,003,520 bytes, 184 MiB, for 1,344 slices and the star's map (ADR-080).
 - **No light went without a map,** in any run.
 
-**Frames are missed at rest.** At least one frame in twenty took about 32 ms of wall time, two refreshes, in every run, while the GPU's 95th percentile stayed under 10.8 ms. The GPU's drawing does not account for it, and the cause is not known: battery power is one possibility, which the runs plugged in will test.
+**Frames are missed at rest.** At least one frame in twenty took about 32 ms of wall time, two refreshes, in every run, while the GPU's 95th percentile stayed under 10.8 ms. The GPU's drawing does not account for it. The cause was the animations' timer (ADR-073), and the section below has the figures without it.
 
 **The limit of eight is not settled by this.** *It was raised the same day (D454), below.* The figures give what eight cost, not whether eight look right, nor what more would cost. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.
+
+### Measured again the same day, with the display keeping the pace
+
+The measure asks for its next frame at once, but `Client::Redraw` made even that a `SetTimer`, whose shortest wait is 10 ms. ADR-073's change took the timer away, and the missed frames went with it. Three more runs of each kind, Snapdragon X, Adreno X1-85, 2,880 x 1,920 at 60 Hz, one sample a pixel, `Release|ARM64` built from `7d52228e`, **on battery, on Windows' Balanced power plan**, at 49 to 50 per cent of the battery:
+
+| Median of a run, ms | As built | Depth first (ADR-072) | 75 images (ADR-079) |
+|---|---|---|---|
+| Wall time at rest | 16.65 to 16.66 | 16.66 to 16.70 | 16.62 to 16.65 |
+| Wall time at rest, 95th percentile | 18.70 to 18.74 | 19.05 to 19.11 | 18.75 to 18.97 |
+| GPU, the frame at rest | 10.71 to 10.74 | 9.99 to 10.04 | 10.94 to 10.98 |
+| Every map made again, median of ten changes | 43.5 to 43.7 | 40.5 to 43.7 | 38.5 to 43.6 |
+| The slowest of the ten | 80.1 to 84.9 | 101.8 to 102.1 | 82.9 to 84.6 |
+| The star's map made again (ADR-080) | 0.52 | 0.52 to 0.53 | 0.52 |
+
+The GPU's figures agree with the first runs', and so does what they say: the depth drawn first saves about 0.7 ms a frame and lengthens the slowest making of the maps. The making of every map on a change of the station is still longer than two refreshes. No light went without a map.
 
 ## Amended, 28 December 2026: sixty-four lamps a part (D454)
 
