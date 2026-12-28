@@ -459,8 +459,9 @@ float GrooveShare(float _fromMiddle, float _size, float _cover)
 }
 
 // What the plating multiplies a face's colour by at _local, a point of the part, on a face whose normal there is
-// _localNormal, where a pixel covers _cover of the part along each axis.
-float Plating(float3 _local, float3 _localNormal, float3 _cover)
+// _localNormal, where a pixel covers _cover of the part along each axis. _toEdge is how far the plate's edge is, and _age
+// the plate's own, -1 to 1, for the wear.
+float Plating(float3 _local, float3 _localNormal, float3 _cover, out float _toEdge, out float _age)
 {
   const float3 size = abs(_localNormal);
   float2 at;
@@ -499,7 +500,86 @@ float Plating(float3 _local, float3 _localNormal, float3 _cover)
   {
     tone -= PLATE_DARK;
   }
+  _toEdge = min(0.5 * PLATE_METERS.x - abs(shifted - (column + 0.5) * PLATE_METERS.x),
+                0.5 * PLATE_METERS.y - abs(at.y - (course + 0.5) * PLATE_METERS.y));
+  _age = (2.0 * PlateHash(cell + uint3(0u, 0u, 211u)) - 1.0) * plates;
   return (1.0 + tone * plates) * (1.0 - GROOVE_DARK * (1.0 - (1.0 - inAcross) * (1.0 - inAlong)) * grooves);
+}
+
+// The wear (a prototype, not decided): on hull and panel faces with an image, grime in patches of three sizes, dirt
+// gathered at the plates' seams, paint chipped to metal at their edges, and a gloss that is each plate's own. It is all in
+// the part's own frame, reads no texture, and each size fades out before a pixel covers it. The radiators' slats, the
+// sheet's tile below the plain one, stay clean. Tools/ScreenPreview/Render.py mirrors it.
+static const float3 WEAR_PATCH_METERS = float3(7.0, 2.3, 0.7);
+static const float3 WEAR_GRIME = float3(0.40, 0.35, 0.29); // what grime at its thickest leaves of a colour
+static const float WEAR_BLEACH = 0.16;
+static const float WEAR_SEAM_METERS = 0.30;
+static const float WEAR_CHIP_METERS = 0.09;
+static const float WEAR_CLEAN_SHARE = 0.15;
+
+// Smooth noise over a lattice of 1, -1 to 1.
+float WearNoise(float3 _at, uint _seed)
+{
+  const float3 low = floor(_at);
+  float3 share = _at - low;
+  share = share * share * (3.0 - 2.0 * share);
+  const uint3 cell = uint3(int3(low)) + uint3(0u, 0u, _seed);
+  float4 near;
+  float4 far;
+  [unroll] for (uint index = 0; index < 4; ++index)
+  {
+    const uint3 corner = cell + uint3(index & 1u, index >> 1u, 0u);
+    near[index] = PlateHash(corner);
+    far[index] = PlateHash(corner + uint3(0u, 0u, 1u));
+  }
+  const float4 plane = lerp(near, far, share.z);
+  const float2 row = lerp(plane.xz, plane.yw, share.x);
+  return 2.0 * lerp(row.x, row.y, share.y) - 1.0;
+}
+
+struct Worn
+{
+  float3 base;
+  float focus; // what the finish's focus and peak are multiplied by
+  float peak;
+};
+
+Worn Wear(float3 _base, float3 _local, float3 _cover, float _toEdge, float _age, bool _plain, bool _clean)
+{
+  const float foot = max(_cover.x, max(_cover.y, _cover.z));
+  float3 grain = float3(0.0, 0.0, 0.0);
+  [unroll] for (uint size = 0; size < 3; ++size)
+  {
+    const float fade = 1.0 - smoothstep(0.35 * WEAR_PATCH_METERS[size], 0.9 * WEAR_PATCH_METERS[size], foot);
+    [branch] if (fade > 0.0)
+    {
+      grain[size] = fade * WearNoise(_local / WEAR_PATCH_METERS[size], 1000u * (1u + size) + 320u);
+    }
+  }
+  const float patch = grain.x + 0.6 * grain.y + 0.35 * grain.z + 0.55 * _age;
+  float grime = 0.70 * smoothstep(-0.25, 0.85, patch);
+  if (_plain)
+  {
+    const float seam = (1.0 - smoothstep(0.0, WEAR_SEAM_METERS, _toEdge)) * (1.0 - smoothstep(0.15, 0.5, foot));
+    grime += 0.45 * seam * smoothstep(-0.6, 0.3, grain.x + grain.y + grain.z);
+  }
+  grime = min(grime, 0.95) * (_clean ? WEAR_CLEAN_SHARE : 1.0);
+  const float bleach = _clean ? 0.0 : WEAR_BLEACH * smoothstep(0.1, 0.8, -patch);
+  Worn result;
+  result.base = _base * (1.0 + bleach) * (1.0 - grime * (1.0 - WEAR_GRIME));
+  float chip = 0.0;
+  const float close = 1.0 - smoothstep(0.04, 0.12, foot);
+  [branch] if (close > 0.0 && !_clean)
+  {
+    const float speck = 0.8 * WearNoise(_local / 0.22, 4000u) + 0.5 * WearNoise(_local / 0.07, 5000u);
+    const float edge = _plain ? 1.0 - smoothstep(0.0, WEAR_CHIP_METERS, _toEdge) : 0.0;
+    chip = close * smoothstep(0.0, 0.25, speck + 0.75 * edge - 0.85 + 0.5 * grain.y);
+  }
+  result.base = lerp(result.base, 1.15 * g_materials[MATERIAL_TRUSS].rgb, 0.85 * chip);
+  const float gloss = -0.6 * _age - 0.8 * (grain.x + 0.5 * grain.y);
+  result.peak = clamp(1.0 + gloss, 0.2, 2.4) * (1.0 - 0.7 * grime) + 2.0 * chip;
+  result.focus = clamp(1.0 + 1.6 * max(gloss, 0.0), 1.0, 3.0) + 2.0 * chip;
+  return result;
 }
 
 // _light with its largest channel bent under the screen's white above SHOULDER, and its hue kept.
@@ -523,6 +603,10 @@ float4 main(MeshVertex _vertex) : SV_Target
   const PartLook look = g_partLooks[g_part];
   const uint first = material * 3;
   float3 base = g_materials[material].rgb;
+  Worn worn;
+  worn.base = base;
+  worn.focus = 1.0;
+  worn.peak = 1.0;
   if (material == MATERIAL_LAMP)
   {
     base = lerp(g_materials[MATERIAL_PANEL].rgb, base, g_lamp);
@@ -530,9 +614,19 @@ float4 main(MeshVertex _vertex) : SV_Target
   if ((look.images & (1u << (first + SLOT_BASE_COLOR))) != 0)
   {
     base *= PartImage(look, first + SLOT_BASE_COLOR, _vertex.uv, uvDx, uvDy);
-    if (material <= MATERIAL_PANEL && _vertex.uv.x >= 0.0 && _vertex.uv.y >= 0.0 && _vertex.uv.x < PLAIN_TILE && _vertex.uv.y < PLAIN_TILE)
+    [branch] if (material <= MATERIAL_PANEL)
     {
-      base *= Plating(_vertex.local, _vertex.localNormal, cover);
+      const bool column = _vertex.uv.x >= 0.0 && _vertex.uv.x < PLAIN_TILE;
+      const bool plain = column && _vertex.uv.y >= 0.0 && _vertex.uv.y < PLAIN_TILE;
+      const bool clean = column && _vertex.uv.y >= PLAIN_TILE && _vertex.uv.y < 2.0 * PLAIN_TILE;
+      float toEdge = 0.0;
+      float age = 0.0;
+      if (plain)
+      {
+        base *= Plating(_vertex.local, _vertex.localNormal, cover, toEdge, age);
+      }
+      worn = Wear(base, _vertex.local, cover, toEdge, age, plain, clean);
+      base = worn.base;
     }
   }
   float3 normal = face;
@@ -556,7 +650,9 @@ float4 main(MeshVertex _vertex) : SV_Target
     starFacing *= StarShadow(_vertex.world, face);
   }
   const float3 light = g_ambient.rgb + g_starColor.rgb * starFacing + g_fillColor.rgb * fill;
-  const Finish finish = SurfaceFinish(material, base, _vertex.world, normal);
+  Finish finish = SurfaceFinish(material, base, _vertex.world, normal);
+  finish.focus *= worn.focus;
+  finish.peak *= worn.peak;
   float3 reflected;
   const float3 lamps = LampLight(_vertex.world, normal, face, finish, reflected);
   float3 color = base * (light + lamps);
