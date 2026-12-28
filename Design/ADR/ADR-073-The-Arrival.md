@@ -451,6 +451,6 @@ At 75.5 s, the nearest the sixth shot comes, the hatch's plate of 0.66 m measure
 
 Of the film's frames, 78 in 100 took two refreshes before and 87 in 100 take one now.
 
-**What is left is the GPU's.** Two shots, 9.0 to 26.0 s and 76.0 to 95.5 s, and the burn inside the second, still miss refreshes, because their frames take longer than one, 16.7 ms. The station's pass is 3 ms at most of any shot's mean, so the rest of the picture is what costs; which part of it was not measured. The whole station after the last cut, 121.7 s on, takes 16.6 ms and ran at 30 frames a second both times.
+**What is left is the GPU's,** and most of it was the sky's, since mended (D446; the film's figures after it are in ADR-052). Two shots, 9.0 to 26.0 s and 76.0 to 95.5 s, and the burn inside the second, still missed refreshes then, because their frames took longer than one, 16.7 ms. The station's pass is 3 ms at most of any shot's mean, so the rest of the picture is what costs; which part of it was not measured. The whole station after the last cut, 121.7 s on, takes 16.6 ms and ran at 30 frames a second both times.
 
 **Not measured.** The tablet plugged in at Best performance, the RTX 4070 desktop, a display faster than 60 Hz, where an animation now draws at that display's rate, and what the added frames cost in battery.
