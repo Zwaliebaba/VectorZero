@@ -169,11 +169,13 @@ None of this has run on a device but where a step says so. It was tested by the 
 | From day 8 | Survey Splint, then press **Look inside the shelter** on its card | "A shelter on Splint", then "Read before" | D436 |
 | From day 8 | Survey Marrow, then inspect the dark hull there | "A crate on Marrow", then "Lark called first" | D424 |
 | From day 10 | Send a survey ship to the raid source | About two days later its report names it RAIDERS' BASE with a guard, and the ship is lost | D418 |
+| Day 11, with a guard ship at home and Shield 2 or more | Let the second raid arrive | Cradle is not besieged: the raid is beaten off or turns back. The guard ship may be lost, and the Shield fights on without it | D443 |
 | After Low-thrust drive, then Hard-burn drive | Open the send sheet for a guard ship, then for a freighter or a settler | A THRUST row is there only once researched: 0.3 g and 0.1 g are slower and cheaper; 1 g for the freighter or the settler is faster and dearer | D425 |
 | After Picket buoy, then Survey drone | Build one of each, and use the raiders' base's card to send them | The drone gives one new count and is spent. Under the buoy the card says "your buoy is watching", for 14 days | D432 |
 | Day 24 10:00, with a colony at Marrow | Leave its governor's request for Defences unanswered for twelve hours | "'s governor decides", then "ordered by your governor", with a way to change the plan | D431 |
 | After Convoy escort, with a colony | Open **Guards** under home's supply rule, give an escort, and send a loaded freighter with a guard docked | The guard leaves with it, lands just before it and comes home by itself | D433 |
 | Day 38 10:00 | Leave the raiders' base standing | A raid of one ship leaves for Cradle. No such raid leaves while Cradle is besieged or recovering from a sack | D435 |
+| From day 48, between two raids | Look at the rail | The raiders of days 5 and 11, six weeks unseen, are not raised as inbound again. A raid just beaten off or gone home can still hold the alert for about two and a half days: that is known, so note only a longer one | D444 |
 | After day 38 | On the raiders' base's card press **Plan a strike**. Send more guard ships than the guard counted, at any odds | The sheet says when they land, when word comes and when they are home. They fly as one, and the report opens from the rail and from **Last strike** | D419, D420 |
 | After Running dark | Choose **Dark** on the strike sheet | It takes about four and a half days for far less propellant. If the raiders did not see it, the report says "They never saw it coming." | D434 |
 | When a strike destroys every raider there | Read the report and the map | FALLEN BASE, what they stole comes home aboard a ship, and "They were counting" leads to Tessaly Reach | D421, D422, D430 |
@@ -183,9 +185,9 @@ None of this has run on a device but where a step says so. It was tested by the 
 
 **On the tablet** judge besides whether each new sheet, the strike's, the guard orders' and the chronicle's, is read and hit by a finger in landscape and in portrait. In a window as narrow as a phone, check that the Shipyard's list pages to every ship.
 
-**An older save.** Start this build on a copy of a run from before 27 December, with `--run`. It opens where it was, and if its first research was done, "A minute's silence" is in the news.
+**An older save.** Start this build on a copy of a run from before 27 December, with `--run`. It opens where it was, and if its first research was done, "A minute's silence" is in the news. Judge the table above on a new run, not on this copy: a colony founded before the build of 28 December keeps its governor's old odds (D445).
 
-**What this run will hardly show.** Relief (D433) needs the last item of the Guard branch before the raid of day 24, and that is the only raid on a colony, so a run that also founds one is unlikely to have it. A colony at Tessaly Reach, whose screen tells its report's age in hours (D429), takes a settler a month at 0.3 g. The suites and the preview hold both.
+**What this run will hardly show.** Relief (D433) needs the last item of the Guard branch before the raid of day 24, and that is the only raid on a colony, so a run that also founds one is unlikely to have it. A colony at Tessaly Reach, whose screen tells its report's age in hours (D429), takes a settler a month at 0.3 g. The cautious and the bold governor's odds, which changed places (D445), differ only where a raid outnumbers the colony's guard, and the one raid on a colony is a single ship. The suites hold all three, and the preview the first two.
 
 Record: a line for each row that went wrong or read badly, with the device and the day; the words of the records are the owner's to edit (D423, D430, D436).
 
