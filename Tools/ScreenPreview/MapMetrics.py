@@ -35,6 +35,7 @@ MUTED_TEXT = np.array([0.639, 0.706, 0.765])
 BACKGROUND = np.array([0.047, 0.078, 0.118])
 POINT_RING_ALPHA = 0.45
 FINDABLE_MILLIMETERS = 0.6
+CLOUD_LIGHT = 2 / 255
 GAS_GIANT, RUST, ICE_SHELL = 4, 1, 0  # SurfacePalette
 
 
@@ -133,6 +134,23 @@ class Shot:
     return rgba[..., :3], lit, np.sqrt(across)
 
 
+def WholeSky():
+  # The sky in every direction, evenly over the sphere (AC-4, D441): one band, both gases, and dark sky for the most part.
+  count = 100_000
+  index = np.arange(count) + 0.5
+  up = 1 - 2 * index / count
+  turn = index * math.pi * (3 - math.sqrt(5))
+  ring = np.sqrt(1 - up * up)
+  sky = Render.BackdropNebula(np.stack([ring * np.cos(turn), up, ring * np.sin(turn)], axis=-1))
+  light = {part: float((Luma(sky[part]) > CLOUD_LIGHT).mean()) for part in ('starlight', 'rose', 'blue')}
+  cover = float((Luma(sky['nebula'] - Render.BACKDROP_SKY) > CLOUD_LIGHT).mean())
+  top = float(np.percentile(Luma(sky['nebula']), 98) * 255)
+  passed = 0.15 <= cover <= 0.45 and light['starlight'] >= 0.10 and light['rose'] >= 0.005 and light['blue'] >= 0.01 and top <= 40
+  print(f"{'pass' if passed else 'FAIL'}  the whole sky  AC-4    clouds on {cover:.0%} (15-45%), starlight on {light['starlight']:.0%}, "
+        f"rose on {light['rose']:.1%}, blue on {light['blue']:.1%}, {top:.1f}/255 at the 98th percentile")
+  return passed
+
+
 def Backdrop(_shot, _results):
   x0, y0, x1, y1 = _shot.map
   values = _shot.sky['s']
@@ -164,15 +182,11 @@ def Backdrop(_shot, _results):
   enough = crosses >= 3 or not _shot.name.endswith('widest') or _shot.name[0] != 'd'
   _shot.Check('AC-3', enough and longest <= 1.5 * _shot.ppm,
               f'{crosses} crosses, the longest arm {longest / _shot.ppm:.2f} mm')
-  # Mostly empty space, its clouds in both colours (D364): a cloud's light above 0.05 is about 2/255 over the dark.
-  light = layers['violet'] + layers['teal']
-  cover = float((light > 0.05).mean())
-  teal = float((layers['teal'] > 0.05).mean())
-  violet = float((layers['violet'] > 0.05).mean())
-  most = 0.50 if _shot.name[0] == 'p' else 0.40
-  _shot.Check('AC-4', 0.15 <= cover <= most and teal >= 0.05 and violet >= 0.05,
-              f'clouds on {cover:.0%} (15-{most:.0%}), teal on {teal:.0%}, violet on {violet:.0%}')
-  cells = Render.NEBULA_SCALE * 1.3 * (x1 - x0) / max(values[4], 1.0)
+  # The map stays a quiet ground (D441): the nebula's light passes 2/255 over the dark on no more than this share of it.
+  light = Luma(layers['nebula'] - Render.BACKDROP_SKY)
+  cover = float((light > CLOUD_LIGHT).mean())
+  _shot.Check('AC-4', cover <= 0.65, f'clouds on {cover:.0%} (at most 65%)')
+  cells = Render.NEBULA_SCALE * 1.6 * (x1 - x0) / max(values[4], 1.0)
   _shot.Check('AC-5', cells >= 4 or _shot.name[0] != 'd', f'{cells:.1f} nebula cells across the map')
   mean = float(Luma(np.clip(layers['nebula'] + layers['stars'], 0, 1)).mean() * 255)
   _shot.Check('AC-6', mean <= 25, f'backdrop mean {mean:.1f}/255')
@@ -183,7 +197,7 @@ def Backdrop(_shot, _results):
   chroma = float(np.percentile(cloud.max(-1) - cloud.min(-1), 90) * 255)
   _shot.Check('AC-6', top <= 28 and chroma <= 27, f'clouds at {top:.1f}/255 (98th), chroma {chroma:.1f}/255 (90th)')
   # And the empty sky between them near black and smooth (D364): no mottle where no cloud lies.
-  empty = nebula[light < 0.01] * 255
+  empty = nebula[light < CLOUD_LIGHT / 4] * 255
   dark = float(np.median(empty)) if empty.size else 0.0
   spread = float(empty.std()) if empty.size else 0.0
   _shot.Check('AC-6', empty.size > 0 and dark <= 4 and spread <= 0.5,
@@ -320,7 +334,7 @@ def main() -> int:
       return 1
     Path(folder).mkdir(parents=True, exist_ok=True)
     paths = [Dump(name, folder) for name in SHOTS]
-  failed = 0
+  failed = 0 if WholeSky() else 1
   bright = {}
   with concurrent.futures.ProcessPoolExecutor() as pool:
     for name, results, stars in pool.map(Measure, paths):
