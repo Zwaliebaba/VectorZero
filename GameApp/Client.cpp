@@ -729,13 +729,17 @@ bool Client::Redraw()
   {
     m_window.ToggleFullScreen();
   }
-  if (m_ui.WantsAnotherFrame())
+  const std::optional<std::int64_t> dueMilliseconds =
+    result.redrawAfterSeconds.transform([](double _seconds) { return static_cast<std::int64_t>(std::llround(_seconds * 1000.0)); });
+  // The display's pace is kept by Present, which waits for the display: a timer set after that wait comes a refresh late
+  // (ADR-073).
+  if (m_ui.WantsAnotherFrame() || (dueMilliseconds.has_value() && *dueMilliseconds <= STATION_FRAME_MILLISECONDS))
   {
     m_window.RequestRedraw();
   }
-  else if (result.redrawAfterSeconds.has_value())
+  else if (dueMilliseconds.has_value())
   {
-    m_frameDueWallMilliseconds = WallClock::WallNow() + static_cast<std::int64_t>(std::llround(*result.redrawAfterSeconds * 1000.0));
+    m_frameDueWallMilliseconds = WallClock::WallNow() + *dueMilliseconds;
   }
   return true;
 }
