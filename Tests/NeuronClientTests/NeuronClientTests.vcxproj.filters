@@ -255,6 +255,9 @@
     <CopyFileToFolders Include="Fixtures\TexturedSlabPreview.png">
       <Filter>Models</Filter>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="Fixtures\TexturedSlabWornPreview.png">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\EngineFacePreview.png" />
     <CopyFileToFolders Include="Fixtures\EnginePlumePreview.png" />
     <CopyFileToFolders Include="Fixtures\TexturedSlabBarePreview.png" />

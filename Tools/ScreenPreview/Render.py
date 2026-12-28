@@ -1530,15 +1530,15 @@ def Plating(_local, _localNormal, _cover):
   return plated, toEdge, gloss * plates
 
 
-# The wear (a prototype, SCREEN_PREVIEW_WEAR=1): grime in patches, dirt gathered at the plates' seams, paint chipped to
-# metal at their edges, and a gloss of each plate's own. All of it is in the part's own frame, and each scale fades out
-# before a pixel covers it.
+# The wear (D455), as MeshPS.hlsl: drawn at every launch, so on here unless SCREEN_PREVIEW_WEAR=0, which is the game's
+# --no-wear; and always in a pass whose ambient's fourth value asks for it. Grime in patches, dirt gathered at the
+# plates' seams, paint chipped to metal at their edges, and a gloss of each plate's own. All of it is in the part's own
+# frame, and each scale fades out before a pixel covers it.
 WEAR_PATCH_METERS = (7.0, 2.3, 0.7)
 WEAR_GRIME = np.array([0.40, 0.35, 0.29])  # what grime at its thickest leaves of a colour
 WEAR_BLEACH = 0.16
 WEAR_SEAM_METERS = 0.30
 WEAR_CHIP_METERS = 0.09
-WEAR_GLOSS = 1.0
 WEAR_WIDE_METERS = 16.0
 WEAR_FAR = (0.10, 0.25)
 
@@ -1562,7 +1562,6 @@ def ValueNoise(_at, _seed):
 def Wear(_local, _cover, _toEdge, _gloss, _plain, _clean, _metal, _base):
   # What the wear leaves of _base, and what it multiplies the finish's focus and peak by.
   foot = _cover.max(axis=-1)
-  strength = float(os.environ.get('SCREEN_PREVIEW_WEAR', '0'))
   broad, middle, fine = [ValueNoise(_local / size, 1000 * (1 + index) + 320) * (1.0 - Smoothstep(0.35 * size, 0.9 * size, foot))
                          for index, size in enumerate(WEAR_PATCH_METERS)]
   own = np.where(_plain, _gloss, 0.0)  # the plate's own age: some are new, some have hung there for years
@@ -1572,19 +1571,19 @@ def Wear(_local, _cover, _toEdge, _gloss, _plain, _clean, _metal, _base):
   patch = broad + 0.6 * middle + 0.35 * fine + 0.55 * own + 0.9 * wide
   grime = (0.70 + 0.25 * far) * Smoothstep(-0.25, 0.85 - 0.40 * far, patch)
   seam = np.where(_plain, (1.0 - Smoothstep(0.0, WEAR_SEAM_METERS, _toEdge)) * (1.0 - Smoothstep(0.15, 0.5, foot)), 0.0)
-  grime = np.clip(grime + 0.45 * seam * Smoothstep(-0.6, 0.3, broad + middle + fine), 0.0, 0.95) * strength * np.where(_clean, 0.15, 1.0)
-  bleach = WEAR_BLEACH * (1.0 + far) * Smoothstep(0.1, 0.8, -patch) * strength * ~_clean
+  grime = np.clip(grime + 0.45 * seam * Smoothstep(-0.6, 0.3, broad + middle + fine), 0.0, 0.95) * np.where(_clean, 0.15, 1.0)
+  bleach = WEAR_BLEACH * (1.0 + far) * Smoothstep(0.1, 0.8, -patch) * ~_clean
   color = _base * (1.0 + bleach)[..., None] * (1.0 - grime[..., None] * (1.0 - WEAR_GRIME))
   near = 1.0 - Smoothstep(0.04, 0.12, foot)
   chip = np.zeros(foot.shape)
   if (near > 0).any():
     speck = 0.8 * ValueNoise(_local / 0.22, 4000) + 0.5 * ValueNoise(_local / 0.07, 5000)
     edge = np.where(_plain, 1.0 - Smoothstep(0.0, WEAR_CHIP_METERS, _toEdge), 0.0)
-    chip = Smoothstep(0.0, 0.25, speck + 0.75 * edge - 0.85 + 0.5 * middle) * near * strength * ~_clean
+    chip = Smoothstep(0.0, 0.25, speck + 0.75 * edge - 0.85 + 0.5 * middle) * near * ~_clean
   color = color + (_metal * 1.15 - color) * (0.85 * chip)[..., None]
   gloss = -0.6 * own - 0.8 * (broad + 0.5 * middle)
-  peak = np.clip(1.0 + WEAR_GLOSS * gloss * strength, 0.2, 2.4) * (1.0 - 0.7 * grime) + 2.0 * chip
-  focus = np.clip(1.0 + 1.6 * np.maximum(gloss, 0.0) * strength, 1.0, 3.0) + 2.0 * chip
+  peak = np.clip(1.0 + gloss, 0.2, 2.4) * (1.0 - 0.7 * grime) + 2.0 * chip
+  focus = np.clip(1.0 + 1.6 * np.maximum(gloss, 0.0), 1.0, 3.0) + 2.0 * chip
   return color, focus, peak
 
 
@@ -1630,7 +1629,7 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
         own, ownNormal, cover = _plated()
         plated, toEdge[plain], ownGloss[plain] = Plating(own[plain], ownNormal[plain], cover[plain])
         base[plain] = base[plain] * plated[..., None]
-      if float(os.environ.get('SCREEN_PREVIEW_WEAR', '0')) > 0:
+      if _pass['ambient'][3] > 0 or os.environ.get('SCREEN_PREVIEW_WEAR') != '0':
         # The radiators' slats, the sheet's tile below the plain one, are kept clean: dirt would stop them working.
         clean = (uv[..., 0] >= 0) & (uv[..., 0] < 0.25) & (uv[..., 1] >= 0.25) & (uv[..., 1] < 0.5)
         own, _, cover = _plated()

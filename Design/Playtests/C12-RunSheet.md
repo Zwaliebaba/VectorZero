@@ -60,7 +60,7 @@ Launch `VectorZero.exe --frame-log` under a debugger or DebugView with its outpu
 3. **The Shield's glow:** with a Shield built, the mean of 120 frames at rest with it on screen, and again during a strike, on both devices, with `--dev --no-msaa` and without (ADR-072, "The glow, not yet measured"). 
 4. **The battery (D306):** on the tablet, on battery, an hour with a built Shield on screen and nothing else moving, then an hour with it off screen. Write down the share of the battery each took.
 5. **Judge on the tablet** whether the fine parts, the truss most of all, are smooth enough at the four samples that now ship (D453), and note the video memory in Task Manager.
-6. **The full station's cost (D453, D454).** Run `--measure-lights` as the game ships, then with `--dev --lamps 8`, `--dev --no-msaa`, `--dev --no-lit-rooms` and `--dev --no-depth-first` in turn. Expect `gpuFrameMilliseconds` under 16.7 at rest. Four samples, the lit rooms and every lamp have never been measured together, and the full station may miss it on the tablet: then the run that comes under says which one to give up. Send the five files.
+6. **The full station's cost (D453, D454).** Run `--measure-lights` as the game ships, then with `--dev --lamps 8`, `--dev --no-msaa`, `--dev --no-lit-rooms`, `--dev --no-wear` and `--dev --no-depth-first` in turn. Expect `gpuFrameMilliseconds` under 16.7 at rest. Four samples, the lit rooms and every lamp have never been measured together, and the full station may miss it on the tablet: then the run that comes under says which one to give up. Send the six files.
 
 Record: the figures go to ADR-072's tables; the decision to the leader, who logs it.
 
@@ -92,6 +92,7 @@ Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, ADR-045 and
 9. **The planet and the moons (ADR-041).** Seen on the Adreno too, not on x64. Hollin's bands turn round three storms, Cradle has a polar rift and broken ice, and Veil, Marrow and Tessaly Reach have crater walls lit from the star. Zoom in and out slowly: detail fades near the edge and on a small disc, with no shimmer.
 10. **The sky on the map (D441).** Turn the system map right round. The bright band passes behind the tags, and only the starting angle was measured: every label must stay readable over it. Behind the station only the band's faint outskirts show.
 11. **Plating by the shader (Plan C-50; D365).** It was not compiled where it was made. Judge the plates on `hull` and `panel` at the Dock's close view and in the arrival, and note the tablet's frame time with them.
+12. **The worn hulls (D455).** They were judged on the software preview alone. At the base view the station should show large stains and lighter patches, with clean radiators; at the Dock and in the film, chipped plate edges and a gloss that changes from plate to plate as the camera moves. Compare with `--dev --no-wear`. Say if the wear shimmers while the camera turns, and whether the film stutters at 74, 110 and 118 s.
 
 Record: a line each.
 

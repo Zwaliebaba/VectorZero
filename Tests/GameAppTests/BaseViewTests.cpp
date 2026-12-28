@@ -5308,6 +5308,13 @@ public:
     Assert::AreEqual(std::size_t{1}, Drawn(harness, NeuronClient::StationPart::Trader));
     Assert::AreEqual(std::size_t{0}, Drawn(harness, NeuronClient::StationPart::SeatShip), L"The seat is away");
     Assert::IsTrue(harness.Screen().Layout().dockShips.empty(), L"The trader's is not the base's to send");
+    for (const NeuronClient::MeshInstance& instance : harness.Draw().Meshes())
+    {
+      if (StationTable().parts[instance.part].partId == static_cast<std::uint32_t>(NeuronClient::StationPart::Trader))
+      {
+        Assert::IsTrue((instance.flags & NeuronClient::MESH_INSTANCE_HIGHLIGHTS) != 0, L"A docked ship has the station's finish (D455)");
+      }
+    }
     docked = *docked - CommonLogic::SimDuration::Minutes(61);
     static_cast<void>(harness.Frame());
     Assert::AreEqual(std::size_t{0}, Drawn(harness, NeuronClient::StationPart::Trader), L"Gone an hour after it docked");

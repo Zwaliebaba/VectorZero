@@ -126,7 +126,8 @@ enum class BatchKind : std::uint8_t
 /// What a mesh pass is seen and lit by (ADR-072), as Shader/MeshVS.hlsl and MeshPS.hlsl read it: its layout is theirs.
 /// Directions are unit vectors in the world, toward the light. A colour's fourth value is not read, but for the fill's,
 /// whose fourth values are its terms. The star's fourth value is the look: above 0 for the lit rooms (MeshPS.hlsl), which
-/// the renderer sets where a launch asks for them (Renderer::SetLitRooms), and 0 for the look as built.
+/// the renderer sets where a launch asks for them (Renderer::SetLitRooms), and 0 for the look as built. The ambient's
+/// fourth value is the same for the wear of the hulls (Renderer::SetWear, D455).
 /// The colours and lights it carries are light, not display values: the game decodes what it authored as the screen
 /// shows it, and the pass draws through the back buffer's sRGB view, which encodes what it gives (C-25, ADR-072). The
 /// glow's colour alone is a display value, since MeshGlowPS.hlsl rounds the glow to the screen's levels before it
@@ -138,7 +139,7 @@ struct MeshScene
   std::array<float, 4> starColor = {};                // its colour, times its strength
   std::array<float, 4> fillToward = {};               // the ground's fill: straight down, toward the body; the fourth, its linear term
   std::array<float, 4> fillColor = {};                // the fill on a face looking straight down; the fourth, its square term (MeshPS.hlsl)
-  std::array<float, 4> ambient = {};                  // what reaches every face
+  std::array<float, 4> ambient = {};                  // what reaches every face; the fourth, above 0 for the wear
   std::array<std::array<float, 4>, 6> materials = {}; // hull, panel, glass, lamp, truss, accent
   // The glow (C-21, Shader/MeshGlowPS.hlsl): the faint light of a thin shell of plasma held by a dipole field along
   // the world's +Y. Parts of the glow material are drawn by it, added over the solids; MeshVS and MeshPS read none of it.

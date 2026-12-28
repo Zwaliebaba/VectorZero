@@ -54,6 +54,16 @@ public:
     return m_litRooms;
   }
 
+  /// Whether the hulls of every mesh pass are drawn worn (MeshScene, Shader/MeshPS.hlsl, D455): off until it is asked for.
+  void SetWear(bool _worn) noexcept
+  {
+    m_wear = _worn;
+  }
+  [[nodiscard]] bool Wear() const noexcept
+  {
+    return m_wear;
+  }
+
   /// Whether the solids' depth is drawn before they are lit (MeshPipeline::SetDepthFirst): asked before CreateMeshes,
   /// and off until it is asked for.
   void SetDepthFirst(bool _depthFirst) noexcept
@@ -242,6 +252,7 @@ private:
   UploadRing m_ring;
   MeshPipeline m_meshes; // made by CreateMeshes alone (ADR-072)
   bool m_litRooms = false;
+  bool m_wear = false;
   std::vector<GlyphInstance> m_glyphs;
   std::vector<std::size_t> m_firstGlyph;
 };

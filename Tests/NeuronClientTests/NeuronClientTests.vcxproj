@@ -417,6 +417,9 @@
     <CopyFileToFolders Include="Fixtures\TexturedSlabPreview.png">
       <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="Fixtures\TexturedSlabWornPreview.png">
+      <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

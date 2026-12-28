@@ -42,6 +42,7 @@ python3 Tools/ScreenPreview/Build.py [--clean]
 python3 Tools/ScreenPreview/Render.py in.json out.png
 python3 Tools/ScreenPreview/StarParity.py            # the preview's star shadow against the game's rule (ADR-080)
 SCREEN_PREVIEW_LIGHTS=1 python3 Tools/ScreenPreview/Render.py in.json out.png   # with the lamps' lights and their shadows (ADR-078)
+SCREEN_PREVIEW_WEAR=0 python3 Tools/ScreenPreview/Render.py in.json out.png     # without the hulls' wear, as --no-wear (D455)
 ```
 
 `Build.py` does four things:

@@ -1451,7 +1451,7 @@ void Usage()
     "base-shield-1..5|base-shield-struck|"
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
     "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival|textured-slab|"
-    "textured-slab-bare|textured-slab-lit-rooms|engine-face|engine-plume> "
+    "textured-slab-bare|textured-slab-lit-rooms|textured-slab-worn|engine-face|engine-plume> "
     "<phone|tablet|laptop|desktop> [action...]\n"
     "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
     "   or: Driver --star-parity out.json   (a known case of the star's shadow, for StarParity.py; D321)\n"
@@ -2179,7 +2179,7 @@ int Run(int _argc, char** _argv)
   else if (scenario != "arrival" && scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" &&
            !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario) && !IsOtherBase(scenario) &&
            scenario != "textured-slab" && scenario != "textured-slab-bare" && scenario != "textured-slab-lit-rooms" &&
-           scenario != "engine-face" && scenario != "engine-plume")
+           scenario != "textured-slab-worn" && scenario != "engine-face" && scenario != "engine-plume")
   {
     Usage();
     return 2;
@@ -2558,23 +2558,25 @@ int Run(int _argc, char** _argv)
     };
     screen = base->MakeScreen();
   }
-  else if (scenario == "textured-slab" || scenario == "textured-slab-bare" || scenario == "textured-slab-lit-rooms")
+  else if (scenario == "textured-slab" || scenario == "textured-slab-bare" || scenario == "textured-slab-lit-rooms" ||
+           scenario == "textured-slab-worn")
   {
     // ADR-079: the textured slab alone, as MeshParityTests draws it on WARP (TexturedSlabScene.h), with its images or
-    // without them, or with its images and its lit rooms (ADR-072).
+    // without them, or with its images and its lit rooms (ADR-072) or its wear (D455).
     const bool bare = scenario == "textured-slab-bare";
     const bool litRooms = scenario == "textured-slab-lit-rooms";
+    const bool worn = scenario == "textured-slab-worn";
     g_tableSource = bare ? "slab-bare" : "slab";
     const NeuronClient::ModelTable* slab = SlabTable(bare);
     if (slab == nullptr)
     {
       return 1;
     }
-    screen.show = [slab, litRooms](NeuronClient::Ui& _ui)
+    screen.show = [slab, litRooms, worn](NeuronClient::Ui& _ui)
     {
       _ui.Draw().FillRect(_ui.Bounds(), NeuronClient::Color{0.0f, 0.0f, 0.0f, 1.0f});
-      const std::array<NeuronClient::MeshInstance, 1> instances = {TexturedSlab::Instance()};
-      _ui.Draw().DrawMeshes(TexturedSlab::Scene(*slab, litRooms), instances);
+      const std::array<NeuronClient::MeshInstance, 1> instances = {TexturedSlab::Instance(worn)};
+      _ui.Draw().DrawMeshes(TexturedSlab::Scene(*slab, litRooms, worn), instances);
     };
   }
   else if (scenario == "engine-face" || scenario == "engine-plume")

@@ -15,7 +15,7 @@ cbuffer Scene : register(b0)
   float4 g_starColor;
   float4 g_fillToward;   // straight down, toward the body's centre; the fourth, the fill's linear term
   float4 g_fillColor;    // the fill on a face looking straight down; the fourth, its square term
-  float4 g_ambient;
+  float4 g_ambient;      // what reaches every face; the fourth, above 0 for the wear
   float4 g_materials[6]; // hull, panel, glass, lamp, truss, accent
   float4 g_eye;          // camera position, as in MeshGlowPS
 };
@@ -506,7 +506,7 @@ float Plating(float3 _local, float3 _localNormal, float3 _cover, out float _toEd
   return (1.0 + tone * plates) * (1.0 - GROOVE_DARK * (1.0 - (1.0 - inAcross) * (1.0 - inAlong)) * grooves);
 }
 
-// The wear (a prototype, not decided): on hull and panel faces with an image, grime in patches of three sizes, dirt
+// The wear (D455), where the scene asks for it: on hull and panel faces with an image, grime in patches of three sizes, dirt
 // gathered at the plates' seams, paint chipped to metal at their edges, and a gloss that is each plate's own. It is all in
 // the part's own frame, reads no texture, and each size fades out before a pixel covers it. The radiators' slats, the
 // sheet's tile below the plain one, stay clean. Tools/ScreenPreview/Render.py mirrors it.
@@ -633,8 +633,11 @@ float4 main(MeshVertex _vertex) : SV_Target
       {
         base *= Plating(_vertex.local, _vertex.localNormal, cover, toEdge, age);
       }
-      worn = Wear(base, _vertex.local, cover, toEdge, age, plain, clean);
-      base = worn.base;
+      [branch] if (g_ambient.w > 0.0)
+      {
+        worn = Wear(base, _vertex.local, cover, toEdge, age, plain, clean);
+        base = worn.base;
+      }
     }
   }
   float3 normal = face;
