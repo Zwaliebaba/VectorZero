@@ -1038,7 +1038,7 @@ public:
     Assert::AreEqual(images + 2, table.images.size());
     Assert::IsTrue(table.plating.has_value());
     const std::uint64_t bytes = NeuronClient::TableTextureBytes(table);
-    Assert::AreEqual(std::uint64_t{2 * 5'592'404}, bytes - before, L"Two of 1,024 a side with their mipmaps");
+    Assert::AreEqual(std::uint64_t{11'184'808}, bytes - before, L"Two of 1,024 a side with their mipmaps");
     Assert::IsTrue(bytes <= NeuronClient::MODEL_TEXTURE_BUDGET_BYTES, L"Every image inside the budget");
     const auto platingOf = [&](NeuronClient::StationPart _part)
     { return table.parts.at(table.Find(static_cast<std::uint32_t>(_part)).value_or(table.parts.size())).plating; };

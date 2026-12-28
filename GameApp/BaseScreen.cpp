@@ -3168,13 +3168,13 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     if (leaning)
     {
       // An elbowed leader, level as it leaves the tag, to a small square on what it names.
-      const Color edge = theme.accent.WithAlpha((m_selected == callout.site ? 1.0f : 0.6f) * seen);
+      const Color leader = theme.accent.WithAlpha((m_selected == callout.site ? 1.0f : 0.6f) * seen);
       const float half = _ui.Pixels(TAG_NODE_MILLIMETERS);
       const float turnOut = _ui.Pixels(TAG_ELBOW_MILLIMETERS);
       const Point elbow = {callout.leaves.x + (callout.left ? turnOut : -turnOut), callout.leaves.y};
-      _ui.Draw().Line(callout.leaves, elbow, hairline, edge);
-      _ui.Draw().Line(elbow, callout.target, hairline, edge);
-      _ui.Draw().StrokeRect({callout.target.x - half, callout.target.y - half, callout.target.x + half, callout.target.y + half}, edge,
+      _ui.Draw().Line(callout.leaves, elbow, hairline, leader);
+      _ui.Draw().Line(elbow, callout.target, hairline, leader);
+      _ui.Draw().StrokeRect({callout.target.x - half, callout.target.y - half, callout.target.x + half, callout.target.y + half}, leader,
                             hairline);
       continue;
     }
