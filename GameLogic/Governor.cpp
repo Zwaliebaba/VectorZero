@@ -1813,15 +1813,15 @@ void Governor::BuildByPlan(Universe& _universe)
   { return !CommonLogic::RefusalFor(_state, _kind, SiteFor(_state, _kind)).has_value(); };
 
   // Leave to found, granted (D245): a settler docked at the colony goes to the second body now, before
-  // the stores pay for anything else; one not yet built comes first of the builds below.
+  // the stores pay for anything else; one not yet built comes first of the builds below. One docked
+  // elsewhere, its founding prevented, is sent again, or begins it where it is, at each look (D447).
   const std::optional<BodyId> second = MayFound(_universe) ? SecondBody(_universe) : std::nullopt;
   if (second.has_value())
   {
-    const BodyId own = _universe.m_world.SettlementAt(_universe.m_outposts[outpost].SettlementOf()).body;
     for (std::uint32_t index = 0; index < _universe.m_ships.size(); ++index)
     {
       const Ship& ship = _universe.m_ships[index];
-      if (ship.kind != CommonLogic::ShipKind::Settler || ship.outpost != outpost || ship.state != ShipState::Docked || ship.body != own ||
+      if (ship.kind != CommonLogic::ShipKind::Settler || ship.outpost != outpost || ship.state != ShipState::Docked ||
           _universe.IsShipLost(index))
       {
         continue;

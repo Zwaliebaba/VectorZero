@@ -67,7 +67,7 @@ using CommonLogic::ModuleKind;
 
 [[nodiscard]] std::wstring FlightLine(const ChamberlainHint& _hint, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
 {
-  if (_feed.system == nullptr)
+  if (_feed.system == nullptr || _hint.from == _hint.to)
   {
     return {};
   }
@@ -185,7 +185,10 @@ void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& 
     else
     {
       _item.title = std::format(L"Found a colony at {}", BodyName(_feed, _hint.to));
-      _item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" You choose its governor's temperament as it goes.";
+      // Docked at the site already, it founds where it is and flies nowhere (D447).
+      const std::wstring flight = FlightLine(_hint, _feed, _startSinceMonday);
+      _item.detail =
+        (flight.empty() ? std::wstring(L"It is docked there.") : flight) + L" You choose its governor's temperament as it goes.";
     }
     _item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
     _item.jump.to = _hint.to;

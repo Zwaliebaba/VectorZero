@@ -1308,7 +1308,12 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
   }
   if (*here == _to)
   {
-    return SendRefusal::AlreadyThere;
+    // A settler whose founding was prevented there is told again where it is docked (D447).
+    if (_errand != ShipErrand::Found || !FoundsWhereDocked(_ship, _to))
+    {
+      return SendRefusal::AlreadyThere;
+    }
+    return m_world.HostilesAt(_to, ship.empire, m_now).empty() ? std::nullopt : std::optional<SendRefusal>{SendRefusal::HostilesThere};
   }
   const bool rightKind = _errand == ShipErrand::Move || _errand == ShipErrand::Govern ||
                          (_errand == ShipErrand::Survey && CommonLogic::Surveys(ship.kind)) ||
@@ -1425,6 +1430,17 @@ std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> Universe::SendShip
     return m_discoverySites.Begin(*this, _ship);
   }
   const Ship& ship = m_ships[_ship];
+  if (ship.body == _to && _errand == CommonLogic::ShipErrand::Found)
+  {
+    // Founded where it is docked: the governor aboard is of the temperament now chosen (D156, D447).
+    if (const auto charter = std::ranges::find(m_charters, _ship, &Charter::ship); charter != m_charters.end())
+    {
+      charter->temperament = _temperament;
+    }
+    const CommonLogic::SimTime done = BeginFounding(_ship);
+    ReportOutposts(RegionOf(m_outposts[ship.outpost]));
+    return done;
+  }
   const CommonLogic::FlightProfile profile{CommonLogic::SendThrustMilliG(ship.kind, _thrustMilliG), std::nullopt};
   const CommonLogic::BodyId here = ship.force.has_value() ? m_world.DockedAt(*ship.force, m_now).value_or(ship.body) : ship.body;
   const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(System(), here, _to, m_now, profile);
@@ -1725,10 +1741,7 @@ void Universe::FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arriva
     // stays docked, to be sent again.
     if (!m_world.SettlementAtBody(ship.body).has_value() && m_world.HostilesAt(ship.body, ship.empire, m_now).empty())
     {
-      ship.state = ShipState::Founding;
-      ship.errand = CommonLogic::ShipErrand::Found;
-      ship.foundingDone = m_now + CommonLogic::SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS);
-      static_cast<void>(m_queue.Schedule(m_now, *ship.foundingDone, EventKind::FoundingDone, _ship, ship.foundingDone->InMilliseconds()));
+      BeginFounding(_ship);
     }
     return;
   case CommonLogic::ShipErrand::Trade:
@@ -1806,6 +1819,24 @@ void Universe::GovernorLands(std::uint32_t _ship)
   {
     governor->Assess(*this);
   }
+}
+
+bool Universe::FoundsWhereDocked(std::uint32_t _ship, CommonLogic::BodyId _here) const
+{
+  const Ship& ship = m_ships.at(_ship);
+  return ship.kind == CommonLogic::ShipKind::Settler && !m_world.SettlementAtBody(_here).has_value() &&
+         (!FoundsAColony(ship, _here) || std::ranges::find(m_charters, _ship, &Charter::ship) != m_charters.end());
+}
+
+CommonLogic::SimTime Universe::BeginFounding(std::uint32_t _ship)
+{
+  Ship& ship = m_ships.at(_ship);
+  const CommonLogic::SimTime done = m_now + CommonLogic::SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS);
+  ship.state = ShipState::Founding;
+  ship.errand = CommonLogic::ShipErrand::Found;
+  ship.foundingDone = done;
+  static_cast<void>(m_queue.Schedule(m_now, done, EventKind::FoundingDone, _ship, done.InMilliseconds()));
+  return done;
 }
 
 void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)

@@ -44,7 +44,7 @@ Several colonies are set aside for B. The colony is founded at Marrow (D144).
 
 The owner answered the questions B's plan left open on 7 December 2026, adopting the conductor's recommendation on each, with Marrow named for the colony (D144). The options set aside are the draft's alternatives.
 
-**Decided (D144). The colony is founded at Marrow, and Tessaly stays the further group for later.** Marrow is 0.6 AU and 5 light-minutes from Hollin. A settler at its 0.3 g reaches it in 4 d 1 h (`Outpost-Modules.md` 3.1's flights, measured). On SB.1's run the settler waits days for propellant after the charter, and the founding falls between day 19 and day 23 (D212, `Outpost-Modules.md` 3.1). The colony feels far through governance and summaries (D145), not through light-hours. This amends D107 and the mockups (D104), which name Tessaly Reach as the governed colony; their text is not rewritten.
+**Decided (D144). The colony is founded at Marrow, and Tessaly stays the further group for later.** Marrow is 0.6 AU and 5 light-minutes from Hollin. A settler at its 0.3 g reaches it in 4 d 1 h (`Outpost-Modules.md` 3.1's flights, measured). A colony at Tessaly meets no raids for now (D450). On SB.1's run the settler waits days for propellant after the charter, and the founding falls between day 19 and day 23 (D212, `Outpost-Modules.md` 3.1). The colony feels far through governance and summaries (D145), not through light-hours. This amends D107 and the mockups (D104), which name Tessaly Reach as the governed colony; their text is not rewritten.
 
 **Why.** Tessaly, at 34.8 AU and 4 h 49 of light, takes a settler 30 d 19 h at 0.3 g, and even a 1 g ship 16 d 20 h (measured), so no colony could be founded there inside B and D141 could not be passed. And any group a 0.3 g settler reaches inside a week lies within about 1.8 AU, 15 light-minutes (worked by `Outpost-Modules.md` 3.1's rule of `2√(d/a)`): light-hours of delay and a colony founded inside B cannot both be had.
 
@@ -63,6 +63,10 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - By light-time, at ADR-011's hour, under which Marrow counts as near.
 
 **Decided (D146). A new colony starts as a founding in A does.** Command 1 (ADR-032), with Marrow sized as Veil is, two sites fewer and Command 4 at most (a guess); its own region, with empty stores but for a cargo the settler carries from home, sized in SB.1's model.
+
+**Decided (D447). A founding that an enemy prevented is begun again where the settler is docked.** A settler that lands among enemies stays docked with its cargo aboard. Once they have left, it founds there on the seat's word, flying nowhere and paying nothing more; while they are there the order is refused, and the refusal says so. The colony's own governor does the same at Splint, without being asked. In another bound group only a settler that carries a colony's cargo can do it: one moved there is still refused.
+
+**Decided (D448). The chamberlain's charter hint names Marrow,** whatever is nearer or surveyed, until the seat holds a base there or knows that raiders fly from it.
 
 **Why.** It reuses the founding A already built, and leaves the governor something to build from the first day.
 

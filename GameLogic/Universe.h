@@ -413,7 +413,8 @@ public:
   /// flies as the force it is. On Inspect, a survey ship inspects the site at _to, the body it is docked
   /// at, and flies nowhere (DiscoverySites): INSPECTION_PROPELLANT_TENTHS are taken from its base's
   /// region, and it is busy there for INSPECTION_MINUTES. When it lands, or its inspection ends; or why
-  /// it was not sent.
+  /// it was not sent. A settler docked where it may found, its founding there prevented before, begins it
+  /// where it is (D447): it flies nowhere and pays nothing, and what is returned is when it is done.
   std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
   SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand = CommonLogic::ShipErrand::Move,
            CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady, std::int32_t _thrustMilliG = CommonLogic::OWN_THRUST);
@@ -875,6 +876,12 @@ private:
   void FireShipBuilt(std::uint32_t _outpost, EventHandle _event);
   void FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arrival);
   void FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done);
+
+  /// Whether _ship, docked at _here, may be told to found where it is (D447): a settler, on a body with no
+  /// settlement, in its base's bound group or with the colony's cargo already aboard.
+  [[nodiscard]] bool FoundsWhereDocked(std::uint32_t _ship, CommonLogic::BodyId _here) const;
+  /// _ship, a settler docked at a free body, begins its founding there. When it is done.
+  CommonLogic::SimTime BeginFounding(std::uint32_t _ship);
 
   /// Whether a settler of _ship's base founding on _to founds in another bound group than its base's,
   /// under the charter (D90).

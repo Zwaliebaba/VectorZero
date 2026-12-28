@@ -40,7 +40,7 @@ The `Theme` in `NeuronClient/Ui.h` holds every colour. A screen never writes a l
 | `mutedText` | `#A3B4C3` | secondary lines, the Upcoming count | — | 8.7:1 | 7.0:1 |
 | `accent` | `#8EB4CC` | primary buttons, a site's edge, links, a store's meter | a bold label or a ring | 8.4:1 | 6.8:1 |
 | `needs` | `#D5B273` | requires attention; a store near full | a diamond, and the words "need you" or "near full" | 9.2:1 | 7.4:1 |
-| `warning` | `#D36767` | loss, danger, output lost | a triangle, and the words "Full" or "output lost" | 5.2:1 | **4.2:1** |
+| `warning` | `#DB7272` | loss, danger, output lost | a triangle, and the words "Full" or "output lost" | 5.9:1 | 4.7:1 |
 | `positive` | `#79B5A0` | all clear; a store filling with room to spare | the words "ALL CLEAR" or a "+" rate | 7.9:1 | 6.3:1 |
 | `motion` | `#99B8CF` | in flight | an arrow | 8.9:1 | 7.2:1 |
 | `standing` | `#B1C0CB` | done by standing orders | a shield | — | — |
@@ -52,7 +52,7 @@ The `Theme` in `NeuronClient/Ui.h` holds every colour. A screen never writes a l
 
 **How the ratios were measured:** with the WCAG 2.x relative-luminance formula, from the hex values, by script.
 
-**`warning` on `panel` is under AA (4.5:1) for body text.** It passes as large or bold text (3:1), and the bar and the panel set it bold. It is the brief's value. `#DB7272` would reach 4.7:1, and the choice is open (D207).
+**`warning` on `panel` meets AA (4.5:1) for body text.** The brief's `#D36767` reached only 4.2:1, and the owner lightened it on 28 December 2026 (D449).
 
 ---
 
@@ -405,6 +405,5 @@ The term table, how the game writes and each answer's words are in [Game/Words.m
 
 ## 12. Open
 
-- **The red's contrast on a panel** (2, D207).
 - **A second theme,** such as high contrast or colour-blind safe. The `Theme` is a value, so it is possible, but nothing passes one yet (ADR-047).
 - **Whether the night fill should know the body's neighbour,** such as Hollin's light on Cradle. That needs a per-body parameter (ADR-047).

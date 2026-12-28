@@ -531,6 +531,31 @@ public:
     Assert::IsFalse(bench.Find(HintKind::Charter).has_value());
   }
 
+  // D448: the charter's settler is sent to Marrow, wherever Splint stands and whatever has been surveyed.
+  TEST_METHOD(TheCharterNamesMarrowAndNotSplint)
+  {
+    StageBBench bench;
+    bench.system = CommonLogic::MakeSystem(CommonLogic::SystemKind::ValenWithSplint);
+    for (const CommonLogic::ResearchItem item : CommonLogic::REACH_RESEARCH)
+    {
+      bench.home.state.researched[static_cast<std::size_t>(item)] = true;
+    }
+    bench.home.fleet = {
+      {.ship = 4, .kind = CommonLogic::ShipKind::Settler, .status = CommonLogic::ShipStatus::Docked, .body = bench.cradle}};
+    bench.HearHome();
+    const std::optional<CommonLogic::BodyId> marrow = bench.system.FindBody("Marrow");
+    const std::optional<CommonLogic::BodyId> splint = bench.system.FindBody("Splint");
+    Assert::IsTrue(marrow.has_value() && splint.has_value());
+    CommonLogic::Message heard;
+    heard.payload = CommonLogic::SurveyReport{splint.value_or(CommonLogic::BodyId{}), bench.now, std::nullopt};
+    bench.view.Receive(heard, bench.now);
+    for (int step = 0; step < 4 * 28; ++step)
+    {
+      Assert::IsTrue(bench.Expect(HintKind::Charter).to == marrow.value_or(CommonLogic::BodyId{}));
+      bench.now += SimDuration::Hours(6);
+    }
+  }
+
   // The settler's build and its send each wait while home's stores do not hold their goods above the
   // reserves, read as the base view reads them: carried from the report at their rates (BaseFeed). A
   // base at home reports when something changes there, so its report can be days old.

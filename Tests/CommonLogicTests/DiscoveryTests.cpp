@@ -309,8 +309,8 @@ public:
     Assert::IsFalse(Reads<CommonLogic::ShipReport>(With(bytes, status, 5)));
     Assert::IsFalse(Reads<CommonLogic::ShipReport>(With(bytes, errand, 7)));
 
-    for (const CommonLogic::SendRefusal refusal :
-         {CommonLogic::SendRefusal::NoSite, CommonLogic::SendRefusal::Inspected, CommonLogic::SendRefusal::DriveNeeded})
+    for (const CommonLogic::SendRefusal refusal : {CommonLogic::SendRefusal::NoSite, CommonLogic::SendRefusal::Inspected,
+                                                   CommonLogic::SendRefusal::DriveNeeded, CommonLogic::SendRefusal::HostilesThere})
     {
       CommonLogic::OrderResult result;
       result.order = 5;
@@ -322,7 +322,7 @@ public:
       heard.Serialize(resultReader);
       Assert::IsTrue(resultReader.IsGood() && resultReader.AtEnd() && heard.sendRefusal == refusal);
       Assert::IsTrue(sent.back() == std::byte{static_cast<std::uint8_t>(refusal)});
-      Assert::IsFalse(Reads<CommonLogic::OrderResult>(With(sent, sent.size() - 1, 17)));
+      Assert::IsFalse(Reads<CommonLogic::OrderResult>(With(sent, sent.size() - 1, 18)));
     }
 
     // An order to inspect is a SendShip with the errand, in the bytes an order always had.

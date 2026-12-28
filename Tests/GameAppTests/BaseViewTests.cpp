@@ -2692,7 +2692,7 @@ public:
       Assert::AreEqual(CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT, option.materialsTenths);
       Assert::AreEqual(propellant + CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT, option.propellantTenths);
     }
-    Assert::AreEqual(std::wstring(L"Found a colony on Marrow · cautious governor"), GameApp::SendErrandText(founds[0]));
+    Assert::AreEqual(std::wstring(L"Cautious colony on Marrow"), GameApp::SendErrandText(founds[0]));
 
     // The send carries the governor's temperament.
     std::vector<CommonLogic::OrderRequest> sent;
@@ -2705,6 +2705,64 @@ public:
     const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
     Assert::IsTrue(orders.SendShip(8, marrow, CommonLogic::ShipErrand::Found, CommonLogic::Temperament::Bold));
     Assert::IsTrue(sent.size() == 1 && sent[0].temperament == CommonLogic::Temperament::Bold);
+  }
+
+  TEST_METHOD(ASettlerWithTheCargoAboardPaysForItNoMore)
+  {
+    // D146, D447: once sent under the charter, a settler has the colony's cargo aboard. Docked where its founding
+    // was prevented, it is offered the founding there, for nothing, and elsewhere the flight's propellant alone.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId marrow{2};
+    const CommonLogic::BodyId tessaly{3};
+    report.body = cradle;
+    report.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::GovernorsCharter)] = true;
+    report.fleet = {
+      {8, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Docked, marrow, marrow, std::nullopt, CommonLogic::ShipErrand::Move}};
+    for (CommonLogic::StoreReport& store : report.stores)
+    {
+      store.amountTenths = store.reserveTenths;
+      store.ratePerDayTenths = 0;
+    }
+    CommonLogic::PlaceView view;
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    names.view = &view;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const auto founds = [&](CommonLogic::BodyId _to)
+    {
+      std::vector<GameApp::SendOption> options = feed.SendOptions({8, _to}, report.asOf);
+      std::erase_if(options, [](const GameApp::SendOption& _option) { return _option.errand != CommonLogic::ShipErrand::Found; });
+      return options;
+    };
+    Assert::IsTrue(founds(marrow).front().refusal == CommonLogic::SendRefusal::AlreadyThere, L"Moved there, it has no cargo");
+    Assert::IsTrue(founds(tessaly).front().materialsTenths > 0);
+
+    CommonLogic::Order sent;
+    sent.id = 1;
+    sent.kind = CommonLogic::OrderKind::SendShip;
+    sent.errand = CommonLogic::ShipErrand::Found;
+    sent.ship = 8;
+    sent.site = marrow;
+    view.Record(sent, {});
+    const std::vector<GameApp::SendOption> here = founds(marrow);
+    Assert::AreEqual(std::size_t{CommonLogic::TEMPERAMENT_COUNT}, here.size());
+    Assert::IsTrue(here.front().Allowed() && here.front().founded == report.asOf + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS));
+    Assert::IsTrue(here.front().materialsTenths == 0 && here.front().propellantTenths == 0);
+    Assert::AreEqual(std::int64_t{0}, founds(tessaly).front().materialsTenths);
+    const std::vector<GameApp::SendOption> all = feed.SendOptions({8, std::nullopt}, report.asOf);
+    Assert::IsTrue(std::ranges::any_of(all, [](const GameApp::SendOption& _option) { return _option.founded.has_value(); }),
+                   L"The ship's own sheet offers it too");
+
+    GameApp::SendOption raided = here.front();
+    raided.refusal = CommonLogic::SendRefusal::HostilesThere;
+    raided.toPlace = L"Marrow";
+    Assert::AreEqual(std::wstring(L"Raiders are at Marrow: a settler can found there once they have left."),
+                     GameApp::SendRefusalText(raided));
   }
 
   TEST_METHOD(AShipFromHomeCarriesANewGovernor)

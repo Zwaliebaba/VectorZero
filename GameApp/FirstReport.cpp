@@ -10,6 +10,9 @@
 #include "Tuning.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <vector>
 
 namespace GameApp
 {
@@ -38,13 +41,38 @@ std::optional<CommonLogic::SimTime> FoundedAt(const SeatFeed& _feed, CommonLogic
       return *ship.ends + build;
     }
   }
-  // Else the seat's own record of the send: its flight from home, planned from when the order landed.
+  // Else the seat's own record of the send, the last that was kept: its flight from home, planned from when the order
+  // landed, or none where the ship was already sent there before and is told to found where it is docked (D447).
+  std::optional<CommonLogic::SimTime> founded;
+  std::vector<std::uint32_t> sentThere;
   for (const CommonLogic::OrderRecord& record : _feed.view->Orders())
   {
     const CommonLogic::Order& order = record.order;
-    if (order.kind != CommonLogic::OrderKind::SendShip || order.errand != CommonLogic::ShipErrand::Found || order.site != _body ||
-        record.lapsed || record.sendRefusal.has_value())
+    if (order.kind != CommonLogic::OrderKind::SendShip || record.lapsed || record.sendRefusal.has_value())
     {
+      continue;
+    }
+    const bool there = std::erase(sentThere, order.ship) > 0;
+    if (order.site != _body)
+    {
+      continue;
+    }
+    sentThere.push_back(order.ship);
+    if (order.errand != CommonLogic::ShipErrand::Found)
+    {
+      continue;
+    }
+    // Docked there by a report made since, its founding was prevented: nothing is on its way (D447).
+    if (home.asOf > record.drafted.lands &&
+        std::ranges::any_of(home.fleet, [&](const CommonLogic::ShipReport& _ship)
+                            { return _ship.ship == order.ship && _ship.status == CommonLogic::ShipStatus::Docked && _ship.body == _body; }))
+    {
+      founded.reset();
+      continue;
+    }
+    if (there)
+    {
+      founded = record.drafted.lands + build;
       continue;
     }
     if (const std::optional<CommonLogic::Flight> flight =
@@ -52,10 +80,10 @@ std::optional<CommonLogic::SimTime> FoundedAt(const SeatFeed& _feed, CommonLogic
                                   {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Settler), std::nullopt});
         flight.has_value())
     {
-      return flight->arrival + build;
+      founded = flight->arrival + build;
     }
   }
-  return std::nullopt;
+  return founded;
 }
 
 std::optional<CommonLogic::SimTime> FirstReportAt(const SeatFeed& _feed, CommonLogic::BodyId _body)

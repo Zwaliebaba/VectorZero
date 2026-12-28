@@ -1029,6 +1029,51 @@ public:
     Assert::AreEqual(std::size_t{1}, FoundRequests(game.universe));
   }
 
+  // D447: the governor's settler, landed on Splint while raiders are there, is not forgotten: once they have
+  // gone, the governor founds with it where it is docked, and builds no second one.
+  TEST_METHOD(AGovernorsSettlerPreventedOnSplintFoundsOnceTheRaidersLeave)
+  {
+    Game game = MakeFoundingGame();
+    const std::uint32_t colonyOutpost = game.Colony().outpost;
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Found, false, game.RaidLaunches());
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
+    const std::optional<CommonLogic::OrderRequest> grant = game.Answer(asked, RequestAnswer::Granted);
+    Assert::IsTrue(game.universe.Submit(game.seat, grant.value_or(CommonLogic::OrderRequest{})).has_value());
+    const CommonLogic::BodyId splint = Body(game.universe, "Splint");
+    const auto settler = [&]
+    {
+      return std::ranges::find_if(game.universe.Ships(), [&](const GameLogic::Ship& _ship)
+                                  { return _ship.kind == ShipKind::Settler && _ship.outpost == colonyOutpost; });
+    };
+    const CommonLogic::ForceId raider = game.universe.AddForce(GameLogic::RAIDER_EMPIRE, 1, splint);
+    const auto stuck = [&]
+    {
+      const auto ship = settler();
+      return ship != game.universe.Ships().end() && ship->state == GameLogic::ShipState::Docked && ship->body == splint;
+    };
+    for (SimTime at = game.universe.Now(); at <= game.RaidLaunches() && !stuck(); at = at + SimDuration::Hours(1))
+    {
+      Assert::IsTrue(game.universe.AdvanceTo(at));
+    }
+    Assert::IsTrue(stuck(), L"The settler landed among raiders and stayed docked");
+    game.universe.AdvanceTo(game.universe.Now() + SimDuration::Days(1));
+    Assert::IsTrue(stuck(), L"And waits while they are there");
+
+    Assert::IsTrue(game.universe.Dispatch(raider, game.raiders.base, {1'000, std::nullopt}));
+    const SimTime left = game.universe.Now();
+    std::optional<GameLogic::SettlementId> settled;
+    for (SimTime at = left; at <= left + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS + 1) && !settled.has_value();
+         at = at + SimDuration::Hours(1))
+    {
+      Assert::IsTrue(game.universe.AdvanceTo(at));
+      settled = game.universe.Truth().SettlementAtBody(splint);
+    }
+    Assert::IsTrue(settled.has_value(), L"Splint is settled within a day of the founding's length");
+    Assert::AreEqual(std::ptrdiff_t{1},
+                     std::ranges::count_if(game.universe.Ships(), [&](const GameLogic::Ship& _ship)
+                                           { return _ship.kind == ShipKind::Settler && _ship.outpost == colonyOutpost; }));
+  }
+
   // D245, SB.2: a colony with no unsettled body in its group never asks: stage A's Valen, which has no
   // Splint, and stage B's with Splint settled already.
   TEST_METHOD(NoFoundingIsAskedWithoutAnUnsettledBody)

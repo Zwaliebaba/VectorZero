@@ -2,6 +2,7 @@
 
 #include "BaseModel.h"
 #include "ResearchTree.h"
+#include "SeatText.h"
 #include "ShipKind.h"
 #include "Temperament.h"
 #include "Tuning.h"
@@ -266,7 +267,8 @@ std::wstring SendErrandText(const SendOption& _option)
     if (_option.temperament.has_value())
     {
       const std::string_view word = CommonLogic::TemperamentWord(*_option.temperament);
-      return std::format(L"Found a colony on {} · {} governor", _option.toPlace, std::wstring(word.begin(), word.end()));
+      // What tells its three rows apart comes first: a narrow sheet cuts the line's end.
+      return std::format(L"{} colony on {}", Capitalized(std::wstring(word.begin(), word.end())), _option.toPlace);
     }
     return L"Found on " + _option.toPlace;
   case CommonLogic::ShipErrand::Govern:
@@ -371,6 +373,8 @@ std::wstring SendRefusalText(const SendOption& _option)
     return drive.has_value() ? std::format(L"Needs {} researched at the Lab.", ResearchLabel(*drive))
                              : std::wstring(L"Needs a drive researched at the Lab.");
   }
+  case SendRefusal::HostilesThere:
+    return std::format(L"Raiders are at {}: a settler can found there once they have left.", _option.toPlace);
   case SendRefusal::NoFlight:
     return L"No flight can be planned there now.";
   case SendRefusal::GoodsShort:

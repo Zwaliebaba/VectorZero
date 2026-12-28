@@ -207,6 +207,12 @@ SHOTS = {
   'p-governor-sheet': ('system-run-governor-took', 'phone',
                        ['line:4 NEED YOU', 'settle', 'seek:Marrow: Shield 1 ordered by your governor', 'settle',
                         'tap:Marrow: Shield 1 ordered by your governor', 'settle']),
+  # D447: the settler docked at Marrow, its founding prevented by raiders: refused there, and told to found once they left.
+  't-settler-kept-out': ('system-run-settler-kept-out', 'tablet', ['tap:Settler', 'tap:Found', 'advance:5', 'seek:Colony not founded']),
+  'l-settler-waits': ('system-run-settler-waits', 'laptop', ['tap:Settler']),
+  'd-settler-waits': ('system-run-settler-waits', 'desktop', ['tap:Settler']),
+  't-settler-waits': ('system-run-settler-waits', 'tablet', ['tap:Settler']),
+  'p-settler-waits': ('system-run-settler-waits', 'phone', ['line:Settler']),
   't-colony-map': ('system-run-colony', 'tablet', ['tap:System map', 'settle']),
   'p-colony-map': ('system-run-colony', 'phone', ['tap:System map', 'settle']),
   'd-colony-marrow': ('system-run-colony', 'desktop', ['tap:System map', 'settle', 'body:Marrow']),

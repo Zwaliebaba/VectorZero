@@ -71,7 +71,7 @@ ADR-078, ADR-079 and ADR-080 (D319, D320, D321; Plan C-30, C-31, C-33). The game
 2. **Textures:** `python Tools\StationModels\MakeTextureMeasure.py C:\VZ\TextureMeasure` (never into `GameData`), then `VectorZero.exe --measure-textures C:\VZ\TextureMeasure`, three times on each machine, and `--measure-lights` once on the same build for the figures without images.
 3. **The light limit of 8 a part (ADR-078).** 52 of the full station's 60 parts meet more than eight lights. Judge from the pictures and figures whether eight is enough or the count or reach must come down.
 4. **The seeds' brightness (ADR-078, Plan C-30).** Judge each part's lamps on the device and say which are too bright or too dim; you tune them in Blender.
-5. **The textures' byte budget (ADR-079, Plan C-31).** From their GPU memory (about 400 MiB for the measure's 75 images by arithmetic), the mipmaps' time and the folder's reading time, set how many images, how large, and whether a normal map should be RG8 or the images compressed.
+5. **The textures' byte budget (ADR-079, Plan C-31).** It is set when you add textures (D452), so step 2 can wait until then. From their GPU memory (about 400 MiB for the measure's 75 images by arithmetic), the mipmaps' time and the folder's reading time, set how many images, how large, and whether a normal map should be RG8 or the images compressed.
 6. **The star's shadows (ADR-080, Plan C-33).** Read `starShadow`: the pass at rest (should be none), the drag's remake as median and 95th percentile, and the map's memory. **Choose** between the 2,048² map kept, a 4,096² map (32 MiB, halves the texel), and two fixed maps (one over the core's 150 m, one over the whole). Judge the Dock's close view of a full station.
 
 Record: send the files; the leader writes the figures to the three ADRs and logs your choices.
@@ -83,7 +83,7 @@ Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, ADR-045 and
 1. **The lit look** (`Game/Station.md` section 9, "Open, for the owner"). On each device, lit and dark: the lamps' light on hulls and ships, the star's shadows, the textures, the Shield's glow. Say what is wrong, by part.
 2. **The night fill, the lights, the halo and the translucent panel** over the real shader, on each GPU.
 3. **The tablet's stats column**, against [Mockups/UIReview/outpost-tablet-stats-clear.png](https://github.com/Zwaliebaba/VectorZero/blob/c7a5750be499171e754f780fe4317bb2b46d8039/Design/Mockups/UIReview/outpost-tablet-stats-clear.png).
-4. **The red's contrast on a panel (D207):** `#D36767` is 4.18:1, under AA for body text; `#DB7272` is 4.71:1. Compare on each device and **decide**: lighten it, or keep today's.
+4. **The red (D449).** It is now `#DB7272`, 4.71:1 on a panel. On each device check that a warning reads easily as body text and is still red beside the amber.
 5. **The 3D view** (ADR-045). Its GPU cost was estimated, not measured: does it stutter on the tablet?
 6. **The models' corrections (Plan C-47 to C-54; `Reviews/2026-12-18-Models`).** None has run on a GPU, and every picture they were judged by is the software preview's. On each device judge: an unlit lamp as a dark lens; the free site and the build frame with their patterned tiles; the seat's ship's rebuilt hull; the raiders at 750 m in a siege; the accent's stronger blue and where it sits on the Guard; the radiators, pale and in slats.
 7. **The lit rooms and the depth drawn first (Plan C-47; ADR-072, "The switch").** Each is off as built and asked for on the `--dev` run by `--lit-rooms` and `--depth-first`. Judge the lit rooms' look, and take `--frame-log` with and without `--lit-rooms`, and `--measure-lights` with and without `--depth-first`, on the tablet. **Decide** whether each ships.
@@ -92,7 +92,7 @@ Asked for by `Archive/UIImprovementReview.md:85` and `:87`, ADR-047, ADR-045 and
 10. **The sky on the map (D441).** Turn the system map right round. The bright band passes behind the tags, and only the starting angle was measured: every label must stay readable over it. Behind the station only the band's faint outskirts show.
 11. **Plating by the shader (Plan C-50; D365).** It was not compiled where it was made. Judge the plates on `hull` and `panel` at the Dock's close view and in the arrival, and note the tablet's frame time with them.
 
-Record: the red and the two switches with the leader, who amends `UIDesignSystem.md`, ADR-072 and the log; the rest as a line each.
+Record: the two switches with the leader, who amends `UIDesignSystem.md`, ADR-072 and the log; the rest as a line each.
 
 ## 7. Sound
 
@@ -172,6 +172,7 @@ None of this has run on a device but where a step says so. It was tested by the 
 | Day 11, with a guard ship at home and Shield 2 or more | Let the second raid arrive | Cradle is not besieged: the raid is beaten off or turns back. The guard ship may be lost, and the Shield fights on without it | D443 |
 | After Low-thrust drive, then Hard-burn drive | Open the send sheet for a guard ship, then for a freighter or a settler | A THRUST row is there only once researched: 0.3 g and 0.1 g are slower and cheaper; 1 g for the freighter or the settler is faster and dearer | D425 |
 | After Picket buoy, then Survey drone | Build one of each, and use the raiders' base's card to send them | The drone gives one new count and is spent. Under the buoy the card says "your buoy is watching", for 14 days | D432 |
+| From day 8, once the Governor's charter is researched | Read the chamberlain's hint, then build a settler and send it from there | The hint names Marrow, never Splint, and its button opens the settler's sheet with Marrow on it | D448 |
 | Day 24 10:00, with a colony at Marrow | Leave its governor's request for Defences unanswered for twelve hours | "'s governor decides", then "ordered by your governor", with a way to change the plan | D431 |
 | After Convoy escort, with a colony | Open **Guards** under home's supply rule, give an escort, and send a loaded freighter with a guard docked | The guard leaves with it, lands just before it and comes home by itself | D433 |
 | Day 38 10:00 | Leave the raiders' base standing | A raid of one ship leaves for Cradle. No such raid leaves while Cradle is besieged or recovering from a sack | D435 |
@@ -187,7 +188,7 @@ None of this has run on a device but where a step says so. It was tested by the 
 
 **An older save.** Start this build on a copy of a run from before 27 December, with `--run`. It opens where it was, and if its first research was done, "A minute's silence" is in the news. Judge the table above on a new run, not on this copy: a colony founded before the build of 28 December keeps its governor's old odds (D445).
 
-**What this run will hardly show.** Relief (D433) needs the last item of the Guard branch before the raid of day 24, and that is the only raid on a colony, so a run that also founds one is unlikely to have it. A colony at Tessaly Reach, whose screen tells its report's age in hours (D429), takes a settler a month at 0.3 g. The cautious and the bold governor's odds, which changed places (D445), differ only where a raid outnumbers the colony's guard, and the one raid on a colony is a single ship. The suites hold all three, and the preview the first two.
+**What this run will hardly show.** Relief (D433) needs the last item of the Guard branch before the raid of day 24, and that is the only raid on a colony, so a run that also founds one is unlikely to have it. A colony at Tessaly Reach, whose screen tells its report's age in hours (D429), takes a settler a month at 0.3 g. The cautious and the bold governor's odds, which changed places (D445), differ only where a raid outnumbers the colony's guard, and the one raid on a colony is a single ship. A settler kept from founding by raiders (D447) needs a raid at the body as it lands, which no scripted raid brings to an empty Marrow at a likely hour. The suites hold all four, and the preview the first two and the last.
 
 Record: a line for each row that went wrong or read badly, with the device and the day; the words of the records are the owner's to edit (D423, D430, D436).
 
@@ -209,7 +210,6 @@ Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 | The ground's view and the sky look on the device; the station's work in the report | `Game/Station-Work.md`, "The ground", "The sky" and "A visit, on paper"; D408, D409, D442 |
 | The sky's look and its frame time | `Game/System-Map-Look.md`; ADR-052, "A natural sky (D441)" |
 | The H table filled in | `Playtests/SystemMapHardware.md`, the Result column |
-| The red: `#DB7272` or keep | D207's row, `UIDesignSystem.md` |
 | The lit look; lines for the 3D view, the night fill and the stats column | `Game/Station.md` section 9; ADR-045, ADR-047 |
 | The station's, the glow's and the battery's figures; whether four samples ship | ADR-072; Plan C-14, C-21, C-23 |
 | The lamps' files, the limit of 8, the seeds' brightness | ADR-078; Plan C-30 |

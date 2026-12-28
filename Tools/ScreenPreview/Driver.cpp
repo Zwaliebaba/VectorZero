@@ -913,8 +913,9 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
 /// topped up as a player who had saved for it would have them, and a settler sent to found at Marrow
 /// on day 1. The colony stands from day 7, and its outpost reports to the seat across its light delay
 /// (D250, ADR-066). The time the run is restored at, half a day after the founding, or nothing when a
-/// step is refused.
-[[nodiscard]] std::optional<CommonLogic::SimTime> HoldColonyAtMarrow(GameLogic::HostedRun& _run, bool _reach = false, bool _guards = false)
+/// step is refused. With _docked, the settler is left docked at Cradle, its goods in the stores.
+[[nodiscard]] std::optional<CommonLogic::SimTime> HoldColonyAtMarrow(GameLogic::HostedRun& _run, bool _reach = false, bool _guards = false,
+                                                                     bool _docked = false)
 {
   using CommonLogic::ModuleKind;
   using CommonLogic::SimDuration;
@@ -964,6 +965,14 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   if (settler == ships.end())
   {
     return std::nullopt;
+  }
+  if (_docked)
+  {
+    const NeuronCore::SaveArchive waiting = universe.Save();
+    return _run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) &&
+               _run.Restore(waiting.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS)
+             ? std::optional(universe.Now())
+             : std::nullopt;
   }
   const auto lands = universe.SendShip(static_cast<std::uint32_t>(settler - ships.begin()), _reach ? week.tessalyReach : week.marrow,
                                        CommonLogic::ShipErrand::Found, CommonLogic::Temperament::Steady);
@@ -1427,7 +1436,8 @@ void Usage()
     "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
     "system-run|system-run-scout|system-run-shadow|system-run-scout-home|system-run-trader|system-run-ships|system-run-lab|system-run-"
     "frame|base-run-offers|base-run-traded|"
-    "system-run-offers|system-run-governor-<asks|decides|took>|system-run-guards|system-run-guards-relief|system-run-colony|system-run-"
+    "system-run-offers|system-run-governor-<asks|decides|took>|system-run-guards|system-run-guards-relief|system-run-settler-<kept-out|"
+    "waits>|system-run-colony|system-run-"
     "reach|system-run-day14|system-run-raid-source|"
     "system-run-base-found|system-run-drives|system-run-dark|system-run-sight-<docked|watching>|"
     "system-run-strike|"
@@ -1725,6 +1735,65 @@ int Run(int _argc, char** _argv)
       now = GameLogic::FirstWeekTime(24, 12);
     }
     run.CatchUp(now);
+  }
+  else if (scenario == "system-run-settler-kept-out" || scenario == "system-run-settler-waits")
+  {
+    // The settler landed at Marrow while raiders were there, so its founding was prevented (D447); and twelve
+    // hours after they left it.
+    const std::optional<CommonLogic::SimTime> docked = HoldColonyAtMarrow(run, false, false, true);
+    if (!docked.has_value())
+    {
+      return 1;
+    }
+    // The raiders come and go in the run's own save, read back as the client reads one.
+    const auto changed = [&run](const auto& _change)
+    {
+      std::optional<GameLogic::Universe> universe = GameLogic::LoadUniverse(run.SaveBytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+      return universe.has_value() && _change(*universe) && run.Restore(universe->Save().Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+    };
+    const CommonLogic::BodyId marrow =
+      CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen).FindBody("Marrow").value_or(CommonLogic::BodyId{});
+    CommonLogic::ForceId raider{};
+    std::uint32_t settler = 0;
+    run.CatchUp(*docked);
+    if (!changed(
+          [&](GameLogic::Universe& _universe)
+          {
+            raider = _universe.AddForce(GameLogic::RAIDER_EMPIRE, 1, marrow);
+            const std::span<const GameLogic::Ship> ships = _universe.Ships();
+            const auto found = std::ranges::find(ships, CommonLogic::ShipKind::Settler, &GameLogic::Ship::kind);
+            settler = static_cast<std::uint32_t>(found - ships.begin());
+            return found != ships.end();
+          }))
+    {
+      return 1;
+    }
+    CommonLogic::OrderRequest order;
+    order.kind = CommonLogic::OrderKind::SendShip;
+    order.recipient = run.View().Outposts().front().report.region;
+    order.ship = settler;
+    order.site = marrow;
+    order.errand = CommonLogic::ShipErrand::Found;
+    if (!run.Submit(order).has_value())
+    {
+      return 1;
+    }
+    now = *docked + CommonLogic::SimDuration::Days(6);
+    run.CatchUp(now);
+    if (scenario == "system-run-settler-waits")
+    {
+      if (!changed(
+            [&](GameLogic::Universe& _universe)
+            {
+              const std::optional<CommonLogic::BodyId> away = _universe.System().FindBody("Tessaly Reach");
+              return away.has_value() && _universe.Dispatch(raider, *away, {1'000, std::nullopt});
+            }))
+      {
+        return 1;
+      }
+      now = now + CommonLogic::SimDuration::Hours(12);
+      run.CatchUp(now);
+    }
   }
   else if (scenario == "system-run-raid-source" || scenario == "system-run-base-found" || scenario.starts_with("system-run-strike") ||
            scenario == "system-run-new-base" || (scenario == "system-run-drives" || scenario == "system-run-dark") ||

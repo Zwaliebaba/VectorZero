@@ -1,6 +1,6 @@
 # ADR-079 — The parts carry textures
 
-Status: accepted for its design, 16 December 2026; its cost figures and the budget are open until the owner's measure. It records C-31, built from D320 (`Design/Game/Station.md`): a part's file may carry three images, a base colour, an emission and a normal map, PNG inside its `.glb`. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below but the last section, the tablet's on battery, was measured on one. The images' budget is set from those figures, and the record is not accepted until they are in. It amends ADR-072's vertex and pixel shader, ADR-077's files and ADR-078's lit pass.
+Status: accepted for its design, 16 December 2026; its cost figures and the budget are open until the owner's measure. It records C-31, built from D320 (`Design/Game/Station.md`): a part's file may carry three images, a base colour, an emission and a normal map, PNG inside its `.glb`. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below but the last section, the tablet's on battery, was measured on one. The images' budget is set when textures are added, by the owner's choice of 28 December 2026 (D452): the game carries none today. It amends ADR-072's vertex and pixel shader, ADR-077's files and ADR-078's lit pass.
 
 ## Context
 
@@ -98,4 +98,4 @@ On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2
 
 **The images cost memory and load time more than frame time:** 408 MiB against 70, and 1.1 to 1.4 s to read them and make their mipmaps, against 0.1 to 0.3 ms of the lit pass. The missed frames at rest are ADR-078's, and no worse here.
 
-**The budget is not set by this.** How many images, how large, and whether a normal map should be RG8 or the images compressed are the owner's to choose. **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.
+**The budget is not set by this.** How many images, how large, and whether a normal map should be RG8 or the images compressed are the owner's to choose, when textures are added to the game (D452). **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.
