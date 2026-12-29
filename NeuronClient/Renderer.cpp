@@ -31,7 +31,7 @@ namespace
 constexpr UINT ROOT_CONSTANTS = 0;
 constexpr UINT ROOT_INSTANCES = 1;
 constexpr UINT ROOT_ATLAS = 2;
-// The viewport, the time and whether near ground has its relief (D456), then the view basis's right, up and toward, each padded to four
+// The viewport, the time and the ground whose heights are drawn (D460), then the view basis's right, up and toward, each padded to four
 // (ADR-045), the padding of right and up holding where the view's axis meets the screen (D307), and toward's the
 // distance of a near surface's eye from its body's centre (C-19). The
 // basis starts at BASIS_CONSTANT_OFFSET, and is set again for a batch laid on another.
@@ -47,9 +47,10 @@ constexpr UINT BASIS_CONSTANT_COUNT = 12;
 }
 constexpr UINT QUAD_VERTICES = 4;
 
-// The table's two views: the glyph atlas (t1), first, and the sky's clouds (t2).
+// The table's three views: the glyph atlas (t1), first, the sky's clouds (t2) and the ground's heights (t3).
 constexpr UINT TABLE_CLOUDS = 1;
-constexpr UINT TABLE_VIEWS = 2;
+constexpr UINT TABLE_GROUND = 2;
+constexpr UINT TABLE_VIEWS = 3;
 
 // The sky's clouds (D446, ADR-052). At this side a texel is at most two thousandths of a radian, and what is read back lies
 // within half a level of 255 of the noise itself at 99 pixels in 100. A half float holds the near-black sky's steps.
@@ -65,6 +66,32 @@ constexpr std::array<ViewBasis, 6> CLOUDS_FACES = {{
   {.right = {1.0f, 0.0f, 0.0f}, .up = {0.0f, 1.0f, 0.0f}, .toward = {0.0f, 0.0f, -1.0f}},
   {.right = {-1.0f, 0.0f, 0.0f}, .up = {0.0f, 1.0f, 0.0f}, .toward = {0.0f, 0.0f, 1.0f}},
 }};
+
+// The heights of the ground under a station, and its frost (D460, ADR-041): PlanetPS.hlsl's GROUND_TEXELS a side, a texel to
+// about a kilometre of Cradle. Sixteen bits hold a height to a third of a metre there.
+constexpr UINT GROUND_SIDE_TEXELS = 2048;
+constexpr DXGI_FORMAT GROUND_FORMAT = DXGI_FORMAT_R16G16_UNORM;
+
+/// The packed palette and seed of the first near ground of _draw that asks for its relief, if one does.
+[[nodiscard]] std::optional<float> CarvedGround(const DrawList& _draw) noexcept
+{
+  constexpr float LEAST = static_cast<float>(SURFACE_RELIEF_SPAN * SURFACE_SEED_SPAN);
+  for (const Batch& batch : _draw.Batches())
+  {
+    if (batch.kind != BatchKind::Surfaces)
+    {
+      continue;
+    }
+    for (const ShapeInstance& shape : std::span(_draw.Shapes()).subspan(batch.first, batch.count))
+    {
+      if ((shape.kind == ShapeKind::SurfaceNearFront || shape.kind == ShapeKind::SurfaceNearBehind) && shape.radius >= LEAST)
+      {
+        return shape.radius;
+      }
+    }
+  }
+  return std::nullopt;
+}
 
 // A sky is timed from before its draw to after it.
 constexpr UINT SKY_QUERIES = 2;
@@ -140,7 +167,9 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_coronaPipeline, true, PipelineTarget::Linear) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_BackdropPS, sizeof(g_BackdropPS), m_backdropPipeline) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_NebulaPS, sizeof(g_NebulaPS), m_cloudsPipeline, false, PipelineTarget::Clouds) &&
-         CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas() && CreateClouds();
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_groundPipeline, false, PipelineTarget::Ground) &&
+         CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas() && CreateClouds() &&
+         CreateGround();
 }
 
 bool Renderer::CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips)
@@ -163,6 +192,12 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   }
   const bool drawsClouds = !m_cloudsDrawn && std::ranges::contains(_draw.Batches(), BatchKind::Backdrop, &Batch::kind);
   if (drawsClouds)
+  {
+    bytes += UploadRing::Reserve(sizeof(ShapeInstance), INSTANCE_ALIGNMENT);
+  }
+  const std::optional<float> ground = m_relief ? CarvedGround(_draw) : std::nullopt;
+  const bool drawsGround = ground.has_value() && ground != m_groundDrawn;
+  if (drawsGround)
   {
     bytes += UploadRing::Reserve(sizeof(ShapeInstance), INSTANCE_ALIGNMENT);
   }
@@ -211,11 +246,25 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
     DrawClouds(commandList, *instance);
     commandList->OMSetRenderTargets(1, &_frame.renderTarget, FALSE, nullptr);
   }
+  if (drawsGround)
+  {
+    // The heights of a ground not drawn yet, before the first frame that shows it (D460).
+    constexpr float SIDE = static_cast<float>(GROUND_SIDE_TEXELS);
+    const ShapeInstance whole = {.x1 = SIDE, .y1 = SIDE, .radius = ground.value_or(0.0f), .kind = ShapeKind::GroundHeights};
+    const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> instance = Upload(m_ring, &whole, 1);
+    if (!instance.has_value())
+    {
+      return false;
+    }
+    DrawGround(commandList, *instance);
+    m_groundDrawn = ground;
+    commandList->OMSetRenderTargets(1, &_frame.renderTarget, FALSE, nullptr);
+  }
 
   const D3D12_VIEWPORT viewport = {0.0f, 0.0f, static_cast<float>(_frame.widthPixels), static_cast<float>(_frame.heightPixels), 0.0f, 1.0f};
   const D3D12_RECT scissor = {0, 0, static_cast<LONG>(_frame.widthPixels), static_cast<LONG>(_frame.heightPixels)};
   const std::array<float, BASIS_CONSTANT_COUNT> identity = BasisConstants(ViewBasis{});
-  std::array<float, ROOT_CONSTANT_COUNT> constants = {viewport.Width, viewport.Height, 0.0f, m_relief ? 1.0f : 0.0f};
+  std::array<float, ROOT_CONSTANT_COUNT> constants = {viewport.Width, viewport.Height, 0.0f, ground.has_value() ? *ground + 1.0f : 0.0f};
   std::copy(identity.begin(), identity.end(), constants.begin() + BASIS_CONSTANT_OFFSET);
   ID3D12DescriptorHeap* const heaps[] = {m_atlasHeap.Get()};
 
@@ -396,6 +445,34 @@ void Renderer::DrawClouds(ID3D12GraphicsCommandList* _commandList, std::uint64_t
   m_cloudsDrawn = true;
 }
 
+void Renderer::DrawGround(ID3D12GraphicsCommandList* _commandList, std::uint64_t _whole) noexcept
+{
+  const GpuScope event(_commandList, "Draw Ground Heights");
+  constexpr float SIDE = static_cast<float>(GROUND_SIDE_TEXELS);
+  if (m_groundDrawn.has_value())
+  {
+    const D3D12_RESOURCE_BARRIER again =
+      Transition(m_ground.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    _commandList->ResourceBarrier(1, &again);
+  }
+  const D3D12_VIEWPORT viewport = {0.0f, 0.0f, SIDE, SIDE, 0.0f, 1.0f};
+  const D3D12_RECT scissor = {0, 0, static_cast<LONG>(GROUND_SIDE_TEXELS), static_cast<LONG>(GROUND_SIDE_TEXELS)};
+  const std::array<float, ROOT_CONSTANT_COUNT> constants = {SIDE, SIDE};
+  const D3D12_CPU_DESCRIPTOR_HANDLE target = m_groundTargetHeap->GetCPUDescriptorHandleForHeapStart();
+  _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+  _commandList->SetPipelineState(m_groundPipeline.Get());
+  _commandList->SetGraphicsRootShaderResourceView(ROOT_INSTANCES, _whole);
+  _commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
+  _commandList->RSSetViewports(1, &viewport);
+  _commandList->RSSetScissorRects(1, &scissor);
+  _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+  _commandList->OMSetRenderTargets(1, &target, FALSE, nullptr);
+  _commandList->DrawInstanced(QUAD_VERTICES, 1, 0, 0);
+  const D3D12_RESOURCE_BARRIER barrier =
+    Transition(m_ground.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  _commandList->ResourceBarrier(1, &barrier);
+}
+
 void Renderer::CreateSkyTimestamps(GraphicsDevice& _device) noexcept
 {
   if (FAILED(_device.Queue()->GetTimestampFrequency(&m_timestampFrequency)) || m_timestampFrequency == 0)
@@ -510,7 +587,7 @@ bool Renderer::CreateRootSignature() noexcept
   D3D12_DESCRIPTOR_RANGE atlasRange = {};
   atlasRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
   atlasRange.NumDescriptors = TABLE_VIEWS;
-  atlasRange.BaseShaderRegister = 1; // t1, the atlas, and t2, the sky's clouds
+  atlasRange.BaseShaderRegister = 1; // t1, the atlas, t2, the sky's clouds, and t3, the ground's heights
   atlasRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
   std::array<D3D12_ROOT_PARAMETER, 3> parameters = {};
@@ -527,7 +604,7 @@ bool Renderer::CreateRootSignature() noexcept
   parameters[ROOT_ATLAS].DescriptorTable.pDescriptorRanges = &atlasRange;
   parameters[ROOT_ATLAS].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
-  // The sky's clouds are read between texels, and across the cube's edges.
+  // The sky's clouds are read between texels, and across the cube's edges; the ground's heights between texels too.
   const D3D12_STATIC_SAMPLER_DESC cloudsSampler = {
     .Filter = D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT,
     .AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
@@ -567,9 +644,9 @@ bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexByte
 
   // Premultiplied alpha: what is drawn covers what is behind it by its own alpha. Additive: what is
   // drawn is added to what is behind it, whose alpha stays as it was (the corona, ADR-043). The sky's
-  // clouds are written as they are, since their alpha is the dust's depth (D446).
+  // clouds are written as they are, since their alpha is the dust's depth (D446), and so are the ground's heights (D460).
   const D3D12_RENDER_TARGET_BLEND_DESC blend = {
-    .BlendEnable = _target == PipelineTarget::Clouds ? FALSE : TRUE,
+    .BlendEnable = _target == PipelineTarget::Clouds || _target == PipelineTarget::Ground ? FALSE : TRUE,
     .LogicOpEnable = FALSE,
     .SrcBlend = D3D12_BLEND_ONE,
     .DestBlend = _additive ? D3D12_BLEND_ONE : D3D12_BLEND_INV_SRC_ALPHA,
@@ -618,6 +695,10 @@ bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexByte
   else if (_target == PipelineTarget::Clouds)
   {
     format = CLOUDS_FORMAT;
+  }
+  else if (_target == PipelineTarget::Ground)
+  {
+    format = GROUND_FORMAT;
   }
   const D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {
     .pRootSignature = m_rootSignature.Get(),
@@ -720,6 +801,44 @@ bool Renderer::CreateClouds() noexcept
   D3D12_CPU_DESCRIPTOR_HANDLE table = m_atlasHeap->GetCPUDescriptorHandleForHeapStart();
   table.ptr += static_cast<SIZE_T>(TABLE_CLOUDS) * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
   m_device->CreateShaderResourceView(m_clouds.Get(), &view, table);
+  return true;
+}
+
+bool Renderer::CreateGround() noexcept
+{
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
+  D3D12_RESOURCE_DESC desc = {};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  desc.Width = GROUND_SIDE_TEXELS;
+  desc.Height = GROUND_SIDE_TEXELS;
+  desc.DepthOrArraySize = 1;
+  desc.MipLevels = 1;
+  desc.Format = GROUND_FORMAT;
+  desc.SampleDesc.Count = 1;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+  desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+  if (FAILED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr,
+                                               IID_PPV_ARGS(&m_ground))))
+  {
+    return false;
+  }
+  D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+  heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+  heapDesc.NumDescriptors = 1;
+  if (FAILED(m_device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_groundTargetHeap))))
+  {
+    return false;
+  }
+  m_device->CreateRenderTargetView(m_ground.Get(), nullptr, m_groundTargetHeap->GetCPUDescriptorHandleForHeapStart());
+
+  D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
+  view.Format = GROUND_FORMAT;
+  view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+  view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  view.Texture2D.MipLevels = 1;
+  D3D12_CPU_DESCRIPTOR_HANDLE table = m_atlasHeap->GetCPUDescriptorHandleForHeapStart();
+  table.ptr += static_cast<SIZE_T>(TABLE_GROUND) * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+  m_device->CreateShaderResourceView(m_ground.Get(), &view, table);
   return true;
 }
 

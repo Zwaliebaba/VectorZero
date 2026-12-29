@@ -264,18 +264,27 @@ def Minnaert(_incidence, _emission, _k):
   return np.clip(_incidence, 0, 1) ** _k * np.maximum(_emission, 0.05) ** (_k - 1)
 
 
-# PlanetPS.hlsl's relief of a solid ground seen from close (D456): the same tables and the same slopes.
+# PlanetPS.hlsl's ground of a solid body seen from close (D460): the same figures, and the same image of its heights.
 RELIEF_SPAN = 8
-CRATERS = ((13.0, 0.30, 0.085), (31.0, 0.34, 0.11), (74.0, 0.40, 0.13), (176.0, 0.45, 0.13), (400.0, 0.50, 0.12))
-RIDGES = ((14.0, 0.028), (33.0, 0.031), (75.0, 0.034), (170.0, 0.034), (390.0, 0.034), (900.0, 0.031))
-RIDGE_CREST = 0.25
-CRATER_LIP = 0.42
-CRATER_FLOOR = 0.22
-LIP_INSIDE = 0.13
-LIP_OUTSIDE = 0.18
-RELIEF_ICE = np.array([0.84, 0.99, 1.14])
-RELIEF_ICE_SHARE = 0.38
-RELIEF_ICE_LEVEL = 0.86
+GROUND_TEXELS = 2048
+GROUND_HALF = 0.32
+GROUND_HIGH = 0.010
+RANGE_CELLS = 29.0
+RANGE_HEIGHT = 0.0065
+RANGE_STEP = 2.07
+RANGE_FALL = 0.55
+RANGE_BAKED = 4
+RANGE_LIVE = 5
+PLAIN_SHARE = 0.13
+RANGE_CREST = 0.12
+GROUND_STEEPEST = 0.7
+GROUND_STEEPEN = 1.6
+GROUND_SUN = 1.8
+GROUND_FILL = np.array([0.020, 0.030, 0.045])
+RANGE_TURN = np.array([[0.0, 0.8, 0.6], [-0.8, 0.36, -0.48], [-0.6, -0.48, 0.64]])
+GROUND_LOWS = ((0.26, 0.36, 0.47), (0.30, 0.14, 0.08), (0.42, 0.53, 0.63), (0.24, 0.24, 0.26))
+GROUND_HIGHS = ((0.79, 0.88, 0.96), (0.72, 0.43, 0.23), (0.90, 0.94, 0.98), (0.60, 0.58, 0.56))
+GROUND_BARES = ((0.20, 0.25, 0.31), (0.24, 0.11, 0.07), (0.28, 0.37, 0.45), (0.18, 0.18, 0.19))
 
 
 def NoiseAndSlope(_point):
@@ -296,32 +305,182 @@ def NoiseAndSlope(_point):
   return mix(near, far, w[..., 1]), slope
 
 
-def Relief(_n, _offset, _scale):
-  # The slope of the ground's height at each _n, and what its craters multiply its colour by.
-  slope = np.zeros_like(_n)
-  shade = np.ones(len(_n))
-  for size, (cells, share, depth) in enumerate(CRATERS):
-    shown = Smooth(2.0, 8.0, _scale / cells)
+def SeedOffset(_seed):
+  return Frac(np.array([_seed * 0.1731, _seed * 0.3713, _seed * 0.5119])) * 97.0
+
+
+def RangeShare(_n, _offset, _warp):
+  # The share of the ranges at each _n: none on the plains.
+  return Smooth(0.42, 0.58, 0.65 * BackdropNoise(_n * 4.3 + _offset * 1.7 + _warp * 0.6) + 0.35 * BackdropNoise(_n * 9.7 + _offset * 0.7))
+
+
+def Bowls(_n, _offset, _rough):
+  # Great craters of three sizes, each in a cell of its own.
+  height = np.zeros(len(_n))
+  for size, (cells, share) in enumerate(((9.0, 0.42), (20.0, 0.38), (44.0, 0.40))):
     at = _n * cells + _offset + 13.7 * size
     cell = np.floor(at)
-    there = np.flatnonzero((shown > 0) & (BackdropHash(cell + 11.3) < share))
-    at, cell = at[there], cell[there]
+    there = np.flatnonzero(BackdropHash(cell + 11.3) < share)
+    if not len(there):
+      continue
+    cell = cell[there]
+    within = at[there] - cell
     center = 0.5 + (np.stack([BackdropHash(cell), BackdropHash(cell + 3.1), BackdropHash(cell + 7.7)], axis=-1) - 0.5) * 0.3
-    away = (at - cell - center) / (0.13 + 0.13 * BackdropHash(cell + 1.9))[:, None]
-    radius = np.maximum(np.linalg.norm(away, axis=-1), 1e-4)
-    age = shown[there] * (0.35 + 0.65 * BackdropHash(cell + 17.0))
-    width = np.where(radius < 1, LIP_INSIDE, LIP_OUTSIDE)
-    past = (radius - 1) / width
-    lip = np.exp(-past * past)
-    wall = np.where((radius < 1) & (radius * radius > CRATER_FLOOR), 2 * radius, 0)
-    slope[there] += away / radius[:, None] * (depth * age * (wall - CRATER_LIP * 2 * past / width * lip))[:, None]
-    shade[there] *= 1 + age * 0.10 * (lip - (radius < 0.8))
-  for cells, steep in RIDGES:
-    shown = Smooth(1.5, 6.0, _scale / cells)
-    value, change = NoiseAndSlope(_n * cells + _offset + 0.37 * cells)
+    reach = 0.13 + 0.15 * BackdropHash(cell + 1.9)
+    radius = np.linalg.norm(within - center, axis=-1) / reach * (1 + np.clip(0.8 * _rough[there], -0.25, 0.35))
+    rim = 0.6 * np.exp(-((radius - 1) / np.where(radius < 1, 0.16, 0.30)) ** 2) * np.clip((1.72 - radius) / 0.3, 0, 1)
+    basin = np.where(radius < 1, -0.8 * np.clip((1 - radius * radius) / 0.55, 0, 1), 0)
+    edge = np.clip(np.minimum(within, 1 - within).min(axis=-1) / 0.10, 0, 1)
+    height[there] += reach / cells * 0.22 * edge * (basin + rim) * (0.5 + 0.5 * BackdropHash(cell + 17.0))
+  return height
+
+
+def GroundTexels(_n, _offset):
+  # PlanetPS.hlsl's GroundHeights at each _n: the height, and where bright frost lies.
+  p = _n * RANGE_CELLS + _offset
+  warp = np.stack([BackdropNoise(p * 1.1 + shift) for shift in (3.1, 17.7, 41.3)], axis=-1) - 0.5
+  p = p + 0.8 * warp
+  ranges, plain, amplitude, weight = 0.0, 0.0, 0.5, 1.0
+  for octave in range(RANGE_BAKED):
+    fromCrest = 2 * BackdropNoise(p) - 1
+    ridge = (1 - np.abs(fromCrest)) ** 2
+    ranges = ranges + amplitude * ridge * weight
+    plain = plain + amplitude * fromCrest * (0.3 if octave == 0 else 1.0)
+    weight = np.clip(1.9 * ridge, 0, 1)
+    amplitude *= RANGE_FALL
+    p = p @ RANGE_TURN.T * RANGE_STEP + 5.3
+  height = RANGE_HEIGHT * (ranges * RangeShare(_n, _offset, warp) + PLAIN_SHARE * (1.2 + plain)) + Bowls(_n, _offset, 1.3 * plain + warp[:, 0])
+  veil = _n * 3.0 + _offset
+  veil = veil + 1.6 * np.stack([BackdropNoise(veil * 1.3 + shift) for shift in (1.0, 9.0, 23.0)], axis=-1)
+  return np.stack([height, 0.6 * BackdropNoise(veil * 2.1) + 0.4 * BackdropNoise(veil * 4.7)], axis=-1)
+
+
+@functools.lru_cache(maxsize=2)
+def GroundImage(_seed):
+  # The image the renderer draws once a body, _seed's.
+  side = ((np.arange(GROUND_TEXELS) + 0.5) / GROUND_TEXELS * 2 - 1) * GROUND_HALF
+  rows = []
+  for z in np.array_split(side, 64):
+    x, z = np.meshgrid(side, z)
+    across = x * x + z * z
+    n = np.stack([2 * x, 1 - across, 2 * z], axis=-1) / (1 + across)[..., None]
+    rows.append(GroundTexels(n.reshape(-1, 3), SeedOffset(_seed)).reshape(*x.shape, 2))
+  return np.concatenate(rows)
+
+
+def GroundSample(_image, _uv):
+  # A sampler's read between texels, clamped at the image's edges.
+  at = np.clip(_uv * GROUND_TEXELS - 0.5, 0, GROUND_TEXELS - 1.001)
+  cell = at.astype(int)
+  part = at - cell
+  x, y = cell[:, 0], cell[:, 1]
+  right, down = part[:, :1], part[:, 1:]
+  upper = _image[y, x] * (1 - right) + _image[y, x + 1] * right
+  return upper * (1 - down) + (_image[y + 1, x] * (1 - right) + _image[y + 1, x + 1] * right) * down
+
+
+def GroundPlace(_n):
+  return _n[:, [0, 2]] / ((1 + _n[:, 1:2]) * GROUND_HALF) * 0.5 + 0.5
+
+
+def FineSlope(_n, _offset, _scale):
+  # The slope of the octaves finer than the image.
+  p = _n * RANGE_CELLS + _offset
+  bends = [NoiseAndSlope(p * 1.1 + shift) for shift in (3.1, 17.7, 41.3)]
+  warp = np.stack([bend[0] for bend in bends], axis=-1) - 0.5
+  share = RangeShare(_n, _offset, warp)
+  p = p + 0.8 * warp
+  change = (np.eye(3)[None] + 0.88 * np.stack([bend[1] for bend in bends], axis=1)) * RANGE_CELLS
+  cells, amplitude = RANGE_CELLS, 0.5
+  for _ in range(1, RANGE_BAKED):
+    p, change = p @ RANGE_TURN.T * RANGE_STEP + 5.3, RANGE_TURN @ change * RANGE_STEP
+    cells, amplitude = cells * RANGE_STEP, amplitude * RANGE_FALL
+  weight = np.clip(1.9 * (1 - np.abs(2 * BackdropNoise(p) - 1)) ** 2, 0, 1)
+  slope = np.zeros_like(_n)
+  for _ in range(RANGE_LIVE):
+    p, change = p @ RANGE_TURN.T * RANGE_STEP + 5.3, RANGE_TURN @ change * RANGE_STEP
+    cells, amplitude = cells * RANGE_STEP, amplitude * RANGE_FALL
+    shown = np.clip((_scale / cells - 1.5) / 5.0, 0, 1)
+    value, rise = NoiseAndSlope(p)
     fromCrest = 2 * value - 1
-    slope -= change * (steep * shown * 4 * (1 - np.abs(fromCrest)) * np.clip(fromCrest / RIDGE_CREST, -1, 1))[:, None]
-  return slope, shade
+    crest = 1 - np.abs(fromCrest)
+    steep = 2 * PLAIN_SHARE - 4 * crest * np.clip(fromCrest / RANGE_CREST, -1, 1) * weight * share
+    slope += np.einsum('ij,ijk->ik', rise, change) * (steep * RANGE_HEIGHT * amplitude * shown)[:, None]
+    weight = np.clip(1.9 * crest * crest, 0, 1)
+  return slope
+
+
+def CarvedSurface(_ray, _eye, _focal, _light, _palette, _seed):
+  # PlanetPS.hlsl's CarvedSurface: the light each ray meets, and the share of its pixel the ground covers.
+  image = GroundImage(_seed)
+  shell = 1 + GROUND_HIGH
+  b = _eye * _ray[:, 1]
+  inside = b * b - _eye * _eye + shell * shell
+  lit, coverage = np.zeros_like(_ray), np.zeros(len(_ray))
+  met = np.flatnonzero((inside > 0) & (b < 0))
+  ray = _ray[met]
+  t = -b[met] - np.sqrt(inside[met])
+  nearest, best = np.full(len(met), 9.0), t.copy()
+  live = np.arange(len(met))
+
+  def Place(_which, _t):
+    place = ray[_which] * _t[:, None] + np.array([0.0, _eye, 0.0])
+    radius = np.linalg.norm(place, axis=-1)
+    return place / radius[:, None], radius
+
+  for _ in range(64):
+    n, radius = Place(live, t[live])
+    gap = radius - 1 - GroundSample(image, GroundPlace(n))[:, 0]
+    pixel = t[live] / _focal
+    closer = gap / pixel < nearest[live]
+    nearest[live[closer]], best[live[closer]] = (gap / pixel)[closer], t[live[closer]]
+    sink = -np.sum(ray[live] * n, axis=-1)
+    on = ~((nearest[live] < 0.5) | ((radius > shell + 1e-5) & (sink < 0)))
+    ahead = np.maximum(gap / (np.maximum(sink, 0) + GROUND_STEEPEST * np.sqrt(np.clip(1 - sink * sink, 0, 1))), 0.5 * pixel)
+    live, ahead = live[on], ahead[on]
+    t[live] += ahead
+    if not len(live):
+      break
+  covered = np.clip(1.5 - nearest, 0, 1)
+  shown = np.flatnonzero(covered > 0)
+  coverage[met[shown]] = covered[shown]
+  ray, at = ray[shown], best[shown]
+  if not len(shown):
+    return lit, coverage
+
+  n = ray * at[:, None] + np.array([0.0, _eye, 0.0])
+  n = n / np.linalg.norm(n, axis=-1)[:, None]
+  uv = GroundPlace(n)
+  height, frost = GroundSample(image, uv).T
+  texel = 1.0 / GROUND_TEXELS
+  rise = [(GroundSample(image, uv + step)[:, 0] - GroundSample(image, uv - step)[:, 0]) / (2 * texel) for step in np.eye(2) * texel]
+  down = 1 + n[:, 1]
+  none = np.zeros(len(n))
+  slope = rise[0][:, None] * np.stack([down, -n[:, 0], none], axis=-1) + rise[1][:, None] * np.stack([none, -n[:, 2], down], axis=-1)
+  slope = slope / (down * down * 2 * GROUND_HALF)[:, None]
+  slope += FineSlope(n, SeedOffset(_seed), _focal * np.maximum(-np.sum(ray * n, axis=-1), 0.02) ** 0.3 / at)
+  slope -= n * np.sum(slope * n, axis=-1)[:, None]
+  facing = n - slope * GROUND_STEEPEN
+  facing = facing / np.linalg.norm(facing, axis=-1)[:, None]
+
+  sun = np.clip(facing @ _light, 0, 1)
+  open_ = np.ones(len(n))
+  for tap in range(1, 13):
+    reach = 0.00065 * tap ** 1.5
+    toward = n * (1 + height + 1e-4)[:, None] + _light * reach
+    radius = np.linalg.norm(toward, axis=-1)
+    gap = radius - 1 - GroundSample(image, GroundPlace(toward / radius[:, None]))[:, 0]
+    open_ = np.minimum(open_, np.clip(0.5 + 9 * gap / reach, 0, 1))
+  sun = sun * open_
+
+  low, high, bare = (np.array(table[_palette]) for table in (GROUND_LOWS, GROUND_HIGHS, GROUND_BARES))
+  level = np.clip(height / (0.62 * RANGE_HEIGHT), 0, 1)
+  flat = np.clip(np.sum(facing * n, axis=-1), 0, 1)
+  ground = low + (high - low) * np.clip(0.10 + 1.1 * np.clip(frost - 0.34, 0, 1) + 0.45 * level, 0, 1)[:, None]
+  ground = ground + (bare - ground) * (0.7 * np.clip((0.86 - flat) / 0.25, 0, 1))[:, None]
+  ground = ground + (high - ground) * (0.7 * np.clip((level - 0.30) / 0.45, 0, 1) * np.clip((flat - 0.72) / 0.2, 0, 1))[:, None]
+  lit[met[shown]] = np.clip(Decode(np.clip(ground * 1.04, 0, 1)) * (GROUND_SUN * sun[:, None] + GROUND_FILL * (0.4 + 0.6 * flat)[:, None]), 0, 1)
+  return lit, coverage
 
 
 def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _distance, _packed, _right, _up, _kind, _rgba):
@@ -335,6 +494,17 @@ def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _di
   ray = px[..., None] * across - py[..., None] * up - toward
   ray = ray / np.linalg.norm(ray, axis=-1)[..., None]
   focal = 1.0 / max(np.linalg.norm(across), 1e-9)
+  lightToward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 19 else -1)
+  light = _right * across / np.linalg.norm(across) + _up * up / np.linalg.norm(up) + lightToward * toward
+  light = light / np.linalg.norm(light)
+  marked = _packed // 4096
+  palette = marked % RELIEF_SPAN
+  seed = _packed - marked * 4096
+  # SCREEN_PREVIEW_RELIEF=0 is the game's --no-relief.
+  if marked >= RELIEF_SPAN and palette < 4 and os.environ.get('SCREEN_PREVIEW_RELIEF') != '0':
+    lit, coverage = CarvedSurface(ray.reshape(-1, 3), _distance, focal, light, palette, seed)
+    lit = lit * Decode(np.array(Color(_rgba)[:3]) / 255)
+    return lit.reshape(_height, _width, 3), (coverage * _rgba[3]).reshape(_height, _width)
   fromNadir = np.arccos(np.clip(-ray[..., 1], -1, 1))
   coverage = np.clip(0.5 + (math.asin(1.0 / _distance) - fromNadir) * focal, 0, 1)
   rgb = np.zeros((_height, _width, 3))
@@ -347,27 +517,11 @@ def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _di
   t = -b - np.sqrt(np.maximum(b * b - _distance * _distance + 1.0, 0))
   normal = r * t[:, None] + np.array([0.0, _distance, 0.0])
   normal = normal / np.linalg.norm(normal, axis=-1)[:, None]
-  lightToward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 19 else -1)
-  light = _right * across / np.linalg.norm(across) + _up * up / np.linalg.norm(up) + lightToward * toward
-  light = light / np.linalg.norm(light)
   mu = np.clip(-np.sum(r * normal, axis=-1), 0, 1)
-  marked = _packed // 4096
-  palette = marked % RELIEF_SPAN
-  seed = _packed - marked * 4096
   scale = focal * mu / np.maximum(t, 0.001)
   surface, _, _, minnaert = SurfacePattern(normal, palette * 4096 + seed, scale, light)
-  facing = normal
-  # SCREEN_PREVIEW_RELIEF=0 is the game's --no-relief.
-  if marked >= RELIEF_SPAN and palette < 4 and os.environ.get('SCREEN_PREVIEW_RELIEF') != '0':
-    slope, shade = Relief(normal, Frac(np.array([seed * 0.1731, seed * 0.3713, seed * 0.5119])) * 97.0, scale)
-    facing = normal - (slope - normal * np.sum(slope * normal, axis=-1)[:, None])
-    facing = facing / np.linalg.norm(facing, axis=-1)[:, None]
-    surface = surface * shade[:, None]
-    if palette == 0:
-      level = surface.mean(axis=-1, keepdims=True)
-      surface = (surface + (level * RELIEF_ICE - surface) * RELIEF_ICE_SHARE) * RELIEF_ICE_LEVEL
   # In light: the ground's colour decoded, times the share of the sun it sends back (C-25, C-27).
-  lit = Decode(surface) * Minnaert(facing @ light, mu, minnaert)[:, None]
+  lit = Decode(surface) * Minnaert(normal @ light, mu, minnaert)[:, None]
   rgb[hit] = np.clip(lit, 0, 1) * Decode(np.array(Color(_rgba)[:3]) / 255)
   alpha[hit] = coverage[hit] * _rgba[3]
   return rgb, alpha
@@ -396,12 +550,14 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
   # sends back; a faint night fill (NIGHT_FILL, ADR-047); and the air's glow at the limb in the star's light alone.
   albedo = Decode(surface * 1.055)
   facing = np.sum(view * light, axis=-1)
-  night = Decode(np.array([0.62, 0.70, 0.85])) * (0.03 * (1 - np.clip(facing, 0, 1)))[..., None]
+  night = Decode(np.array([0.62, 0.70, 0.85])) * (0.0135 * (1 - np.clip(facing, 0, 1)))[..., None]
   giant = _packed // 4096 >= 4
-  twilight = 0.018 * (1 - Smooth(0, 0.12, np.abs(facing))) if giant else 0
-  lit = albedo * ((Minnaert(facing, z, minnaert) + twilight)[..., None] + night)
+  # The light fades past the terminator by the palette's own reach (D460).
+  reach, fall = (0.30, 1.9) if giant else (0.16, 1.5) if _packed // 4096 == 1 else (0.10, 1.15)
+  soft = np.clip((facing + reach) / (1 + reach), 0, 1) ** fall
+  lit = albedo * ((1.04 * soft * np.maximum(z, 0.05) ** (minnaert - 1))[..., None] + night)
   rim = (1 - z) ** (4 if giant else 2.6) * Smooth(-0.3, 0.6, facing)
-  shaded = np.clip(lit + Decode(np.array(air)) * (rim * rimStrength)[..., None], 0, 1)
+  shaded = np.clip(lit + Decode(np.array(air)) * (1.5 * rim * rimStrength)[..., None], 0, 1)
   rgb = shaded * Decode(np.array(Color(_rgba)[:3]) / 255)
   coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1) * _rgba[3]
   return rgb, coverage

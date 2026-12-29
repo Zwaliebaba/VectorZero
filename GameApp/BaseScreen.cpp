@@ -2841,7 +2841,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   // Hollin's at the brightness it is drawn, and the station's sections (D193). A drag turns the station and not the
   // camera, so the sky stays put with Hollin, the limb and the light.
   LitNearBody ice = {camera.NearBody(), seenLight, NeuronClient::Size{_ui.Bounds().Width(), _ui.Bounds().Height()}};
-  ice.view.relief = leaning; // the leaning view sees the ground from close enough for its craters (D456)
+  ice.view.relief = leaning; // the leaning view sees the ground from close enough for its ranges and craters (D460)
   {
     std::vector<LitDisc> discs;
     if (!m_offersSystem)

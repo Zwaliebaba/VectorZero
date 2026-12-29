@@ -285,3 +285,19 @@ From D455's camera the ground fills half the frame at a slant, and a surface of 
 **Cost on a device: not measured.** Compiled by DXC 1.8.2505.1 for `ps_6_7` at `-O3`, the shader goes from 22,739 to 25,190 instructions of DXIL, and the ground covers about half the frame. If it is too dear for the tablet, the ground at rest does not change, so it can be drawn once into a texture as the sky is (D446).
 
 `Render.py` draws the same relief unless `SCREEN_PREVIEW_RELIEF=0`; `DrawListTests` holds the flag. No test draws it on WARP against the preview. The colour the light under the station takes from the ice (`ICE_MEAN_COLOR`) was not measured again.
+
+## Amended, 29 December 2026: low ranges under the station, and the softer terminator (D460)
+
+This replaces D456's relief, whose tables and slopes are out of the shader. The owner chose "low ranges" from pictures beside the concept of `CinematicSovereignty/`.
+
+**The heights are an image.** Three bent octaves of ridged noise and one more, held to ranges by a slow mask, over rough plains and with craters of three sizes, are too dear to work out at every step of a ray. The renderer draws them once into a texture of 2,048 texels a side, two channels of 16 bits, 16 MiB: the height, from 0.006 radii under the sphere to 0.010 over it, and where bright frost lies. It holds the cap of 35 degrees about the point under the eye, laid out by a stereographic projection from the far pole; from 200 km over Cradle the horizon lies at 26.6 degrees. `PlanetPS` draws the image itself, as `ShapeKind::GroundHeights`, so that the shader that writes the heights and the one that adds to them share their noise. `Renderer::Record` draws it before the first frame that shows a ground with relief, and again when a frame shows another body's. The texture is the renderer's own, as the sky's clouds are, and is not in the models' image budget (ADR-079).
+
+**A pixel** follows its ray down to the shell the peaks reach, then goes on by its gap to the ground over the steepest slope there is (`GROUND_STEEPEST`, 0.7), and stops half a pixel off it. On the laptop's picture that takes 15 reads a ray on average, and 64 at the most. A ray that passes a peak within a pixel covers a part of that pixel, so the skyline is smooth. Twelve more reads toward the star find the shadows. Five finer octaves, worked out from the same noise as slope alone, give the near ground its detail. Each fades out before it is finer than its pixels.
+
+**The switch** stays `--dev --no-relief`, which draws the smooth ground. The planets' fourth constant now carries the packed number of the ground the image holds, and one more; any other ground is drawn smooth.
+
+**Cost on a device: not measured.** The shader goes from 25,202 to 27,492 instructions of DXIL (DXC 1.8.2505.1, `ps_6_7`, `-O3`), which counts both paths and the image's own. A pixel of the ground no longer works out the painted surface and eleven slopes of relief, so it may be cheaper than D456's. The image's one drawing falls in a single frame, whenever a station of another body is first shown.
+
+**The terminator on the map.** A far disc's light now fades a little past its terminator: by 0.30 of a radius for Hollin's clouds, 0.16 for Veil's dust and 0.10 for bare ground, with a steeper fall for the first two. Its night fill is 0.0135 of daylight, where it was 0.03, its day side 1.04, and its air's glow half as strong again. The figures come from the map's redesign after the concept (`CinematicSovereignty/`, its third phase). It replaces the giant's twilight band and the solid moons' sharp shadow, which is a departure from Lambert's law for bodies without air: the map is read at a glance, and its discs are small.
+
+`Render.py` mirrors all of it. No test draws the ground on WARP against the preview. The colour the station takes from the ice below it (`ICE_MEAN_COLOR`) is still the arrival's.
