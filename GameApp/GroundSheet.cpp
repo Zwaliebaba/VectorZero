@@ -3,6 +3,7 @@
 #include "GroundSheet.h"
 
 #include "BaseArt.h"
+#include "GroundSurface.h"
 #include "SeatText.h"
 
 #include <algorithm>
@@ -28,26 +29,18 @@ using NeuronClient::TextStyle;
 constexpr double PADDING_MILLIMETERS = 2.5;
 constexpr double CARD_WIDTH_MILLIMETERS = 66.0;
 constexpr float CARD_SHARE_OF_WIDTH = 0.45f; // and never more of the ground than this, where the card stands beside a field
-constexpr float DISC_SHARE = 0.96f;          // the disc the fields lie on, of the room for it
-constexpr double DISC_RADIANS = 0.3;         // how far round the body the disc's edge lies, seen from straight above
-constexpr double TALL_DISC_RADIANS = 0.2;    // on a tall screen, whose corners lie much farther out than the disc
-constexpr double EYE_RADII = 6.0;            // from so high that the ground fills the screen to its corners
-constexpr float SURFACE_SHADE = 0.34f;       // how bright the body's ground is drawn: dark, so that the marks glow on it
-constexpr float LIGHT_RIGHT = -0.5f;         // the ground lit low from the upper left, so that its relief shows
-constexpr float LIGHT_UP = 0.45f;
-constexpr float LIGHT_TOWARD = 0.74f;
-constexpr float FIELD_SHARE = 0.145f;          // a field's disc, of the ground's: fields lie 0.4 of its radius apart at the least (D391)
-constexpr double WORKS_MILLIMETERS = 3.4;      // a works' icon, its ring's radius, at most
-constexpr float WORKS_SHARE = 0.42f;           // and of its field's disc, where that is small
-constexpr double LABEL_FROM_MILLIMETERS = 9.0; // a field's disc from this radius carries its works' name
-constexpr std::int32_t FIELD_BANDS = 8;        // a read field's disc thickens to its edge in so many bands
-constexpr std::int32_t DOTS_ON_A_RING = 36;    // an unread field's dotted ring
-constexpr std::int32_t PIPS = 3;               // a good's pips on a field: one lit where poor, two where fair, three where rich
-constexpr double READING_FADE_DAYS = 3.0;      // a reading's colour halves over its first three days, and holds there
+// The side panel of a wide screen (ADR-102): its width, no more of the screen than its share, and only where it is so tall.
+constexpr double RAIL_MILLIMETERS = 76.0;
+constexpr float RAIL_SHARE = 0.4f;
+constexpr double RAIL_LEAST_HEIGHT_MILLIMETERS = 95.0;
+constexpr float RAIL_ROW_SHARE = 1.35f;            // a row of its works, of the least a finger needs
+constexpr float ROOM_FROM_TOP = 0.17f;             // the fields' room on a wide screen, below the mountains
+constexpr double TAGS_FROM_TOP_MILLIMETERS = 15.0; // the tags' room, below the head
+constexpr double TAGS_IN_MILLIMETERS = 3.0;        // and in from the edges
+constexpr double TALL_ROOM_FROM_HEAD_MILLIMETERS = 5.0;
+constexpr float TALL_ROOM_TO = 0.62f; // the same on a tall screen, down to where the card lies
 constexpr std::size_t TILES_IN_A_ROW = 3;
-constexpr float TILE_HEIGHT_SHARE = 1.3f;          // a tile's height, of the least a finger needs
-constexpr Color ORE = {0.86f, 0.47f, 0.24f, 1.0f}; // rust: ore on the ground
-constexpr Color ICE = {0.55f, 0.86f, 0.96f, 1.0f}; // pale cyan: ice on the ground
+constexpr float TILE_HEIGHT_SHARE = 1.3f; // a tile's height, of the least a finger needs
 
 [[nodiscard]] TextStyle Bold(const NeuronClient::Ui& _ui)
 {
@@ -55,39 +48,6 @@ constexpr Color ICE = {0.55f, 0.86f, 0.96f, 1.0f}; // pale cyan: ice on the grou
   style.weight = NeuronClient::FontWeight::Bold;
   style.singleLine = true;
   return style;
-}
-
-/// How strong a richness is drawn: dim where poor, bright where rich, by the words of Array 1 (D379).
-[[nodiscard]] float Strength(std::int32_t _thousandths)
-{
-  switch (CommonLogic::ReadingWordOf(_thousandths))
-  {
-  case CommonLogic::ReadingWord::Poor:
-    return 0.3f;
-  case CommonLogic::ReadingWord::Fair:
-    return 0.6f;
-  case CommonLogic::ReadingWord::Rich:
-    return 0.95f;
-  }
-  return 0.3f;
-}
-
-/// How much of its glow a reading keeps at its age: all when new, half from READING_FADE_DAYS on.
-[[nodiscard]] float Freshness(const CommonLogic::FieldReading& _reading, CommonLogic::SimTime _now)
-{
-  const double days = _reading.taken < _now ? (_now - _reading.taken).InDays() : 0.0;
-  return 1.0f - 0.5f * static_cast<float>(std::min(1.0, days / READING_FADE_DAYS));
-}
-
-/// A ring of dots about _center.
-void DottedRing(NeuronClient::DrawList& _draw, Point _center, float _radius, float _dot, Color _color)
-{
-  constexpr float TURN = 6.2831853f;
-  for (std::int32_t index = 0; index < DOTS_ON_A_RING; ++index)
-  {
-    const float angle = TURN * static_cast<float>(index) / static_cast<float>(DOTS_ON_A_RING);
-    _draw.FillCircle({_center.x + _radius * std::cos(angle), _center.y + _radius * std::sin(angle)}, _dot, _color);
-  }
 }
 
 [[nodiscard]] std::wstring_view WordText(std::int32_t _thousandths)
@@ -107,55 +67,6 @@ void DottedRing(NeuronClient::DrawList& _draw, Point _center, float _radius, flo
 [[nodiscard]] std::wstring_view Article(ModuleKind _kind)
 {
   return _kind == ModuleKind::IceWorks ? L"an" : L"a";
-}
-
-/// Its run's state: under way while its run has time left, idle once it has run out or before one is set.
-[[nodiscard]] bool Running(const GroundWorks& _works, CommonLogic::SimTime _now)
-{
-  return _works.run != CommonLogic::NO_RUN && _works.runUntil.has_value() && *_works.runUntil > _now;
-}
-
-/// The colour of a works' ring: amber while its first level is queued, blue-grey while it moves, green
-/// while its run has time left, and red once it has run out or before one is set.
-[[nodiscard]] Color WorksColor(const NeuronClient::Theme& _theme, const GroundWorks& _works, CommonLogic::SimTime _now)
-{
-  if (_works.level == 0)
-  {
-    return _theme.needs;
-  }
-  if (_works.moving)
-  {
-    return _theme.motion;
-  }
-  return Running(_works, _now) ? _theme.positive : _theme.warning;
-}
-
-/// How many of its pips a richness lights.
-[[nodiscard]] std::int32_t PipsOf(std::int32_t _thousandths)
-{
-  switch (CommonLogic::ReadingWordOf(_thousandths))
-  {
-  case CommonLogic::ReadingWord::Poor:
-    return 1;
-  case CommonLogic::ReadingWord::Fair:
-    return 2;
-  case CommonLogic::ReadingWord::Rich:
-    return PIPS;
-  }
-  return 1;
-}
-
-/// The foot's sign: a mast on its base, with the light at its head.
-void DrawFootSign(NeuronClient::DrawList& _draw, Point _center, float _size, Color _color)
-{
-  const float half = _size * 0.5f;
-  const float width = std::max(1.0f, _size * 0.09f);
-  const Point head = {_center.x, _center.y - half * 0.62f};
-  _draw.Line(head, {_center.x - half * 0.5f, _center.y + half * 0.8f}, width, _color);
-  _draw.Line(head, {_center.x + half * 0.5f, _center.y + half * 0.8f}, width, _color);
-  _draw.Line({_center.x - half * 0.8f, _center.y + half * 0.8f}, {_center.x + half * 0.8f, _center.y + half * 0.8f}, width, _color);
-  _draw.Line({_center.x - half * 0.27f, _center.y + half * 0.15f}, {_center.x + half * 0.27f, _center.y + half * 0.15f}, width, _color);
-  _draw.FillCircle(head, _size * 0.13f, _color);
 }
 
 /// A look's sign: a glass.
@@ -178,12 +89,6 @@ void DrawArrow(NeuronClient::DrawList& _draw, Point _center, float _size, Color 
   _draw.Line(at(-half, 0.0f), at(half, 0.0f), width, _color);
   _draw.Line(at(half, 0.0f), at(half * 0.2f, half * 0.75f), width, _color);
   _draw.Line(at(half, 0.0f), at(half * 0.2f, -half * 0.75f), width, _color);
-}
-
-/// A works' name on the ground: "Mine 2", or "Mine" while its first level is queued.
-[[nodiscard]] std::wstring WorksName(const GroundWorks& _works)
-{
-  return _works.level > 0 ? ModuleLevelName(_works.kind, _works.level) : std::wstring(ModuleLabel(_works.kind));
 }
 
 /// A tile of a field's card, by what it does. A tile of works to move holds the move of each.
@@ -354,7 +259,7 @@ std::wstring FieldWorksText(const GroundField& _field, const BaseSnapshot& _base
     {
       text = L"On the move";
     }
-    else if (works.runUntil.has_value() && Running(works, _base.now))
+    else if (works.runUntil.has_value() && GroundWorksRunning(works, _base.now))
     {
       text = std::format(L"Runs to {}", ClockText(*works.runUntil, _base.now, _base.startSinceMonday));
     }
@@ -424,184 +329,136 @@ void GroundSheet::Select(std::int32_t _field) noexcept
   m_moving.reset();
 }
 
-void GroundSheet::ShowSurface(NeuronClient::Ui& _ui, const Rect& _area, Point _center, float _radius, const BaseSnapshot& _base,
-                              const GroundView& _ground)
+void GroundSheet::TouchFields(NeuronClient::Ui& _ui, const GroundAim& _aim, const GroundView& _ground)
 {
-  const NeuronClient::Theme& theme = _ui.Colors();
-  NeuronClient::DrawList& draw = _ui.Draw();
-  const float stroke = std::max(1.0f, _ui.Pixels(0.25));
-
-  // The body's own ground, from straight above it: no edge in view, since it fills the area to its corners.
-  const double round = _area.Width() >= _area.Height() ? DISC_RADIANS : TALL_DISC_RADIANS;
-  const double edge = std::sin(round) / (EYE_RADII - std::cos(round));
-  const Rect bounds = _ui.Bounds();
-  NeuronClient::NearBodyView view;
-  view.right = {1.0f, 0.0f, 0.0f};
-  view.up = {0.0f, 0.0f, -1.0f};
-  view.toward = {0.0f, 1.0f, 0.0f};
-  view.axisOffsetPixels = {_center.x - bounds.Center().x, _center.y - bounds.Center().y};
-  view.focalPixels = static_cast<float>(_radius / edge);
-  view.distanceRadii = static_cast<float>(EYE_RADII);
-  const SurfaceLook look = SurfaceFor(_base.place);
-  draw.FillSurfaceNear(_area, view, look.palette, look.seed, Color{SURFACE_SHADE, SURFACE_SHADE, SURFACE_SHADE, 1.0f}, LIGHT_RIGHT,
-                       LIGHT_UP, LIGHT_TOWARD);
-
-  const float field = _radius * FIELD_SHARE;
-  const float reach = std::max(0.0f, _radius - field);
-  const auto at = [&](const CommonLogic::FieldPlace& _place)
-  { return Point{_center.x + static_cast<float>(_place.x) / 1000.0f * reach, _center.y - static_cast<float>(_place.y) / 1000.0f * reach}; };
-  const float works = std::min(_ui.Pixels(WORKS_MILLIMETERS), field * WORKS_SHARE);
-  const bool named = field >= _ui.Pixels(LABEL_FROM_MILLIMETERS);
-
-  // Each field a soft disc in the colour of the richer of its goods, the stronger the richer and paler as its reading
-  // ages; one not read has no colour, only a dotted edge.
+  const float least = _ui.TargetPixels() * 0.5f;
   for (const GroundField& each : _ground.fields)
   {
-    const Point point = at(each.place);
-    if (each.reading.has_value())
-    {
-      const float fresh = Freshness(*each.reading, _base.now);
-      const bool ice = each.reading->iceThousandths > each.reading->oreThousandths;
-      const float strength = Strength(std::max(each.reading->oreThousandths, each.reading->iceThousandths));
-      const Color good = ice ? ICE : ORE;
-      draw.FillGlow(point, field * 1.4f, good.WithAlpha((0.08f + 0.2f * strength) * fresh));
-      draw.FillCircle(point, field, good.WithAlpha((0.07f + 0.1f * strength) * fresh));
-      // Denser towards its edge, in bands, so that what stands in the middle reads.
-      for (std::int32_t band = 0; band < FIELD_BANDS; ++band)
-      {
-        const float width = field * 0.5f / static_cast<float>(FIELD_BANDS);
-        const float share = 1.0f - static_cast<float>(band) / static_cast<float>(FIELD_BANDS);
-        draw.StrokeCircle(point, field - width * (static_cast<float>(band) + 0.5f), width,
-                          good.WithAlpha((0.1f + 0.4f * strength) * fresh * share * share));
-      }
-    }
-    else
-    {
-      draw.FillCircle(point, field, theme.text.WithAlpha(0.06f));
-      DottedRing(draw, point, field, stroke * 0.9f, theme.text.WithAlpha(0.55f));
-    }
-  }
-
-  // The power runs from the foot to each works, as a thread of light: the longer it is, the more the works draws (D384).
-  const auto foot = std::ranges::find(_ground.fields, true, &GroundField::foot);
-  Point footAt = _center;
-  if (foot != _ground.fields.end())
-  {
-    footAt = at(foot->place);
-    if (foot->works.has_value())
-    {
-      // Beside the works it shares its field with, towards the middle of the ground.
-      footAt.x += footAt.x > _center.x ? -field * 0.95f : field * 0.95f;
-    }
-    for (const GroundField& each : _ground.fields)
-    {
-      if (each.works.has_value())
-      {
-        const Color ink = each.works->moving || _ground.footMoving ? theme.motion : theme.accent;
-        const Point point = at(each.place);
-        draw.Line(footAt, point, stroke * 8.0f, ink.WithAlpha(0.14f));
-        draw.Line(footAt, point, stroke * 4.0f, ink.WithAlpha(0.3f));
-        draw.Line(footAt, point, stroke * 1.4f, ink);
-      }
-    }
-  }
-
-  TextStyle label = Bold(_ui);
-  label.align = NeuronClient::TextAlign::Center;
-  const float lineHeight = _ui.Measure(L"0", label, _area.Width()).height;
-  const auto icon = [&](Point _at, float _size, Color _ink)
-  {
-    draw.FillGlow(_at, _size * 1.7f, theme.background.WithAlpha(0.7f));
-    draw.FillCircle(_at, _size, theme.background.WithAlpha(0.88f));
-    draw.StrokeCircle(_at, _size, stroke * 1.6f, _ink.WithAlpha(0.45f));
-  };
-  for (const GroundField& each : _ground.fields)
-  {
-    const Point point = at(each.place);
-    if (each.works.has_value())
-    {
-      const Color ink = WorksColor(theme, *each.works, _base.now);
-      icon(point, works, ink);
-      float left = 1.0f;
-      if (Running(*each.works, _base.now) && each.works->run >= 0 && each.works->run < static_cast<std::int32_t>(CommonLogic::RUN_LENGTHS))
-      {
-        // What is left of its run, round its ring.
-        const double days = static_cast<double>(CommonLogic::RUN_MINUTES[static_cast<std::size_t>(each.works->run)]) / (24.0 * 60.0);
-        left = std::clamp(static_cast<float>((each.works->runUntil.value_or(_base.now) - _base.now).InDays() / days), 0.0f, 1.0f);
-      }
-      DrawArc(draw, point, works, stroke * 2.6f, ink, left);
-      DrawModuleSign(draw, each.works->kind, point, works * 1.05f, theme.text);
-      if (named)
-      {
-        const Rect name = {point.x - field * 1.5f, point.y - works - lineHeight * 1.15f, point.x + field * 1.5f,
-                           point.y - works - lineHeight * 0.15f};
-        _ui.LabelLine(name, WorksName(*each.works), label, theme.text);
-      }
-    }
-    if (each.reading.has_value())
-    {
-      // What the reading found: pips of ore, and pips of ice.
-      const float pip = std::max(1.5f, field * 0.055f);
-      const float step = pip * 2.9f;
-      const float width = step * (2.0f * static_cast<float>(PIPS) - 1.0f + 0.9f);
-      const float y = point.y + (each.works.has_value() || each.foot ? (works + field) * 0.5f : 0.0f);
-      const auto pips = [&](float _left, std::int32_t _lit, Color _color)
-      {
-        for (std::int32_t index = 0; index < PIPS; ++index)
-        {
-          const Point dot = {_left + step * static_cast<float>(index), y};
-          draw.FillCircle(dot, pip * 1.5f, theme.background.WithAlpha(0.45f));
-          if (index < _lit)
-          {
-            draw.FillCircle(dot, pip, _color);
-          }
-          else
-          {
-            draw.StrokeCircle(dot, pip, std::max(1.0f, stroke * 0.7f), _color.WithAlpha(0.55f));
-          }
-        }
-      };
-      pips(point.x - width * 0.5f, PipsOf(each.reading->oreThousandths), ORE);
-      pips(point.x + width * 0.5f - step * static_cast<float>(PIPS - 1), PipsOf(each.reading->iceThousandths), ICE);
-    }
-    if (m_field == each.index)
-    {
-      draw.FillGlow(point, field * 1.35f, theme.focus.WithAlpha(0.18f));
-      draw.StrokeCircle(point, field, stroke * 2.4f, theme.focus);
-    }
-    const float hit = std::max(field, _ui.TargetPixels() * 0.5f);
+    const Rect box = _aim.FieldBox(GroundPlace(each.place));
+    const Point middle = box.Center();
+    const float across = std::max(box.Width() * 0.5f, least);
+    const float down = std::max(box.Height() * 0.5f, least);
     if (_ui.Area(NeuronClient::MakeId("ground-field", static_cast<std::uint32_t>(each.index)),
-                 {point.x - hit, point.y - hit, point.x + hit, point.y + hit}))
+                 {middle.x - across, middle.y - down, middle.x + across, middle.y + down}))
     {
       Select(each.index);
     }
   }
-  if (foot != _ground.fields.end())
-  {
-    const Color ink = _ground.footMoving ? theme.motion : theme.accent;
-    icon(footAt, works * 0.8f, ink);
-    draw.StrokeCircle(footAt, works * 0.8f, stroke * 1.6f, ink);
-    DrawFootSign(draw, footAt, works * 0.95f, theme.text);
-  }
 }
 
-void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const Rect& _room, std::optional<Point> _beside, float _clear, const BaseSnapshot& _base,
-                           const GroundField& _field, const std::optional<SiteOffer>& _upgrade, GroundSheetResult& _result)
+void GroundSheet::ShowRail(NeuronClient::Ui& _ui, const Rect& _rail, const BaseSnapshot& _base, const GroundView& _ground,
+                           const GroundField* _shown, const std::optional<SiteOffer>& _upgrade, GroundSheetResult& _result)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   NeuronClient::DrawList& draw = _ui.Draw();
+  const float padding = _ui.Pixels(PADDING_MILLIMETERS);
+  const float spacing = _ui.SpacingPixels();
+  const TextStyle bold = Bold(_ui);
+  const float lineHeight = _ui.Measure(L"0", bold, _rail.Width()).height;
+  _ui.Block(_rail);
+  _ui.Plate(_rail);
+
+  const float left = _rail.left + padding;
+  const float right = _rail.right - padding;
+  float y = _rail.top + padding;
+  if (_shown != nullptr)
+  {
+    ShowCard(_ui, {.room = {_rail.left, _rail.top, _rail.right, _rail.bottom}, .panel = true}, _base, *_shown, _upgrade, _result);
+    y = m_card.bottom;
+    draw.FillRect({left, y, right, y + 1.0f}, theme.accent.WithAlpha(NeuronClient::HAIRLINE_ALPHA));
+    y += spacing;
+  }
+  m_card = _rail; // a tap anywhere on it keeps the field picked
+
+  TextStyle title = bold;
+  title.trackingEms = NeuronClient::HEADING_TRACKING_EMS;
+  TextStyle count = _ui.Body();
+  count.align = NeuronClient::TextAlign::Trailing;
+  count.singleLine = true;
+  const auto heading = [&](std::wstring_view _name, const std::wstring& _count)
+  {
+    const Rect line = {left, y, right, y + lineHeight};
+    static_cast<void>(_ui.LabelLine(line, _name, title, theme.accent));
+    static_cast<void>(_ui.LabelLine(line, _count, count, theme.mutedText));
+    y += lineHeight + spacing * 0.6f;
+  };
+  const float rowHeight = _ui.TargetPixels() * RAIL_ROW_SHARE;
+  // A row for what stands on _field, which picks the field; the last that fit are left out on a panel too short for all.
+  const auto row = [&](std::uint32_t _id, const GroundField& _field, std::optional<ModuleKind> _kind, const std::wstring& _name,
+                       const std::wstring& _state, Color _color, float _left, bool _picked, bool _idle)
+  {
+    const Rect box = {left, y, right, y + rowHeight};
+    if (box.bottom > _rail.bottom - padding)
+    {
+      return;
+    }
+    draw.FillRect(box, theme.panel.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA), _ui.Pixels(NeuronClient::CORNER_MILLIMETERS));
+    if (_picked)
+    {
+      draw.StrokeRect(box, theme.accent, 1.0f, _ui.Pixels(NeuronClient::CORNER_MILLIMETERS));
+    }
+    const float sign = rowHeight * 0.32f;
+    const Point at = {box.left + padding * 0.8f + sign, box.Center().y};
+    DrawGroundSign(_ui, _kind, at, sign, _color, _left);
+    const float x = at.x + sign + padding;
+    static_cast<void>(_ui.LabelLine({x, at.y - lineHeight, box.right - padding * 0.5f, at.y}, _name, bold, theme.text));
+    static_cast<void>(
+      _ui.LabelLine({x, at.y, box.right - padding * 0.5f, at.y + lineHeight}, _state, _ui.Body(), _idle ? theme.warning : theme.mutedText));
+    if (_ui.Area(NeuronClient::MakeId("ground-row", _id), box))
+    {
+      Select(_field.index);
+    }
+    y += rowHeight + spacing * 0.5f;
+  };
+
+  const auto works = std::ranges::count_if(_ground.fields, [](const GroundField& _field) { return _field.works.has_value(); });
+  const auto read = std::ranges::count_if(_ground.fields, [](const GroundField& _field) { return _field.reading.has_value(); });
+  heading(L"WORKS", std::to_wstring(works));
+  for (const GroundField& each : _ground.fields)
+  {
+    if (each.works.has_value())
+    {
+      const bool idle = each.works->level > 0 && !each.works->moving && !GroundWorksRunning(*each.works, _base.now);
+      row(static_cast<std::uint32_t>(each.index), each, each.works->kind, GroundWorksName(*each.works), FieldWorksText(each, _base),
+          GroundWorksColor(theme, *each.works, _base.now), GroundRunLeft(*each.works, _base.now), m_field == each.index, idle);
+    }
+  }
+  if (const auto foot = std::ranges::find(_ground.fields, true, &GroundField::foot); foot != _ground.fields.end())
+  {
+    // Its ring is the power used, of what is held. Where it shares its field with works, their row is the one marked.
+    const float used =
+      _ground.powerHeldTenths > 0 ? static_cast<float>(_ground.powerUsedTenths) / static_cast<float>(_ground.powerHeldTenths) : 0.0f;
+    row(static_cast<std::uint32_t>(_ground.fields.size()), *foot, std::nullopt, L"The foot",
+        std::format(L"Power {} / {}", UnitsText(_ground.powerUsedTenths), UnitsText(_ground.powerHeldTenths)),
+        _ground.footMoving ? theme.motion : theme.accent, std::clamp(used, 0.0f, 1.0f), m_field == foot->index && !foot->works.has_value(),
+        false);
+  }
+  if (y + lineHeight <= _rail.bottom - padding)
+  {
+    y += spacing * 0.5f;
+    heading(L"FIELDS READ", std::format(L"{} of {}", read, _ground.fields.size()));
+  }
+}
+
+void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const CardPlace& _place, const BaseSnapshot& _base, const GroundField& _field,
+                           const std::optional<SiteOffer>& _upgrade, GroundSheetResult& _result)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  NeuronClient::DrawList& draw = _ui.Draw();
+  const Rect& room = _place.room;
+  const std::optional<Point>& beside = _place.beside;
+  const float clear = _place.clear;
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const float gap = spacing * 0.5f;
   const float target = _ui.TargetPixels();
   const TextStyle bold = Bold(_ui);
   const TextStyle body = _ui.Body();
-  const float width =
-    _beside.has_value() ? std::min(_ui.Pixels(CARD_WIDTH_MILLIMETERS), _room.Width() * CARD_SHARE_OF_WIDTH) : _room.Width();
+  const float width = beside.has_value() ? std::min(_ui.Pixels(CARD_WIDTH_MILLIMETERS), room.Width() * CARD_SHARE_OF_WIDTH) : room.Width();
   const float inner = width - 2.0f * padding;
   const float lineHeight = _ui.Measure(L"0", bold, inner).height;
 
-  const std::wstring head = _field.works.has_value() ? WorksName(*_field.works) : std::format(L"Field {}", _field.index + 1);
+  const std::wstring head = _field.works.has_value() ? GroundWorksName(*_field.works) : std::format(L"Field {}", _field.index + 1);
   const std::wstring reading = FieldReadingText(_field, _base.now);
   const std::wstring state = FieldWorksText(_field, _base);
 
@@ -669,23 +526,29 @@ void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const Rect& _room, std::option
     height += refusal.has_value() ? _ui.Measure(*refusal, body, inner - lineHeight).height : gap + target;
   }
 
-  Rect card = {_room.left, _room.bottom - height, _room.right, _room.bottom};
-  if (_beside.has_value())
+  Rect card = {room.left, room.bottom - height, room.right, room.bottom};
+  if (_place.panel)
+  {
+    card = {room.left, room.top, room.right, room.top + height};
+  }
+  if (beside.has_value())
   {
     // Beside its field, on the side away from the middle where it fits there, so that it covers the fewest others.
-    const bool fitsRight = _beside->x + _clear + width <= _room.right;
-    const bool fitsLeft = _beside->x - _clear - width >= _room.left;
-    const bool right = _beside->x >= _room.Center().x ? fitsRight || !fitsLeft : !fitsLeft;
+    const bool fitsRight = beside->x + clear + width <= room.right;
+    const bool fitsLeft = beside->x - clear - width >= room.left;
+    const bool right = beside->x >= room.Center().x ? fitsRight || !fitsLeft : !fitsLeft;
     const float left =
-      std::clamp(right ? _beside->x + _clear : _beside->x - _clear - width, _room.left, std::max(_room.left, _room.right - width));
-    const float top = std::clamp(_beside->y - height * 0.5f, _room.top, std::max(_room.top, _room.bottom - height));
+      std::clamp(right ? beside->x + clear : beside->x - clear - width, room.left, std::max(room.left, room.right - width));
+    const float top = std::clamp(beside->y - height * 0.5f, room.top, std::max(room.top, room.bottom - height));
     card = {left, top, left + width, top + height};
   }
   const float corner = _ui.Pixels(1.2);
   m_card = card;
-  _ui.Block(card);
-  draw.FillRect(card, theme.panel.WithAlpha(0.94f), corner);
-  draw.StrokeRect(card, theme.accent.WithAlpha(0.35f), 1.0f, corner);
+  if (!_place.panel)
+  {
+    _ui.Block(card);
+    _ui.Plate(card, false, NeuronClient::SURFACE_SHEET_ALPHA);
+  }
 
   const Rect in = card.Inflated(-padding);
   float y = in.top;
@@ -694,7 +557,8 @@ void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const Rect& _room, std::option
   y += _ui.Label({in.left, y, in.right, in.bottom}, reading, body, theme.mutedText);
   if (!state.empty())
   {
-    const bool idle = _field.works.has_value() && _field.works->level > 0 && !_field.works->moving && !Running(*_field.works, _base.now);
+    const bool idle =
+      _field.works.has_value() && _field.works->level > 0 && !_field.works->moving && !GroundWorksRunning(*_field.works, _base.now);
     y += _ui.Label({in.left, y, in.right, in.bottom}, state, body, idle ? theme.warning : theme.mutedText);
   }
 
@@ -826,7 +690,7 @@ void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const Rect& _room, std::option
 }
 
 GroundSheetResult GroundSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const GroundView& _ground,
-                                    const std::optional<SiteOffer>& _upgrade)
+                                    const std::optional<SiteOffer>& _upgrade, const NeuronClient::ModelTable* _table)
 {
   GroundSheetResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
@@ -848,35 +712,47 @@ GroundSheetResult GroundSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
     m_field.reset();
   }
 
-  // The fields' disc: in the middle of a wide screen, and under the head of a tall one, where the card lies below it.
+  // On a wide screen the ground fills the area behind the side panel, its fields clear of the panel and of the mountains;
+  // on a tall one they stand under the head, and the card lies along the bottom.
   const bool wide = _area.Width() >= _area.Height();
   const float headBottom = room.top + target;
-  const float radius = std::max(1.0f, (wide ? _area.Height() : std::min(_area.Width(), room.bottom - headBottom)) * 0.5f * DISC_SHARE);
-  Point center = wide ? _area.Center() : Point{_area.Center().x, headBottom + spacing + radius};
-  const float field = radius * FIELD_SHARE;
-  const float reach = std::max(0.0f, radius - field);
-  const auto at = [&](const CommonLogic::FieldPlace& _place)
-  { return Point{center.x + static_cast<float>(_place.x) / 1000.0f * reach, center.y - static_cast<float>(_place.y) / 1000.0f * reach}; };
+  const bool railed = wide && _area.Height() >= _ui.Pixels(RAIL_LEAST_HEIGHT_MILLIMETERS);
+  const float railWidth = railed ? std::min(_ui.Pixels(RAIL_MILLIMETERS), _area.Width() * RAIL_SHARE) : 0.0f;
+  const Rect rail = {_area.right - railWidth, _area.top, _area.right, _area.bottom};
+  const Rect fields = wide ? Rect{_area.left, _area.top + _area.Height() * ROOM_FROM_TOP, rail.left, _area.bottom}
+                           : Rect{_area.left, headBottom + _ui.Pixels(TALL_ROOM_FROM_HEAD_MILLIMETERS), _area.right,
+                                  _area.top + _area.Height() * TALL_ROOM_TO};
+  GroundAim aim = AimGround(_area, fields, _ground.fields, SurfaceFor(_base.place).seed);
   if (!wide)
   {
     // The card along the bottom lifts the ground until the field it speaks of is clear of it.
     float lift = 0.0f;
     if (m_field.has_value() && m_card.Height() > 0.0f)
     {
-      lift = std::max(0.0f, at(_ground.fields[static_cast<std::size_t>(*m_field)].place).y + field + spacing - m_card.top);
+      const Rect picked = aim.FieldBox(GroundPlace(_ground.fields[static_cast<std::size_t>(*m_field)].place));
+      lift = std::max(0.0f, picked.bottom + spacing - m_card.top);
     }
-    center.y -= _ui.Slide(NeuronClient::MakeId("ground-lift"), lift, NeuronClient::SHEET_MILLISECONDS);
+    aim.area.top -=
+      static_cast<std::int32_t>(std::round(_ui.Slide(NeuronClient::MakeId("ground-lift"), lift, NeuronClient::SHEET_MILLISECONDS)));
   }
-  ShowSurface(_ui, _area, center, radius, _base, _ground);
+  DrawGround(_ui, _area, aim, _base, _ground, _table, m_field);
+  const float tagsIn = _ui.Pixels(TAGS_IN_MILLIMETERS);
+  TouchFields(_ui, aim, _ground);
+  if (const std::optional<std::int32_t> tapped = DrawGroundTags(
+        _ui, {_area.left + tagsIn, _area.top + _ui.Pixels(TAGS_FROM_TOP_MILLIMETERS), rail.left - tagsIn, _area.bottom - tagsIn}, aim,
+        _base, _ground, m_field);
+      tapped.has_value())
+  {
+    Select(*tapped);
+  }
 
   // The head, over the ground: the way back, and the power and the looks held.
-  NeuronClient::DrawList& draw = _ui.Draw();
   const std::wstring head = GroundHeadText(_ground);
   const float headWidth = _ui.Measure(head, bold, room.Width()).width;
   const float backWidth = _ui.Measure(L"‹ Back", _ui.Body(), room.Width()).width + spacing * 2.0f;
   const Rect plate = {room.left, room.top, std::min(room.right, room.left + backWidth + headWidth + spacing * 2.0f), headBottom};
   _ui.Block(plate);
-  draw.FillRect(plate, theme.background.WithAlpha(0.78f), _ui.Pixels(1.2));
+  _ui.Plate(plate);
   const float lineHeight = _ui.Measure(L"0", bold, room.Width()).height;
   _ui.LabelLine(
     {plate.left + backWidth + spacing * 0.5f, plate.Center().y - lineHeight * 0.5f, plate.right, plate.Center().y + lineHeight * 0.5f},
@@ -888,11 +764,18 @@ GroundSheetResult GroundSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   {
     shown = each.index == m_field ? &each : shown;
   }
-  if (shown != nullptr)
+  if (railed)
   {
-    const Point point = at(shown->place);
-    ShowCard(_ui, {room.left, headBottom + spacing * 0.5f, room.right, room.bottom}, wide ? std::optional<Point>{point} : std::nullopt,
-             field * (shown->foot ? 1.4f : 1.0f) + spacing, _base, *shown, _upgrade, result);
+    ShowRail(_ui, rail, _base, _ground, shown, _upgrade, result);
+  }
+  else if (shown != nullptr)
+  {
+    const Rect box = aim.FieldBox(GroundPlace(shown->place));
+    ShowCard(_ui,
+             {.room = {room.left, headBottom + spacing * 0.5f, room.right, room.bottom},
+              .beside = wide ? std::optional<Point>{box.Center()} : std::nullopt,
+              .clear = box.Width() * 0.5f + spacing},
+             _base, *shown, _upgrade, result);
   }
 
   // Last, so that the keyboard reaches the fields and the card first. Escape puts the card away, and then the ground.

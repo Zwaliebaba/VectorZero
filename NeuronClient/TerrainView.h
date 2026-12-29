@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MeshView.h"
+
 #include <array>
 #include <cstdint>
 
@@ -78,5 +80,11 @@ struct TerrainMap
 /// Where _view shows the place (_x, _y), _rise above the body's curve: pixels from the drawn area's top left. The place lies
 /// before the eye.
 [[nodiscard]] std::array<float, 2> TerrainPixelAt(const TerrainView& _view, float _x, float _y, float _rise = 0.0f) noexcept;
+
+/// The mesh pipeline's camera for solids that stand on the ground of _view, drawn over _area of a frame of _frameWidthPixels
+/// by _frameHeightPixels: its world is in metres, _metersPerLength of them to a length of the patch, x right, y up from
+/// z = 0, and z toward the eye, from _nearMeters to _farMeters in front of it.
+[[nodiscard]] ClipTransform TerrainClip(const TerrainView& _view, const TerrainArea& _area, float _frameWidthPixels,
+                                        float _frameHeightPixels, float _metersPerLength, float _nearMeters, float _farMeters) noexcept;
 
 } // namespace NeuronClient

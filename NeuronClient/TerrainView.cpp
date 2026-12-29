@@ -3,6 +3,7 @@
 #include "TerrainView.h"
 
 #include <algorithm>
+#include <cstddef>
 
 namespace NeuronClient
 {
@@ -51,6 +52,35 @@ std::array<float, 2> TerrainPixelAt(const TerrainView& _view, float _x, float _y
   const std::array<float, 3> from = {_x - _view.eye[0], _y - _view.eye[1], _rise - TerrainFall(_view, _x, _y) - _view.eye[2]};
   const float scale = _view.focalPixels / Dot(_view.forward, from);
   return {_view.axisPixels[0] + scale * Dot(_view.right, from), _view.axisPixels[1] - scale * Dot(_view.up, from)};
+}
+
+ClipTransform TerrainClip(const TerrainView& _view, const TerrainArea& _area, float _frameWidthPixels, float _frameHeightPixels,
+                          float _metersPerLength, float _nearMeters, float _farMeters) noexcept
+{
+  // A direction of the patch, and its product with a point of the world, whose y is the patch's z and whose z is its -y.
+  using Row = std::array<float, 4>;
+  const auto along = [&](const std::array<float, 3>& _way)
+  { return Row{_way[0], _way[2], -_way[1], -Dot(_way, _view.eye) * _metersPerLength}; };
+  const Row right = along(_view.right);
+  const Row up = along(_view.up);
+  const Row forward = along(_view.forward);
+  const float axisX = static_cast<float>(_area.left) + _view.axisPixels[0];
+  const float axisY = static_cast<float>(_area.top) + _view.axisPixels[1];
+  const float wide = 2.0f * _view.focalPixels / _frameWidthPixels;
+  const float tall = 2.0f * _view.focalPixels / _frameHeightPixels;
+  const float offX = 2.0f * axisX / _frameWidthPixels - 1.0f;
+  const float offY = 1.0f - 2.0f * axisY / _frameHeightPixels;
+  const float depth = _farMeters / (_farMeters - _nearMeters);
+  ClipTransform clip = {};
+  for (std::size_t column = 0; column < 4; ++column)
+  {
+    clip[column] = wide * right[column] + offX * forward[column];
+    clip[4 + column] = tall * up[column] + offY * forward[column];
+    clip[8 + column] = depth * forward[column];
+    clip[12 + column] = forward[column];
+  }
+  clip[11] -= depth * _nearMeters;
+  return clip;
 }
 
 } // namespace NeuronClient

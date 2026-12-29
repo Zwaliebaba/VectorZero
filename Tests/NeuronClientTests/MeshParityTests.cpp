@@ -8,6 +8,7 @@
 #include "Renderer.h"
 #include "StationParts.h"
 #include "SwapChain.h"
+#include "TerrainScene.h"
 #include "TexturedSlabScene.h"
 #include "TextSystem.h"
 #include "UploadRing.h"
@@ -24,6 +25,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -281,6 +283,20 @@ constexpr float SKY_CELL_PIXELS = 18.9f; // 2.5 mm at the desktop's 7.56 px/mm
                     { Assert::IsTrue(renderer.Record(_frame, draw, text), L"the renderer records the sky"); });
 }
 
+/// TerrainScene.h's ground, drawn by the game's renderer on _device as a frame draws its list, on black.
+[[nodiscard]] std::vector<std::uint8_t> DrawGroundOnce(NeuronClient::GraphicsDevice& _device, NeuronClient::Renderer& _renderer,
+                                                       NeuronClient::TextSystem& _text, const NeuronClient::TerrainView& _view,
+                                                       const NeuronClient::TerrainArea& _area,
+                                                       std::span<const NeuronClient::TerrainMark> _marks)
+{
+  static_assert(TerrainScene::WIDTH_PIXELS == TexturedSlab::WIDTH_PIXELS && TerrainScene::HEIGHT_PIXELS == TexturedSlab::HEIGHT_PIXELS,
+                "the pictures are compared at one size");
+  NeuronClient::DrawList draw;
+  draw.DrawTerrain(_view, _area, TerrainScene::SITES, _marks, TerrainScene::RIM_PIXELS);
+  return DrawOnWarp(_device, [&](const NeuronClient::FrameTarget& _frame)
+                    { Assert::IsTrue(_renderer.Record(_frame, draw, _text), L"the renderer records the ground"); });
+}
+
 /// The slab drawn so; with its lit rooms where _litRooms, its depth drawn first where _depthFirst, and four samples a
 /// pixel where _fourSamples.
 [[nodiscard]] std::vector<std::uint8_t> DrawSlab(NeuronClient::GraphicsDevice& _device, const NeuronClient::ModelTable& _table,
@@ -360,8 +376,8 @@ struct Difference
 } // namespace
 
 // ADR-079: the game's mesh pass, on WARP, and Tools/ScreenPreview draw the textured slab alike, as they draw it bare: the
-// preview's pictures (Tools/ScreenPreview/SlabGolden.py) against the pass read back from the GPU. The engine's glow (C-46)
-// and the sky (D364) are held the same way.
+// preview's pictures (Tools/ScreenPreview/SlabGolden.py) against the pass read back from the GPU. The engine's glow (C-46),
+// the sky (D364) and the ground on a slant (ADR-102) are held the same way.
 TEST_CLASS(MeshParityTests)
 {
 public:
@@ -636,7 +652,44 @@ public:
     }
   }
 
+  TEST_METHOD(TheGamesGroundAndThePreviewDrawTheSlantAlikeFromOnePicture)
+  {
+    // ADR-102: TerrainBakePS.hlsl and TerrainPS.hlsl as the game compiles them, run on WARP, against Tools/ScreenPreview/
+    // Terrain.py's mirror of them, with a mark of each kind. The ground's picture is drawn once: a frame with other marks,
+    // or with the area moved, draws it no second time, and a turn of the camera does.
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    NeuronClient::Renderer renderer;
+    Assert::IsTrue(renderer.Create(device), L"the renderer is made on WARP");
+    NeuronClient::TextSystem text;
+    Assert::IsTrue(text.Create(), L"the text system is made");
+    NeuronClient::TerrainView view = TerrainScene::View();
+    NeuronClient::TerrainArea area = TerrainScene::Area();
+    const std::vector<std::uint8_t> game = DrawGroundOnce(device, renderer, text, view, area, TerrainScene::MARKS);
+    const Difference ground = Compare(game, Preview(L"TerrainPreview.png"));
+    const std::wstring figures = std::format(L"MeshParity: the ground {:.3f} levels over {} pixels", ground.meanLevels, ground.pixels);
+    Logger::WriteMessage(figures.c_str());
+    Assert::IsTrue(ground.pixels > 100'000, figures.c_str());
+    Assert::IsTrue(ground.meanLevels <= GROUND_LIMIT_LEVELS, figures.c_str());
+    Assert::AreEqual(1u, renderer.TerrainPicturesDrawn());
+
+    area.top = -40;
+    const std::vector<std::uint8_t> moved = DrawGroundOnce(device, renderer, text, view, area, std::span(TerrainScene::MARKS).first(2));
+    Assert::AreEqual(1u, renderer.TerrainPicturesDrawn(), L"Neither the marks nor a move draws the picture again");
+    const std::size_t row = static_cast<std::size_t>(TerrainScene::WIDTH_PIXELS) * 4;
+    Assert::IsTrue(std::equal(moved.begin() + static_cast<std::ptrdiff_t>(row * 200),
+                              moved.begin() + static_cast<std::ptrdiff_t>(row * 201),
+                              game.begin() + static_cast<std::ptrdiff_t>(row * 240)),
+                   L"and it stands so many pixels higher");
+
+    view.seed += 1;
+    static_cast<void>(DrawGroundOnce(device, renderer, text, view, area, {}));
+    Assert::AreEqual(2u, renderer.TerrainPicturesDrawn());
+  }
+
 private:
+  // The shaders translated to Vulkan's and run on a CPU gave 0.005 levels against the same mirror (ADR-102).
+  static constexpr double GROUND_LIMIT_LEVELS = 0.1;
   static constexpr double BARE_LIMIT_LEVELS = 0.05;
   static constexpr double TEXTURED_LIMIT_LEVELS = 1.0;
   // CI's WARP gave 0.047 levels for the face and 0.315 for the plume (run 50302549535).

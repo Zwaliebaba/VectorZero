@@ -1371,7 +1371,7 @@ void BaseScreen::ShowGround(NeuronClient::Ui& _ui, const Rect& _area, const Base
     const auto offer = std::ranges::find(offers, works->kind, &SiteOffer::kind);
     upgrade = offer != offers.end() ? std::optional<SiteOffer>{*offer} : std::nullopt;
   }
-  const GroundSheetResult sheet = m_ground.Show(_ui, _area, _base, _ground, upgrade);
+  const GroundSheetResult sheet = m_ground.Show(_ui, _area, _base, _ground, upgrade, m_station);
   _result.queued = (sheet.act.has_value() && _orders.GroundAct(sheet.act->field, sheet.act->action)) ||
                    (sheet.upgrade.has_value() && upgrade.has_value() && _orders.Enqueue(*sheet.upgrade, upgrade->kind));
   _result.refused = (sheet.act.has_value() || sheet.upgrade.has_value()) && !_result.queued;

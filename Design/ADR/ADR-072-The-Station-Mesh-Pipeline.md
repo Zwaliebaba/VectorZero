@@ -202,10 +202,10 @@ Two cautions for whoever reads the figures:
 **How a device is measured.** On the base screen, with `--frame-log`, which writes one line a frame to the debugger:
 
 ```
-Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms
+Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms, ground … ms, its picture … ms
 ```
 
-- **CPU** is the frame's wall time less what it waited for the GPU before recording and for the display in `Present`, so a display's pace does not read as work; **GPU** is the whole frame on the GPU; **station** is the mesh pass alone, by the pipeline's timestamps, "-" in a frame that drew no station or on a queue that cannot time itself; **sky** is the frame's first sky alone, by the renderer's timestamps, "-" in a frame without one (D446). The sky's clouds are drawn on the first frame that has a sky, which only that frame's GPU figure holds.
+- **CPU** is the frame's wall time less what it waited for the GPU before recording and for the display in `Present`, so a display's pace does not read as work; **GPU** is the whole frame on the GPU; **station** is the mesh pass alone, by the pipeline's timestamps, "-" in a frame that drew no station or on a queue that cannot time itself; **sky** is the frame's first sky alone, by the renderer's timestamps, "-" in a frame without one (D446). The sky's clouds are drawn on the first frame that has a sky, which only that frame's GPU figure holds; **ground** is the planet surface's terrain alone, and **its picture** the drawing of its texture, which only the frame that draws it has (ADR-102).
 - Launch `VectorZero.exe --frame-log`, under a debugger or DebugView with its output saved to a file, on the device's own screen, and open the home base's Outpost tab.
 - **Turning:** drag across the station without letting go for ten seconds or more; every frame of the drag is drawn. **At rest:** let go and wait; the last four frames before the screen stops asking are a station at rest. Take the mean and the most of each column over the frames of each state; the GPU's times come two frames after the frame they time.
 - **The cross-check** is a PIX GPU capture of a frame of each state, timing the "Draw Meshes" event; PIX's CPU markers (`Client.Show`, `Renderer.Record`) give the CPU side.

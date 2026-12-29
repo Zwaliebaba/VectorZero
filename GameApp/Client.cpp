@@ -726,7 +726,8 @@ bool Client::Redraw()
   }
   // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it, a device is
   // measured by it (ADR-072), and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time
-  // frames. The station's pass, the sky and the planet surface's ground are their own GPU time, "-" in a frame that drew none or where the queue cannot time.
+  // frames. The station's pass, the sky and the planet surface's ground are their own GPU time, "-" in a frame that drew
+  // none or where the queue cannot time.
   if (m_options.frameLog)
   {
     const auto milliseconds = [](const std::optional<double>& _value)

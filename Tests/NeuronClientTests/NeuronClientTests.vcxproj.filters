@@ -39,6 +39,9 @@
     <ClInclude Include="TexturedSlabScene.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="TerrainScene.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CameraTests.cpp">
@@ -66,6 +69,9 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="StarShadowTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="TerrainViewTests.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="MeshParityTests.cpp">
@@ -198,6 +204,21 @@
     <CopyFileToFolders Include="..\..\GameData\Models\Trader.glb">
       <Filter>Models</Filter>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\MineHead.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\MineBin.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\IceStill.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\IceTank.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\LifterFoot.glb">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="..\..\GameData\Audio\BerthClamp.wav">
       <Filter>Audio</Filter>
     </CopyFileToFolders>
@@ -250,6 +271,9 @@
       <Filter>Models</Filter>
     </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\EnginePlumePreview.png">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="Fixtures\TerrainPreview.png">
       <Filter>Models</Filter>
     </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\TexturedSlabBarePreview.png">

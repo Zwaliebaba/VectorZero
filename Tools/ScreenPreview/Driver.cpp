@@ -22,6 +22,7 @@
 #include "MeshStarShadow.h"
 #include "TextureMips.h"
 #include "../../Tests/NeuronClientTests/EngineGlowScene.h"
+#include "../../Tests/NeuronClientTests/TerrainScene.h"
 #include "../../Tests/NeuronClientTests/TexturedSlabScene.h"
 #include "../../Tests/GameLogicTests/Tending.h"
 #include "Message.h"
@@ -628,6 +629,41 @@ public:
                 << light.reachMeters << "," << light.color[0] << "," << light.color[1] << "," << light.color[2] << "," << light.direction[0]
                 << "," << light.direction[1] << "," << light.direction[2] << "," << light.coneScale << "," << light.coneOffset << ","
                 << light.flags << "]";
+          }
+          out << "]}}";
+        }
+        else if (batch.kind == NeuronClient::BatchKind::Terrain)
+        {
+          // The ground on a slant (ADR-102): its camera, its map, its sites and its marks, which Terrain.py draws.
+          const NeuronClient::TerrainPass& pass = m_draw.Terrains()[batch.first + k];
+          const NeuronClient::TerrainView& view = pass.view;
+          const NeuronClient::TerrainMap map = NeuronClient::TerrainMapFor(view, pass.area.widthPixels, pass.area.heightPixels);
+          const auto three = [&out](const char* _name, const std::array<float, 3>& _way)
+          { out << "\"" << _name << "\":[" << _way[0] << "," << _way[1] << "," << _way[2] << "],"; };
+          out << "{\"g\":{";
+          three("eye", view.eye);
+          three("right", view.right);
+          three("up", view.up);
+          three("forward", view.forward);
+          three("sun", view.sunToward);
+          out << "\"axis\":[" << view.axisPixels[0] << "," << view.axisPixels[1] << "],\"focal\":" << view.focalPixels
+              << ",\"body\":" << view.bodyRadius << ",\"seed\":" << view.seed << ",\"rim\":" << pass.rimPixels << ",\"map\":[" << map.nearY
+              << "," << map.lengthY << "," << map.halfWidth << "," << map.widening << "],\"at\":[" << pass.area.left << "," << pass.area.top
+              << "],\"size\":[" << pass.area.widthPixels << "," << pass.area.heightPixels << "],\"clip\":[" << pass.area.clip[0] << ","
+              << pass.area.clip[1] << "," << pass.area.clip[2] << "," << pass.area.clip[3] << "],\"sites\":[";
+          for (std::size_t i = 0; i < pass.siteCount; ++i)
+          {
+            const std::array<float, 2>& site = m_draw.TerrainSites()[pass.firstSite + i];
+            out << (i == 0 ? "[" : ",[") << site[0] << "," << site[1] << "]";
+          }
+          out << "],\"marks\":[";
+          for (std::size_t i = 0; i < pass.markCount; ++i)
+          {
+            const NeuronClient::TerrainMark& mark = m_draw.TerrainMarks()[pass.firstMark + i];
+            out << (i == 0 ? "{" : ",{") << "\"at\":[" << mark.at[0] << "," << mark.at[1] << "],\"to\":[" << mark.to[0] << "," << mark.to[1]
+                << "],\"radius\":" << mark.radius << ",\"strength\":" << mark.strength
+                << ",\"kind\":" << static_cast<std::uint32_t>(mark.kind) << ",\"height\":" << mark.height << ",\"color\":[" << mark.color[0]
+                << "," << mark.color[1] << "," << mark.color[2] << "]}";
           }
           out << "]}}";
         }
@@ -1466,7 +1502,7 @@ void Usage()
     "base-shield-1..5|base-shield-struck|"
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
     "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival|textured-slab|"
-    "textured-slab-bare|textured-slab-lit-rooms|textured-slab-worn|engine-face|engine-plume> "
+    "textured-slab-bare|textured-slab-lit-rooms|textured-slab-worn|engine-face|engine-plume|terrain> "
     "<phone|tablet|laptop|desktop> [action...]\n"
     "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
     "   or: Driver --star-parity out.json   (a known case of the star's shadow, for StarParity.py; D321)\n"
@@ -2204,7 +2240,7 @@ int Run(int _argc, char** _argv)
   else if (scenario != "arrival" && scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" &&
            !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario) && !IsOtherBase(scenario) &&
            scenario != "textured-slab" && scenario != "textured-slab-bare" && scenario != "textured-slab-lit-rooms" &&
-           scenario != "textured-slab-worn" && scenario != "engine-face" && scenario != "engine-plume")
+           scenario != "textured-slab-worn" && scenario != "engine-face" && scenario != "engine-plume" && scenario != "terrain")
   {
     Usage();
     return 2;
@@ -2602,6 +2638,16 @@ int Run(int _argc, char** _argv)
       _ui.Draw().FillRect(_ui.Bounds(), NeuronClient::Color{0.0f, 0.0f, 0.0f, 1.0f});
       const std::array<NeuronClient::MeshInstance, 1> instances = {TexturedSlab::Instance(worn)};
       _ui.Draw().DrawMeshes(TexturedSlab::Scene(*slab, litRooms, worn), instances);
+    };
+  }
+  else if (scenario == "terrain")
+  {
+    // ADR-102: the ground on a slant alone, as MeshParityTests draws it on WARP (TerrainScene.h).
+    screen.show = [](NeuronClient::Ui& _ui)
+    {
+      _ui.Draw().FillRect(_ui.Bounds(), NeuronClient::Color{0.0f, 0.0f, 0.0f, 1.0f});
+      _ui.Draw().DrawTerrain(TerrainScene::View(), TerrainScene::Area(), TerrainScene::SITES, TerrainScene::MARKS,
+                             TerrainScene::RIM_PIXELS);
     };
   }
   else if (scenario == "engine-face" || scenario == "engine-plume")

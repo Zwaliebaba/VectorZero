@@ -123,6 +123,21 @@
     <CopyFileToFolders Include="..\GameData\Models\Trader.glb">
       <Filter>Assets</Filter>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\MineHead.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\MineBin.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\IceStill.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\IceTank.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\LifterFoot.glb">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="..\GameData\Audio\BerthClamp.wav">
       <Filter>Assets</Filter>
     </CopyFileToFolders>

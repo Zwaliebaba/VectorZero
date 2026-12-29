@@ -318,6 +318,21 @@
     <CopyFileToFolders Include="..\GameData\Models\Trader.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\MineHead.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\MineBin.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\IceStill.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\IceTank.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Models\LifterFoot.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <!-- The station's plating (D457), which Tools/StationModels/MakePlating.py draws. -->

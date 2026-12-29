@@ -37,6 +37,11 @@ PART_IDS = {
   'Raider': 25,
   'Exhaust': 26,
   'Plume': 27,
+  'MineHead': 28,
+  'MineBin': 29,
+  'IceStill': 30,
+  'IceTank': 31,
+  'LifterFoot': 32,
 }
 
 # What the header says of each part, beside its name, and the first line of its file.
@@ -69,6 +74,11 @@ PART_NOTES = {
   'Raider': 'a raider, 50 m',
   'Exhaust': "the seat's ship's engine's core, all of glow: its hot face, seen through the throat (C-36)",
   'Plume': 'the room its plume is drawn in while it burns, all of glow (C-46)',
+  'MineHead': 'the Mine on the ground: its head, with the headframe over the shaft',
+  'MineBin': 'one bin of the Mine, on a ring round its head: one a level',
+  'IceStill': 'the Ice works on the ground: its still',
+  'IceTank': 'one tank of the Ice works, on a ring round its still: one a level',
+  'LifterFoot': "the pad and the mast the lifter's cable comes down to",
 }
 
 # The named points the game places ships by (ADR-077): the empty nodes each part's file must hold. StationParts.h's

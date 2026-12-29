@@ -17,6 +17,9 @@ import numpy as np
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import Terrain as Slant  # noqa: E402
+
 INTER = Path('/usr/share/fonts/opentype/inter')
 REGULAR = INTER / 'Inter-Regular.otf'
 BOLD = INTER / 'Inter-Bold.otf'
@@ -2099,6 +2102,15 @@ def Draw(dump, _withText=True, _until=None, _no3d=None):
       local['s'][3] -= top
       DrawShape(ImageDraw.Draw(layer), local, layer)
       image.alpha_composite(layer, (left, top))
+    elif 'g' in item:  # the ground on a slant (ADR-102), in light, by the ground's share of the pixel
+      # SCREEN_PREVIEW_TERRAIN=0 is the game's --no-terrain.
+      if not _no3d and os.environ.get('SCREEN_PREVIEW_TERRAIN', '1') != '0':
+        ground = item['g']
+        clip = (max(0, ground['clip'][0]), max(0, ground['clip'][1]), min(width, ground['clip'][2]), min(height, ground['clip'][3]))
+        light, share = Slant.Terrain(ground).Ground()
+        inLeft, inTop = clip[0] - ground['at'][0], clip[1] - ground['at'][1]
+        seen = (slice(inTop, inTop + clip[3] - clip[1]), slice(inLeft, inLeft + clip[2] - clip[0]))
+        CompositeLinear(image, clip[0], clip[1], light[seen], share[seen])
     elif 'm' in item:
       if not _no3d:
         image = DrawMeshes(image, item['m'])

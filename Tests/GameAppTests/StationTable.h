@@ -21,8 +21,8 @@ struct Box
   std::array<float, 3> high;
 };
 
-// The boxes of the 28 parts, to a tenth of a metre, in the order of their numbers.
-inline constexpr std::array<Box, 28> PART_BOXES = {{
+// The boxes of the 33 parts, to a tenth of a metre, in the order of their numbers.
+inline constexpr std::array<Box, 33> PART_BOXES = {{
   {{-47.0f, 0.2f, -14.9f}, {47.0f, 44.0f, 14.9f}},     {{-8.3f, 0.0f, -9.5f}, {8.3f, 20.0f, 9.5f}},
   {{4.5f, 1.0f, -7.7f}, {23.1f, 19.9f, 7.7f}},         {{-20.8f, 0.0f, -20.8f}, {20.8f, 3.0f, 20.8f}},
   {{-20.9f, -0.3f, -21.5f}, {20.9f, 42.3f, 20.9f}},    {{-26.2f, 0.0f, -38.0f}, {26.2f, 13.0f, 38.0f}},
@@ -37,6 +37,9 @@ inline constexpr std::array<Box, 28> PART_BOXES = {{
   {{-19.0f, -5.5f, -55.0f}, {19.0f, 5.5f, 55.0f}},     {{-17.7f, -17.7f, -60.0f}, {17.7f, 17.7f, 60.0f}},
   {{-15.0f, -10.0f, -40.0f}, {15.0f, 12.1f, 40.0f}},   {{-17.4f, -9.0f, -25.0f}, {17.4f, 9.0f, 25.0f}},
   {{-0.7f, -0.7f, -2.9f}, {0.7f, 0.7f, -2.9f}},        {{-18.0f, -18.0f, 0.1f}, {18.0f, 18.0f, 60.0f}},
+  {{-31.0f, 0.0f, -25.0f}, {31.0f, 77.4f, 25.0f}},     {{-10.0f, 0.0f, -24.3f}, {10.0f, 28.0f, 16.9f}},
+  {{-24.5f, 0.0f, -24.4f}, {24.5f, 47.9f, 21.6f}},     {{-12.0f, 0.0f, -26.0f}, {12.0f, 21.4f, 12.0f}},
+  {{-30.0f, 0.0f, -31.4f}, {30.0f, 77.6f, 30.0f}},
 }};
 
 /// A table with every part as a box of its size and nothing to draw: the view reads only the parts. They are laid
