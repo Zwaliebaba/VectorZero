@@ -3182,7 +3182,8 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     const float cell = region.Width() / static_cast<float>(each);
     for (std::size_t index = 0; index < callouts.size(); ++index)
     {
-      const float rowTop = region.bottom + cellGap + static_cast<float>(index / each) * (_ui.TargetPixels() + cellGap);
+      const std::size_t row = index / each;
+      const float rowTop = region.bottom + cellGap + static_cast<float>(row) * (_ui.TargetPixels() + cellGap);
       callouts[index].at = {region.left + (static_cast<float>(index % each) + 0.5f) * cell, rowTop + _ui.TargetPixels() * 0.5f};
     }
   }
