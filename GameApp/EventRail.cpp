@@ -550,10 +550,14 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
 
   // A card is a translucent surface over the world; a decision is tinted and outlined in amber, with a
   // bar down its leading edge (D178). A hint (D182) is quieter: no tint, an outline in its own colour.
-  // Routine cards have no outline at all, so that what needs the player stands apart.
+  // A routine card has the plate's thin steel edge alone (D459), so that what needs the player stands apart.
   const bool hint = _card.heading == RailHeading::Hint;
   const float corner = _ui.Pixels(NeuronClient::CORNER_MILLIMETERS);
-  _ui.Draw().FillRect(_area, decision ? color.WithAlpha(0.12f) : theme.panel.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA), corner);
+  _ui.Plate(_area);
+  if (decision)
+  {
+    _ui.Draw().FillRect(_area, color.WithAlpha(0.12f), corner);
+  }
   _ui.PressFill(id, _area);
   if (decision || hint || _card.loss)
   {
@@ -758,7 +762,7 @@ bool EventRail::ShowCollapsed(NeuronClient::Ui& _ui, const Rect& _area, const st
   const float spacing = _ui.SpacingPixels();
   const TextStyle bold = Small(_ui, NeuronClient::FontWeight::Bold);
   const float glyph = bold.emPixels;
-  _ui.Draw().FillRect(_area, theme.panel.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA), _ui.Pixels(NeuronClient::CORNER_MILLIMETERS));
+  _ui.Plate(_area);
   struct Count
   {
     OperationsGroup group;
@@ -807,6 +811,7 @@ bool EventRail::ShowCollapsed(NeuronClient::Ui& _ui, const Rect& _area, const st
     const float middle = _area.Center().y;
     TextStyle title = bold;
     title.emPixels = _ui.Body().emPixels * 1.1f;
+    title.trackingEms = NeuronClient::HEADING_TRACKING_EMS;
     const float titleWidth = _ui.Measure(L"OPERATIONS", title, _area.Width()).width + 2.0f;
     _ui.LabelLine({x, _area.top, x + titleWidth, _area.bottom}, L"OPERATIONS", title, theme.text);
     x += titleWidth + spacing;
@@ -901,7 +906,7 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   };
   if (m_inMotion)
   {
-    _ui.Draw().FillRect(_area, theme.panel.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA));
+    _ui.Plate(_area);
     const float target = _ui.TargetPixels();
     const float right = _area.right - _ui.SpacingPixels();
     const Rect handle = {right - 0.9f * target, _area.top, right, _area.top + target};
@@ -944,6 +949,8 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   const float side = _ui.SpacingPixels();
   const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
   const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
+  TextStyle groupStyle = smallBold;
+  groupStyle.trackingEms = NeuronClient::HEADING_TRACKING_EMS;
 
   // The heading row: "OPERATIONS", the count of what requires attention in amber, the buttons that
   // page, and the one that folds the panel.
@@ -961,7 +968,8 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   // count to its short form: the number alone, or "CLEAR".
   const float countRight = m_first > 0 ? previousButton.left : nextButton.left;
   TextStyle title = smallBold;
-  title.emPixels = _ui.Body().emPixels * 1.25f;
+  title.emPixels = _ui.Body().emPixels * 1.1f;
+  title.trackingEms = NeuronClient::HEADING_TRACKING_EMS;
   std::wstring count = AttentionText(attention);
   const auto fits = [&]()
   {
@@ -1042,7 +1050,7 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
         _ui.DrawGlyph(GlyphOf(card.heading), {_area.left + side, middle - glyph * 0.5f, _area.left + side + glyph, middle + glyph * 0.5f},
                       color);
         _ui.LabelLine({_area.left + side + glyph * 1.6f, y, _area.right - side, y + headingHeight},
-                      suggested ? L"SUGGESTED ACTION" : GroupName(cardGroup), smallBold, color);
+                      suggested ? L"SUGGESTED ACTION" : GroupName(cardGroup), groupStyle, color);
         y += headingHeight;
       }
       group = suggested ? std::nullopt : std::optional{cardGroup};

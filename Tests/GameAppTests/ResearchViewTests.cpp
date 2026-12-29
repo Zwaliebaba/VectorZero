@@ -372,7 +372,7 @@ public:
 
     static_cast<void>(harness.Frame());
     // In the panel's Research section (D313): its own count, the item under way, and the one waiting its turn "queued".
-    Assert::IsTrue(harness.Shows(L"RESEARCH") && harness.Shows(L"2 / 2 SLOTS"));
+    Assert::IsTrue(harness.Shows(L"RESEARCH") && harness.Shows(L"2 / 2"));
     Assert::IsTrue(harness.Shows(L"Settler ship") && harness.Shows(L"Research in progress"));
     Assert::IsTrue(harness.Shows(L"Guard ship") && harness.Shows(L"queued"));
     Assert::IsTrue(harness.Shows(GameApp::DurationText(SimDuration::Hours(9))), L"The time left on the item under way");
@@ -431,8 +431,12 @@ public:
       static_cast<void>(one.Frame());
       Assert::IsTrue(one.Shows(L"RESEARCH"));
       Assert::IsTrue(one.ShowsStarting(std::format(L"1 / {}", CommonLogic::RESEARCH_QUEUE_SLOTS)), L"The Lab's slots, not the builds'");
-      Assert::IsTrue(one.Shows(L"Queue research") && !one.Shows(L"Research full"));
-      static_cast<void>(one.Tap(L"Queue research"));
+      // D459: a phone's action has its own line and says what it queues; elsewhere it stands at the heading's line.
+      const bool ownLine = viewport.width == LAB_PHONE.width;
+      Assert::IsTrue(one.Shows(ownLine ? L"Queue research" : L"Queue") && !one.Shows(L"Research full"));
+      const std::optional<NeuronClient::Rect> action = one.Screen().Layout().queueResearch;
+      Assert::IsTrue(action.has_value());
+      static_cast<void>(one.TapAt(action.value_or(NeuronClient::Rect{}).Center()));
       Assert::IsTrue(one.Screen().SheetSite() == static_cast<std::uint32_t>(LAB_SITE), L"The action opens the Lab's sheet");
 
       LabHarness full(viewport, 1,
@@ -440,12 +444,12 @@ public:
                        Queued(ResearchItem::GuardShip, now, std::nullopt, now + SimDuration::Hours(9))});
       static_cast<void>(full.Frame());
       Assert::IsTrue(full.ShowsStarting(std::format(L"2 / {}", CommonLogic::RESEARCH_QUEUE_SLOTS)));
-      Assert::IsTrue(full.Shows(L"Research full") && !full.Shows(L"Queue research"));
+      Assert::IsTrue(full.Shows(ownLine ? L"Research full" : L"Full") && !full.Screen().Layout().queueResearch.has_value());
     }
     // With no Lab and nothing researched, there is no Research section.
     LabHarness none(LAB_TABLET, 0);
     static_cast<void>(none.Frame());
-    Assert::IsFalse(none.Shows(L"RESEARCH") || none.Shows(L"Queue research"));
+    Assert::IsFalse(none.Shows(L"RESEARCH") || none.Screen().Layout().queueResearch.has_value());
   }
 
   TEST_METHOD(OnAPhoneEachSectionShowsWhatFinishesFirst)

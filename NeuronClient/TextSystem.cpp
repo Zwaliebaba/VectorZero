@@ -139,6 +139,7 @@ std::size_t TextSystem::LayoutKeyHash::operator()(const LayoutKey& _key) const n
   hash = Mix(hash, std::bit_cast<std::uint32_t>(_key.style.emPixels));
   hash = Mix(hash, static_cast<std::size_t>(_key.style.weight) * 4 + static_cast<std::size_t>(_key.style.align));
   hash = Mix(hash, _key.style.singleLine ? 1u : 0u);
+  hash = Mix(hash, std::bit_cast<std::uint32_t>(_key.style.trackingEms));
   return Mix(hash, static_cast<std::size_t>(static_cast<std::uint32_t>(_key.widthQuarterPixels)));
 }
 
@@ -412,6 +413,16 @@ IDWriteTextLayout* TextSystem::Layout(std::wstring_view _text, const TextStyle& 
                                          &layout)))
   {
     return nullptr;
+  }
+  if (_style.trackingEms != 0.0f)
+  {
+    // IDWriteTextLayout1 comes with the factory's own version. Without it the text is set without the extra room.
+    Microsoft::WRL::ComPtr<IDWriteTextLayout1> spaced;
+    if (SUCCEEDED(layout.As(&spaced)))
+    {
+      static_cast<void>(spaced->SetCharacterSpacing(0.0f, _style.trackingEms * _style.emPixels, 0.0f,
+                                                    DWRITE_TEXT_RANGE{0, static_cast<UINT32>(key.text.size())}));
+    }
   }
   return m_layouts.emplace(std::move(key), std::move(layout)).first->second.Get();
 }

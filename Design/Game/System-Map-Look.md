@@ -122,6 +122,8 @@ On a phone or a portrait tablet the stats are one line under the bar.
 
 **Set aside:** today's layout, restyled.
 
+D459 puts the stats in one row under the name on every screen wider than a phone (`UIDesignSystem.md` section 10).
+
 **Decided (D180). The build queue is a panel at the lower left.**
 
 - **Its heading** gives the slots used of all.
@@ -130,7 +132,7 @@ On a phone or a portrait tablet the stats are one line under the bar.
   - its state, "Upgrade in progress" or "Waiting";
   - its countdown and a progress bar;
   - Cancel, in the menu the build opens, its site's sheet.
-- **"+ Queue construction"** opens the site sheet on the first free site. With none free, it opens a picker of the upgrades the built sites offer.
+- **"+ Queue construction"** opens the site sheet on the first free site. With none free, it opens a picker of the upgrades the built sites offer. Off the phone it reads "+ Queue" at the end of its section's line (D459).
 - **A "Ships" panel** is stacked with the queue, in the same style. It is collapsed to a count while there are no ships. Tapping a ship opens the send sheet (D166).
 
 On a phone or a portrait tablet the two panels are one strip above the rail.

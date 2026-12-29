@@ -49,28 +49,28 @@ SHOTS = {
   't-system-ship-braking': ('system-run-ships', 'tablet', ['tap:Survey Veil', 'tap:Send', 'advance:150', 'key:2', 'settle']),
   'p-system-ship-braking': ('system-run-ships', 'phone', ['tap:Survey Veil', 'tap:Send', 'advance:150', 'key:2', 'settle']),
   # The board (Station-Work 7.4, C-62): every module and level, opened from the sites and the staff.
-  'd-base-board': ('base-run', 'desktop', ['tap:Build sites']),
-  't-base-board': ('base-week1', 'tablet', ['tap:Build sites']),
+  'd-base-board': ('base-run', 'desktop', ['tap:SITES']),
+  't-base-board': ('base-week1', 'tablet', ['tap:SITES']),
   'p-base-board': ('base-run', 'phone', ['line:Command 1']),
-  't-system-board': ('system-run', 'tablet', ['tap:Build sites']),
+  't-system-board': ('system-run', 'tablet', ['tap:SITES']),
   # Parts on screen (Station-Work 7.4, C-67): the Shipyard's batch, opened from the hint; Ice Works 5's parts; the count.
   'd-shipyard-parts': ('system-run-charter-settler', 'desktop', ['tap:Build a settler']),
   't-shipyard-parts': ('system-run-charter-settler', 'tablet', ['tap:Build a settler']),
   'p-shipyard-parts': ('system-run-charter-settler', 'phone', ['seek:Build a settler', 'tap:Build a settler']),
   't-site-parts': ('system-run-charter-settler', 'tablet', ['at:1716,1428']),
-  't-board-parts': ('system-run-charter-settler', 'tablet', ['tap:Build sites']),
+  't-board-parts': ('system-run-charter-settler', 'tablet', ['tap:SITES']),
   # The ground (Station-Work 7.4, C-61): the disc, its fields, readings, works, foot and power, from the Power row.
   # Read: three fields prospected from the sheet, and the Mine's field shown with its run.
-  'd-ground': ('system-run-charter-settler', 'desktop', ['tap:Power']),
-  't-ground': ('system-run-charter-settler', 'tablet', ['tap:Power']),
+  'd-ground': ('system-run-charter-settler', 'desktop', ['tap:POWER ›']),
+  't-ground': ('system-run-charter-settler', 'tablet', ['tap:POWER ›']),
   'p-ground': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites']),
-  'd-ground-read': ('system-run-charter-settler', 'desktop', ['tap:Power', *GROUND_READ]),
-  't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:Power', *GROUND_READ]),
+  'd-ground-read': ('system-run-charter-settler', 'desktop', ['tap:POWER ›', *GROUND_READ]),
+  't-ground-read': ('system-run-charter-settler', 'tablet', ['tap:POWER ›', *GROUND_READ]),
   'p-ground-read': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', *GROUND_READ]),
-  't-ground-start': ('system-run', 'tablet', ['tap:Power']),
-  'l-ground-start': ('system-run', 'laptop', ['tap:Power']),
+  't-ground-start': ('system-run', 'tablet', ['tap:POWER ›']),
+  'l-ground-start': ('system-run', 'laptop', ['tap:POWER ›']),
   # D442: a tile tapped says what it takes, or why it cannot be done.
-  'l-ground-build': ('system-run-charter-settler', 'laptop', ['tap:Power', *GROUND_READ, 'field:6', 'tap:Mine']),
+  'l-ground-build': ('system-run-charter-settler', 'laptop', ['tap:POWER ›', *GROUND_READ, 'field:6', 'tap:Mine']),
   'p-ground-build': ('system-run-charter-settler', 'phone', ['line:Cradle ·', 'line:Sites', *GROUND_READ, 'field:6', 'tap:Mine']),
   # D440: the ground a works tapped opens, on its own field, and what Upgrade there says (D442).
   't-works-tabs': ('system-run', 'tablet', ['site:1', 'tap:Upgrade']),
@@ -79,7 +79,7 @@ SHOTS = {
   # The same on a 13-inch 2-in-1 with its keyboard on: a tablet's width with the desktop's three panes (ADR-048).
   'l-works-tabs': ('system-run', 'laptop', ['site:1', 'tap:Upgrade']),
   'l-works-ground': ('system-run', 'laptop', ['site:1']),
-  'l-ground-read': ('system-run-charter-settler', 'laptop', ['tap:Power', *GROUND_READ]),
+  'l-ground-read': ('system-run-charter-settler', 'laptop', ['tap:POWER ›', *GROUND_READ]),
   # The ground's firsts (C-63): each hint on the rail where it first shows, and its tap, which opens the ground on its field.
   't-first-run': ('system-run-first-run', 'tablet', []),
   't-first-look': ('system-run-first-look', 'tablet', []),
@@ -91,8 +91,8 @@ SHOTS = {
   'p-sky-look': ('system-run-charter-settler', 'phone', ['tap:System map', 'settle', 'body:Marrow']),
   'p-topbar-stores': ('topbar-stores', 'phone', []),
   't-topbar-stores': ('topbar-stores', 'tablet', []),
-  'd-system-two': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
-  't-system-two': ('system-run', 'tablet', ['tap:Queue construction', 'tap:Add to build queue', 'site:walls', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
+  'd-system-two': ('system-run', 'desktop', ['tap:Queue', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
+  't-system-two': ('system-run', 'tablet', ['tap:Queue', 'tap:Add to build queue', 'site:walls', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
   'p-system-one': ('system-run', 'phone', ['tap:Queue construction', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
   't-base-research': ('base-week1', 'tablet', ['site:4']),
   't-base-run': ('base-run', 'tablet', []),
@@ -180,7 +180,7 @@ SHOTS = {
   # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.
   'd-system-outpost': ('system-run', 'desktop', []),
-  'd-system-building': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'advance:3']),
+  'd-system-building': ('system-run', 'desktop', ['tap:Queue', 'tap:Add to build queue', 'advance:3']),
   'p-system-building': ('system-run', 'phone', ['tap:Queue construction', 'tap:Add to build queue', 'advance:3']),
   't-system-outpost': ('system-run', 'tablet', []),
   'p-system-outpost': ('system-run', 'phone', []),

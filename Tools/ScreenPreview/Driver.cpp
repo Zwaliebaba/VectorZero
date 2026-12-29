@@ -207,7 +207,7 @@ NeuronClient::Size Measure(std::wstring_view _text, const NeuronClient::TextStyl
 {
   const float em = _style.emPixels;
   const bool bold = _style.weight == NeuronClient::FontWeight::Bold;
-  const float space = Advance(L' ', bold) * em;
+  const float space = (Advance(L' ', bold) + _style.trackingEms) * em;
 
   std::vector<std::pair<float, bool>> words; // width, a newline after it
   float word = 0.0f;
@@ -220,7 +220,7 @@ NeuronClient::Size Measure(std::wstring_view _text, const NeuronClient::TextStyl
     }
     else
     {
-      word += Advance(c, bold) * em;
+      word += (Advance(c, bold) + _style.trackingEms) * em;
     }
   }
   words.emplace_back(word, false);
@@ -387,12 +387,14 @@ public:
     Frame();
   }
 
-  // Taps the first drawn text equal to _text, or starting with it when _prefix is set.
+  // Taps the first drawn text equal to _text, or starting with it when _prefix is set. A tab is in capitals where the
+  // top bar has room for them (D459), so its capitals are tapped too.
   bool TapText(const std::wstring& _text, bool _prefix, bool _quiet = false)
   {
+    const std::wstring capitals = _text == L"System map" ? L"SYSTEM MAP" : _text == L"Outpost" ? L"OUTPOST" : _text;
     for (const auto& item : m_draw.Texts())
     {
-      if (_prefix ? item.text.starts_with(_text) : item.text == _text)
+      if (_prefix ? item.text.starts_with(_text) : item.text == _text || item.text == capitals)
       {
         const float bottom = std::min(item.bounds.bottom, item.bounds.top + item.style.emPixels);
         TapAt({(item.bounds.left + item.bounds.right) * 0.5f, (item.bounds.top + bottom) * 0.5f});
@@ -658,8 +660,9 @@ public:
           const auto& t = m_draw.Texts()[batch.first + k];
           out << "{\"t\":\"" << Utf8(t.text, true) << "\",\"b\":[" << t.bounds.left << "," << t.bounds.top << "," << t.bounds.right << ","
               << t.bounds.bottom << "],\"em\":" << t.style.emPixels << ",\"nowrap\":" << (t.style.singleLine ? 1 : 0)
-              << ",\"bold\":" << (t.style.weight == NeuronClient::FontWeight::Bold ? 1 : 0) << ",\"al\":" << static_cast<int>(t.style.align)
-              << ",\"c\":[" << t.color.red << "," << t.color.green << "," << t.color.blue << "," << t.color.alpha << "]}";
+              << ",\"track\":" << t.style.trackingEms << ",\"bold\":" << (t.style.weight == NeuronClient::FontWeight::Bold ? 1 : 0)
+              << ",\"al\":" << static_cast<int>(t.style.align) << ",\"c\":[" << t.color.red << "," << t.color.green << "," << t.color.blue
+              << "," << t.color.alpha << "]}";
         }
       }
     }

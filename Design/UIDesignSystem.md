@@ -47,6 +47,10 @@ The `Theme` in `NeuronClient/Ui.h` holds every colour. A screen never writes a l
 | `champagne` | `#E7D5B0` | decoration on the game mark and navigation rule | — | — | — |
 | `home` | `#79D6E4` | the home outpost on the map | a broken ring and house | — | — |
 | `accentText` | `#0C141E` | text on the accent | — | 8.4:1 on `accent` | — |
+| `plate` | `#131E2A` | a plate over the world, at its top (D459) | its steel edge | — | — |
+| `bar` | `#060A0F` | the top bar's ground (D459) | — | — | — |
+
+**On a `plate`,** `text` reads at 13.2:1, `mutedText` at 7.9:1 and `warning` at 5.3:1. Over a pure white world, which no screen draws, the plate's top still leaves 9.2:1, 5.5:1 and 3.7:1. On the `bar` they read at 15.6:1, 9.3:1 and 6.3:1.
 
 **On the map,** ships not yours stay in `warning` and your forces in `accent`.
 
@@ -65,6 +69,10 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 | `SURFACE_OVERLAY_ALPHA` | 0.80 | a panel floating over the world |
 | `SURFACE_CARD_ALPHA` | 0.55 | a card inside a panel |
 | `SURFACE_SHEET_ALPHA` | 0.94 | a sheet that asks for a decision; a standing site's fill |
+| `PLATE_ALPHA` | 0.88 | a plate over the world: a panel of the base's screen, a card of Operations |
+| `PLATE_BOTTOM_SHARE` | 0.55 | how much of its colour a plate keeps at its foot; it is lit from above, and as opaque there |
+| `PLATE_EDGE_ALPHA`, `PLATE_TOP_ALPHA` | 0.30, 0.55 | a plate's edge in `accent`, and its brighter top edge, `PLATE_TOP_MILLIMETERS` (0.14 mm) thick |
+| `HEADING_TRACKING_EMS`, `NAME_TRACKING_EMS` | 0.08, 0.22 | the room between a heading's capitals, and between a name's |
 | `HAIRLINE_ALPHA` | 0.25 | a rule, an outline that only separates, a meter's track |
 | `CORNER_MILLIMETERS` | 0.5 mm | every rounded corner |
 | `PANEL_PADDING_MILLIMETERS` | 2.5 mm | inside a panel |
@@ -73,6 +81,8 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 | `MOTION_PULSE_PERIOD_SECONDS` | 2.0 s | LIVE, and the head of the job being built (D201) |
 | `MOTION_NEW_ITEM_SECONDS` | 12 s | how long an operation not seen before stays marked "NEW" |
 | `MOTION_CHANGE_FLASH_SECONDS` | 1.5 s | a figure in the bar that changed is lit, then eases back |
+
+**Decided (D459). A panel is a plate.** `Ui::Plate` draws it: a dark face lit from above, a thin steel edge, and a top edge that catches the light. The panels at the left of the base's screen, the cards of Operations and every sheet are plates, and a marked plate, the one a jump leads to, has its whole edge bright. The owner chose the style from pictures beside the concept of `CinematicSovereignty/`.
 
 **Measures are in millimetres** so that they hold at every density (ADR-008). Targets stay 9 mm.
 
@@ -102,7 +112,9 @@ Segoe UI in two weights, regular and bold (ADR-007). The body em is 3.5 mm (ADR-
 
 One exception to "nothing is smaller than the body em" stands, D200's: the system map's tags and point marks are sized in millimetres below it, so that the world, not its labels, fills the view. A tag's name is bold capitals at 2.9 mm in `text`, its line regular at 2.3 mm in `mutedText`, on an `accent` bar, and both stand on a halo of `background` at 0.82, 0.3 mm wide, which takes the place of the pill. A body too small to draw is a point mark 1.2 mm across in `text`, with its ring. These sizes hold on every device (`Game/System-Map.md` 2.19, AC-11, AC-16, ADR-052).
 
-Capitals are for section and group headings only: "OPERATIONS", "REQUIRES ATTENTION", "BUILD QUEUE". Two more things on the map are headings in this sense, and are in capitals: the names of places on the world, on their tags and edge pointers ("MARROW"), and the crumb that says where the map is ("HOLLIN / NAVIGATION", M49). Text the player reads as a sentence is in sentence case, the map's footer included.
+A second exception is D459's: the word over a figure in the base's title, such as "SITES", is bold capitals at 0.72 of the body em in `mutedText`, as the word over a store's figure in the top bar is small, and the figure under it is at the body em.
+
+Capitals are for section and group headings only: "OPERATIONS", "REQUIRES ATTENTION", "BUILD QUEUE". Two more things on the map are headings in this sense, and are in capitals: the names of places on the world, on their tags and edge pointers ("MARROW"), and the crumb that says where the map is ("HOLLIN / NAVIGATION", M49). The two tabs of the top bar, "OUTPOST" and "SYSTEM MAP", and the game's name are in capitals too where the bar has room for the name (D459); a phone's tabs stay in sentence case. A heading's capitals and a tab's stand apart by `HEADING_TRACKING_EMS`, and the base's name and the game's by `NAME_TRACKING_EMS`. Text the player reads as a sentence is in sentence case, the map's footer included.
 
 ---
 
@@ -209,7 +221,7 @@ A changed amount is lit with a fading highlight for 1.5 s.
 6. Log: news, newest first; the same item twice is shown once.
 7. Next news.
 
-**A card is borderless on a card surface.** A decision, a hint or a loss has an outline. A decision or a loss also has a leading bar, as does a card not seen before, which carries a "NEW" chip for 12 s. A card jumps to what it concerns.
+**A card is a plate (D459),** with the thin steel edge every plate has. A decision or a loss has its own colour's edge, and also a leading bar, as does a card not seen before, which carries a "NEW" chip for 12 s. A card jumps to what it concerns.
 
 **A card's frame** is the same for every card, so a reader learns it once:
 - **A tag** at the top left: shape, word and colour, as section 5 draws them.
@@ -392,6 +404,13 @@ Current screen previews are indexed in [Mockups](Mockups/README.md). The earlier
 - **The desktop's callouts** as section 6.3 is amended.
 - **The title block.** One line above the base's name carries the group and the kind, "HOLLIN · HOME GROUP · HOME OUTPOST"; the name is about half today's size with the LIVE chip beside it; the separate kind line goes.
 - **Small points.** The top bar shows stores in whole units, rounded down. No panel shows a focus edge when nothing is focused. "Light to Veil" explains itself in a popover when tapped, since there is no hover (section 8). The bottom bar's key hints are secondary to its hint.
+
+**Decided (D459). The title and the queue panel, tighter.** By the owner's choice of 29 December 2026 from two versions beside the concept: this one, and one that kept the layout.
+
+- **The figures are one row** under the base's name, each a small word over its figure: COMMAND, SITES, STAFF, and POWER where the station stands on its ground. A tap on the sites or the staff opens the board of modules, and a tap on the power the ground. "Light to" and "Standing orders" keep their lines.
+- **A section of the queue is one line:** its name, its count and "+ Queue" at the line's end, with its jobs under it. Full, the action reads "Full". "CONSTRUCTION" reads "BUILD" where it does not fit. On a governed colony the plan has a line of its own there.
+- **A phone keeps its layout and its words,** "+ Queue construction" and "Construction full" among them, and takes the plates alone.
+- **A ship's place goes under its name** where the two do not fit on one line, on every device.
 
 **Set aside:** one "Work queue" with group labels; the Shield's line kept at the field's middle; the title halved with both lines kept. Built as C-26 (`Plan.md`).
 
