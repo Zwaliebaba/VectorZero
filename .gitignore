@@ -17,7 +17,7 @@
 mono_crash.*
 
 # Shader headers are written by the shader compiler on every build (AGENTS.md §2):
-# <Lib>/Shader/*.hlsl in, <Lib>/CompiledShader/*.h out. Build output; the .vcxproj regenerates it.
+# <Lib>/Shader/*.hlsl in, <Lib>/CompiledShader/<Configuration>/*.h out. Build output; the .vcxproj regenerates it.
 CompiledShader/
 
 # Build results

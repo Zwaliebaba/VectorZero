@@ -2,9 +2,9 @@
 
 #include "TerrainPipeline.h"
 
-#include "CompiledShader/MeshResolveVS.h"
-#include "CompiledShader/TerrainBakePS.h"
-#include "CompiledShader/TerrainPS.h"
+#include "MeshResolveVS.h"
+#include "TerrainBakePS.h"
+#include "TerrainPS.h"
 #include "GraphicsDevice.h"
 #include "PixMarkers.h"
 

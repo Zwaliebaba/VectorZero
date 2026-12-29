@@ -22,7 +22,7 @@ The planets were already lit from the star on the map. `MapScreen` turns the wor
 - `Renderer` creates `m_starPipeline` from the shapes' vertex shader and `g_StarPS` with premultiplied alpha, as every other pipeline blends.
 - It creates `m_coronaPipeline` from the same two shaders with **additive** blending: colour `ONE + ONE`, and alpha `ZERO + ONE`, so the target's alpha is kept.
 - `DrawList::FillPhotosphere` adds an instance of kind 15, `Photosphere`, in a batch of its own kind, `BatchKind::Stars`. `DrawList::AddCorona` adds one of kind 16, `Corona`, in `BatchKind::Coronas`. `Append` keeps both batch kinds.
-- `NeuronClient.vcxproj` compiles the shader by `FXCompile` at shader model 6.7, with warnings as errors, as the other five are compiled. Its header, `CompiledShader/StarPS.h`, is build output that only `Renderer.cpp` includes.
+- `NeuronClient.vcxproj` compiles the shader by `FXCompile` at shader model 6.7, with warnings as errors, as the other five are compiled. Its header, `CompiledShader/<Configuration>/StarPS.h`, is build output that only `Renderer.cpp` includes.
 
 One shader draws both kinds, chosen by the kind, so the two share their noise. A branch on a value that is the same for every pixel of an instance costs nothing measurable.
 
