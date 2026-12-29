@@ -100,7 +100,7 @@
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /arch:AVX2 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;$(ProjectDir)CompiledShader\$(Configuration);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <Optimization>Disabled</Optimization>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
@@ -122,7 +122,7 @@
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /arch:armv8.7 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;$(ProjectDir)CompiledShader\$(Configuration);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <Optimization>Disabled</Optimization>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
@@ -144,7 +144,7 @@
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /arch:AVX2 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;$(ProjectDir)CompiledShader\$(Configuration);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <Optimization>MaxSpeed</Optimization>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -168,7 +168,7 @@
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /arch:armv8.7 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;$(ProjectDir)CompiledShader\$(Configuration);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <Optimization>MaxSpeed</Optimization>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -267,7 +267,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -279,7 +279,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -291,7 +291,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -303,7 +303,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -315,7 +315,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -327,7 +327,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -339,7 +339,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -351,7 +351,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -363,7 +363,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -375,7 +375,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -387,7 +387,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -399,7 +399,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -411,7 +411,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -423,7 +423,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -435,7 +435,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -447,7 +447,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -459,7 +459,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -471,7 +471,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>
@@ -483,7 +483,7 @@
       <EntryPointName>main</EntryPointName>
       <TreatWarningAsError>true</TreatWarningAsError>
       <VariableName>g_%(Filename)</VariableName>
-      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\$(Configuration)\%(Filename).h</HeaderFileOutput>
       <ObjectFileOutput>
       </ObjectFileOutput>
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">/Qembed_debug %(AdditionalOptions)</AdditionalOptions>

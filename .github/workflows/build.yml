@@ -531,7 +531,7 @@ jobs:
   # Its own job, and not a step after the tests on the x64 leg, so that the two longest things in
   # the pipeline run side by side on separate machines instead of one after the other on the same
   # four cores. It needs from the build only what the build generates: the shader headers under
-  # NeuronClient\CompiledShader, which Renderer.cpp includes. So it compiles those, not the
+  # NeuronClient\CompiledShader\Debug, which Renderer.cpp includes. So it compiles those, not the
   # solution, and lints the whole tree.
   #
   # A compile error is still reported as a compile error, by the Windows job beside this one. Here
@@ -712,7 +712,7 @@ jobs:
             }
             exit $shaderExitCode
           }
-          $headers = @(Get-ChildItem -Path . -Recurse -Filter '*.h' -File | Where-Object { $_.DirectoryName -match '\\CompiledShader$' })
+          $headers = @(Get-ChildItem -Path . -Recurse -Filter '*.h' -File | Where-Object { $_.DirectoryName -match '\\CompiledShader\\Debug$' })
           Write-Output "$($headers.Count) shader header(s) compiled"
 
       # The keys of the files found clean before (ADR-075). Not on a push to main: main lints every file afresh and

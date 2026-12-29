@@ -30,7 +30,7 @@ Development is otherwise paused, so the work stays in views and shaders, and cha
 - `DrawList::FillSurface` adds a shape instance in a batch of its own kind, `BatchKind::Surfaces`.
 - The renderer binds that batch's pipeline and draws from the shapes' buffer.
 - `DrawList::Append` keeps the batch kind.
-- `NeuronClient.vcxproj` compiles the shader by `FXCompile`, as the other four are compiled. Its header, `CompiledShader/PlanetPS.h`, is build output. `Renderer.cpp` includes it and nothing else does (AGENTS.md section 2).
+- `NeuronClient.vcxproj` compiles the shader by `FXCompile`, as the other four are compiled. Its header, `CompiledShader/<Configuration>/PlanetPS.h`, is build output. `Renderer.cpp` includes it and nothing else does (AGENTS.md section 2).
 
 **The surface is noise alone, with no image.**
 - Five octaves of value noise, warped by three more fields, give the height: ocean below a threshold, land above it.

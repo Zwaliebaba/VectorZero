@@ -69,6 +69,7 @@ def Expand(value, project):
   replacements = {
     '$(SolutionDir)': str(ROOT) + os.sep,
     '$(ProjectDir)': str(project.parent) + os.sep,
+    '$(Configuration)': 'Debug',
     '$(VCInstallDir)': os.environ.get('VCINSTALLDIR', ''),
   }
   for macro, text in replacements.items():

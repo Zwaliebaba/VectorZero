@@ -424,12 +424,12 @@ def CheckSource(path):
 
 def CheckIncludePath(where, delimiter, target):
   """A header of another project is reached through the include directories ADR-001 allows, never by a path: a path
-  would reach a project the includer may not reference, and no edge or include directory would show it. A quoted
-  include names a directory only for the generated shader headers (AGENTS.md section 2)."""
+  would reach a project the includer may not reference, and no edge or include directory would show it. A generated
+  shader header is included by its name too: a path would find one configuration's in another's build (AGENTS.md section 2)."""
   parts = re.split(r'[/\\]', target)
   if len(parts) == 1:
     return
-  if delimiter == '"' and not (len(parts) == 2 and parts[0] == 'CompiledShader'):
+  if delimiter == '"':
     Problem(where, f'includes "{target}" by a path; include the header by its name alone (ADR-001)')
   elif delimiter == '<' and (parts[0] == '..' or parts[0] in ALLOWED_REFERENCES):
     Problem(where, f'includes <{target}>, a project\'s header by a path; include it by its name alone (ADR-001)')

@@ -53,6 +53,10 @@ def PlantAngleInclude(tree):
   Edit(tree / 'NeuronClient' / 'Camera.cpp', '#include "pch.h"\r\n', '#include "pch.h"\r\n\r\n#include <GameLogic/Universe.h>\r\n')
 
 
+def PlantShaderHeaderByPath(tree):
+  Edit(tree / 'NeuronClient' / 'Renderer.cpp', '#include "PlanetPS.h"', '#include "CompiledShader/PlanetPS.h"')
+
+
 def PlantConflictMarkers(tree):
   # Built from parts, so that this file holds no marker of its own at the start of a line.
   ours, middle, theirs = '<' * 7, '=' * 7, '>' * 7
@@ -91,6 +95,7 @@ CASES = [
   ('GameLogic on GameApp\'s include path', PlantIncludeDirectory, 'includes from GameLogic'),
   ('the whole solution on NeuronClient\'s include path', PlantSolutionDirectory, 'puts the whole solution on the include path'),
   ('a GameApp source including a GameLogic header by a relative path', PlantRelativeInclude, '"../GameLogic/World.h" by a path'),
+  ('a generated shader header included by a path', PlantShaderHeaderByPath, '"CompiledShader/PlanetPS.h" by a path'),
   ('a NeuronClient source including <GameLogic/Universe.h>', PlantAngleInclude, '<GameLogic/Universe.h>, a project\'s header by a path'),
   ('merge conflict markers left in the plan', PlantConflictMarkers, 'holds a merge conflict marker'),
   ('a model the executable does not copy', PlantMissingModel, 'does not copy GameData/Models/ArrayTip.glb'),
