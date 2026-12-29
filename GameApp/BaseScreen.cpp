@@ -77,12 +77,35 @@ constexpr float SURFACE_WORK_STEP = 0.5f;                // a further works on a
 // A work on the surface is a point of light some 850 km off: these are pixels, not millimetres, so it does not grow with
 // the screen's density.
 constexpr float SURFACE_WORK_BELOW_PIXELS = 2.0f;
+// The leaning view (D455).
+constexpr double LEAN_LEAST_ROOM_MILLIMETERS = 60.0;            // a room narrower or lower than this keeps the upright station
+constexpr double LEAN_MARGIN_MILLIMETERS = 3.0;                 // between the station's outline and its room's edge
+constexpr float LEAN_WORK_SHARE = 0.14f;                        // how far in from the room's side a work stands, of the room's width
+constexpr float LEAN_WORK_STEP = 0.12f;                         // a further works on a side stands this much farther in
+constexpr std::array<float, 2> LEAN_WORK_DOWN = {0.62f, 0.55f}; // left and right: from the horizon there to the room's foot
+constexpr float TAG_MARK_SHARE = 0.30f;                         // a tag's mark, half its size, of a touch target
+constexpr float TAG_PLATE_ALPHA = 0.80f;
+constexpr double TAG_CORNER_MILLIMETERS = 0.5;
+constexpr double TAG_NODE_MILLIMETERS = 0.8;         // half the square a leader ends in
+constexpr double TAG_ELBOW_MILLIMETERS = 2.5;        // how far a leader runs level from its tag
+constexpr double TAG_LEAST_LEADER_MILLIMETERS = 7.0; // a tag stands no nearer what it names
+constexpr double TAG_WIDTH_STEP_MILLIMETERS = 4.0;
+constexpr float STATION_BODY_COST = 400.0f; // what a tag over a section's body costs its place, and over its arms or a ship
+constexpr float STATION_REACH_COST = 30.0f;
+constexpr float SHIP_COST = 300.0f;
+constexpr int SIDE_SHADE_BANDS = 48; // the shade under the words at the left, in steps too small to see
+constexpr float SIDE_SHADE_ALPHA = 0.66f;
+constexpr float SIDE_SHADE_FULL_SHARE = 0.55f;   // of its width at its full strength, before it fades
+constexpr float SIDE_SHADE_PAST_SPACINGS = 3.0f; // how far past the panels it reaches
+constexpr float RAIL_SHADE_ALPHA = 0.72f;
 constexpr float SURFACE_WORK_LAMP_PIXELS = 1.5f;
 constexpr float SURFACE_WORK_GLOW_PIXELS = 5.0f;
 // A siege (C-17): where its raiders are seen, as shares of the station's box across and down, and how often its fire
 // lands on a built Shield. One strike in six seconds keeps the screen at the drift's pace (D306) but for the second
 // each strike is seen.
 constexpr std::array<std::array<float, 2>, 3> SIEGE_RAIDER_PLACES = {{{0.10f, 0.08f}, {0.94f, 0.20f}, {0.09f, 0.90f}}};
+// The same round the leaning station (D455), which leaves the box's upper left and lower right free.
+constexpr std::array<std::array<float, 2>, 3> SIEGE_RAIDER_PLACES_LEANING = {{{0.12f, 0.08f}, {0.95f, 0.62f}, {0.40f, 0.04f}}};
 constexpr std::int64_t SIEGE_STRIKE_MILLISECONDS = 6'000;
 // A raid on its way (D427): the first is seen on the side of the siege's second raider, the next across from it. Each
 // moves with the time it has left from far out, high in the box, to just short of where a siege's raider stands.
@@ -90,13 +113,14 @@ constexpr std::size_t INBOUND_SHOWN = 2;
 constexpr std::array<float, 2> INBOUND_FAR_PLACE = {0.70f, 0.03f};
 constexpr std::array<float, 2> INBOUND_NEAR_PLACE = {0.90f, 0.17f};
 constexpr float INBOUND_STAR_MILLIMETERS = 0.6f;
-constexpr float INBOUND_RING_STARS = 3.5f;  // the ring round it, in the star's size
-constexpr float INBOUND_LABEL_FROM = 0.86f; // of the box from its far side, where a label starts: beside the station's panels
-constexpr float INBOUND_FAR_SHARE = 0.55f;  // of the star's size, when first seen
-constexpr float SIEGE_STRIKE_LOWEST = 0.2f; // of the capsule's straight length: strikes land between this and its mirror
-constexpr float TITLE_NAME_EMS = 1.9f;      // the base's name in the title block: about half its 3.8 em of before D313
-constexpr float TITLE_NAME_LINES = 2.0f;    // the height the name's line takes, in body lines, LIVE beside it
-constexpr float HOLLIN_SHADE = 0.55f;       // how bright Hollin is drawn behind the station, and so how much it lights the view
+constexpr float INBOUND_RING_STARS = 3.5f;          // the ring round it, in the star's size
+constexpr float INBOUND_LABEL_FROM = 0.86f;         // of the box from its far side, where a label starts: beside the station's panels
+constexpr float INBOUND_LABEL_FROM_LEANING = 0.62f; // the same beside the leaning station, whose head is at the other side
+constexpr float INBOUND_FAR_SHARE = 0.55f;          // of the star's size, when first seen
+constexpr float SIEGE_STRIKE_LOWEST = 0.2f;         // of the capsule's straight length: strikes land between this and its mirror
+constexpr float TITLE_NAME_EMS = 1.9f;              // the base's name in the title block: about half its 3.8 em of before D313
+constexpr float TITLE_NAME_LINES = 2.0f;            // the height the name's line takes, in body lines, LIVE beside it
+constexpr float HOLLIN_SHADE = 0.55f;               // how bright Hollin is drawn behind the station, and so how much it lights the view
 // The ships at the station (C-18): the glide to the Dock and back, how long the trader's ship is seen at a berth after
 // it docks (D125), and the index it is known by there, which no ship of the base's has.
 constexpr std::int64_t DOCK_GLIDE_MILLISECONDS = 1'200;
@@ -1951,7 +1975,7 @@ void BaseScreen::ReadStationDrag(const NeuronClient::Ui& _ui, const Rect& _regio
   }
 }
 
-void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const StationCamera& _camera, double _turnRadians,
+void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, bool _leaning, const StationCamera& _camera, double _turnRadians,
                            std::vector<NeuronClient::MeshInstance>& _instances)
 {
   // A siege's raiders standing off beyond the station at their true scale (D302), at RAIDER_STANDOFF_METERS, placed to
@@ -1967,7 +1991,7 @@ void BaseScreen::ShowSiege(const BaseSnapshot& _base, const Rect& _box, const St
     return;
   }
   std::vector<std::array<float, 3>> standing;
-  for (const std::array<float, 2>& seen : SIEGE_RAIDER_PLACES)
+  for (const std::array<float, 2>& seen : _leaning ? SIEGE_RAIDER_PLACES_LEANING : SIEGE_RAIDER_PLACES)
   {
     const Point at = {_box.left + _box.Width() * seen[0], _box.top + _box.Height() * seen[1]};
     const std::array<float, 3> world = _camera.WorldAt(at, RAIDER_STANDOFF_METERS);
@@ -2210,7 +2234,7 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
     instance.part = static_cast<std::uint32_t>(*found);
     instance.world = _world;
     instance.lamp = 1.0f;                                    // its running lights
-    instance.flags = NeuronClient::MESH_INSTANCE_HIGHLIGHTS; // a finish as the station's, for its wear to break up (D455)
+    instance.flags = NeuronClient::MESH_INSTANCE_HIGHLIGHTS; // a finish as the station's, for its wear to break up (D458)
     _instances.push_back(instance);
     return &_instances.back();
   };
@@ -2283,7 +2307,7 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
 }
 
 std::optional<RailJump> BaseScreen::ShowInbound(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const Rect& _region, float _areaTop,
-                                                const Rect& _box, std::span<const Rect> _marks, float _seen)
+                                                const Rect& _box, bool _leaning, std::span<const Rect> _marks, float _seen)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   std::optional<RailJump> jump;
@@ -2302,7 +2326,8 @@ std::optional<RailJump> BaseScreen::ShowInbound(NeuronClient::Ui& _ui, const Bas
     const float along = way > 0.0 ? static_cast<float>(std::clamp(gone / way, 0.0, 1.0)) : 1.0f;
     const float across = std::lerp(INBOUND_FAR_PLACE[0], INBOUND_NEAR_PLACE[0], along);
     const float down = std::lerp(INBOUND_FAR_PLACE[1], INBOUND_NEAR_PLACE[1], along);
-    const bool right = index == 0;
+    // The leaning station's head stands at the upper right, so the first to come is seen across from it.
+    const bool right = (index == 0) != _leaning;
     const Point at = {_box.left + _box.Width() * (right ? across : 1.0f - across), _box.top + _box.Height() * down};
 
     const float star = std::max(2.0f, _ui.Pixels(INBOUND_STAR_MILLIMETERS)) * std::lerp(INBOUND_FAR_SHARE, 1.0f, along);
@@ -2326,7 +2351,7 @@ std::optional<RailJump> BaseScreen::ShowInbound(NeuronClient::Ui& _ui, const Bas
       std::max(_ui.Measure(raid.name, nameStyle, _region.Width()).width, _ui.Measure(when, whenStyle, _region.Width()).width) + 2.0f;
     // Beside the station and clear of the marks: under its star, or over it; the station's own share of its box is kept
     // free. Where neither has room, as on a phone, one line on its pill over the station.
-    const float free = _box.Width() * INBOUND_LABEL_FROM;
+    const float free = _box.Width() * (_leaning ? INBOUND_LABEL_FROM_LEANING : INBOUND_LABEL_FROM);
     const float left = right ? std::max(at.x - width * 0.5f, _box.left + free) : std::min(at.x + width * 0.5f, _box.right - free) - width;
     const auto clear = [&](const Rect& _label)
     {
@@ -2425,6 +2450,80 @@ void BaseScreen::Hear(const StationPlan& _plan, const StationCamera& _camera, do
   }
 }
 
+void BaseScreen::ShadeSides(NeuronClient::Ui& _ui, const Rect& _sky, float _leftUntil, float _rightFrom, float _share)
+{
+  const Color ground = _ui.Colors().background;
+  const float wide = _leftUntil - _sky.left;
+  float from = _sky.left;
+  for (int band = 0; band < SIDE_SHADE_BANDS && wide > 0.0f; ++band)
+  {
+    const float at = static_cast<float>(band) / static_cast<float>(SIDE_SHADE_BANDS);
+    const float left = 1.0f - std::max(0.0f, (at - SIDE_SHADE_FULL_SHARE) / (1.0f - SIDE_SHADE_FULL_SHARE));
+    // Whole pixels, so that no two bands share one.
+    const float until = std::round(_sky.left + wide * static_cast<float>(band + 1) / static_cast<float>(SIDE_SHADE_BANDS));
+    _ui.Draw().FillRect({from, _sky.top, until, _sky.bottom},
+                        ground.WithAlpha(SIDE_SHADE_ALPHA * left * left * (3.0f - 2.0f * left) * _share));
+    from = until;
+  }
+  if (_sky.right > _rightFrom)
+  {
+    _ui.Draw().FillRect({_rightFrom, _sky.top, _sky.right, _sky.bottom}, ground.WithAlpha(RAIL_SHADE_ALPHA * _share));
+  }
+}
+
+std::vector<TagObstacle> BaseScreen::StationObstacles(const StationPlan& _plan, std::span<const ShipBerth> _ships,
+                                                      const StationCamera& _camera, double _turnRadians)
+{
+  // Rounds along the station's axis, as wide as each section's body and as its arms reach, and one on each ship.
+  std::vector<TagObstacle> obstacles;
+  const float pixelsPerMeter = _camera.FocalPixels() / static_cast<float>(std::max(1.0, _camera.Distance()));
+  constexpr int ALONG = 4;
+  for (const StationSection& section : _plan.sections)
+  {
+    for (int step = 0; step <= ALONG; ++step)
+    {
+      const float height = section.footMeters + section.heightMeters * static_cast<float>(step) / static_cast<float>(ALONG);
+      const Point at = _camera.ScreenAt({0.0f, height, 0.0f});
+      obstacles.push_back({at, section.coreMeters * pixelsPerMeter, STATION_BODY_COST});
+      obstacles.push_back({at, section.reachMeters * pixelsPerMeter * 0.8f, STATION_REACH_COST});
+    }
+  }
+  const NeuronClient::MeshTransform turned = NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, _turnRadians);
+  for (const ShipBerth& ship : _ships)
+  {
+    const NeuronClient::MeshTransform world = NeuronClient::MeshThen(ship.world, turned);
+    const HullSize size = HullSizeOf(ship.hull);
+    for (const float along : {-0.33f, 0.0f, 0.33f})
+    {
+      obstacles.push_back({_camera.ScreenAt(NeuronClient::MeshPointAt(world, {0.0f, 0.0f, along * size.lengthMeters})),
+                           std::max(size.halfWidthMeters, size.lengthMeters / 6.0f) * pixelsPerMeter, SHIP_COST});
+    }
+  }
+  return obstacles;
+}
+
+const std::vector<StationTagPlace>& BaseScreen::TagPlaces(std::span<const StationTag> _tags, const Rect& _region,
+                                                          std::span<const TagObstacle> _obstacles, const NeuronClient::Ui& _ui)
+{
+  // Placed again only when something they are placed by has changed, since it is a search.
+  std::vector<float> by = {_region.left, _region.top, _region.right, _region.bottom};
+  for (const StationTag& tag : _tags)
+  {
+    by.insert(by.end(), {tag.target.x, tag.target.y, tag.size.width, tag.size.height});
+  }
+  for (const TagObstacle& obstacle : _obstacles)
+  {
+    by.insert(by.end(), {obstacle.at.x, obstacle.at.y, obstacle.radius, obstacle.cost});
+  }
+  if (by != m_tagsPlacedBy)
+  {
+    m_tagPlaces =
+      PlaceStationTags(_tags, _region, _obstacles, _ui.Pixels(STATION_CALLOUT_GAP_MILLIMETERS), _ui.Pixels(TAG_LEAST_LEADER_MILLIMETERS));
+    m_tagsPlacedBy = std::move(by);
+  }
+  return m_tagPlaces;
+}
+
 std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect& _area, float _clearRight,
                                                 const BaseSnapshot& _base)
 {
@@ -2448,7 +2547,18 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     Point target;
     Point at;
     Rect label;
+    Point leaves; // where its leader leaves its tag, in the leaning view
   };
+  // A screen with room for it has the leaning view (D455), each callout a tag of a few words close to what it names; a
+  // phone, and any narrower room, has the upright station between its marks.
+  const Rect clearRegion = [&]
+  {
+    const Rect inner = _area.Inflated(-spacing * 0.5f);
+    return Rect{std::max(inner.left, _clearRight + spacing), inner.top, inner.right, inner.bottom};
+  }();
+  const bool leaning = _ui.Class() != NeuronClient::SizeClass::OneColumn &&
+                       clearRegion.Width() >= _ui.Pixels(LEAN_LEAST_ROOM_MILLIMETERS) &&
+                       clearRegion.Height() >= _ui.Pixels(LEAN_LEAST_ROOM_MILLIMETERS);
   std::vector<Callout> callouts;
   for (std::size_t section = plan.sections.size(); section-- > 0;)
   {
@@ -2479,7 +2589,8 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   // and the columns would leave the station a third of its width: the labels stand only in a desktop's area (D324).
   const bool labelColumns =
     _ui.Class() == NeuronClient::SizeClass::ThreePanes && _area.Width() >= _ui.Pixels(STATION_LABEL_AREA_MILLIMETERS);
-  const float mark = std::max(_ui.TargetPixels() * 0.5f, _ui.Pixels(STATION_MARK_MILLIMETERS));
+  const float mark =
+    leaning ? _ui.TargetPixels() * TAG_MARK_SHARE : std::max(_ui.TargetPixels() * 0.5f, _ui.Pixels(STATION_MARK_MILLIMETERS));
   const TextStyle bold = BoldBody(_ui);
   TextStyle boldCenter = bold;
   boldCenter.align = NeuronClient::TextAlign::Center;
@@ -2531,8 +2642,13 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   bool labels = false;
   std::array<std::size_t, 2> columns = {1, 1}; // left, right
   bool oneSide = false;                        // every mark to the left of the station
+  if (leaning)
   {
-    const Rect clear = {std::max(region.left, _clearRight + spacing), region.top, region.right, region.bottom};
+    region = clearRegion;
+  }
+  else
+  {
+    const Rect& clear = clearRegion;
     // Each way in turn: the clear region with labels, without, and with every mark on one side of the station, as when
     // a sheet leaves a narrow room; then the whole area.
     struct Try
@@ -2603,10 +2719,11 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   m_turn.Advance(m_clockMilliseconds);
 
   const float leftColumns = columnWidth(true, columns[0], labels);
-  const Rect spireBox = {
-    region.left + leftColumns, region.top + mark,
-    std::max(region.left + leftColumns + 1.0f, region.right - (oneSide ? gap : columnWidth(false, columns[1], labels))),
-    std::max(region.top + mark + 1.0f, limbTop - spacing)};
+  const Rect spireBox =
+    leaning ? region.Inflated(-_ui.Pixels(LEAN_MARGIN_MILLIMETERS))
+            : Rect{region.left + leftColumns, region.top + mark,
+                   std::max(region.left + leftColumns + 1.0f, region.right - (oneSide ? gap : columnWidth(false, columns[1], labels))),
+                   std::max(region.top + mark + 1.0f, limbTop - spacing)};
   // The ships at the station (C-18), and the camera at rest and on its way to the Dock, where they wait large (D302).
   // The glide moves the camera, so the light, Hollin and the sky stay where they are in the world and are seen from
   // where it has gone; the body's limb, 200 km below, does not move for a few hundred metres of it.
@@ -2621,11 +2738,19 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   // At rest the camera frames the station and the ships waiting at it, and no more: a station with none is framed as it
   // was before it had ships. When one comes or goes the frame eases to its new size over the glide's time. At the Dock
   // the shot frames the Dock's places, empty or not, so the view there stays put as ships come and go.
-  const std::optional<StationReach> ships = EaseShipsReach(ShipsReach(waiting), plan);
+  const std::optional<StationReach> settled = ShipsReach(waiting);
+  const std::optional<StationReach> ships = EaseShipsReach(settled, plan);
   // The camera looks down by what puts the horizon where Cradle's station at the start has it in this box, so every
   // station, taller or shorter, over whichever body, keeps the same strip of the limb under it (C-20, ADR-047). Where
   // the box binds the station by its width, that line can fall below the area: the limb then stands on the area's foot.
   plan.pitchRadians = StationPitchOnLine(plan, spireBox, _ui.Bounds(), ships, _area.bottom - _ui.Pixels(LIMB_LEAST_MILLIMETERS));
+  // The upright camera of the same box: a star given by its bearing as the map's camera sees it is read level.
+  const StationCamera upright(plan, spireBox, _ui.Bounds(), ships);
+  if (leaning)
+  {
+    plan.lean = STATION_LEAN;
+  }
+  const double restTurn = leaning ? STATION_LEAN_REST_RADIANS : STATION_REST_RADIANS;
   const std::vector<ShipBerth> places = FramedBerths(plan, waiting);
   const StationCamera rest(plan, spireBox, _ui.Bounds(), ships);
   m_restDistance = rest.Distance();
@@ -2634,9 +2759,9 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   const std::optional<StationApproach> approach = m_handoff.has_value() && m_stationFrame.has_value()
                                                     ? std::optional<StationApproach>{ApproachFrom(*m_handoff, *m_stationFrame)}
                                                     : std::nullopt;
-  const StationCamera camera = approach.has_value() ? StationCamera(plan, spireBox, _ui.Bounds(), ships, *approach)
-                                                    : StationCamera(plan, spireBox, _ui.Bounds(), ships,
-                                                                    {DockShot(plan, places, STATION_REST_RADIANS), DockShare(), region});
+  const StationCamera camera =
+    approach.has_value() ? StationCamera(plan, spireBox, _ui.Bounds(), ships, *approach)
+                         : StationCamera(plan, spireBox, _ui.Bounds(), ships, {DockShot(plan, places, restTurn), DockShare(), region});
   const bool atRest = DockShare() <= 0.0f && !approach.has_value();
   // The marks come as the approach comes to rest.
   const float arrived = approach.has_value() ? std::clamp((approach->share - 0.8f) / 0.2f, 0.0f, 1.0f) : 1.0f;
@@ -2647,7 +2772,8 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     const std::array<float, 3> local = m_stationFrame->Local(m_stationFrame->star);
     return std::array<float, 4>{local[0], local[1], local[2], 0.0f};
   };
-  const std::array<float, 3> light = m_stationFrame.has_value() ? rest.SeenToward(starHere()) : StationStarSeen(rest, bearing);
+  const std::array<float, 3> light =
+    rest.SeenToward(m_stationFrame.has_value() ? starHere() : upright.WorldToward(StationStarSeen(upright, bearing)));
   m_layout.station = rest.Bounds();
   const float axisX = rest.ScreenAt({0.0f, 0.0f, 0.0f}).x;
   const Point bodyCenter = _area.Center();
@@ -2690,11 +2816,18 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   const float limbRadius = std::min((edge * edge + sag * sag) / (2.0f * sag), LIMB_LARGEST_RADIUS_PIXELS);
   const Point limbCenter = {axisX, horizonTop + limbRadius};
   m_layout.body = {limbCenter.x - limbRadius, limbCenter.y - limbRadius, limbCenter.x + limbRadius, limbCenter.y + limbRadius};
+  if (leaning)
+  {
+    // The leaning view's limb runs across the area at a slant, with the ground below it down to the area's foot.
+    const float highest = std::min(rest.HorizonAt(_area.left), rest.HorizonAt(_area.right));
+    m_layout.body = {_area.left, std::clamp(highest, _area.top, _area.bottom), _area.right, _area.bottom};
+  }
 
   // The system map's sky, laid on the station's camera (D307), dimmed by what of the view is lit: the ice's day side,
   // Hollin's at the brightness it is drawn, and the station's sections (D193). A drag turns the station and not the
   // camera, so the sky stays put with Hollin, the limb and the light.
-  const LitNearBody ice = {camera.NearBody(), seenLight, NeuronClient::Size{_ui.Bounds().Width(), _ui.Bounds().Height()}};
+  LitNearBody ice = {camera.NearBody(), seenLight, NeuronClient::Size{_ui.Bounds().Width(), _ui.Bounds().Height()}};
+  ice.view.relief = leaning; // the leaning view sees the ground from close enough for its craters (D456)
   {
     std::vector<LitDisc> discs;
     if (!m_offersSystem)
@@ -2725,7 +2858,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
                            Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, 1.0f}, seenLight[0], seenLight[1], seenLight[2]);
   }
   const SurfaceLook look = SurfaceFor(_base.place);
-  if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
+  if (!leaning && (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice))
   {
     _ui.Draw().FillGlow(limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f * arrived));
   }
@@ -2775,7 +2908,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   scene.fillColor = fill.color;
   scene.ambient = LinearFromDisplay(STATION_AMBIENT);
   scene.materials = m_station->palette;
-  const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
+  const double turnRadians = restTurn + m_turn.Radians();
   // The parts, the ships and the Shield in the station's own space, which its turn puts in the world: the lamps' shadow
   // maps are kept in that space, so a drag that turns the station makes none (ADR-078).
   std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, 0.0);
@@ -2818,13 +2951,17 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     }
   }
   ShowDockedShips(_ui, _base, plan, berths, camera, turnRadians, instances);
-  ShowSiege(_base, spireBox, camera, turnRadians, instances);
+  ShowSiege(_base, spireBox, leaning, camera, turnRadians, instances);
   ShowShield(_base, plan, camera, turnRadians, scene, instances);
   Hear(plan, camera, turnRadians);
   // The lamps' lights (ADR-078), each part lit by those that reach it; the lamp's share is each instance's.
   const StationLights lit = LightStation(*m_station, instances);
   _ui.Draw().DrawMeshes(scene, instances, lit.lights, lit.assignment.indices,
                         NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, turnRadians));
+  if (leaning)
+  {
+    ShadeSides(_ui, _sky, _clearRight + spacing * SIDE_SHADE_PAST_SPACINGS, _area.right, arrived);
+  }
 
   // The works on the surface (D296), small and lit on the limb below the station, each to the side of its callout and
   // clear of the marks beside the station. A further works on a side stands half a step farther out (D392).
@@ -2836,7 +2973,17 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     {
       continue;
     }
-    const float out = 1.0f + SURFACE_WORK_STEP * static_cast<float>(onSide[callout.left ? 0 : 1]++);
+    const auto nth = static_cast<float>(onSide[callout.left ? 0 : 1]++);
+    if (leaning)
+    {
+      // On the ground either side of the station, the nearer to the middle the farther the work is on its side.
+      const float in = LEAN_WORK_SHARE + LEAN_WORK_STEP * nth;
+      const float at = region.left + region.Width() * (callout.left ? in : 1.0f - in);
+      const float ground = std::max(rest.HorizonAt(at), region.top);
+      works[*callout.work] = {at, ground + (region.bottom - ground) * (callout.left ? LEAN_WORK_DOWN[0] : LEAN_WORK_DOWN[1])};
+      continue;
+    }
+    const float out = 1.0f + SURFACE_WORK_STEP * nth;
     const float x = axisX + (callout.left ? -1.0f : 1.0f) * spireBox.Width() * SURFACE_WORK_SHARE * out;
     works[*callout.work] = {x, rest.HorizonAt(x) + SURFACE_WORK_BELOW_PIXELS};
   }
@@ -2862,35 +3009,68 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
 
   // Each callout's target, which turning does not move: a section's is on the axis at its middle, out by its body on
   // the callout's side; a work's is the work.
-  for (Callout& callout : callouts)
+  const auto targetOf = [&](const Callout& _callout, const StationCamera& _seenBy)
   {
-    if (callout.work.has_value())
+    if (_callout.work.has_value())
     {
-      callout.target = works[*callout.work];
-      continue;
+      return works[*_callout.work];
     }
-    const StationSection& section = plan.sections[*callout.section];
+    const StationSection& section = plan.sections[_callout.section.value_or(0)];
     const float middle = section.footMeters + section.heightMeters * 0.5f;
     // A built Shield's callout ends on the rim of its coil nearest the keel, the structure the player sees (D313). The
     // coil is a ring about the axis, so neither a turn nor the camera's place round the station moves its rim off it.
-    if (callout.site == WALLS && _base.walls > 0)
+    if (_callout.site == WALLS && _base.walls > 0)
     {
       if (const std::optional<std::array<float, 3>> rim =
             ShieldCoilRim(*m_station, plan.heightMeters, std::min(_base.walls, SHIELD_TOP_LEVEL), ShieldDockBand(plan), middle,
-                          callout.left ? -1.0f : 1.0f);
+                          _callout.left ? -1.0f : 1.0f);
           rim.has_value())
       {
-        callout.target = camera.ScreenAt(*rim);
-        m_layout.wallsTarget = callout.target;
-        continue;
+        return _seenBy.ScreenAt(*rim);
       }
     }
-    const Point axis = camera.ScreenAt({0.0f, middle, 0.0f});
-    const float out = camera.ScreenAt({section.coreMeters, middle, 0.0f}).x - axis.x;
-    callout.target = {axis.x + (callout.left ? -out : out), axis.y};
+    const Point axis = _seenBy.ScreenAt({0.0f, middle, 0.0f});
+    if (leaning)
+    {
+      return axis;
+    }
+    const float out = _seenBy.ScreenAt({section.coreMeters, middle, 0.0f}).x - axis.x;
+    return Point{axis.x + (_callout.left ? -out : out), axis.y};
+  };
+  for (Callout& callout : callouts)
+  {
+    callout.target = targetOf(callout, camera);
     if (callout.site == WALLS)
     {
       m_layout.wallsTarget = callout.target;
+    }
+  }
+
+  if (leaning)
+  {
+    // The tags are placed by the frame the station settles in, and not by its ease or the glide to the Dock, so that none
+    // moves while the camera does; their leaders follow the camera.
+    const StationCamera still(plan, spireBox, _ui.Bounds(), settled);
+    std::vector<StationTag> tags;
+    for (const Callout& callout : callouts)
+    {
+      // A status counts down, so its width is taken in whole steps: a tag keeps its place from one minute to the next.
+      const float words =
+        std::max(_ui.Measure(callout.words.name, bold, _area.Width()).width,
+                 callout.words.status.empty() ? 0.0f : _ui.Measure(callout.words.status, regularCenter, _area.Width()).width);
+      const float widthStep = _ui.Pixels(TAG_WIDTH_STEP_MILLIMETERS);
+      tags.push_back({targetOf(callout, still),
+                      {std::ceil(words / widthStep) * widthStep + 2.0f * drawn + 3.0f * labelPad,
+                       std::max(_ui.TargetPixels(), 2.0f * lineHeight + labelPad)}});
+    }
+    const std::vector<StationTagPlace>& tagPlaces = TagPlaces(tags, region, StationObstacles(plan, waiting, still, restTurn), _ui);
+    for (std::size_t index = 0; index < callouts.size(); ++index)
+    {
+      Callout& callout = callouts[index];
+      callout.label = tagPlaces[index].plate;
+      callout.leaves = tagPlaces[index].end;
+      callout.left = callout.leaves.x > callout.label.Center().x;
+      callout.at = {callout.label.left + labelPad + drawn, callout.label.Center().y};
     }
   }
 
@@ -2903,6 +3083,10 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   }
   for (const bool left : {true, false})
   {
+    if (leaning)
+    {
+      break;
+    }
     std::vector<Callout*> side;
     for (Callout& callout : callouts)
     {
@@ -2970,17 +3154,30 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   for (const Callout& callout : callouts)
   {
     marks.push_back({callout.at.x - drawn, callout.at.y - drawn, callout.at.x + drawn, callout.at.y + drawn});
-    if (labels)
+    if (labels || leaning)
     {
       marks.push_back(callout.label);
     }
   }
-  const std::optional<RailJump> jump = ShowInbound(_ui, _base, region, _sky.top, spireBox, marks, seen);
+  const std::optional<RailJump> jump = ShowInbound(_ui, _base, region, _sky.top, spireBox, leaning, marks, seen);
   for (const Callout& callout : callouts)
   {
     if (seen <= 0.0f)
     {
       break;
+    }
+    if (leaning)
+    {
+      // An elbowed leader, level as it leaves the tag, to a small square on what it names.
+      const Color leader = theme.accent.WithAlpha((m_selected == callout.site ? 1.0f : 0.6f) * seen);
+      const float half = _ui.Pixels(TAG_NODE_MILLIMETERS);
+      const float turnOut = _ui.Pixels(TAG_ELBOW_MILLIMETERS);
+      const Point elbow = {callout.leaves.x + (callout.left ? turnOut : -turnOut), callout.leaves.y};
+      _ui.Draw().Line(callout.leaves, elbow, hairline, leader);
+      _ui.Draw().Line(elbow, callout.target, hairline, leader);
+      _ui.Draw().StrokeRect({callout.target.x - half, callout.target.y - half, callout.target.x + half, callout.target.y + half}, leader,
+                            hairline);
+      continue;
     }
     const Point from = {callout.at.x + (callout.left ? mark : -mark), callout.at.y};
     _ui.Draw().Line(from, callout.target, hairline, theme.mutedText.WithAlpha(0.75f * seen));
@@ -2999,18 +3196,24 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
       break;
     }
     const Point at = callout.at;
-    const Rect markRect = {at.x - mark, at.y - mark, at.x + mark, at.y + mark};
+    const Rect markRect = leaning ? callout.label : Rect{at.x - mark, at.y - mark, at.x + mark, at.y + mark};
     const bool walls = callout.site == WALLS;
+    const bool selected = m_selected == callout.site;
+    if (leaning)
+    {
+      _ui.Draw().FillRect(markRect, theme.background.WithAlpha(TAG_PLATE_ALPHA), _ui.Pixels(TAG_CORNER_MILLIMETERS));
+      _ui.Draw().StrokeRect(markRect, theme.accent.WithAlpha(selected ? 1.0f : 0.35f), hairline, _ui.Pixels(TAG_CORNER_MILLIMETERS));
+    }
     if (walls)
     {
       m_layout.walls = markRect;
-      DrawWallsMark(_ui, _base, at, mark, lineHeight, !labels);
+      DrawWallsMark(_ui, _base, at, mark, lineHeight, !labels && !leaning);
     }
     else
     {
       m_layout.siteMarks[callout.site] = markRect;
       m_layout.siteTargets[callout.site] = callout.target;
-      DrawSiteMark(_ui, _base, callout.site, at, mark, lineHeight, !labels);
+      DrawSiteMark(_ui, _base, callout.site, at, mark, lineHeight, !labels && !leaning);
     }
     // Without columns of labels, a selected mark's label stands beside it, toward the station (D304).
     Rect label = callout.label;
@@ -3019,12 +3222,11 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
       const float left = 1.0f - _ui.Progress(m_completedAt, NeuronClient::EMPHASIS_MILLISECONDS);
       _ui.Draw().StrokeCircle(at, mark * 1.4f, _ui.Pixels(0.3), theme.positive.WithAlpha(left));
     }
-    const bool selected = m_selected == callout.site;
     if (selected)
     {
       _ui.Selection(NeuronClient::MakeId("station-selection", callout.site), markRect);
     }
-    if (!labels && selected)
+    if (!labels && !leaning && selected)
     {
       const float width =
         std::max(_ui.Measure(callout.words.name, bold, _area.Width()).width,
@@ -3041,12 +3243,12 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
         label = {x, bottom - height, x + width, bottom};
       }
     }
-    if (labels || selected)
+    if (labels || leaning || selected)
     {
       const bool muted = walls && MarkStateOf(_base.walls) != ModuleMarkState::Built;
       // The desktop's columns of labels are plain text beside their marks (D313); a label shown for a selected mark,
       // where there are no columns, stands on its pill over the station.
-      if (!labels)
+      if (!labels && !leaning)
       {
         _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
       }
@@ -3059,6 +3261,14 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
         nameStyle.align = markRight ? NeuronClient::TextAlign::Trailing : NeuronClient::TextAlign::Leading;
         statusStyle.align = nameStyle.align;
       }
+      if (leaning)
+      {
+        // Beside the mark on its plate, one line or two, in the plate's middle.
+        nameStyle.align = NeuronClient::TextAlign::Leading;
+        statusStyle.align = NeuronClient::TextAlign::Leading;
+        const float height = (callout.words.status.empty() ? 1.0f : 2.0f) * lineHeight + labelPad;
+        label = {at.x + drawn + labelPad, at.y - height * 0.5f, label.right, at.y + height * 0.5f};
+      }
       const std::wstring& name = callout.words.name;
       _ui.LabelLine({label.left, label.top + labelPad * 0.5f, label.right, label.top + labelPad * 0.5f + lineHeight}, name, nameStyle,
                     name == L"+ Build" || name.starts_with(L"Build site") ? theme.accent
@@ -3069,7 +3279,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
         _ui.LabelLine({label.left, label.top + labelPad * 0.5f + lineHeight, label.right, label.bottom}, callout.words.status, statusStyle,
                       callout.words.statusColor);
       }
-      if (!walls)
+      if (!walls && !leaning)
       {
         m_layout.siteLabels[callout.site] = label;
       }
@@ -3080,7 +3290,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     }
 
     // The mark and its label each take a touch, so a finger on either opens the sheet.
-    const bool hasLabel = label.Width() > 0.0f;
+    const bool hasLabel = !leaning && label.Width() > 0.0f; // the leaning view's tag is one target, its plate
     const bool tapped = walls ? _ui.Area(NeuronClient::MakeId("base-walls"), markRect) ||
                                   (hasLabel && _ui.Area(NeuronClient::MakeId("base-walls-label"), label))
                               : _ui.Area(NeuronClient::MakeId("base-site", callout.site), markRect) ||

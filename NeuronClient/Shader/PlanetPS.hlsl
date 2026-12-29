@@ -8,7 +8,8 @@
 //   radius = palette * 4096 + seed, kind 13 with the light in front of the body, 14 behind it.
 // Kinds 19 and 20 are a body seen from close above it (C-19): the quad is the area to cover, the basis's right and up
 // are a pixel long, its toward's fourth part is the eye's distance from the body's centre in radii, and each pixel's
-// ray is followed down to the sphere, whose ground there is lit from its own normal.
+// ray is followed down to the sphere, whose ground there is lit from its own normal. A palette with RELIEF_SPAN added asks
+// for the ground's relief.
 
 struct ShapeVertex
 {
@@ -25,13 +26,14 @@ cbuffer Frame : register(b0)
 {
   float2 g_viewportPixels;
   float g_timeSeconds;
-  float g_spare;
+  float g_relief; // above 0 where a near surface that asks for it has its relief (D456)
   float4 g_right;
   float4 g_up;
   float4 g_toward;
 };
 
 static const float SEED_SPAN = 4096.0;
+static const float RELIEF_SPAN = 8.0; // what a packed palette carries on top of its own number for a ground with relief
 static const float NIGHT_FILL = 0.03; // the far disc's night fill, the light of its sky and its neighbours, in light (ADR-047)
 static const float3 NIGHT_COLOR = float3(0.62, 0.70, 0.85); // the night fill's colour, as the screen shows it
 static const float FACE_GAIN = 1.055; // a far disc's face in full sun over its palette, as approved: a floor of 0.035, daylight 1.02
@@ -273,6 +275,88 @@ float Minnaert(float _incidence, float _emission, float _k)
   return pow(saturate(_incidence), _k) * pow(max(_emission, 0.05), _k - 1.0);
 }
 
+// The relief of a solid body's ground seen from close (D456), on the unit sphere: basins with raised lips over five sizes,
+// some 3 to 100 km across on Cradle, and ridged broken plains between them over six. What is given is the height's
+// slope, worked out and not differenced, so that no pixel depends on its neighbours; a size a pixel cannot show is left
+// out. Tools/ScreenPreview/Render.py mirrors it.
+static const float CRATER_CELLS[5] = {13.0, 31.0, 74.0, 176.0, 400.0};      // cells a radius, one basin at the most in each
+static const float CRATER_SHARES[5] = {0.30, 0.34, 0.40, 0.45, 0.50};       // of the cells that hold one
+static const float CRATER_DEPTHS[5] = {0.085, 0.11, 0.13, 0.13, 0.12};      // of its radius
+static const float RIDGE_CELLS[6] = {14.0, 33.0, 75.0, 170.0, 390.0, 900.0};
+static const float RIDGE_SLOPES[6] = {0.028, 0.031, 0.034, 0.034, 0.034, 0.031};
+static const float RIDGE_CREST = 0.25;       // how far from its crest a ridge is rounded: sharp ones read as shingles
+static const float CRATER_LIP = 0.42;         // the lip's height over the ground, of the basin's depth
+static const float CRATER_FLOOR = 0.22;       // the share of a basin's radius squared that its flat floor takes
+static const float LIP_INSIDE = 0.13;         // how fast the lip falls to the basin and to the plain, of the radius
+static const float LIP_OUTSIDE = 0.18;
+static const float3 RELIEF_ICE = float3(0.84, 0.99, 1.14);
+static const float RELIEF_ICE_SHARE = 0.38;
+static const float RELIEF_ICE_LEVEL = 0.86;
+
+// Noise's own slope, the change of its value along each axis.
+float4 NoiseAndSlope(float3 _point)
+{
+  const int3 cell = int3(floor(_point));
+  const float3 f = frac(_point);
+  const float3 w = f * f * (3.0 - 2.0 * f);
+  const float3 dw = 6.0 * f * (1.0 - f);
+  float4 low;
+  float4 high;
+  [unroll] for (int corner = 0; corner < 4; ++corner)
+  {
+    const int3 at = cell + int3(corner & 1, corner >> 1, 0);
+    low[corner] = Hash(float3(at));
+    high[corner] = Hash(float3(at + int3(0, 0, 1)));
+  }
+  const float4 plane = lerp(low, high, w.z);
+  const float2 row = lerp(plane.xz, plane.yw, w.x);
+  const float4 rise = high - low;
+  const float2 riseRow = lerp(rise.xz, rise.yw, w.x);
+  return float4(lerp(plane.y - plane.x, plane.w - plane.z, w.y) * dw.x, (row.y - row.x) * dw.y,
+                lerp(riseRow.x, riseRow.y, w.y) * dw.z, lerp(row.x, row.y, w.y));
+}
+
+// The slope of the ground's height at _n, whose fourth part is what its craters multiply its colour by.
+float4 Relief(float3 _n, float3 _offset, float _scale)
+{
+  float3 slope = float3(0.0, 0.0, 0.0);
+  float shade = 1.0;
+  [unroll] for (int size = 0; size < 5; ++size)
+  {
+    const float shown = smoothstep(2.0, 8.0, _scale / CRATER_CELLS[size]);
+    [branch] if (shown > 0.0)
+    {
+      const float3 at = _n * CRATER_CELLS[size] + _offset + 13.7 * (float)size;
+      const float3 cell = floor(at);
+      [branch] if (Hash(cell + 11.3) < CRATER_SHARES[size])
+      {
+        const float3 center = 0.5 + (float3(Hash(cell), Hash(cell + 3.1), Hash(cell + 7.7)) - 0.5) * 0.3;
+        const float3 away = (at - cell - center) / (0.13 + 0.13 * Hash(cell + 1.9));
+        const float radius = max(length(away), 1e-4);
+        const float age = shown * (0.35 + 0.65 * Hash(cell + 17.0));
+        const float width = radius < 1.0 ? LIP_INSIDE : LIP_OUTSIDE;
+        const float past = (radius - 1.0) / width;
+        const float lip = exp(-past * past);
+        const float wall = radius < 1.0 && radius * radius > CRATER_FLOOR ? 2.0 * radius : 0.0;
+        slope += away / radius * (CRATER_DEPTHS[size] * age * (wall - CRATER_LIP * 2.0 * past / width * lip));
+        shade *= 1.0 + age * 0.10 * (lip - (radius < 0.8 ? 1.0 : 0.0));
+      }
+    }
+  }
+  [unroll] for (int fold = 0; fold < 6; ++fold)
+  {
+    const float shown = smoothstep(1.5, 6.0, _scale / RIDGE_CELLS[fold]);
+    [branch] if (shown > 0.0)
+    {
+      const float4 noise = NoiseAndSlope(_n * RIDGE_CELLS[fold] + _offset + 0.37 * RIDGE_CELLS[fold]);
+      const float fromCrest = 2.0 * noise.w - 1.0;
+      const float crest = 1.0 - abs(fromCrest);
+      slope -= noise.xyz * (RIDGE_SLOPES[fold] * shown * 4.0 * crest * clamp(fromCrest / RIDGE_CREST, -1.0, 1.0));
+    }
+  }
+  return float4(slope, shade);
+}
+
 // A body seen from close above it (kinds 19 and 20): the eye at the origin, the body's centre g_toward.w radii straight
 // down the frame's -y. Each pixel's ray meets the sphere or passes over its horizon; the ground it meets is laid out by
 // its normal in that frame and lit by Minnaert's law, Lambert's for solid ground. The body has no air (D194): the terminator is sharp, nothing glows
@@ -302,8 +386,10 @@ float4 NearSurface(ShapeVertex _vertex, float _kind)
   const float3 light = normalize(right * normalize(g_right.xyz) + up * normalize(g_up.xyz) + toward * g_toward.xyz);
 
   const float packed = floor(_vertex.parameters.x + 0.5);
-  const float palette = floor(packed / SEED_SPAN);
-  const float seed = packed - palette * SEED_SPAN;
+  const float marked = floor(packed / SEED_SPAN);
+  const bool relief = marked > RELIEF_SPAN - 0.5 && g_relief > 0.0;
+  const float palette = marked > RELIEF_SPAN - 0.5 ? marked - RELIEF_SPAN : marked;
+  const float seed = packed - marked * SEED_SPAN;
   const float3 seedOffset = frac(float3(seed * 0.1731, seed * 0.3713, seed * 0.5119)) * 97.0;
   float haze;
   float3 hazeColor;
@@ -312,9 +398,21 @@ float4 NearSurface(ShapeVertex _vertex, float _kind)
   float minnaert;
   // Pixels per radian of ground along the foreshortened direction, smallest at the horizon.
   const float scale = focal * saturate(-dot(ray, normal)) / max(t, 0.001);
-  const float3 ground = Surface(normal, palette, seedOffset, scale, light, haze, hazeColor, air, rimStrength, minnaert);
+  float3 ground = Surface(normal, palette, seedOffset, scale, light, haze, hazeColor, air, rimStrength, minnaert);
+  float3 facing = normal;
+  [branch] if (relief && palette < 3.5)
+  {
+    const float4 slope = Relief(normal, seedOffset, scale);
+    facing = normalize(normal - (slope.xyz - normal * dot(slope.xyz, normal)));
+    ground *= slope.w;
+    if (palette < 0.5)
+    {
+      // Cradle's old ice, greyer and a little darker than its far disc, for its slopes to be read by.
+      ground = lerp(ground, dot(ground, 1.0 / 3.0) * RELIEF_ICE, RELIEF_ICE_SHARE) * RELIEF_ICE_LEVEL;
+    }
+  }
   // In light: the ground's colour decoded, times the share of the sun it sends back.
-  const float3 lit = LinearFromDisplay(lerp(ground, hazeColor, haze)) * Minnaert(dot(normal, light), saturate(-dot(ray, normal)), minnaert);
+  const float3 lit = LinearFromDisplay(lerp(ground, hazeColor, haze)) * Minnaert(dot(facing, light), saturate(-dot(ray, normal)), minnaert);
   const float4 tint = LinearTint(_vertex.color);
   return float4(tint.rgb * lit, tint.a) * coverage;
 }

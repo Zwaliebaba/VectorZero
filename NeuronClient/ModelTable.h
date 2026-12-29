@@ -65,6 +65,15 @@ struct ModelMaterialLook
   float normalScale = 1.0f;
 };
 
+/// What a part's plain walls take of the station's plating, which repeats over them (ADR-079, D457): nothing, its panels, or
+/// its panels with their windows lit by the part's lamps.
+enum class ModelPlating : std::uint32_t
+{
+  None = 0,
+  Panels = 1,
+  Windows = 2
+};
+
 /// One part of the table: a run of the index table, and the box that holds it, in the part's own space.
 struct ModelPart
 {
@@ -78,6 +87,7 @@ struct ModelPart
   std::uint32_t firstLight = 0; // its lights, a run of the table's lights (ADR-078)
   std::uint32_t lightCount = 0;
   std::array<ModelMaterialLook, MODEL_SURFACE_COUNT> looks = {}; // by material, the six with a colour (ADR-079)
+  ModelPlating plating = ModelPlating::None;                     // what its plain walls take of the table's plating, if it has one
 
   /// Whether any of its materials has an image.
   [[nodiscard]] bool Textured() const noexcept
@@ -159,6 +169,13 @@ struct ModelTable
   std::vector<ModelLight> lights;
   /// Every part's images, read from their PNG, 8-bit RGBA, each once; a part's slots name them (ADR-079).
   std::vector<PngImage> images;
+  /// The plating's two among images, its colour with its windows' light in its alpha and its normals; none without it.
+  struct PlatingImages
+  {
+    std::uint32_t color = 0;
+    std::uint32_t relief = 0;
+  };
+  std::optional<PlatingImages> plating;
 
   /// Where the part with _partId is in parts, or nothing when the table has none.
   [[nodiscard]] std::optional<std::size_t> Find(std::uint32_t _partId) const noexcept;

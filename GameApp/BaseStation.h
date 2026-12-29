@@ -120,6 +120,18 @@ inline constexpr float SEAT_SHIP_OUT_METERS = 2.4f;
 /// to the whole degree where it is within a ten-thousandth of one, so that a turn held in singles reads as it was set.
 [[nodiscard]] StationGeometry StationGeometryOf(const NeuronClient::ModelTable* _table) noexcept;
 
+/// The base screen's leaning view, where the screen is wide enough for it (D455): the camera looks down close to the
+/// body's horizon and is rolled about its line of sight, so that the station, which stands upright on the body's vertical
+/// (D303), crosses the frame from the lower left to the upper right over the ground.
+struct StationLean
+{
+  double aboveHorizonRadians = 0.0; // how far over the body's horizon the camera's axis points
+  double rollRadians = 0.0;         // its roll about the axis; below 0 the station's head leans to the right
+  double fieldRadians = 0.0;        // its field, from the top of its own view to the bottom
+};
+inline constexpr StationLean STATION_LEAN = {0.5 * std::numbers::pi / 180.0, -30.0 * std::numbers::pi / 180.0,
+                                             28.0 * std::numbers::pi / 180.0};
+
 struct StationPlan
 {
   std::vector<StationSection> sections;                   // from the keel up
@@ -129,6 +141,7 @@ struct StationPlan
   double bodyRadiusMeters = STATION_BODY_RADIUS_METERS;   // the body under it (C-20)
   double orbitHeightMeters = STATION_ORBIT_HEIGHT_METERS; // its orbit's height above that body
   std::optional<double> pitchRadians; // how far its camera looks down, where a screen has chosen it (StationPitchOnLine)
+  std::optional<StationLean> lean;    // the camera's leaning view, where a screen has chosen it; it then sets the pitch
   StationGeometry geometry;           // the parts' Tops, sockets and points it was planned by
 };
 
@@ -315,6 +328,8 @@ inline constexpr double STATION_STAR_ELEVATION_DEGREES = 20.0;
 /// How far the station is turned about its axis at rest, so that its depth shows: the base screen's, and the arrival's,
 /// which hands over to it (C-19).
 inline constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0;
+/// The same in the leaning view (D455), whose camera looks from higher up.
+inline constexpr double STATION_LEAN_REST_RADIANS = 35.0 * std::numbers::pi / 180.0;
 
 /// The station's light (ADR-072): the star, the fill from the ice below (StationIceFill), and what reaches every face, as
 /// much as the planets' night side keeps (ADR-041). The star's is the light the body's ground is drawn in, so the hull and
@@ -377,7 +392,8 @@ struct StationLights
 [[nodiscard]] double HorizonDepressionRadians() noexcept;
 [[nodiscard]] double HorizonDepressionRadians(const StationPlan& _plan) noexcept;
 /// How far the camera looks down: the horizon's depression less half its field, so that the horizon lies on the foot of
-/// the camera's own view, under the station, 16.5 degrees for Cradle; or _plan's own pitch, where a screen has chosen it.
+/// the camera's own view, under the station, 16.5 degrees for Cradle; or _plan's own pitch, where a screen has chosen it;
+/// or its leaning view's, just over the horizon.
 [[nodiscard]] double StationPitchRadians() noexcept;
 [[nodiscard]] double StationPitchRadians(const StationPlan& _plan) noexcept;
 
@@ -464,7 +480,8 @@ inline constexpr double STATION_REST_DISTANCE_GUESS_METERS = 1'000.0;
 /// where the arms, the radiators and the booms are seen side on, and it frames the station in a box of the screen. The station's
 /// axis stands in the middle of the box and its foot on the box's foot; it fills the box's height or its width,
 /// whichever binds, and keeps that whichever way it is turned. The clip transform is the whole frame's, since the mesh
-/// pass draws over the whole frame (ADR-072).
+/// pass draws over the whole frame (ADR-072). In a plan's leaning view (D455) the camera is rolled, and the station's
+/// outline as it is then seen stands in the middle of the box, filling it as far as it can both ways.
 class StationCamera
 {
 public:
@@ -531,6 +548,8 @@ public:
   }
 
 private:
+  /// How far up or down the view the body's limb crosses the camera's axis, as a tangent, from this eye.
+  [[nodiscard]] double LimbTangent() const noexcept;
   /// The frame's clip from the camera's own, by the box's scale.
   void FrameClip() noexcept;
 
@@ -551,8 +570,9 @@ private:
   NeuronClient::Point m_frameMiddle; // the middle of the frame, which is the viewport the sky is drawn on
   NeuronClient::Rect m_frame;
   double m_aspect = 1.0;
-  double m_pitch = 0.0;                               // how far the camera looks down at rest
-  bool m_approaching = false;                         // on its approach from the map (C-20)
+  double m_pitch = 0.0;                                                      // how far the camera looks down at rest
+  double m_field = STATION_FIELD_OF_VIEW_DEGREES * std::numbers::pi / 180.0; // from the top of its own view to the bottom
+  bool m_approaching = false;                                                // on its approach from the map (C-20)
   double m_around = 1.0;                              // the station's reach round its middle, which the near and far planes keep
   double m_bodyRadius = STATION_BODY_RADIUS_METERS;   // the body under the station (C-20)
   double m_orbitHeight = STATION_ORBIT_HEIGHT_METERS; // and the station's height above it

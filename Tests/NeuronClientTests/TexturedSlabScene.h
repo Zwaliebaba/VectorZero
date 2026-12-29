@@ -14,7 +14,7 @@
 // Tools/StationModels/MakeTexturedSlab.py at the origin, its lamps lit, seen from 32 degrees round and 24 up, under the
 // low star of Design/Mockups/Station/Textured.png, 70 degrees round and 14 up, with a little light on every face and no
 // fill; with its lit rooms where that is asked for, so that the look is compared too (ADR-072), and with its
-// wear (D455). Without Windows.
+// wear (D458). Without Windows.
 namespace TexturedSlab
 {
 

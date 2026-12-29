@@ -32,7 +32,8 @@ cbuffer Instance : register(b1)
 // How a part's materials look (ADR-079), each its own: its emission's factor times its strength, the fourth its normal
 // map's scale; and which of the part's eighteen images it has, bit 3 x material + slot, base colour, emission and normal
 // map in turn. A part without images has no bit set. Each image's wraps, a code of 3 x u's + v's (Repeat 0, Clamp 1,
-// Mirror 2), four bits an image: image i in wraps[i / 8], from bit 4 x (i % 8).
+// Mirror 2), four bits an image: image i in wraps[i / 8], from bit 4 x (i % 8). Above the images' eighteen bits, LOOK_PLATED
+// and LOOK_WINDOWS: what the part's plain walls take of the station's plating (D457).
 struct PartLook
 {
   float4 emission[6];
@@ -83,6 +84,12 @@ SamplerState g_clampMirror : register(s5, space1);
 SamplerState g_mirrorRepeat : register(s6, space1);
 SamplerState g_mirrorClamp : register(s7, space1);
 SamplerState g_mirrorMirror : register(s8, space1);
+// The station's plating (D457), which the plain walls of its parts repeat: what multiplies their colour, sRGB, its alpha
+// where a window lets the light out; and their normals, red along the image and green down it.
+Texture2D<float4> g_platingColor : register(t0, space3);
+Texture2D<float4> g_platingRelief : register(t1, space3);
+static const uint LOOK_PLATED = 1u << 18;
+static const uint LOOK_WINDOWS = 1u << 19;
 static const uint SLOT_BASE_COLOR = 0;
 static const uint SLOT_EMISSION = 1;
 static const uint SLOT_NORMAL = 2;
@@ -139,6 +146,7 @@ struct MeshVertex
   float3 localNormal : LOCALNORMAL; // and the normal there
 };
 
+static const uint MATERIAL_HULL = 0;
 static const uint MATERIAL_PANEL = 1;
 static const uint MATERIAL_GLASS = 2;
 static const uint MATERIAL_LAMP = 3;
@@ -506,7 +514,7 @@ float Plating(float3 _local, float3 _localNormal, float3 _cover, out float _toEd
   return (1.0 + tone * plates) * (1.0 - GROOVE_DARK * (1.0 - (1.0 - inAcross) * (1.0 - inAlong)) * grooves);
 }
 
-// The wear (D455), where the scene asks for it: on hull and panel faces with an image, grime in patches of three sizes, dirt
+// The wear (D458), where the scene asks for it: on hull and panel faces with an image, grime in patches of three sizes, dirt
 // gathered at the plates' seams, paint chipped to metal at their edges, and a gloss that is each plate's own. It is all in
 // the part's own frame, reads no texture, and each size fades out before a pixel covers it. The radiators' slats, the
 // sheet's tile below the plain one, stay clean. Tools/ScreenPreview/Render.py mirrors it.
@@ -590,6 +598,29 @@ Worn Wear(float3 _base, float3 _local, float3 _cover, float _toEdge, float _age,
   return result;
 }
 
+// The plating's image repeats every PLATING_METERS over a wall, thirty-two courses of Plating's plates: across the two axes
+// of the part its normal looks least along, upright on the walls that stand (D457).
+static const float PLATING_METERS = 38.4;
+
+// Whether _uv is on one of the sheet's wall tiles, the jackets and the lined plate, which cover most of the hull: they take
+// the plating's colour over their own seams, and neither its relief nor its windows.
+bool WallTile(float2 _uv)
+{
+  const float2 tile = floor(_uv / PLAIN_TILE);
+  return (tile.y == 3.0 && tile.x >= 0.0 && tile.x < 3.0) || (tile.y == 0.0 && tile.x == 1.0);
+}
+
+// Which of the part's axes the image runs along, on a face whose normal there is _localNormal: _along to its right, _down
+// down it.
+void PlatingAxes(float3 _localNormal, out float3 _along, out float3 _down)
+{
+  const float3 size = abs(_localNormal);
+  const bool x = size.x >= size.y && size.x >= size.z;
+  const bool y = !x && size.y >= size.z;
+  _along = x ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+  _down = y ? float3(0.0, 0.0, 1.0) : float3(0.0, -1.0, 0.0);
+}
+
 // _light with its largest channel bent under the screen's white above SHOULDER, and its hue kept.
 float3 Shouldered(float3 _light)
 {
@@ -606,7 +637,9 @@ float4 main(MeshVertex _vertex) : SV_Target
   const float2 uvDx = ddx(_vertex.uv);
   const float2 uvDy = ddy(_vertex.uv);
   // And what the pixel covers of the part, along each of its axes, for the plating.
-  const float3 cover = abs(ddx(_vertex.local)) + abs(ddy(_vertex.local));
+  const float3 localDx = ddx(_vertex.local);
+  const float3 localDy = ddy(_vertex.local);
+  const float3 cover = abs(localDx) + abs(localDy);
   // The face's material's own images, each read only where it has one: a part without images draws as it did before them.
   const PartLook look = g_partLooks[g_part];
   const uint first = material * 3;
@@ -619,6 +652,13 @@ float4 main(MeshVertex _vertex) : SV_Target
   {
     base = lerp(g_materials[MATERIAL_PANEL].rgb, base, g_lamp);
   }
+  bool plated = false; // it takes the plating's colour
+  bool bare = false;   // and its relief and its windows as well
+  bool wears = false;
+  bool onPlates = false; // on the sheet's plain tile, where Plating's plates are
+  bool clean = false;
+  float toEdge = 0.0;
+  float age = 0.0;
   if ((look.images & (1u << (first + SLOT_BASE_COLOR))) != 0)
   {
     base *= PartImage(look, first + SLOT_BASE_COLOR, _vertex.uv, uvDx, uvDy);
@@ -626,17 +666,15 @@ float4 main(MeshVertex _vertex) : SV_Target
     {
       const bool column = _vertex.uv.x >= 0.0 && _vertex.uv.x < PLAIN_TILE;
       const bool plain = column && _vertex.uv.y >= 0.0 && _vertex.uv.y < PLAIN_TILE;
-      const bool clean = column && _vertex.uv.y >= PLAIN_TILE && _vertex.uv.y < 2.0 * PLAIN_TILE;
-      float toEdge = 0.0;
-      float age = 0.0;
+      const bool walls = (look.images & LOOK_PLATED) != 0;
+      wears = g_ambient.w > 0.0;
+      clean = column && _vertex.uv.y >= PLAIN_TILE && _vertex.uv.y < 2.0 * PLAIN_TILE;
+      bare = plain && walls;
+      plated = bare || (walls && material == MATERIAL_HULL && WallTile(_vertex.uv));
+      onPlates = plain;
       if (plain)
       {
         base *= Plating(_vertex.local, _vertex.localNormal, cover, toEdge, age);
-      }
-      [branch] if (g_ambient.w > 0.0)
-      {
-        worn = Wear(base, _vertex.local, cover, toEdge, age, plain, clean);
-        base = worn.base;
       }
     }
   }
@@ -646,6 +684,35 @@ float4 main(MeshVertex _vertex) : SV_Target
     normal = MappedNormal(face, _vertex.tangent, PartImage(look, first + SLOT_NORMAL, _vertex.uv, uvDx, uvDy), look.emission[material].w);
   }
   const float3 lamp = g_materials[MATERIAL_LAMP].rgb;
+  float window = 0.0;
+  [branch] if (plated)
+  {
+    float3 along;
+    float3 down;
+    PlatingAxes(_vertex.localNormal, along, down);
+    const float2 at = float2(dot(_vertex.local, along), dot(_vertex.local, down)) / PLATING_METERS;
+    const float2 atDx = float2(dot(localDx, along), dot(localDx, down)) / PLATING_METERS;
+    const float2 atDy = float2(dot(localDy, along), dot(localDy, down)) / PLATING_METERS;
+    const float4 plate = g_platingColor.SampleGrad(g_repeatRepeat, at, atDx, atDy);
+    base *= plate.rgb;
+    [branch] if (bare)
+    {
+      const float3 lean = g_platingRelief.SampleGrad(g_repeatRepeat, at, atDx, atDy).rgb * 2.0 - 1.0;
+      window = (look.images & LOOK_WINDOWS) != 0 ? plate.a : 0.0;
+      // The image's two ways in the world, laid on the face.
+      float3 alongWorld = float3(dot(g_worldRows[0].xyz, along), dot(g_worldRows[1].xyz, along), dot(g_worldRows[2].xyz, along));
+      float3 downWorld = float3(dot(g_worldRows[0].xyz, down), dot(g_worldRows[1].xyz, down), dot(g_worldRows[2].xyz, down));
+      alongWorld = normalize(alongWorld - face * dot(face, alongWorld));
+      downWorld = normalize(downWorld - face * dot(face, downWorld));
+      normal = normalize(normal * lean.z + alongWorld * lean.x + downWorld * lean.y);
+    }
+  }
+  // The wear lies over both platings, so that chipped metal is bare of their colours too.
+  [branch] if (wears)
+  {
+    worn = Wear(base, _vertex.local, cover, toEdge, age, onPlates, clean);
+    base = worn.base;
+  }
 
   // The ground's fill on a face whose normal makes cosine c with straight down, as a share of a face looking down's:
   // 1 - b - k + b c + k c^2, a fit to the integral over the cone the ground fills (ADR-072).
@@ -698,5 +765,7 @@ float4 main(MeshVertex _vertex) : SV_Target
     color += PartImage(look, first + SLOT_EMISSION, _vertex.uv, uvDx, uvDy) * look.emission[material].rgb *
              (g_lamp * (litRooms ? EMISSION_LEVEL : 1.0));
   }
+  // The plating's windows are lit as a part's emission is, in the lamps' own colour.
+  color += lamp * (window * g_lamp * (litRooms ? EMISSION_LEVEL : 1.0));
   return float4(saturate(litRooms ? Shouldered(color) : color), 1.0);
 }

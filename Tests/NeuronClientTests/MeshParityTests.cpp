@@ -390,7 +390,7 @@ public:
 
   TEST_METHOD(TheGamesPassAndThePreviewDrawTheWearAlike)
   {
-    // D455: the wear by MeshPS.hlsl on WARP and by the preview's copy of it, its noise from the same whole numbers. Where
+    // D458: the wear by MeshPS.hlsl on WARP and by the preview's copy of it, its noise from the same whole numbers. Where
     // the wear shows, the game's picture is far nearer the worn preview's than the clean one's.
     NeuronClient::GraphicsDevice device;
     Assert::IsTrue(device.Create(true), L"a WARP device");

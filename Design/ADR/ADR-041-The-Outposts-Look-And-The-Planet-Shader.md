@@ -275,3 +275,13 @@ Hollin uses the existing latitude, jet and turbulence fields to fold finer wisps
 Hollin's belts and fine clouds turn together around three vortices fixed in the body's frame. The arrival and Outpost views dim the disc with its colour alone. It stays opaque so stars and nebulae disappear behind it. Hollin has cloud decks only. Cradle's airless shell has no atmospheric rim. Dark seams divide broken plates, and the star lights paired ridges beside the refrozen faults. The same light picks out the walls of impact basins on Veil, Tessaly Reach and Marrow.
 
 Detail falls away as the ground turns edge-on. The far disc uses its projected radius times the cosine of the emission angle. The near view uses the focal length times that cosine divided by the distance along the ray in body radii. Both estimate pixels per radian of surface at the sample. The preview follows the same rules. The WARP zoom test compares matching surface normals in resolved patches of Hollin and Cradle.
+
+## Amended, 28 December 2026: the ground's relief under the leaning station (D456)
+
+From D455's camera the ground fills half the frame at a slant, and a surface of colour alone looked blurred. `PlanetPS` turns the ground's normal by craters of five sizes, from 13 to 400 cells a radius with at the most one in each, and ridges of six, from 14 to 900, as slopes worked out with the noise and not by differences. Each size fades out before it is finer than the pixels that show it. The ice's own colour is taken 38% of the way to a cold grey and to 86% of its light, on the ice shell alone. The limb stays the sphere's.
+
+**Asked for a draw at a time.** `NearBodyView::relief` puts `SURFACE_RELIEF_SPAN` on the palette the shape carries, and the base screen's leaning view alone sets it. `Renderer::SetRelief`, the planets' fourth constant, turns it off for the whole frame: `--dev --no-relief`.
+
+**Cost on a device: not measured.** Compiled by DXC 1.8.2505.1 for `ps_6_7` at `-O3`, the shader goes from 22,739 to 25,190 instructions of DXIL, and the ground covers about half the frame. If it is too dear for the tablet, the ground at rest does not change, so it can be drawn once into a texture as the sky is (D446).
+
+`Render.py` draws the same relief unless `SCREEN_PREVIEW_RELIEF=0`; `DrawListTests` holds the flag. No test draws it on WARP against the preview. The colour the light under the station takes from the ice (`ICE_MEAN_COLOR`) was not measured again.

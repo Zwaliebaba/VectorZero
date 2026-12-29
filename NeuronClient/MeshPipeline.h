@@ -290,6 +290,7 @@ private:
   };
   std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> m_textures; // the neutral three first
   std::vector<PartTextures> m_partTextures;                       // by part
+  std::array<UINT, 2> m_platingTextures = {0, 2};                 // the plating's colour and normals, or the neutral ones
   std::vector<TextureCopy> m_textureCopies;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_textureStaging;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_looks; // every part's materials' looks (PartLook), for the pixel shader

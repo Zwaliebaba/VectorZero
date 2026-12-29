@@ -100,6 +100,18 @@ constexpr Girth COLLAR_GIRTH = {7.0f, 13.0f};
 
 constexpr double FIELD_OF_VIEW_RADIANS = STATION_FIELD_OF_VIEW_DEGREES * PI / 180.0;
 
+/// _axis turned by _radians toward _other, square to it, both of unit length: a camera's axis after a roll.
+[[nodiscard]] std::array<double, 3> Rolled(const std::array<double, 3>& _axis, const std::array<double, 3>& _other,
+                                           double _radians) noexcept
+{
+  std::array<double, 3> turned = {};
+  for (std::size_t index = 0; index < 3; ++index)
+  {
+    turned[index] = std::cos(_radians) * _axis[index] + std::sin(_radians) * _other[index];
+  }
+  return turned;
+}
+
 using Vector = std::array<double, 3>;
 
 [[nodiscard]] double Dot(const Vector& _a, const Vector& _b) noexcept
@@ -364,6 +376,10 @@ double StationPitchRadians() noexcept
 
 double StationPitchRadians(const StationPlan& _plan) noexcept
 {
+  if (_plan.lean.has_value())
+  {
+    return HorizonDepressionRadians(_plan) - _plan.lean->aboveHorizonRadians;
+  }
   return _plan.pitchRadians.value_or(HorizonDepressionRadians(_plan) - FIELD_OF_VIEW_RADIANS * 0.5);
 }
 
@@ -1076,11 +1092,14 @@ MeshTransform LeavingBerth(const ShipBerth& _berth, double _seconds) noexcept
 
 StationShot DockShot(const StationPlan& _plan, std::span<const ShipBerth> _berths, double _turnRadians)
 {
-  // The camera at the Dock's axes: across, and up its view, which looks down by the pitch.
+  // The camera at the Dock's axes: across, and up its view, which looks down by the pitch and keeps its roll.
   const double orbit = DOCK_ORBIT_RADIANS;
   const double pitch = StationPitchRadians(_plan);
-  const std::array<double, 3> across = {std::cos(orbit), 0.0, -std::sin(orbit)};
-  const std::array<double, 3> up = {-std::sin(pitch) * std::sin(orbit), std::cos(pitch), -std::sin(pitch) * std::cos(orbit)};
+  const std::array<double, 3> level = {std::cos(orbit), 0.0, -std::sin(orbit)};
+  const std::array<double, 3> upright = {-std::sin(pitch) * std::sin(orbit), std::cos(pitch), -std::sin(pitch) * std::cos(orbit)};
+  const double roll = _plan.lean.has_value() ? _plan.lean->rollRadians : 0.0;
+  const std::array<double, 3> across = Rolled(level, upright, -roll);
+  const std::array<double, 3> up = Rolled(upright, level, roll);
   const MeshTransform turned = NeuronClient::MeshTurned(MeshAxis::Y, _turnRadians);
   std::vector<std::array<float, 3>> points;
 
@@ -1175,6 +1194,10 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   m_orbitHeight = _plan.orbitHeightMeters;
   const double pitchRadians = StationPitchRadians(_plan);
   m_pitch = pitchRadians;
+  if (_plan.lean.has_value())
+  {
+    m_field = _plan.lean->fieldRadians;
+  }
   const double boxWidth = std::max(1.0, static_cast<double>(_box.Width()));
   const double boxHeight = std::max(1.0, static_cast<double>(_box.Height()));
   const double aspect = boxWidth / boxHeight;
@@ -1195,7 +1218,7 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   const double height = std::max(1.0, static_cast<double>(_plan.heightMeters));
 
   // Stand back until the station would fill the box, more or less; the box's own scale below makes it exact.
-  const double viewPerMeter = 2.0 * std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
+  const double viewPerMeter = 2.0 * std::tan(m_field * 0.5);
   const double distance = std::max(height / viewPerMeter, 2.0 * reach / (aspect * viewPerMeter)) * 1.2;
   const std::array<double, 3> target = {0.0, height * 0.5, 0.0};
   const std::array<double, 3> eye = {0.0, target[1] + distance * std::sin(pitchRadians), distance * std::cos(pitchRadians)};
@@ -1205,10 +1228,19 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   // Near enough for the station and far enough for a siege's raiders standing off beyond it (C-17).
   const double around = std::hypot(height * 0.5, reach) * 1.5;
   m_around = around;
-  m_view = NeuronClient::MeshLookAt(eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, aspect, std::max(1.0, distance - around),
+  m_view = NeuronClient::MeshLookAt(eye, target, {0.0, 1.0, 0.0}, m_field, aspect, std::max(1.0, distance - around),
                                     distance + std::max(around, RAIDER_STANDOFF_METERS * 1.25));
   m_toward = Unit({0.0f, static_cast<float>(std::sin(pitchRadians)), static_cast<float>(std::cos(pitchRadians))});
   m_up = Unit({0.0f, static_cast<float>(std::cos(pitchRadians)), -static_cast<float>(std::sin(pitchRadians))});
+  if (_plan.lean.has_value())
+  {
+    const Vector right = Wide(m_right);
+    const Vector up = Wide(m_up);
+    m_right = Narrow(Rolled(right, up, -_plan.lean->rollRadians));
+    m_up = Narrow(Rolled(up, right, _plan.lean->rollRadians));
+    m_view = NeuronClient::MeshLookAt(eye, target, Wide(m_up), m_field, aspect, std::max(1.0, distance - around),
+                                      distance + std::max(around, RAIDER_STANDOFF_METERS * 1.25));
+  }
 
   // What the drums take in the camera's view, whichever way the station is turned.
   float lowX = std::numeric_limits<float>::max();
@@ -1221,8 +1253,17 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
     const float reachMeters = sweep.reachMeters;
     for (const float y : {sweep.footMeters, sweep.headMeters})
     {
-      for (const std::array<float, 3> point : {std::array<float, 3>{reachMeters, y, 0.0f}, std::array<float, 3>{-reachMeters, y, 0.0f},
-                                               std::array<float, 3>{0.0f, y, reachMeters}, std::array<float, 3>{0.0f, y, -reachMeters}})
+      // A rolled camera sees a drum's rim farthest out between its axes, so four more points of it are framed.
+      const float slant = _plan.lean.has_value() ? reachMeters * std::numbers::sqrt2_v<float> * 0.5f : 0.0f;
+      const std::array<std::array<float, 3>, 8> rim = {{{reachMeters, y, 0.0f},
+                                                        {-reachMeters, y, 0.0f},
+                                                        {0.0f, y, reachMeters},
+                                                        {0.0f, y, -reachMeters},
+                                                        {slant, y, slant},
+                                                        {-slant, y, slant},
+                                                        {slant, y, -slant},
+                                                        {-slant, y, -slant}}};
+      for (const std::array<float, 3>& point : std::span(rim).first(_plan.lean.has_value() ? 8 : 4))
       {
         const std::array<float, 4> seen = NeuronClient::MeshClipAt(m_view, point);
         lowX = std::min(lowX, seen[0]);
@@ -1246,6 +1287,18 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   m_footY = _box.bottom;
   m_footNdc = lowY;
   m_bounds = {m_centerX - m_scaleX * spanX * 0.5f, m_footY - m_scaleY * spanY, m_centerX + m_scaleX * spanX * 0.5f, m_footY};
+  if (_plan.lean.has_value())
+  {
+    // Leaning, the station's axis runs across the box, so its outline is what stands in the box's middle.
+    const float across = std::max(1e-4f, highX - lowX);
+    const float fit = std::min(static_cast<float>(boxWidth) / (across * halfWidth), static_cast<float>(boxHeight) / (spanY * halfHeight));
+    m_scaleX = fit * halfWidth;
+    m_scaleY = fit * halfHeight;
+    const Point middle = _box.Center();
+    m_centerX = middle.x - m_scaleX * (lowX + highX) * 0.5f;
+    m_footY = middle.y + m_scaleY * spanY * 0.5f;
+    m_bounds = {middle.x - m_scaleX * across * 0.5f, m_footY - m_scaleY * spanY, middle.x + m_scaleX * across * 0.5f, m_footY};
+  }
   m_frameMiddle = _frame.Center();
   m_frame = _frame;
   FrameClip();
@@ -1289,7 +1342,7 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   }
   m_distance = distance;
   // Near enough for a ship whose nose points at the camera, which at the Dock may reach most of the way to it.
-  m_view = NeuronClient::MeshLookAt(m_eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, m_aspect,
+  m_view = NeuronClient::MeshLookAt(m_eye, target, _plan.lean.has_value() ? Wide(m_up) : Vector{0.0, 1.0, 0.0}, m_field, m_aspect,
                                     std::max(1.0, std::min(distance - m_around, distance * 0.1)),
                                     distance + std::max(m_around, RAIDER_STANDOFF_METERS * 1.25));
   FrameClip();
@@ -1307,7 +1360,8 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   m_approaching = true;
   const double restFocal = FocalPixels();
   const Point restAxis = {m_centerX, m_footY + m_scaleY * m_footNdc};
-  const float restHorizon = HorizonAt(m_centerX);
+  // Where the rest's axis meets the screen, less where the limb crosses the view beside it: what the limb is held to.
+  const double restLimb = static_cast<double>(restAxis.y) + restFocal * LimbTangent();
 
   // Where the map's camera would stand to see the body as its disc: on the ray through the disc's middle, as far from the
   // body's centre as makes the sphere's edge the disc's radius from it.
@@ -1367,16 +1421,12 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   // of the view's foot. A move of the axis on the screen turns no direction, so the sky, the light and the body's lit
   // side are as they were. At rest it is the rest's axis.
   {
-    const Vector centerward = {center[0] - m_eye[0], center[1] - m_eye[1], center[2] - m_eye[2]};
-    const double reach = std::sqrt(Dot(centerward, centerward));
-    const double below = std::atan2(-Dot(centerward, Wide(m_up)), -Dot(centerward, Wide(m_toward)));
-    const double top = std::clamp(below - std::asin(std::min(1.0, m_bodyRadius / std::max(reach, m_bodyRadius))), -1.4, 1.4);
-    const double held = static_cast<double>(restHorizon) - focal * std::tan(top);
+    const double held = restLimb - focal * LimbTangent();
     const double hold = std::clamp(come / APPROACH_HORIZON_HELD_SHARE, 0.0, 1.0);
     const double weight = hold * hold * (3.0 - 2.0 * hold);
     axisPixel.y += static_cast<float>(weight * (held - static_cast<double>(axisPixel.y)));
   }
-  m_scaleY = static_cast<float>(focal * std::tan(FIELD_OF_VIEW_RADIANS * 0.5));
+  m_scaleY = static_cast<float>(focal * std::tan(m_field * 0.5));
   m_scaleX = m_scaleY * static_cast<float>(m_aspect);
   m_centerX = axisPixel.x;
   m_footY = axisPixel.y - m_scaleY * m_footNdc;
@@ -1386,10 +1436,19 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   const std::array<double, 3> target = {m_eye[0] - distance * static_cast<double>(m_toward[0]),
                                         m_eye[1] - distance * static_cast<double>(m_toward[1]),
                                         m_eye[2] - distance * static_cast<double>(m_toward[2])};
-  m_view = NeuronClient::MeshLookAt(m_eye, target, Wide(m_up), FIELD_OF_VIEW_RADIANS, m_aspect,
-                                    std::max(1.0, std::min(distance - m_around, distance * 0.1)),
-                                    distance + std::max(m_around, RAIDER_STANDOFF_METERS * 1.25));
+  m_view =
+    NeuronClient::MeshLookAt(m_eye, target, Wide(m_up), m_field, m_aspect, std::max(1.0, std::min(distance - m_around, distance * 0.1)),
+                             distance + std::max(m_around, RAIDER_STANDOFF_METERS * 1.25));
   FrameClip();
+}
+
+double StationCamera::LimbTangent() const noexcept
+{
+  const Vector center = BodyCenter();
+  const Vector centerward = {center[0] - m_eye[0], center[1] - m_eye[1], center[2] - m_eye[2]};
+  const double reach = std::sqrt(Dot(centerward, centerward));
+  const double below = std::atan2(-Dot(centerward, Wide(m_up)), -Dot(centerward, Wide(m_toward)));
+  return std::tan(std::clamp(below - std::asin(std::min(1.0, m_bodyRadius / std::max(reach, m_bodyRadius))), -1.4, 1.4));
 }
 
 void StationCamera::FrameClip() noexcept
@@ -1412,7 +1471,7 @@ void StationCamera::FrameClip() noexcept
 
 float StationCamera::FocalPixels() const noexcept
 {
-  return m_scaleY / static_cast<float>(std::tan(FIELD_OF_VIEW_RADIANS * 0.5));
+  return m_scaleY / static_cast<float>(std::tan(m_field * 0.5));
 }
 
 StationSky StationCamera::Sky(double _orbitRadians) const noexcept
@@ -1548,23 +1607,21 @@ std::array<float, 3> StationStarSeen(const StationCamera& _camera, const std::ar
 
 float StationCamera::HorizonAt(float _x) const noexcept
 {
-  // A pixel's ray in the camera's frame is forward + a right + b up, a and b in the image plane at unit distance. The
-  // rays that touch the body make the angle of the horizon's depression below the level, so a ray's world height over
-  // its length is -sin(depression): with the camera turned down by the pitch, that is a quadratic in b for each a.
-  const double tangent = std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
+  // A pixel's ray is forward + a right + b up, a and b in the image plane at unit distance. The rays that touch the body
+  // make the angle of the horizon's depression below the level, so a ray's height in the world over its length is
+  // -sin(depression): a quadratic in b for each a, whichever way the camera is pitched and rolled.
+  const double tangent = std::tan(m_field * 0.5);
   const double perPixel = tangent / static_cast<double>(m_scaleY);
   const double a = static_cast<double>(_x - m_centerX) * perPixel;
-  const double depression = std::acos(m_bodyRadius / (m_bodyRadius + m_orbitHeight));
-  const double pitch = m_pitch;
-  const double sine = std::sin(depression);
-  const double c = std::cos(pitch);
-  const double s = std::sin(pitch);
-  // (b c - s)^2 = sine^2 (1 + a^2 + b^2), on the side where the ray goes down.
-  const double qa = c * c - sine * sine;
-  const double qb = -2.0 * s * c;
-  const double qc = s * s - sine * sine * (1.0 + a * a);
+  const double sine = std::sin(std::acos(m_bodyRadius / (m_bodyRadius + m_orbitHeight)));
+  const double up = m_up[1];
+  const double level = a * static_cast<double>(m_right[1]) - static_cast<double>(m_toward[1]); // the ray's height where b is 0
+  // (level + b up)^2 = sine^2 (1 + a^2 + b^2), on the side where the ray goes down.
+  const double qa = up * up - sine * sine;
+  const double qb = 2.0 * level * up;
+  const double qc = level * level - sine * sine * (1.0 + a * a);
   const double root = std::sqrt(std::max(0.0, qb * qb - 4.0 * qa * qc));
-  const double b = (-qb - root) / (2.0 * qa); // the lower root: b c - s < 0, the ray going down
+  const double b = (-qb - root) / (2.0 * qa); // the lower root: the ray going down
   const double ndc = b / tangent;
   return m_footY - m_scaleY * static_cast<float>(ndc - static_cast<double>(m_footNdc));
 }
@@ -1572,7 +1629,7 @@ float StationCamera::HorizonAt(float _x) const noexcept
 std::array<float, 3> StationCamera::WorldAt(Point _screen, double _beyondMeters) const noexcept
 {
   // The pixel's ray in the camera's frame, as HorizonAt has it, then carried out along the view to the distance.
-  const double tangent = std::tan(FIELD_OF_VIEW_RADIANS * 0.5);
+  const double tangent = std::tan(m_field * 0.5);
   const double a = static_cast<double>(_screen.x - m_centerX) * tangent / static_cast<double>(m_scaleY);
   const double b = (static_cast<double>(m_footY - _screen.y) / static_cast<double>(m_scaleY) + static_cast<double>(m_footNdc)) * tangent;
   const double along = m_distance + _beyondMeters;

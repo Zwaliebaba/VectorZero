@@ -34,6 +34,8 @@ constexpr std::wstring_view NO_WEAR_ARGUMENT = L"--no-wear";
 constexpr std::wstring_view NO_DEPTH_FIRST_ARGUMENT = L"--no-depth-first";
 constexpr std::wstring_view NO_MULTISAMPLE_ARGUMENT = L"--no-msaa";
 constexpr std::wstring_view LAMPS_ARGUMENT = L"--lamps";
+constexpr std::wstring_view NO_RELIEF_ARGUMENT = L"--no-relief";
+constexpr std::wstring_view NO_PLATING_ARGUMENT = L"--no-plating";
 constexpr std::int32_t MOST_AWAY_DAYS = 365;
 
 [[nodiscard]] LaunchParse Failure(std::wstring _error)
@@ -158,6 +160,14 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     {
       options.fourSamples = false;
     }
+    else if (argument == NO_RELIEF_ARGUMENT)
+    {
+      options.relief = false;
+    }
+    else if (argument == NO_PLATING_ARGUMENT)
+    {
+      options.plating = false;
+    }
     else if (argument == LAMPS_ARGUMENT)
     {
       const std::optional<std::int32_t> most =
@@ -183,7 +193,8 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     {
       return Failure(std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --frame-log, "
                                  L"--measure-lights, --measure-textures <folder>, --away <days> (with --dev), --no-lit-rooms, "
-                                 L"--no-wear, --no-depth-first, --no-msaa and --lamps <most> (each with --dev) and --base.",
+                                 L"--no-wear, --no-depth-first, --no-msaa, --no-relief, --no-plating and --lamps <most> (each with --dev) "
+                                 L"and --base.",
                                  argument));
     }
   }
@@ -196,10 +207,10 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
   {
     return Failure(L"--away requires --dev.");
   }
-  if (!options.dev && (!options.litRooms || !options.wear || !options.depthFirst || !options.fourSamples ||
-                       options.lampsPerPart != NeuronClient::MESH_LIGHTS_PER_PART))
+  if (!options.dev && (!options.litRooms || !options.wear || !options.depthFirst || !options.fourSamples || !options.relief ||
+                       !options.plating || options.lampsPerPart != NeuronClient::MESH_LIGHTS_PER_PART))
   {
-    return Failure(L"--no-lit-rooms, --no-wear, --no-depth-first, --no-msaa and --lamps require --dev.");
+    return Failure(L"--no-lit-rooms, --no-wear, --no-depth-first, --no-msaa, --no-relief, --no-plating and --lamps require --dev.");
   }
   if (options.measureLights && !options.measureTextures.empty())
   {

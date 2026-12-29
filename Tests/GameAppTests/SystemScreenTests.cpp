@@ -1004,7 +1004,10 @@ public:
       bench.now = raids.front().reaches - MINUTE;
       static_cast<void>(bench.Frame());
       const std::vector<GameApp::BaseLayout::InboundMark> last = marks();
-      Assert::IsTrue(last.size() == 1 && last.front().at.y > first.front().at.y && last.front().at.x > first.front().at.x, L"Closer");
+      Assert::IsTrue(last.size() == 1 && last.front().at.y > first.front().at.y, L"Closer");
+      // The upright station has the first to come on its right, the leaning one, whose head is there, on its left (D455).
+      Assert::IsTrue(viewport.width == SYSTEM_PHONE.width ? last.front().at.x > first.front().at.x
+                                                          : last.front().at.x < first.front().at.x);
       Assert::IsTrue(last.front().touch.Height() >= bench.Interface().TargetPixels());
       for (const GameApp::BaseLayout::InboundMark& mark : {first.front(), last.front()})
       {
@@ -1679,11 +1682,10 @@ public:
     Assert::IsTrue(bench.Shows(L"Select a site to manage construction"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
     Assert::IsTrue(home != nullptr && home->Layout().title.has_value());
-    // D304: on a tablet the sites' marks stand without labels, and a mark's label shows while it is selected; the
-    // desktop keeps its labels beside every mark.
-    Assert::IsFalse(bench.Shows(L"Command  LV 1") || bench.Shows(L"Build site 04"));
+    // D455: on a tablet and a desktop every site has its tag, which names it, and a tap on the tag selects it.
+    Assert::IsTrue(bench.Shows(L"Command  LV 1") && bench.Shows(L"Build site 04"));
     static_cast<void>(bench.TapAt(home->Layout().siteMarks.at(0).Center()));
-    Assert::IsTrue(bench.Shows(L"Command  LV 1"), L"The selected mark's label");
+    Assert::IsTrue(home->SheetSite() == 0u, L"The tag's site");
     SystemBench desktop(SYSTEM_DESKTOP);
     static_cast<void>(desktop.Frame());
     Assert::IsTrue(desktop.Shows(L"Command  LV 1"));
@@ -1693,14 +1695,14 @@ public:
   TEST_METHOD(ATabletWithItsKeyboardKeepsTheStationLargeAndTheLimbInView)
   {
     // D324: a tablet with its keyboard on is laid out in three panes (ADR-048), and the desktop's columns of labels
-    // left its station a third as wide and its limb under the screen's foot. Its marks stand without labels as a
-    // tablet's do, and the desktop keeps its labels with the mouse.
+    // left its station a third as wide and its limb under the screen's foot. The leaning view's tags stand in the
+    // station's own room (D455), so it is as large with a mouse as with touch.
     SystemBench tablet(SYSTEM_TABLET);
     tablet.interaction = NeuronClient::InteractionMode::Mouse;
     static_cast<void>(tablet.Frame());
     const GameApp::BaseScreen* home = tablet.screen.PlanetScreen(tablet.cradle);
     Assert::IsTrue(home != nullptr && home->Layout().station.has_value());
-    Assert::IsFalse(tablet.Shows(L"Command  LV 1") || tablet.Shows(L"Build site 04"), L"No columns of labels");
+    Assert::IsTrue(tablet.Shows(L"Command  LV 1") && tablet.Shows(L"Build site 04"));
 
     SystemBench touch(SYSTEM_TABLET);
     static_cast<void>(touch.Frame());

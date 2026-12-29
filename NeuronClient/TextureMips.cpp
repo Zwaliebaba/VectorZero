@@ -171,7 +171,11 @@ std::vector<PngImage> MakeMips(const PngImage& _image, MipKind _kind)
   return mips;
 }
 
-TableMips MakeTableMips(const ModelTable& _table)
+namespace
+{
+
+/// The chains _table's parts and its plating need, none of them made.
+[[nodiscard]] TableMips ChainsOf(const ModelTable& _table)
 {
   TableMips mips;
   for (const ModelPart& part : _table.parts)
@@ -188,6 +192,42 @@ TableMips MakeTableMips(const ModelTable& _table)
       }
     }
   }
+  if (_table.plating.has_value())
+  {
+    for (const auto& [image, kind] : {std::pair{_table.plating->color, MipKind::Color}, std::pair{_table.plating->relief, MipKind::Normal}})
+    {
+      if (image < _table.images.size() && mips.Find(image, kind) == nullptr)
+      {
+        mips.chains.push_back({image, kind, {}});
+      }
+    }
+  }
+  return mips;
+}
+
+} // namespace
+
+std::uint64_t TableTextureBytes(const ModelTable& _table)
+{
+  std::uint64_t bytes = 0;
+  for (const TableMips::Chain& chain : ChainsOf(_table).chains)
+  {
+    std::uint64_t width = _table.images[chain.image].width;
+    std::uint64_t height = _table.images[chain.image].height;
+    bytes += width * height * 4;
+    while (width > 1 || height > 1)
+    {
+      width = std::max<std::uint64_t>(1, width / 2);
+      height = std::max<std::uint64_t>(1, height / 2);
+      bytes += width * height * 4;
+    }
+  }
+  return bytes;
+}
+
+TableMips MakeTableMips(const ModelTable& _table)
+{
+  TableMips mips = ChainsOf(_table);
   // Each chain is its own; one that could not be made is left empty, and the pipeline makes it again where it is wanted.
   static_cast<void>(ForEachInParallel(mips.chains.size(),
                                       [&](std::size_t _at)

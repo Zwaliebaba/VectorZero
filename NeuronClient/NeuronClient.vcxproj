@@ -209,6 +209,7 @@
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="ScreenMetrics.h" />
     <ClInclude Include="StationParts.h" />
+    <ClInclude Include="StationPlating.h" />
     <ClInclude Include="SwapChain.h" />
     <ClInclude Include="TextStyle.h" />
     <ClInclude Include="TextSystem.h" />
@@ -236,6 +237,7 @@
     <ClCompile Include="MeshStarShadow.cpp" />
     <ClCompile Include="Png.cpp" />
     <ClCompile Include="TextureMips.cpp" />
+    <ClCompile Include="StationPlating.cpp" />
     <ClCompile Include="ModelTable.cpp" />
     <ClCompile Include="GltfModel.cpp" />
     <ClCompile Include="Json.cpp" />

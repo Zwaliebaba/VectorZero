@@ -245,6 +245,15 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The station's plating, for GltfModelTests to read (D457). -->
+    <CopyFileToFolders Include="..\..\GameData\Textures\PlatingColor.png">
+      <DestinationFolders>$(OutDir)GameData\Textures</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Textures\PlatingRelief.png">
+      <DestinationFolders>$(OutDir)GameData\Textures</DestinationFolders>
+    </CopyFileToFolders>
+  </ItemGroup>
+  <ItemGroup>
     <!-- The game's sounds, beside the test DLL as beside the executable, for WavFileTests to read (ADR-082). -->
     <CopyFileToFolders Include="..\..\GameData\Audio\Background.wav">
       <DestinationFolders>$(OutDir)GameData\Audio</DestinationFolders>

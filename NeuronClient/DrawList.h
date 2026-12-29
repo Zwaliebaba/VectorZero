@@ -64,6 +64,8 @@ enum class SurfacePalette : std::uint8_t
 
 /// The seeds a procedural surface takes: one less than the span the shader unpacks them by.
 inline constexpr std::uint32_t SURFACE_SEED_SPAN = 4096;
+/// What a near surface's palette carries on top of its own number, where its ground has relief (NearBodyView::relief).
+inline constexpr std::uint32_t SURFACE_RELIEF_SPAN = 8;
 
 /// The star's animation (StarPS.hlsl) repeats over this many seconds of the wall clock: the caller
 /// sends its time into the period, and every motion turns a whole number of times in it (ADR-043).
@@ -127,7 +129,7 @@ enum class BatchKind : std::uint8_t
 /// Directions are unit vectors in the world, toward the light. A colour's fourth value is not read, but for the fill's,
 /// whose fourth values are its terms. The star's fourth value is the look: above 0 for the lit rooms (MeshPS.hlsl), which
 /// the renderer sets where a launch asks for them (Renderer::SetLitRooms), and 0 for the look as built. The ambient's
-/// fourth value is the same for the wear of the hulls (Renderer::SetWear, D455).
+/// fourth value is the same for the wear of the hulls (Renderer::SetWear, D458).
 /// The colours and lights it carries are light, not display values: the game decodes what it authored as the screen
 /// shows it, and the pass draws through the back buffer's sRGB view, which encodes what it gives (C-25, ADR-072). The
 /// glow's colour alone is a display value, since MeshGlowPS.hlsl rounds the glow to the screen's levels before it
@@ -194,6 +196,7 @@ struct NearBodyView
   std::array<float, 2> axisOffsetPixels = {0.0f, 0.0f};
   float focalPixels = 1.0f;
   float distanceRadii = 2.0f;
+  bool relief = false; // the ground's craters and ridges, where the renderer draws them (Renderer::SetRelief, D456)
 };
 
 /// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.

@@ -90,21 +90,28 @@ public:
 
   TEST_METHOD(TheStationsLookIsOnAndOnlyADeveloperTurnsAPartOfItOff)
   {
-    // D453, D454, D455: the lit rooms, the wear, the depth first, four samples and every lamp are what a launch draws; a
-    // switch takes one away, to measure what it costs.
+    // D453, D454, D456, D457, D458: the lit rooms, the wear, the depth first, four samples, the ice's relief, the plating
+    // and every lamp are what a launch draws; a switch takes one away, to measure what it costs.
     const std::vector<std::wstring> normal = {L"--run", L"review"};
     const GameApp::LaunchOptions shipped = Held(ParseLaunchOptions(normal, {}).options);
-    Assert::IsTrue(shipped.litRooms && shipped.wear && shipped.depthFirst && shipped.fourSamples);
+    Assert::IsTrue(shipped.litRooms && shipped.wear && shipped.depthFirst && shipped.fourSamples && shipped.relief && shipped.plating);
     Assert::AreEqual(NeuronClient::MESH_LIGHTS_PER_PART, shipped.lampsPerPart);
 
-    const std::vector<std::wstring> plain = {L"--no-lit-rooms", L"--no-wear", L"--no-depth-first", L"--no-msaa", L"--lamps", L"8", L"--run",
-                                             L"review",         L"--dev"};
+    const std::vector<std::wstring> plain = {
+      L"--no-lit-rooms", L"--no-wear", L"--no-depth-first", L"--no-msaa", L"--no-relief", L"--no-plating", L"--lamps", L"8", L"--run",
+      L"review",         L"--dev"};
     const GameApp::LaunchOptions measured = Held(ParseLaunchOptions(plain, {}).options);
-    Assert::IsFalse(measured.litRooms || measured.wear || measured.depthFirst || measured.fourSamples);
+    Assert::IsFalse(measured.litRooms || measured.wear || measured.depthFirst || measured.fourSamples || measured.relief ||
+                    measured.plating);
     Assert::AreEqual(8u, measured.lampsPerPart);
 
-    for (const std::vector<std::wstring>& alone :
-         {std::vector<std::wstring>{L"--no-lit-rooms"}, {L"--no-wear"}, {L"--no-depth-first"}, {L"--no-msaa"}, {L"--lamps", L"8"}})
+    for (const std::vector<std::wstring>& alone : {std::vector<std::wstring>{L"--no-lit-rooms"},
+                                                   {L"--no-wear"},
+                                                   {L"--no-depth-first"},
+                                                   {L"--no-msaa"},
+                                                   {L"--no-relief"},
+                                                   {L"--no-plating"},
+                                                   {L"--lamps", L"8"}})
     {
       std::vector<std::wstring> refused = normal;
       refused.insert(refused.end(), alone.begin(), alone.end());

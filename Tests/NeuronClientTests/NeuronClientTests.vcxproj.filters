@@ -111,6 +111,12 @@
     </None>
   </ItemGroup>
   <ItemGroup>
+    <CopyFileToFolders Include="..\..\GameData\Textures\PlatingColor.png">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Textures\PlatingRelief.png">
+      <Filter>Models</Filter>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="..\..\GameData\Models\ArrayTip.glb">
       <Filter>Models</Filter>
     </CopyFileToFolders>

@@ -243,7 +243,7 @@ When something needs the player: "Before you go: **Raiders are heading for Home.
 - for a free site, "Build site 04";
 - under it, what is happening there: time left, "queued", or "Store full · output lost" in `warning`.
 
-**The label's form (D304, D313).** On a desktop the label is plain text beside its mark, with no pill, and the mark takes the tablet's size; D304's columns of labels stand. The mark carries no queue-place badge.
+**The label's form (D304, D313, D455).** On a tablet and a desktop a mark and its label stand together on one plate, the tag of D455's leaning view, and the plate is the touch target. On a phone the label is plain text beside its mark, with no pill, while the mark is selected. The mark carries no queue-place badge.
 
 ### 6.4 The site sheet
 

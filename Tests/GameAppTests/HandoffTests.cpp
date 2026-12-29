@@ -267,39 +267,45 @@ public:
       map.HandoffOnto(bench.cradle, bench.screen.Map().Camera().Shown(), bench.Feed(), bench.screen.Layout().map, PIXELS_PER_MILLIMETER);
     const GameApp::StationFrame frame = GameApp::StationFrameOn(handoff.right, handoff.up, handoff.toward, handoff.star);
     const GameApp::BaseFixture fixture(GameApp::BaseFixture::Moment::Start);
-    const GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot(), GameApp::StationGeometryOf(&StationTable()));
+    GameApp::StationPlan plan = GameApp::PlanStation(fixture.Snapshot(), GameApp::StationGeometryOf(&StationTable()));
     const NeuronClient::Rect box = {900.0f, 300.0f, 1800.0f, 1500.0f};
     const NeuronClient::Rect whole = {0.0f, 0.0f, SYSTEM_TABLET.width, SYSTEM_TABLET.height};
-    const GameApp::StationCamera rest(plan, box, whole);
-    GameApp::StationApproach approach;
-    approach.right = frame.Local(handoff.right);
-    approach.up = frame.Local(handoff.up);
-    approach.toward = frame.Local(handoff.toward);
-    approach.focalPixels = handoff.focalPixels;
-    approach.axis = handoff.axis;
-    approach.body = handoff.body;
-    approach.bodyRadiusPixels = handoff.bodyRadiusPixels;
+    // Upright, as on a phone, and leaning, as on a wider screen (D455).
+    for (const std::optional<GameApp::StationLean>& lean : {std::optional<GameApp::StationLean>{}, std::optional(GameApp::STATION_LEAN)})
+    {
+      plan.lean = lean;
+      const GameApp::StationCamera rest(plan, box, whole);
+      GameApp::StationApproach approach;
+      approach.right = frame.Local(handoff.right);
+      approach.up = frame.Local(handoff.up);
+      approach.toward = frame.Local(handoff.toward);
+      approach.focalPixels = handoff.focalPixels;
+      approach.axis = handoff.axis;
+      approach.body = handoff.body;
+      approach.bodyRadiusPixels = handoff.bodyRadiusPixels;
 
-    // Every step nearer the station than the last, and the body larger.
-    double last = 1e300;
-    float lastRadius = 0.0f;
-    for (int step = 0; step <= 20; ++step)
-    {
-      approach.share = static_cast<float>(step) / 20.0f;
-      const GameApp::StationCamera camera(plan, box, whole, std::nullopt, approach);
-      const std::array<double, 3>& eye = camera.Eye();
-      const double toStation = std::hypot(eye[0], eye[1] - static_cast<double>(plan.heightMeters) * 0.5, eye[2]);
-      Assert::IsTrue(toStation <= last, L"The eye closes on the station");
-      last = toStation;
-      const float radius = camera.FocalPixels() * std::tan(std::asin(1.0f / camera.NearBody().distanceRadii));
-      Assert::IsTrue(radius >= lastRadius, L"The body grows");
-      lastRadius = radius;
-    }
-    approach.share = 1.0f;
-    const GameApp::StationCamera arrived(plan, box, whole, std::nullopt, approach);
-    for (std::size_t index = 0; index < 16; ++index)
-    {
-      Assert::AreEqual(rest.Clip()[index], arrived.Clip()[index], 1e-6f, L"At share 1 it is the rest camera");
+      // Every step nearer the station than the last, and the body larger.
+      double last = 1e300;
+      float lastRadius = 0.0f;
+      for (int step = 0; step <= 20; ++step)
+      {
+        approach.share = static_cast<float>(step) / 20.0f;
+        const GameApp::StationCamera camera(plan, box, whole, std::nullopt, approach);
+        const std::array<double, 3>& eye = camera.Eye();
+        const double toStation = std::hypot(eye[0], eye[1] - static_cast<double>(plan.heightMeters) * 0.5, eye[2]);
+        Assert::IsTrue(toStation <= last, L"The eye closes on the station");
+        last = toStation;
+        const float radius = camera.FocalPixels() * std::tan(std::asin(1.0f / camera.NearBody().distanceRadii));
+        // The leaning view is wider than the map's, so the body, never farther, draws in a little as the lens opens.
+        Assert::IsTrue(lean.has_value() || radius >= lastRadius, L"The body grows");
+        lastRadius = radius;
+      }
+      approach.share = 1.0f;
+      const GameApp::StationCamera arrived(plan, box, whole, std::nullopt, approach);
+      for (std::size_t index = 0; index < 16; ++index)
+      {
+        Assert::AreEqual(rest.Clip()[index], arrived.Clip()[index], 1e-6f, L"At share 1 it is the rest camera");
+      }
     }
   }
 

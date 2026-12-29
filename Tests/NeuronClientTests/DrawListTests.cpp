@@ -241,6 +241,13 @@ public:
     Assert::AreEqual(40.0f, basis.axisOffsetPixels[1]);
     draw.FillRect({0, 0, 10, 10}, {1, 1, 1, 1});
     Assert::AreEqual(std::size_t{0}, draw.Batches().back().basis, L"The basis before it is back");
+
+    // D456: ground with relief says so with its palette, which the shader unpacks (PlanetPS.hlsl).
+    view.relief = true;
+    draw.FillSurfaceNear({0, 0, 800, 600}, view, NeuronClient::SurfacePalette::IceShell, 3354u, {1, 1, 1, 1}, -0.5f, 0.3f, -0.8f);
+    const float plain = draw.Shapes()[0].radius;
+    const float carved = draw.Shapes()[2].radius;
+    Assert::AreEqual(static_cast<float>(NeuronClient::SURFACE_RELIEF_SPAN * NeuronClient::SURFACE_SEED_SPAN), carved - plain);
   }
 
   TEST_METHOD(ColorsArePremultipliedAndInvisibleThingsAreDropped)

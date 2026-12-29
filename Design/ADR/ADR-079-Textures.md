@@ -1,6 +1,6 @@
 # ADR-079 — The parts carry textures
 
-Status: accepted for its design, 16 December 2026; its cost figures and the budget are open until the owner's measure. It records C-31, built from D320 (`Design/Game/Station.md`): a part's file may carry three images, a base colour, an emission and a normal map, PNG inside its `.glb`. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below but the last section, the tablet's on battery, was measured on one. The images' budget is set when textures are added, by the owner's choice of 28 December 2026 (D452): the game carries none today. It amends ADR-072's vertex and pixel shader, ADR-077's files and ADR-078's lit pass.
+Status: accepted for its design, 16 December 2026; its cost figures are open until the owner's measure, and the budget is 96 MiB since 28 December 2026 (D457). It records C-31, built from D320 (`Design/Game/Station.md`): a part's file may carry three images, a base colour, an emission and a normal map, PNG inside its `.glb`. Its cost figures are **to be measured by the owner**, on the ARM64 tablet and the RTX 4070 desktop, with the measure this record describes; CI's runner has no real GPU, so nothing below but the last section, the tablet's on battery, was measured on one. It amends ADR-072's vertex and pixel shader, ADR-077's files and ADR-078's lit pass.
 
 ## Context
 
@@ -99,3 +99,19 @@ On the ARM64 tablet: Snapdragon X (X1P64100), Adreno X1-85, driver 31.0.137.0, 2
 **The images cost memory and load time more than frame time:** 408 MiB against 70, and 1.1 to 1.4 s to read them and make their mipmaps, against 0.1 to 0.3 ms of the lit pass. The missed frames at rest are ADR-078's, and no worse here.
 
 **The budget is not set by this.** How many images, how large, and whether a normal map should be RG8 or the images compressed are the owner's to choose, when textures are added to the game (D452). **Still open:** the same on the tablet plugged in at Best performance, and on the RTX 4070 desktop.
+
+## Amended, 28 December 2026: the station's plating, and the budget (D457)
+
+**What was wrong in this record.** It said, with D452, that the game carries no textures. It does: the parts' files have carried two sheets, `Cladding` and `Relief` at 2,048 a side, since they were unwrapped, and five images more at 1,024 since ADR-089. The tablet's run on battery had them already, as the station's own 73,793,536 bytes. What the station did not have was anything but one flat colour on its plain walls, which D365 draws plates on by arithmetic, and those plates are too fine to see from the base view.
+
+**The plating** is two PNG files of 1,024 x 1,024 in `GameData/Textures`, `PlatingColor.png` and `PlatingRelief.png`, drawn by `Tools/StationModels/MakePlating.py` from a fixed seed: panels of 2.4 to 9.6 m in many tones, seams, louvres, strips of panes and slow patches of weather. They repeat over a wall every 38.4 m, sixteen plates of D365's long and thirty-two high, upright, across the two of the part's axes the wall looks least along. The colour multiplies the wall's; its alpha is where a window lets the light out, in the lamps' colour and by the part's lamps. The relief turns the normal, red along the image and green down it.
+
+**They are files of their own, not a part's images.** They cover walls whose texture coordinates name one flat tile, so no part could repeat them without being unwrapped again, and the owner edits those parts. This departs from "no files beside it" for these two alone. `LoadStationPlating` reads them after the parts, into the same table, and `StationPartPlating` says what each part takes: panels, panels with lit windows (the Habitat, the Dock's hub, Command and the Lab), or nothing (the ships and the glow). Hull faces on the sheets' jackets and lined plate take the colour alone, over their own seams.
+
+**In the shader.** Two bits of `PartLook::images` above the images' eighteen, `LOOK_PLATED` and `LOOK_WINDOWS`, ask for it, and one descriptor table more holds the two views (t0 and t1, space 3): the lit pass's root signature is 51 DWORDs. The samplers are the nine there were. A part without the bits draws as before. Compiled by DXC 1.8.2505.1 for `ps_6_7` at `-O3`, `MeshPS` goes from 1,423 to 1,584 instructions of DXIL, counted from its listing.
+
+**The budget is 96 MiB** (`MODEL_TEXTURE_BUDGET_BYTES`), for every image the table holds with its mipmaps, by `TableTextureBytes`. The parts' images take 72,701,260 bytes and the plating 11,184,808, 83,886,068 together. It leaves room for three images more of 1,024 a side. RG8 normal maps and compressed images are not taken: they are the first things to turn to if the tablet is short.
+
+**Cost on a device: not measured.** By this record's own measure on battery, 75 images of 1,024 a side took the lit pass 0.1 to 0.3 ms and the launch 1.1 to 1.4 s, and these are two. `--dev --no-plating` leaves them out, memory and all, so that the same build measures both.
+
+**The mirrors and the tests.** `Tools/ScreenPreview` draws the plating unless `SCREEN_PREVIEW_PLATING=0`. `GltfModelTests.ThePlatingIsReadIntoTheStationsTableInsideTheBudget` holds the load, what the parts take, the mipmaps and the budget; `CheckProjectFiles.py` holds that a build copies the two files. No test draws the plating on WARP against the preview.
