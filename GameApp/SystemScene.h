@@ -27,6 +27,9 @@ inline constexpr double SCENE_SIZE_MILLIMETERS = 5.0;
 inline constexpr double SCENE_SIZE_EXPONENT = 0.42;
 inline constexpr double SCENE_SUN_RADIUS_KILOMETERS = 696'000.0;
 inline constexpr double SCENE_REFERENCE_SCALE = 100.0 * 1.495978707e11 / 508.0; // 100 AU across a 508 mm desktop
+/// What a framed tag adds to its words: its sign and its margins across, and its margins up and down.
+inline constexpr double SCENE_FRAME_SIDE_MILLIMETERS = 9.4;
+inline constexpr double SCENE_FRAME_FOOT_MILLIMETERS = 2.4;
 /// Below this drawn radius a body is a findable point, not a sphere.
 inline constexpr double SCENE_FINDABLE_MILLIMETERS = 0.6;
 /// The star's tag stands this many of its radii from its centre, past the corona's bright core: at
@@ -178,6 +181,7 @@ struct SceneWords
   ScenePriority priority = ScenePriority::HomeGroup;
   std::vector<std::wstring> names; // empty: the scene's own, the name in capitals
   std::vector<std::wstring> lines; // empty: the scene's own
+  bool framed = false;             // on a framed panel, with room for a sign at its left
   bool always = false;             // tagged even with no room beside it, set apart with a line to it
 };
 
@@ -190,6 +194,7 @@ struct SceneMarkTag
   std::vector<std::wstring> names; // longest first
   std::vector<std::wstring> lines; // longest first
   ScenePriority priority = ScenePriority::HomeGroup;
+  bool framed = false;
   bool always = false; // the selection's: placed even over others where nothing is free
 };
 
@@ -204,6 +209,7 @@ struct SceneTag
   NeuronClient::Rect rect;
   bool leader = false;   // set apart from its body, with a line to it, as no place beside it was free
   float alpha = 1.0f;    // its share of its room, eased (D228, D236)
+  bool framed = false;
   bool roomless = false; // fading out of a room it lost: drawn, but it holds no room
 };
 

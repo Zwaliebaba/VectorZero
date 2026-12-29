@@ -14,6 +14,7 @@
 #include "Ui.h"
 
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <span>
 #include <string>
@@ -346,6 +347,7 @@ public:
 
 private:
   /// A ship of the seat's, a track or the seat aboard a ship, as drawn on the plane.
+  bool m_lightLayer = std::getenv("VZ_LIGHT") != nullptr;
   struct Mark
   {
     MapMark mark;

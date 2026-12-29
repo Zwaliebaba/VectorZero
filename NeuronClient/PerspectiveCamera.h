@@ -38,7 +38,7 @@ public:
   static constexpr double FIELD_OF_VIEW_DEGREES = 30.0; // vertical
   static constexpr double TILT_LEAST_DEGREES = 20.0;
   static constexpr double TILT_MOST_DEGREES = 75.0;
-  static constexpr double TILT_DEFAULT_DEGREES = 55.0;
+  static constexpr double TILT_DEFAULT_DEGREES = 64.0;
 
   /// Looks at _focus, with _unitsPerPixel at the focus, on a viewport of _viewportPixels.
   void Frame(WorldPoint _focus, double _unitsPerPixel, Size _viewportPixels) noexcept;

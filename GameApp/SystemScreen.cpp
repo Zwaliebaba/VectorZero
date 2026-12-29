@@ -1213,12 +1213,12 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     const float width = std::max({controlsWidth, _ui.Measure(readout.distance, BoldBody(_ui), mapArea.Width()).width + gap * 2.0f,
                                   _ui.Measure(readout.light, _ui.Body(), mapArea.Width()).width + gap * 2.0f,
                                   _ui.Pixels(SCALE_BAR_MOST_MILLIMETERS) + gap * 2.0f});
-    m_layout.readout = {mapArea.right - inset - width, mapArea.top + inset, mapArea.right - inset,
-                        mapArea.top + inset + line * 2.0f + _ui.Pixels(READOUT_BAR_MILLIMETERS)};
+    const float height = line * 2.0f + _ui.Pixels(READOUT_BAR_MILLIMETERS);
+    m_layout.readout = {mapArea.left + inset, mapArea.bottom - inset - height, mapArea.left + inset + width, mapArea.bottom - inset};
   }
-  m_layout.controls = {mapArea.right - inset - controlsWidth, m_layout.readout.bottom + gap, mapArea.right - inset,
-                       m_layout.readout.bottom + gap + target + (m_map.LevelShown() ? target + gap : 0.0f)};
-  const float clusterLeft = std::min(m_layout.controls.left, m_layout.readout.left);
+  m_layout.controls = {mapArea.right - inset - target, mapArea.top + inset, mapArea.right - inset,
+                       mapArea.top + inset + target * 3.0f + gap * 2.0f + (m_map.LevelShown() ? target + gap : 0.0f)};
+  const float clusterLeft = m_layout.controls.left;
   if (landscape && m_layout.title.right > clusterLeft - spacing)
   {
     m_layout.title.right = clusterLeft - spacing;
@@ -1264,6 +1264,12 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       m_layout.card = Rect{mapArea.left + inset, mapArea.bottom - sheetHeight, mapArea.left + inset + sheetWidth, mapArea.bottom};
       return;
     }
+    {
+      const float tall = m_layout.readout.Height();
+      const float wide = m_layout.readout.Width();
+      m_layout.readout = landscape ? Rect{m_layout.card->right + spacing, mapArea.bottom - inset - tall, m_layout.card->right + spacing + wide, mapArea.bottom - inset}
+                                   : Rect{mapArea.left + inset, m_layout.card->top - spacing - tall, mapArea.left + inset + wide, m_layout.card->top - spacing};
+    }
     if (!landscape)
     {
       // Above the footer in portrait, with the legend above it.
@@ -1286,6 +1292,11 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     covered.push_back(m_layout.title);
     covered.push_back(m_layout.legend);
+    if (std::getenv("VZ_LIGHT") != nullptr)
+    {
+      covered.push_back(landscape ? Rect{m_layout.legend.left - gap - legendWidth, m_layout.legend.top, m_layout.legend.left - gap, m_layout.legend.bottom}
+                                  : Rect{m_layout.legend.left, m_layout.legend.top - gap - target, m_layout.legend.right, m_layout.legend.top - gap});
+    }
   }
   if (m_layout.card.has_value())
   {
@@ -1369,6 +1380,12 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       _ui.Button(NeuronClient::MakeId("system-legend"), m_layout.legend, L"Legend", NeuronClient::Emphasis::Secondary))
   {
     m_map.OpenLegend(m_layout.legend);
+  }
+  if (std::getenv("VZ_LIGHT") != nullptr)
+  {
+    const Rect light = landscape ? Rect{m_layout.legend.left - gap - legendWidth, m_layout.legend.top, m_layout.legend.left - gap, m_layout.legend.bottom}
+                                 : Rect{m_layout.legend.left, m_layout.legend.top - gap - target, m_layout.legend.right, m_layout.legend.top - gap};
+    static_cast<void>(_ui.Button(NeuronClient::MakeId("system-light"), light, L"Light", NeuronClient::Emphasis::Primary));
   }
   if (!m_layout.sheet.has_value() || landscape)
   {
@@ -1497,13 +1514,13 @@ void SystemScreen::ShowControls(NeuronClient::Ui& _ui, const Rect& _area, bool _
   const float side = _ui.TargetPixels();
   const float gap = _ui.Pixels(CLUSTER_GAP_MILLIMETERS);
   // One panel under the three, so that their edges hold over the corona and the nebula (M47).
-  const Rect row = {_area.left, _area.top, _area.right, _area.top + side};
+  const Rect row = {_area.left, _area.top, _area.right, _area.top + side * 3.0f + gap * 2.0f};
   NeuronClient::DrawList& draw = _ui.Draw();
   draw.FillRect(row.Inflated(gap * 0.5f), theme.panel.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA),
                 _ui.Pixels(NeuronClient::CORNER_MILLIMETERS));
-  const Rect zoomIn = {row.left, row.top, row.left + side, row.bottom};
-  const Rect zoomOut = {zoomIn.right + gap, row.top, zoomIn.right + gap + side, row.bottom};
-  const Rect recenter = {zoomOut.right + gap, row.top, row.right, row.bottom};
+  const Rect zoomIn = {row.left, row.top, row.right, row.top + side};
+  const Rect zoomOut = {row.left, zoomIn.bottom + gap, row.right, zoomIn.bottom + gap + side};
+  const Rect recenter = {row.left, zoomOut.bottom + gap, row.right, row.bottom};
   if (_ui.Button(NeuronClient::MakeId("system-zoom-in"), zoomIn, L"+", NeuronClient::Emphasis::Secondary))
   {
     m_map.ZoomStep(true);
@@ -1528,7 +1545,7 @@ void SystemScreen::ShowControls(NeuronClient::Ui& _ui, const Rect& _area, bool _
     draw.Line({at.x + ring * 0.6f, at.y}, {at.x + ring * 1.7f, at.y}, 1.5f, theme.text);
     draw.Line({at.x, at.y - ring * 1.7f}, {at.x, at.y - ring * 0.6f}, 1.5f, theme.text);
     draw.Line({at.x, at.y + ring * 0.6f}, {at.x, at.y + ring * 1.7f}, 1.5f, theme.text);
-    if (_landscape)
+    if (_landscape && recenter.Width() > side * 1.5f)
     {
       _ui.LabelLine({recenter.left + side, recenter.top, recenter.right, recenter.bottom}, RECENTER_WORD, BoldBody(_ui), theme.text);
     }
@@ -1918,16 +1935,14 @@ void SystemScreen::ShowReadout(NeuronClient::Ui& _ui, const Rect& _area, const S
   const float line = _ui.Measure(L"0", _ui.Body(), _area.Width()).height;
   TextStyle distance = BoldBody(_ui);
   distance.singleLine = true;
-  distance.align = NeuronClient::TextAlign::Trailing;
   TextStyle light = _ui.Body();
   light.singleLine = true;
-  light.align = NeuronClient::TextAlign::Trailing;
   _ui.LabelLine({_area.left + gap, _area.top, _area.right - gap, _area.top + line}, _readout.distance, distance, theme.text);
   // The bar, right-aligned, true at the middle of the view: a level line with a tick at each end.
   const float barTop = _area.top + line;
   const float barMiddle = barTop + _ui.Pixels(READOUT_BAR_MILLIMETERS) * 0.5f;
-  const float right = _area.right - gap;
-  const float left = right - _ui.Pixels(_readout.barMillimeters);
+  const float left = _area.left + gap;
+  const float right = left + _ui.Pixels(_readout.barMillimeters);
   const float tick = _ui.Pixels(READOUT_BAR_MILLIMETERS) * 0.5f;
   draw.Line({left, barMiddle}, {right, barMiddle}, 2.0f, theme.text);
   draw.Line({left, barMiddle - tick}, {left, barMiddle + tick}, 2.0f, theme.text);

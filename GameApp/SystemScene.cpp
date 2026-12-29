@@ -26,7 +26,7 @@ constexpr double KILOMETERS_TO_METERS = 1'000.0;
 /// A sampled point this far off the view is too far to draw from: the run is cut there.
 constexpr float RING_FAR_PIXELS = 100'000.0f;
 constexpr double TAG_GAP_MILLIMETERS = 1.4;
-constexpr double TAG_PADDING_MILLIMETERS = 1.6;
+constexpr double TAG_PADDING_MILLIMETERS = 3.4;
 constexpr double EDGE_INSET_MILLIMETERS = 6.0;
 /// The star's tag at the edge tries this many places along it.
 constexpr int STAR_TAG_TRIES = 9;
@@ -406,6 +406,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     words.names = mark.names;
     words.lines = mark.lines.empty() ? std::vector<std::wstring>{L""} : mark.lines;
     words.always = mark.always;
+    words.framed = mark.framed;
     candidates.push_back({mark.priority, 0, SceneTag::NO_DISC, index, std::move(words)});
   }
   std::ranges::stable_sort(candidates, [](const Candidate& _a, const Candidate& _b)
@@ -427,7 +428,9 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     {
       const NeuronClient::Size name = _input.measure(names[_name], true);
       const NeuronClient::Size line = lines[_line].empty() ? NeuronClient::Size{} : _input.measure(lines[_line], false);
-      return NeuronClient::Size{std::max(name.width, line.width) + padding, name.height + line.height};
+      const float side = candidate.words.framed ? static_cast<float>(SCENE_FRAME_SIDE_MILLIMETERS * pixelsPerMillimeter) : padding;
+      const float foot = candidate.words.framed ? static_cast<float>(SCENE_FRAME_FOOT_MILLIMETERS * pixelsPerMillimeter) : 0.0f;
+      return NeuronClient::Size{std::max(name.width, line.width) + side, name.height + line.height + foot};
     };
     struct Placed
     {
@@ -527,6 +530,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
         tag.leader = room.leader;
         tag.alpha = Smooth(0.0f, 1.0f, share);
         tag.roomless = true;
+        tag.framed = candidate.words.framed;
         scene.fading = true;
         scene.memory.tagRoom[key] = std::move(room);
         scene.tags.push_back(std::move(tag));
@@ -548,6 +552,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     tag.line = lines[placed->line];
     tag.rect = placed->rect;
     tag.leader = placed->leader;
+    tag.framed = candidate.words.framed;
     // Eased, so that its first and last frames are faint: at 60 Hz a frame moves the share by 0.08,
     // which eases to 0.018, under M36's 5% (D236).
     tag.alpha = Smooth(0.0f, 1.0f, share);
