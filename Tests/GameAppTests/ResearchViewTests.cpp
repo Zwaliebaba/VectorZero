@@ -431,9 +431,8 @@ public:
       static_cast<void>(one.Frame());
       Assert::IsTrue(one.Shows(L"RESEARCH"));
       Assert::IsTrue(one.ShowsStarting(std::format(L"1 / {}", CommonLogic::RESEARCH_QUEUE_SLOTS)), L"The Lab's slots, not the builds'");
-      // D459: a phone's action has its own line and says what it queues; elsewhere it stands at the heading's line.
-      const bool ownLine = viewport.width == LAB_PHONE.width;
-      Assert::IsTrue(one.Shows(ownLine ? L"Queue research" : L"Queue") && !one.Shows(L"Research full"));
+      // D459: the action stands at the heading's line; D465: on a phone it is its plus alone.
+      Assert::IsTrue(one.Shows(L"Queue") == (viewport.width != LAB_PHONE.width) && !one.Shows(L"Full"));
       const std::optional<NeuronClient::Rect> action = one.Screen().Layout().queueResearch;
       Assert::IsTrue(action.has_value());
       static_cast<void>(one.TapAt(action.value_or(NeuronClient::Rect{}).Center()));
@@ -444,7 +443,7 @@ public:
                        Queued(ResearchItem::GuardShip, now, std::nullopt, now + SimDuration::Hours(9))});
       static_cast<void>(full.Frame());
       Assert::IsTrue(full.ShowsStarting(std::format(L"2 / {}", CommonLogic::RESEARCH_QUEUE_SLOTS)));
-      Assert::IsTrue(full.Shows(ownLine ? L"Research full" : L"Full") && !full.Screen().Layout().queueResearch.has_value());
+      Assert::IsTrue(full.Shows(L"Full") && !full.Screen().Layout().queueResearch.has_value());
     }
     // With no Lab and nothing researched, there is no Research section.
     LabHarness none(LAB_TABLET, 0);

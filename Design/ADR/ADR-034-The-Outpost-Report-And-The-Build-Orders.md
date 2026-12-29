@@ -80,3 +80,13 @@ Written with ship orders' first slice (SA.3, ADR-032), on 7 December 2026. SA.3 
 **The client plans each send from the shared rules, and adds none of its own.** `BaseFeed` plans the flight on the client's map of the system with `PlanFlight` and the kind's thrust, and charges `PropellantChargeTenths` for the kind's strength, as `Universe::SendShip` does. It refuses what the seat can tell from its report, in the server's order: AlreadyThere, a founding outside the home group, a founding on the base's own body, no flight, and too little propellant above the reserve.
 
 **Some refusals are the server's alone.** These are a body already surveyed or settled elsewhere, and a ship lost since the report. The sheet never offers an errand the ship's kind does not do, so it never shows WrongKind. They come back as the order's SendRefusal, which the seat's record carries, as with every order. Adding them to the client would need new shared state in the report, and this slice adds none.
+
+## Amended, 29 December 2026: what is sent, and what was refused, at its site (D464)
+
+Before this, a sent build showed only as the footer's "Order queued" for 2.4 seconds and as a card in the rail. The site still read "Build site 05" and still offered the same build, and a second one could be sent. At home that lasts under a minute; with the seat a light-delay away it lasts as long as the order and its report travel.
+
+**The feed reads it from the seat's own orders.** `BaseFeed::ReadSentOrders` goes over `PlaceView::Orders()` for the outpost's region. An order is on its way while the outpost's last report was made before the order's drafted landing, and the order neither lapsed nor was refused. The report, not the clock and not the acknowledgement, ends it, since the report is what the queue is drawn from. `BaseSnapshot` carries `sentBuilds`, `sentShips`, `sentResearch` and `refusedBuilds`; nothing is saved and nothing on the wire changes.
+
+**The offers hold back one thing.** `SiteOffer::sent` makes an offer not allowed while a build of its kind is on its way, for a works only on the same site (D392). The offers do not count what a sent build will cost or the slot it will take: the outpost may have spent or freed either by the time it lands, and the server decides. So three builds sent in a minute into two slots are still taken as orders, and the third comes back refused, which its site now shows.
+
+**Tests.** New in `BaseViewTests`: `ASentBuildHoldsItsSiteUntilAReportShowsWhatItDid` and `ARefusedBuildStandsOnItsSiteUntilAnotherOrderOrADayHasPassed`.

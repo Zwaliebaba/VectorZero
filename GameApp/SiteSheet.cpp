@@ -93,6 +93,25 @@ constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
   return turn;
 }
 
+/// The orders sent for a queue and not heard of yet, a line each, over its jobs (D464); returns where they end.
+[[nodiscard]] float ShowSent(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const SentWork> _sent)
+{
+  const TextStyle small = Small(_ui, NeuronClient::FontWeight::Regular);
+  const float height = _ui.Measure(L"0", small, _area.Width()).height;
+  const float glyph = small.emPixels;
+  float y = _area.top;
+  for (const SentWork& work : _sent)
+  {
+    _ui.DrawGlyph(NeuronClient::Glyph::Arrow, {_area.left, y + (height - glyph) * 0.5f, _area.left + glyph, y + (height + glyph) * 0.5f},
+                  _ui.Colors().motion);
+    _ui.LabelLine({_area.left + glyph * 1.6f, y, _area.right, y + height},
+                  std::format(L"{} · sent · {}", work.name, SentText(work.lands, work.known, _base.now, _base.startSinceMonday)), small,
+                  _ui.Colors().motion);
+    y += height;
+  }
+  return _sent.empty() ? y : y + _ui.SpacingPixels();
+}
+
 } // namespace
 
 void SiteSheet::Open(std::uint32_t _site, std::optional<ModuleKind> _module) noexcept
@@ -122,7 +141,9 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   const BaseSite held =
     walls ? BaseSite{_base.walls > 0 ? std::optional<ModuleKind>{ModuleKind::Defenses} : std::nullopt, _base.walls} : _base.sites[site];
   const BaseQueueEntry* queued = _base.QueuedOn(site);
-  const bool picking = !walls && !held.kind.has_value() && queued == nullptr;
+  // An order on its way for this site: what it asks for, and nothing to send again until its result is heard (D464).
+  const SentBuild* sent = _base.SentFor(site);
+  const bool picking = !walls && !held.kind.has_value() && queued == nullptr && sent == nullptr;
   // The module the sheet was opened on is chosen on its first frame, once its offers are known (C-04).
   if (const std::optional<ModuleKind> opensOn = std::exchange(m_opensOn, std::nullopt); opensOn.has_value())
   {
@@ -157,8 +178,9 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   _ui.Draw().StrokeCircle(ringCenter, ring * 0.5f, 1.5f, theme.accent);
   const std::optional<ModuleKind> shownModule = walls                   ? std::optional<ModuleKind>{ModuleKind::Defenses}
                                                 : held.kind.has_value() ? held.kind
-                                                : queued != nullptr
-                                                  ? std::optional<ModuleKind>{queued->kind}
+                                                : queued != nullptr     ? std::optional<ModuleKind>{queued->kind}
+                                                : sent != nullptr
+                                                  ? std::optional<ModuleKind>{sent->kind}
                                                   : (_offers.empty() ? std::nullopt : std::optional<ModuleKind>{_offers[m_choice].kind});
   if (shownModule.has_value())
   {
@@ -184,6 +206,11 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   {
     title = ModuleLevelName(queued->kind, queued->level);
     subtitle = FacilitySubtitle(_base, site);
+  }
+  else if (sent != nullptr)
+  {
+    title = ModuleLevelName(sent->kind, sent->level);
+    subtitle = std::format(L"For site {}", site + 1);
   }
   else
   {
@@ -256,12 +283,38 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   // A governed colony's sites are its governor's (D101, SB.9): the sheet says what stands and is queued,
   // and offers neither a build nor a cancel.
   const bool governed = _base.plan.has_value();
-  const bool canQueue = !governed && queued == nullptr && !_offers.empty() && _offers[m_choice].Allowed();
+  const bool canQueue = !governed && queued == nullptr && sent == nullptr && !_offers.empty() && _offers[m_choice].Allowed();
   NeuronClient::FooterLayout footer{page, {}};
-  if ((queued != nullptr && !governed) || canQueue)
+  const bool canCancel = queued != nullptr && !governed && sent == nullptr;
+  if (canCancel || canQueue)
   {
     footer = _ui.PinnedFooter(inner, 1);
     page.bottom = footer.page.bottom;
+  }
+
+  if (sent != nullptr)
+  {
+    _ui.LabelLine({page.left, y, page.right, y + smallHeight},
+                  Upper(ModuleLevelName(sent->kind, sent->level)) + (sent->cancels ? L" · CANCEL SENT" : L" · ORDER SENT"), smallBold,
+                  theme.motion);
+    y += smallHeight * 1.3f;
+    // At home the answer is seconds away, and a clock in minutes would only repeat the time it is.
+    const std::wstring words =
+      sent->SoonHeard(_base.now)
+        ? std::wstring(L"You hear the result within a minute.")
+        : std::format(L"{} {}. You hear the result from {}.", _base.now < sent->lands ? L"Lands" : L"Landed",
+                      ClockText(sent->lands, _base.now, _base.startSinceMonday), ClockText(sent->known, _base.now, _base.startSinceMonday));
+    y += _ui.Label({page.left, y, page.right, page.bottom}, words, _ui.Body(), theme.text) + spacing;
+  }
+  else if (const RefusedBuild* refused = _base.RefusedOn(site); refused != nullptr && queued == nullptr)
+  {
+    // What the last order for this site came to, before what can be ordered now (D464).
+    const float glyph = smallBold.emPixels;
+    _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
+                  {page.left, y + (smallHeight - glyph) * 0.5f, page.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
+    y += _ui.Label({page.left + glyph * 1.6f, y, page.right, page.bottom},
+                   std::format(L"{} was not built. {}", ModuleLabel(refused->kind), refused->reason), _ui.Body(), theme.text) +
+         spacing;
   }
 
   // On a free site, the choice of module: a tile each, dimmed when it cannot be built.
@@ -329,6 +382,10 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
       }
     }
   }
+  else if (sent != nullptr)
+  {
+    // Said above, and nothing more to choose until its result is heard.
+  }
   else if (_offers.empty())
   {
     _ui.Label({page.left, y, page.right, page.bottom}, L"Nothing can be built here.", _ui.Body(), theme.mutedText);
@@ -372,7 +429,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (queued != nullptr)
   {
     // The sheet of a queued build: cancelling it is the action, and it destroys what was begun.
-    if (!governed && _ui.Button(NeuronClient::ChildId(NeuronClient::MakeId("site-sheet-cancel-build", site),
+    if (canCancel && _ui.Button(NeuronClient::ChildId(NeuronClient::MakeId("site-sheet-cancel-build", site),
                                                       static_cast<std::uint64_t>(queued->finishes.InMilliseconds())),
                                 primary, L"Cancel build", NeuronClient::Emphasis::Danger))
     {
@@ -413,7 +470,8 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
                             _base.berthsUsed, _base.berths),
                 smallBold, theme.mutedText);
   y += smallHeight * 1.3f;
-  if (_base.shipQueue.empty())
+  y = ShowSent(_ui, {_area.left, y, _area.right, _area.bottom}, _base, _base.sentShips);
+  if (_base.shipQueue.empty() && _base.sentShips.empty())
   {
     y += _ui.Label({_area.left, y, _area.right, _area.bottom}, L"Nothing is being built.", _ui.Body(), theme.mutedText) + spacing;
   }
@@ -637,7 +695,8 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
                 std::format(L"LAB {} QUEUE · {} OF {}", _base.labLevel, _base.research.size(), CommonLogic::RESEARCH_QUEUE_SLOTS),
                 smallBold, theme.mutedText);
   y += smallHeight * 1.3f;
-  if (_base.research.empty())
+  y = ShowSent(_ui, {_area.left, y, _area.right, _area.bottom}, _base, _base.sentResearch);
+  if (_base.research.empty() && _base.sentResearch.empty())
   {
     y += _ui.Label({_area.left, y, _area.right, _area.bottom}, L"Nothing is being researched.", _ui.Body(), theme.mutedText) + spacing;
   }

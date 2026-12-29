@@ -515,3 +515,13 @@ The owner chose the panels' style and the tighter of two layouts from pictures b
 **The queue.** Off the phone, `ShowQueue` puts a section's name, count and action on one line one target high. `BaseLayout::queueConstruction` and `queueResearch` are the actions as before, and tests tap those, because the word "Queue" now stands twice.
 
 **Tests.** New: `BaseViewTests`' one row of figures, `UiTests`' plate and `TextSystemTests`' tracking. Changed by this decision, for their words and places: `TheOutpostHasItsNameItsStatsAndItsSites`, `QueueConstructionOpensTheFirstFreeSite`, `ANewRunForgetsTheOldRunsLab`, `AFullConstructionSectionSaysSoInPlaceOfItsAction`, `TheResearchIsARowOfTheQueuePanelWithItsProgressAndItsCancel` and `TheQueuesResearchSectionCountsTheLabsSlotsAndOpensItsSheet`.
+
+## Amended, 29 December 2026: the phone's marks in rows (D465)
+
+**The rows** (`BaseScreen::ShowStation`). On one column on the Outpost tab, the callouts are dealt in their own order into rows of as many 9 mm targets as the width holds, seven on a 70 mm phone, at the foot of the body's area. The station's box is what is left above them, less the limb's share. Where less than 7 mm would be left (`MARK_ROWS_LEAST_VIEW_MILLIMETERS`), the columns beside the station come back. The developer's view keeps the columns.
+
+**The mark** is drawn at 9 mm across its halo, where it was 12.5 mm. Its touch target is the full 9 mm.
+
+**The panel.** `QueuePanelHeight` no longer counts a phone's rows: `ShowQueuePanel` draws the first job under its section's name. Its touch target is the heading's line up to the action, 9 mm high.
+
+**Tests.** New: `OnAPhoneTheMarksStandUnderTheStationAndLeaveItClear` and `OnAPhoneAJobStandsInItsSectionsLine`. Changed by this decision: `AtRestAStationWithNoShipIsFramedAsBeforeItHadShips` holds the developer's view alone, and `AFullConstructionSectionSaysSoInPlaceOfItsAction` and `TheQueuesResearchSectionCountsTheLabsSlotsAndOpensItsSheet` take the phone's plus.
