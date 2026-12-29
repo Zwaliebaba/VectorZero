@@ -525,3 +525,9 @@ The owner chose the panels' style and the tighter of two layouts from pictures b
 **The panel.** `QueuePanelHeight` no longer counts a phone's rows: `ShowQueuePanel` draws the first job under its section's name. Its touch target is the heading's line up to the action, 9 mm high.
 
 **Tests.** New: `OnAPhoneTheMarksStandUnderTheStationAndLeaveItClear` and `OnAPhoneAJobStandsInItsSectionsLine`. Changed by this decision: `AtRestAStationWithNoShipIsFramedAsBeforeItHadShips` holds the developer's view alone, and `AFullConstructionSectionSaysSoInPlaceOfItsAction` and `TheQueuesResearchSectionCountsTheLabsSlotsAndOpensItsSheet` take the phone's plus.
+
+## Amended, 29 December 2026: a standing choice is not a primary button (D466)
+
+`Emphasis::Chosen` draws the fill of `Primary` for the one that stands of several and for a switch that is on. `Ui` does not count it as a Primary, and a hint may lie over it. The run set on a works, the works picked to move and the system map's Light use it; as `Primary` they made the debug build warn beside Upgrade's button and beside a card's View base. The test benches of the outpost and of the system screen now refuse a frame with two Primary buttons, and the preview driver prints the warning.
+
+`TopBarResult::shownAgain` says that the tab already on screen was tapped, or its key pressed. `SystemScreen` closes the ground on it, so that the Outpost tab goes back to the station.

@@ -1024,9 +1024,22 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     result.redrawAfterWallMilliseconds =
       std::min(result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
   }
-  if (const std::optional<SystemTab> footer = std::exchange(m_footerTab, std::nullopt); footer.has_value() && *footer != facts.tab)
+  if (const std::optional<SystemTab> footer = std::exchange(m_footerTab, std::nullopt); footer.has_value())
   {
-    chosen.chosen = footer;
+    if (*footer != facts.tab)
+    {
+      chosen.chosen = footer;
+    }
+    else
+    {
+      chosen.shownAgain = true;
+    }
+  }
+  if (chosen.shownAgain && facts.tab == SystemTab::Outpost && shown != nullptr && shown->screen.GroundOpen())
+  {
+    // The planet surface lies over the station: its own tab goes back to it, as the button on the surface does.
+    shown->screen.CloseGround();
+    result.redrawAfterWallMilliseconds = 0;
   }
   if (chosen.chosen == SystemTab::SystemMap)
   {
@@ -1394,9 +1407,9 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     m_map.OpenLegend(m_layout.legend);
   }
-  // Light turns the light layer on and off (M56), and is the primary button's fill while it is on.
+  // Light turns the light layer on and off (M56), and is filled while it is on.
   if (!m_layout.cardSheet && _ui.Button(NeuronClient::MakeId("system-light"), m_layout.light, LIGHT_WORD,
-                                        m_map.LightLayer() ? NeuronClient::Emphasis::Primary : NeuronClient::Emphasis::Secondary))
+                                        m_map.LightLayer() ? NeuronClient::Emphasis::Chosen : NeuronClient::Emphasis::Secondary))
   {
     m_map.SetLightLayer(!m_map.LightLayer());
   }

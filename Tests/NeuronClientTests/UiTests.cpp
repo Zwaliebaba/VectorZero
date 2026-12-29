@@ -637,6 +637,8 @@ public:
                   {
                     _ui.Button(NeuronClient::MakeId("send"), {100, 100, 300, 190}, L"Send", NeuronClient::Emphasis::Primary);
                     _ui.Button(NeuronClient::MakeId("done"), {400, 100, 600, 190}, L"Done for now");
+                    // The one that stands of several looks as a Primary does, asks for nothing, and is not counted.
+                    _ui.Button(NeuronClient::MakeId("run"), {700, 100, 900, 190}, L"4 h", NeuronClient::Emphasis::Chosen);
                   });
     harness.Frame({}, [](NeuronClient::Ui& _ui) { Assert::AreEqual(std::size_t{1}, _ui.PrimaryCount()); });
   }

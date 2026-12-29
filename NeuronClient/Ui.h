@@ -111,7 +111,8 @@ enum class Emphasis : std::uint8_t
   Primary,   // filled with the accent: the one thing the screen is for
   Secondary, // outlined in the accent: a real action that is not the point
   Quiet,     // neither filled nor outlined until pressed: navigation and small tools
-  Danger     // outlined in the warning colour, with a triangle before the label
+  Danger,    // outlined in the warning colour, with a triangle before the label
+  Chosen     // filled as Primary: the one that stands of several, or a switch that is on, which asks for nothing
 };
 
 /// The small shapes the kit draws before a word, so that a colour is never alone.

@@ -149,6 +149,11 @@ public:
   {
     return m_ground.IsOpen();
   }
+  /// Goes back to the station from the ground.
+  void CloseGround() noexcept
+  {
+    m_ground.Close();
+  }
   [[nodiscard]] std::optional<std::uint32_t> SheetSite() const noexcept
   {
     return m_sheet.Site();
