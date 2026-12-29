@@ -473,6 +473,7 @@ def CheckConflictMarkers():
 # them, what they are called in a message, and the record that says so.
 GAME_DATA = [
   ('GameData/Models', '*.glb', '$(OutDir)GameData\\Models', 'model', 'ADR-077'),
+  ('GameData/Textures', '*.png', '$(OutDir)GameData\\Textures', 'texture', 'ADR-079'),
   ('GameData/Audio', '*.wav', '$(OutDir)GameData\\Audio', 'sound', 'ADR-082'),
 ]
 

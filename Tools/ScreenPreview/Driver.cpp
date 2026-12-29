@@ -28,6 +28,7 @@
 #include "PlaceView.h"
 #include "SeatFeed.h"
 #include "Ship.h"
+#include "StationPlating.h"
 #include "StarSystem.h"
 #include "SystemScreen.h"
 #include "TopBar.h"
@@ -167,6 +168,17 @@ const NeuronClient::ModelTable* StationTable()
     {
       std::fprintf(stderr, "::error::Driver: the station's models could not be read: %s\n", fault->c_str());
       return std::nullopt;
+    }
+    // Its plating (D457), but with SCREEN_PREVIEW_PLATING=0, as the game with --no-plating.
+    const char* plating = std::getenv("SCREEN_PREVIEW_PLATING");
+    if (plating == nullptr || std::string_view(plating) != "0")
+    {
+      const std::filesystem::path textures = std::filesystem::path(VECTOR_ZERO_MODEL_FOLDER).parent_path() / "Textures";
+      if (const std::optional<std::string> fault = NeuronClient::LoadStationPlating(textures, read))
+      {
+        std::fprintf(stderr, "::error::Driver: the station's plating could not be read: %s\n", fault->c_str());
+        return std::nullopt;
+      }
     }
     return read;
   }();
@@ -1462,14 +1474,15 @@ void Usage()
 
 /// Writes the table StationTable() read to _path, for Render.py to draw from (ADR-079): the game's own vertices, with
 /// their UVs and tangents, its parts with each material's images, and every image's mipmaps as MeshPipeline makes them, an
-/// image once for each way its mipmaps are made. Little-endian, "VZPT" version 2:
+/// image once for each way its mipmaps are made. Little-endian, "VZPT" version 3:
 ///   magic, version, parts, vertices, indices, textures: six u32;
 ///   each part: id, first index, index count, base vertex, its box's low and high corners (6 f32, for the star's map's fit,
-///   D321), and for each of the six materials with a colour its emission (3 f32) and normal scale (f32), and for each of
+///   D321), what its plain walls take of the plating (u32, ModelPlating), and for each of the six materials with a colour its emission (3 f32) and normal scale (f32), and for each of
 ///   its three slots its texture (i32, -1 for none) and its wraps along u and v (u32);
 ///   the vertices as ModelVertex, 52 bytes each; the indices, u32;
 ///   each texture: its kind (0 a colour, 1 a normal map) and its levels (u32), then each level's width and height (u32)
-///   and its RGBA bytes.
+///   and its RGBA bytes;
+///   the plating's colour and normals among the textures: two i32, -1 for none (D457).
 int WriteTable(const char* _path, std::string_view _source)
 {
   const NeuronClient::ModelTable* table = _source == "slab" ? SlabTable(false) : _source == "slab-bare" ? SlabTable(true) : StationTable();
@@ -1505,8 +1518,15 @@ int WriteTable(const char* _path, std::string_view _source)
     }
     slots.push_back(named);
   }
+  std::array<std::int32_t, 2> plating = {-1, -1};
+  if (table->plating.has_value())
+  {
+    plating = {static_cast<std::int32_t>(textures.size()), static_cast<std::int32_t>(textures.size() + 1)};
+    textures.emplace_back(table->plating->color, NeuronClient::MipKind::Color);
+    textures.emplace_back(table->plating->relief, NeuronClient::MipKind::Normal);
+  }
   for (const std::uint32_t value :
-       {0x54505A56u, 2u, static_cast<std::uint32_t>(table->parts.size()), static_cast<std::uint32_t>(table->vertices.size()),
+       {0x54505A56u, 3u, static_cast<std::uint32_t>(table->parts.size()), static_cast<std::uint32_t>(table->vertices.size()),
         static_cast<std::uint32_t>(table->indices.size()), static_cast<std::uint32_t>(textures.size())})
   {
     put(value);
@@ -1520,6 +1540,7 @@ int WriteTable(const char* _path, std::string_view _source)
     put(part.baseVertex);
     put(part.boundsMin);
     put(part.boundsMax);
+    put(static_cast<std::uint32_t>(part.plating));
     for (std::size_t material = 0; material < NeuronClient::MODEL_SURFACE_COUNT; ++material)
     {
       const NeuronClient::ModelMaterialLook& look = part.looks[material];
@@ -1551,6 +1572,7 @@ int WriteTable(const char* _path, std::string_view _source)
       out.write(reinterpret_cast<const char*>(at.rgba.data()), static_cast<std::streamsize>(at.rgba.size()));
     }
   }
+  put(plating);
   return out.good() ? 0 : 1;
 }
 

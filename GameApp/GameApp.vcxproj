@@ -247,6 +247,7 @@
     <ClInclude Include="SupplySheet.h" />
     <ClInclude Include="GuardSheet.h" />
     <ClInclude Include="SystemCamera.h" />
+    <ClInclude Include="StationTags.h" />
     <ClInclude Include="SystemScene.h" />
     <ClInclude Include="SystemView.h" />
     <ClInclude Include="SystemScreen.h" />
@@ -325,6 +326,7 @@
     <ClCompile Include="SupplySheet.cpp" />
     <ClCompile Include="GuardSheet.cpp" />
     <ClCompile Include="SystemCamera.cpp" />
+    <ClCompile Include="StationTags.cpp" />
     <ClCompile Include="SystemScene.cpp" />
     <ClCompile Include="SystemView.cpp" />
     <ClCompile Include="SystemScreen.cpp" />

@@ -32,7 +32,7 @@ enum class MipKind : std::uint8_t
 }
 
 /// The mipmaps of a table's images, made before the GPU's textures are (ADR-081): MakeMips's chain for each of the table's
-/// images and each way a part's slot reads it, in the order the parts first name them.
+/// images and each way a part's slot reads it, in the order the parts first name them, then the plating's two.
 struct TableMips
 {
   struct Chain
@@ -57,8 +57,15 @@ struct TableMips
   }
 };
 
-/// Every chain _table's parts need, each made on a thread of its own, side by side, as MakeMips makes it alone.
+/// Every chain _table's parts and its plating need, each made on a thread of its own, side by side, as MakeMips makes it alone.
 [[nodiscard]] TableMips MakeTableMips(const ModelTable& _table);
+
+/// The most GPU memory the game's images may take with their mipmaps, by TableTextureBytes: 96 MiB (ADR-079, D457).
+inline constexpr std::uint64_t MODEL_TEXTURE_BUDGET_BYTES = 96ull * 1024 * 1024;
+
+/// The bytes _table's images take in the GPU's memory with their mipmaps, four a texel, an image once for each way its
+/// mipmaps are made. What Direct3D allocates is a little more, by its alignment.
+[[nodiscard]] std::uint64_t TableTextureBytes(const ModelTable& _table);
 
 /// The light _display, an 8-bit sRGB value, gives: sRGB's own curve.
 [[nodiscard]] float LinearFromSrgb8(std::uint8_t _display) noexcept;

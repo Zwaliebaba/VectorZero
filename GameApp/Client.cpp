@@ -10,6 +10,7 @@
 #include "SeatReading.h"
 #include "SeatText.h"
 #include "StationParts.h"
+#include "StationPlating.h"
 #include "TopBar.h"
 #include "TextureMips.h"
 #include "Tuning.h"
@@ -188,8 +189,9 @@ namespace
 {
 
 /// Reads the station's parts into _load from GameData\Models beside the executable, which a shortcut or a test harness
-/// cannot move as it can the working directory, and makes their mipmaps. Nothing escapes it: an exception is kept in _load.
-void LoadStation(StationLoad& _load) noexcept
+/// cannot move as it can the working directory, with their plating from GameData\Textures where _plating asks for it, and
+/// makes their mipmaps. Nothing escapes it: an exception is kept in _load.
+void LoadStation(StationLoad& _load, bool _plating) noexcept
 {
   try
   {
@@ -201,11 +203,18 @@ void LoadStation(StationLoad& _load) noexcept
       return;
     }
     folder /= L"GameData";
-    folder /= L"Models";
-    if (const std::optional<std::string> fault = LoadStationParts(folder, _load.table, &_load.cost))
+    if (const std::optional<std::string> fault = LoadStationParts(folder / L"Models", _load.table, &_load.cost))
     {
       _load.fault = std::format(L"The station's models could not be read: GameData\\Models\\{}", WideFromUtf8(*fault));
       return;
+    }
+    if (_plating)
+    {
+      if (const std::optional<std::string> fault = NeuronClient::LoadStationPlating(folder / L"Textures", _load.table))
+      {
+        _load.fault = std::format(L"The station's plating could not be read: GameData\\Textures\\{}", WideFromUtf8(*fault));
+        return;
+      }
     }
     _load.readMilliseconds = NeuronClient::StartupTimeline::SinceProcessStart();
     _load.mips = NeuronClient::MakeTableMips(_load.table);
@@ -238,6 +247,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   m_renderer.SetLitRooms(m_options.litRooms);
   m_renderer.SetDepthFirst(m_options.depthFirst);
   m_renderer.SetLightsPerPart(m_options.lampsPerPart);
+  m_renderer.SetRelief(m_options.relief);
   std::error_code folderError;
   std::filesystem::create_directories(m_options.runFolder, folderError);
   if (folderError)
@@ -277,9 +287,9 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   if (stationRead != nullptr)
   {
     stationReader = std::jthread(
-      [&station, event = stationRead.get()]
+      [&station, plating = m_options.plating, event = stationRead.get()]
       {
-        LoadStation(station);
+        LoadStation(station, plating);
         SetEvent(event);
       });
   }
@@ -400,7 +410,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   }
   else
   {
-    LoadStation(station);
+    LoadStation(station, m_options.plating);
   }
   if (station.error != nullptr)
   {

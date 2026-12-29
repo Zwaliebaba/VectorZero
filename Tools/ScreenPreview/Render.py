@@ -264,6 +264,66 @@ def Minnaert(_incidence, _emission, _k):
   return np.clip(_incidence, 0, 1) ** _k * np.maximum(_emission, 0.05) ** (_k - 1)
 
 
+# PlanetPS.hlsl's relief of a solid ground seen from close (D456): the same tables and the same slopes.
+RELIEF_SPAN = 8
+CRATERS = ((13.0, 0.30, 0.085), (31.0, 0.34, 0.11), (74.0, 0.40, 0.13), (176.0, 0.45, 0.13), (400.0, 0.50, 0.12))
+RIDGES = ((14.0, 0.028), (33.0, 0.031), (75.0, 0.034), (170.0, 0.034), (390.0, 0.034), (900.0, 0.031))
+RIDGE_CREST = 0.25
+CRATER_LIP = 0.42
+CRATER_FLOOR = 0.22
+LIP_INSIDE = 0.13
+LIP_OUTSIDE = 0.18
+RELIEF_ICE = np.array([0.84, 0.99, 1.14])
+RELIEF_ICE_SHARE = 0.38
+RELIEF_ICE_LEVEL = 0.86
+
+
+def NoiseAndSlope(_point):
+  # PlanetPS.hlsl's NoiseAndSlope: BackdropNoise and its change along each axis.
+  cell = np.floor(_point)
+  f = Frac(_point)
+  w = f * f * (3 - 2 * f)
+  dw = 6 * f * (1 - f)
+  low = [BackdropHash(cell + [corner & 1, corner >> 1, 0]) for corner in range(4)]
+  high = [BackdropHash(cell + [corner & 1, corner >> 1, 1]) for corner in range(4)]
+  mix = lambda _a, _b, _t: _a + (_b - _a) * _t
+  plane = [mix(a, b, w[..., 2]) for a, b in zip(low, high)]
+  rise = [b - a for a, b in zip(low, high)]
+  near, far = mix(plane[0], plane[1], w[..., 0]), mix(plane[2], plane[3], w[..., 0])
+  riseNear, riseFar = mix(rise[0], rise[1], w[..., 0]), mix(rise[2], rise[3], w[..., 0])
+  slope = np.stack([mix(plane[1] - plane[0], plane[3] - plane[2], w[..., 1]) * dw[..., 0], (far - near) * dw[..., 1],
+                    mix(riseNear, riseFar, w[..., 1]) * dw[..., 2]], axis=-1)
+  return mix(near, far, w[..., 1]), slope
+
+
+def Relief(_n, _offset, _scale):
+  # The slope of the ground's height at each _n, and what its craters multiply its colour by.
+  slope = np.zeros_like(_n)
+  shade = np.ones(len(_n))
+  for size, (cells, share, depth) in enumerate(CRATERS):
+    shown = Smooth(2.0, 8.0, _scale / cells)
+    at = _n * cells + _offset + 13.7 * size
+    cell = np.floor(at)
+    there = np.flatnonzero((shown > 0) & (BackdropHash(cell + 11.3) < share))
+    at, cell = at[there], cell[there]
+    center = 0.5 + (np.stack([BackdropHash(cell), BackdropHash(cell + 3.1), BackdropHash(cell + 7.7)], axis=-1) - 0.5) * 0.3
+    away = (at - cell - center) / (0.13 + 0.13 * BackdropHash(cell + 1.9))[:, None]
+    radius = np.maximum(np.linalg.norm(away, axis=-1), 1e-4)
+    age = shown[there] * (0.35 + 0.65 * BackdropHash(cell + 17.0))
+    width = np.where(radius < 1, LIP_INSIDE, LIP_OUTSIDE)
+    past = (radius - 1) / width
+    lip = np.exp(-past * past)
+    wall = np.where((radius < 1) & (radius * radius > CRATER_FLOOR), 2 * radius, 0)
+    slope[there] += away / radius[:, None] * (depth * age * (wall - CRATER_LIP * 2 * past / width * lip))[:, None]
+    shade[there] *= 1 + age * 0.10 * (lip - (radius < 0.8))
+  for cells, steep in RIDGES:
+    shown = Smooth(1.5, 6.0, _scale / cells)
+    value, change = NoiseAndSlope(_n * cells + _offset + 0.37 * cells)
+    fromCrest = 2 * value - 1
+    slope -= change * (steep * shown * 4 * (1 - np.abs(fromCrest)) * np.clip(fromCrest / RIDGE_CREST, -1, 1))[:, None]
+  return slope, shade
+
+
 def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _distance, _packed, _right, _up, _kind, _rgba):
   # PlanetPS.hlsl's near surface (C-19, ADR-041): each pixel's ray followed down to the sphere under the eye, the ground
   # there laid out and lit by Lambert's law from its own normal, a sharp terminator and a black night. Not a GPU capture.
@@ -291,9 +351,23 @@ def NearSurfaceImage(_width, _height, _left, _top, _viewport, _basis, _axis, _di
   light = _right * across / np.linalg.norm(across) + _up * up / np.linalg.norm(up) + lightToward * toward
   light = light / np.linalg.norm(light)
   mu = np.clip(-np.sum(r * normal, axis=-1), 0, 1)
-  surface, _, _, minnaert = SurfacePattern(normal, _packed, focal * mu / np.maximum(t, 0.001), light)
+  marked = _packed // 4096
+  palette = marked % RELIEF_SPAN
+  seed = _packed - marked * 4096
+  scale = focal * mu / np.maximum(t, 0.001)
+  surface, _, _, minnaert = SurfacePattern(normal, palette * 4096 + seed, scale, light)
+  facing = normal
+  # SCREEN_PREVIEW_RELIEF=0 is the game's --no-relief.
+  if marked >= RELIEF_SPAN and palette < 4 and os.environ.get('SCREEN_PREVIEW_RELIEF') != '0':
+    slope, shade = Relief(normal, Frac(np.array([seed * 0.1731, seed * 0.3713, seed * 0.5119])) * 97.0, scale)
+    facing = normal - (slope - normal * np.sum(slope * normal, axis=-1)[:, None])
+    facing = facing / np.linalg.norm(facing, axis=-1)[:, None]
+    surface = surface * shade[:, None]
+    if palette == 0:
+      level = surface.mean(axis=-1, keepdims=True)
+      surface = (surface + (level * RELIEF_ICE - surface) * RELIEF_ICE_SHARE) * RELIEF_ICE_LEVEL
   # In light: the ground's colour decoded, times the share of the sun it sends back (C-25, C-27).
-  lit = Decode(surface) * Minnaert(normal @ light, mu, minnaert)[:, None]
+  lit = Decode(surface) * Minnaert(facing @ light, mu, minnaert)[:, None]
   rgb[hit] = np.clip(lit, 0, 1) * Decode(np.array(Color(_rgba)[:3]) / 255)
   alpha[hit] = coverage[hit] * _rgba[3]
   return rgb, alpha
@@ -709,6 +783,9 @@ def DrawShape(_draw, _item, _layer):
     if thickness > 0:
       _draw.rounded_rectangle(box, radius=radius, outline=color, width=max(1, int(round(thickness))))
     else:
+      # A plain box's far pixels are its neighbour's, as a pixel's coverage has them; Pillow would draw them twice.
+      if radius <= 0 and box[2] - box[0] >= 1 and box[3] - box[1] >= 1:
+        box = [box[0], box[1], box[2] - 1, box[3] - 1]
       _draw.rounded_rectangle(box, radius=radius, fill=color)
   elif kind == 1:  # segment with round caps
     _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
@@ -748,7 +825,7 @@ def StationTable(_source=''):
     subprocess.run([str(Build.DRIVER), '--table', str(path), *([_source] if _source else [])], check=True)
     data = path.read_bytes()
   magic, version, partCount, vertexCount, indexCount, textureCount = struct.unpack_from('<6I', data, 0)
-  if magic != 0x54505A56 or version != 2:
+  if magic != 0x54505A56 or version != 3:
     raise RuntimeError('the driver wrote no table')
   at = 24
   parts, looks = [], []
@@ -756,7 +833,8 @@ def StationTable(_source=''):
     partId, first, count, base = struct.unpack_from('<3Ii', data, at)
     low = struct.unpack_from('<3f', data, at + 16)
     high = struct.unpack_from('<3f', data, at + 28)
-    at += 40
+    plating = struct.unpack_from('<I', data, at + 40)[0]
+    at += 44
     # Each of the six materials with a colour: its emission factor, its normal scale, and its three slots (ADR-079).
     materials = []
     for _ in range(6):
@@ -766,7 +844,7 @@ def StationTable(_source=''):
       at += 16 + 36
       materials.append({'emission': np.array(emission, dtype=float), 'scale': scale, 'slots': slots})
     parts.append((partId, first, count, base))
-    looks.append({'low': low, 'high': high, 'materials': materials})
+    looks.append({'low': low, 'high': high, 'materials': materials, 'plating': plating})
   vertices = np.frombuffer(data, dtype=np.dtype([('position', '<f4', 3), ('normal', '<f4', 3), ('material', '<u4'), ('uv', '<f4', 2),
                                                  ('tangent', '<f4', 4)]), count=vertexCount, offset=at)
   at += 52 * vertexCount
@@ -780,11 +858,18 @@ def StationTable(_source=''):
     for _ in range(levelCount):
       width, height = struct.unpack_from('<2I', data, at)
       at += 8
-      texels = np.frombuffer(data, dtype=np.uint8, count=width * height * 4, offset=at).reshape(height, width, 4)[..., :3] / 255.0
+      texels = np.frombuffer(data, dtype=np.uint8, count=width * height * 4, offset=at).reshape(height, width, 4) / 255.0
       at += width * height * 4
       # A colour is read through an sRGB view, which gives light before it filters; a normal map is read as it is.
-      levels.append(texels if kind == 1 else Decode(texels))
+      # An alpha is read as it is by either, and by the plating alone.
+      levels.append(texels[..., :3] if kind == 1 else np.concatenate([Decode(texels[..., :3]), texels[..., 3:]], axis=-1))
     textures.append(levels)
+  # The plating (D457), whose colour keeps its alpha; the images of the parts have none that is read.
+  platingColor, platingRelief = struct.unpack_from('<2i', data, at)
+  plating = (textures[platingColor], textures[platingRelief]) if platingColor >= 0 else None
+  textures = [levels if index == platingColor else [level[..., :3] for level in levels] for index, levels in enumerate(textures)]
+  for look in looks:
+    look['plates'] = plating if look['plating'] != 0 else None
   return (parts, vertices['position'].astype(float), vertices['normal'].astype(float), vertices['material'].astype(int), indices,
           vertices['uv'].astype(float), vertices['tangent'].astype(float), looks, textures)
 
@@ -808,10 +893,11 @@ def Sample(_levels, _uv, _lod, _wrap):
   lod = np.clip(_lod, 0, len(_levels) - 1)
   low = np.floor(lod).astype(int)
   share = lod - low
-  result = np.zeros((len(_uv), 3))
+  channels = _levels[0].shape[-1]
+  result = np.zeros((len(_uv), channels))
   for level in np.unique(low):
     chosen = low == level
-    mixed = np.zeros((int(chosen.sum()), 3))
+    mixed = np.zeros((int(chosen.sum()), channels))
     for step, weight in ((0, 1 - share[chosen]), (1, share[chosen])):
       texels = _levels[min(level + step, len(_levels) - 1)]
       height, width = texels.shape[:2]
@@ -1526,8 +1612,27 @@ def Plating(_local, _localNormal, _cover):
   return (1.0 + tone * plates) * (1.0 - GROOVE_DARK * (1.0 - (1.0 - inAcross) * (1.0 - inAlong)) * grooves)
 
 
+PLATING_METERS = 38.4
+
+
+def WallTile(_uv):
+  # MeshPS.hlsl's WallTile over a face's pixels.
+  column, row = np.floor(_uv[..., 0] * 4), np.floor(_uv[..., 1] * 4)
+  return ((row == 3) & (column >= 0) & (column < 3)) | ((row == 0) & (column == 1))
+
+
+def PlatingAxes(_localNormal):
+  # MeshPS.hlsl's PlatingAxes over a face's pixels: the part's axes the plating's image runs along and down.
+  size = np.abs(_localNormal)
+  x = (size[..., 0] >= size[..., 1]) & (size[..., 0] >= size[..., 2])
+  y = ~x & (size[..., 1] >= size[..., 2])
+  along = np.where(x[..., None], np.array([0.0, 0.0, 1.0]), np.array([1.0, 0.0, 0.0]))
+  down = np.where(y[..., None], np.array([0.0, 0.0, 1.0]), np.array([0.0, -1.0, 0.0]))
+  return along, down
+
+
 def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _along, _side, _across, _pass, _base, _lampColor, _lamp,
-                  _panelColor, _starSeen=1.0, _litRooms=False, _lampLight=None, _plated=None, _highlightWorld=None):
+                  _panelColor, _starSeen=1.0, _litRooms=False, _lampLight=None, _plated=None, _highlightWorld=None, _worldRows=None):
   # MeshPS.hlsl for a part with images (ADR-079), over a face's pixels: its base colour image multiplies the material's
   # colour; its normal map, in glTF's tangent space and scaled, turns the normal the star and the fill meet, though a star
   # behind the face gives nothing; its emission adds the image times the factor times the lamp share, and lights nothing.
@@ -1537,14 +1642,14 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
 
   def Texel(_slot):
     texture, wrapU, wrapV = _look['materials'][_material]['slots'][_slot]
-    if texture < 0:
-      return None
-    levels = _textures[texture]
-    lod, axis, taps = Footprint(uv, levels, _across)
-    lod, axis, taps, at = lod[_inside], axis[_inside], taps[_inside], uv[_inside]
+    return None if texture < 0 else Read(_textures[texture], uv, wrapU, wrapV)
+
+  def Read(levels, _at, wrapU, wrapV):
+    lod, axis, taps = Footprint(_at, levels, _across)
+    lod, axis, taps, at = lod[_inside], axis[_inside], taps[_inside], _at[_inside]
     # Anisotropic: taps trilinear samples spread along the footprint's longer axis, at the mipmap of its shorter.
-    texel = np.zeros(_face.shape)
-    total = np.zeros((len(at), 3))
+    texel = np.zeros((*_face.shape[:-1], levels[0].shape[-1]))
+    total = np.zeros((len(at), levels[0].shape[-1]))
     for tap in range(ANISOTROPY):
       used = tap < taps
       offset = ((tap + 0.5) / np.maximum(taps, 1) - 0.5)[:, None] * axis
@@ -1557,14 +1662,25 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
     # A lamp that is off is a dark lens: the panel's colour, and its own by its lamps' share (MeshPS.hlsl).
     base = _panelColor + (base - _panelColor) * _lamp
   baseTexel = Texel(0)
+  plates, window = None, 0.0
   if baseTexel is not None:
     base = base * baseTexel
     if _material <= 1 and _plated is not None:
       # The plating, on hull and panel where the face lies on the sheet's plain tile (MeshPS.hlsl).
       plain = _inside & (uv[..., 0] >= 0) & (uv[..., 1] >= 0) & (uv[..., 0] < PLAIN_TILE) & (uv[..., 1] < PLAIN_TILE)
-      if plain.any():
+      plated = _look['plates'] is not None and _worldRows is not None
+      walls = plain | (_inside & WallTile(uv)) if plated and _material == 0 else plain
+      if walls.any():
         own, ownNormal, cover = _plated()
         base[plain] = base[plain] * Plating(own[plain], ownNormal[plain], cover[plain])[..., None]
+        if plated:
+          # The station's plating over it (D457).
+          along, down = PlatingAxes(ownNormal)
+          at = np.stack([np.sum(own * along, axis=-1), np.sum(own * down, axis=-1)], axis=-1) / PLATING_METERS
+          plate = Read(_look['plates'][0], at, 0, 0)
+          base[walls] = base[walls] * plate[walls][..., :3]
+          window = plate[..., 3] * plain if _look['plating'] == 2 else 0.0
+          plates = (plain, along @ _worldRows.T, down @ _worldRows.T, Read(_look['plates'][1], at, 0, 0) * 2.0 - 1.0)
   normal = _face
   normalTexel = Texel(2)
   side = (pa * _side[0] + pb * _side[1] + pc * _side[2]) / weights
@@ -1578,6 +1694,15 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
     mapped = across * tilt[..., :1] + up * tilt[..., 1:2] + _face * tilt[..., 2:3]
     mapped = mapped / np.maximum(np.linalg.norm(mapped, axis=-1), 1e-9)[..., None]
     normal = np.where((side != 0)[..., None], mapped, _face)
+  if plates is not None:
+    plain, along, down, lean = plates
+
+    def Laid(_axis):
+      laid = _axis - _face * np.sum(_face * _axis, axis=-1, keepdims=True)
+      return laid / np.maximum(np.linalg.norm(laid, axis=-1), 1e-9)[..., None]
+
+    turned = normal * lean[..., 2:3] + Laid(along) * lean[..., :1] + Laid(down) * lean[..., 1:2]
+    normal = np.where(plain[..., None], turned / np.maximum(np.linalg.norm(turned, axis=-1), 1e-9)[..., None], normal)
   star = np.array(_pass['star'][:3])
   fill = np.array(_pass['fill'][:3])
   down = normal @ fill
@@ -1610,6 +1735,8 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   emissionTexel = Texel(1)
   if emissionTexel is not None:
     color = color + emissionTexel * _look['materials'][_material]['emission'] * (_lamp * (EMISSION_LEVEL if _litRooms else 1.0))
+  if plates is not None:
+    color = color + _lampColor * (window * _lamp * (EMISSION_LEVEL if _litRooms else 1.0) * np.ones(_face.shape[:-1]))[..., None]
   return Shouldered(color) if _litRooms else color
 
 
@@ -1770,7 +1897,7 @@ def DrawMeshes(_image, _pass):
 
         if textured:
           color = TexturedColor(look, textures, m, n, inside, (pa, pb, pc, weights), uv[t], along[t], side[t], across, _pass, palette[m],
-                                lampColor, lamp, palette[1], starSeen, litRooms, LampsOn if partLamps else None, Plated, at if highlights else None)
+                                lampColor, lamp, palette[1], starSeen, litRooms, LampsOn if partLamps else None, Plated, at if highlights else None, rows[:, :3])
           region[inside, :3] = np.clip(color[inside], 0, 1)
           region[inside, 3] = 1.0
           depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])

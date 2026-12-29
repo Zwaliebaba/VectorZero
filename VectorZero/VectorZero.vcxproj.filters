@@ -30,6 +30,12 @@
     </None>
   </ItemGroup>
   <ItemGroup>
+    <CopyFileToFolders Include="..\GameData\Textures\PlatingColor.png">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\GameData\Textures\PlatingRelief.png">
+      <Filter>Assets</Filter>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="..\GameData\Audio\Background.wav">
       <Filter>Assets</Filter>
     </CopyFileToFolders>

@@ -21,10 +21,12 @@ struct LaunchOptions
   bool measureLights = false;            // the measure of the lamps' lights, at launch, written into the run folder (ADR-078)
   std::filesystem::path measureTextures; // the folder of textured parts to measure, at launch; empty for none (ADR-079)
   std::int32_t awayDays = 0;             // only with --dev: a resumed run caught up as if left this many days more (ADR-081)
-  // The station's look (D453, D454), which only --dev changes, for the measure of what each part of it costs:
+  // The station's look (D453, D454, D456, D457), which only --dev changes, for the measure of what each part of it costs:
   bool litRooms = true;                                            // its lit rooms above the screen's white (ADR-072)
   bool depthFirst = true;                                          // its depth drawn before it is lit (ADR-072)
   bool fourSamples = true;                                         // four samples a pixel, where the device can (ADR-072)
+  bool relief = true;                                              // the ice's craters and ridges under the station (D456)
+  bool plating = true;                                             // the station's plating, its textures (ADR-079, D457)
   std::uint32_t lampsPerPart = NeuronClient::MESH_LIGHTS_PER_PART; // the most lamps that light one part (ADR-078)
 };
 
@@ -57,6 +59,8 @@ struct LaunchParse
 ///                   rooms, without their depth drawn before they are lit, or at one sample a pixel; each to measure,
 ///                   by --frame-log or --measure-lights with it and without, what that part of the look costs on a
 ///                   device (ADR-072, amended 28 December 2026);
+///   --no-relief, --no-plating  only with --dev: the ice under the station without its craters and ridges (D456), or the
+///                   station without its plating's textures (D457), which then take no memory either; for the same measure;
 ///   --lamps <most>  only with --dev: each part lit by no more than its <most> strongest lamps, 1 to
 ///                   MESH_LIGHTS_PER_PART, for the same measure (ADR-078);
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is

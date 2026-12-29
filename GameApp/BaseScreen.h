@@ -14,6 +14,7 @@
 #include "SendSheet.h"
 #include "ShieldGlow.h"
 #include "SiteSheet.h"
+#include "StationTags.h"
 #include "Ui.h"
 
 #include <array>
@@ -59,7 +60,7 @@ struct BaseLayout
 {
   bool landscape = false;
   NeuronClient::Rect topBar;
-  NeuronClient::Rect body;                      // the square the body is drawn in: below the station, its limb (D296)
+  NeuronClient::Rect body;                      // its limb's disc below the station (D296); leaning, the ground's part of the area
   std::optional<NeuronClient::Rect> station;    // while the base is drawn as a station: the box it stands in at rest
   std::vector<NeuronClient::Point> siteTargets; // by site, while drawn as a station: where each callout's hairline ends
   NeuronClient::Rect queue;
@@ -84,7 +85,7 @@ struct BaseLayout
   std::optional<NeuronClient::Rect> shipsHeading; // the Ships panel's heading, which opens and closes the Dock's view
   NeuronClient::Rect rail;
   std::optional<NeuronClient::Rect> sheet;
-  std::vector<NeuronClient::Rect> siteMarks;           // by site
+  std::vector<NeuronClient::Rect> siteMarks;           // by site: its mark, or its tag's plate in the leaning view (D455)
   std::vector<NeuronClient::Rect> siteLabels;          // by site
   NeuronClient::Rect walls;                            // the walls' badge on the rim (D131), or their callout beside the station
   NeuronClient::Point wallsTarget;                     // where the Shield's hairline ends: a built Shield's coil rim (D313)
@@ -360,16 +361,26 @@ private:
   /// Returns where a tap on a raid in the station's sky leads (D427).
   std::optional<RailJump> ShowStation(NeuronClient::Ui& _ui, const NeuronClient::Rect& _sky, const NeuronClient::Rect& _area,
                                       float _clearRight, const BaseSnapshot& _base);
+  /// The shade of the leaning view (D455) under the words at the sides, which stand over lit ground there: from _sky's left
+  /// to _leftUntil, fading out, and from _rightFrom on, under the rail; at _share of its strength.
+  static void ShadeSides(NeuronClient::Ui& _ui, const NeuronClient::Rect& _sky, float _leftUntil, float _rightFrom, float _share);
+  /// What the leaning view's tags keep off: the station's sections and the ships at it, as _camera sees them at rest.
+  [[nodiscard]] static std::vector<TagObstacle> StationObstacles(const StationPlan& _plan, std::span<const ShipBerth> _ships,
+                                                                 const StationCamera& _camera, double _turnRadians);
+  /// Where the leaning view's tags stand (PlaceStationTags), kept from the last frame while nothing they stand by changes.
+  [[nodiscard]] const std::vector<StationTagPlace>& TagPlaces(std::span<const StationTag> _tags, const NeuronClient::Rect& _region,
+                                                              std::span<const TagObstacle> _obstacles, const NeuronClient::Ui& _ui);
   /// The Shield round the station, once built (C-21): its parts added to _instances, turned as the station is, and its
   /// glow to _scene. Notes whether it is in the view and struck, for the pace of D306.
   /// A siege's raiders standing off beyond the station, and their fire landing on a built Shield (C-17).
-  void ShowSiege(const BaseSnapshot& _base, const NeuronClient::Rect& _box, const StationCamera& _camera, double _turnRadians,
-                 std::vector<NeuronClient::MeshInstance>& _instances);
+  void ShowSiege(const BaseSnapshot& _base, const NeuronClient::Rect& _box, bool _leaning, const StationCamera& _camera,
+                 double _turnRadians, std::vector<NeuronClient::MeshInstance>& _instances);
   /// The raids on their way here, each a star high beside the station that closes on it as its hour nears, with its
   /// name and that hour (D427), drawn at _seen of their strength. Returns where a tap on one leads: to it on the map.
   /// Its label keeps inside _region, clear of _marks and, where there is room, beside the station in _box.
   std::optional<RailJump> ShowInbound(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const NeuronClient::Rect& _region, float _areaTop,
-                                      const NeuronClient::Rect& _box, std::span<const NeuronClient::Rect> _marks, float _seen);
+                                      const NeuronClient::Rect& _box, bool _leaning, std::span<const NeuronClient::Rect> _marks,
+                                      float _seen);
   /// What this frame lets the player hear (D329): Hearing(), from what ShowDockedShips and ShowShield drew.
   void Hear(const StationPlan& _plan, const StationCamera& _camera, double _turnRadians);
   void ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
@@ -432,9 +443,11 @@ private:
   std::optional<MapHandoff> m_handoff;             // on a glide from the map or back to it (C-20)
   std::optional<std::int64_t> m_climbFrom;         // when the light started to climb (C-20)
   bool m_climbing = false;                         // the light is still climbing
-  std::optional<double> m_restDistance;            // the rest camera's distance from the station, as last drawn
-  std::optional<double> m_pulseSeconds;            // the wall clock of the pulses, while the screen is awake (D201)
-  bool m_pulsing = false;                          // something pulsed on this frame
+  std::vector<StationTagPlace> m_tagPlaces;        // the leaning view's tags, by callout, and what they were placed by
+  std::vector<float> m_tagsPlacedBy;
+  std::optional<double> m_restDistance; // the rest camera's distance from the station, as last drawn
+  std::optional<double> m_pulseSeconds; // the wall clock of the pulses, while the screen is awake (D201)
+  bool m_pulsing = false;               // something pulsed on this frame
   std::optional<CommonLogic::BodyId> m_outpost;
   float m_pinchShare = 1.0f;            // how far the pinch under way has closed, of where it started
   float m_wheelNotches = 0.0f;          // the wheel towards the player in this turn of it (M32)

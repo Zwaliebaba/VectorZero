@@ -54,6 +54,17 @@ public:
     return m_litRooms;
   }
 
+  /// Whether ground seen from close has its craters and ridges where its view asks for them (NearBodyView::relief,
+  /// Shader/PlanetPS.hlsl, D456): on until it is turned off.
+  void SetRelief(bool _relief) noexcept
+  {
+    m_relief = _relief;
+  }
+  [[nodiscard]] bool Relief() const noexcept
+  {
+    return m_relief;
+  }
+
   /// Whether the solids' depth is drawn before they are lit (MeshPipeline::SetDepthFirst): asked before CreateMeshes,
   /// and off until it is asked for.
   void SetDepthFirst(bool _depthFirst) noexcept
@@ -242,6 +253,7 @@ private:
   UploadRing m_ring;
   MeshPipeline m_meshes; // made by CreateMeshes alone (ADR-072)
   bool m_litRooms = false;
+  bool m_relief = true;
   std::vector<GlyphInstance> m_glyphs;
   std::vector<std::size_t> m_firstGlyph;
 };

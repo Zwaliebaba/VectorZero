@@ -251,6 +251,70 @@ public:
     Assert::AreEqual(at.y, (1.0f - seen[1]) * 0.5f * frame.Height(), 0.5f);
   }
 
+  TEST_METHOD(TheLeaningCameraLaysTheStationAcrossItsBoxOverTheLimb)
+  {
+    // D455: the camera is rolled, and the station still stands upright on Cradle: its foot is at the lower left and its
+    // head at the upper right, its outline in the box, and the limb runs down to the right where the rays that touch
+    // Cradle go.
+    StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 2}, {ModuleKind::Habitat, 3}, {std::nullopt, 0}}),
+                                            GameApp::StationGeometryOf(&StationTable()));
+    plan.lean = GameApp::STATION_LEAN;
+    const NeuronClient::Rect frame = {0.0f, 0.0f, 2'000.0f, 1'400.0f};
+    const NeuronClient::Rect box = {500.0f, 150.0f, 1'500.0f, 1'250.0f};
+    const GameApp::StationCamera camera(plan, box, frame);
+    const NeuronClient::Point foot = camera.ScreenAt({0.0f, 0.0f, 0.0f});
+    const NeuronClient::Point head = camera.ScreenAt({0.0f, plan.heightMeters, 0.0f});
+    Assert::IsTrue(foot.x < head.x && foot.y > head.y, L"From the lower left to the upper right");
+    for (const NeuronClient::Point end : {foot, head})
+    {
+      Assert::IsTrue(end.x > box.left && end.x < box.right && end.y > box.top && end.y < box.bottom, L"In its box");
+    }
+    const NeuronClient::Rect& bounds = camera.Bounds();
+    Assert::IsTrue(bounds.left >= box.left - 0.5f && bounds.right <= box.right + 0.5f && bounds.top >= box.top - 0.5f &&
+                   bounds.bottom <= box.bottom + 0.5f);
+    Assert::IsTrue(std::abs(bounds.Width() - box.Width()) < 1.0f || std::abs(bounds.Height() - box.Height()) < 1.0f,
+                   L"It fills the box one way or the other");
+    Assert::AreEqual(box.Center().x, bounds.Center().x, 0.5f);
+    Assert::AreEqual(box.Center().y, bounds.Center().y, 0.5f);
+
+    float last = 0.0f;
+    for (const float x : {200.0f, 600.0f, 1'000.0f, 1'400.0f, 1'800.0f})
+    {
+      const float y = camera.HorizonAt(x);
+      const std::array<float, 3> ray = camera.RayAt({x, y});
+      Assert::AreEqual(-std::sin(GameApp::HorizonDepressionRadians(plan)), static_cast<double>(ray[1]), 1e-4, L"On the horizon");
+      Assert::IsTrue(y > last, L"It runs down to the right");
+      Assert::IsTrue(camera.RayAt({x, y + 40.0f})[1] < ray[1], L"The ground is below it");
+      last = y;
+    }
+  }
+
+  TEST_METHOD(TheLeaningGlideToTheDockKeepsItsRollAndItsLimb)
+  {
+    // D455: the glide to the Dock goes in and round the spire from the leaning view as from the upright one: the same
+    // roll and focal length, so the same limb, and the ships drawn larger.
+    StationPlan plan = GameApp::PlanStation(BaseOf({{ModuleKind::Command, 3}, {ModuleKind::Dock, 2}, {ModuleKind::Shipyard, 2}}),
+                                            GameApp::StationGeometryOf(&StationTable()));
+    plan.lean = GameApp::STATION_LEAN;
+    const std::array<GameApp::StationShip, 2> ships = {{{7, CommonLogic::ShipKind::Survey, 0}, {8, CommonLogic::ShipKind::Settler, 1}}};
+    const std::vector<GameApp::ShipBerth> berths = GameApp::PlaceShips(plan, ships);
+    const NeuronClient::Rect box = {700.0f, 150.0f, 1300.0f, 1200.0f};
+    const NeuronClient::Rect frame = {0.0f, 0.0f, 2000.0f, 1300.0f};
+    const NeuronClient::Rect room = {500.0f, 100.0f, 1500.0f, 1250.0f};
+    const GameApp::StationShot shot = GameApp::DockShot(plan, berths, GameApp::STATION_LEAN_REST_RADIANS);
+    const std::optional<GameApp::StationReach> waiting = GameApp::ShipsReach(berths);
+    const GameApp::StationCamera rest(plan, box, frame, waiting);
+    const GameApp::StationCamera none(plan, box, frame, waiting, {shot, 0.0f, room});
+    const GameApp::StationCamera dock(plan, box, frame, waiting, {shot, 1.0f, room});
+    Assert::IsTrue(none.Clip() == rest.Clip() && none.Eye() == rest.Eye(), L"At its start it is the rest camera");
+    Assert::AreEqual(rest.FocalPixels(), dock.FocalPixels(), 1e-2f);
+    Assert::IsTrue(dock.Distance() < rest.Distance(), L"The camera goes in");
+    for (const float x : {600.0f, 1'000.0f, 1'400.0f})
+    {
+      Assert::AreEqual(rest.HorizonAt(x), dock.HorizonAt(x), 0.05f, L"The limb stays");
+    }
+  }
+
   TEST_METHOD(LetGoTheStationHoldsThenEasesBackAndRests)
   {
     GameApp::StationTurn turn;

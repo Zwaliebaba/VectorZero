@@ -4629,9 +4629,19 @@ public:
       {
         const NeuronClient::Rect& mark = layout.siteMarks[site];
         const NeuronClient::Point target = layout.siteTargets[site];
+        if (viewport.width != BASE_PHONE.width)
+        {
+          // The leaning view (D455): a tag stands apart from the place it names, which its leader joins.
+          Assert::IsFalse(mark.Contains(target), L"A tag stands off what it names");
+          continue;
+        }
         // Beside the station, not on it; and its hairline runs toward the station from the side it stands on.
         Assert::IsTrue(mark.right <= station.left || mark.left >= station.right, L"A mark stands beside the station");
         Assert::IsTrue(mark.right <= station.left ? target.x > mark.right : target.x < mark.left);
+      }
+      if (viewport.width != BASE_PHONE.width)
+      {
+        continue;
       }
       Assert::IsTrue(layout.walls.right <= station.left || layout.walls.left >= station.right);
       // Both sides of the station carry callouts.
@@ -5638,7 +5648,8 @@ public:
   TEST_METHOD(AtRestAStationWithNoShipIsFramedAsBeforeItHadShips)
   {
     // C-18: a station with no ship docked is framed at rest as C-19 framed it, to the hundredth of a pixel: the
-    // station's box and the horizon, on the developer's view and the Outpost tab, at the start (Command 1, no Dock).
+    // station's box and the horizon, on the developer's view and the Outpost tab, at the start (Command 1, no Dock). A
+    // phone alone still has that upright view (D455).
     struct Framing
     {
       bool system;
@@ -5646,16 +5657,9 @@ public:
       NeuronClient::Rect station;
       NeuronClient::Rect body;
     };
-    const std::array<Framing, 6> framings = {{
+    const std::array<Framing, 2> framings = {{
       {false, BASE_PHONE, {189.548126f, 312.000031f, 520.451904f, 740.789978f}, {-2194.965332f, 733.556885f, 2904.965332f, 5833.487305f}},
-      {false, BASE_TABLET, {961.0f, 455.703247f, 1771.0f, 1519.300049f}, {-7738.727539f, 1749.083008f, 10470.727539f, 19958.539062f}},
-      {false,
-       BASE_DESKTOP,
-       {1841.397217f, 179.999756f, 3561.102783f, 2407.399902f},
-       {-10741.051758f, 2356.791016f, 16143.551758f, 29241.394531f}},
       {true, BASE_PHONE, {168.999985f, 210.080780f, 541.0f, 697.784546f}, {-3554.830566f, 785.520508f, 4264.830566f, 8605.181641f}},
-      {true, BASE_TABLET, {778.0f, 200.710815f, 1771.0f, 1498.900024f}, {-8281.881836f, 1657.197266f, 10830.881836f, 20769.960938f}},
-      {true, BASE_DESKTOP, {1755.448120f, 59.999756f, 3552.051758f, 2387.0f}, {-11127.083008f, 2334.127930f, 16434.582031f, 29895.792969f}},
     }};
     const auto equal = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b, float _tolerance)
     {
@@ -5673,6 +5677,32 @@ public:
       const NeuronClient::Rect body = harness.Screen().Layout().body;
       Assert::AreEqual(framing.body.top, body.top, 0.05f, L"The horizon");
       Assert::AreEqual(framing.body.Center().x, body.Center().x, 0.05f, L"The limb's middle");
+    }
+  }
+
+  TEST_METHOD(TheLeaningStationFillsTheRoomTheScreenLeavesItOverItsGround)
+  {
+    // D455: on a tablet and a desktop the station leans across the room between the stats and the rail, large in it, with
+    // the ground under it, and every tag whole in that room.
+    for (const bool system : {false, true})
+    {
+      for (const NeuronClient::Size viewport : {BASE_TABLET, BASE_DESKTOP})
+      {
+        BaseHarness harness(viewport);
+        harness.EditScreen().OfferSystem(system);
+        static_cast<void>(harness.Frame());
+        const GameApp::BaseLayout& layout = harness.Screen().Layout();
+        const NeuronClient::Rect station = layout.station.value_or(NeuronClient::Rect{});
+        Assert::IsTrue(station.Height() > viewport.height * 0.6f || station.Width() > viewport.width * 0.35f, L"Large");
+        Assert::IsTrue(layout.body.bottom > station.Center().y && layout.body.top < station.bottom, L"Over its ground");
+        std::vector<NeuronClient::Rect> tags = layout.siteMarks;
+        tags.push_back(layout.walls);
+        for (const NeuronClient::Rect& tag : tags)
+        {
+          Assert::IsTrue(tag.left >= 0.0f && tag.top >= 0.0f && tag.right <= viewport.width && tag.bottom <= viewport.height, L"Whole");
+          Assert::IsTrue(!layout.title.has_value() || !Overlaps(tag, *layout.title), L"Off the name and its stats");
+        }
+      }
     }
   }
 

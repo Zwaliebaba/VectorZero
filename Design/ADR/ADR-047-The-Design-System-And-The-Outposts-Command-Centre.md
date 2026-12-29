@@ -485,3 +485,17 @@ So the ship meets the review's 2 to 5 % of `accent` without moving its bands. Th
 **The card** is drawn by `GroundSheet::ShowCard`, whose height follows what it holds. It gets the works' next level as the `SiteOffer` its site's sheet would show, and `GroundSheetResult::upgrade` asks for it. `GroundSheetResult::works` now asks for the works' own sheet only while a build is queued on its site.
 
 **Measured** in the software preview: the disc the fields lie on is 157 mm across on the laptop's size, where D440 left it 127 mm.
+
+## Amended, 28 December 2026: the leaning view and its tags (D455)
+
+The owner chose, from three pictures made with the game's own models, the station lying across the frame, and that the station itself stays upright on its body. This replaces, on every screen wider than a phone, the upright framing at rest (C-18, C-19), D304's columns of labels and D324's rule for them. A phone keeps all three as they were, as does a room between the stats and the rail under 60 mm either way (`LEAN_LEAST_ROOM_MILLIMETERS`).
+
+**The camera** (`StationLean`, `STATION_LEAN`). Its axis points 0.5 degrees over the body's horizon, it is rolled by 30 degrees about that axis, and its field is 28 degrees. `StationCamera` finds the outline of the station's drums as the rolled camera sees them and fits it to the room, in its middle, so `StationPitchOnLine` and its lowest line have no part in it: the horizon crosses the frame by construction. `HorizonAt` is now closed form, from the camera's own axes, for the upright view as well. The station rests turned by 35 degrees. A drag turns it, the glide to the Dock keeps the roll, the focal length and so the limb, and the approach from the map ends exactly on the rest. The film of the arrival is not touched: it hands over through black.
+
+**The body** is drawn over the whole area, and `BaseLayout::body` is the ground's part of it.
+
+**The tags** (`PlaceStationTags`, `GameApp/StationTags.h`). A tag is a plate one touch target high with the mark, the name and the level. Each takes the best place of a grid over the room: near what it names and no nearer than 7 mm, off the other plates, off the sections and the ships at them where there is room, and with its line across no other where that can be helped. The others stay where they are meanwhile, over four rounds. The same station gives the same places, and they are worked out again only when something they stand by changes. With nine sites at Command 4 a line may still cross the spire.
+
+**The words** at the left and the rail stand on a shade of the background's colour over the ice, which now runs under them. `TheBodyLeavesTheStatsClear` holds the disc off them only where the station is upright.
+
+**Tests.** `BaseStationTests` holds the leaning camera's place, limb and glide, `HandoffTests` the approach onto it, `StationTagsTests` the tags' places, and `BaseViewTests.TheLeaningStationFillsTheRoomTheScreenLeavesItOverItsGround` the whole. Changed by this decision: `AtRestAStationWithNoShipIsFramedAsBeforeItHadShips` holds the phone alone, `EachSitesCalloutStandsBesideTheStationAndJoinsWhatItNames` the callouts beside the station on the phone alone, and `TheOutpostHasItsNameItsStatsAndItsSites` and `ATabletWithItsKeyboardKeepsTheStationLargeAndTheLimbInView` read the tablet's tags.
