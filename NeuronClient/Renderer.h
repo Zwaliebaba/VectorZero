@@ -54,6 +54,16 @@ public:
     return m_litRooms;
   }
 
+  /// Whether the hulls of every mesh pass are drawn worn (MeshScene, Shader/MeshPS.hlsl, D458): off until it is asked for.
+  void SetWear(bool _worn) noexcept
+  {
+    m_wear = _worn;
+  }
+  [[nodiscard]] bool Wear() const noexcept
+  {
+    return m_wear;
+  }
+
   /// Whether ground seen from close has its craters and ridges where its view asks for them (NearBodyView::relief,
   /// Shader/PlanetPS.hlsl, D456): on until it is turned off.
   void SetRelief(bool _relief) noexcept
@@ -253,6 +263,7 @@ private:
   UploadRing m_ring;
   MeshPipeline m_meshes; // made by CreateMeshes alone (ADR-072)
   bool m_litRooms = false;
+  bool m_wear = false;
   bool m_relief = true;
   std::vector<GlyphInstance> m_glyphs;
   std::vector<std::size_t> m_firstGlyph;

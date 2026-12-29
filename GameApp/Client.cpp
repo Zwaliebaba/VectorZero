@@ -245,6 +245,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   m_options = *launch.options;
   m_dev = DevControls(m_options.dev);
   m_renderer.SetLitRooms(m_options.litRooms);
+  m_renderer.SetWear(m_options.wear);
   m_renderer.SetDepthFirst(m_options.depthFirst);
   m_renderer.SetLightsPerPart(m_options.lampsPerPart);
   m_renderer.SetRelief(m_options.relief);
@@ -1022,9 +1023,14 @@ void Client::FinishLightBench()
   {
     return;
   }
-  const LightBenchDevice device = {
-    Utf8FromWide(m_device.AdapterName()), m_window.ClientWidthPixels(), m_window.ClientHeightPixels(), m_renderer.MeshesMultisampled(),
-    m_renderer.MeshesDepthFirst(),        m_renderer.LitRooms(),        m_renderer.LightsPerPart()};
+  const LightBenchDevice device = {Utf8FromWide(m_device.AdapterName()),
+                                   m_window.ClientWidthPixels(),
+                                   m_window.ClientHeightPixels(),
+                                   m_renderer.MeshesMultisampled(),
+                                   m_renderer.MeshesDepthFirst(),
+                                   m_renderer.LitRooms(),
+                                   m_renderer.Wear(),
+                                   m_renderer.LightsPerPart()};
   const std::string json = (*m_lightBench).Json(device);
   const bool textured = m_lightBench->MeasuresTextures();
   m_lightBench.reset();

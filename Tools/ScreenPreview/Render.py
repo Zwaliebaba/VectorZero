@@ -1609,7 +1609,68 @@ def Plating(_local, _localNormal, _cover):
   wrap = lambda _value: (_value.astype(np.int64) & 0xFFFFFFFF).astype(np.uint32)
   tone = PLATE_TONE * (2.0 * GlowHash(wrap(column), wrap(course), wrap(side)) - 1.0)
   tone = tone - PLATE_DARK * (GlowHash(wrap(column), wrap(course), wrap(side + 101)) < 1.0 / PLATE_DARK_ONE_IN)
-  return (1.0 + tone * plates) * (1.0 - GROOVE_DARK * (1.0 - (1.0 - inAcross) * (1.0 - inAlong)) * grooves)
+  plated = (1.0 + tone * plates) * (1.0 - GROOVE_DARK * (1.0 - (1.0 - inAcross) * (1.0 - inAlong)) * grooves)
+  toEdge = np.minimum(0.5 * PLATE_METERS[0] - np.abs(shifted - (column + 0.5) * PLATE_METERS[0]),
+                      0.5 * PLATE_METERS[1] - np.abs(v - (course + 0.5) * PLATE_METERS[1]))
+  gloss = 2.0 * GlowHash(wrap(column), wrap(course), wrap(side + 211)) - 1.0
+  return plated, toEdge, gloss * plates
+
+
+# The wear (D458), as MeshPS.hlsl: drawn at every launch, so on here unless SCREEN_PREVIEW_WEAR=0, which is the game's
+# --no-wear; and always in a pass whose ambient's fourth value asks for it. Grime in patches, dirt gathered at the
+# plates' seams, paint chipped to metal at their edges, and a gloss of each plate's own. All of it is in the part's own
+# frame, and each scale fades out before a pixel covers it.
+WEAR_PATCH_METERS = (7.0, 2.3, 0.7)
+WEAR_GRIME = np.array([0.40, 0.35, 0.29])  # what grime at its thickest leaves of a colour
+WEAR_BLEACH = 0.16
+WEAR_SEAM_METERS = 0.30
+WEAR_CHIP_METERS = 0.09
+WEAR_WIDE_METERS = 16.0
+WEAR_FAR = (0.10, 0.25)
+
+
+def ValueNoise(_at, _seed):
+  # Smooth noise over a lattice of 1, -1 to 1.
+  cell = np.floor(_at)
+  share = _at - cell
+  share = share * share * (3.0 - 2.0 * share)
+  corner = (cell.astype(np.int64) & 0xFFFFFFFF).astype(np.uint32)
+  total = np.zeros(_at.shape[:-1])
+  for index in range(8):
+    x, y, z = index & 1, (index >> 1) & 1, index >> 2
+    with np.errstate(over='ignore'):
+      value = GlowHash(corner[..., 0] + np.uint32(x), corner[..., 1] + np.uint32(y), corner[..., 2] + np.uint32(z + _seed))
+    weight = (share[..., 0] if x else 1 - share[..., 0]) * (share[..., 1] if y else 1 - share[..., 1]) * (share[..., 2] if z else 1 - share[..., 2])
+    total += value * weight
+  return 2.0 * total - 1.0
+
+
+def Wear(_local, _cover, _toEdge, _gloss, _plain, _clean, _metal, _base):
+  # What the wear leaves of _base, and what it multiplies the finish's focus and peak by.
+  foot = _cover.max(axis=-1)
+  broad, middle, fine = [ValueNoise(_local / size, 1000 * (1 + index) + 320) * (1.0 - Smoothstep(0.35 * size, 0.9 * size, foot))
+                         for index, size in enumerate(WEAR_PATCH_METERS)]
+  own = np.where(_plain, _gloss, 0.0)  # the plate's own age: some are new, some have hung there for years
+  # From far, where the plates and the small patches are too fine to read, the wear is larger and deeper.
+  far = Smoothstep(WEAR_FAR[0], WEAR_FAR[1], foot)
+  wide = ValueNoise(_local / WEAR_WIDE_METERS, 6000) * far if (far > 0).any() else 0.0
+  patch = broad + 0.6 * middle + 0.35 * fine + 0.55 * own + 0.9 * wide
+  grime = (0.70 + 0.25 * far) * Smoothstep(-0.25, 0.85 - 0.40 * far, patch)
+  seam = np.where(_plain, (1.0 - Smoothstep(0.0, WEAR_SEAM_METERS, _toEdge)) * (1.0 - Smoothstep(0.15, 0.5, foot)), 0.0)
+  grime = np.clip(grime + 0.45 * seam * Smoothstep(-0.6, 0.3, broad + middle + fine), 0.0, 0.95) * np.where(_clean, 0.15, 1.0)
+  bleach = WEAR_BLEACH * (1.0 + far) * Smoothstep(0.1, 0.8, -patch) * ~_clean
+  color = _base * (1.0 + bleach)[..., None] * (1.0 - grime[..., None] * (1.0 - WEAR_GRIME))
+  near = 1.0 - Smoothstep(0.04, 0.12, foot)
+  chip = np.zeros(foot.shape)
+  if (near > 0).any():
+    speck = 0.8 * ValueNoise(_local / 0.22, 4000) + 0.5 * ValueNoise(_local / 0.07, 5000)
+    edge = np.where(_plain, 1.0 - Smoothstep(0.0, WEAR_CHIP_METERS, _toEdge), 0.0)
+    chip = Smoothstep(0.0, 0.25, speck + 0.75 * edge - 0.85 + 0.5 * middle) * near * ~_clean
+  color = color + (_metal * 1.15 - color) * (0.85 * chip)[..., None]
+  gloss = -0.6 * own - 0.8 * (broad + 0.5 * middle)
+  peak = np.clip(1.0 + gloss, 0.2, 2.4) * (1.0 - 0.7 * grime) + 2.0 * chip
+  focus = np.clip(1.0 + 1.6 * np.maximum(gloss, 0.0), 1.0, 3.0) + 2.0 * chip
+  return color, focus, peak
 
 
 PLATING_METERS = 38.4
@@ -1662,6 +1723,8 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
     # A lamp that is off is a dark lens: the panel's colour, and its own by its lamps' share (MeshPS.hlsl).
     base = _panelColor + (base - _panelColor) * _lamp
   baseTexel = Texel(0)
+  toEdge, ownGloss = np.zeros(_inside.shape), np.zeros(_inside.shape)
+  wearFocus, wearPeak = np.ones(_inside.shape), np.ones(_inside.shape)
   plates, window = None, 0.0
   if baseTexel is not None:
     base = base * baseTexel
@@ -1672,7 +1735,8 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
       walls = plain | (_inside & WallTile(uv)) if plated and _material == 0 else plain
       if walls.any():
         own, ownNormal, cover = _plated()
-        base[plain] = base[plain] * Plating(own[plain], ownNormal[plain], cover[plain])[..., None]
+        plating, toEdge[plain], ownGloss[plain] = Plating(own[plain], ownNormal[plain], cover[plain])
+        base[plain] = base[plain] * plating[..., None]
         if plated:
           # The station's plating over it (D457).
           along, down = PlatingAxes(ownNormal)
@@ -1681,6 +1745,13 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
           base[walls] = base[walls] * plate[walls][..., :3]
           window = plate[..., 3] * plain if _look['plating'] == 2 else 0.0
           plates = (plain, along @ _worldRows.T, down @ _worldRows.T, Read(_look['plates'][1], at, 0, 0) * 2.0 - 1.0)
+      if _pass['ambient'][3] > 0 or os.environ.get('SCREEN_PREVIEW_WEAR') != '0':
+        # The radiators' slats, the sheet's tile below the plain one, are kept clean: dirt would stop them working.
+        clean = (uv[..., 0] >= 0) & (uv[..., 0] < 0.25) & (uv[..., 1] >= 0.25) & (uv[..., 1] < 0.5)
+        own, _, cover = _plated()
+        worn, focus, peak = Wear(own[_inside], cover[_inside], toEdge[_inside], ownGloss[_inside], plain[_inside], clean[_inside], np.array(_pass['materials'][4][:3]), base[_inside])
+        base[_inside] = worn
+        wearFocus[_inside], wearPeak[_inside] = focus, peak
   normal = _face
   normalTexel = Texel(2)
   side = (pa * _side[0] + pb * _side[1] + pc * _side[2]) / weights
@@ -1715,6 +1786,7 @@ def TexturedColor(_look, _textures, _material, _face, _inside, _weights, _uv, _a
   reflected = 0
   if _highlightWorld is not None and _material != 3:
     finish = SurfaceFinish(_material, base, normal, np.array(_pass['eye'][:3]), _highlightWorld)
+    finish = (finish[0], finish[1] * wearFocus, finish[2] * wearPeak)
     ground = Smooth(-0.3, 0.8, finish[0] @ fill)
     reflected = np.array(_pass['starColor'][:3]) * (starShare * Highlight(finish, star))[..., None]
     reflected += np.array(_pass['fillColor'][:3]) * (fillShare * ground * finish[2])[..., None]
@@ -1876,7 +1948,7 @@ def DrawMeshes(_image, _pass):
           # The lamps' lights on the face's pixels, by a normal its map may have turned from the face's own.
           lit = np.zeros(_n.shape)
           shine = np.zeros_like(lit)
-          finish = None if _finish is None else (_finish[0][_inside], _finish[1], _finish[2][_inside])
+          finish = None if _finish is None else (_finish[0][_inside], np.broadcast_to(_finish[1], _finish[2].shape)[_inside], _finish[2][_inside])
           lit[_inside], shine[_inside] = LampLight(_partLamps, lampShadowOf, _at[_inside], _normal[_inside], _n[_inside], finish)
           return lit, shine
 
