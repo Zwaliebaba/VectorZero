@@ -127,6 +127,10 @@ public:
                m_draw);
     const GameApp::SystemScreenResult result = screen.Show(m_ui, m_ui.Bounds(), Feed(), orders, wallMilliseconds);
     m_ui.End();
+    if (m_ui.PrimaryCount() > 1)
+    {
+      throw std::logic_error("More than one Primary button on the page (UIDesignSystem.md 6.6).");
+    }
     return result;
   }
 

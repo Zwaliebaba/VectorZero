@@ -364,6 +364,11 @@ public:
     m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true, m_interaction}, std::move(_input), m_time, m_reduced}, m_draw);
     m_screen.show(m_ui);
     m_ui.End();
+    if (m_ui.PrimaryCount() > 1)
+    {
+      // The game's debug build says the same to the debugger (Ui::End).
+      std::fprintf(stderr, "Driver: %zu Primary buttons on the page in one frame (UIDesignSystem.md 6.6)\n", m_ui.PrimaryCount());
+    }
   }
 
   /// Where a control was drawn on the last frame, if it was.

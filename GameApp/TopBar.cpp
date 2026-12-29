@@ -359,9 +359,16 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     const float textHeight = _ui.Measure(words[index], tabText, _bar.Width()).height;
     _ui.LabelLine({iconBox.right + spacing * 0.5f, area.Center().y - textHeight * 0.5f, area.right, area.Center().y + textHeight * 0.5f},
                   words[index], tabText, color);
-    if (_ui.Area(NeuronClient::MakeId("top-tab", index), area) && !shown)
+    if (_ui.Area(NeuronClient::MakeId("top-tab", index), area))
     {
-      result.chosen = tab;
+      if (shown)
+      {
+        result.shownAgain = true;
+      }
+      else
+      {
+        result.chosen = tab;
+      }
     }
     x = area.right;
   }
@@ -375,6 +382,10 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
       if (tab != _facts.tab)
       {
         result.chosen = tab;
+      }
+      else
+      {
+        result.shownAgain = true;
       }
     }
   }

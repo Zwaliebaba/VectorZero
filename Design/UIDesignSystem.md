@@ -283,7 +283,7 @@ The rest of the sheet is ADR-029's: costs, time, staff, what the next level give
 
 ### 6.6 Buttons and options
 
-Four emphases and one selected state:
+Four emphases, one standing state and one selected state:
 
 | Style | Look | Use |
 |---|---|---|
@@ -291,6 +291,7 @@ Four emphases and one selected state:
 | **Secondary** | Outlined in the accent, text in the text colour. | Real actions that are not the point: a Shipyard row's Order, a Lab row's Research, the map's + and −. |
 | **Quiet** | No fill and no outline until pressed; text in the accent. | Navigation and small tools: the map's Recenter while the view is already on its target. |
 | **Danger** | Outlined in the warning colour, with a warning shape before the label. | Only for answers that destroy something of the player's own: "Evacuate and burn the stores". |
+| **Chosen** | Filled as Primary is. | The one that stands of several, and a switch that is on: the run set for a works, the map's Light. It asks for nothing, so it does not count as the screen's one Primary (D466). |
 | **Option (selected)** | A row with a radio ring; chosen is a filled ring, a bold label, a 1 mm accent bar at the leading edge and a lighter fill. Unchosen is an empty ring. | An answer on the answer sheet; a standing order; a fight limit. |
 
 A list whose rows each carry an action, such as the Shipyard's Order, the Lab's Research or the send sheet's Send, gives each row a Secondary button: none of them is the one thing the screen is for. The sheet's own action in its footer stays Primary, and a Primary already on the screen, such as a body card's View base, steps down to Secondary while a sheet with its own Primary is open beside it (D218).

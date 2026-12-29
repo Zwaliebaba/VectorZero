@@ -664,6 +664,44 @@ public:
     }
   }
 
+  TEST_METHOD(TheOutpostTabGoesBackFromTheGroundToTheStation)
+  {
+    // D466: the ground has a button that names the station; the Outpost tab, already chosen there, and its key 1 go
+    // back too.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench bench(viewport);
+      CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+      report.body = bench.cradle;
+      report.region = SystemBench::REGION;
+      report.outpost = 0;
+      report.asOf = bench.now;
+      const auto mine = static_cast<std::size_t>(CommonLogic::ModuleKind::Mine);
+      report.state.ground.fieldCount = 1;
+      report.state.ground.foot = 0;
+      const auto site = static_cast<std::size_t>(report.state.sites[mine]);
+      report.state.ground.works[0] = {report.state.sites[mine], 0};
+      report.state.ground.worksCount = 1;
+      bench.Hear(report, bench.now);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Frame());
+      const auto open = [&bench, site]
+      {
+        static_cast<void>(bench.TapAt(bench.screen.PlanetScreen(bench.cradle)->Layout().siteMarks.at(site).Center()));
+        Assert::IsTrue(bench.Shows(L"‹ Station"), L"The ground, with its way back");
+      };
+      open();
+      static_cast<void>(bench.Tap(L"‹ Station"));
+      Assert::IsFalse(bench.Shows(L"‹ Station"));
+      open();
+      static_cast<void>(bench.Tap(L"Outpost"));
+      Assert::IsFalse(bench.Shows(L"‹ Station"), L"The tab goes back");
+      open();
+      static_cast<void>(bench.Key(1));
+      Assert::IsFalse(bench.Shows(L"‹ Station"), L"and so does its key");
+    }
+  }
+
   TEST_METHOD(SplintJoinsTheMapMidSessionAtStageB)
   {
     // D248, ADR-063: at stage B the brief names Valen with Splint, and the client remakes its system in
@@ -3104,6 +3142,12 @@ public:
       static_cast<void>(bench.Tap(L"Light"));
       static_cast<void>(bench.Settle());
       Assert::IsTrue(words(L"light in ") == 0 && words(L"order ") == 0, L"A second tap puts it away");
+
+      static_cast<void>(bench.Tap(L"Light"));
+      // The card's View base is the page's one Primary, and the bench refuses a second (UIDesignSystem.md 6.6).
+      bench.screen.ChooseBody(bench.cradle);
+      static_cast<void>(bench.Settle());
+      Assert::IsTrue(bench.Shows(L"View base ↗"));
     }
   }
 

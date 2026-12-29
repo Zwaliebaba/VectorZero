@@ -923,6 +923,7 @@ bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emp
   switch (_emphasis)
   {
   case Emphasis::Primary:
+  case Emphasis::Chosen:
     m_draw->FillGradient(_visual, m_theme.accent, 0.78f, corner);
     m_draw->StrokeRect(_visual, pressed ? m_theme.text : m_theme.accent, pressed ? PRESSED_OUTLINE_PIXELS : 1.0f, corner);
     style.weight = FontWeight::Bold;
@@ -966,7 +967,7 @@ bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emp
     return IsActivated(_id);
   }
   }
-  PressFeedback(_id, _visual, _emphasis == Emphasis::Primary ? 0.28f : 1.0f);
+  PressFeedback(_id, _visual, _emphasis == Emphasis::Primary || _emphasis == Emphasis::Chosen ? 0.28f : 1.0f);
   DrawCentered(_visual, _label, style, textColor);
   DrawFocus(_id, _visual, false);
   return IsActivated(_id);

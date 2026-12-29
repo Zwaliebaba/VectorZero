@@ -47,6 +47,7 @@ struct TopBarFacts
 struct TopBarResult
 {
   std::optional<SystemTab> chosen; // a tab tapped, or its key pressed: 1 for the outpost, 2 for the map
+  bool shownAgain = false;         // the tab already on screen tapped, or its key pressed
   bool settings = false;           // Settings chosen in the gear's menu, or the gear tapped while the page is open, to close it
   bool quit = false;               // Quit game chosen in the gear's menu (D439)
 };

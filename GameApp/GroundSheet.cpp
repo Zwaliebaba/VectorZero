@@ -40,7 +40,8 @@ constexpr double TAGS_IN_MILLIMETERS = 3.0;        // and in from the edges
 constexpr double TALL_ROOM_FROM_HEAD_MILLIMETERS = 5.0;
 constexpr float TALL_ROOM_TO = 0.62f; // the same on a tall screen, down to where the card lies
 constexpr std::size_t TILES_IN_A_ROW = 3;
-constexpr float TILE_HEIGHT_SHARE = 1.3f; // a tile's height, of the least a finger needs
+constexpr std::wstring_view BACK_WORDS = L"‹ Station"; // the way back, by the name of what it goes back to
+constexpr float TILE_HEIGHT_SHARE = 1.3f;              // a tile's height, of the least a finger needs
 
 [[nodiscard]] TextStyle Bold(const NeuronClient::Ui& _ui)
 {
@@ -579,7 +580,7 @@ void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const CardPlace& _place, const
       const Rect visual = {left, y, left + chip, y + tileHeight};
       const bool set = run.run == current;
       if (run.Allowed() && _ui.Button(NeuronClient::MakeId("ground-run", static_cast<std::uint32_t>(run.run)), visual, L"",
-                                      set ? NeuronClient::Emphasis::Primary : NeuronClient::Emphasis::Secondary))
+                                      set ? NeuronClient::Emphasis::Chosen : NeuronClient::Emphasis::Secondary))
       {
         _result.act = GroundChoice{_field.index, run};
       }
@@ -647,7 +648,7 @@ void GroundSheet::ShowCard(NeuronClient::Ui& _ui, const CardPlace& _place, const
     for (const GroundAction* move : chosen->actions)
     {
       if (_ui.Button(NeuronClient::MakeId("ground-move", static_cast<std::uint32_t>(move->site)), {left, y, left + chip, y + target},
-                     ModuleLabel(move->module), action == move ? NeuronClient::Emphasis::Primary : NeuronClient::Emphasis::Secondary))
+                     ModuleLabel(move->module), action == move ? NeuronClient::Emphasis::Chosen : NeuronClient::Emphasis::Secondary))
       {
         m_moving = move->site;
       }
@@ -749,14 +750,17 @@ GroundSheetResult GroundSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   // The head, over the ground: the way back, and the power and the looks held.
   const std::wstring head = GroundHeadText(_ground);
   const float headWidth = _ui.Measure(head, bold, room.Width()).width;
-  const float backWidth = _ui.Measure(L"‹ Back", _ui.Body(), room.Width()).width + spacing * 2.0f;
-  const Rect plate = {room.left, room.top, std::min(room.right, room.left + backWidth + headWidth + spacing * 2.0f), headBottom};
+  const float backWidth = _ui.Measure(BACK_WORDS, _ui.Body(), room.Width()).width + spacing * 2.0f;
+  const Rect plate = {room.left, room.top, std::min(room.right, room.left + backWidth + headWidth + spacing * 2.5f), headBottom};
   _ui.Block(plate);
   _ui.Plate(plate);
-  const float lineHeight = _ui.Measure(L"0", bold, room.Width()).height;
-  _ui.LabelLine(
-    {plate.left + backWidth + spacing * 0.5f, plate.Center().y - lineHeight * 0.5f, plate.right, plate.Center().y + lineHeight * 0.5f},
-    head, bold, theme.text);
+  const Rect headArea = {plate.left + backWidth + spacing, plate.top, plate.right - spacing * 0.5f, plate.bottom};
+  // On a phone the widest figures do not fit beside the button: they are drawn smaller rather than cut short.
+  TextStyle headStyle = bold;
+  headStyle.emPixels *= std::min(1.0f, headArea.Width() / (headWidth + 1.0f));
+  const float lineHeight = _ui.Measure(L"0", headStyle, room.Width()).height;
+  _ui.LabelLine({headArea.left, plate.Center().y - lineHeight * 0.5f, plate.right, plate.Center().y + lineHeight * 0.5f}, head, headStyle,
+                theme.text);
 
   m_card = {};
   const GroundField* shown = nullptr;
@@ -780,7 +784,7 @@ GroundSheetResult GroundSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
 
   // Last, so that the keyboard reaches the fields and the card first. Escape puts the card away, and then the ground.
   const bool back = _ui.Button(NeuronClient::MakeId("ground-sheet-close"), {plate.left, plate.top, plate.left + backWidth, plate.bottom},
-                               L"‹ Back", NeuronClient::Emphasis::Quiet);
+                               BACK_WORDS, NeuronClient::Emphasis::Secondary);
   if (!back && m_field.has_value() && _ui.TakeEscape())
   {
     m_field.reset();

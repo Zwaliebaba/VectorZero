@@ -166,6 +166,7 @@ public:
     }
     const GameApp::BaseScreenResult result = m_screen.Show(m_ui, m_ui.Bounds(), snapshot, orders);
     m_ui.End();
+    Assert::IsTrue(m_ui.PrimaryCount() <= 1, L"One Primary button on a page at most (UIDesignSystem.md 6.6)");
     return result;
   }
 
