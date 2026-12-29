@@ -1,10 +1,10 @@
 # ADR-102 — The ground on a slant, drawn once
 
-Status: accepted for review, 29 December 2026. Built by D460, which records the owner's choice of the look. Amends ADR-047 ("the ground takes the whole screen") and ADR-072 (five more parts, and two more figures in the frame log). Its GPU cost is open until the owner's measure.
+Status: accepted for review, 29 December 2026. Built by D462, which records the owner's choice of the look. Amends ADR-047 ("the ground takes the whole screen") and ADR-072 (five more parts, and two more figures in the frame log). Its GPU cost is open until the owner's measure.
 
 ## Context
 
-The planet surface was drawn by the close view of a body, straight down (D442). The owner chose a slant with mountains beyond the fields and a panel beside it (D460). `PlanetPS.hlsl` marches no heights: on a slant its ground is a flat sheet with painted relief. Ground with real height needs a march through a height field, and shadows need a second one. That is far too much work for every pixel of every frame on the ARM64 tablet, where a frame has 16.7 ms.
+The planet surface was drawn by the close view of a body, straight down (D442). The owner chose a slant with mountains beyond the fields and a panel beside it (D462). `PlanetPS.hlsl` marches no heights: on a slant its ground is a flat sheet with painted relief. Ground with real height needs a march through a height field, and shadows need a second one. That is far too much work for every pixel of every frame on the ARM64 tablet, where a frame has 16.7 ms.
 
 ## Decision
 

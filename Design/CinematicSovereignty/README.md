@@ -53,6 +53,6 @@ No faster-than-light effects presented as fact; no time controls; no tactical co
 | CS-Q5 | Should map causal layers and ground terrain extend existing views? | Approve after station slice; preserve topology, no guessed data. |
 | CS-Q6 | What are actual reference devices and quality goals? | Owner names Snapdragon X tablet and x64 desktop, default resolutions/power modes; use acceptance targets as proposals. |
 
-**Answered by the owner on 28 December 2026:** CS-Q1, the first phase starts now, before the tablet's test (D455); CS-Q2, the station stays upright and the camera tilts (D455); CS-Q3, textures come in the first phase (D457). On 29 December 2026: CS-Q5 for the ground, which takes the slant of the concept with a side panel (D460). CS-Q4, CS-Q5 for the map, and CS-Q6 are open.
+**Answered by the owner on 28 December 2026:** CS-Q1, the first phase starts now, before the tablet's test (D455); CS-Q2, the station stays upright and the camera tilts (D455); CS-Q3, textures come in the first phase (D457). On 29 December 2026 they had every phase go in before the build cut, and answered CS-Q5 for the system map: its new look, with one causal layer, light travel time, behind a button that is off at first (D460, D461); and for the ground, which takes the slant of the concept with a side panel (D462). CS-Q4 and CS-Q6 are open.
 
 **Review condition:** record explicit rulings on these questions in the appropriate live documents, not by treating this PR as acceptance of all proposed choices.

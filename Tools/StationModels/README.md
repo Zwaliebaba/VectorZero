@@ -173,7 +173,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | 25 | `Raider` | `Hulls.py`; edited by `Edits/Raider.py` | 50 m: two long prongs ahead of a pod, an engine out on a boom to either side; dark but for three pale faces, with no light of its own (D358) |
 | 26 | `Exhaust` | `MakeExhaust.py`, not in `Seed/` | the seat's ship's nuclear thermal engine's core, seen through the throat: a disc of glow across the throat, in the frame of the bell's exit (C-36, ADR-073) |
 | 27 | `Plume` | `MakeExhaust.py`, not in `Seed/` | the room the engine's plume is drawn in while it burns: a cone of glow from the bell's exit along its last wall's slope, 60 m long, in the frame of the bell's exit (C-46, ADR-073) |
-| 28 | `MineHead` | `MakeWorks.py`, not in `Seed/` | the Mine on the ground (D460, ADR-102): a hall with its headframe over the shaft, 77 m tall, its middle on the axis and its foot on y = 0 |
+| 28 | `MineHead` | `MakeWorks.py`, not in `Seed/` | the Mine on the ground (D462, ADR-102): a hall with its headframe over the shaft, 77 m tall, its middle on the axis and its foot on y = 0 |
 | 29 | `MineBin` | the same | one bin on its legs, one a level, on a ring round the head, its conveyor toward the middle |
 | 30 | `IceStill` | the same | the Ice works on the ground: a hall with its columns and two radiators |
 | 31 | `IceTank` | the same | one tank, one a level, on a ring round the still |

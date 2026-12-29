@@ -56,11 +56,13 @@ struct SystemLayout
   NeuronClient::Rect rail;
   NeuronClient::Rect footer;
   NeuronClient::Rect title;
-  NeuronClient::Rect readout; // the scale bar over the cluster (Game/System-Map.md 2.19, M48)
-  NeuronClient::Rect controls;
+  NeuronClient::Rect readout;  // the scale bar, at the map's foot (Game/System-Map.md 2.19, M48)
+  NeuronClient::Rect controls; // +, −, Recenter and Level
+  bool controlsRow = false;    // they stand in a row, on a map too short for a column, with the scale bar over them (M47)
   NeuronClient::Rect legend;
+  NeuronClient::Rect light;                   // the light layer's button, beside Legend (M56)
   std::optional<NeuronClient::Rect> card;     // the body card (D177)
-  bool cardSheet = false;                     // the card is a sheet up from the foot, and the title and Legend stand aside (D229)
+  bool cardSheet = false;                     // the card is a sheet up from the foot, and the title, Legend and Light stand aside (D229)
   std::optional<NeuronClient::Rect> sheet;    // the send sheet, opened from the card (D166)
   std::optional<NeuronClient::Rect> settings; // the Settings page, opened from the top bar's gear (D332, D439)
 };
@@ -254,7 +256,7 @@ private:
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame);
   /// The cluster at the map's upper right (Game/System-Map.md 2.19, M47): zoom in, zoom out and Recenter on one
   /// panel, and Level below Recenter while the view is turned or tilted (M24).
-  void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _landscape);
+  void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _row);
   /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
   void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, const BodyCard& _card);
   /// The card's sky look over _row (C-63): "Point the Array here", or that it holds no look.

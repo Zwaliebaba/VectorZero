@@ -53,7 +53,7 @@ public:
   TEST_METHOD(TheTiltIsHeldToItsRange)
   {
     PerspectiveCamera camera;
-    Assert::AreEqual(PerspectiveCamera::TILT_DEFAULT_DEGREES * RADIANS_PER_DEGREE, camera.TiltRadians(), 1e-12, L"55 degrees at first");
+    Assert::AreEqual(PerspectiveCamera::TILT_DEFAULT_DEGREES * RADIANS_PER_DEGREE, camera.TiltRadians(), 1e-12, L"64 degrees at first");
     camera.SetTilt(0.0);
     Assert::AreEqual(PerspectiveCamera::TILT_LEAST_DEGREES * RADIANS_PER_DEGREE, camera.TiltRadians(), 1e-12);
     camera.SetTilt(std::numbers::pi / 2.0);

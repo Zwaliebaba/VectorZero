@@ -486,7 +486,7 @@ So the ship meets the review's 2 to 5 % of `accent` without moving its bands. Th
 
 **Measured** in the software preview: the disc the fields lie on is 157 mm across on the laptop's size, where D440 left it 127 mm.
 
-**As amended by D460 (ADR-102):** the terrain is a pipeline of its own on a slant, and on a wide screen the card stands in a side panel. The stage and the card's orders are as above.
+**As amended by D462 (ADR-102):** the terrain is a pipeline of its own on a slant, and on a wide screen the card stands in a side panel. The stage and the card's orders are as above.
 
 ## Amended, 28 December 2026: the leaning view and its tags (D455)
 
