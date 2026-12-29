@@ -55,6 +55,23 @@ public:
       Assert::IsTrue(!glyphs.empty());
     }
   }
+
+  TEST_METHOD(TrackingAddsItsRoomAfterEachLetter)
+  {
+    // D459: a heading's capitals stand apart by a share of an em, and the measure counts it, so that nothing beside
+    // them is overrun. The style is part of the layout's key, so the plain text keeps its own width.
+    NeuronClient::TextSystem text;
+    Assert::IsTrue(text.Create());
+    NeuronClient::TextStyle plain;
+    plain.emPixels = 20.0f;
+    plain.singleLine = true;
+    NeuronClient::TextStyle tracked = plain;
+    tracked.trackingEms = 0.1f;
+    const float before = text.Measure(L"CRADLE", plain, 1000.0f).width;
+    const float after = text.Measure(L"CRADLE", tracked, 1000.0f).width;
+    Assert::AreEqual(before + 6 * 0.1f * 20.0f, after, 0.6f, L"Six letters, two pixels each");
+    Assert::AreEqual(before, text.Measure(L"CRADLE", plain, 1000.0f).width, 0.01f);
+  }
 };
 
 } // namespace NeuronClientTests

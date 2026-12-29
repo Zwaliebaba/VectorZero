@@ -119,6 +119,7 @@ constexpr float INBOUND_LABEL_FROM_LEANING = 0.62f; // the same beside the leani
 constexpr float INBOUND_FAR_SHARE = 0.55f;          // of the star's size, when first seen
 constexpr float SIEGE_STRIKE_LOWEST = 0.2f;         // of the capsule's straight length: strikes land between this and its mirror
 constexpr float TITLE_NAME_EMS = 1.9f;              // the base's name in the title block: about half its 3.8 em of before D313
+constexpr float FIGURE_CELL_LINES = 2.0f;           // a figure's cell in the title block: its word over its value, in body lines (D459)
 constexpr float TITLE_NAME_LINES = 2.0f;            // the height the name's line takes, in body lines, LIVE beside it
 constexpr float HOLLIN_SHADE = 0.55f;               // how bright Hollin is drawn behind the station, and so how much it lights the view
 // The ships at the station (C-18): the glide to the Dock and back, how long the trader's ship is seen at a berth after
@@ -319,6 +320,19 @@ void DrawActiveRing(NeuronClient::DrawList& _draw, Point _center, float _mark, C
   _draw.FillGlow(head, width * 2.6f, _color.WithAlpha(0.6f * _pulse));
   _draw.FillCircle(head, width * 0.95f, _shade);
   _draw.FillCircle(head, width * 0.7f, _head.WithAlpha(0.55f + 0.45f * _pulse));
+}
+
+/// The room "+ Queue" takes at the end of a section's heading (D459).
+[[nodiscard]] float QueueChipWidth(const NeuronClient::Ui& _ui)
+{
+  const NeuronClient::Size word = _ui.Measure(L"Queue", BoldBody(_ui), 1.0e6f);
+  return word.width + word.height * 0.6f + _ui.SpacingPixels() * 2.4f;
+}
+
+/// One line of text _height tall in the middle of _area.
+[[nodiscard]] Rect CenteredLine(const Rect& _area, float _height) noexcept
+{
+  return {_area.left, _area.Center().y - _height * 0.5f, _area.right, _area.Center().y + _height * 0.5f};
 }
 
 /// A job's place in the queue on a small pill: at the lower right of its mark, or, in a row of the
@@ -3480,10 +3494,10 @@ void BaseScreen::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
 float BaseScreen::TitleHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base) const
 {
   const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
-  // The line of where and what it is, the name with LIVE beside it, a rule, and four stats (D313), and the power where
-  // the station stands on its ground (C-61), and the age of the last word from a base where the seat is not (D429).
-  const float stats = (_base.powerHeldTenths > 0 ? 5.5f : 4.4f) + (_base.pool.reportedAt.has_value() ? 1.1f : 0.0f);
-  return line * 0.9f + line * TITLE_NAME_LINES + line * 0.6f + line * stats;
+  // The line of where and what it is, the name with LIVE beside it, a rule, the figures in one row (D459), the light to
+  // the nearest place, and the age of the last word from a base where the seat is not (D429).
+  const float stats = 1.1f + (_base.pool.reportedAt.has_value() ? 1.1f : 0.0f);
+  return line * 0.9f + line * TITLE_NAME_LINES + line * 0.6f + std::max(line * FIGURE_CELL_LINES, _ui.TargetPixels()) + line * stats;
 }
 
 void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
@@ -3496,6 +3510,8 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   small.weight = NeuronClient::FontWeight::Bold;
   TextStyle big = BoldBody(_ui);
   big.emPixels *= TITLE_NAME_EMS;
+  big.weight = NeuronClient::FontWeight::Regular;
+  big.trackingEms = NeuronClient::NAME_TRACKING_EMS;
   TextStyle regular = OneLine(_ui);
   TextStyle right = regular;
   right.align = NeuronClient::TextAlign::Trailing;
@@ -3539,7 +3555,7 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   _ui.Draw().FillRect({_area.left, y + line * 0.2f, _area.right, y + line * 0.2f + 1.0f}, theme.mutedText.WithAlpha(0.3f));
   y += line * 0.6f;
 
-  // The stats (D179): Command, the sites, the staff, and the light to the nearest place of the group.
+  // The stats (D179): the last report, where the seat is not here, and the light to the nearest place of the group.
   const auto row = [&](std::wstring_view _label, const std::wstring& _value)
   {
     _ui.LabelLine({_area.left, y, _area.right, y + line * 1.1f}, _label, regular, theme.mutedText);
@@ -3550,27 +3566,8 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   {
     row(L"Last report", DurationText(_base.now - *_base.pool.reportedAt) + L" old");
   }
-  row(L"Command level", std::to_wstring(_base.commandLevel));
-  // The sites and the staff open the board, which shows what holds them (Game/Station-Work.md).
-  const float budgets = y;
-  row(L"Build sites", std::format(L"{} / {}", _base.SitesUsed(), _base.sites.size()));
-  row(L"Staff assigned", std::format(L"{} / {}", _base.staffNeeded, _base.staffHoused));
-  if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-board"), {_area.left, budgets, _area.right, y}))
-  {
-    OpenBoard();
-  }
-  // Where the station stands on its ground, the power opens the ground (C-61).
-  if (_base.powerHeldTenths > 0)
-  {
-    const float power = y;
-    // It opens the ground, so it carries the chevron the standing orders' line does (D313, D417).
-    const std::wstring_view opens = _base.foundingEnds == std::nullopt ? L" ›" : L"";
-    row(L"Power", std::format(L"{} / {}{}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths), opens));
-    if (_base.foundingEnds == std::nullopt && _ui.Area(NeuronClient::MakeId("base-ground"), {_area.left, power, _area.right, y}))
-    {
-      OpenGround();
-    }
-  }
+  ShowFigures(_ui, {_area.left, y, _area.right, y + std::max(line * FIGURE_CELL_LINES, _ui.TargetPixels())}, _base);
+  y += std::max(line * FIGURE_CELL_LINES, _ui.TargetPixels());
   if (!_base.nearPlaces.empty())
   {
     // What light delay is, in a note its row opens when tapped or clicked, the same on every device (D313).
@@ -3589,6 +3586,80 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
     _ui.Popover(LIGHT_NOTE, lightRow, {width, _ui.Measure(note, _ui.Body(), width).height},
                 [&note](NeuronClient::Ui& _inner, const Rect& _inside)
                 { _inner.Label(_inside, note, _inner.Body(), _inner.Colors().text); });
+  }
+}
+
+void BaseScreen::ShowFigures(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
+{
+  // Command's level, the sites and the staff, and the power where the station stands on its ground, side by side: a word
+  // over its figure (D459).
+  const NeuronClient::Theme& theme = _ui.Colors();
+  TextStyle word = OneLine(_ui);
+  word.emPixels *= 0.72f;
+  word.weight = NeuronClient::FontWeight::Bold;
+  const TextStyle figure = BoldBody(_ui);
+  const bool founding = _base.foundingEnds.has_value();
+  struct Cell
+  {
+    std::wstring word;
+    std::wstring figure;
+    float width = 0.0f;
+  };
+  std::vector<Cell> cells = {{L"COMMAND", std::to_wstring(_base.commandLevel)},
+                             {L"SITES", std::format(L"{} / {}", _base.SitesUsed(), _base.sites.size())},
+                             {L"STAFF", std::format(L"{} / {}", _base.staffNeeded, _base.staffHoused)}};
+  if (_base.powerHeldTenths > 0)
+  {
+    // It opens the ground, so it carries the chevron the standing orders' line does (D313, D417).
+    cells.push_back(
+      {founding ? L"POWER" : L"POWER ›", std::format(L"{} / {}", UnitsText(_base.powerUsedTenths), UnitsText(_base.powerHeldTenths))});
+  }
+  float total = 0.0f;
+  for (Cell& cell : cells)
+  {
+    cell.width = std::max(_ui.Measure(cell.word, word, 1.0e6f).width, _ui.Measure(cell.figure, figure, 1.0e6f).width) + 1.0f;
+    total += cell.width;
+  }
+  // What the words leave is the room between them, the same each time; where they leave too little, each gives a part.
+  const float least = _ui.SpacingPixels();
+  const float gaps = static_cast<float>(cells.size() - 1);
+  const float room = std::max(least, std::min((_area.Width() - total) / gaps, least * 3.0f));
+  const float share = std::min(1.0f, (_area.Width() - room * gaps) / total);
+  const float wordHeight = _ui.Measure(L"0", word, _area.Width()).height;
+  const float figureHeight = _ui.Measure(L"0", figure, _area.Width()).height;
+  const float top = _area.Center().y - (wordHeight + figureHeight) * 0.5f;
+  std::vector<Rect> places;
+  float x = _area.left;
+  for (const Cell& cell : cells)
+  {
+    const float right = x + cell.width * share;
+    if (!places.empty())
+    {
+      _ui.Draw().FillRect({x - room * 0.5f, top, x - room * 0.5f + 1.0f, top + wordHeight + figureHeight},
+                          theme.mutedText.WithAlpha(NeuronClient::HAIRLINE_ALPHA));
+    }
+    _ui.LabelLine({x, top, right, top + wordHeight}, cell.word, word, theme.mutedText);
+    _ui.LabelLine({x, top + wordHeight, right, top + wordHeight + figureHeight}, cell.figure, figure, theme.text);
+    places.push_back({x - room * 0.5f, _area.top, right + room * 0.5f, _area.bottom});
+    x = right + room;
+  }
+  if (founding)
+  {
+    return;
+  }
+  // The sites and the staff open the board, which shows what holds them, and the power opens the ground (C-61).
+  m_layout.budgets = Rect{places[1].left, _area.top, places[2].right, _area.bottom};
+  if (_ui.Area(NeuronClient::MakeId("base-board"), *m_layout.budgets))
+  {
+    OpenBoard();
+  }
+  if (places.size() > 3)
+  {
+    m_layout.power = places[3];
+    if (_ui.Area(NeuronClient::MakeId("base-ground"), places[3]))
+    {
+      OpenGround();
+    }
   }
 }
 
@@ -3612,8 +3683,13 @@ float BaseScreen::QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapsh
   // Each section: its heading, its rows and its action, or its line saying it is full (D313).
   const std::size_t rows = QueueRows(_base, _landscape).size();
   const float sections = ResearchSectionShown(_base) ? 2.0f : 1.0f;
-  return padding * 2.0f + sections * (line * (_landscape ? 1.8f : 1.3f) + target + padding * 0.5f) +
-         static_cast<float>(rows) * (target * 1.25f + padding * 0.5f);
+  if (_landscape)
+  {
+    // A section's heading and its action share a line (D459). A governed colony's plan takes a line of its own.
+    const float lines = sections + (_base.plan.has_value() ? 1.0f : 0.0f);
+    return padding * 1.5f + lines * (target + padding * 0.5f) + static_cast<float>(rows) * (target * 1.25f + padding * 0.5f);
+  }
+  return padding * 2.0f + sections * (line * 1.3f + target + padding * 0.5f) + static_cast<float>(rows) * (target * 1.25f + padding * 0.5f);
 }
 
 void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
@@ -3624,12 +3700,12 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   NeuronClient::DrawList& draw = _ui.Draw();
-  draw.FillRect(_area, theme.panel.WithAlpha(0.9f));
-  draw.StrokeRect(_area, m_markQueue ? theme.accent : theme.mutedText.WithAlpha(0.3f), m_markQueue ? 2.0f : 1.0f);
+  _ui.Plate(_area, m_markQueue);
   const Rect inner = _area.Inflated(-padding);
   const float line = _ui.Measure(L"0", _ui.Body(), inner.Width()).height;
   TextStyle title = BoldBody(_ui);
-  title.emPixels *= compact ? 0.9f : 1.2f;
+  title.emPixels *= compact ? 0.9f : 1.0f;
+  title.trackingEms = compact ? 0.0f : NeuronClient::HEADING_TRACKING_EMS;
   TextStyle small = OneLine(_ui);
   small.emPixels *= 0.8f;
   TextStyle smallRight = small;
@@ -3639,16 +3715,36 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   boldRight.align = NeuronClient::TextAlign::Trailing;
 
   // Two sections, Construction and the Lab's Research, each with its slots used of all it has, its rows and its own
-  // action; a section whose slots are full says so in its action's place (D313). The rows listed: on a phone the first
+  // action; a section whose slots are full says so in its action's place (D313). Off the phone the action stands on the
+  // heading's own line, over the rows, so that an empty section is one line (D459). The rows listed: on a phone the first
   // of each, and the heading says how many more (D205). Where the name and the count do not both fit, "SLOTS" goes,
   // then the name shortens, and the count of the rest stays.
   float y = inner.top;
-  const float heading = line * (compact ? 1.3f : 1.6f);
+  const float heading = line * 1.3f;
   const std::vector<QueueRow> queueRows = QueueRows(_base, m_layout.landscape);
   const auto section = [&](bool _research, std::wstring _name, std::wstring_view _shortName, std::size_t _used, std::int32_t _slots)
   {
     const auto listed = static_cast<std::size_t>(std::ranges::count(queueRows, _research, &QueueRow::research));
     const std::wstring more = HiddenJobsText(_used - std::min(_used, listed));
+    if (!compact)
+    {
+      // The name, its count beside it, and at the line's end the room its action takes.
+      const std::wstring held = std::format(L"{} / {}", _used, _slots) + more;
+      const float room = inner.Width() - QueueChipWidth(_ui) - spacing;
+      const auto wide = [&](const std::wstring& _word)
+      { return _ui.Measure(_word, title, 1.0e6f).width + spacing + _ui.Measure(held, small, 1.0e6f).width; };
+      if (wide(_name) > room)
+      {
+        _name = _shortName;
+      }
+      const float nameWidth = std::min(_ui.Measure(_name, title, 1.0e6f).width + 1.0f, room);
+      _ui.LabelLine(CenteredLine({inner.left, y, inner.left + nameWidth, y + target}, line), _name, title, theme.text);
+      _ui.LabelLine(
+        CenteredLine({inner.left + nameWidth + spacing, y, inner.left + room, y + target}, small.emPixels * line / title.emPixels), held,
+        small, theme.mutedText);
+      y += target + padding * 0.5f;
+      return;
+    }
     std::wstring count = std::format(L"{} / {} SLOTS", _used, _slots) + more;
     const auto fits = [&]
     {
@@ -3670,8 +3766,10 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     {
       _ui.LabelLine(headingLine.status, count, smallRight, theme.mutedText);
     }
-    y += heading + (compact ? 0.0f : line * 0.2f);
-
+    y += heading;
+  };
+  const auto listJobs = [&](bool _research)
+  {
     // Each job: its sign, its name and level, its state, the time left, and how far along it is. A tap opens its site's
     // sheet, which has Cancel (D180); a research row opens the Lab's sheet on its research, which has Cancel (ADR-031).
     // A running timer is in the text's colour and its bar in the accent: amber is for what needs the player (D313).
@@ -3745,9 +3843,22 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       y = row.bottom + padding * 0.5f;
     }
   };
-  // An action drawn dashed, with its plus (D180); true when it is tapped.
+  // An action drawn dashed, with its plus (D180), and on a heading's line a small plate of its own (D459); true when it
+  // is tapped.
   const auto action = [&](const Rect& _button, std::wstring_view _label, const char* _id)
   {
+    if (!compact)
+    {
+      const float corner = _ui.Pixels(NeuronClient::CORNER_MILLIMETERS);
+      const Rect plate = {_button.left, _button.top + target * 0.12f, _button.right, _button.bottom - target * 0.12f};
+      draw.FillRect(plate, theme.accent.WithAlpha(0.12f), corner);
+      _ui.PressFill(NeuronClient::MakeId(_id), plate);
+      draw.StrokeRect(plate, theme.accent.WithAlpha(0.5f), 1.0f, corner);
+      DrawPlus(draw, {plate.left + spacing * 0.8f + line * 0.3f, plate.Center().y}, line * 0.5f, 2.0f, theme.accent);
+      _ui.LabelLine(CenteredLine({plate.left + spacing * 1.4f + line * 0.6f, plate.top, plate.right, plate.bottom}, line), L"Queue", bold,
+                    theme.text);
+      return _ui.Area(NeuronClient::MakeId(_id), _button);
+    }
     for (int dash = 0; dash < 24; ++dash)
     {
       const float a = static_cast<float>(dash) / 24.0f;
@@ -3765,13 +3876,42 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   // In an action's place, while its slots are full: a muted line, which does nothing.
   const auto full = [&](const Rect& _button, std::wstring_view _label)
   {
+    if (!compact)
+    {
+      TextStyle trailing = OneLine(_ui);
+      trailing.align = NeuronClient::TextAlign::Trailing;
+      _ui.LabelLine(CenteredLine(_button, line), L"Full", trailing, theme.mutedText);
+      return;
+    }
     _ui.LabelLine({_button.left + spacing * 0.5f, _button.Center().y - line * 0.5f, _button.right, _button.Center().y + line * 0.5f},
                   _label, OneLine(_ui), theme.mutedText);
   };
 
-  section(false, L"CONSTRUCTION", L"BUILDS", _base.queue.size(), _base.queueSlots);
-  const Rect button = {inner.left, y, inner.right, std::min(y + target, inner.bottom)};
-  y = button.bottom + padding * 0.5f;
+  section(false, L"CONSTRUCTION", compact ? L"BUILDS" : L"BUILD", _base.queue.size(), _base.queueSlots);
+  // Where a section's action stands: its own line under the rows on a phone, else the end of the heading's line.
+  const auto place = [&](float _headingTop)
+  {
+    return compact ? Rect{inner.left, y, inner.right, std::min(y + target, inner.bottom)}
+                   : Rect{inner.right - QueueChipWidth(_ui), _headingTop, inner.right, _headingTop + target};
+  };
+  if (compact)
+  {
+    listJobs(false);
+  }
+  Rect button = place(inner.top);
+  if (!compact && _base.plan.has_value())
+  {
+    button = {inner.left, y, inner.right, y + target};
+    y = button.bottom + padding * 0.5f;
+  }
+  if (compact)
+  {
+    y = button.bottom + padding * 0.5f;
+  }
+  else
+  {
+    listJobs(false);
+  }
   bool picker = false;
   if (_base.plan.has_value())
   {
@@ -3825,8 +3965,10 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   // The Lab's research, while there is a Lab: its action opens the Lab's sheet, where research is ordered (ADR-031).
   if (ResearchSectionShown(_base))
   {
+    const float headingTop = y;
     section(true, L"RESEARCH", L"RESEARCH", _base.research.size(), CommonLogic::RESEARCH_QUEUE_SLOTS);
-    const Rect researchButton = {inner.left, y, inner.right, std::min(y + target, inner.bottom)};
+    listJobs(true);
+    const Rect researchButton = place(headingTop);
     if (std::cmp_greater_equal(_base.research.size(), CommonLogic::RESEARCH_QUEUE_SLOTS))
     {
       full(researchButton, L"Research full");
@@ -3908,11 +4050,11 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   NeuronClient::DrawList& draw = _ui.Draw();
-  draw.FillRect(_area, theme.panel.WithAlpha(0.9f));
-  draw.StrokeRect(_area, m_send.Request().has_value() || m_dockOpen ? theme.accent : theme.mutedText.WithAlpha(0.3f), 1.0f);
+  _ui.Plate(_area, m_send.Request().has_value() || m_dockOpen);
   const Rect inner = _area.Inflated(-padding);
   const float line = _ui.Measure(L"0", _ui.Body(), inner.Width()).height;
   TextStyle title = BoldBody(_ui);
+  title.trackingEms = m_layout.landscape ? NeuronClient::HEADING_TRACKING_EMS : 0.0f;
   TextStyle small = OneLine(_ui);
   small.emPixels *= 0.8f;
   TextStyle smallRight = small;
@@ -3950,10 +4092,9 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
                                : ship.status == CommonLogic::ShipStatus::Inspecting ? L"Inspecting at " + ship.place
                                : ship.status == CommonLogic::ShipStatus::Watching   ? L"Watching " + ship.place
                                                                                     : L"Founding on " + ship.place;
-    // The ship's name whole, and where it is beside it; on a phone or a tablet under it where it does not fit, and cut
+    // The ship's name whole, and where it is beside it; under it where it does not fit, and cut
     // short where neither does (C-18).
     const std::wstring name = ShipLabel(ship.kind);
-    const bool twoLines = _ui.Class() != NeuronClient::SizeClass::ThreePanes;
     const Rect inside = {row.left + spacing, row.top, row.right - spacing, row.bottom};
     // A name wider than the row, as on a phone's narrow column, is set a little smaller to stay whole, to SHIP_NAME_LEAST
     // of its size; only past that is it cut.
@@ -3963,7 +4104,7 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     {
       nameStyle.emPixels *= std::max(SHIP_NAME_LEAST, std::floor(inside.Width() / nameWidth * 100.0f) / 100.0f);
     }
-    const NamedLine named = LayOutNamed(_ui, inside, name, nameStyle, where, smallRight, twoLines);
+    const NamedLine named = LayOutNamed(_ui, inside, name, nameStyle, where, smallRight, true);
     _ui.LabelLine(named.name, name, nameStyle, sendable ? theme.text : theme.mutedText);
     if (named.status.Width() > 0.0f)
     {

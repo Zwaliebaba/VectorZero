@@ -60,11 +60,20 @@ inline constexpr float SURFACE_OVERLAY_ALPHA = 0.80f; // a panel floating over t
 inline constexpr float SURFACE_CARD_ALPHA = 0.55f;    // a card inside a panel
 inline constexpr float SURFACE_SHEET_ALPHA = 0.94f;   // a sheet that asks for a decision
 inline constexpr float HAIRLINE_ALPHA = 0.25f;        // a rule or an outline that only separates
+inline constexpr float PLATE_ALPHA = 0.88f;           // a plate over the world, light at its top (D459)
+inline constexpr float PLATE_BOTTOM_SHARE = 0.55f;    // the share of the plate's colour left at its foot
+inline constexpr float PLATE_EDGE_ALPHA = 0.30f;      // its edge, in the accent
+inline constexpr float PLATE_TOP_ALPHA = 0.55f;       // its top edge, which catches the light
+
+// Room between the letters, in ems: a heading's capitals, and a name's.
+inline constexpr float HEADING_TRACKING_EMS = 0.08f;
+inline constexpr float NAME_TRACKING_EMS = 0.22f;
 
 // Measures, in millimetres, so that they hold at every density (ADR-008).
 inline constexpr double CORNER_MILLIMETERS = 0.5;
 inline constexpr double PANEL_PADDING_MILLIMETERS = 2.5;
 inline constexpr double METER_HEIGHT_MILLIMETERS = 0.7;
+inline constexpr double PLATE_TOP_MILLIMETERS = 0.14;
 
 // A store's meter turns amber once it is this full while it still fills: it is near its limit, and what
 // passes the limit is lost (D127).

@@ -2008,16 +2008,17 @@ def DrawText(_draw, _item):
   color = Color(_item['c'], False)
   for index, line in enumerate([_item['t']] if _item.get('nowrap') else Wrap(_item['t'], font, max(1, right - left))):
     y = top + index * em * LINE_EMS + em * 0.1
-    width = font.getlength(line)
+    track = _item.get('track', 0) * em  # the room after each letter, as DirectWrite's character spacing
+    width = font.getlength(line) + track * len(line)
     align = _item['al']
     x = left if align == 0 else (left + (right - left - width) / 2 if align == 1 else right - width)
-    if all(ord(ch) in g_inter for ch in line):
+    if track == 0 and all(ord(ch) in g_inter for ch in line):
       _draw.text((x, y), line, font=font, fill=color)
       continue
     for ch in line:
       face = font if ord(ch) in g_inter else fallback
       _draw.text((x, y), ch, font=face, fill=color)
-      x += face.getlength(ch)
+      x += face.getlength(ch) + track
 
 
 def Render(_in, _out):

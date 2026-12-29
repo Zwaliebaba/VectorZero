@@ -208,12 +208,21 @@ void Ui::Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, s
   {
     *found = current;
   }
-  m_draw->FillRect(_area, _color, _corner);
+  if (_sheet)
+  {
+    m_draw->FillGradient(_area, _color, PLATE_BOTTOM_SHARE, _corner);
+  }
+  else
+  {
+    m_draw->FillRect(_area, _color, _corner);
+  }
 }
 
 void Ui::Sheet(WidgetId _id, const Rect& _area, Color _color, float _corner)
 {
-  Backing(_id, _area, _color, _corner, SHEET_CLOSE_MILLISECONDS, true);
+  // A sheet is a plate too (D459), as opaque as the colour it is given.
+  Backing(_id, _area, m_theme.plate.WithAlpha(_color.alpha), _corner, SHEET_CLOSE_MILLISECONDS, true);
+  PlateEdge(_area, false);
   const float left = 1.0f - Respond(Reveal(ChildId(_id, 94), SHEET_MILLISECONDS));
   if (left > 0.0f)
   {
@@ -834,6 +843,21 @@ void Ui::Panel(const Rect& _area, bool _selected)
   const float edge = std::min(Pixels(0.25), _area.Height());
   m_draw->FillRect({_area.left + corner, _area.top, _area.right - corner, _area.top + edge},
                    m_theme.accent.WithAlpha(_selected ? 0.5f : 0.16f));
+}
+
+void Ui::Plate(const Rect& _area, bool _marked, float _alpha)
+{
+  m_draw->FillGradient(_area, m_theme.plate.WithAlpha(_alpha), PLATE_BOTTOM_SHARE, Pixels(CORNER_MILLIMETERS));
+  PlateEdge(_area, _marked);
+}
+
+void Ui::PlateEdge(const Rect& _area, bool _marked)
+{
+  const float corner = Pixels(CORNER_MILLIMETERS);
+  m_draw->StrokeRect(_area, m_theme.accent.WithAlpha(_marked ? 1.0f : PLATE_EDGE_ALPHA), _marked ? 2.0f : 1.0f, corner);
+  const float edge = std::min(std::max(1.0f, Pixels(PLATE_TOP_MILLIMETERS)), _area.Height());
+  m_draw->FillRect({_area.left + corner, _area.top, _area.right - corner, _area.top + edge},
+                   m_theme.accent.WithAlpha(_marked ? 1.0f : PLATE_TOP_ALPHA));
 }
 
 float Ui::Label(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Color.h"
+#include "DesignTokens.h"
 #include "DrawList.h"
 #include "Geometry.h"
 #include "Input.h"
@@ -79,6 +80,8 @@ struct Theme
   Color positive;  // green: what runs as it should
   Color champagne; // decorative strokes only
   Color home;      // home outpost on the map
+  Color plate;     // a plate's colour at its top, over the world (D459)
+  Color bar;       // the top bar's ground
 };
 
 inline constexpr Theme DEFAULT_THEME = {
@@ -98,6 +101,8 @@ inline constexpr Theme DEFAULT_THEME = {
   {0.475f, 0.710f, 0.627f, 1.0f}, // muted green #79B5A0
   {0.906f, 0.835f, 0.690f, 1.0f}, // champagne #E7D5B0
   {0.475f, 0.839f, 0.894f, 1.0f}, // cyan #79D6E4
+  {0.075f, 0.118f, 0.165f, 1.0f}, // plate #131E2A
+  {0.024f, 0.039f, 0.059f, 1.0f}, // bar #060A0F
 };
 
 /// How much a button asks to be pressed (UIDesignSystem.md 6.6). At most one Primary is on screen.
@@ -305,6 +310,9 @@ public:
 
   // ── Widgets ──────────────────────────────────────────────────────────────────────────────────
   void Panel(const Rect& _area, bool _selected = false);
+  /// A plate over the world (D459): dark, lit from above, with a thin steel edge and a brighter top edge. _marked draws
+  /// the whole edge bright: the plate a jump leads to, or the one whose view is open.
+  void Plate(const Rect& _area, bool _marked = false, float _alpha = PLATE_ALPHA);
 
   /// A convex polygon filled in _color, as rows of one-pixel lines: the draw list has boxes and segments
   /// only. For a mark a few millimetres across, a few dozen lines.
@@ -574,6 +582,7 @@ private:
   float m_releaseStrength = 0.0f;
   void Release(std::optional<WidgetId> _id, bool _valid) noexcept;
   void PressFeedback(WidgetId _id, const Rect& _visual, float _opacity = 0.0f);
+  void PlateEdge(const Rect& _area, bool _marked);
   void Backing(WidgetId _id, const Rect& _area, Color _color, float _corner, std::int64_t _close, bool _sheet = false);
 
   TextMeasure m_measure;

@@ -5070,24 +5070,61 @@ public:
     return std::nullopt;
   }
 
+  TEST_METHOD(TheFiguresUnderTheNameStandInOneRowAndOpenTheirViews)
+  {
+    // D459: the level, the sites, the staff and the power stand side by side under the name, clear of one another. The
+    // sites and the staff open the board of modules, and the power opens the ground, each as a target of its own.
+    for (const NeuronClient::Size viewport : {BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      harness.EditScreen().OfferSystem(true);
+      harness.AmendBase(
+        [](GameApp::BaseSnapshot& _base)
+        {
+          _base.powerUsedTenths = 86;
+          _base.powerHeldTenths = 100;
+        });
+      static_cast<void>(harness.Frame());
+      const std::optional<NeuronClient::Rect> budgets = harness.Screen().Layout().budgets;
+      const std::optional<NeuronClient::Rect> power = harness.Screen().Layout().power;
+      Assert::IsTrue(budgets.has_value() && power.has_value());
+      const NeuronClient::Rect board = budgets.value_or(NeuronClient::Rect{});
+      const NeuronClient::Rect ground = power.value_or(NeuronClient::Rect{});
+      Assert::AreEqual(board.top, ground.top, 0.5f, L"One row");
+      Assert::IsFalse(Overlaps(board, ground), L"Two targets");
+      float right = 0.0f;
+      for (const std::wstring_view name : {L"COMMAND", L"SITES", L"STAFF", L"POWER ›"})
+      {
+        const auto found = std::ranges::find(harness.Draw().Texts(), name, &NeuronClient::TextItem::text);
+        Assert::IsTrue(found != harness.Draw().Texts().end() && found->bounds.left >= right, L"In order, clear of the one before");
+        right = found->bounds.right;
+      }
+      static_cast<void>(harness.TapAt(board.Center()));
+      Assert::IsTrue(harness.Shows(L"Modules"), L"The sites and the staff open the board");
+    }
+  }
+
   TEST_METHOD(AFullConstructionSectionSaysSoInPlaceOfItsAction)
   {
     // D313: the queue's Construction section counts its own slots, and while they are full it says so where its action
-    // stood. With a slot free, the action stands.
+    // stood. With a slot free, the action stands. D459: a phone's action has its own line and names what it queues;
+    // elsewhere it stands at the heading's line, which names it.
     for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
     {
+      const bool ownLine = viewport.width == BASE_PHONE.width;
       BaseHarness open(viewport);
       open.EditScreen().OfferSystem(true);
       static_cast<void>(open.Frame());
-      Assert::IsTrue(open.Shows(L"Queue construction") && !open.Shows(L"Construction full"), L"With a slot free, the action");
+      Assert::IsTrue(open.Shows(ownLine ? L"Queue construction" : L"Queue"), L"With a slot free, the action");
+      Assert::IsFalse(open.Shows(L"Construction full") || open.Shows(L"Full"));
       Assert::IsTrue(open.Screen().Layout().queueConstruction.has_value(), L"The action's place");
 
       BaseHarness full(viewport);
       QueueTwo(full);
-      Assert::IsTrue(full.Shows(L"Construction full"), L"Full, it says so");
+      Assert::IsTrue(full.Shows(ownLine ? L"Construction full" : L"Full"), L"Full, it says so");
       Assert::IsFalse(full.Shows(L"Queue construction"), L"and offers no action");
       Assert::IsFalse(full.Screen().Layout().queueConstruction.has_value());
-      Assert::IsTrue(full.ShowsStarting(L"CONSTRUCTION") || full.ShowsStarting(L"BUILDS"), L"The section's name");
+      Assert::IsTrue(full.ShowsStarting(L"CONSTRUCTION") || full.ShowsStarting(L"BUILD"), L"The section's name");
       Assert::IsTrue(full.ShowsStarting(L"2 / 2"), L"Its count, with the phone's count of the rest after it");
     }
   }
