@@ -215,6 +215,17 @@ public:
     return m_members;
   }
 
+  /// Whether the light layer shows (M56): rings of light travel time from the seat, and on each tag how
+  /// long an order there and its answer take. Off at first, and kept for the session.
+  [[nodiscard]] bool LightLayer() const noexcept
+  {
+    return m_lightLayer;
+  }
+  void SetLightLayer(bool _shown) noexcept
+  {
+    m_lightLayer = _shown;
+  }
+
   /// Opens the legend beside _anchor, a button the system screen drew.
   void OpenLegend(const NeuronClient::Rect& _anchor) noexcept
   {
@@ -404,6 +415,9 @@ private:
   /// same scale and turn on the seat's body. With a far base held, band N (D249, ADR-067): the home
   /// group's centre, wide enough to hold the farthest far base, at D203's turn.
   [[nodiscard]] MapPose OpeningPose(const SeatFeed& _feed, double _timeSeconds) const;
+  /// Works out m_opening for _timeSeconds, unless it was within the last hour: until the player leaves the
+  /// map on a pose of their own, it is the group as it stands now that the first visit shows.
+  void ComposeOpening(const SeatFeed& _feed, double _timeSeconds);
   /// Close on _body, as a glide onto it ends (M29): anchored on it, at its group's fit over
   /// SYSTEM_VIEW_BODY_CLOSE_SHARE, worked out for this frame's view, turned and tilted as _angles.
   [[nodiscard]] MapPose BodyPose(CommonLogic::BodyId _body, const MapPose& _angles, const CommonLogic::StarSystem& _system,
@@ -432,7 +446,8 @@ private:
   std::optional<GlideFrame> m_pendingGlide;
   std::optional<MapPose> m_pendingPose;
   bool m_pendingOpening = false;
-  std::optional<MapPose> m_opening; // the first visit's composition, worked out once
+  std::optional<MapPose> m_opening; // the first visit's composition
+  double m_openingSeconds = 0.0;    // and the sim time it was worked out for
   std::optional<double> m_homeTurn; // D203's turn, as the composition found it
   bool m_pendingLevel = false;
   bool m_levelShown = false;
@@ -461,6 +476,7 @@ private:
   bool m_panned = false;               // and panned
   NeuronClient::Rect m_legendAnchor;
   bool m_openLegend = false;
+  bool m_lightLayer = false; // the player's choice, for the session (M56)
   std::vector<NeuronClient::Rect> m_covered;
   std::vector<CommonLogic::BodyId> m_edgeBodies;
   std::vector<EdgeTag> m_drawnEdges;   // the last frame's pointers, in the window

@@ -148,3 +148,13 @@ Mutations each failed the test meant to catch them:
 ## Amended, 15 December 2026: the Dock (C-18)
 
 Detail by approach goes one step past the station. Opening the base screen's Ships panel glides the station's camera to the Dock, where the ships wait as their own hulls at true scale (D302). The glide is a camera move, as the map's are: the camera goes in and round the spire and keeps its focal length. The sky, Hollin and the light keep their places in the world, and the view rests once the glide has ended (D306). Nothing is enlarged on the way. ADR-047's amendment of the same day has the figures and the tests.
+
+## Amended, 29 December 2026: trails, frames and the light layer (D460, D461)
+
+**A ring knows what goes round on it.** `SceneRing` carries the key of its mover, where on the ring that is, and which way round it came from, by the sign of the orbit's period. `trailAlpha` is the ring's own opacity times a fade by the ring's size, from 1.5 to 4.5 view widths across. `SystemView` draws the arc and decides nothing (M46).
+
+**A tag that gains or loses its frame fades out and then in.** Zooming out, the home body is huddled into Hollin at some step, and its tag's plate would go in one frame. `SceneMemory::TagRoom` now holds whether the tag was framed, and whether it was the selection's. Where the frame differs and the selection does not, the tag is treated as one that lost its room: it fades out as it was, and the next fades in, 0.4 s in all. A tap changes both, and is drawn at once. `NothingPopsOnTheDrawList` follows framed tags too: it first failed on the home tag, 0 to 1 in a frame, and passes with the fade.
+
+**The light layer's rings are plain data.** `SceneLightRings` gives the round times that show on a view so many metres across, with a radius and an opacity each. The fades run over the logarithm of the size, so a step of the zoom moves one alike anywhere, and `TheLightRingsStandAtRoundTimesAndNoStepOfTheZoomPopsOne` sweeps views from 10^8 to 10^14 m across at 1.10x: no opacity moves by more than 0.25, and at most six rings show. A radius is the inverse of `ScaledLightSeconds`, so a ring and a tag never disagree. Where light takes no time there are no rings.
+
+**Set aside:** the choice of the layer kept in the settings. It would be a change to the settings file for a button one tap away.

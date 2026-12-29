@@ -288,3 +288,33 @@ The dither alone moves a pixel by up to half a level, so the smallest is enough.
 - **A GPU time on the tablet is not a cost alone.** The station's pass, whose work did not change, took 2.6 ms in the drag where it had taken 1.6, while the frame stayed near 13 ms. The GPU most likely lowers its clock when a frame leaves it time; its clock was not read. The frames a second are the surer figure.
 
 Whether the clouds look as they did is the owner's to judge.
+
+## Amended, 29 December 2026: the new look (D460)
+
+**The star's edge light is three glows about one point** 6% of the way beyond the edge, at 115%, 44% and 12% of the view's smaller side. Veil stands close to that edge on the phone, where the light is held by AC-9 and AC-11. The pictures the owner chose from had the middle and small glows at 0.13 over 55% and 0.32 over 17%; there the weakest tag was at 3.7:1, on the first view as it stood before the fix below. As built, by `Tools/ScreenPreview/MapMetrics.py` on the software preview, on day 2 at 08:26:
+
+| Device, the first view | Veil against its sky (AC-9, at least 1.3) | The weakest tag, without its halo (AC-11, at least 4.5:1) | The clouds' 98th percentile (AC-6, at most 28) |
+|---|---|---|---|
+| Phone | 2.00 | 5.3:1 | 8.7 |
+| Tablet | 1.74 | 8.0:1 | 18.2 |
+| Desktop | 1.87 | 9.1:1 | 19.2 |
+
+**The first view is composed for when it is seen.** M26's composition was worked out at the launch, for the glide onto the base, and kept. A map first opened hours later was turned to where the moons' line had been, and on the phone Cradle was off the view, before this change as well as after it. It is now worked out again when the map is first opened an hour or more on. `TheMapFirstOpenedHoursOnShowsTheHomeGroupAsItStandsNow` holds it at 6, 13, 27 and 40 hours on three devices.
+
+**A ring is drawn in up to twelve shades,** each a polyline that starts where the last ended, with no gap between them. **A trail** is 72 chords, each twice: a line and a faint glow under it.
+
+**What it adds to a frame,** in shapes and pieces of text on the draw list, before and after, by the preview's driver:
+
+| View | Before | After | With Light on |
+|---|---|---|---|
+| The phone, the first view | 386 | 700 | 889 |
+| The tablet, the first view | 587 | 914 | 1189 |
+| The desktop, the first view | 592 | 935 | 1258 |
+| A laptop's window, the first view | 625 | 952 | 1227 |
+| A laptop's window, a ship in flight | 1127 | 1211 | 1342 |
+
+What that costs in time was not measured on a device.
+
+**The framed tag's plate** is the ground at 80%, so its words need no halo.
+
+**On a phone turned to landscape** the home base's framed tag may find no room at the opening view, 24.6 mm of map high, and is then left off. Its ring and its house still mark it.

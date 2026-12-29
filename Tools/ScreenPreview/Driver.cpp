@@ -1467,7 +1467,7 @@ void Usage()
     "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
     "base-dock-guard|base-dock-freighter|base-depart|base-veil|base-marrow|base-command4|base-founding|arrival|textured-slab|"
     "textured-slab-bare|textured-slab-lit-rooms|textured-slab-worn|engine-face|engine-plume> "
-    "<phone|tablet|laptop|desktop> [action...]\n"
+    "<phone|turned|tablet|laptop|desktop> [action...]\n"
     "   or: Driver --table out.bin   (the station's table, its images and their mipmaps, for Render.py; ADR-079)\n"
     "   or: Driver --star-parity out.json   (a known case of the star's shadow, for StarParity.py; D321)\n"
     "actions: tap:Text  line:TextPrefix  seek:TextPrefix  at:X,Y  key:N  advance:Minutes  motion  reduced  wait:Milliseconds  body:Name  "
@@ -2217,6 +2217,12 @@ int Run(int _argc, char** _argv)
   if (size == "phone")
   {
     viewport = {780.0f, 1688.0f};
+    pixelsPerMillimeter = 780.0 / 70.0;
+  }
+  else if (size == "turned")
+  {
+    // The phone of the tests turned to landscape: its map is too short for a column of buttons (M53).
+    viewport = {1500.0f, 700.0f};
     pixelsPerMillimeter = 780.0 / 70.0;
   }
   else if (size == "tablet")
