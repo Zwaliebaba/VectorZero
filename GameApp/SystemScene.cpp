@@ -49,6 +49,16 @@ constexpr int LEADER_DIRECTIONS = 8;
   return t * t * (3.0 - 2.0 * t);
 }
 
+/// The round times the light layer's rings stand at, 1-2-5 where that stays round (M56).
+constexpr std::array<std::int64_t, 17> LIGHT_RING_MILLISECONDS = {500,       1'000,     2'000,      5'000,      10'000,    30'000,
+                                                                  60'000,    120'000,   300'000,    600'000,    1'200'000, 1'800'000,
+                                                                  3'600'000, 7'200'000, 14'400'000, 28'800'000, 57'600'000};
+
+[[nodiscard]] std::uint32_t SceneKey(SceneDiscKind _kind, std::uint32_t _index) noexcept
+{
+  return (static_cast<std::uint32_t>(_kind) << 16U) | _index;
+}
+
 [[nodiscard]] std::wstring Capitals(std::wstring _text)
 {
   std::ranges::transform(_text, _text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
@@ -92,7 +102,7 @@ std::uint32_t SceneKeyOf(const SceneDisc& _disc) noexcept
   const std::uint32_t index = _disc.kind == SceneDiscKind::Body      ? (_disc.body.has_value() ? _disc.body->index : 0U)
                               : _disc.kind == SceneDiscKind::Primary ? (_disc.group.has_value() ? _disc.group->index : 0U)
                                                                      : 0U;
-  return (static_cast<std::uint32_t>(_disc.kind) << 16U) | index;
+  return SceneKey(_disc.kind, index);
 }
 
 double SceneRadiusMillimeters(double _radiusKilometers, double _metersPerMillimeter) noexcept
@@ -108,6 +118,48 @@ double SceneRadiusMillimeters(double _radiusKilometers, double _metersPerMillime
 std::wstring SceneLightText(CommonLogic::SimDuration _delay)
 {
   return DurationText(_delay) + L" light";
+}
+
+std::vector<SceneLightRing> SceneLightRings(double _acrossMeters, std::int32_t _delayScaleHundredths)
+{
+  std::vector<SceneLightRing> rings;
+  if (_acrossMeters <= 0.0 || _delayScaleHundredths <= 0)
+  {
+    return rings;
+  }
+  // Eased over the logarithm of the size, so that a step of the zoom moves the fade alike anywhere (M36).
+  const auto eased = [](double _least, double _most, double _widths)
+  { return Smooth(std::log(_least), std::log(_most), std::log(_widths)); };
+  const double metersPerSecond = 1.0 / CommonLogic::ScaledLightSeconds(1.0, _delayScaleHundredths);
+  for (const std::int64_t milliseconds : LIGHT_RING_MILLISECONDS)
+  {
+    const double radius = static_cast<double>(milliseconds) / 1'000.0 * metersPerSecond;
+    const double widths = radius / _acrossMeters;
+    const double alpha = eased(LIGHT_RING_IN_LEAST_WIDTHS, LIGHT_RING_IN_MOST_WIDTHS, widths) *
+                         (1.0 - eased(LIGHT_RING_OUT_LEAST_WIDTHS, LIGHT_RING_OUT_MOST_WIDTHS, widths));
+    if (alpha > 0.0)
+    {
+      rings.push_back({milliseconds, radius, static_cast<float>(alpha)});
+    }
+  }
+  return rings;
+}
+
+std::wstring SceneLightRingText(std::int64_t _milliseconds)
+{
+  constexpr std::int64_t SECOND = 1'000;
+  constexpr std::int64_t MINUTE = 60 * SECOND;
+  constexpr std::int64_t HOUR = 60 * MINUTE;
+  if (_milliseconds < SECOND)
+  {
+    return std::format(L"light in {}.{} s", _milliseconds / SECOND, _milliseconds % SECOND / 100);
+  }
+  if (_milliseconds < MINUTE)
+  {
+    return std::format(L"light in {} s", _milliseconds / SECOND);
+  }
+  return _milliseconds < HOUR ? std::format(L"light in {} min", _milliseconds / MINUTE)
+                              : std::format(L"light in {} h", _milliseconds / HOUR);
 }
 
 std::wstring SceneDistanceText(double _meters, std::int32_t _delayScaleHundredths)
@@ -188,16 +240,21 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   const SceneMemory& last = _input.memory != nullptr ? *_input.memory : none;
 
   // ── Rings: every orbit, round the star, round a parent group's centre, or round a group's centre ─
-  const auto ring = [&](CommonLogic::Vec2 _center, double _radiusMeters)
+  const auto ring = [&](CommonLogic::Vec2 _center, const CommonLogic::Orbit& _orbit, std::uint32_t _mover)
   {
+    const double radiusMeters = _orbit.radiusMeters;
     SceneRing drawn;
     drawn.centerMeters = _center;
-    drawn.radiusMeters = _radiusMeters;
+    drawn.radiusMeters = radiusMeters;
+    drawn.mover = _mover;
+    const CommonLogic::Vec2 arm = _orbit.PositionAt(seconds);
+    drawn.moverRadians = std::atan2(arm.y, arm.x);
+    drawn.behindRadians = _orbit.periodSeconds >= 0.0 ? -1.0 : 1.0;
     // Its size is the analytic diameter at its centre's depth, so that it fades alike on every device
     // and at every turn (M41).
     const NeuronClient::Projected middle = camera.Project({_center.x, _center.y, 0.0});
     const double depth = middle.depth > 0.0 ? middle.depth : camera.Distance();
-    const double diameterPixels = 2.0 * _radiusMeters / camera.UnitsPerPixel() * camera.Distance() / depth;
+    const double diameterPixels = 2.0 * radiusMeters / camera.UnitsPerPixel() * camera.Distance() / depth;
     drawn.diameterMillimeters = diameterPixels / pixelsPerMillimeter;
     const double viewWidthMillimeters = viewport.width / pixelsPerMillimeter;
     drawn.alpha = static_cast<float>(Smooth(RING_FADE_IN_LEAST_MILLIMETERS, RING_FADE_IN_MOST_MILLIMETERS, drawn.diameterMillimeters) *
@@ -207,6 +264,9 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     {
       return;
     }
+    drawn.trailAlpha =
+      drawn.alpha * static_cast<float>(1.0 - Smooth(viewWidthMillimeters * TRAIL_FADE_LEAST_WIDTHS,
+                                                    viewWidthMillimeters * TRAIL_FADE_MOST_WIDTHS, drawn.diameterMillimeters));
     // As many samples as keep each chord within a quarter pixel of the curve (M41).
     const double radiusPixels = diameterPixels * 0.5;
     const int samples = radiusPixels > RING_SAGITTA_PIXELS * 2.0
@@ -218,7 +278,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     {
       const double angle = 2.0 * std::numbers::pi * static_cast<double>(sample) / samples;
       const NeuronClient::Projected point =
-        camera.Project({_center.x + _radiusMeters * std::cos(angle), _center.y + _radiusMeters * std::sin(angle), 0.0});
+        camera.Project({_center.x + radiusMeters * std::cos(angle), _center.y + radiusMeters * std::sin(angle), 0.0});
       const bool usable = point.depth > 0.0 && std::abs(point.pixel.x) < RING_FAR_PIXELS && std::abs(point.pixel.y) < RING_FAR_PIXELS;
       if (!usable)
       {
@@ -245,14 +305,14 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     const CommonLogic::GroupId group{static_cast<std::uint16_t>(index)};
     const CommonLogic::BoundGroup& bound = system.GroupAt(group);
     const CommonLogic::Vec2 around = bound.parent.has_value() ? system.GroupCenterAt(*bound.parent, seconds) : CommonLogic::Vec2{};
-    ring(around, bound.orbit.radiusMeters);
+    ring(around, bound.orbit, SceneKey(SceneDiscKind::Primary, group.index));
   }
   for (std::size_t index = 0; index < system.BodyCount(); ++index)
   {
     const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
-    if (system.BodyAt(body).orbit.has_value())
+    if (const std::optional<CommonLogic::Orbit>& orbit = system.BodyAt(body).orbit; orbit.has_value())
     {
-      ring(system.GroupCenterAt(system.BodyAt(body).group, seconds), system.BodyAt(body).orbit->radiusMeters);
+      ring(system.GroupCenterAt(system.BodyAt(body).group, seconds), *orbit, SceneKey(SceneDiscKind::Body, body.index));
     }
   }
 
@@ -506,8 +566,16 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     // Its share of its room moves towards having it or not at one over SCENE_TAG_FADE_SECONDS a
     // second (D228). A tag new to the scene, come in across the edge, takes its share at once: it
     // slides in.
-    const float target = placed.has_value() ? 1.0f : 0.0f;
     const SceneMemory::TagRoom* before = last.tagRoom.Find(key);
+    // A tag that gains or loses its frame as the view moves fades out as it was, and in as it is, so that
+    // no plate pops (M54, AC-17). One tapped, or let go, changes at once.
+    const bool chosen = candidate.priority == ScenePriority::Selection;
+    if (before != nullptr && before->share > 0.0f && before->framed != candidate.words.framed && before->chosen == chosen &&
+        _input.clockSeconds.has_value() && last.clockSeconds.has_value())
+    {
+      placed.reset();
+    }
+    const float target = placed.has_value() ? 1.0f : 0.0f;
     float share = target;
     if (before != nullptr && _input.clockSeconds.has_value() && last.clockSeconds.has_value())
     {
@@ -530,7 +598,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
         tag.leader = room.leader;
         tag.alpha = Smooth(0.0f, 1.0f, share);
         tag.roomless = true;
-        tag.framed = candidate.words.framed;
+        tag.framed = room.framed;
         scene.fading = true;
         scene.memory.tagRoom[key] = std::move(room);
         scene.tags.push_back(std::move(tag));
@@ -562,7 +630,9 @@ SystemScene BuildSystemScene(const SceneInput& _input)
       tag.name,
       tag.line,
       {placed->rect.left - center.x, placed->rect.top - center.y, placed->rect.right - center.x, placed->rect.bottom - center.y},
-      placed->leader};
+      placed->leader,
+      candidate.words.framed,
+      chosen};
     taken.push_back(placed->rect);
     scene.tags.push_back(std::move(tag));
   }

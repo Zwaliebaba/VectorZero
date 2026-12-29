@@ -27,7 +27,7 @@ inline constexpr double SCENE_SIZE_MILLIMETERS = 5.0;
 inline constexpr double SCENE_SIZE_EXPONENT = 0.42;
 inline constexpr double SCENE_SUN_RADIUS_KILOMETERS = 696'000.0;
 inline constexpr double SCENE_REFERENCE_SCALE = 100.0 * 1.495978707e11 / 508.0; // 100 AU across a 508 mm desktop
-/// What a framed tag adds to its words: its sign and its margins across, and its margins up and down.
+/// What a framed tag adds to its words (M54): its sign and its margins across, and its margins up and down.
 inline constexpr double SCENE_FRAME_SIDE_MILLIMETERS = 9.4;
 inline constexpr double SCENE_FRAME_FOOT_MILLIMETERS = 2.4;
 /// Below this drawn radius a body is a findable point, not a sphere.
@@ -66,6 +66,16 @@ inline constexpr double RING_FADE_OUT_MOST_WIDTHS = 40.0;
 inline constexpr double RING_SAGITTA_PIXELS = 0.25;
 inline constexpr int RING_LEAST_SAMPLES = 32;
 inline constexpr int RING_MOST_SAMPLES = 4'096;
+/// The arc of its orbit a body has just run fades out as the orbit grows from this many view widths
+/// across to this many: past that it is a line over the view that says nothing of a turn (M55).
+inline constexpr double TRAIL_FADE_LEAST_WIDTHS = 1.5;
+inline constexpr double TRAIL_FADE_MOST_WIDTHS = 4.5;
+/// A ring of the light layer fades in and out as its radius, in view widths, crosses these (M56), each
+/// band wide enough for M36.
+inline constexpr double LIGHT_RING_IN_LEAST_WIDTHS = 0.07;
+inline constexpr double LIGHT_RING_IN_MOST_WIDTHS = 0.125;
+inline constexpr double LIGHT_RING_OUT_LEAST_WIDTHS = 0.6;
+inline constexpr double LIGHT_RING_OUT_MOST_WIDTHS = 1.07;
 
 /// The drawn radius in millimetres of a thing _radiusKilometers in true radius, at _metersPerMillimeter.
 [[nodiscard]] double SceneRadiusMillimeters(double _radiusKilometers, double _metersPerMillimeter) noexcept;
@@ -145,6 +155,8 @@ struct SceneMemory
     std::wstring line;
     NeuronClient::Rect offset; // from its body's centre
     bool leader = false;
+    bool framed = false;
+    bool chosen = false; // it was the selection's
   };
   SceneLatches<TagRoom> tagRoom;
   std::optional<double> clockSeconds; // the clock the shares were last moved at
@@ -157,6 +169,10 @@ struct SceneRing
   double radiusMeters = 0.0;
   double diameterMillimeters = 0.0;                   // as drawn at its centre's depth
   float alpha = 0.0f;                                 // after the fade
+  std::uint32_t mover = 0;                            // what goes round on it, by its SceneKeyOf
+  double moverRadians = 0.0;                          // where on it that is
+  double behindRadians = 1.0;                         // 1 or -1: which way round lies what it has just run
+  float trailAlpha = 0.0f;                            // how strong that arc is (M55)
   std::vector<std::vector<NeuronClient::Point>> runs; // the parts in front of the camera, each a polyline
 };
 
@@ -181,7 +197,7 @@ struct SceneWords
   ScenePriority priority = ScenePriority::HomeGroup;
   std::vector<std::wstring> names; // empty: the scene's own, the name in capitals
   std::vector<std::wstring> lines; // empty: the scene's own
-  bool framed = false;             // on a framed panel, with room for a sign at its left
+  bool framed = false;             // on a framed plate, with room for a sign at its left (M54)
   bool always = false;             // tagged even with no room beside it, set apart with a line to it
 };
 
@@ -194,7 +210,7 @@ struct SceneMarkTag
   std::vector<std::wstring> names; // longest first
   std::vector<std::wstring> lines; // longest first
   ScenePriority priority = ScenePriority::HomeGroup;
-  bool framed = false;
+  bool framed = false; // as SceneWords::framed
   bool always = false; // the selection's: placed even over others where nothing is free
 };
 
@@ -209,7 +225,7 @@ struct SceneTag
   NeuronClient::Rect rect;
   bool leader = false;   // set apart from its body, with a line to it, as no place beside it was free
   float alpha = 1.0f;    // its share of its room, eased (D228, D236)
-  bool framed = false;
+  bool framed = false;   // as SceneWords::framed
   bool roomless = false; // fading out of a room it lost: drawn, but it holds no room
 };
 
@@ -273,6 +289,21 @@ struct SceneInput
 };
 
 [[nodiscard]] SystemScene BuildSystemScene(const SceneInput& _input);
+
+/// A ring of the light layer (M56): how far a signal has gone from the seat after a round time.
+struct SceneLightRing
+{
+  std::int64_t milliseconds = 0;
+  double radiusMeters = 0.0;
+  float alpha = 0.0f;
+};
+
+/// The rings of the light layer on a view _acrossMeters wide at its middle, the nearest first, at the
+/// run's _delayScaleHundredths; none where light takes no time at all.
+[[nodiscard]] std::vector<SceneLightRing> SceneLightRings(double _acrossMeters, std::int32_t _delayScaleHundredths);
+
+/// What a ring of the light layer says: "light in 0.5 s", "light in 5 min", "light in 2 h".
+[[nodiscard]] std::wstring SceneLightRingText(std::int64_t _milliseconds);
 
 /// Distance and light delay, as the tags read them and the cards give them: "0.60 AU · 5 min light",
 /// "400,000 km · 1.33 s light". The delay is CommonLogic::LightDelay's at _delayScaleHundredths, so a tag

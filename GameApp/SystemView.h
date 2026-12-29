@@ -14,7 +14,6 @@
 #include "Ui.h"
 
 #include <cstdint>
-#include <cstdlib>
 #include <optional>
 #include <span>
 #include <string>
@@ -216,6 +215,17 @@ public:
     return m_members;
   }
 
+  /// Whether the light layer shows (M56): rings of light travel time from the seat, and on each tag how
+  /// long an order there and its answer take. Off at first, and kept for the session.
+  [[nodiscard]] bool LightLayer() const noexcept
+  {
+    return m_lightLayer;
+  }
+  void SetLightLayer(bool _shown) noexcept
+  {
+    m_lightLayer = _shown;
+  }
+
   /// Opens the legend beside _anchor, a button the system screen drew.
   void OpenLegend(const NeuronClient::Rect& _anchor) noexcept
   {
@@ -347,7 +357,6 @@ public:
 
 private:
   /// A ship of the seat's, a track or the seat aboard a ship, as drawn on the plane.
-  bool m_lightLayer = std::getenv("VZ_LIGHT") != nullptr;
   struct Mark
   {
     MapMark mark;
@@ -463,6 +472,7 @@ private:
   bool m_panned = false;               // and panned
   NeuronClient::Rect m_legendAnchor;
   bool m_openLegend = false;
+  bool m_lightLayer = false; // the player's choice, for the session (M56)
   std::vector<NeuronClient::Rect> m_covered;
   std::vector<CommonLogic::BodyId> m_edgeBodies;
   std::vector<EdgeTag> m_drawnEdges;   // the last frame's pointers, in the window

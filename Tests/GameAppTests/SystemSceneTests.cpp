@@ -11,9 +11,11 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <format>
 #include <initializer_list>
+#include <map>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -59,15 +61,16 @@ struct SceneAt
   GameApp::SystemScene scene;
 };
 
-[[nodiscard]] SceneAt Scene(const CommonLogic::StarSystem& _system, CommonLogic::Vec2 _focus, double _metersPerMillimeter)
+[[nodiscard]] SceneAt Scene(const CommonLogic::StarSystem& _system, CommonLogic::Vec2 _focus, double _metersPerMillimeter,
+                            double _timeSeconds = DAY_TWO_SECONDS)
 {
   GameApp::SystemCamera state;
-  state.Frame(_focus, _metersPerMillimeter, _system, DAY_TWO_SECONDS);
+  state.Frame(_focus, _metersPerMillimeter, _system, _timeSeconds);
   SceneAt at;
-  at.camera = state.CameraAt(_system, DAY_TWO_SECONDS, DESKTOP, DESKTOP_PIXELS_PER_MILLIMETER);
+  at.camera = state.CameraAt(_system, _timeSeconds, DESKTOP, DESKTOP_PIXELS_PER_MILLIMETER);
   GameApp::SceneInput input;
   input.system = &_system;
-  input.timeSeconds = DAY_TWO_SECONDS;
+  input.timeSeconds = _timeSeconds;
   input.camera = &at.camera;
   input.pixelsPerMillimeter = DESKTOP_PIXELS_PER_MILLIMETER;
   input.home = _system.FindBody("Cradle");
@@ -531,6 +534,75 @@ public:
     Assert::IsTrue(mid.scene.starEdge.has_value() && mid.scene.starEdge->text == L"VALEN · 8.59 AU", L"In the card's words");
     const NeuronClient::Point edge = mid.scene.starEdge.has_value() ? mid.scene.starEdge->pixel : NeuronClient::Point{};
     Assert::IsTrue(edge.x < DESKTOP.width * 0.5f, L"Valen is sunward of Hollin: its light rises on the left");
+  }
+
+  TEST_METHOD(TheLightRingsStandAtRoundTimesAndNoStepOfTheZoomPopsOne)
+  {
+    // M56: 5 minutes of light is 0.6 AU, at any scale of the view; twice the delay, half as far; none
+    // where light takes no time. In steps of 1.10x no ring moves its opacity by more than 0.25 (M36).
+    constexpr double FIVE_MINUTES_METERS = 300.0 * CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND;
+    const auto five = [](std::int32_t _delay)
+    {
+      const std::vector<GameApp::SceneLightRing> rings = GameApp::SceneLightRings(FIVE_MINUTES_METERS * 3.0, _delay);
+      const auto at = std::ranges::find(rings, std::int64_t{300'000}, &GameApp::SceneLightRing::milliseconds);
+      Assert::IsTrue(at != rings.end());
+      return at != rings.end() ? at->radiusMeters : 0.0;
+    };
+    Assert::AreEqual(FIVE_MINUTES_METERS, five(100), 1.0);
+    Assert::AreEqual(FIVE_MINUTES_METERS * 0.5, five(200), 1.0);
+    Assert::IsTrue(GameApp::SceneLightRings(FIVE_MINUTES_METERS, 0).empty(), L"No delay, no rings");
+    std::map<std::int64_t, float> last;
+    for (int step = 0; step < 145; ++step) // to 100 million million metres
+    {
+      const double across = 1.0e8 * std::pow(1.10, step);
+      const std::vector<GameApp::SceneLightRing> rings = GameApp::SceneLightRings(across, 100);
+      Assert::IsTrue(rings.size() <= 6, L"A few at a time");
+      std::map<std::int64_t, float> now;
+      for (const GameApp::SceneLightRing& ring : rings)
+      {
+        now[ring.milliseconds] = ring.alpha;
+      }
+      std::map<std::int64_t, float> both = now;
+      both.insert(last.begin(), last.end());
+      for (const auto& [milliseconds, unused] : both)
+      {
+        const float before = last.contains(milliseconds) ? last.at(milliseconds) : 0.0f;
+        const float after = now.contains(milliseconds) ? now.at(milliseconds) : 0.0f;
+        Assert::IsTrue(last.empty() || std::abs(after - before) <= 0.25f, L"Nothing pops");
+      }
+      last = now;
+    }
+    Assert::AreEqual(std::wstring(L"light in 0.5 s"), GameApp::SceneLightRingText(500));
+    Assert::AreEqual(std::wstring(L"light in 30 s"), GameApp::SceneLightRingText(30'000));
+    Assert::AreEqual(std::wstring(L"light in 5 min"), GameApp::SceneLightRingText(300'000));
+    Assert::AreEqual(std::wstring(L"light in 2 h"), GameApp::SceneLightRingText(7'200'000));
+  }
+
+  TEST_METHOD(ATrailLiesBehindWhatItFollows)
+  {
+    // M55: each ring knows what goes round on it, where on it that is, and which way round it came from.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const SceneAt group = Scene(valen, HollinAt(valen), HOLLIN_GROUP);
+    const SceneAt later = Scene(valen, HollinAt(valen), HOLLIN_GROUP, DAY_TWO_SECONDS + 60.0);
+    int followed = 0;
+    for (const GameApp::SceneRing& ring : group.scene.rings)
+    {
+      const auto mover =
+        std::ranges::find_if(group.scene.discs, [&](const SceneDisc& _disc) { return GameApp::SceneKeyOf(_disc) == ring.mover; });
+      const auto after =
+        std::ranges::find_if(later.scene.rings, [&](const GameApp::SceneRing& _ring) { return _ring.mover == ring.mover; });
+      if (mover == group.scene.discs.end() || after == later.scene.rings.end())
+      {
+        continue;
+      }
+      const CommonLogic::Vec2 at =
+        ring.centerMeters + CommonLogic::Vec2{std::cos(ring.moverRadians), std::sin(ring.moverRadians)} * ring.radiusMeters;
+      Assert::IsTrue(CommonLogic::Distance(at, mover->worldMeters) < ring.radiusMeters * 1.0e-6, L"On its orbit, where the disc is");
+      const double turned = std::remainder(after->moverRadians - ring.moverRadians, 2.0 * std::numbers::pi);
+      Assert::IsTrue(turned * ring.behindRadians < 0.0, L"The trail lies the way it came from");
+      ++followed;
+    }
+    Assert::IsTrue(followed >= 2, L"Cradle and Veil at least");
   }
 
   TEST_METHOD(RingsFadeByTheirSizeOnTheScreen)
