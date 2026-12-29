@@ -43,6 +43,7 @@ enum class ShapeKind : std::uint32_t
   SurfaceNearFront = 19,  // a body's procedural surface seen from close above it (PlanetPS.hlsl): each pixel's ray meets the
                           // sphere under the eye, and the ground is lit from its own normal; its light on the viewer's side
   SurfaceNearBehind = 20, // the same, its light beyond the view
+  GroundHeights = 21,     // the heights of such a ground, drawn once into an image by the renderer alone (D463)
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -211,7 +212,7 @@ struct NearBodyView
   std::array<float, 2> axisOffsetPixels = {0.0f, 0.0f};
   float focalPixels = 1.0f;
   float distanceRadii = 2.0f;
-  bool relief = false; // the ground's craters and ridges, where the renderer draws them (Renderer::SetRelief, D456)
+  bool relief = false; // the ground's ranges and craters, where the renderer draws them (Renderer::SetRelief, D463)
 };
 
 /// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.

@@ -65,8 +65,8 @@ public:
     return m_wear;
   }
 
-  /// Whether ground seen from close has its craters and ridges where its view asks for them (NearBodyView::relief,
-  /// Shader/PlanetPS.hlsl, D456): on until it is turned off.
+  /// Whether ground seen from close has its ranges and craters where its view asks for them (NearBodyView::relief,
+  /// Shader/PlanetPS.hlsl, D463): on until it is turned off.
   void SetRelief(bool _relief) noexcept
   {
     m_relief = _relief;
@@ -247,13 +247,14 @@ public:
 private:
   [[nodiscard]] bool CreateRootSignature() noexcept;
   /// What a pipeline draws into: the back buffer's own view, for the interface's display values; its sRGB view, for a 3D
-  /// pass that gives light, which the view encodes and blends as light (C-25); or the sky's clouds, written as they are
-  /// with no blending (D446).
+  /// pass that gives light, which the view encodes and blends as light (C-25); or the sky's clouds or the
+  /// ground's heights, written as they are with no blending (D446, D463).
   enum class PipelineTarget : std::uint8_t
   {
     Display,
     Linear,
-    Clouds
+    Clouds,
+    Ground
   };
   /// Premultiplied-alpha blending, or with _additive the colour added to the target's and its alpha kept.
   [[nodiscard]] bool CreatePipeline(const void* _vertexShader, std::size_t _vertexBytes, const void* _pixelShader, std::size_t _pixelBytes,
@@ -265,6 +266,11 @@ private:
   [[nodiscard]] bool CreateClouds() noexcept;
   /// Draws the clouds into it, once. It leaves the command list on states of its own, the frame's target among them.
   void DrawClouds(ID3D12GraphicsCommandList* _commandList, std::uint64_t _face) noexcept;
+  /// The image the heights of a ground with relief are kept in, and its views (D463).
+  [[nodiscard]] bool CreateGround() noexcept;
+  /// Draws them into it from the shape instance at _whole, whose radius is the ground's packed palette and seed. It leaves the
+  /// command list on states of its own, the frame's target among them.
+  void DrawGround(ID3D12GraphicsCommandList* _commandList, std::uint64_t _whole) noexcept;
   /// The sky's GPU timestamps, as the mesh pipeline's: a queue that cannot time itself still draws.
   void CreateSkyTimestamps(GraphicsDevice& _device) noexcept;
   void ReadSkyTimestamps(std::uint32_t _frameIndex) noexcept;
@@ -278,6 +284,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_coronaPipeline;   // the same, blending additively
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_backdropPipeline; // the shapes' vertex shader with BackdropPS.hlsl (ADR-045)
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_cloudsPipeline;   // the same with NebulaPS.hlsl, into the clouds' cube (D446)
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_groundPipeline;   // the planets' shaders, into the ground's heights (D463)
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_textPipeline;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_atlas;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_atlasHeap;
@@ -285,6 +292,9 @@ private:
   Microsoft::WRL::ComPtr<ID3D12Resource> m_clouds; // six faces, the sky's light and its dust's depth
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_cloudsTargetHeap;
   bool m_cloudsDrawn = false;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_ground; // the heights and the frost of one body's ground
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_groundTargetHeap;
+  std::optional<float> m_groundDrawn; // the packed palette and seed of the ground it holds
   Microsoft::WRL::ComPtr<ID3D12QueryHeap> m_skyTimestampHeap;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_skyTimestampReadback;
   std::uint64_t m_timestampFrequency = 0;
