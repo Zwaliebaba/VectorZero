@@ -144,6 +144,7 @@ constexpr Color LAMPLIGHT = {1.0f, 0.56f, 0.24f, 1.0f};      //
 [[nodiscard]] std::vector<Place> LevelPlaces(const GroundView& _ground)
 {
   std::vector<Place> places;
+  places.reserve(_ground.fields.size() + 2);
   for (const GroundField& field : _ground.fields)
   {
     places.push_back(GroundPlace(field.place));
