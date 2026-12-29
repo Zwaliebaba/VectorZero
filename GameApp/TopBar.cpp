@@ -312,7 +312,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   // The mark and the game's name; on a phone the name gives way to the tabs.
   TextStyle name = Styled(_ui, 1.15f, NeuronClient::FontWeight::Regular);
   name.trackingEms = NeuronClient::NAME_TRACKING_EMS;
-  const float markSize = name.emPixels * 0.9f;
+  const float markSize = _ui.Body().emPixels * 1.125f;
   const float middle = firstRow.Center().y;
   DrawMark(draw, {firstRow.left, middle - markSize * 0.5f, firstRow.left + markSize, middle + markSize * 0.5f}, theme.champagne);
   float x = firstRow.left + markSize + spacing;
