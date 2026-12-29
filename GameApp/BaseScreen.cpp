@@ -445,6 +445,27 @@ std::vector<BaseScreen::QueueRow> BaseScreen::QueueRows(const BaseSnapshot& _bas
     row.finishes = entry.finishes;
     row.progress = Progress(entry, _base.now);
     row.site = entry.site;
+    if (const SentBuild* sent = _base.SentFor(entry.site); sent != nullptr && sent->cancels)
+    {
+      row.state = L"Cancel sent · " + SentText(sent->lands, sent->known, _base.now, _base.startSinceMonday);
+    }
+    rows.push_back(std::move(row));
+  }
+  // Then what is sent and not heard of yet, each a row that no slot holds (D464); in portrait only over an empty queue.
+  for (const SentBuild& sent : _base.sentBuilds)
+  {
+    if (sent.cancels || rows.size() >= 3 || (!_landscape && !_base.queue.empty()))
+    {
+      continue;
+    }
+    QueueRow row;
+    row.sign = sent.kind;
+    row.title = ModuleLevelName(sent.kind, sent.level);
+    row.state = sent.SoonHeard(_base.now) ? std::wstring(L"Awaiting reply")
+                                          : L"Sent · " + SentText(sent.lands, sent.known, _base.now, _base.startSinceMonday);
+    row.finishes = sent.known;
+    row.site = sent.site;
+    row.sent = true;
     rows.push_back(std::move(row));
   }
   // The Lab's queue, a row an item, after the builds (ADR-031). Its slots are the Lab's, not the build queue's, and its
@@ -1762,7 +1783,44 @@ BaseScreen::SiteWords BaseScreen::WordsOf(const NeuronClient::Ui& _ui, const Bas
       words.status = L"queued";
     }
   }
+  AddOrderWords(_ui, _base, _site, words);
   return words;
+}
+
+void BaseScreen::AddOrderWords(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, SiteWords& _words)
+{
+  if (const SentBuild* sent = _base.SentFor(_site); sent != nullptr)
+  {
+    // What was sent, and when it lands: nothing here says it is done before the outpost does (D464).
+    _words.status = sent->cancels ? std::wstring(L"Cancel sent") : std::format(L"{} sent", ModuleLabel(sent->kind));
+    if (!sent->SoonHeard(_base.now))
+    {
+      _words.status += L" · " + SentText(sent->lands, sent->known, _base.now, _base.startSinceMonday);
+    }
+    _words.statusColor = _ui.Colors().motion;
+  }
+  else if (const RefusedBuild* refused = _base.RefusedOn(_site); refused != nullptr && _base.QueuedOn(_site) == nullptr)
+  {
+    _words.status = std::format(L"{} was not built", ModuleLabel(refused->kind));
+    _words.statusColor = _ui.Colors().needs;
+  }
+}
+
+void BaseScreen::DrawOrderBadge(NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, Point _at, float _mark) const
+{
+  const bool sent = _base.SentFor(_site) != nullptr;
+  if (!sent && (_base.RefusedOn(_site) == nullptr || _base.QueuedOn(_site) != nullptr))
+  {
+    return;
+  }
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const Color ink = sent ? theme.motion : theme.needs;
+  const float badge = std::max(_mark * 0.42f, _ui.Body().emPixels * 0.42f);
+  const Point at = {_at.x - _mark * 0.78f, _at.y + _mark * 0.7f};
+  _ui.Draw().FillCircle(at, badge * 1.3f, theme.background);
+  _ui.Draw().StrokeCircle(at, badge * 1.3f, 1.0f, ink);
+  _ui.DrawGlyph(sent ? NeuronClient::Glyph::Arrow : NeuronClient::Glyph::Triangle,
+                {at.x - badge * 0.8f, at.y - badge * 0.8f, at.x + badge * 0.8f, at.y + badge * 0.8f}, ink);
 }
 
 void BaseScreen::DrawSiteMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, Point _at, float _mark,
@@ -1873,6 +1931,7 @@ BaseScreen::SiteWords BaseScreen::WallsWords(const NeuronClient::Ui& _ui, const 
       words.status = L"queued";
     }
   }
+  AddOrderWords(_ui, _base, WALLS, words);
   return words;
 }
 
@@ -3234,6 +3293,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
       m_layout.siteTargets[callout.site] = callout.target;
       DrawSiteMark(_ui, _base, callout.site, at, mark, lineHeight, !labels && !leaning);
     }
+    DrawOrderBadge(_ui, _base, callout.site, at, mark);
     // Without columns of labels, a selected mark's label stands beside it, toward the station (D304).
     Rect label = callout.label;
     if (m_completedSite == callout.site)
@@ -3729,7 +3789,8 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   const std::vector<QueueRow> queueRows = QueueRows(_base, m_layout.landscape);
   const auto section = [&](bool _research, std::wstring _name, std::wstring_view _shortName, std::size_t _used, std::int32_t _slots)
   {
-    const auto listed = static_cast<std::size_t>(std::ranges::count(queueRows, _research, &QueueRow::research));
+    const auto listed = static_cast<std::size_t>(
+      std::ranges::count_if(queueRows, [_research](const QueueRow& _row) { return _row.research == _research && !_row.sent; }));
     const std::wstring more = HiddenJobsText(_used - std::min(_used, listed));
     if (!compact)
     {
@@ -3789,7 +3850,9 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       const bool building = entry.underWay;
       draw.FillRect(row, building ? theme.accent.WithAlpha(0.08f) : theme.background.WithAlpha(0.4f));
       draw.StrokeRect(row, building ? theme.accent.WithAlpha(0.5f) : theme.mutedText.WithAlpha(0.25f), 1.0f);
-      draw.FillRect({row.left, row.top, row.left + 2.0f, row.bottom}, building ? theme.accent : theme.mutedText);
+      draw.FillRect({row.left, row.top, row.left + 2.0f, row.bottom}, building     ? theme.accent
+                                                                      : entry.sent ? theme.motion
+                                                                                   : theme.mutedText);
       const float icon = row.Height() * 0.62f;
       const Rect box = {row.left + spacing, row.Center().y - icon * 0.5f, row.left + spacing + icon, row.Center().y + icon * 0.5f};
       draw.StrokeRect(box, theme.mutedText.WithAlpha(0.5f), 1.0f);
@@ -3817,6 +3880,11 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
         {
           _ui.LabelLine(second, left, small, theme.text);
         }
+      }
+      else if (entry.sent)
+      {
+        _ui.LabelLine(first, entry.title, bold, theme.text);
+        _ui.LabelLine(second, entry.state, small, theme.motion);
       }
       else
       {

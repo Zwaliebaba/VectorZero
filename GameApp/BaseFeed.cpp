@@ -75,6 +75,15 @@ struct ModuleAtSite
   return _build.site != CommonLogic::NO_SITE ? static_cast<std::uint32_t>(_build.site) : SiteOfKind(_state, _build.kind);
 }
 
+/// The site a build order is about: the one it carries, or its module's.
+[[nodiscard]] std::uint32_t SiteOfOrder(const CommonLogic::OutpostState& _state, const CommonLogic::Order& _order)
+{
+  return _order.outpostSite != CommonLogic::NO_SITE ? static_cast<std::uint32_t>(_order.outpostSite) : SiteOfKind(_state, _order.module);
+}
+
+/// How long a refusal stands on its site's mark: past it, the news alone tells of it.
+constexpr CommonLogic::SimDuration REFUSAL_STANDS = CommonLogic::SimDuration::Days(1);
+
 /// The site an order for _kind carries when the player taps _site (CommonLogic::OrderSiteFor).
 [[nodiscard]] std::optional<std::int32_t> OrderSite(const CommonLogic::OutpostState& _state, ModuleKind _kind, std::uint32_t _site)
 {
@@ -306,13 +315,7 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       continue;
     }
     m_refusalsHeard.push_back(order.id);
-    SiteOffer refused;
-    refused.kind = order.module;
-    refused.refusal = record.refusal;
-    // The level it would have been, by the outpost as last heard, so that what it lacked reads against it.
-    refused.level = m_report->state.NextLevel(
-      order.module, order.outpostSite != CommonLogic::NO_SITE ? std::optional<std::int32_t>{order.outpostSite} : std::nullopt);
-    refused.commandLevelNeeded = CommandFor(order.module, refused.level);
+    const SiteOffer refused = RefusedOffer(record);
     RailItem news;
     news.section = RailSection::News;
     news.title = std::format(L"{} was not built", ModuleLabel(order.module));
@@ -544,6 +547,89 @@ std::optional<GuardOrdersKnown> BaseFeed::GuardsNow() const
   return guards.relief || guards.escort ? std::optional<GuardOrdersKnown>{guards} : std::nullopt;
 }
 
+bool BaseFeed::SentAlready(ModuleKind _kind, std::optional<std::int32_t> _site) const
+{
+  if (m_names.view == nullptr)
+  {
+    return false;
+  }
+  return std::ranges::any_of(m_names.view->Orders(),
+                             [&](const CommonLogic::OrderRecord& _record)
+                             {
+                               const CommonLogic::Order& order = _record.order;
+                               return order.kind == CommonLogic::OrderKind::Build && order.recipient == m_report->region &&
+                                      order.outpost == m_report->outpost && order.module == _kind && !_record.refusal.has_value() &&
+                                      !_record.lapsed && m_report->asOf < _record.drafted.lands &&
+                                      (!CommonLogic::IsWorks(_kind) || order.outpostSite == _site.value_or(CommonLogic::NO_SITE));
+                             });
+}
+
+SiteOffer BaseFeed::RefusedOffer(const CommonLogic::OrderRecord& _record) const
+{
+  const CommonLogic::Order& order = _record.order;
+  SiteOffer refused;
+  refused.kind = order.module;
+  refused.refusal = _record.refusal;
+  // The level it would have been, by the outpost as last heard, so that what it lacked reads against it.
+  refused.level = m_report->state.NextLevel(
+    order.module, order.outpostSite != CommonLogic::NO_SITE ? std::optional<std::int32_t>{order.outpostSite} : std::nullopt);
+  refused.commandLevelNeeded = CommandFor(order.module, refused.level);
+  return refused;
+}
+
+void BaseFeed::ReadSentOrders(BaseSnapshot& _snapshot) const
+{
+  if (m_names.view == nullptr)
+  {
+    return;
+  }
+  for (const CommonLogic::OrderRecord& record : m_names.view->Orders())
+  {
+    const CommonLogic::Order& order = record.order;
+    if (order.recipient != m_report->region)
+    {
+      continue;
+    }
+    // The outpost's report shows what an order did once it was made after the order landed: until then it is only sent.
+    const bool waits = !record.lapsed && m_report->asOf < record.drafted.lands;
+    const bool here = order.outpost == m_report->outpost;
+    if (order.kind == CommonLogic::OrderKind::StartResearch && m_report->state.atHome && waits && !record.researchRefusal.has_value())
+    {
+      _snapshot.sentResearch.push_back({ResearchLabel(order.research), record.drafted.lands, record.drafted.resultKnown});
+    }
+    if ((order.kind == CommonLogic::OrderKind::BuildShip || order.kind == CommonLogic::OrderKind::BuildParts) && here && waits &&
+        !record.shipRefusal.has_value())
+    {
+      const bool parts = order.kind == CommonLogic::OrderKind::BuildParts;
+      _snapshot.sentShips.push_back({parts ? std::wstring(L"A batch of parts") : std::wstring(ShipLabel(order.shipKind)),
+                                     record.drafted.lands, record.drafted.resultKnown});
+    }
+    const bool cancels = order.kind == CommonLogic::OrderKind::CancelBuild;
+    if ((order.kind != CommonLogic::OrderKind::Build && !cancels) || !here)
+    {
+      continue;
+    }
+    // Each order sent for a site takes the place of what the last one came to.
+    const std::uint32_t site = SiteOfOrder(m_report->state, order);
+    std::erase_if(_snapshot.refusedBuilds, [site](const RefusedBuild& _refused) { return _refused.site == site; });
+    if (record.refusal.has_value())
+    {
+      if (record.resultKnown.has_value() && _snapshot.now - *record.resultKnown < REFUSAL_STANDS)
+      {
+        _snapshot.refusedBuilds.push_back({order.id, site, order.module, RefusalText(RefusedOffer(record), _snapshot)});
+      }
+      continue;
+    }
+    if (waits)
+    {
+      const std::optional<std::int32_t> on =
+        order.outpostSite != CommonLogic::NO_SITE ? std::optional<std::int32_t>{order.outpostSite} : std::nullopt;
+      _snapshot.sentBuilds.push_back(
+        {site, order.module, m_report->state.NextLevel(order.module, on), cancels, record.drafted.lands, record.drafted.resultKnown});
+    }
+  }
+}
+
 BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
 {
   BaseSnapshot snapshot;
@@ -635,6 +721,7 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
     snapshot.pool.reportedAt = m_report->asOf;
   }
 
+  ReadSentOrders(snapshot);
   snapshot.rail.insert(snapshot.rail.end(), m_news.begin(), m_news.end());
   return snapshot;
 }
@@ -677,6 +764,7 @@ SiteOffer BaseFeed::OfferFor(std::uint32_t _site, ModuleKind _kind, SimTime _now
     offer.commandLevelNeeded = CommandFor(_kind, offer.level);
   }
 
+  offer.sent = SentAlready(_kind, site);
   if (offer.Allowed())
   {
     // A crew is free for it when fewer are building than Command has, and nothing waits before it.

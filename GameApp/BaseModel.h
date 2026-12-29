@@ -75,6 +75,46 @@ struct BaseSite
   std::optional<WorksRun> run; // a Mine's or an Ice works' at home; nothing for any other module
 };
 
+/// A build, or the end of one, that the seat has sent and no report shows yet: the site is spoken for, and
+/// nothing on the screen says that it is done until the outpost's own report does.
+struct SentBuild
+{
+  std::uint32_t site = 0;
+  ModuleKind kind = ModuleKind::Command;
+  std::int32_t level = 0; // the level it would build to, by the outpost as last heard
+  bool cancels = false;   // the order ends the queued build there
+  CommonLogic::SimTime lands;
+  CommonLogic::SimTime known; // when its result is heard
+
+  /// Whether the result is less than a minute off, as it is at home, where a clock in minutes would only repeat itself.
+  [[nodiscard]] bool SoonHeard(CommonLogic::SimTime _now) const noexcept
+  {
+    return known - _now < CommonLogic::SimDuration::Minutes(1);
+  }
+};
+
+/// An order for a ship, a batch of parts or an item of research that no report shows yet, in the words of its queue.
+struct SentWork
+{
+  std::wstring name;
+  CommonLogic::SimTime lands;
+  CommonLogic::SimTime known;
+};
+
+/// How far an order on its way is: "lands 19:01" until it lands, then "reply 19:40" until its result is heard, and
+/// "awaiting reply" where that is less than a minute off, as it is at home.
+[[nodiscard]] std::wstring SentText(CommonLogic::SimTime _lands, CommonLogic::SimTime _known, CommonLogic::SimTime _now,
+                                    CommonLogic::SimDuration _startSinceMonday);
+
+/// A build that was refused where it landed, and why, for the site it was meant for.
+struct RefusedBuild
+{
+  std::uint64_t orderId = 0;
+  std::uint32_t site = 0;
+  ModuleKind kind = ModuleKind::Command;
+  std::wstring reason;
+};
+
 /// One build of the queue: the next level of a module, on its site. A build under way has the time
 /// its crew finishes it; every build has the time it finishes if nothing more is added, and what
 /// cancelling it would give back (D126).
@@ -417,6 +457,10 @@ struct BaseSnapshot
   std::int32_t commandLevel = 1;
   std::vector<BaseSite> sites; // as many as Command allows; site 0 holds Command
   std::vector<BaseQueueEntry> queue;
+  std::vector<SentBuild> sentBuilds;       // on their way, or landed and not yet heard of, in the order they were sent
+  std::vector<SentWork> sentShips;         // for the Shipyard
+  std::vector<SentWork> sentResearch;      // for the Lab
+  std::vector<RefusedBuild> refusedBuilds; // the last word on a site, until another order is sent for it
   std::int32_t queueSlots = 0;
   std::int32_t staffNeeded = 0; // by the modules once the queue is done (D98)
   std::int32_t staffHoused = 0;
@@ -462,6 +506,10 @@ struct BaseSnapshot
   [[nodiscard]] std::int32_t SitesUsed() const noexcept;
   /// The entry of the queue that builds on _site, if any: one level at a time per site.
   [[nodiscard]] const BaseQueueEntry* QueuedOn(std::uint32_t _site) const noexcept;
+  /// The last order sent for _site whose result the seat has not heard, if any.
+  [[nodiscard]] const SentBuild* SentFor(std::uint32_t _site) const noexcept;
+  /// The refusal that is the last word on _site, if it is one.
+  [[nodiscard]] const RefusedBuild* RefusedOn(std::uint32_t _site) const noexcept;
 };
 
 /// What building one module's next level on a site would take and give, as the rules compute it,
@@ -483,10 +531,11 @@ struct SiteOffer
   std::vector<std::wstring> gives;     // what this level gives and unlocks
   std::optional<BuildRefusal> refusal;
   std::optional<std::uint32_t> standsOnSite; // on a free site: the kind already stands there
+  bool sent = false;                         // an order for it is on its way, so that another would only be refused
 
   [[nodiscard]] bool Allowed() const noexcept
   {
-    return !refusal.has_value() && !standsOnSite.has_value();
+    return !refusal.has_value() && !standsOnSite.has_value() && !sent;
   }
 };
 

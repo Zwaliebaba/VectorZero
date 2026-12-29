@@ -267,6 +267,14 @@ The sheet's heading is the module's sign and its title. Under them, one line say
 
 The rest of the sheet is ADR-029's: costs, time, staff, what the next level gives, and why it may be refused.
 
+**Decided (D464). A sent order shows where it was given until its result is heard.** The outpost's own report is the first word that anything was done, so until a report made after the order landed, the screen says only that it was sent:
+- the site's tag says "Depot sent" in `motion`, with an arrow on its mark, and "lands 19:40" or "reply 19:52" after it where the answer is a minute or more away;
+- the queue panel lists the build under those in its slots, and its count of slots leaves it out;
+- the site's sheet says what was sent and when its result is heard, and offers nothing to send again;
+- the Shipyard's sheet and the Lab's name each order sent over their queue, in a line.
+
+**A refusal stands on its site too (D464):** "Shipyard was not built" in `needs` with a triangle on the mark, and its reason at the top of the sheet, over what can be ordered now. It goes when another order is sent for the site, or after a day. The Log keeps it as before.
+
 ### 6.5 Meters and popovers
 
 `Ui::Meter(area, share, fill)` draws a hairline track with its share filled from the left. It is at least as wide as it is tall, so that a little is seen. A popover is the kit's, opened by a tap on its anchor and closed by a tap elsewhere or Esc. It is drawn next to its anchor, on the side with room, with a pointer, above everything else drawn in the frame, and the targets inside it block the ones under it. One popover is open at a time.

@@ -322,12 +322,15 @@ public:
     float progress = 0.0f;
     std::optional<std::uint32_t> site; // the sheet a tap opens: the build's site, or the Lab's
     bool research = false;
+    bool sent = false; // an order on its way, which no slot holds yet (D464): finishes is when its result is heard
   };
   /// The build-queue panel's rows: up to three builds, then the Lab's queue, in landscape; the one
   /// that finishes first in portrait (D180, ADR-031).
   [[nodiscard]] static std::vector<QueueRow> QueueRows(const BaseSnapshot& _base, bool _landscape);
 
 private:
+  /// A small badge on a site's mark while an order for it is on its way, or once one was refused (D464).
+  void DrawOrderBadge(NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, NeuronClient::Point _at, float _mark) const;
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base);
   // Inside the system screen (D179, D180): the large name and its stats, and the queue and the ships
   // as panels of the mockup's style.
@@ -411,6 +414,8 @@ private:
     NeuronClient::Color statusColor;
   };
   [[nodiscard]] SiteWords WordsOf(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site) const;
+  /// _words' status, where an order for _site is on its way or was refused and nothing is in the queue there (D464).
+  static void AddOrderWords(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, SiteWords& _words);
   /// A site's mark at _at, _mark its half-size: its shape or disc, its selection, and its queue's ring or place; with
   /// _badge, its level in a badge on the Outpost tab's shapes too, where no label says it (D304).
   void DrawSiteMark(NeuronClient::Ui& _ui, const BaseSnapshot& _base, std::uint32_t _site, NeuronClient::Point _at, float _mark,

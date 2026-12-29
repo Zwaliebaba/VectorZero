@@ -140,6 +140,13 @@ private:
   [[nodiscard]] std::optional<GuardOrdersKnown> GuardsNow() const;
   /// The name of the body of _region's first outpost the seat has heard of; nothing when it knows none.
   [[nodiscard]] std::wstring BodyNameOf(CommonLogic::PlaceId _region) const;
+  /// What a refused build would have been, with why it was not, for RefusalText.
+  [[nodiscard]] SiteOffer RefusedOffer(const CommonLogic::OrderRecord& _record) const;
+  /// Whether a build of _kind is sent and not seen in a report: a works' for _site, any other's anywhere (D392).
+  [[nodiscard]] bool SentAlready(ModuleKind _kind, std::optional<std::int32_t> _site) const;
+  /// The orders the seat has sent for the base's queues and not seen in a report, and the builds refused, into _snapshot
+  /// (D464).
+  void ReadSentOrders(BaseSnapshot& _snapshot) const;
   [[nodiscard]] SiteOffer OfferFor(std::uint32_t _site, ModuleKind _kind, CommonLogic::SimTime _now) const;
   [[nodiscard]] GoodReading StoreAt(CommonLogic::Resource _resource, CommonLogic::SimTime _now) const;
   /// The empire's research as this feed shows it: the latest report's, with what the outpost's report

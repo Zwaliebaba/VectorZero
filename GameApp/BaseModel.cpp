@@ -95,6 +95,35 @@ const BaseQueueEntry* BaseSnapshot::QueuedOn(std::uint32_t _site) const noexcept
   return found == queue.end() ? nullptr : &*found;
 }
 
+std::wstring SentText(CommonLogic::SimTime _lands, CommonLogic::SimTime _known, CommonLogic::SimTime _now,
+                      CommonLogic::SimDuration _startSinceMonday)
+{
+  if (_known - _now < CommonLogic::SimDuration::Minutes(1))
+  {
+    return L"awaiting reply";
+  }
+  return _now < _lands ? L"lands " + ClockText(_lands, _now, _startSinceMonday) : L"reply " + ClockText(_known, _now, _startSinceMonday);
+}
+
+const SentBuild* BaseSnapshot::SentFor(std::uint32_t _site) const noexcept
+{
+  const SentBuild* last = nullptr;
+  for (const SentBuild& sent : sentBuilds)
+  {
+    if (sent.site == _site)
+    {
+      last = &sent;
+    }
+  }
+  return last;
+}
+
+const RefusedBuild* BaseSnapshot::RefusedOn(std::uint32_t _site) const noexcept
+{
+  const auto found = std::ranges::find(refusedBuilds, _site, &RefusedBuild::site);
+  return found == refusedBuilds.end() ? nullptr : &*found;
+}
+
 std::wstring RunName(std::int32_t _run)
 {
   constexpr std::array<std::wstring_view, CommonLogic::RUN_LENGTHS> NAMES = {L"Half a day", L"A day", L"2 days", L"4 days", L"A week"};
@@ -158,7 +187,7 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
   }
   if (!_offer.refusal.has_value())
   {
-    return {};
+    return _offer.sent ? std::wstring(L"An order for it is on its way.") : std::wstring();
   }
   switch (*_offer.refusal)
   {

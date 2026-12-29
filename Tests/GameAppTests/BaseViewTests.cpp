@@ -2025,6 +2025,37 @@ public:
   }
 };
 
+namespace
+{
+
+/// An order to build _module on _site of the outpost of _report.
+[[nodiscard]] CommonLogic::Order BuildOrder(const CommonLogic::OutpostReport& _report, std::uint64_t _id, ModuleKind _module,
+                                            std::uint32_t _site)
+{
+  CommonLogic::Order order;
+  order.id = _id;
+  order.kind = CommonLogic::OrderKind::Build;
+  order.recipient = _report.region;
+  order.sent = _report.asOf;
+  order.outpost = _report.outpost;
+  order.module = _module;
+  order.outpostSite = static_cast<std::int32_t>(_site);
+  return order;
+}
+
+/// The moments of an order that lands at _lands, ten minutes of light away.
+[[nodiscard]] CommonLogic::OrderMoments Moments(SimTime _lands)
+{
+  CommonLogic::OrderMoments moments;
+  moments.lands = _lands;
+  moments.acknowledged = _lands + SimDuration::Minutes(10);
+  moments.done = _lands;
+  moments.resultKnown = _lands + SimDuration::Minutes(10);
+  return moments;
+}
+
+} // namespace
+
 // The base view read from what the seat was told (ADR-034): an outpost's report, its rules, and the
 // seat's orders to it.
 TEST_CLASS(BaseFeedTests)
@@ -2265,6 +2296,81 @@ public:
     const BaseSnapshot snapshot = feed.Snapshot(At(6));
     Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(std::ranges::count_if(
                                           snapshot.rail, [](const RailItem& _item) { return _item.title == L"Lab was not built"; })));
+  }
+
+  TEST_METHOD(ASentBuildHoldsItsSiteUntilAReportShowsWhatItDid)
+  {
+    // D464: from the send until a report made after the order landed, the site says what was sent and nothing offers it again.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const std::uint32_t free = FreeSite(fixture.Snapshot());
+    CommonLogic::PlaceView view;
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.view = &view;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    view.Record(BuildOrder(report, 11, ModuleKind::Depot, free), Moments(report.asOf + SimDuration::Minutes(10)));
+
+    const SimTime now = report.asOf + SimDuration::Minutes(1);
+    const BaseSnapshot sent = feed.Snapshot(now);
+    const GameApp::SentBuild* build = sent.SentFor(free);
+    if (build == nullptr)
+    {
+      Assert::Fail(L"The site says nothing of its order.");
+      return;
+    }
+    Assert::IsTrue(build->kind == ModuleKind::Depot && build->level == 1 && !build->cancels && !build->SoonHeard(now));
+    Assert::IsTrue(sent.queue.size() == report.queue.size()); // no slot holds it before the outpost says so
+    const std::vector<GameApp::SiteOffer> offers = feed.Offers(free, now);
+    const auto depot = std::ranges::find(offers, ModuleKind::Depot, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(depot != offers.end() && depot->sent && !depot->Allowed());
+    Assert::AreEqual(std::wstring(L"An order for it is on its way."), GameApp::RefusalText(*depot, sent));
+
+    // A report made before it landed changes nothing; one made after it does, whatever it shows.
+    report.asOf = report.asOf + SimDuration::Minutes(9);
+    feed.Read(report, report.asOf);
+    Assert::IsTrue(feed.Snapshot(report.asOf).SentFor(free) != nullptr);
+    report.asOf = report.asOf + SimDuration::Minutes(1);
+    feed.Read(report, report.asOf);
+    Assert::IsTrue(feed.Snapshot(report.asOf).SentFor(free) == nullptr);
+  }
+
+  TEST_METHOD(ARefusedBuildStandsOnItsSiteUntilAnotherOrderOrADayHasPassed)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const CommonLogic::OutpostReport report = fixture.Report();
+    const std::uint32_t free = FreeSite(fixture.Snapshot());
+    CommonLogic::PlaceView view;
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.view = &view;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    view.Record(BuildOrder(report, 11, ModuleKind::Depot, free), Moments(report.asOf + SimDuration::Minutes(10)));
+    CommonLogic::OrderResult result;
+    result.order = 11;
+    result.lapsed = true;
+    result.refusal = GameApp::BuildRefusal::SiteOccupied;
+    CommonLogic::Message message;
+    message.payload = result;
+    const SimTime heard = report.asOf + SimDuration::Minutes(20);
+    view.Receive(message, heard);
+
+    const BaseSnapshot refused = feed.Snapshot(heard);
+    Assert::IsTrue(refused.SentFor(free) == nullptr);
+    const GameApp::RefusedBuild* build = refused.RefusedOn(free);
+    if (build == nullptr)
+    {
+      Assert::Fail(L"The site says nothing of the refusal.");
+      return;
+    }
+    Assert::AreEqual(std::wstring(L"Something else stands on this site."), build->reason);
+    Assert::IsTrue(feed.Snapshot(heard + SimDuration::Days(1)).RefusedOn(free) == nullptr);
+
+    view.Record(BuildOrder(report, 12, ModuleKind::Habitat, free), Moments(heard + SimDuration::Minutes(10)));
+    const BaseSnapshot again = feed.Snapshot(heard);
+    Assert::IsTrue(again.RefusedOn(free) == nullptr && again.SentFor(free) != nullptr);
   }
 
   TEST_METHOD(TheGroundShowsEachFieldWithItsReadingItsWorksAndTheFoot)
