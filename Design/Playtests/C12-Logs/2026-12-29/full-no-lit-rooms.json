@@ -1,0 +1,13 @@
+{
+  "measure": "the lamps' lights and their shadows (ADR-078, D319)",
+  "device": {"adapter": "Qualcomm(R) Adreno(TM) X1-85 GPU", "widthPixels": 2880, "heightPixels": 1920, "multisampled": true, "depthFirst": true,
+             "litRooms": false, "wear": true},
+  "scene": {"parts": 60, "lights": 219, "lightsPerPartLimit": 64, "mostLightsMeetingAPart": 48, "partsMetByMore": 0,
+            "shadowSlices": 1344, "shadowMapBytes": 193003520, "shadowFaults": 0},
+  "atRest": {"frames": 600, "wallMilliseconds": {"median":33.2904,"p95":35.6937,"count":600}, "gpuFrameMilliseconds": {"median":20.4840,"p95":20.6065,"count":600}, "shadowPassMilliseconds": {"median":0.0002,"p95":0.0002,"count":600},
+             "litPassMilliseconds": {"median":20.1701,"p95":20.2905,"count":600}},
+  "firstShadowMakeMilliseconds": 143.0439,
+  "stationChange": {"count": 10, "shadowViewsMade": 1314, "shadowPassMilliseconds": [38.8501,38.7803,38.7678,38.8245,38.7651,38.8578,38.7905,38.6803,38.7072,38.8241], "spread": {"median":38.7803,"p95":38.8578,"count":10}},
+  "textures": {"count": 12, "gpuBytes": 85196800, "mipsAndUploadMemoryMilliseconds": 18.0478, "uploadGpuMilliseconds": 2.8113, "images": 0, "folderReadMilliseconds": null, "folder": ""},
+  "starShadow": {"mapBytes": 8585216, "texelMeters": [0.1509, 0.2972], "depthMeters": 398.4, "atRestMilliseconds": {"median":0.0002,"p95":0.0002,"count":600}, "drag": {"frames": 120, "radiansPerFrame": 0.01, "remakeMilliseconds": {"median":0.2921,"p95":0.3005,"count":117}, "gpuFrameMilliseconds": {"median":20.0093,"p95":20.4626,"count":117}, "litPassMilliseconds": {"median":19.4041,"p95":19.8513,"count":117}}}
+}
