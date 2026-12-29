@@ -45,6 +45,7 @@ SCREEN_PREVIEW_LIGHTS=1 python3 Tools/ScreenPreview/Render.py in.json out.png   
 SCREEN_PREVIEW_RELIEF=0 python3 Tools/ScreenPreview/Render.py in.json out.png   # without the ice's relief, as --no-relief (D456)
 SCREEN_PREVIEW_PLATING=0 python3 Tools/ScreenPreview/Render.py in.json out.png  # without the station's plating, as --no-plating (D457)
 SCREEN_PREVIEW_WEAR=0 python3 Tools/ScreenPreview/Render.py in.json out.png     # without the hulls' wear, as --no-wear (D458)
+SCREEN_PREVIEW_TERRAIN=0 python3 Tools/ScreenPreview/Render.py in.json out.png  # without the planet surface's ground, as --no-terrain (ADR-102)
 ```
 
 `Build.py` does four things:
@@ -169,7 +170,7 @@ on the ARM64 device for that check. Native preview code never links into the shi
 
 The native CI step launches the **actual x64 VectorZero.exe** three times, using the diagnostic
 `--dev --software --frame-log` switches. `--frame-log` makes the application write one line a frame to
-the debugger ("Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms"), which an ordinary run does not.
+the debugger ("Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms, ground … ms, its picture … ms"), which an ordinary run does not.
 `ApplicationSmoke.exe` reads those frame messages under the Windows debug API, requires nonzero
 glyphs and changing screens, sends the same number, zoom and developer-navigation keys to its real
 HWND, and requires exit 0.

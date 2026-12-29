@@ -486,6 +486,8 @@ So the ship meets the review's 2 to 5 % of `accent` without moving its bands. Th
 
 **Measured** in the software preview: the disc the fields lie on is 157 mm across on the laptop's size, where D440 left it 127 mm.
 
+**As amended by D462 (ADR-102):** the terrain is a pipeline of its own on a slant, and on a wide screen the card stands in a side panel. The stage and the card's orders are as above.
+
 ## Amended, 28 December 2026: the leaning view and its tags (D455)
 
 The owner chose, from three pictures made with the game's own models, the station lying across the frame, and that the station itself stays upright on its body. This replaces, on every screen wider than a phone, the upright framing at rest (C-18, C-19), D304's columns of labels and D324's rule for them. A phone keeps all three as they were, as does a room between the stats and the rail under 60 mm either way (`LEAN_LEAST_ROOM_MILLIMETERS`).

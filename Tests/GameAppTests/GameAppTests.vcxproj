@@ -216,6 +216,7 @@
     <ClCompile Include="ShieldGlowTests.cpp" />
     <ClCompile Include="StationTagsTests.cpp" />
     <ClCompile Include="FramingTests.cpp" />
+    <ClCompile Include="GroundSurfaceTests.cpp" />
     <ClCompile Include="KitCardScreenTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
     <ClCompile Include="MapIntentTests.cpp" />

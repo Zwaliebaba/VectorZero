@@ -17,6 +17,9 @@ void DrawList::Clear() noexcept
   m_meshes.clear();
   m_meshLights.clear();
   m_meshLightIndices.clear();
+  m_terrains.clear();
+  m_terrainSites.clear();
+  m_terrainMarks.clear();
   m_bases.clear(); // no allocation: an index the list does not hold is the identity (BasisAt)
   m_basis = 0;
 }
@@ -366,6 +369,12 @@ void DrawList::Append(const DrawList& _other)
                    std::span(_other.m_meshLights).subspan(pass.firstLight, pass.lightCount),
                    std::span(_other.m_meshLightIndices).subspan(pass.firstLightIndex, pass.lightIndexCount), pass.frame);
       }
+      else if (batch.kind == BatchKind::Terrain)
+      {
+        const TerrainPass& pass = _other.m_terrains[index];
+        DrawTerrain(pass.view, pass.area, std::span(_other.m_terrainSites).subspan(pass.firstSite, pass.siteCount),
+                    std::span(_other.m_terrainMarks).subspan(pass.firstMark, pass.markCount), pass.rimPixels);
+      }
       else if (batch.kind != BatchKind::Text)
       {
         m_shapes.push_back(_other.m_shapes[index]);
@@ -395,6 +404,19 @@ void DrawList::DrawMeshes(const MeshScene& _scene, std::span<const MeshInstance>
   m_meshLights.insert(m_meshLights.end(), _lights.begin(), _lights.end());
   m_meshLightIndices.insert(m_meshLightIndices.end(), _lightIndices.begin(), _lightIndices.end());
   Extend(BatchKind::Meshes, m_meshPasses.size() - 1);
+}
+
+void DrawList::DrawTerrain(const TerrainView& _view, const TerrainArea& _area, std::span<const std::array<float, 2>> _sites,
+                           std::span<const TerrainMark> _marks, float _rimPixels)
+{
+  if (_area.widthPixels == 0 || _area.heightPixels == 0)
+  {
+    return;
+  }
+  m_terrains.push_back({_view, _area, _rimPixels, m_terrainSites.size(), _sites.size(), m_terrainMarks.size(), _marks.size()});
+  m_terrainSites.insert(m_terrainSites.end(), _sites.begin(), _sites.end());
+  m_terrainMarks.insert(m_terrainMarks.end(), _marks.begin(), _marks.end());
+  Extend(BatchKind::Terrain, m_terrains.size() - 1);
 }
 
 void DrawList::AddShape(const ShapeInstance& _shape, Color _color)

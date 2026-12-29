@@ -140,7 +140,8 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_coronaPipeline, true, PipelineTarget::Linear) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_BackdropPS, sizeof(g_BackdropPS), m_backdropPipeline) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_NebulaPS, sizeof(g_NebulaPS), m_cloudsPipeline, false, PipelineTarget::Clouds) &&
-         CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas() && CreateClouds();
+         CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas() && CreateClouds() &&
+         m_terrain.Create(_device);
 }
 
 bool Renderer::CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips)
@@ -177,6 +178,11 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
     }
     m_meshes.BeginFrame(_frame.frameIndex);
   }
+  for (const TerrainPass& pass : _draw.Terrains())
+  {
+    bytes += TerrainPipeline::ReserveBytes(pass.siteCount, pass.markCount);
+  }
+  m_terrain.BeginFrame(_frame.frameIndex);
   if (!m_ring.BeginFrame(_frame.frameIndex, bytes))
   {
     return false;
@@ -232,8 +238,39 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   bool boundLinear = false; // the frame begins on the back buffer's own view (SwapChain::BeginFrame)
   std::optional<GpuScope> drawEvent;
   std::size_t drawGroup = DRAW_GROUP_NAMES.size();
+  // A pass of another pipeline leaves the command list on its own root signature, heap, pipeline and topology. What the
+  // batches after it need is set again, as it was before the first of them.
+  const auto restore = [&]
+  {
+    const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.BasisAt(boundBasis));
+    commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+    commandList->SetDescriptorHeaps(1, heaps);
+    commandList->SetGraphicsRootDescriptorTable(ROOT_ATLAS, m_atlasHeap->GetGPUDescriptorHandleForHeapStart());
+    commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
+    commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
+    commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+    commandList->RSSetViewports(1, &viewport);
+    commandList->RSSetScissorRects(1, &scissor);
+    bound = nullptr;
+    boundLinear = false; // the pass leaves the back buffer's own view bound
+  };
   for (const Batch& batch : _draw.Batches())
   {
+    if (batch.kind == BatchKind::Terrain)
+    {
+      // The ground on a slant, by a pipeline of its own (ADR-102). A frame has one.
+      if (batch.first != 0 || !m_drawsTerrain)
+      {
+        continue;
+      }
+      drawEvent.reset();
+      drawGroup = DRAW_GROUP_NAMES.size();
+      const TerrainPass& pass = _draw.Terrains().front();
+      m_terrain.Record(_frame, pass.view, pass.area, std::span(_draw.TerrainSites()).subspan(pass.firstSite, pass.siteCount),
+                       std::span(_draw.TerrainMarks()).subspan(pass.firstMark, pass.markCount), pass.rimPixels, m_ring);
+      restore();
+      continue;
+    }
     if (batch.kind == BatchKind::Meshes)
     {
       // Solids, by a pipeline of their own with a depth buffer (ADR-072). Without it they are not drawn.
@@ -266,19 +303,7 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
                           std::span(_draw.MeshLightIndices()).subspan(pass.firstLightIndex, pass.lightIndexCount), pass.frame, m_ring);
         }
       }
-      // The pass left the command list on its own root signature, heap, pipeline and topology. What the batches
-      // after it need is set again, as it was before the first of them.
-      const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.BasisAt(boundBasis));
-      commandList->SetGraphicsRootSignature(m_rootSignature.Get());
-      commandList->SetDescriptorHeaps(1, heaps);
-      commandList->SetGraphicsRootDescriptorTable(ROOT_ATLAS, m_atlasHeap->GetGPUDescriptorHandleForHeapStart());
-      commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
-      commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
-      commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-      commandList->RSSetViewports(1, &viewport);
-      commandList->RSSetScissorRects(1, &scissor);
-      bound = nullptr;
-      boundLinear = false; // the pass leaves the back buffer's own view bound
+      restore();
       continue;
     }
     if (batch.basis != boundBasis)
