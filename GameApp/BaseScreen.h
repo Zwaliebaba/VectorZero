@@ -90,6 +90,8 @@ struct BaseLayout
   NeuronClient::Rect walls;                            // the walls' badge on the rim (D131), or their callout beside the station
   NeuronClient::Point wallsTarget;                     // where the Shield's hairline ends: a built Shield's coil rim (D313)
   std::optional<NeuronClient::Rect> title;             // inside the system screen: the name and its stats (D179)
+  std::optional<NeuronClient::Rect> budgets;           // of the title: the sites and the staff, which open the board (D459)
+  std::optional<NeuronClient::Rect> power;             // of the title: the power, which opens the ground (C-61)
   std::optional<NeuronClient::Rect> queueConstruction; // inside the system screen: "+ Queue construction" (D180)
   std::optional<NeuronClient::Rect> queueResearch;     // inside the system screen: "+ Queue research", to the Lab's sheet (D313)
   std::optional<NeuronClient::Rect> lightNote;         // the title's "Light to" row, which opens its note when tapped (D313)
@@ -330,6 +332,8 @@ private:
   // Inside the system screen (D179, D180): the large name and its stats, and the queue and the ships
   // as panels of the mockup's style.
   [[nodiscard]] float TitleHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base) const;
+  /// The base's figures in one row: Command's level, the sites, the staff, and the power where it has any (D459).
+  void ShowFigures(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// The standing orders' line at rest (P-12, C-09): "Standing orders · Raise the alert ›". True when tapped.
   bool ShowStandingLine(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, std::wstring_view _answer);

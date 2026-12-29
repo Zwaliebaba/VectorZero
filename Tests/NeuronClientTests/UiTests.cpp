@@ -123,6 +123,33 @@ const NeuronClient::WidgetId LIST = NeuronClient::MakeId("list");
 TEST_CLASS(UiTests)
 {
 public:
+  TEST_METHOD(APlateHasAnEdgeAndABrighterTopAndAMarkedOneIsBrightAllRound)
+  {
+    // D459: a plate is one gradient, one thin edge and the top edge that catches the light, all inside its area.
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    const Rect area{100, 100, 400, 300};
+    const auto drawn = [&](bool _marked)
+    {
+      draw.Clear();
+      ui.Begin({{1600, 1000}, {10.0, true}, {}, 0}, draw);
+      const std::size_t before = draw.Shapes().size();
+      ui.Plate(area, _marked);
+      const std::vector<NeuronClient::ShapeInstance> shapes(draw.Shapes().begin() + static_cast<std::ptrdiff_t>(before),
+                                                            draw.Shapes().end());
+      ui.End();
+      return shapes;
+    };
+    const std::vector<NeuronClient::ShapeInstance> plain = drawn(false);
+    Assert::AreEqual(std::size_t{3}, plain.size());
+    Assert::IsTrue(plain[1].thickness > 0.0f && plain[2].thickness == 0.0f, L"The edge is a line and its top is a bar");
+    Assert::IsTrue(plain[2].color[3] > plain[1].color[3], L"The top edge is the brighter");
+    const std::vector<NeuronClient::ShapeInstance> marked = drawn(true);
+    Assert::AreEqual(std::size_t{3}, marked.size());
+    Assert::AreEqual(1.0f, marked[1].color[3], 0.001f);
+    Assert::IsTrue(marked[1].thickness > plain[1].thickness);
+  }
+
   TEST_METHOD(PressCannotTransferAndReleaseSleepsAtItsEndpoint)
   {
     NeuronClient::Ui ui(FakeMeasure);

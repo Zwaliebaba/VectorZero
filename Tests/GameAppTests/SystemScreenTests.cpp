@@ -1677,7 +1677,8 @@ public:
     Assert::IsTrue(bench.Shows(L"CRADLE"));
     Assert::IsFalse(bench.Shows(L"Home outpost"));
     Assert::IsTrue(bench.Shows(L"LIVE"), L"The seat is at Cradle, so its pool is live");
-    Assert::IsTrue(bench.Shows(L"Command level") && bench.Shows(L"Build sites") && bench.Shows(L"Staff assigned"));
+    // D459: the base's figures stand in one row under its name.
+    Assert::IsTrue(bench.Shows(L"COMMAND") && bench.Shows(L"SITES") && bench.Shows(L"STAFF"));
     Assert::IsTrue(bench.Shows(L"Light to Veil"), L"The nearest other place of the group, from the client's system");
     Assert::IsTrue(bench.Shows(L"Select a site to manage construction"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
@@ -1766,10 +1767,12 @@ public:
     {
       SystemBench bench(viewport);
       static_cast<void>(bench.Frame());
-      Assert::IsTrue(bench.Shows(L"CONSTRUCTION") && bench.Shows(L"0 / 2 SLOTS"));
-      static_cast<void>(bench.Tap(L"Queue construction"));
+      Assert::IsTrue(bench.Shows(L"CONSTRUCTION") || bench.Shows(L"BUILD"));
+      Assert::IsTrue(bench.ShowsStarting(L"0 / 2"));
       const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
-      Assert::IsTrue(home != nullptr && home->SheetSite() == 3u, L"Sites 0 to 2 are built; 3 is the first free");
+      Assert::IsTrue(home != nullptr && home->Layout().queueConstruction.has_value());
+      static_cast<void>(bench.TapAt(home->Layout().queueConstruction.value_or(NeuronClient::Rect{}).Center()));
+      Assert::IsTrue(home->SheetSite() == 3u, L"Sites 0 to 2 are built; 3 is the first free");
     }
   }
 
@@ -1809,7 +1812,7 @@ public:
     bench.now = start + CommonLogic::SimDuration::Days(2);
     bench.screen.ForgetRun();
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"CONSTRUCTION") && bench.Shows(L"0 / 2 SLOTS"));
+    Assert::IsTrue(bench.ShowsStarting(L"0 / 2"), L"The new run's empty queue");
     Assert::IsFalse(bench.Shows(L"Settler ship"), L"The old run's Lab is forgotten");
     Assert::IsFalse(bench.ShowsStarting(L"-"), L"No time left reads below zero");
   }
