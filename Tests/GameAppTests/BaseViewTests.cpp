@@ -5213,22 +5213,22 @@ public:
   TEST_METHOD(AFullConstructionSectionSaysSoInPlaceOfItsAction)
   {
     // D313: the queue's Construction section counts its own slots, and while they are full it says so where its action
-    // stood. With a slot free, the action stands. D459: a phone's action has its own line and names what it queues;
-    // elsewhere it stands at the heading's line, which names it.
+    // stood. With a slot free, the action stands. D459: it stands at the heading's line, which names it; D465: on a phone
+    // it is its plus alone.
     for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
     {
-      const bool ownLine = viewport.width == BASE_PHONE.width;
+      const bool phone = viewport.width == BASE_PHONE.width;
       BaseHarness open(viewport);
       open.EditScreen().OfferSystem(true);
       static_cast<void>(open.Frame());
-      Assert::IsTrue(open.Shows(ownLine ? L"Queue construction" : L"Queue"), L"With a slot free, the action");
-      Assert::IsFalse(open.Shows(L"Construction full") || open.Shows(L"Full"));
+      Assert::IsTrue(open.Shows(L"Queue") == !phone, L"With a slot free, the action");
+      Assert::IsFalse(open.Shows(L"Full"));
       Assert::IsTrue(open.Screen().Layout().queueConstruction.has_value(), L"The action's place");
 
       BaseHarness full(viewport);
       QueueTwo(full);
-      Assert::IsTrue(full.Shows(ownLine ? L"Construction full" : L"Full"), L"Full, it says so");
-      Assert::IsFalse(full.Shows(L"Queue construction"), L"and offers no action");
+      Assert::IsTrue(full.Shows(L"Full"), L"Full, it says so");
+      Assert::IsFalse(full.Shows(L"Queue"), L"and offers no action");
       Assert::IsFalse(full.Screen().Layout().queueConstruction.has_value());
       Assert::IsTrue(full.ShowsStarting(L"CONSTRUCTION") || full.ShowsStarting(L"BUILD"), L"The section's name");
       Assert::IsTrue(full.ShowsStarting(L"2 / 2"), L"Its count, with the phone's count of the rest after it");
@@ -5795,11 +5795,55 @@ public:
     }
   }
 
+  TEST_METHOD(OnAPhoneTheMarksStandUnderTheStationAndLeaveItClear)
+  {
+    // D465: on the Outpost tab a phone's marks stand in rows at the foot of the view, each a full target inside the screen,
+    // none on another and none on the station, whether the base is idle or busy.
+    for (const BaseFixture::Moment moment : {BaseFixture::Moment::Start, BaseFixture::Moment::WeekOne})
+    {
+      BaseHarness harness(BASE_PHONE, moment);
+      harness.EditScreen().OfferSystem(true);
+      static_cast<void>(harness.Frame());
+      const GameApp::BaseLayout& layout = harness.Screen().Layout();
+      const NeuronClient::Rect station = layout.station.value_or(NeuronClient::Rect{});
+      Assert::IsTrue(station.Height() >= static_cast<float>(12.0 * PIXELS_PER_MILLIMETER), L"The station has room of its own");
+      std::vector<NeuronClient::Rect> marks = layout.siteMarks;
+      marks.push_back(layout.walls);
+      const float target = static_cast<float>(NeuronClient::MINIMUM_TARGET_MILLIMETERS * PIXELS_PER_MILLIMETER);
+      for (std::size_t index = 0; index < marks.size(); ++index)
+      {
+        const NeuronClient::Rect& mark = marks[index];
+        Assert::IsTrue(mark.Width() >= target - 0.5f && mark.Height() >= target - 0.5f, L"A full target");
+        Assert::IsTrue(mark.left >= 0.0f && mark.right <= BASE_PHONE.width, L"Inside the screen");
+        Assert::IsTrue(mark.top >= station.bottom && mark.bottom <= layout.queue.top, L"Between the station and the queue");
+        for (std::size_t other = index + 1; other < marks.size(); ++other)
+        {
+          Assert::IsFalse(Overlaps(mark, marks[other]), L"Two marks overlap");
+        }
+      }
+    }
+  }
+
+  TEST_METHOD(OnAPhoneAJobStandsInItsSectionsLine)
+  {
+    // D465: a busy queue is no taller than an idle one, and the job's line opens its site.
+    BaseHarness idle(BASE_PHONE);
+    idle.EditScreen().OfferSystem(true);
+    static_cast<void>(idle.Frame());
+    BaseHarness busy(BASE_PHONE);
+    QueueTwo(busy);
+    Assert::AreEqual(idle.Screen().Layout().queue.Height(), busy.Screen().Layout().queue.Height(), 0.5f, L"The panel's height");
+    const std::vector<GameApp::BaseScreen::QueueRow> rows = GameApp::BaseScreen::QueueRows(busy.Fixture().Snapshot(), false);
+    Assert::IsTrue(!rows.empty() && busy.Shows(rows.front().title));
+    static_cast<void>(busy.Tap(rows.front().title));
+    Assert::IsTrue(busy.Screen().SheetSite() == rows.front().site);
+  }
+
   TEST_METHOD(AtRestAStationWithNoShipIsFramedAsBeforeItHadShips)
   {
     // C-18: a station with no ship docked is framed at rest as C-19 framed it, to the hundredth of a pixel: the
-    // station's box and the horizon, on the developer's view and the Outpost tab, at the start (Command 1, no Dock). A
-    // phone alone still has that upright view (D455).
+    // station's box and the horizon, on the developer's view at the start (Command 1, no Dock). A phone alone still has
+    // that upright view (D455), and on the Outpost tab D465 frames it over the marks' rows.
     struct Framing
     {
       bool system;
@@ -5807,9 +5851,8 @@ public:
       NeuronClient::Rect station;
       NeuronClient::Rect body;
     };
-    const std::array<Framing, 2> framings = {{
+    const std::array<Framing, 1> framings = {{
       {false, BASE_PHONE, {189.548126f, 312.000031f, 520.451904f, 740.789978f}, {-2194.965332f, 733.556885f, 2904.965332f, 5833.487305f}},
-      {true, BASE_PHONE, {168.999985f, 210.080780f, 541.0f, 697.784546f}, {-3554.830566f, 785.520508f, 4264.830566f, 8605.181641f}},
     }};
     const auto equal = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b, float _tolerance)
     {

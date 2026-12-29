@@ -67,6 +67,8 @@ constexpr float LIMB_LARGEST_RADIUS_PIXELS = 1.0e6f;     // a limb flatter than 
 constexpr double LIMB_LEAST_MILLIMETERS = 5.0;           // of the limb that always stands above the area's foot
 constexpr double STATION_MARK_MILLIMETERS = 5.0;         // a callout's mark, half its size: a full target and a little more
 constexpr double STATION_CALLOUT_GAP_MILLIMETERS = 1.2;  // between a mark, its label, the station and the next mark
+constexpr double MARK_ROW_GAP_MILLIMETERS = 0.6;         // between the marks of a phone's rows (D465)
+constexpr double MARK_ROWS_LEAST_VIEW_MILLIMETERS = 7.0; // the least height over them that is still worth keeping clear
 constexpr double STATION_LEAST_WIDTH_MILLIMETERS = 14.0; // the narrowest the station is drawn between its callouts
 constexpr double STATION_LABEL_AREA_MILLIMETERS = 180.0; // the narrowest area that keeps the columns of labels (D324)
 constexpr float STATION_MARK_DRAWN_SHARE = 1.25f;        // how far a mark's shape and halo reach, of its half-size
@@ -425,6 +427,13 @@ void DrawQueuePlace(NeuronClient::Ui& _ui, Point _at, float _mark, std::size_t _
 }
 
 } // namespace
+
+/// The id of a job's touch target in the queue panel.
+NeuronClient::WidgetId BaseScreen::JobId(const QueueRow& _row) noexcept
+{
+  return NeuronClient::MakeId(_row.research ? "base-queue-research-row" : "base-queue-row",
+                              static_cast<std::uint64_t>((_row.finishes - CommonLogic::SimTime::Start()).InMilliseconds()));
+}
 
 std::vector<BaseScreen::QueueRow> BaseScreen::QueueRows(const BaseSnapshot& _base, bool _landscape)
 {
@@ -2667,8 +2676,17 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   // and the columns would leave the station a third of its width: the labels stand only in a desktop's area (D324).
   const bool labelColumns =
     _ui.Class() == NeuronClient::SizeClass::ThreePanes && _area.Width() >= _ui.Pixels(STATION_LABEL_AREA_MILLIMETERS);
-  const float mark =
-    leaning ? _ui.TargetPixels() * TAG_MARK_SHARE : std::max(_ui.TargetPixels() * 0.5f, _ui.Pixels(STATION_MARK_MILLIMETERS));
+  // On a phone the marks stand in rows at the foot of the view, so that the station has the rest of it to itself (D465).
+  const float cellGap = _ui.Pixels(MARK_ROW_GAP_MILLIMETERS);
+  const Rect whole = _area.Inflated(-spacing * 0.5f);
+  const auto perRow = static_cast<std::size_t>(std::max(1.0f, std::floor((whole.Width() + cellGap) / (_ui.TargetPixels() + cellGap))));
+  const std::size_t markRows = (callouts.size() + perRow - 1) / perRow;
+  const float rowsHeight = static_cast<float>(markRows) * (_ui.TargetPixels() + cellGap);
+  const bool inRows = m_offersSystem && !leaning && _ui.Class() == NeuronClient::SizeClass::OneColumn &&
+                      whole.Height() - rowsHeight >= _ui.Pixels(MARK_ROWS_LEAST_VIEW_MILLIMETERS);
+  const float mark = inRows    ? _ui.TargetPixels() * 0.5f / STATION_MARK_DRAWN_SHARE
+                     : leaning ? _ui.TargetPixels() * TAG_MARK_SHARE
+                               : std::max(_ui.TargetPixels() * 0.5f, _ui.Pixels(STATION_MARK_MILLIMETERS));
   const TextStyle bold = BoldBody(_ui);
   TextStyle boldCenter = bold;
   boldCenter.align = NeuronClient::TextAlign::Center;
@@ -2723,6 +2741,10 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   if (leaning)
   {
     region = clearRegion;
+  }
+  else if (inRows)
+  {
+    region = {whole.left, whole.top, whole.right, whole.bottom - rowsHeight};
   }
   else
   {
@@ -2798,10 +2820,11 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
 
   const float leftColumns = columnWidth(true, columns[0], labels);
   const Rect spireBox =
-    leaning ? region.Inflated(-_ui.Pixels(LEAN_MARGIN_MILLIMETERS))
-            : Rect{region.left + leftColumns, region.top + mark,
-                   std::max(region.left + leftColumns + 1.0f, region.right - (oneSide ? gap : columnWidth(false, columns[1], labels))),
-                   std::max(region.top + mark + 1.0f, limbTop - spacing)};
+    leaning  ? region.Inflated(-_ui.Pixels(LEAN_MARGIN_MILLIMETERS))
+    : inRows ? Rect{region.left, region.top + spacing, region.right, region.bottom - region.Height() * LIMB_SHARE}
+             : Rect{region.left + leftColumns, region.top + mark,
+                    std::max(region.left + leftColumns + 1.0f, region.right - (oneSide ? gap : columnWidth(false, columns[1], labels))),
+                    std::max(region.top + mark + 1.0f, limbTop - spacing)};
   // The ships at the station (C-18), and the camera at rest and on its way to the Dock, where they wait large (D302).
   // The glide moves the camera, so the light, Hollin and the sky stay where they are in the world and are seen from
   // where it has gone; the body's limb, 200 km below, does not move for a few hundred metres of it.
@@ -3152,6 +3175,18 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
     }
   }
 
+  // The marks in rows, from the top of the station down and left to right, as many in each row as in the last or one more.
+  if (inRows)
+  {
+    const std::size_t each = (callouts.size() + markRows - 1) / markRows;
+    const float cell = region.Width() / static_cast<float>(each);
+    for (std::size_t index = 0; index < callouts.size(); ++index)
+    {
+      const float rowTop = region.bottom + cellGap + static_cast<float>(index / each) * (_ui.TargetPixels() + cellGap);
+      callouts[index].at = {region.left + (static_cast<float>(index % each) + 0.5f) * cell, rowTop + _ui.TargetPixels() * 0.5f};
+    }
+  }
+
   // The marks in columns beside the station, each as near its target's height as the marks above and below it let it
   // be, and none outside the region.
   const float coreHeight = core(labels); // the mark and its label, without the ships
@@ -3161,7 +3196,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   }
   for (const bool left : {true, false})
   {
-    if (leaning)
+    if (leaning || inRows)
     {
       break;
     }
@@ -3257,6 +3292,16 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
                             hairline);
       continue;
     }
+    if (inRows)
+    {
+      // Only the mark in hand is joined to what it names: eight lines from one row would cross the station.
+      if (m_selected == callout.site)
+      {
+        _ui.Draw().Line({callout.at.x, callout.at.y - mark}, callout.target, hairline, theme.accent.WithAlpha(seen));
+        _ui.Draw().FillCircle(callout.target, hairline * 2.0f, theme.accent.WithAlpha(seen));
+      }
+      continue;
+    }
     const Point from = {callout.at.x + (callout.left ? mark : -mark), callout.at.y};
     _ui.Draw().Line(from, callout.target, hairline, theme.mutedText.WithAlpha(0.75f * seen));
     _ui.Draw().FillCircle(callout.target, hairline * 2.0f, theme.text.WithAlpha(0.85f * seen));
@@ -3274,7 +3319,8 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
       break;
     }
     const Point at = callout.at;
-    const Rect markRect = leaning ? callout.label : Rect{at.x - mark, at.y - mark, at.x + mark, at.y + mark};
+    const float half = inRows ? _ui.TargetPixels() * 0.5f : mark;
+    const Rect markRect = leaning ? callout.label : Rect{at.x - half, at.y - half, at.x + half, at.y + half};
     const bool walls = callout.site == WALLS;
     const bool selected = m_selected == callout.site;
     if (leaning)
@@ -3314,7 +3360,13 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
       const float height = (callout.words.status.empty() ? 1.0f : 2.0f) * lineHeight + labelPad;
       const float left = callout.left ? at.x + mark * 1.5f + gap : at.x - mark * 1.5f - gap - width;
       label = {left, at.y - height * 0.5f, left + width, at.y + height * 0.5f};
-      if (label.left < region.left || label.right > region.right)
+      if (inRows)
+      {
+        // Over the rows, above its own mark as near as the edges let it.
+        const float x = std::clamp(at.x - width * 0.5f, region.left, std::max(region.left, region.right - width));
+        label = {x, region.bottom - height, x + width, region.bottom};
+      }
+      else if (label.left < region.left || label.right > region.right)
       {
         // No room beside it: above it, kept inside the body's area, which reaches past the region beside the stats.
         const float x = std::clamp(at.x - width * 0.5f, _area.left, std::max(_area.left, _area.right - width));
@@ -3743,18 +3795,14 @@ bool BaseScreen::ShowStandingLine(NeuronClient::Ui& _ui, const Rect& _row, std::
 float BaseScreen::QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const
 {
   const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS) * (_landscape ? 1.0f : 0.5f);
-  const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
   const float target = _ui.TargetPixels();
   // Each section: its heading, its rows and its action, or its line saying it is full (D313).
-  const std::size_t rows = QueueRows(_base, _landscape).size();
+  // On a phone a section's job is in its heading's line, so a busy base leaves the station the room an idle one does (D465).
+  const std::size_t rows = _landscape ? QueueRows(_base, true).size() : 0;
   const float sections = ResearchSectionShown(_base) ? 2.0f : 1.0f;
-  if (_landscape)
-  {
-    // A section's heading and its action share a line (D459). A governed colony's plan takes a line of its own.
-    const float lines = sections + (_base.plan.has_value() ? 1.0f : 0.0f);
-    return padding * 1.5f + lines * (target + padding * 0.5f) + static_cast<float>(rows) * (target * 1.25f + padding * 0.5f);
-  }
-  return padding * 2.0f + sections * (line * 1.3f + target + padding * 0.5f) + static_cast<float>(rows) * (target * 1.25f + padding * 0.5f);
+  // A section's heading and its action share a line (D459, D465). A governed colony's plan takes a line of its own.
+  const float lines = sections + (_base.plan.has_value() ? 1.0f : 0.0f);
+  return padding * 1.5f + lines * (target + padding * 0.5f) + static_cast<float>(rows) * (target * 1.25f + padding * 0.5f);
 }
 
 void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
@@ -3775,6 +3823,8 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   small.emPixels *= 0.8f;
   TextStyle smallRight = small;
   smallRight.align = NeuronClient::TextAlign::Trailing;
+  // On a phone the action is its plus alone, a full target (D465).
+  const float chip = compact ? target : QueueChipWidth(_ui);
   const TextStyle bold = BoldBody(_ui);
   TextStyle boldRight = bold;
   boldRight.align = NeuronClient::TextAlign::Trailing;
@@ -3785,57 +3835,69 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   // of each, and the heading says how many more (D205). Where the name and the count do not both fit, "SLOTS" goes,
   // then the name shortens, and the count of the rest stays.
   float y = inner.top;
-  const float heading = line * 1.3f;
   const std::vector<QueueRow> queueRows = QueueRows(_base, m_layout.landscape);
   const auto section = [&](bool _research, std::wstring _name, std::wstring_view _shortName, std::size_t _used, std::int32_t _slots)
   {
     const auto listed = static_cast<std::size_t>(
       std::ranges::count_if(queueRows, [_research](const QueueRow& _row) { return _row.research == _research && !_row.sent; }));
-    const std::wstring more = HiddenJobsText(_used - std::min(_used, listed));
-    if (!compact)
-    {
-      // The name, its count beside it, and at the line's end the room its action takes.
-      const std::wstring held = std::format(L"{} / {}", _used, _slots) + more;
-      const float room = inner.Width() - QueueChipWidth(_ui) - spacing;
-      const auto wide = [&](const std::wstring& _word)
-      { return _ui.Measure(_word, title, 1.0e6f).width + spacing + _ui.Measure(held, small, 1.0e6f).width; };
-      if (wide(_name) > room)
-      {
-        _name = _shortName;
-      }
-      const float nameWidth = std::min(_ui.Measure(_name, title, 1.0e6f).width + 1.0f, room);
-      _ui.LabelLine(CenteredLine({inner.left, y, inner.left + nameWidth, y + target}, line), _name, title, theme.text);
-      _ui.LabelLine(
-        CenteredLine({inner.left + nameWidth + spacing, y, inner.left + room, y + target}, small.emPixels * line / title.emPixels), held,
-        small, theme.mutedText);
-      y += target + padding * 0.5f;
-      return;
-    }
-    std::wstring count = std::format(L"{} / {} SLOTS", _used, _slots) + more;
-    const auto fits = [&]
-    {
-      return _ui.Measure(_name, title, inner.Width() * 4.0f).width + spacing + _ui.Measure(count, smallRight, inner.Width() * 4.0f).width <=
-             inner.Width();
-    };
-    if (!fits())
-    {
-      count = std::format(L"{} / {}", _used, _slots) + more;
-    }
-    if (!fits())
+    // On a phone the count alone says how many wait behind the one its line shows (D465).
+    const std::wstring more = compact ? std::wstring() : HiddenJobsText(_used - std::min(_used, listed));
+    // The name, its count beside it, and at the line's end the room its action takes.
+    const std::wstring held = std::format(L"{} / {}", _used, _slots) + more;
+    const float room = inner.Width() - chip - spacing;
+    const auto wide = [&](const std::wstring& _word)
+    { return _ui.Measure(_word, title, 1.0e6f).width + spacing + _ui.Measure(held, small, 1.0e6f).width; };
+    if (wide(_name) > room)
     {
       _name = _shortName;
     }
-    // Its name whole, and its count beside it, apart from it (C-18's rule).
-    const NamedLine headingLine = LayOutNamed(_ui, {inner.left, y, inner.right, y + heading}, _name, title, count, smallRight, false);
-    _ui.LabelLine(headingLine.name, _name, title, theme.text);
-    if (headingLine.status.Width() > 0.0f)
+    const float nameWidth = std::min(_ui.Measure(_name, title, 1.0e6f).width + 1.0f, room);
+    // On a phone the job under way, or the one that finishes first, stands under the name in the same line's height.
+    const auto job = compact ? std::ranges::find(queueRows, _research, &QueueRow::research) : queueRows.end();
+    const float headingFoot = job != queueRows.end() ? y + target * 0.5f : y + target;
+    _ui.LabelLine(CenteredLine({inner.left, y, inner.left + nameWidth, headingFoot}, line), _name, title, theme.text);
+    _ui.LabelLine(
+      CenteredLine({inner.left + nameWidth + spacing, y, inner.left + room, headingFoot}, small.emPixels * line / title.emPixels), held,
+      small, theme.mutedText);
+    if (job != queueRows.end())
     {
-      _ui.LabelLine(headingLine.status, count, smallRight, theme.mutedText);
+      const QueueRow& first = *job;
+      const Rect row = {inner.left, y, inner.left + room, y + target};
+      std::wstring state = first.sent                   ? first.state
+                           : first.finishes > _base.now ? DurationText(first.finishes - _base.now)
+                                                        : TimeLeftText(std::nullopt, first.finishes - _base.now);
+      // Where the hours and the minutes do not fit beside the name, the hours alone.
+      const float left = room - _ui.Measure(first.title, small, 1.0e6f).width - spacing;
+      if (!first.sent && first.finishes - _base.now >= CommonLogic::SimDuration::Hours(1) &&
+          _ui.Measure(state, smallRight, 1.0e6f).width > left)
+      {
+        state = std::format(L"{} h", static_cast<std::int64_t>(std::ceil((first.finishes - _base.now).InSeconds() / 3600.0)));
+      }
+      const Rect under = {row.left, headingFoot, row.right, row.bottom - spacing * 0.3f};
+      const NamedLine named = LayOutNamed(_ui, under, first.title, small, state, smallRight, false);
+      _ui.LabelLine(named.name, first.title, small, theme.text);
+      if (named.status.Width() > 0.0f)
+      {
+        _ui.LabelLine(named.status, state, smallRight, first.sent ? theme.motion : theme.mutedText);
+      }
+      if (first.underWay)
+      {
+        draw.FillRect({row.left, row.bottom - 2.0f, row.right, row.bottom}, theme.mutedText.WithAlpha(0.3f));
+        draw.FillRect({row.left, row.bottom - 2.0f, row.left + row.Width() * first.progress, row.bottom}, theme.accent);
+      }
+      if (_ui.Area(JobId(first), row) && first.site.has_value())
+      {
+        Jump({RailJump::Kind::Site, *first.site});
+      }
     }
-    y += heading;
+    y += target + padding * 0.5f;
   };
   const auto listJobs = [&](bool _research)
   {
+    if (compact)
+    {
+      return;
+    }
     // Each job: its sign, its name and level, its state, the time left, and how far along it is. A tap opens its site's
     // sheet, which has Cancel (D180); a research row opens the Lab's sheet on its research, which has Cancel (ADR-031).
     // A running timer is in the text's colour and its bar in the accent: amber is for what needs the player (D313).
@@ -3906,10 +3968,7 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
         draw.FillRect({textLeft, barTop, row.right - spacing, barTop + 2.0f}, theme.mutedText.WithAlpha(0.3f));
         draw.FillRect({textLeft, barTop, textLeft + (row.right - spacing - textLeft) * entry.progress, barTop + 2.0f}, theme.accent);
       }
-      if (_ui.Area(NeuronClient::MakeId(entry.research ? "base-queue-research-row" : "base-queue-row",
-                                        static_cast<std::uint64_t>((entry.finishes - CommonLogic::SimTime::Start()).InMilliseconds())),
-                   row) &&
-          entry.site.has_value())
+      if (_ui.Area(JobId(entry), row) && entry.site.has_value())
       {
         Jump({RailJump::Kind::Site, *entry.site});
       }
@@ -3918,73 +3977,41 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   };
   // An action drawn dashed, with its plus (D180), and on a heading's line a small plate of its own (D459); true when it
   // is tapped.
-  const auto action = [&](const Rect& _button, std::wstring_view _label, const char* _id)
+  const auto action = [&](const Rect& _button, const char* _id)
   {
-    if (!compact)
+    const float corner = _ui.Pixels(NeuronClient::CORNER_MILLIMETERS);
+    const Rect plate = {_button.left, _button.top + target * 0.12f, _button.right, _button.bottom - target * 0.12f};
+    draw.FillRect(plate, theme.accent.WithAlpha(0.12f), corner);
+    _ui.PressFill(NeuronClient::MakeId(_id), plate);
+    draw.StrokeRect(plate, theme.accent.WithAlpha(0.5f), 1.0f, corner);
+    if (compact)
     {
-      const float corner = _ui.Pixels(NeuronClient::CORNER_MILLIMETERS);
-      const Rect plate = {_button.left, _button.top + target * 0.12f, _button.right, _button.bottom - target * 0.12f};
-      draw.FillRect(plate, theme.accent.WithAlpha(0.12f), corner);
-      _ui.PressFill(NeuronClient::MakeId(_id), plate);
-      draw.StrokeRect(plate, theme.accent.WithAlpha(0.5f), 1.0f, corner);
-      DrawPlus(draw, {plate.left + spacing * 0.8f + line * 0.3f, plate.Center().y}, line * 0.5f, 2.0f, theme.accent);
-      _ui.LabelLine(CenteredLine({plate.left + spacing * 1.4f + line * 0.6f, plate.top, plate.right, plate.bottom}, line), L"Queue", bold,
-                    theme.text);
+      DrawPlus(draw, plate.Center(), line * 0.5f, 2.0f, theme.accent);
       return _ui.Area(NeuronClient::MakeId(_id), _button);
     }
-    for (int dash = 0; dash < 24; ++dash)
-    {
-      const float a = static_cast<float>(dash) / 24.0f;
-      const float b = a + 0.025f;
-      draw.Line({_button.left + _button.Width() * a, _button.top}, {_button.left + _button.Width() * b, _button.top}, 1.0f,
-                theme.mutedText.WithAlpha(0.6f));
-      draw.Line({_button.left + _button.Width() * a, _button.bottom}, {_button.left + _button.Width() * b, _button.bottom}, 1.0f,
-                theme.mutedText.WithAlpha(0.6f));
-    }
-    DrawPlus(draw, {_button.left + spacing * 1.5f, _button.Center().y}, line * 0.6f, 2.0f, theme.text);
-    _ui.LabelLine({_button.left + spacing * 3.0f, _button.Center().y - line * 0.5f, _button.right, _button.Center().y + line * 0.5f},
-                  _label, OneLine(_ui), theme.text);
+    DrawPlus(draw, {plate.left + spacing * 0.8f + line * 0.3f, plate.Center().y}, line * 0.5f, 2.0f, theme.accent);
+    _ui.LabelLine(CenteredLine({plate.left + spacing * 1.4f + line * 0.6f, plate.top, plate.right, plate.bottom}, line), L"Queue", bold,
+                  theme.text);
     return _ui.Area(NeuronClient::MakeId(_id), _button);
   };
   // In an action's place, while its slots are full: a muted line, which does nothing.
-  const auto full = [&](const Rect& _button, std::wstring_view _label)
+  const auto full = [&](const Rect& _button)
   {
-    if (!compact)
-    {
-      TextStyle trailing = OneLine(_ui);
-      trailing.align = NeuronClient::TextAlign::Trailing;
-      _ui.LabelLine(CenteredLine(_button, line), L"Full", trailing, theme.mutedText);
-      return;
-    }
-    _ui.LabelLine({_button.left + spacing * 0.5f, _button.Center().y - line * 0.5f, _button.right, _button.Center().y + line * 0.5f},
-                  _label, OneLine(_ui), theme.mutedText);
+    TextStyle trailing = OneLine(_ui);
+    trailing.align = NeuronClient::TextAlign::Trailing;
+    _ui.LabelLine(CenteredLine(_button, line), L"Full", trailing, theme.mutedText);
   };
 
-  section(false, L"CONSTRUCTION", compact ? L"BUILDS" : L"BUILD", _base.queue.size(), _base.queueSlots);
-  // Where a section's action stands: its own line under the rows on a phone, else the end of the heading's line.
-  const auto place = [&](float _headingTop)
-  {
-    return compact ? Rect{inner.left, y, inner.right, std::min(y + target, inner.bottom)}
-                   : Rect{inner.right - QueueChipWidth(_ui), _headingTop, inner.right, _headingTop + target};
-  };
-  if (compact)
-  {
-    listJobs(false);
-  }
+  section(false, L"CONSTRUCTION", L"BUILD", _base.queue.size(), _base.queueSlots);
+  // A section's action stands at the end of its heading's line.
+  const auto place = [&](float _headingTop) { return Rect{inner.right - chip, _headingTop, inner.right, _headingTop + target}; };
   Rect button = place(inner.top);
-  if (!compact && _base.plan.has_value())
+  if (_base.plan.has_value())
   {
     button = {inner.left, y, inner.right, y + target};
     y = button.bottom + padding * 0.5f;
   }
-  if (compact)
-  {
-    y = button.bottom + padding * 0.5f;
-  }
-  else
-  {
-    listJobs(false);
-  }
+  listJobs(false);
   bool picker = false;
   if (_base.plan.has_value())
   {
@@ -4023,13 +4050,13 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   }
   else if (std::cmp_greater_equal(_base.queue.size(), _base.queueSlots))
   {
-    full(button, L"Construction full");
+    full(button);
   }
   else
   {
     m_layout.queueConstruction = button;
     picker = true;
-    if (action(button, L"Queue construction", "base-queue-construction"))
+    if (action(button, "base-queue-construction"))
     {
       QueueConstruction(_ui, _base);
     }
@@ -4044,12 +4071,12 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     const Rect researchButton = place(headingTop);
     if (std::cmp_greater_equal(_base.research.size(), CommonLogic::RESEARCH_QUEUE_SLOTS))
     {
-      full(researchButton, L"Research full");
+      full(researchButton);
     }
     else if (const std::optional<std::uint32_t> lab = LabSite(_base); lab.has_value())
     {
       m_layout.queueResearch = researchButton;
-      if (action(researchButton, L"Queue research", "base-queue-research"))
+      if (action(researchButton, "base-queue-research"))
       {
         Jump({RailJump::Kind::Site, *lab});
       }

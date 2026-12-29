@@ -324,6 +324,7 @@ public:
     bool research = false;
     bool sent = false; // an order on its way, which no slot holds yet (D464): finishes is when its result is heard
   };
+  [[nodiscard]] static NeuronClient::WidgetId JobId(const QueueRow& _row) noexcept;
   /// The build-queue panel's rows: up to three builds, then the Lab's queue, in landscape; the one
   /// that finishes first in portrait (D180, ADR-031).
   [[nodiscard]] static std::vector<QueueRow> QueueRows(const BaseSnapshot& _base, bool _landscape);

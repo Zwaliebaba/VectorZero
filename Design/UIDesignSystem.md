@@ -417,7 +417,7 @@ Current screen previews are indexed in [Mockups](Mockups/README.md). The earlier
 
 - **The figures are one row** under the base's name, each a small word over its figure: COMMAND, SITES, STAFF, and POWER where the station stands on its ground. A tap on the sites or the staff opens the board of modules, and a tap on the power the ground. "Light to" and "Standing orders" keep their lines.
 - **A section of the queue is one line:** its name, its count and "+ Queue" at the line's end, with its jobs under it. Full, the action reads "Full". "CONSTRUCTION" reads "BUILD" where it does not fit. On a governed colony the plan has a line of its own there.
-- **A phone keeps its layout and its words,** "+ Queue construction" and "Construction full" among them, and takes the plates alone.
+- **A phone takes the plates,** and since D465 the one-line sections too: the action is its plus alone, and the job that finishes first stands under the section's name in the same line, with its time and its bar, so a busy queue is as tall as an idle one.
 - **A ship's place goes under its name** where the two do not fit on one line, on every device.
 
 **Set aside:** one "Work queue" with group labels; the Shield's line kept at the field's middle; the title halved with both lines kept. Built as C-26 (`Plan.md`).

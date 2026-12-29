@@ -549,17 +549,18 @@ std::optional<GuardOrdersKnown> BaseFeed::GuardsNow() const
 
 bool BaseFeed::SentAlready(ModuleKind _kind, std::optional<std::int32_t> _site) const
 {
-  if (m_names.view == nullptr)
+  if (m_names.view == nullptr || !m_report.has_value())
   {
     return false;
   }
+  const CommonLogic::OutpostReport& report = *m_report;
   return std::ranges::any_of(m_names.view->Orders(),
                              [&](const CommonLogic::OrderRecord& _record)
                              {
                                const CommonLogic::Order& order = _record.order;
-                               return order.kind == CommonLogic::OrderKind::Build && order.recipient == m_report->region &&
-                                      order.outpost == m_report->outpost && order.module == _kind && !_record.refusal.has_value() &&
-                                      !_record.lapsed && m_report->asOf < _record.drafted.lands &&
+                               return order.kind == CommonLogic::OrderKind::Build && order.recipient == report.region &&
+                                      order.outpost == report.outpost && order.module == _kind && !_record.refusal.has_value() &&
+                                      !_record.lapsed && report.asOf < _record.drafted.lands &&
                                       (!CommonLogic::IsWorks(_kind) || order.outpostSite == _site.value_or(CommonLogic::NO_SITE));
                              });
 }
@@ -570,6 +571,10 @@ SiteOffer BaseFeed::RefusedOffer(const CommonLogic::OrderRecord& _record) const
   SiteOffer refused;
   refused.kind = order.module;
   refused.refusal = _record.refusal;
+  if (!m_report.has_value())
+  {
+    return refused;
+  }
   // The level it would have been, by the outpost as last heard, so that what it lacked reads against it.
   refused.level = m_report->state.NextLevel(
     order.module, order.outpostSite != CommonLogic::NO_SITE ? std::optional<std::int32_t>{order.outpostSite} : std::nullopt);
@@ -579,7 +584,7 @@ SiteOffer BaseFeed::RefusedOffer(const CommonLogic::OrderRecord& _record) const
 
 void BaseFeed::ReadSentOrders(BaseSnapshot& _snapshot) const
 {
-  if (m_names.view == nullptr)
+  if (m_names.view == nullptr || !m_report.has_value())
   {
     return;
   }
