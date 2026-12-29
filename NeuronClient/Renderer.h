@@ -9,6 +9,7 @@
 #include "MeshPipeline.h"
 #include "ModelTable.h"
 #include "SwapChain.h"
+#include "TerrainPipeline.h"
 #include "UploadRing.h"
 
 #include <array>
@@ -73,6 +74,35 @@ public:
   [[nodiscard]] bool Relief() const noexcept
   {
     return m_relief;
+  }
+
+  /// Whether the ground on a slant is drawn (DrawList::DrawTerrain, ADR-102): on until it is turned off, for the measure of
+  /// its cost.
+  void SetTerrain(bool _drawn) noexcept
+  {
+    m_drawsTerrain = _drawn;
+  }
+  [[nodiscard]] bool DrawsTerrain() const noexcept
+  {
+    return m_drawsTerrain;
+  }
+  /// The GPU's time for the terrain of the most recent frame read back, in milliseconds, and for the picture it is laid down
+  /// from, on a frame that drew that; its textures' GPU memory, in bytes; and how many times its picture has been drawn.
+  [[nodiscard]] std::optional<double> LastTerrainGpuMilliseconds() const noexcept
+  {
+    return m_terrain.LastGpuMilliseconds();
+  }
+  [[nodiscard]] std::optional<double> LastTerrainPictureGpuMilliseconds() const noexcept
+  {
+    return m_terrain.LastPictureGpuMilliseconds();
+  }
+  [[nodiscard]] std::uint64_t TerrainBytes() const noexcept
+  {
+    return m_terrain.TextureBytes();
+  }
+  [[nodiscard]] std::uint32_t TerrainPicturesDrawn() const noexcept
+  {
+    return m_terrain.PicturesDrawn();
   }
 
   /// Whether the solids' depth is drawn before they are lit (MeshPipeline::SetDepthFirst): asked before CreateMeshes,
@@ -261,7 +291,9 @@ private:
   std::array<bool, SwapChain::FRAME_COUNT> m_skyTimestampsWritten = {};
   std::optional<double> m_lastSkyGpuMilliseconds;
   UploadRing m_ring;
-  MeshPipeline m_meshes; // made by CreateMeshes alone (ADR-072)
+  MeshPipeline m_meshes;     // made by CreateMeshes alone (ADR-072)
+  TerrainPipeline m_terrain; // the ground on a slant (ADR-102)
+  bool m_drawsTerrain = true;
   bool m_litRooms = false;
   bool m_wear = false;
   bool m_relief = true;

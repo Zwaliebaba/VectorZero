@@ -28,6 +28,7 @@ struct LaunchOptions
   bool fourSamples = true;                                         // four samples a pixel, where the device can (ADR-072)
   bool relief = true;                                              // the ice's craters and ridges under the station (D456)
   bool plating = true;                                             // the station's plating, its textures (ADR-079, D457)
+  bool terrain = true;                                             // the planet surface's ground on a slant (ADR-102)
   std::uint32_t lampsPerPart = NeuronClient::MESH_LIGHTS_PER_PART; // the most lamps that light one part (ADR-078)
 };
 
@@ -45,10 +46,10 @@ struct LaunchParse
 ///   --run <folder>  the run folder, so that one run can live in a folder both devices reach;
 ///   --dev           offers the developer controls;
 ///   --software      selects WARP for diagnostics, only with --dev;
-///   --frame-log     writes each frame's CPU and GPU time, its glyph count and the station's pass and the sky on the GPU to
-///                   the debugger, as "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms", which the
-///                   application smoke test reads and a device is measured by (ADR-072); without it a run writes
-///                   nothing a frame;
+///   --frame-log     writes each frame's CPU and GPU time, its glyph count and the station's pass, the sky and the planet
+///                   surface's ground on the GPU to the debugger, as "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs,
+///                   station … ms, sky … ms, ground … ms, its picture … ms", which the application smoke test reads and a
+///                   device is measured by (ADR-072); without it a run writes nothing a frame;
 ///   --measure-lights  runs the measure of the lamps' lights once the station is read (ADR-078, LightBench.h) and writes
 ///                   what it found into the run folder as LightMeasure-<date>-<time>.json; it needs no --dev;
 ///   --measure-textures <folder>  runs the same measure on the parts in <folder>, which
@@ -62,6 +63,8 @@ struct LaunchParse
 ///                   device (ADR-072, amended 28 December 2026);
 ///   --no-relief, --no-plating  only with --dev: the ice under the station without its craters and ridges (D456), or the
 ///                   station without its plating's textures (D457), which then take no memory either; for the same measure;
+///   --no-terrain    only with --dev: the planet surface without its ground, black under its marks, for the same measure
+///                   (ADR-102);
 ///   --lamps <most>  only with --dev: each part lit by no more than its <most> strongest lamps, 1 to
 ///                   MESH_LIGHTS_PER_PART, for the same measure (ADR-078);
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is
