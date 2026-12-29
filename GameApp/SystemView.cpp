@@ -54,6 +54,9 @@ constexpr double UP_THE_LINE_PREFERENCE = 1.1;
 /// And widened by this factor, at most this many times, until every disc is clear in the view.
 constexpr double HOME_WIDEN_FACTOR = 1.1;
 constexpr int HOME_WIDEN_STEPS = 16;
+/// The first visit's composition is worked out at the launch, for the glide onto the base, and again when
+/// the map is first opened this much later: the moons have moved on, and the line it is turned to with them.
+constexpr double OPENING_STALE_SECONDS = 3'600.0;
 /// The home group's first guess has this much round its widest orbit.
 constexpr double HOME_GROUP_MARGIN = 1.3;
 
@@ -127,6 +130,9 @@ constexpr double COURSE_CHEVRON_STROKE_MILLIMETERS = 0.34;
 constexpr float POINT_ALPHA = 0.90f;
 constexpr float POINT_RING_ALPHA = 0.45f;
 constexpr float POINT_RING_SHARE = 2.6f;
+/// The map's sky is drawn this bright: the first view looks at a brighter part of the band than it did
+/// at 55 degrees of tilt, and its clouds stay within AC-6.
+constexpr float SKY_SHARE = 0.94f;
 /// The star's light, warm, rising from the edge it lies beyond when it is off the view: a wide faint
 /// glow, one under half as wide and a small bright one, each a share of the view's smaller side, about a point
 /// this share of the way beyond the edge; faint enough that a body standing in it is never darker than
@@ -136,7 +142,7 @@ struct EdgeLight
   float share;
   Color color;
 };
-constexpr std::array EDGE_LIGHTS = {EdgeLight{1.15f, {1.0f, 0.50f, 0.20f, 0.08f}}, EdgeLight{0.44f, {1.0f, 0.62f, 0.30f, 0.09f}},
+constexpr std::array EDGE_LIGHTS = {EdgeLight{1.15f, {1.0f, 0.50f, 0.20f, 0.05f}}, EdgeLight{0.44f, {1.0f, 0.62f, 0.30f, 0.09f}},
                                     EdgeLight{0.12f, {1.0f, 0.82f, 0.58f, 0.26f}}};
 constexpr float EDGE_LIGHT_BEYOND_SHARE = 0.06f;
 /// The star in the legend's sample: the world's colour, not an overlay's.
@@ -727,6 +733,17 @@ MapPose SystemView::OpeningPose(const SeatFeed& _feed, double _timeSeconds) cons
   return pose;
 }
 
+void SystemView::ComposeOpening(const SeatFeed& _feed, double _timeSeconds)
+{
+  if (m_opening.has_value() && std::abs(_timeSeconds - m_openingSeconds) < OPENING_STALE_SECONDS)
+  {
+    return;
+  }
+  m_opening = OpeningPose(_feed, _timeSeconds);
+  m_openingSeconds = _timeSeconds;
+  m_homeTurn = m_opening->turnRadians;
+}
+
 bool SystemView::HoldsFarBase(const CommonLogic::StarSystem& _system) const noexcept
 {
   return m_home.has_value() &&
@@ -769,10 +786,9 @@ MapHandoff SystemView::HandoffOnto(CommonLogic::BodyId _body, const std::optiona
   m_camera.SetReach(FarthestKnownMeters(system));
   m_camera.SetViewport(m_viewport, m_pixelsPerMillimeter);
   // The pose the glide ends on, from the map's pose as the glide works it out (M29).
-  if (!m_opening.has_value() && !_map.has_value() && _feed.view != nullptr && _feed.brief != nullptr)
+  if (!_map.has_value() && _feed.view != nullptr && _feed.brief != nullptr)
   {
-    m_opening = OpeningPose(_feed, seconds);
-    m_homeTurn = m_opening->turnRadians;
+    ComposeOpening(_feed, seconds);
   }
   SystemCamera on = m_camera;
   const MapPose left = _map.value_or(m_opening.value_or(m_camera.Shown()));
@@ -1144,10 +1160,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       m_pendingOpening = true;
     }
   }
-  if (m_pendingOpening && !m_opening.has_value())
+  if (m_pendingOpening)
   {
-    m_opening = OpeningPose(_feed, seconds);
-    m_homeTurn = m_opening->turnRadians;
+    ComposeOpening(_feed, seconds);
   }
   if (m_pendingSelect.has_value())
   {
@@ -1352,10 +1367,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     // A frame of the system screen's glide (M29): never written to the map's pose, which it is given.
     const GlideFrame& glide = *m_pendingGlide;
-    if (!m_opening.has_value() && !glide.map.has_value() && !glide.from.has_value())
+    if (!glide.map.has_value() && !glide.from.has_value())
     {
-      m_opening = OpeningPose(_feed, seconds);
-      m_homeTurn = m_opening->turnRadians;
+      ComposeOpening(_feed, seconds);
     }
     const MapPose mapPose = glide.map.value_or(m_opening.value_or(m_camera.Shown()));
     const MapPose from = glide.from.has_value() ? BodyPose(*glide.from, mapPose, system, seconds) : mapPose;
@@ -1790,8 +1804,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
     const bool homeGroup = m_home.has_value() && disc.group == m_home;
     // The seat's own place keeps its words, and so does a home base in trouble (C-06).
-    const bool signalled = m_lightLayer && (disc.kind == SceneDiscKind::Primary || disc.body != _feed.location.body) &&
-                           (disc.kind == SceneDiscKind::Primary || disc.body != home || homeWell);
+    const bool seatHere = !_feed.location.flight.has_value() && disc.body == _feed.location.body;
+    const bool troubled = disc.body == home && !homeWell;
+    const bool signalled = m_lightLayer && (disc.kind == SceneDiscKind::Primary || (!seatHere && !troubled));
     if (signalled)
     {
       words.lines = {signalLine(disc.worldMeters), std::wstring{}};
@@ -2280,7 +2295,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   draw.FillRect(map, theme.background);
   draw.SetViewBasis(SkyBasis(camera));
   draw.FillBackdrop(map, static_cast<float>(camera.FocalPixels()), static_cast<float>(SKY_STAR_CELL_MILLIMETERS * m_pixelsPerMillimeter),
-                    Color{1.0f, 1.0f, 1.0f, 1.0f});
+                    Color{SKY_SHARE, SKY_SHARE, SKY_SHARE, 1.0f});
   draw.SetViewBasis({});
   if (m_scene.starEdge.has_value() && m_scene.starEdge->glow > 0.0f)
   {

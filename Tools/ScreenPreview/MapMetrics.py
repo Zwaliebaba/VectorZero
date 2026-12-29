@@ -157,6 +157,9 @@ def Backdrop(_shot, _results):
   layers = Render.BackdropLayers(x1 - x0, y1 - y0, x0, y0, (_shot.dump['w'], _shot.dump['h']), max(values[4], 1.0),
                                  values[5],
                                  np.array(_shot.sky['v'], dtype=float).reshape(3, 3))
+  # As drawn: the map dims its sky by a tint, as BackdropPS.hlsl does.
+  tint = np.array(_shot.sky['c'][:3], dtype=float)
+  layers = {**layers, 'stars': layers['stars'] * tint, 'nebula': layers['nebula'] * tint}
   stars = Luma(layers['stars'])
   nebula = Luma(np.clip(layers['nebula'], 0, 1))
   hundred = stars.size / _shot.ppm**2 / 100

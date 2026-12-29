@@ -29,7 +29,7 @@ The output stays outside the repository on purpose. `Build/CheckFormat.py` walks
 
 The shots are listed in `SHOTS` in `Shoot.py`:
 
-- Each name is prefixed with its size class: `p-` phone, `t-` tablet, `l-` laptop, `d-` desktop.
+- Each name is prefixed with its size class: `p-` phone, `x-` phone turned to landscape, `t-` tablet, `l-` laptop, `d-` desktop.
 - Each entry lists a scenario and the actions that reach the screen.
 
 Add one there when a fix needs a picture that can be taken again.
@@ -87,6 +87,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | Size | Pixels | Density |
 |---|---|---|
 | `phone` | 780 × 1688 | 70 mm wide |
+| `turned` | 1500 × 700 | the phone's density, turned to landscape (D229) |
 | `tablet` | 2560 × 1706 | 274 mm wide |
 | `laptop` | 2880 × 1920 | 274 mm wide with a keyboard and a pointer, so three panes (ADR-048) |
 | `desktop` | 3200 × 2000 | 192 dpi, 200% scale |

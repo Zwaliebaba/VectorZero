@@ -415,6 +415,9 @@ private:
   /// same scale and turn on the seat's body. With a far base held, band N (D249, ADR-067): the home
   /// group's centre, wide enough to hold the farthest far base, at D203's turn.
   [[nodiscard]] MapPose OpeningPose(const SeatFeed& _feed, double _timeSeconds) const;
+  /// Works out m_opening for _timeSeconds, unless it was within the last hour: until the player leaves the
+  /// map on a pose of their own, it is the group as it stands now that the first visit shows.
+  void ComposeOpening(const SeatFeed& _feed, double _timeSeconds);
   /// Close on _body, as a glide onto it ends (M29): anchored on it, at its group's fit over
   /// SYSTEM_VIEW_BODY_CLOSE_SHARE, worked out for this frame's view, turned and tilted as _angles.
   [[nodiscard]] MapPose BodyPose(CommonLogic::BodyId _body, const MapPose& _angles, const CommonLogic::StarSystem& _system,
@@ -443,7 +446,8 @@ private:
   std::optional<GlideFrame> m_pendingGlide;
   std::optional<MapPose> m_pendingPose;
   bool m_pendingOpening = false;
-  std::optional<MapPose> m_opening; // the first visit's composition, worked out once
+  std::optional<MapPose> m_opening; // the first visit's composition
+  double m_openingSeconds = 0.0;    // and the sim time it was worked out for
   std::optional<double> m_homeTurn; // D203's turn, as the composition found it
   bool m_pendingLevel = false;
   bool m_levelShown = false;

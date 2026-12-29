@@ -2495,6 +2495,34 @@ public:
     }
   }
 
+  TEST_METHOD(TheMapFirstOpenedHoursOnShowsTheHomeGroupAsItStandsNow)
+  {
+    // M26: the composition was worked out at the launch and kept, so a map first opened half a day on
+    // looked along where the moons' line had been, and on a phone Cradle was off the view.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      for (const int hours : {6, 13, 27, 40})
+      {
+        SystemBench bench(viewport);
+        static_cast<void>(bench.Frame());
+        bench.now = bench.now + SimDuration::Hours(hours);
+        bench.OnTheMap();
+        static_cast<void>(bench.Settle());
+        const NeuronClient::Size view = bench.screen.Map().Viewport();
+        for (const BodyId body : {bench.cradle, bench.veil})
+        {
+          const std::vector<GameApp::SceneDisc>& discs = bench.screen.Map().Scene().discs;
+          const auto disc = std::ranges::find(discs, std::optional<BodyId>{body}, &GameApp::SceneDisc::body);
+          Assert::IsTrue(disc != discs.end() && disc->depth > 0.0);
+          Assert::IsTrue(disc != discs.end() && disc->pixel.x - disc->radiusPixels >= 0.0f &&
+                           disc->pixel.x + disc->radiusPixels <= view.width && disc->pixel.y - disc->radiusPixels >= 0.0f &&
+                           disc->pixel.y + disc->radiusPixels <= view.height,
+                         std::format(L"Whole in the view, {} hours on, at {} wide", hours, viewport.width).c_str());
+        }
+      }
+    }
+  }
+
   TEST_METHOD(ThePhonesHomeGroupPointsToMarrowAndTessaly)
   {
     // D204: a pointer whose full tag has no clear place takes a compact one, the name alone, so the

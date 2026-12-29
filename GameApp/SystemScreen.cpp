@@ -1243,8 +1243,8 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   const float legendWidth = std::max(target * 2.4f, _ui.Measure(L"Legend", BoldBody(_ui), mapArea.Width()).width + spacing * 3.0f);
   const float lightWidth = std::max(target * 2.4f, _ui.Measure(LIGHT_WORD, BoldBody(_ui), mapArea.Width()).width + spacing * 3.0f);
   // Light, the light layer's button (M56), stands beside Legend in landscape and over it in portrait. A
-  // map too short for them below the cluster, as a phone turned to landscape, has the two beside the
-  // cluster on its row instead (M53).
+  // map too short for them below the cluster, as a phone turned to landscape, has Legend beside the
+  // cluster on its row instead, and Light over it (M53).
   const auto placeLight = [&]
   {
     if (m_layout.controlsRow)
@@ -1253,7 +1253,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       m_layout.legend = {clusterLeft - gap - legendWidth, controls.top, clusterLeft - gap, controls.top + target};
     }
     const Rect& legend = m_layout.legend;
-    m_layout.light = landscape || m_layout.controlsRow
+    m_layout.light = landscape && !m_layout.controlsRow
                        ? Rect{legend.left - gap - lightWidth, legend.top, legend.left - gap, legend.bottom}
                        : Rect{legend.right - lightWidth, legend.top - gap - target, legend.right, legend.top - gap};
   };
