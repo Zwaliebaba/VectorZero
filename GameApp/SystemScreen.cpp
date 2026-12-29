@@ -1493,7 +1493,9 @@ void SystemScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const Fra
   small.singleLine = true;
   TextStyle title = _ui.Body();
   title.emPixels *= large ? 2.5f : 1.9f;
-  title.weight = NeuronClient::FontWeight::Bold;
+  // As the outpost's name is set (D459).
+  title.weight = NeuronClient::FontWeight::Regular;
+  title.trackingEms = NeuronClient::NAME_TRACKING_EMS;
   title.singleLine = true;
   TextStyle line = _ui.Body();
   line.singleLine = true;

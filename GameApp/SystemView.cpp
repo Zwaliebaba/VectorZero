@@ -130,9 +130,6 @@ constexpr double COURSE_CHEVRON_STROKE_MILLIMETERS = 0.34;
 constexpr float POINT_ALPHA = 0.90f;
 constexpr float POINT_RING_ALPHA = 0.45f;
 constexpr float POINT_RING_SHARE = 2.6f;
-/// The map's sky is drawn this bright: the first view looks at a brighter part of the band than it did
-/// at 55 degrees of tilt, and its clouds stay within AC-6.
-constexpr float SKY_SHARE = 0.94f;
 /// The star's light, warm, rising from the edge it lies beyond when it is off the view: a wide faint
 /// glow, one under half as wide and a small bright one, each a share of the view's smaller side, about a point
 /// this share of the way beyond the edge; faint enough that a body standing in it is never darker than
@@ -142,7 +139,7 @@ struct EdgeLight
   float share;
   Color color;
 };
-constexpr std::array EDGE_LIGHTS = {EdgeLight{1.15f, {1.0f, 0.50f, 0.20f, 0.05f}}, EdgeLight{0.44f, {1.0f, 0.62f, 0.30f, 0.09f}},
+constexpr std::array EDGE_LIGHTS = {EdgeLight{1.15f, {1.0f, 0.50f, 0.20f, 0.08f}}, EdgeLight{0.44f, {1.0f, 0.62f, 0.30f, 0.09f}},
                                     EdgeLight{0.12f, {1.0f, 0.82f, 0.58f, 0.26f}}};
 constexpr float EDGE_LIGHT_BEYOND_SHARE = 0.06f;
 /// The star in the legend's sample: the world's colour, not an overlay's.
@@ -2295,7 +2292,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   draw.FillRect(map, theme.background);
   draw.SetViewBasis(SkyBasis(camera));
   draw.FillBackdrop(map, static_cast<float>(camera.FocalPixels()), static_cast<float>(SKY_STAR_CELL_MILLIMETERS * m_pixelsPerMillimeter),
-                    Color{SKY_SHARE, SKY_SHARE, SKY_SHARE, 1.0f});
+                    Color{1.0f, 1.0f, 1.0f, 1.0f});
   draw.SetViewBasis({});
   if (m_scene.starEdge.has_value() && m_scene.starEdge->glow > 0.0f)
   {
