@@ -93,11 +93,11 @@ constexpr double TAG_WIDTH_STEP_MILLIMETERS = 4.0;
 constexpr float STATION_BODY_COST = 400.0f; // what a tag over a section's body costs its place, and over its arms or a ship
 constexpr float STATION_REACH_COST = 30.0f;
 constexpr float SHIP_COST = 300.0f;
-constexpr int SIDE_SHADE_BANDS = 48; // the shade under the words at the left, in steps too small to see
-constexpr float SIDE_SHADE_ALPHA = 0.66f;
-constexpr float SIDE_SHADE_FULL_SHARE = 0.55f;   // of its width at its full strength, before it fades
-constexpr float SIDE_SHADE_PAST_SPACINGS = 3.0f; // how far past the panels it reaches
-constexpr float RAIL_SHADE_ALPHA = 0.72f;
+constexpr int SIDE_SHADE_BANDS = 48;              // the shade's fade, in steps too small to see
+constexpr float SIDE_SHADE_ALPHA = 0.80f;         // muted words over it read at 4.5:1 on the brightest ice (D460)
+constexpr float SIDE_SHADE_FULL_SHARE = 0.70f;    // of its width at its full strength, before it fades
+constexpr float SIDE_SHADE_PAST_SPACINGS = 14.0f; // how far past the panels it reaches
+constexpr float RAIL_SHADE_ALPHA = 0.80f;         // the same, under the rail's headings
 constexpr float SURFACE_WORK_LAMP_PIXELS = 1.5f;
 constexpr float SURFACE_WORK_GLOW_PIXELS = 5.0f;
 // A siege (C-17): where its raiders are seen, as shares of the station's box across and down, and how often its fire
@@ -2468,13 +2468,18 @@ void BaseScreen::ShadeSides(NeuronClient::Ui& _ui, const Rect& _sky, float _left
 {
   const Color ground = _ui.Colors().background;
   const float wide = _leftUntil - _sky.left;
-  float from = _sky.left;
+  // One piece at its full strength, then bands that fade it out. Whole pixels, so that no two pieces share one.
+  float from = std::round(_sky.left + std::max(0.0f, wide) * SIDE_SHADE_FULL_SHARE);
+  const float fading = _leftUntil - from;
+  if (wide > 0.0f)
+  {
+    _ui.Draw().FillRect({_sky.left, _sky.top, from, _sky.bottom}, ground.WithAlpha(SIDE_SHADE_ALPHA * _share));
+  }
   for (int band = 0; band < SIDE_SHADE_BANDS && wide > 0.0f; ++band)
   {
-    const float at = static_cast<float>(band) / static_cast<float>(SIDE_SHADE_BANDS);
-    const float left = 1.0f - std::max(0.0f, (at - SIDE_SHADE_FULL_SHARE) / (1.0f - SIDE_SHADE_FULL_SHARE));
-    // Whole pixels, so that no two bands share one.
-    const float until = std::round(_sky.left + wide * static_cast<float>(band + 1) / static_cast<float>(SIDE_SHADE_BANDS));
+    const float left = 1.0f - (static_cast<float>(band) + 0.5f) / static_cast<float>(SIDE_SHADE_BANDS);
+    const float until =
+      std::round(_leftUntil - fading * static_cast<float>(SIDE_SHADE_BANDS - band - 1) / static_cast<float>(SIDE_SHADE_BANDS));
     _ui.Draw().FillRect({from, _sky.top, until, _sky.bottom},
                         ground.WithAlpha(SIDE_SHADE_ALPHA * left * left * (3.0f - 2.0f * left) * _share));
     from = until;
