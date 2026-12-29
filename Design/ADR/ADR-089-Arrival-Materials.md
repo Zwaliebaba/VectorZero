@@ -22,11 +22,11 @@ Compare hardware frames at 20, 66, 74, 97, 110 and 118 seconds. Look for the col
 
 ## What this forecloses
 
-This pass leaves global exposure, the station palette and the imported glTF roughness and metal factors alone. The highlights are art-directed per material. There is no simulation of damage or deposits accumulating during the burn. The revised ship asset also appears when docked in normal play, where the extra reflections are off.
+This pass leaves global exposure, the station palette and the imported glTF roughness and metal factors alone. The highlights are art-directed per material. There is no simulation of damage or deposits accumulating during the burn. The revised ship asset also appears when docked in normal play, where the extra reflections were off until D458.
 
 ## Extension to the station, 21 December 2026
 
-The station uses the same finish response in the arrival and in play. Its eye comes from the base camera even when no Shield is present. The preview and the light bench share the station assembly. The star and the planet can reflect while a module has no power. The glass, lamp and interior emission still obey the existing power sequence. The Shield and ships added after assembly keep their own rendering.
+The station uses the same finish response in the arrival and in play. Its eye comes from the base camera even when no Shield is present. The preview and the light bench share the station assembly. The star and the planet can reflect while a module has no power. The glass, lamp and interior emission still obey the existing power sequence. The Shield keeps its own rendering. The ships added after assembly take the same finish since D458 (ADR-072), but for a siege's raiders.
 
 Command's broad slopes carry replaceable plates with recessed louvres. The long faces of the keel and collars use wrapped jackets, with blue-grey bands and dark breaks between modules. The two lock sleeves have graphite contact cuffs, scuffed rails and a narrow exposed edge. This is docking wear. It adds no engine damage to the station.
 

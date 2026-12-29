@@ -388,6 +388,28 @@ public:
     Assert::IsTrue(2.0 * shown.meanLevels < shownAsBuilt.meanLevels, figures.c_str());
   }
 
+  TEST_METHOD(TheGamesPassAndThePreviewDrawTheWearAlike)
+  {
+    // D458: the wear by MeshPS.hlsl on WARP and by the preview's copy of it, its noise from the same whole numbers. Where
+    // the wear shows, the game's picture is far nearer the worn preview's than the clean one's.
+    NeuronClient::GraphicsDevice device;
+    Assert::IsTrue(device.Create(true), L"a WARP device");
+    const NeuronClient::ModelTable table = SlabTable(false);
+    const std::vector<std::uint8_t> game = DrawPass(device, table, TexturedSlab::Scene(table, false, true), TexturedSlab::Instance(true));
+    const NeuronClient::PngImage worn = Preview(L"TexturedSlabWornPreview.png");
+    const NeuronClient::PngImage clean = Preview(L"TexturedSlabPreview.png");
+    const Difference whole = Compare(game, worn);
+    const Difference shown = CompareWhereTheyDiffer(game, worn, clean);
+    const Difference shownClean = CompareWhereTheyDiffer(game, clean, worn);
+    const std::wstring figures =
+      std::format(L"MeshParity: worn {:.3f} levels over {} pixels; where the wear shows, {:.3f} over {} against {:.3f} clean",
+                  whole.meanLevels, whole.pixels, shown.meanLevels, shown.pixels, shownClean.meanLevels);
+    Logger::WriteMessage(figures.c_str());
+    Assert::IsTrue(whole.pixels > 10'000 && shown.pixels > 500, figures.c_str());
+    Assert::IsTrue(whole.meanLevels <= TEXTURED_LIMIT_LEVELS, figures.c_str());
+    Assert::IsTrue(2.0 * shown.meanLevels < shownClean.meanLevels, figures.c_str());
+  }
+
   TEST_METHOD(TheDepthDrawnFirstLeavesThePictureAsItWas)
   {
     // ADR-072, amended 18 December 2026: with the solids' depth drawn first, the lit pass shades each pixel's nearest

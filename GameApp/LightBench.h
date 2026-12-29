@@ -87,6 +87,7 @@ struct LightBenchDevice
   bool multisampled = false;
   bool depthFirst = false; // the look the measure ran under, which a developer's switches change (ADR-072)
   bool litRooms = false;
+  bool wear = false;
   std::uint32_t lightsPerPart = 0; // the most lamps that lit one part (ADR-078)
 };
 

@@ -2233,7 +2233,8 @@ void BaseScreen::ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _bas
     NeuronClient::MeshInstance instance;
     instance.part = static_cast<std::uint32_t>(*found);
     instance.world = _world;
-    instance.lamp = 1.0f; // its running lights
+    instance.lamp = 1.0f;                                    // its running lights
+    instance.flags = NeuronClient::MESH_INSTANCE_HIGHLIGHTS; // a finish as the station's, for its wear to break up (D458)
     _instances.push_back(instance);
     return &_instances.back();
   };
