@@ -90,6 +90,20 @@ void DrawStaffSign(NeuronClient::DrawList& _draw, Point _center, float _size, Co
   _draw.Line({_center.x + _size * 0.18f, _center.y + _size * 0.12f}, {_center.x + _size * 0.28f, _center.y + _size * 0.38f}, 2.0f, _color);
 }
 
+/// The light in the tab shown, rising from its underline: bands, each a little fainter than the one under it (D459).
+void LightTab(NeuronClient::DrawList& _draw, const Rect& _area, Color _color)
+{
+  constexpr int BANDS = 12;
+  float top = _area.top;
+  for (int band = 0; band < BANDS; ++band)
+  {
+    const float share = static_cast<float>(band + 1) / static_cast<float>(BANDS);
+    const float bottom = std::round(_area.top + _area.Height() * share); // whole pixels, so that no two bands share one
+    _draw.FillRect({_area.left, top, _area.right, bottom}, _color.WithAlpha(0.05f + 0.25f * share * share));
+    top = bottom;
+  }
+}
+
 /// The colour of a store's meter and of the word beside its rate.
 [[nodiscard]] Color StateColor(const NeuronClient::Theme& _theme, StoreState _state) noexcept
 {
@@ -288,7 +302,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   m_layout = {};
   m_layout.twoRows = _bar.Height() > target * 1.8f + spacing;
 
-  draw.FillRect(_bar, theme.background);
+  draw.FillRect(_bar, theme.bar);
   draw.FillRect({_bar.left, _bar.bottom - 1.0f, _bar.right, _bar.bottom}, theme.mutedText.WithAlpha(0.22f));
 
   const Rect firstRow = {_bar.left + spacing, _bar.top, _bar.right - spacing,
@@ -296,7 +310,8 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   const Rect secondRow = m_layout.twoRows ? Rect{_bar.left + spacing, firstRow.bottom, _bar.right - spacing, _bar.bottom} : firstRow;
 
   // The mark and the game's name; on a phone the name gives way to the tabs.
-  const TextStyle name = Styled(_ui, 1.25f, NeuronClient::FontWeight::Bold);
+  TextStyle name = Styled(_ui, 1.15f, NeuronClient::FontWeight::Regular);
+  name.trackingEms = NeuronClient::NAME_TRACKING_EMS;
   const float markSize = name.emPixels * 0.9f;
   const float middle = firstRow.Center().y;
   DrawMark(draw, {firstRow.left, middle - markSize * 0.5f, firstRow.left + markSize, middle + markSize * 0.5f}, theme.champagne);
@@ -313,8 +328,10 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   // The tabs: the one shown is underlined in steel and its words are bright (D175). On two rows the gear keeps its least
   // room at the first row's end.
   const float tabsRight = _facts.gear && m_layout.twoRows ? firstRow.right - _ui.Pixels(GEAR_LEAST_MILLIMETERS) : firstRow.right;
-  const TextStyle tabText = Styled(_ui, 1.0f, NeuronClient::FontWeight::Bold);
-  const std::array<std::wstring_view, 2> words = {L"Outpost", L"System map"};
+  TextStyle tabText = Styled(_ui, roomForName ? 0.85f : 1.0f, NeuronClient::FontWeight::Bold);
+  tabText.trackingEms = roomForName ? NeuronClient::HEADING_TRACKING_EMS : 0.0f;
+  const std::array<std::wstring_view, 2> words =
+    roomForName ? std::array<std::wstring_view, 2>{L"OUTPOST", L"SYSTEM MAP"} : std::array<std::wstring_view, 2>{L"Outpost", L"System map"};
   for (std::size_t index = 0; index < words.size(); ++index)
   {
     const auto tab = static_cast<SystemTab>(index);
@@ -326,7 +343,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     const bool shown = _facts.tab == tab;
     if (shown)
     {
-      draw.FillRect(area, theme.raised.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA));
+      LightTab(draw, area, theme.accent);
       _ui.Underline(NeuronClient::MakeId("top-underline"), {area.left, area.bottom - _ui.Pixels(0.45), area.right, area.bottom});
     }
     const Color color = shown ? theme.text : theme.mutedText;
@@ -373,7 +390,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     const bool lit = _facts.settingsOpen || _ui.PopoverOpen(GAME_MENU);
     if (lit)
     {
-      draw.FillRect(box, theme.raised.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA));
+      LightTab(draw, box, theme.accent);
       _ui.Underline(NeuronClient::MakeId("top-gear-underline"), {box.left, box.bottom - _ui.Pixels(0.45), box.right, box.bottom});
     }
     const float glyph = std::min(width, target) * 0.6f;

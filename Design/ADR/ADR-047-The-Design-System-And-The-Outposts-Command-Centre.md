@@ -499,3 +499,17 @@ The owner chose, from three pictures made with the game's own models, the statio
 **The words** at the left and the rail stand on a shade of the background's colour over the ice, which now runs under them. `TheBodyLeavesTheStatsClear` holds the disc off them only where the station is upright.
 
 **Tests.** `BaseStationTests` holds the leaning camera's place, limb and glide, `HandoffTests` the approach onto it, `StationTagsTests` the tags' places, and `BaseViewTests.TheLeaningStationFillsTheRoomTheScreenLeavesItOverItsGround` the whole. Changed by this decision: `AtRestAStationWithNoShipIsFramedAsBeforeItHadShips` holds the phone alone, `EachSitesCalloutStandsBesideTheStationAndJoinsWhatItNames` the callouts beside the station on the phone alone, and `TheOutpostHasItsNameItsStatsAndItsSites` and `ATabletWithItsKeyboardKeepsTheStationLargeAndTheLimbInView` read the tablet's tags.
+
+## Amended, 29 December 2026: the plates and the tighter title (D459)
+
+The owner chose the panels' style and the tighter of two layouts from pictures beside the concept.
+
+**The plate** (`Ui::Plate`) is three shapes: a gradient box that keeps its alpha and loses its colour towards its foot, one stroke, and a bar along its top edge. `Ui::Sheet` draws the same with the alpha it is given, so every sheet changed with it and no caller did. It costs two shapes more a panel, and no pipeline and no texture.
+
+**Tracking.** `TextStyle::trackingEms` is the room after each letter, in ems. `TextSystem` sets it with `IDWriteTextLayout1::SetCharacterSpacing` when it makes the layout, and it is part of the layout's key, so `Measure` counts it and nothing beside a tracked word is overrun. The preview adds the same in its measure and its drawing.
+
+**The figures** (`BaseScreen::ShowFigures`) take the room their words need and share what is left. `BaseLayout::budgets` and `BaseLayout::power` are the two targets, as tall as a touch target.
+
+**The queue.** Off the phone, `ShowQueue` puts a section's name, count and action on one line one target high. `BaseLayout::queueConstruction` and `queueResearch` are the actions as before, and tests tap those, because the word "Queue" now stands twice.
+
+**Tests.** New: `BaseViewTests`' one row of figures, `UiTests`' plate and `TextSystemTests`' tracking. Changed by this decision, for their words and places: `TheOutpostHasItsNameItsStatsAndItsSites`, `QueueConstructionOpensTheFirstFreeSite`, `ANewRunForgetsTheOldRunsLab`, `AFullConstructionSectionSaysSoInPlaceOfItsAction`, `TheResearchIsARowOfTheQueuePanelWithItsProgressAndItsCancel` and `TheQueuesResearchSectionCountsTheLabsSlotsAndOpensItsSheet`.

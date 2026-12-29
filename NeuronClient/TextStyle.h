@@ -24,7 +24,8 @@ struct TextStyle
   float emPixels = 16.0f;
   FontWeight weight = FontWeight::Regular;
   TextAlign align = TextAlign::Leading;
-  bool singleLine = false; // controls and tags retain one baseline at their measured width
+  bool singleLine = false;  // controls and tags retain one baseline at their measured width
+  float trackingEms = 0.0f; // the room added after each letter, in ems: a heading's capitals stand apart
 
   [[nodiscard]] friend constexpr bool operator==(const TextStyle&, const TextStyle&) noexcept = default;
 };
