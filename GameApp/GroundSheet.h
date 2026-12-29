@@ -7,8 +7,15 @@
 #include <optional>
 #include <string>
 
+namespace NeuronClient
+{
+struct ModelTable;
+}
+
 namespace GameApp
 {
+
+struct GroundAim;
 
 /// An action the ground's sheet was tapped for, on its field.
 struct GroundChoice
@@ -37,15 +44,16 @@ enum class GroundTile : std::uint8_t
   Foot      // move the foot here
 };
 
-/// The ground below the home station (Game/Station-Work.md, "The ground"; C-61, D442). It takes the whole screen below
-/// the top bar: the body's own ground seen from straight above, with its fields where they lie. A read field is a soft
-/// disc in the colour of the richer of its goods, rust for ore and cyan for ice, with pips for how rich each is; it
-/// pales as the reading ages, and one not read is only a dotted edge. On them stand the works, each an icon whose ring
-/// is its state and what is left of its run, and the foot, from which a thread of light carries the power to each works.
-/// A field tapped is ringed and carries its card beside it, or below on a tall screen: its reading, its works' runs, and
-/// a tile for each thing that can be done there. A run and a look are done at once; what costs goods or stops a works
-/// says what it takes, or why it cannot be, and is done by the button beneath. A tap on bare ground, or Escape, puts the
-/// card away. Every figure is the base model's (GroundView); this works none out.
+/// The ground below the home station (Game/Station-Work.md, "The ground"; C-61, D442, ADR-102). It takes the whole screen
+/// below the top bar: the body's own ground seen on a slant, with its fields where they lie. A read field is tinted in the
+/// colour of the richer of its goods, rust for ore and cyan for ice, with pips for how rich each is; it pales as the reading
+/// ages, and one not read is only a dashed edge. On them stand the works, with tags that say their state and what is left of
+/// their runs, and the foot, from which a thread of light carries the power to each works. A wide screen has a side panel:
+/// the card of the field picked, a row for each works and the foot, and how many fields are read. A tall one has the card
+/// along the bottom. The card says a field's reading and its works' runs, with a tile for each thing that can be done there.
+/// A run and a look are done at once; what costs goods or stops a works says what it takes, or why it cannot be, and is done
+/// by the button beneath. A tap on bare ground, or Escape, puts the card away. Every figure is the base model's
+/// (GroundView); this works none out.
 class GroundSheet
 {
 public:
@@ -74,22 +82,34 @@ public:
   void Select(std::int32_t _field) noexcept;
 
   /// The ground over _area. _upgrade is the next level of the works on the field selected, where it has one to offer.
+  /// The works' and the foot's models are _table's.
   GroundSheetResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const GroundView& _ground,
-                         const std::optional<SiteOffer>& _upgrade);
+                         const std::optional<SiteOffer>& _upgrade, const NeuronClient::ModelTable* _table);
 
 private:
-  /// The ground over _area, its disc of fields _radius about _center; a field tapped there is selected.
-  void ShowSurface(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, NeuronClient::Point _center, float _radius,
-                   const BaseSnapshot& _base, const GroundView& _ground);
-  /// The card of _field in _room: _clear from _beside, or along the bottom without one.
-  void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _room, std::optional<NeuronClient::Point> _beside, float _clear,
-                const BaseSnapshot& _base, const GroundField& _field, const std::optional<SiteOffer>& _upgrade, GroundSheetResult& _result);
+  /// Where a field's card stands: along the foot of its room; beside a place in it, clear of that by so many pixels; or at the
+  /// head of the side panel, on the panel's own plate.
+  struct CardPlace
+  {
+    NeuronClient::Rect room;
+    std::optional<NeuronClient::Point> beside;
+    float clear = 0.0f;
+    bool panel = false;
+  };
+
+  /// A field tapped on the ground is selected.
+  void TouchFields(NeuronClient::Ui& _ui, const GroundAim& _aim, const GroundView& _ground);
+  /// The side panel over _rail, with the card of _shown at its head where a field is picked.
+  void ShowRail(NeuronClient::Ui& _ui, const NeuronClient::Rect& _rail, const BaseSnapshot& _base, const GroundView& _ground,
+                const GroundField* _shown, const std::optional<SiteOffer>& _upgrade, GroundSheetResult& _result);
+  void ShowCard(NeuronClient::Ui& _ui, const CardPlace& _place, const BaseSnapshot& _base, const GroundField& _field,
+                const std::optional<SiteOffer>& _upgrade, GroundSheetResult& _result);
 
   bool m_open = false;
   std::optional<std::int32_t> m_field;
   std::optional<GroundTile> m_tile;     // the tile tapped, which says what it takes
   std::optional<std::int32_t> m_moving; // Move, with several works to choose from: the site of the one chosen
-  NeuronClient::Rect m_card;            // the card's place in the last frame
+  NeuronClient::Rect m_card;            // the card's place in the last frame, or the side panel's
 };
 
 /// The ground's head: "Power 9 / 20 · Looks 4 / 8", or, without an Array, "Power 9 / 20 · No Array".

@@ -286,7 +286,7 @@ From D455's camera the ground fills half the frame at a slant, and a surface of 
 
 `Render.py` draws the same relief unless `SCREEN_PREVIEW_RELIEF=0`; `DrawListTests` holds the flag. No test draws it on WARP against the preview. The colour the light under the station takes from the ice (`ICE_MEAN_COLOR`) was not measured again.
 
-## Amended, 29 December 2026: low ranges under the station, and the softer terminator (D460)
+## Amended, 29 December 2026: low ranges under the station, and the softer terminator (D463)
 
 This replaces D456's relief, whose tables and slopes are out of the shader. The owner chose "low ranges" from pictures beside the concept of `CinematicSovereignty/`.
 

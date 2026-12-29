@@ -4,6 +4,7 @@
 #include "Geometry.h"
 #include "MeshLights.h"
 #include "MeshView.h"
+#include "TerrainView.h"
 #include "TextStyle.h"
 
 #include <array>
@@ -42,7 +43,7 @@ enum class ShapeKind : std::uint32_t
   SurfaceNearFront = 19,  // a body's procedural surface seen from close above it (PlanetPS.hlsl): each pixel's ray meets the
                           // sphere under the eye, and the ground is lit from its own normal; its light on the viewer's side
   SurfaceNearBehind = 20, // the same, its light beyond the view
-  GroundHeights = 21,     // the heights of such a ground, drawn once into an image by the renderer alone (D460)
+  GroundHeights = 21,     // the heights of such a ground, drawn once into an image by the renderer alone (D463)
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -123,7 +124,8 @@ enum class BatchKind : std::uint8_t
   Stars,    // photospheres, drawn by the stars pipeline (StarPS.hlsl), from the same instances
   Coronas,  // coronas, drawn by StarPS.hlsl with additive blending, from the same instances
   Backdrop, // the nebula and starfield, drawn by BackdropPS.hlsl, from the same instances
-  Meshes    // solids from the baked table, drawn by the mesh pipeline with a depth buffer (ADR-072): first and count name passes
+  Meshes,   // solids from the baked table, drawn by the mesh pipeline with a depth buffer (ADR-072): first and count name passes
+  Terrain   // the ground on a slant, drawn by the terrain pipeline (ADR-102): first and count name terrains
 };
 
 /// What a mesh pass is seen and lit by (ADR-072), as Shader/MeshVS.hlsl and MeshPS.hlsl read it: its layout is theirs.
@@ -169,6 +171,19 @@ struct MeshPass
   MeshTransform frame = MESH_IDENTITY; // the station's place in the world, which its instances and lights are given in
 };
 
+/// One terrain (ADR-102): a view of the ground over an area of the screen, and runs of the list's sites, where the ground
+/// lies level, and marks, which are laid on it.
+struct TerrainPass
+{
+  TerrainView view;
+  TerrainArea area;
+  float rimPixels = 0.0f; // half the width of a patch's rim
+  std::size_t firstSite = 0;
+  std::size_t siteCount = 0;
+  std::size_t firstMark = 0;
+  std::size_t markCount = 0;
+};
+
 /// The view's frame, for the pixel shaders that lay a surface or a sky on a direction (ADR-045): the
 /// view's right, up and toward-the-viewer, each in the frame the surfaces are laid on, whose y is a
 /// body's pole. The identity, the default, lays them on the view itself, as every screen but the 3D
@@ -197,7 +212,7 @@ struct NearBodyView
   std::array<float, 2> axisOffsetPixels = {0.0f, 0.0f};
   float focalPixels = 1.0f;
   float distanceRadii = 2.0f;
-  bool relief = false; // the ground's ranges and craters, where the renderer draws them (Renderer::SetRelief, D460)
+  bool relief = false; // the ground's ranges and craters, where the renderer draws them (Renderer::SetRelief, D463)
 };
 
 /// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.
@@ -290,6 +305,12 @@ public:
   void DrawMeshes(const MeshScene& _scene, std::span<const MeshInstance> _instances, std::span<const MeshLight> _lights = {},
                   std::span<const std::uint32_t> _lightIndices = {}, const MeshTransform& _frame = MESH_IDENTITY);
 
+  /// The ground of a small body seen on a slant (ADR-102), over what was drawn before it: _view's over _area, level at
+  /// _sites, with _marks laid on it and their rims _rimPixels to either side. Its picture is drawn once and kept, so a list
+  /// holds one: a second is not drawn.
+  void DrawTerrain(const TerrainView& _view, const TerrainArea& _area, std::span<const std::array<float, 2>> _sites,
+                   std::span<const TerrainMark> _marks, float _rimPixels);
+
   /// Adds everything _other draws after what this list draws, in its order (ADR-022).
   void Append(const DrawList& _other);
 
@@ -322,6 +343,19 @@ public:
     return m_meshLightIndices;
   }
 
+  [[nodiscard]] const std::vector<TerrainPass>& Terrains() const noexcept
+  {
+    return m_terrains;
+  }
+  [[nodiscard]] const std::vector<std::array<float, 2>>& TerrainSites() const noexcept
+  {
+    return m_terrainSites;
+  }
+  [[nodiscard]] const std::vector<TerrainMark>& TerrainMarks() const noexcept
+  {
+    return m_terrainMarks;
+  }
+
 private:
   void AddShape(const ShapeInstance& _shape, Color _color);
   void Extend(BatchKind _kind, std::size_t _index);
@@ -333,6 +367,9 @@ private:
   std::vector<MeshInstance> m_meshes;
   std::vector<MeshLight> m_meshLights;
   std::vector<std::uint32_t> m_meshLightIndices;
+  std::vector<TerrainPass> m_terrains;
+  std::vector<std::array<float, 2>> m_terrainSites;
+  std::vector<TerrainMark> m_terrainMarks;
   std::vector<ViewBasis> m_bases; // empty until a basis is set: then the identity at 0, and the rest
   std::size_t m_basis = 0;
 };

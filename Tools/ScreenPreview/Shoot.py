@@ -179,6 +179,12 @@ SHOTS = {
   # The system screen (SA.8, ADR-037, ADR-040): the inner system on the 3D view (D200), with far places
   # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.
+  # The map's light layer (M56), and the map on a phone turned to landscape (M53).
+  'd-map-light': ('system-run', 'desktop', ['tap:System map', 'settle', 'tap:Light', 'settle']),
+  'l-map-light': ('system-run', 'laptop', ['tap:System map', 'settle', 'tap:Light', 'settle']),
+  't-map-light': ('system-run', 'tablet', ['tap:System map', 'settle', 'tap:Light', 'settle']),
+  'p-map-light': ('system-run', 'phone', ['tap:System map', 'settle', 'tap:Light', 'settle']),
+  'x-system-map': ('system-run', 'turned', ['tap:System map', 'settle']),
   'd-system-outpost': ('system-run', 'desktop', []),
   'd-system-building': ('system-run', 'desktop', ['tap:Queue', 'tap:Add to build queue', 'advance:3']),
   'p-system-building': ('system-run', 'phone', ['tap:Queue construction', 'tap:Add to build queue', 'advance:3']),

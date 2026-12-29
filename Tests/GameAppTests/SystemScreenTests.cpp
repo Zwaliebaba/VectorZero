@@ -2255,7 +2255,7 @@ TEST_CLASS(SystemViewTests)
   static bool Covered(const SystemBench& _bench, NeuronClient::Point _point)
   {
     const GameApp::SystemLayout& layout = _bench.screen.Layout();
-    const std::array<NeuronClient::Rect, 4> fixed = {layout.title, layout.controls, layout.legend, layout.rail};
+    const std::array<NeuronClient::Rect, 5> fixed = {layout.title, layout.controls, layout.legend, layout.rail, layout.light};
     return std::ranges::any_of(fixed, [&](const NeuronClient::Rect& _rect) { return _rect.Contains(_point); }) ||
            (layout.card.has_value() && layout.card->Contains(_point)) || !layout.map.Contains(_point);
   }
@@ -2405,7 +2405,7 @@ public:
     // 20° to 75°; the default is 55°.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
-    Assert::AreEqual(55.0, Degrees(bench.screen.Map().Camera().TiltRadians()), 1e-6);
+    Assert::AreEqual(NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES, Degrees(bench.screen.Map().Camera().TiltRadians()), 1e-6);
     for (const float way : {-1.0f, 1.0f})
     {
       for (int step = 0; step < 12; ++step)
@@ -2443,10 +2443,10 @@ public:
     press(NeuronClient::Key::E);
     Assert::AreEqual(-GameApp::SYSTEM_VIEW_TURN_STEP_DEGREES, turn(), 1e-6, L"The turn wraps, and E turns the other way");
     press(NeuronClient::Key::R);
-    Assert::AreEqual(55.0 + GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6);
+    Assert::AreEqual(NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES + GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6);
     press(NeuronClient::Key::F);
     press(NeuronClient::Key::F);
-    Assert::AreEqual(55.0 - GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6);
+    Assert::AreEqual(NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES - GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6);
 
     // Panned away, Home centres Cradle, the active Outpost, and follows it; the angles stay.
     NeuronClient::InputEvent start = AtTheMiddle(bench, NeuronClient::InputKind::PanStart);
@@ -2457,7 +2457,8 @@ public:
     const double scale = bench.screen.Map().Camera().Shown().logScale;
     press(NeuronClient::Key::Home);
     static_cast<void>(bench.Frame());
-    Assert::AreEqual(55.0 - GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6, L"Home no longer levels the view");
+    Assert::AreEqual(NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES - GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6,
+                     L"Home no longer levels the view");
     Assert::AreEqual(-GameApp::SYSTEM_VIEW_TURN_STEP_DEGREES, turn(), 1e-6);
     Assert::AreEqual(scale, bench.screen.Map().Camera().Shown().logScale, 0.0, L"The scale is kept bitwise");
     Assert::IsTrue(bench.screen.Map().Camera().Shown().anchor == GameApp::MapAnchor{GameApp::MapAnchorKind::Body, bench.cradle.index});
@@ -2468,7 +2469,7 @@ public:
     Assert::IsTrue(bench.screen.Map().LevelShown());
     static_cast<void>(bench.Tap(L"Level"));
     static_cast<void>(bench.Settle());
-    Assert::AreEqual(55.0, tilt(), 1e-6);
+    Assert::AreEqual(NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES, tilt(), 1e-6);
     Assert::AreEqual(0.0, turn(), 1e-6, L"Level is the home group's own turn again (D203)");
     Assert::IsFalse(bench.screen.Map().LevelShown());
     Assert::IsFalse(bench.Shows(L"Level"));
@@ -2494,6 +2495,34 @@ public:
       Assert::IsTrue(apart > cradle->radiusPixels + veil->radiusPixels, std::format(L"Apart at {} wide", viewport.width).c_str());
       Assert::IsFalse(Huddled(bench, bench.cradle) || Huddled(bench, bench.veil), L"Neither is huddled into Hollin");
       Assert::IsTrue(bench.Shows(L"CRADLE · YOU") && bench.Shows(L"VEIL"));
+    }
+  }
+
+  TEST_METHOD(TheMapFirstOpenedHoursOnShowsTheHomeGroupAsItStandsNow)
+  {
+    // M26: the composition was worked out at the launch and kept, so a map first opened half a day on
+    // looked along where the moons' line had been, and on a phone Cradle was off the view.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      for (const int hours : {6, 13, 27, 40})
+      {
+        SystemBench bench(viewport);
+        static_cast<void>(bench.Frame());
+        bench.now = bench.now + SimDuration::Hours(hours);
+        bench.OnTheMap();
+        static_cast<void>(bench.Settle());
+        const NeuronClient::Size view = bench.screen.Map().Viewport();
+        for (const BodyId body : {bench.cradle, bench.veil})
+        {
+          const std::vector<GameApp::SceneDisc>& discs = bench.screen.Map().Scene().discs;
+          const auto disc = std::ranges::find(discs, std::optional<BodyId>{body}, &GameApp::SceneDisc::body);
+          Assert::IsTrue(disc != discs.end() && disc->depth > 0.0);
+          Assert::IsTrue(disc != discs.end() && disc->pixel.x - disc->radiusPixels >= 0.0f &&
+                           disc->pixel.x + disc->radiusPixels <= view.width && disc->pixel.y - disc->radiusPixels >= 0.0f &&
+                           disc->pixel.y + disc->radiusPixels <= view.height,
+                         std::format(L"Whole in the view, {} hours on, at {} wide", hours, viewport.width).c_str());
+        }
+      }
     }
   }
 
@@ -2596,7 +2625,7 @@ public:
     NeuronClient::InputEvent twist = AtTheMiddle(bench, NeuronClient::InputKind::Twist);
     twist.twistRadians = -0.5235988f; // the view turns 30°
     NeuronClient::InputEvent tilt = AtTheMiddle(bench, NeuronClient::InputKind::Tilt);
-    tilt.delta = {0.0f, bench.screen.Map().Viewport().height * 0.25f}; // to 40°
+    tilt.delta = {0.0f, bench.screen.Map().Viewport().height * 0.25f}; // by 15°
     static_cast<void>(bench.Frame({twist, tilt}));
     NeuronClient::InputEvent start = AtTheMiddle(bench, NeuronClient::InputKind::PanStart);
     NeuronClient::InputEvent pan = AtTheMiddle(bench, NeuronClient::InputKind::Pan);
@@ -2605,7 +2634,8 @@ public:
     NeuronClient::InputEvent end = AtTheMiddle(bench, NeuronClient::InputKind::PanEnd);
     static_cast<void>(bench.Frame({start, pan, end}));
     bench.Press(NeuronClient::Key::Plus);
-    Assert::AreEqual(40.0, Degrees(bench.screen.Map().Camera().TiltRadians()), 1e-6);
+    Assert::AreEqual(NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES - 15.0, Degrees(bench.screen.Map().Camera().TiltRadians()),
+                     1e-6);
     const GameApp::MapPose left = bench.screen.Map().Camera().Shown();
     Assert::IsTrue(left.anchor.kind != GameApp::MapAnchorKind::Star, L"Close enough to follow a group");
     const auto anchorPixel = [&bench](const GameApp::MapPose& _pose)
@@ -2897,7 +2927,9 @@ public:
     bench.OnTheMap();
     const GameApp::ScaleReadout shown = GameApp::ReadScaleReadout(bench.screen.Map().Camera().MetersPerMillimeter(), 100);
     Assert::IsTrue(bench.Shows(shown.distance) && bench.Shows(shown.light));
-    Assert::IsTrue(bench.screen.Layout().readout.bottom <= bench.screen.Layout().controls.top, L"Over the cluster");
+    const GameApp::SystemLayout& layout = bench.screen.Layout();
+    Assert::IsTrue(layout.readout.right < layout.map.Center().x && layout.readout.top > layout.map.Center().y,
+                   L"At the map's foot, on the left");
   }
 
   TEST_METHOD(TheCrumbNamesHollinOnlyWhileItsMoonsStandApart)
@@ -3029,6 +3061,52 @@ public:
     }
   }
 
+  TEST_METHOD(TheLightLayerIsOffUntilAskedForAndSaysHowLongAnOrderTakes)
+  {
+    // M56: the Light button turns on rings of light travel time from the seat, and each tag then says how
+    // long an order there and its answer take; the home base, where the seat is, keeps its own words.
+    for (const NeuronClient::Size device : {SYSTEM_DESKTOP, SYSTEM_TABLET, SYSTEM_PHONE})
+    {
+      SystemBench bench(device);
+      bench.OnTheMap();
+      static_cast<void>(bench.Settle());
+      const auto words = [&bench](std::wstring_view _start)
+      {
+        return std::ranges::count_if(bench.Drawn().Texts(), [&](const NeuronClient::TextItem& _item)
+                                     { return std::wstring_view(_item.text).starts_with(_start); });
+      };
+      const auto rings = [&bench]
+      {
+        return std::ranges::count_if(bench.Drawn().Shapes(),
+                                     [](const NeuronClient::ShapeInstance& _shape)
+                                     {
+                                       // The home's colour, times the ring's opacity.
+                                       const NeuronClient::Color home = NeuronClient::DEFAULT_THEME.home;
+                                       const float alpha = _shape.color[3];
+                                       return _shape.kind == NeuronClient::ShapeKind::Segment &&
+                                              std::abs(_shape.color[0] - home.red * alpha) < 1e-4f &&
+                                              std::abs(_shape.color[1] - home.green * alpha) < 1e-4f &&
+                                              std::abs(_shape.color[2] - home.blue * alpha) < 1e-4f;
+                                     });
+      };
+      Assert::IsFalse(bench.screen.Map().LightLayer(), L"Off at first");
+      Assert::IsTrue(words(L"light in ") == 0 && words(L"order ") == 0, L"and it draws nothing");
+      const auto without = rings();
+      static_cast<void>(bench.Tap(L"Light"));
+      static_cast<void>(bench.Settle());
+      Assert::IsTrue(bench.screen.Map().LightLayer());
+      Assert::IsTrue(words(L"light in ") >= 1, L"A ring says its time");
+      Assert::IsTrue(words(L"order ") >= 1, L"A tag says how long an order takes");
+      Assert::IsTrue(rings() > without + 20, L"The rings are drawn, dashed");
+      const auto& tags = bench.screen.Map().Scene().tags;
+      Assert::IsTrue(std::ranges::any_of(tags, [](const GameApp::SceneTag& _tag) { return _tag.line == L"home base · live"; }),
+                     L"The home base, where the seat is, keeps its words");
+      static_cast<void>(bench.Tap(L"Light"));
+      static_cast<void>(bench.Settle());
+      Assert::IsTrue(words(L"light in ") == 0 && words(L"order ") == 0, L"A second tap puts it away");
+    }
+  }
+
   TEST_METHOD(NothingOverTheMapOverlapsOnAnyScreen)
   {
     // M53: the title, the readout, the cluster, Legend and the card each keep their own place; and on a
@@ -3051,6 +3129,7 @@ public:
         }
         const GameApp::SystemLayout& layout = bench.screen.Layout();
         std::vector<NeuronClient::Rect> placed = {layout.readout, layout.controls};
+        Assert::AreEqual(size.width == turnedPhone.width, layout.controlsRow, L"The cluster is a row on the turned phone only");
         Assert::AreEqual(carded && size.width == turnedPhone.width, layout.cardSheet, L"A sheet on the turned phone only");
         if (layout.cardSheet && layout.card.has_value())
         {
@@ -3061,6 +3140,7 @@ public:
         {
           placed.push_back(layout.title);
           placed.push_back(layout.legend);
+          placed.push_back(layout.light);
         }
         if (layout.card.has_value())
         {
@@ -3375,6 +3455,20 @@ public:
             }
           }
         }
+        // A framed tag stands on a plate, with no halo to be known by (M54).
+        for (const GameApp::SceneTag& tag : bench.screen.Map().Scene().tags)
+        {
+          if (tag.framed)
+          {
+            const std::wstring key = L"frame " + tag.name.substr(0, tag.name.find(L" · "));
+            float& plate = alpha[key];
+            plate = std::max(plate, tag.alpha);
+            if (!inside(tag.rect.left + map.left, tag.rect.top + map.top, tag.rect.right + map.left, tag.rect.bottom + map.top))
+            {
+              _frame.edge.insert(key);
+            }
+          }
+        }
         for (const GameApp::SceneDisc& disc : bench.screen.Map().Scene().discs)
         {
           const float x = disc.pixel.x + map.left;
@@ -3387,6 +3481,7 @@ public:
                                std::to_wstring(static_cast<std::uint32_t>(look.palette) * NeuronClient::SURFACE_SEED_SPAN + look.seed));
             std::ranges::transform(name, name.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
             _frame.edge.insert(L"tag " + name);
+            _frame.edge.insert(L"frame " + name);
           }
         }
       };
@@ -3552,12 +3647,15 @@ public:
   // there, "docked at Veil", while one docked at its base has none.
   TEST_METHOD(AShipOfYoursIsDrawnOnItsCourseAndWhereItIsDockedAway)
   {
+    // Half of 0.30 mm and of 0.42 mm on the tablet: the line ahead of it, and chosen.
+    constexpr float AHEAD_PIXELS = 1.5f;
+    constexpr float AHEAD_CHOSEN_PIXELS = 2.1f;
     const auto course = [](const SystemBench& _bench, float _radius, float _alpha)
     {
       return std::ranges::count_if(_bench.Drawn().Shapes(),
                                    [&](const NeuronClient::ShapeInstance& _shape)
                                    {
-                                     return _shape.kind == NeuronClient::ShapeKind::Segment && std::abs(_shape.radius - _radius) < 1e-4f &&
+                                     return _shape.kind == NeuronClient::ShapeKind::Segment && std::abs(_shape.radius - _radius) < 1e-3f &&
                                             std::abs(_shape.color[3] - _alpha) < 1e-4f &&
                                             std::hypot(_shape.x1 - _shape.x0, _shape.y1 - _shape.y0) > 8.0f;
                                    });
@@ -3600,15 +3698,15 @@ public:
 
     const std::unique_ptr<SystemBench> home = bench(CommonLogic::ShipStatus::Docked, false);
     Assert::IsFalse(shipTag(*home).has_value(), L"docked at its base: the ships strip lists it");
-    const auto baseline = course(*home, 0.75f, 0.55f);
+    const auto baseline = course(*home, AHEAD_PIXELS, 0.85f);
 
     const std::unique_ptr<SystemBench> flying = bench(CommonLogic::ShipStatus::Flying, false);
-    Assert::AreEqual(baseline + 1, course(*flying, 0.75f, 0.55f), L"its course, drawn");
+    Assert::AreEqual(baseline + 1, course(*flying, AHEAD_PIXELS, 0.85f), L"its course, drawn");
     flying->screen.ChooseMark({GameApp::MapMarkKind::Fleet, 5, {}});
     static_cast<void>(flying->Frame());
     static_cast<void>(flying->Frame());
-    Assert::AreEqual(baseline, course(*flying, 0.75f, 0.55f), L"chosen, its course is no longer the faint one");
-    Assert::IsTrue(course(*flying, 1.3f, 1.0f) >= 1, L"and is drawn bright");
+    Assert::AreEqual(baseline, course(*flying, AHEAD_PIXELS, 0.85f), L"chosen, its course is no longer the faint one");
+    Assert::IsTrue(course(*flying, AHEAD_CHOSEN_PIXELS, 1.0f) >= 1, L"and is drawn bright");
 
     const std::unique_ptr<SystemBench> away = bench(CommonLogic::ShipStatus::Docked, true);
     away->screen.ChooseMark({GameApp::MapMarkKind::Fleet, 5, {}});
@@ -3616,7 +3714,7 @@ public:
     static_cast<void>(away->Frame());
     const std::optional<std::wstring> line = shipTag(*away);
     Assert::IsTrue(line.has_value() && *line == L"docked at Veil", line.value_or(L"no tag").c_str());
-    Assert::AreEqual(baseline, course(*away, 0.75f, 0.55f), L"docked: no course");
+    Assert::AreEqual(baseline, course(*away, AHEAD_PIXELS, 0.85f), L"docked: no course");
   }
 
   // D415: a shadow and a scout away on their trips are the player's ships on their courses, drawn as a
@@ -3629,8 +3727,9 @@ public:
       return std::ranges::count_if(_bench.Drawn().Shapes(),
                                    [&](const NeuronClient::ShapeInstance& _shape)
                                    {
-                                     return _shape.kind == NeuronClient::ShapeKind::Segment && std::abs(_shape.radius - 0.75f) < 1e-4f &&
-                                            std::abs(_shape.color[3] - 0.55f) < 1e-4f &&
+                                     return _shape.kind == NeuronClient::ShapeKind::Segment &&
+                                            std::abs(_shape.radius - 1.5f) < 1e-3f && // 0.30 mm wide
+                                            std::abs(_shape.color[3] - 0.85f) < 1e-4f &&
                                             std::hypot(_shape.x1 - _shape.x0, _shape.y1 - _shape.y0) > 8.0f;
                                    });
     };

@@ -9,9 +9,10 @@
 namespace NeuronClient
 {
 
-// Every part of the station and the ships, edited by hand with Tools/StationModels/PartNames.py, which Check.py holds it
-// equal to, name for name and number for number. A part's file is GameData/Models/<name>.glb (ADR-077), and its number
-// is its partId in the table. A new part takes the next free number, and a number is never given to another part.
+// Every part of the station, the ships and the works on the ground, edited by hand with Tools/StationModels/PartNames.py,
+// which Check.py holds it equal to, name for name and number for number. A part's file is GameData/Models/<name>.glb
+// (ADR-077), and its number is its partId in the table. A new part takes the next free number, and a number is never given to
+// another part.
 enum class StationPart : std::uint32_t
 {
   Keel = 0,         // the lifter's berth, the reactor and its radiators: the foot of every station
@@ -41,17 +42,22 @@ enum class StationPart : std::uint32_t
   Trader = 24,      // the trader's ship, 80 m
   Raider = 25,      // a raider, 50 m
   Exhaust = 26,     // the seat's ship's engine's core, all of glow: its hot face, seen through the throat (C-36)
-  Plume = 27        // the room its plume is drawn in while it burns, all of glow (C-46)
+  Plume = 27,       // the room its plume is drawn in while it burns, all of glow (C-46)
+  MineHead = 28,    // the Mine on the ground: its head, with the headframe over the shaft
+  MineBin = 29,     // one bin of the Mine, on a ring round its head: one a level
+  IceStill = 30,    // the Ice works on the ground: its still
+  IceTank = 31,     // one tank of the Ice works, on a ring round its still: one a level
+  LifterFoot = 32   // the pad and the mast the lifter's cable comes down to
 };
 
-inline constexpr std::uint32_t STATION_PART_COUNT = 28;
+inline constexpr std::uint32_t STATION_PART_COUNT = 33;
 
 /// Each part's file, GameData/Models/<name>.glb, in the order of the parts' numbers.
 inline constexpr std::array<std::string_view, STATION_PART_COUNT> STATION_PART_NAMES = {
-  "Keel",      "DepotTier",   "DepotTank",   "ShipyardEnd", "ShipyardBay", "HabitatRing", "DockHub",
-  "DockArm",   "CommandCore", "CommandDeck", "CommandCap",  "LabCore",     "LabBoom",     "ArrayMast",
-  "ArrayTip",  "Collar",      "BuildFrame",  "ShieldField", "ShieldCoil",  "SeatShip",    "SurveyShip",
-  "GuardShip", "Freighter",   "Settler",     "Trader",      "Raider",      "Exhaust",     "Plume",
+  "Keel",        "DepotTier",  "DepotTank",  "ShipyardEnd", "ShipyardBay", "HabitatRing", "DockHub", "DockArm",    "CommandCore",
+  "CommandDeck", "CommandCap", "LabCore",    "LabBoom",     "ArrayMast",   "ArrayTip",    "Collar",  "BuildFrame", "ShieldField",
+  "ShieldCoil",  "SeatShip",   "SurveyShip", "GuardShip",   "Freighter",   "Settler",     "Trader",  "Raider",     "Exhaust",
+  "Plume",       "MineHead",   "MineBin",    "IceStill",    "IceTank",     "LifterFoot",
 };
 
 /// What each part's plain walls take of the station's plating (D457, ModelPlating's values): its panels, and lit windows as
@@ -66,6 +72,9 @@ inline constexpr std::array<std::string_view, STATION_PART_COUNT> STATION_PART_N
   case StationPart::CommandCore:
   case StationPart::CommandDeck:
   case StationPart::LabCore:
+  case StationPart::MineHead:
+  case StationPart::IceStill:
+  case StationPart::LifterFoot:
     return ModelPlating::Windows;
   case StationPart::Keel:
   case StationPart::DepotTier:
@@ -80,6 +89,8 @@ inline constexpr std::array<std::string_view, STATION_PART_COUNT> STATION_PART_N
   case StationPart::Collar:
   case StationPart::BuildFrame:
   case StationPart::ShieldCoil:
+  case StationPart::MineBin:
+  case StationPart::IceTank:
     return ModelPlating::Panels;
   case StationPart::ShieldField:
   case StationPart::SeatShip:

@@ -123,6 +123,9 @@
     <ClInclude Include="GroundSheet.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="GroundSurface.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="SiteSheet.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -366,6 +369,9 @@
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="GroundSheet.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="GroundSurface.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="SiteSheet.cpp">

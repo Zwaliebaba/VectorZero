@@ -31,7 +31,7 @@ namespace
 constexpr UINT ROOT_CONSTANTS = 0;
 constexpr UINT ROOT_INSTANCES = 1;
 constexpr UINT ROOT_ATLAS = 2;
-// The viewport, the time and the ground whose heights are drawn (D460), then the view basis's right, up and toward, each padded to four
+// The viewport, the time and the ground whose heights are drawn (D463), then the view basis's right, up and toward, each padded to four
 // (ADR-045), the padding of right and up holding where the view's axis meets the screen (D307), and toward's the
 // distance of a near surface's eye from its body's centre (C-19). The
 // basis starts at BASIS_CONSTANT_OFFSET, and is set again for a batch laid on another.
@@ -67,7 +67,7 @@ constexpr std::array<ViewBasis, 6> CLOUDS_FACES = {{
   {.right = {-1.0f, 0.0f, 0.0f}, .up = {0.0f, 1.0f, 0.0f}, .toward = {0.0f, 0.0f, 1.0f}},
 }};
 
-// The heights of the ground under a station, and its frost (D460, ADR-041): PlanetPS.hlsl's GROUND_TEXELS a side, a texel to
+// The heights of the ground under a station, and its frost (D463, ADR-041): PlanetPS.hlsl's GROUND_TEXELS a side, a texel to
 // about a kilometre of Cradle. Sixteen bits hold a height to a third of a metre there.
 constexpr UINT GROUND_SIDE_TEXELS = 2048;
 constexpr DXGI_FORMAT GROUND_FORMAT = DXGI_FORMAT_R16G16_UNORM;
@@ -169,7 +169,7 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_NebulaPS, sizeof(g_NebulaPS), m_cloudsPipeline, false, PipelineTarget::Clouds) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_groundPipeline, false, PipelineTarget::Ground) &&
          CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas() && CreateClouds() &&
-         CreateGround();
+         CreateGround() && m_terrain.Create(_device);
 }
 
 bool Renderer::CreateMeshes(GraphicsDevice& _device, const ModelTable& _table, bool _multisample, const TableMips* _mips)
@@ -212,6 +212,11 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
     }
     m_meshes.BeginFrame(_frame.frameIndex);
   }
+  for (const TerrainPass& pass : _draw.Terrains())
+  {
+    bytes += TerrainPipeline::ReserveBytes(pass.siteCount, pass.markCount);
+  }
+  m_terrain.BeginFrame(_frame.frameIndex);
   if (!m_ring.BeginFrame(_frame.frameIndex, bytes))
   {
     return false;
@@ -248,7 +253,7 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   }
   if (drawsGround)
   {
-    // The heights of a ground not drawn yet, before the first frame that shows it (D460).
+    // The heights of a ground not drawn yet, before the first frame that shows it (D463).
     constexpr float SIDE = static_cast<float>(GROUND_SIDE_TEXELS);
     const ShapeInstance whole = {.x1 = SIDE, .y1 = SIDE, .radius = ground.value_or(0.0f), .kind = ShapeKind::GroundHeights};
     const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> instance = Upload(m_ring, &whole, 1);
@@ -281,8 +286,39 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   bool boundLinear = false; // the frame begins on the back buffer's own view (SwapChain::BeginFrame)
   std::optional<GpuScope> drawEvent;
   std::size_t drawGroup = DRAW_GROUP_NAMES.size();
+  // A pass of another pipeline leaves the command list on its own root signature, heap, pipeline and topology. What the
+  // batches after it need is set again, as it was before the first of them.
+  const auto restore = [&]
+  {
+    const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.BasisAt(boundBasis));
+    commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+    commandList->SetDescriptorHeaps(1, heaps);
+    commandList->SetGraphicsRootDescriptorTable(ROOT_ATLAS, m_atlasHeap->GetGPUDescriptorHandleForHeapStart());
+    commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
+    commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
+    commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+    commandList->RSSetViewports(1, &viewport);
+    commandList->RSSetScissorRects(1, &scissor);
+    bound = nullptr;
+    boundLinear = false; // the pass leaves the back buffer's own view bound
+  };
   for (const Batch& batch : _draw.Batches())
   {
+    if (batch.kind == BatchKind::Terrain)
+    {
+      // The ground on a slant, by a pipeline of its own (ADR-102). A frame has one.
+      if (batch.first != 0 || !m_drawsTerrain)
+      {
+        continue;
+      }
+      drawEvent.reset();
+      drawGroup = DRAW_GROUP_NAMES.size();
+      const TerrainPass& pass = _draw.Terrains().front();
+      m_terrain.Record(_frame, pass.view, pass.area, std::span(_draw.TerrainSites()).subspan(pass.firstSite, pass.siteCount),
+                       std::span(_draw.TerrainMarks()).subspan(pass.firstMark, pass.markCount), pass.rimPixels, m_ring);
+      restore();
+      continue;
+    }
     if (batch.kind == BatchKind::Meshes)
     {
       // Solids, by a pipeline of their own with a depth buffer (ADR-072). Without it they are not drawn.
@@ -315,19 +351,7 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
                           std::span(_draw.MeshLightIndices()).subspan(pass.firstLightIndex, pass.lightIndexCount), pass.frame, m_ring);
         }
       }
-      // The pass left the command list on its own root signature, heap, pipeline and topology. What the batches
-      // after it need is set again, as it was before the first of them.
-      const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.BasisAt(boundBasis));
-      commandList->SetGraphicsRootSignature(m_rootSignature.Get());
-      commandList->SetDescriptorHeaps(1, heaps);
-      commandList->SetGraphicsRootDescriptorTable(ROOT_ATLAS, m_atlasHeap->GetGPUDescriptorHandleForHeapStart());
-      commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
-      commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
-      commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-      commandList->RSSetViewports(1, &viewport);
-      commandList->RSSetScissorRects(1, &scissor);
-      bound = nullptr;
-      boundLinear = false; // the pass leaves the back buffer's own view bound
+      restore();
       continue;
     }
     if (batch.basis != boundBasis)
@@ -644,7 +668,7 @@ bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexByte
 
   // Premultiplied alpha: what is drawn covers what is behind it by its own alpha. Additive: what is
   // drawn is added to what is behind it, whose alpha stays as it was (the corona, ADR-043). The sky's
-  // clouds are written as they are, since their alpha is the dust's depth (D446), and so are the ground's heights (D460).
+  // clouds are written as they are, since their alpha is the dust's depth (D446), and so are the ground's heights (D463).
   const D3D12_RENDER_TARGET_BLEND_DESC blend = {
     .BlendEnable = _target == PipelineTarget::Clouds || _target == PipelineTarget::Ground ? FALSE : TRUE,
     .LogicOpEnable = FALSE,

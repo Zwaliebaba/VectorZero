@@ -194,7 +194,7 @@ Nothing of any game's art or interface is copied.
 
 - **The view.** A perspective camera looks at a focus point on the system's plane, 30° tall.
 - **The tilt.**
-  - It starts at 55° from the plane's normal.
+  - It starts at 64° from the plane's normal (D460; 55° before), so that the orbits read as a plane and, on the phone, Cradle and Veil stand apart at first.
   - It can be set between 20° and 75°: 20° is near top-down, 75° near edge-on.
 - **The turn.** The view turns about the normal through the focus, all the way round.
 - **The zoom.** It sets the camera's distance. What it is measured by is the map scale at the focus, in metres per millimetre of screen:
@@ -259,7 +259,7 @@ At the full system the inner moons sit on Hollin's disc (D236). Tessaly Reach is
   - its light comes from the star's true direction. This is D189's lighting with D193's principle: on the night side of a moon the terminator faces Valen.
   - Looking toward the star shows mostly night sides, which is physical, and accepted. **A faint ambient term, 3.5% of full light, the planets shader's own, keeps a night side reading as a sphere rather than a hole.** It is a stated convenience, like the sizes, not physics.
   - The surfaces are `PlanetPS.hlsl`'s palettes (D181, D194, D196), on the world normal.
-- **Rings are drawn on the plane,** thin, pale and slightly blue, fading by their size as above.
+- **Rings are drawn on the plane,** thin, pale and slightly blue, fading by their size as above, fainter far off than near, and each body trails the arc it has just run (D460, `System-Map.md` 2.19, M41 and M55).
 - **The star is `StarPS.hlsl`'s photosphere and corona (D189),** with a stronger bloom that is always visible:
   - D197's 250 ms boil stays.
   - D199's ordered size is replaced by the rule above.
@@ -274,15 +274,15 @@ At the full system the inner moons sit on Hollin's disc (D236). Tessaly Reach is
 - **The player's ships are drawn as hulls, and their courses in full (D412, after D411).**
   - A ship is a small hull in the accent, with a soft halo so it reads against the backdrop: fins, a body, a tapered nose and a light along its spine.
   - In flight its nose points along its course while it accelerates and coasts, and turns about once it brakes, as the drive flies it from rest to rest. While it burns, its drive's plume reaches out behind it: white-hot at the nozzle in `focus`, a glow beyond in `motion`. An outline, with no plume, is a ship presumed or not heard since (D93).
-  - Its course: a faint glow along the whole of it, dashed where the ship has flown, bright ahead of it, a short tick across it where the drive turns, and a ring where it lands. Chosen, it is brighter and wider.
+  - Its course: a faint glow along the whole of it, dashed where the ship has flown, bright ahead of it with a chevron every 17 mm that says which way it goes (D460), a short tick across it where the drive turns, and a ring where it lands. Chosen, it is brighter and wider.
   - A ship at a body is parked on a short orbit beside the body's disc, up and to the right, its orbit's trail fading behind it, so that the disc stays in sight; each further ship there stands a step farther round. Its tag stands beside it, not over the disc.
   - Each colour is a theme token (AC-20): amber keeps meaning "requires attention" (D223), so the plume is not amber.
   - Nothing moves while the map is still: the plume does not flicker, so the map draws no frames that its ships' motion does not ask for.
 - **Tags are compact:**
-  - a thin bar;
+  - a diamond for a place, or a thin bar for a ship or a contact (D460, M54);
   - the name in capitals, about 2.9 mm;
   - one line beneath, about 2.3 mm: distance and light time from home, or for the home group's primary, from Valen.
-  - There are no boxes and no plates; the backdrop is dim enough without them.
+  - There are no boxes and no plates, but for the few tags that matter most, which are framed (D460, M54): what is selected, the home base, a ship in flight and a contact with an open decision.
   - The home base's tag reads "home base · live".
 
 ### Touch and keys

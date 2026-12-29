@@ -94,7 +94,7 @@ constexpr float STATION_BODY_COST = 400.0f; // what a tag over a section's body 
 constexpr float STATION_REACH_COST = 30.0f;
 constexpr float SHIP_COST = 300.0f;
 constexpr int SIDE_SHADE_BANDS = 48;              // the shade's fade, in steps too small to see
-constexpr float SIDE_SHADE_ALPHA = 0.80f;         // muted words over it read at 4.5:1 on the brightest ice (D460)
+constexpr float SIDE_SHADE_ALPHA = 0.80f;         // muted words over it read at 4.5:1 on the brightest ice (D463)
 constexpr float SIDE_SHADE_FULL_SHARE = 0.70f;    // of its width at its full strength, before it fades
 constexpr float SIDE_SHADE_PAST_SPACINGS = 14.0f; // how far past the panels it reaches
 constexpr float RAIL_SHADE_ALPHA = 0.80f;         // the same, under the rail's headings
@@ -1371,7 +1371,7 @@ void BaseScreen::ShowGround(NeuronClient::Ui& _ui, const Rect& _area, const Base
     const auto offer = std::ranges::find(offers, works->kind, &SiteOffer::kind);
     upgrade = offer != offers.end() ? std::optional<SiteOffer>{*offer} : std::nullopt;
   }
-  const GroundSheetResult sheet = m_ground.Show(_ui, _area, _base, _ground, upgrade);
+  const GroundSheetResult sheet = m_ground.Show(_ui, _area, _base, _ground, upgrade, m_station);
   _result.queued = (sheet.act.has_value() && _orders.GroundAct(sheet.act->field, sheet.act->action)) ||
                    (sheet.upgrade.has_value() && upgrade.has_value() && _orders.Enqueue(*sheet.upgrade, upgrade->kind));
   _result.refused = (sheet.act.has_value() || sheet.upgrade.has_value()) && !_result.queued;
@@ -2846,7 +2846,7 @@ std::optional<RailJump> BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rec
   // Hollin's at the brightness it is drawn, and the station's sections (D193). A drag turns the station and not the
   // camera, so the sky stays put with Hollin, the limb and the light.
   LitNearBody ice = {camera.NearBody(), seenLight, NeuronClient::Size{_ui.Bounds().Width(), _ui.Bounds().Height()}};
-  ice.view.relief = leaning; // the leaning view sees the ground from close enough for its ranges and craters (D460)
+  ice.view.relief = leaning; // the leaning view sees the ground from close enough for its ranges and craters (D463)
   {
     std::vector<LitDisc> discs;
     if (!m_offersSystem)

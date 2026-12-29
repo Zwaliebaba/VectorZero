@@ -26,20 +26,20 @@ cbuffer Frame : register(b0)
 {
   float2 g_viewportPixels;
   float g_timeSeconds;
-  float g_relief; // the packed number of the ground whose heights g_ground holds, and one more; 0 where it holds none (D460)
+  float g_relief; // the packed number of the ground whose heights g_ground holds, and one more; 0 where it holds none (D463)
   float4 g_right;
   float4 g_up;
   float4 g_toward;
 };
 
-Texture2D<float2> g_ground : register(t3); // the ground's heights and its frost, about the frame's +y (D460)
+Texture2D<float2> g_ground : register(t3); // the ground's heights and its frost, about the frame's +y (D463)
 SamplerState g_sampler : register(s0);
 
 static const float SEED_SPAN = 4096.0;
 static const float RELIEF_SPAN = 8.0; // what a packed palette carries on top of its own number for a ground with relief
 static const float NIGHT_FILL = 0.0135; // the far disc's night fill, the light of its sky and its neighbours, in light (ADR-047)
 static const float3 NIGHT_COLOR = float3(0.62, 0.70, 0.85); // the night fill's colour, as the screen shows it
-static const float DAY_GAIN = 1.04;     // a far disc's day side, and its air's glow, with the softer terminator (D460)
+static const float DAY_GAIN = 1.04;     // a far disc's day side, and its air's glow, with the softer terminator (D463)
 static const float RIM_GAIN = 1.5;
 static const float FACE_GAIN = 1.055; // a far disc's face in full sun over its palette, as approved: a floor of 0.035, daylight 1.02
 
@@ -303,7 +303,7 @@ float4 NoiseAndSlope(float3 _point)
                 lerp(riseRow.x, riseRow.y, w.y) * dw.z, lerp(row.x, row.y, w.y));
 }
 
-// The ground of a solid body seen from close, with low mountain ranges, broken crater rims and plains between them (D460).
+// The ground of a solid body seen from close, with low mountain ranges, broken crater rims and plains between them (D463).
 // Its heights over the unit sphere, for the cap under the eye, are drawn once into g_ground, since a pixel's ray and its
 // shadow ask for them some thirty times (kind 21, GroundHeights). What is finer than that image is worked out for each
 // pixel from the same noise, as slope alone. Tools/ScreenPreview/Render.py mirrors it.
@@ -642,7 +642,7 @@ float4 main(ShapeVertex _vertex) : SV_Target
   // in the star's light alone, the fill being a viewing concession; it reaches a little past the ground's terminator,
   // the twilight that forward scattering gives.
   const float facing = dot(normal, light);
-  // The light fades past the terminator by the palette's own reach, as the concept of the map draws it (D460): far for the giant's
+  // The light fades past the terminator by the palette's own reach, as the concept of the map draws it (D463): far for the giant's
   // clouds, a little for Veil's dust, least for bare ground.
   const float reach = palette > 3.5 ? 0.30 : palette > 0.5 && palette < 1.5 ? 0.16 : 0.10;
   const float fall = palette > 3.5 ? 1.9 : palette > 0.5 && palette < 1.5 ? 1.5 : 1.15;

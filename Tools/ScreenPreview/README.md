@@ -29,7 +29,7 @@ The output stays outside the repository on purpose. `Build/CheckFormat.py` walks
 
 The shots are listed in `SHOTS` in `Shoot.py`:
 
-- Each name is prefixed with its size class: `p-` phone, `t-` tablet, `l-` laptop, `d-` desktop.
+- Each name is prefixed with its size class: `p-` phone, `x-` phone turned to landscape, `t-` tablet, `l-` laptop, `d-` desktop.
 - Each entry lists a scenario and the actions that reach the screen.
 
 Add one there when a fix needs a picture that can be taken again.
@@ -42,9 +42,10 @@ python3 Tools/ScreenPreview/Build.py [--clean]
 python3 Tools/ScreenPreview/Render.py in.json out.png
 python3 Tools/ScreenPreview/StarParity.py            # the preview's star shadow against the game's rule (ADR-080)
 SCREEN_PREVIEW_LIGHTS=1 python3 Tools/ScreenPreview/Render.py in.json out.png   # with the lamps' lights and their shadows (ADR-078)
-SCREEN_PREVIEW_RELIEF=0 python3 Tools/ScreenPreview/Render.py in.json out.png   # the ground under the station smooth, as --no-relief (D460)
+SCREEN_PREVIEW_RELIEF=0 python3 Tools/ScreenPreview/Render.py in.json out.png   # the ground under the station smooth, as --no-relief (D463)
 SCREEN_PREVIEW_PLATING=0 python3 Tools/ScreenPreview/Render.py in.json out.png  # without the station's plating, as --no-plating (D457)
 SCREEN_PREVIEW_WEAR=0 python3 Tools/ScreenPreview/Render.py in.json out.png     # without the hulls' wear, as --no-wear (D458)
+SCREEN_PREVIEW_TERRAIN=0 python3 Tools/ScreenPreview/Render.py in.json out.png  # without the planet surface's ground, as --no-terrain (ADR-102)
 ```
 
 `Build.py` does four things:
@@ -87,6 +88,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | Size | Pixels | Density |
 |---|---|---|
 | `phone` | 780 × 1688 | 70 mm wide |
+| `turned` | 1500 × 700 | the phone's density, turned to landscape (D229) |
 | `tablet` | 2560 × 1706 | 274 mm wide |
 | `laptop` | 2880 × 1920 | 274 mm wide with a keyboard and a pointer, so three panes (ADR-048) |
 | `desktop` | 3200 × 2000 | 192 dpi, 200% scale |
@@ -168,7 +170,7 @@ on the ARM64 device for that check. Native preview code never links into the shi
 
 The native CI step launches the **actual x64 VectorZero.exe** three times, using the diagnostic
 `--dev --software --frame-log` switches. `--frame-log` makes the application write one line a frame to
-the debugger ("Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms"), which an ordinary run does not.
+the debugger ("Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms, ground … ms, its picture … ms"), which an ordinary run does not.
 `ApplicationSmoke.exe` reads those frame messages under the Windows debug API, requires nonzero
 glyphs and changing screens, sends the same number, zoom and developer-navigation keys to its real
 HWND, and requires exit 0.

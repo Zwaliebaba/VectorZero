@@ -21,13 +21,14 @@ struct LaunchOptions
   bool measureLights = false;            // the measure of the lamps' lights, at launch, written into the run folder (ADR-078)
   std::filesystem::path measureTextures; // the folder of textured parts to measure, at launch; empty for none (ADR-079)
   std::int32_t awayDays = 0;             // only with --dev: a resumed run caught up as if left this many days more (ADR-081)
-  // The station's look (D453, D454, D457, D460), which only --dev changes, for the measure of what each part of it costs:
+  // The station's look (D453, D454, D457, D463), which only --dev changes, for the measure of what each part of it costs:
   bool litRooms = true;                                            // its lit rooms above the screen's white (ADR-072)
   bool wear = true;                                                // the wear of its hulls (ADR-072, D458)
   bool depthFirst = true;                                          // its depth drawn before it is lit (ADR-072)
   bool fourSamples = true;                                         // four samples a pixel, where the device can (ADR-072)
-  bool relief = true;                                              // the ground's ranges and craters under the station (D460)
+  bool relief = true;                                              // the ground's ranges and craters under the station (D463)
   bool plating = true;                                             // the station's plating, its textures (ADR-079, D457)
+  bool terrain = true;                                             // the planet surface's ground on a slant (ADR-102)
   std::uint32_t lampsPerPart = NeuronClient::MESH_LIGHTS_PER_PART; // the most lamps that light one part (ADR-078)
 };
 
@@ -45,10 +46,10 @@ struct LaunchParse
 ///   --run <folder>  the run folder, so that one run can live in a folder both devices reach;
 ///   --dev           offers the developer controls;
 ///   --software      selects WARP for diagnostics, only with --dev;
-///   --frame-log     writes each frame's CPU and GPU time, its glyph count and the station's pass and the sky on the GPU to
-///                   the debugger, as "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs, station … ms, sky … ms", which the
-///                   application smoke test reads and a device is measured by (ADR-072); without it a run writes
-///                   nothing a frame;
+///   --frame-log     writes each frame's CPU and GPU time, its glyph count and the station's pass, the sky and the planet
+///                   surface's ground on the GPU to the debugger, as "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs,
+///                   station … ms, sky … ms, ground … ms, its picture … ms", which the application smoke test reads and a
+///                   device is measured by (ADR-072); without it a run writes nothing a frame;
 ///   --measure-lights  runs the measure of the lamps' lights once the station is read (ADR-078, LightBench.h) and writes
 ///                   what it found into the run folder as LightMeasure-<date>-<time>.json; it needs no --dev;
 ///   --measure-textures <folder>  runs the same measure on the parts in <folder>, which
@@ -60,8 +61,10 @@ struct LaunchParse
 ///                   their lit rooms, without the wear of their hulls, without their depth drawn before they are lit, or at one sample a pixel; each to measure,
 ///                   by --frame-log or --measure-lights with it and without, what that part of the look costs on a
 ///                   device (ADR-072, amended 28 December 2026);
-///   --no-relief, --no-plating  only with --dev: the ground under the station without its ranges and craters (D460), or the
+///   --no-relief, --no-plating  only with --dev: the ground under the station without its ranges and craters (D463), or the
 ///                   station without its plating's textures (D457), which then take no memory either; for the same measure;
+///   --no-terrain    only with --dev: the planet surface without its ground, black under its marks, for the same measure
+///                   (ADR-102);
 ///   --lamps <most>  only with --dev: each part lit by no more than its <most> strongest lamps, 1 to
 ///                   MESH_LIGHTS_PER_PART, for the same measure (ADR-078);
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is

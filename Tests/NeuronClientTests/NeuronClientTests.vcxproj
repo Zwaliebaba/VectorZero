@@ -207,6 +207,7 @@
     <ClInclude Include="PngCorpus.h" />
     <ClInclude Include="EngineGlowScene.h" />
     <ClInclude Include="TexturedSlabScene.h" />
+    <ClInclude Include="TerrainScene.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AudioEngineTests.cpp" />
@@ -223,6 +224,7 @@
     <ClCompile Include="PngTests.cpp" />
     <ClCompile Include="WavFileTests.cpp" />
     <ClCompile Include="StarShadowTests.cpp" />
+    <ClCompile Include="TerrainViewTests.cpp" />
     <ClCompile Include="MeshParityTests.cpp" />
     <ClCompile Include="TexturesTests.cpp" />
     <ClCompile Include="PixMarkersTests.cpp" />
@@ -401,6 +403,21 @@
     <CopyFileToFolders Include="..\..\GameData\Models\Trader.glb">
       <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\MineHead.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\MineBin.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\IceStill.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\IceTank.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="..\..\GameData\Models\LifterFoot.glb">
+      <DestinationFolders>$(OutDir)GameData\Models</DestinationFolders>
+    </CopyFileToFolders>
     <!-- The textured slab and the preview's pictures of it, the engine's glow and the sky, for MeshParityTests (ADR-079). -->
     <CopyFileToFolders Include="Fixtures\BackdropBehindPreview.png">
       <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
@@ -412,6 +429,9 @@
       <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
     </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\EnginePlumePreview.png">
+      <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="Fixtures\TerrainPreview.png">
       <DestinationFolders>$(OutDir)Fixtures</DestinationFolders>
     </CopyFileToFolders>
     <CopyFileToFolders Include="Fixtures\TexturedSlab.glb">

@@ -17,6 +17,9 @@ import numpy as np
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import Terrain as Slant  # noqa: E402
+
 INTER = Path('/usr/share/fonts/opentype/inter')
 REGULAR = INTER / 'Inter-Regular.otf'
 BOLD = INTER / 'Inter-Bold.otf'
@@ -264,7 +267,7 @@ def Minnaert(_incidence, _emission, _k):
   return np.clip(_incidence, 0, 1) ** _k * np.maximum(_emission, 0.05) ** (_k - 1)
 
 
-# PlanetPS.hlsl's ground of a solid body seen from close (D460): the same figures, and the same image of its heights.
+# PlanetPS.hlsl's ground of a solid body seen from close (D463): the same figures, and the same image of its heights.
 RELIEF_SPAN = 8
 GROUND_TEXELS = 2048
 GROUND_HALF = 0.32
@@ -552,7 +555,7 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
   facing = np.sum(view * light, axis=-1)
   night = Decode(np.array([0.62, 0.70, 0.85])) * (0.0135 * (1 - np.clip(facing, 0, 1)))[..., None]
   giant = _packed // 4096 >= 4
-  # The light fades past the terminator by the palette's own reach (D460).
+  # The light fades past the terminator by the palette's own reach (D463).
   reach, fall = (0.30, 1.9) if giant else (0.16, 1.5) if _packed // 4096 == 1 else (0.10, 1.15)
   soft = np.clip((facing + reach) / (1 + reach), 0, 1) ** fall
   lit = albedo * ((1.04 * soft * np.maximum(z, 0.05) ** (minnaert - 1))[..., None] + night)
@@ -2255,6 +2258,15 @@ def Draw(dump, _withText=True, _until=None, _no3d=None):
       local['s'][3] -= top
       DrawShape(ImageDraw.Draw(layer), local, layer)
       image.alpha_composite(layer, (left, top))
+    elif 'g' in item:  # the ground on a slant (ADR-102), in light, by the ground's share of the pixel
+      # SCREEN_PREVIEW_TERRAIN=0 is the game's --no-terrain.
+      if not _no3d and os.environ.get('SCREEN_PREVIEW_TERRAIN', '1') != '0':
+        ground = item['g']
+        clip = (max(0, ground['clip'][0]), max(0, ground['clip'][1]), min(width, ground['clip'][2]), min(height, ground['clip'][3]))
+        light, share = Slant.Terrain(ground).Ground()
+        inLeft, inTop = clip[0] - ground['at'][0], clip[1] - ground['at'][1]
+        seen = (slice(inTop, inTop + clip[3] - clip[1]), slice(inLeft, inLeft + clip[2] - clip[0]))
+        CompositeLinear(image, clip[0], clip[1], light[seen], share[seen])
     elif 'm' in item:
       if not _no3d:
         image = DrawMeshes(image, item['m'])

@@ -126,6 +126,12 @@
     <ClInclude Include="SwapChain.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="TerrainPipeline.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="TerrainView.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="TextStyle.h">
       <Filter>Text</Filter>
     </ClInclude>
@@ -230,6 +236,12 @@
     <ClCompile Include="SwapChain.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="TerrainPipeline.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="TerrainView.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="TextSystem.cpp">
       <Filter>Text</Filter>
     </ClCompile>
@@ -287,6 +299,12 @@
       <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\StarPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\TerrainBakePS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\TerrainPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\ShapeVS.hlsl">

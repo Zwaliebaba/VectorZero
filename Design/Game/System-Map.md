@@ -316,7 +316,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
 **M24. Level.**
 - **When it shows:** the turn or the tilt is more than 5° off the default. It hides again below 3°.
-- **The default:** D203's turn in the home group, 0 elsewhere, and a tilt of 55°.
+- **The default:** D203's turn in the home group, 0 elsewhere, and a tilt of 64° (D460; 55° before).
 - **What it looks like:** a 9 mm button below Recenter.
 - **What a tap does:** glides the turn and tilt back about the middle, at the current scale.
 - **Why it is needed.** Home no longer levels the view. On touch, a gesture classified as a tilt on its first 8 mm can leave the view at 75°, with nothing to return by (D221).
@@ -332,6 +332,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 ### First visit and restore
 
 **M26. The first visit of a session.**
+- **Composed for when it is seen (D460).** Where the map is first opened an hour or more after the composition was worked out for the glide onto the base, it is worked out again: the moons have moved on.
 - **With an outpost:** a 450 ms glide out from the active Outpost to D203's `HomeGroupView` (fit and turn), the turn taking the shorter arc.
 - **With no outpost:** the view sits on the seat's group composition, with no glide.
 - **What the composition holds:**
@@ -433,7 +434,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **Opacity.** α = smoothstep(1.3 mm, 4.3 mm, D) × (1 − smoothstep(12, 40 view-widths, D)). A moon's orbit is also multiplied by its w (**gone with D236**).
   - D is the analytic projected diameter at the ring centre's depth.
   - This is `System-Map-Look.md` 2.18's 12–40 px, restated in mm at the tablet's density, so a phone and a desktop read alike.
-- **Width and colour.** 0.12 mm (at least 1 px), in `mutedText`. `accent` is kept for the selection, links and buttons.
+- **Width and colour.** 0.12 mm (at least 1 px), in `accent`, 22% opaque where the ring is farthest off and 66% where it is nearest, in twelve steps, so that the plane's tilt is read off the rings (D460). Before, rings were `mutedText` at 42%.
 - **One draw per ring.**
   - Today a ring is 360 overlapping capsules. Their caps overdraw to as much as 4.7× the asked opacity, which reads as beads (measured on the draw list).
   - PR3 draws an adaptive polyline instead: chords of at least 4 px, no caps at interior joints, and max(32, π / acos(1 − 0.25 / R_px)) samples.
@@ -441,7 +442,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
 **M42. The star hands off between its corona and the edge.**
 - Let e be the distance of Valen's centre outside the view, in units of its corona's reach.
-- **The edge glow** has strength smoothstep(0.3, 1.0, e), and the in-view corona keeps its own falloff. Today both show at once.
+- **The edge glow** has strength smoothstep(0.3, 1.0, e). It is three glows about one point just beyond the edge, a wide faint one, one under half as wide and a small bright one, so that the light seems to come from there (D460). They are held low enough for AC-9 and AC-11 at Veil on the phone. And the in-view corona keeps its own falloff. Today both show at once.
 - **The tags:**
   - "VALEN n AU" shows at the edge when e > 0.5. **Amended by D230:** it reads "VALEN · 8.59 AU", in the card's words;
   - the in-view tag shows while the disc is in the view;
@@ -488,14 +489,14 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 ### Controls and what the player reads
 
 **M47. The cluster.**
-- **Size.** Without the menu it is three 9 mm targets (+, −, Recenter) with 1.5 mm gaps: 30 mm wide on every class.
+- **Size.** Without the menu it is three 9 mm targets (+, −, Recenter) with 1.5 mm gaps, in a column down the map's right edge, 30 mm high (D460). A map too short for the column with Level, Light and Legend under it, as on a phone turned to landscape, has them in a row. The height of the map alone decides, so no button moves when Level comes or goes.
 - **The gap** between + and − is 1.5 mm, not 0.5 mm, because the two do opposite things. This is an assumption until the touch run.
 - **Outlines.** The buttons are `Secondary` on one `SURFACE_OVERLAY_ALPHA` panel. A Quiet button over the corona or the nebula has no edge.
 - **Recenter's emphasis.** It is `Secondary` while its target is more than 2 mm from the middle, and `Quiet` otherwise. So it lights up when the player drifts away, which teaches what it does.
-- **Recenter's label.** It reads "⌖ Recenter" in landscape, and the glyph alone on the phone.
+- **Recenter's label.** The glyph alone, on every class (D460).
 
 **M48. The scale readout is a bar.**
-- **Where.** It sits over the cluster, in the menu's old slot.
+- **Where.** At the map's foot on the left: beside the card in landscape, and over it in portrait (D460). Where the cluster is a row, it sits over the cluster, as it did everywhere before.
 - **The bar.**
   - It is horizontal and true at the middle. The camera's right vector is level, so a horizontal length at the focus is exact at any tilt and turn.
   - It is 8 to 24 mm long, showing the largest 1-2-5 distance that fits.
@@ -535,17 +536,39 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
 **M52. The keyboard.**
 - **The map holds the focus on arrival,** so the arrows pan (D202).
-- **Tab order:** +, −, Recenter, Level (if shown), the card's actions, Legend, the bodies' tags (nearest the middle first), the edge pointers, the rail, the footer tabs, the top bar.
+- **Tab order:** +, −, Recenter, Level (if shown), the card's actions, Legend, Light, the bodies' tags (nearest the middle first), the edge pointers, the rail, the footer tabs, the top bar.
 - **Enter on a tag** does what a tap does. A second Enter on an owned outpost enters it.
 - **Esc** closes the legend, then gives the focus back to the map, then puts the card away.
 - **Focus rings** on the map carry a 0.3 mm `background` keyline outside them. A bare `focus` ring reaches only 2.13:1 against the corona's bright side (measured around the VALEN tag in `d-view-full`).
 
-**M53. Layout by class, unchanged.**
-- **Landscape:** the cluster at the upper right, the card at the lower left, Legend at the lower right.
-- **The phone:** the cluster at the upper right, a full-width card above the footer, Legend above the card.
+**M53. Layout by class.**
+- **Landscape:** the cluster at the upper right, the card at the lower left with the scale beside it, Legend at the lower right with Light beside it.
+- **The phone:** the cluster at the upper right, a full-width card above the footer, the scale and Legend above the card, Light above Legend.
 - **The phone's covered strip across the foot (0 to 46.4 mm) is freed** for tags and pointers.
-- **A map too short for the card (D229).** On a phone turned to landscape, where the card would reach the title or the cluster, the card is a sheet up from the map's foot beside the cluster, and the title and Legend stand aside while it is open.
+- **A map too short for the card (D229).** On a phone turned to landscape, where the card would reach the title or the cluster, the card is a sheet up from the map's foot beside the cluster, and the title, Legend and Light stand aside while it is open. Without a card, Legend stands beside the cluster's row and Light over it.
 - **Interaction mode changes words only, never positions.** A 2-in-1 that folds its keyboard back must not move a control under the finger (ADR-048).
+
+**M54. Tags say what they are of (D460).**
+- **A framed tag** stands on a plate of the ground, 80% opaque, with a thin edge in its subject's colour and its sign at the left. These have one:
+  - what is selected;
+  - the home base and the body the seat is at, unless the body is huddled into its primary (D236);
+  - the player's ships in flight;
+  - a contact with an open decision.
+- **The home base's frame** is in `home`, and so is its line. The line is in `warning` while the base is under siege or recovering (C-06).
+- **Every other tag** has no plate. At its left stands a diamond in `accent`, filled for a place of the home group, which is live, and open for one as last reported or charted. A ship or a contact has a thin bar in its own colour.
+- **A frame that comes or goes as the view zooms** fades: the tag out as it was over D228's 0.2 s, and then in as it is. One that a tap brings changes at once.
+
+**M55. A body trails the arc of its orbit it has just run (D460).**
+- **What.** 1.25 radians behind the body, brightest at the body and gone at the end, in `accent`, or `home` for the home base. It shows which way everything goes round.
+- **When.** At its ring's opacity, and fading out as the ring grows from 1.5 to 4.5 view widths across: past that it is a line over the view that says nothing of a turn.
+- **It asks for no frames of its own:** it moves as the body does.
+
+**M56. The light layer (D461).**
+- **The button.** "Light", beside Legend: off at first, kept while the game runs, and not saved.
+- **The rings.** Dashed, in `home`, about the seat: how far a signal from it has gone after a round time, from 0.5 s to 16 h, at the run's delay scale. Each says its time, as "light in 5 min", at the first clear place out from its top. A ring fades in as its radius grows from 7% to 12.5% of the view's width, and out from 60% to 107%, so a few show at any zoom and none pops (M36).
+- **The tags.** Each place's line, and each pointer's, says how long an order there takes and until its answer is back: "order 5 min · answer 10 min". The seat's own place keeps its line, and so does a home base in trouble.
+- **What it claims.** Only light's travel at this moment, from what the seat knows. It says nothing of when a governor acts, and draws no order that was not sent.
+- **Not chosen:** a second layer that showed the age of each place's news on the map. The tags and cards give that age already.
 
 ### What goes
 
@@ -572,7 +595,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | AC-5 | The nebula has finer structure | At least 4 base noise cells across the desktop map (the mockup has 5.3; today 1.6) |
 | AC-6 | The sky stays dim, and its empty space is dark and smooth | The backdrop alone has a mean map luminance of 25/255 or less on every device (today the phone is at 40.7). Its clouds' luminance at the 98th percentile is 28/255 or less, and their chroma at the 90th 27/255 or less (mockup 1: 24.7 and 24.0; D226). Where the nebula adds under 0.5/255, the sky's luminance has a median of 4/255 or less and a standard deviation of 0.5/255 or less (D364) |
 | AC-7 | Rings are continuous (M41) | Along a ring, the line's peak luminance varies by 10% or less (today +51% every 15.4 px). On the draw list: blended opacity at Marrow's ring at the widest is within ±15% of the asked value. *Hardware* |
-| AC-8 | Rings are hairlines in `mutedText` | 0.15 mm wide or less, at M41's fade. *Hardware* |
+| AC-8 | Rings are hairlines in `accent` (D460) | 0.15 mm wide or less, at M41's fade. *Hardware* |
 | AC-9 | No body is a hole | Each drawn disc's mean luminance is at least 1.3× its sky ring at 1.5 to 3 radii (Marrow at mid is 0.84× today). "As last reported" dimming stays, above this floor |
 | AC-10 | Valen is the brightest thing at the widest view | Its photosphere's peak is above every other element's on all three devices |
 | AC-11 | Text and focus read against the sky | Tag text reaches 4.5:1 against the 95th percentile of the sky within 5 px of its box (the median hides a star or a corona streak), with a 0.3 mm dark halo, `background` at 0.82. The readout's lines reach 4.5:1. Map focus rings reach 3:1 against the corona and lit discs, by M52's keyline. Controls over the world keep an outline |
@@ -583,8 +606,8 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | AC-16 | Overlay sizes in mm hold on every device | The name at 2.9 mm, the line at 2.3 mm, the point mark at 1.2 mm with its ring, measured from the draw list. This is recorded in UIDesignSystem 4 as D200's exception to "nothing smaller than the body em" |
 | AC-17 | Nothing pops | M36's sweep, on draw lists, at all three bands and on all three devices |
 | AC-18 | Folded moons stay findable (**retired by D236**) | At the phone's widest view, where Hollin is 10.9 px across, pips stand at least 1 mm apart or merge into the count, and the selected pip's brackets stay visible (M38) |
-| AC-19 | The world and its overlays are drawn in layers | The draw list is in three layers. 1, the world: the sky, Valen's edge light, the bodies far to near with the corona. 2, the diagram: rings, point marks, the selection. 3, the labels: tags, pointers, the readout, the controls. Diagram and labels are flat Theme tokens, never lit. Judged by the order of shape kinds in the draw list, and by Veil's lit half within ΔE 3 with and without the edge light |
-| AC-20 | Every overlay colour is a Theme token | No colour literal in the map's overlays. Tag bars are `accent` and rings `mutedText`; amber keeps meaning "requires attention" (D223) |
+| AC-19 | The world and its overlays are drawn in layers | The draw list is in three layers. 1, the world: the sky, Valen's edge light, the bodies far to near with the corona. 2, the diagram: rings, trails, the light layer, point marks, the selection. 3, the labels: tags, pointers, the readout, the controls. Diagram and labels are flat Theme tokens, never lit. Judged by the order of shape kinds in the draw list, and by Veil's lit half within ΔE 3 with and without the edge light |
+| AC-20 | Every overlay colour is a Theme token | No colour literal in the map's overlays. Rings, trails and the diamonds of tags are `accent`, the home base's are `home`, and a bar is its mark's colour (D460); amber keeps meaning "requires attention" (D223) |
 
 ### The test plan
 

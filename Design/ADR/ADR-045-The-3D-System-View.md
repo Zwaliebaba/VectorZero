@@ -33,7 +33,7 @@ Two conditions shape the build:
 
 **`NeuronClient::PerspectiveCamera` is a new engine class.** `Camera` stays as it is for the Desk and the outpost. The new class looks at a focus, a point of the plane z = 0, and has:
 - a vertical field of view of 30°;
-- a tilt from the plane's normal, held to [20°, 75°] (`TILT_LEAST_DEGREES`, `TILT_MOST_DEGREES`), 55° by default;
+- a tilt from the plane's normal, held to [20°, 75°] (`TILT_LEAST_DEGREES`, `TILT_MOST_DEGREES`), 64° by default since D460, 55° before;
 - a turn about the normal through the focus, all the way round;
 - a scale at the focus, in world units per pixel. This sets the camera's distance from the focus, so that the view is the scale times the viewport wide at the focus.
 
@@ -50,7 +50,7 @@ Two conditions shape the build:
 - **The scale** is in metres per millimetre of screen, between 10^6 (close on a moon) and 3.5 × 10^10 (the full system). That is a range of 35,000.
   - The widest is the full system with room round it, 118 AU across, which is 3.5 × 10^10 on a 508 mm desktop. A narrower view widens further, so that it holds the full system too: about 2.5 × 10^11 on a phone's 70 mm (slice 4).
 - **The tilt and the turn.**
-- **Recenter** returns the focus to the home group, the tilt to 55° and the turn to 0.
+- **Recenter** returns the focus to the home group, the tilt to its default and the turn to 0.
 
 ### What is drawn, and from what
 

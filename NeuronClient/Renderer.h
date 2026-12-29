@@ -9,6 +9,7 @@
 #include "MeshPipeline.h"
 #include "ModelTable.h"
 #include "SwapChain.h"
+#include "TerrainPipeline.h"
 #include "UploadRing.h"
 
 #include <array>
@@ -65,7 +66,7 @@ public:
   }
 
   /// Whether ground seen from close has its ranges and craters where its view asks for them (NearBodyView::relief,
-  /// Shader/PlanetPS.hlsl, D460): on until it is turned off.
+  /// Shader/PlanetPS.hlsl, D463): on until it is turned off.
   void SetRelief(bool _relief) noexcept
   {
     m_relief = _relief;
@@ -73,6 +74,35 @@ public:
   [[nodiscard]] bool Relief() const noexcept
   {
     return m_relief;
+  }
+
+  /// Whether the ground on a slant is drawn (DrawList::DrawTerrain, ADR-102): on until it is turned off, for the measure of
+  /// its cost.
+  void SetTerrain(bool _drawn) noexcept
+  {
+    m_drawsTerrain = _drawn;
+  }
+  [[nodiscard]] bool DrawsTerrain() const noexcept
+  {
+    return m_drawsTerrain;
+  }
+  /// The GPU's time for the terrain of the most recent frame read back, in milliseconds, and for the picture it is laid down
+  /// from, on a frame that drew that; its textures' GPU memory, in bytes; and how many times its picture has been drawn.
+  [[nodiscard]] std::optional<double> LastTerrainGpuMilliseconds() const noexcept
+  {
+    return m_terrain.LastGpuMilliseconds();
+  }
+  [[nodiscard]] std::optional<double> LastTerrainPictureGpuMilliseconds() const noexcept
+  {
+    return m_terrain.LastPictureGpuMilliseconds();
+  }
+  [[nodiscard]] std::uint64_t TerrainBytes() const noexcept
+  {
+    return m_terrain.TextureBytes();
+  }
+  [[nodiscard]] std::uint32_t TerrainPicturesDrawn() const noexcept
+  {
+    return m_terrain.PicturesDrawn();
   }
 
   /// Whether the solids' depth is drawn before they are lit (MeshPipeline::SetDepthFirst): asked before CreateMeshes,
@@ -218,7 +248,7 @@ private:
   [[nodiscard]] bool CreateRootSignature() noexcept;
   /// What a pipeline draws into: the back buffer's own view, for the interface's display values; its sRGB view, for a 3D
   /// pass that gives light, which the view encodes and blends as light (C-25); or the sky's clouds or the
-  /// ground's heights, written as they are with no blending (D446, D460).
+  /// ground's heights, written as they are with no blending (D446, D463).
   enum class PipelineTarget : std::uint8_t
   {
     Display,
@@ -236,7 +266,7 @@ private:
   [[nodiscard]] bool CreateClouds() noexcept;
   /// Draws the clouds into it, once. It leaves the command list on states of its own, the frame's target among them.
   void DrawClouds(ID3D12GraphicsCommandList* _commandList, std::uint64_t _face) noexcept;
-  /// The image the heights of a ground with relief are kept in, and its views (D460).
+  /// The image the heights of a ground with relief are kept in, and its views (D463).
   [[nodiscard]] bool CreateGround() noexcept;
   /// Draws them into it from the shape instance at _whole, whose radius is the ground's packed palette and seed. It leaves the
   /// command list on states of its own, the frame's target among them.
@@ -254,7 +284,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_coronaPipeline;   // the same, blending additively
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_backdropPipeline; // the shapes' vertex shader with BackdropPS.hlsl (ADR-045)
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_cloudsPipeline;   // the same with NebulaPS.hlsl, into the clouds' cube (D446)
-  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_groundPipeline;   // the planets' shaders, into the ground's heights (D460)
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_groundPipeline;   // the planets' shaders, into the ground's heights (D463)
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_textPipeline;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_atlas;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_atlasHeap;
@@ -271,7 +301,9 @@ private:
   std::array<bool, SwapChain::FRAME_COUNT> m_skyTimestampsWritten = {};
   std::optional<double> m_lastSkyGpuMilliseconds;
   UploadRing m_ring;
-  MeshPipeline m_meshes; // made by CreateMeshes alone (ADR-072)
+  MeshPipeline m_meshes;     // made by CreateMeshes alone (ADR-072)
+  TerrainPipeline m_terrain; // the ground on a slant (ADR-102)
+  bool m_drawsTerrain = true;
   bool m_litRooms = false;
   bool m_wear = false;
   bool m_relief = true;
