@@ -18,7 +18,18 @@
 - **Stage A** is on main, every task of it (`MvpPlan.md`, "Paused, 7 December 2026": "Where it stands, 9 December 2026").
 - **Stage B** is begun in every task and finished in none by the plan's own words: most parts read "Built, not yet run on x64 or the ARM64 tablet" (`MvpPlan.md`, "Paused, 7 December 2026": "Begun").
 - **The continuous system map** is built, with the owner's answers after its fourth pull request (D226 to D232). Its hardware pass, H1 to H9, has no result recorded ([Playtests/SystemMapHardware.md](Playtests/SystemMapHardware.md)).
-- **The owner has played once, and the run has not begun.** The owner's sitting is G0's day 0 (D382), and what it found is station work (`Game/Station-Work.md`), which goes in before the cut (D377). Station work and its parts, C-57 to C-67, are built, and so are the features the owner placed before the cut after them (D418 to D436). The gates are the owner's alone (D372). What comes next is C-12's runs on x64 and on the tablet (`Playtests/C12-RunSheet.md`), then their fixes, then the cut, for which no date is set (D390). Both gates are whole in `MvpPlan.md` section 15, G1B's debrief questions with them (N-02).
+- **The owner has played once, and the run has not begun.** The owner's sitting is G0's day 0 (D382), and what it found is station work (`Game/Station-Work.md`), which goes in before the cut (D377). Station work and its parts, C-57 to C-67, are built, and so are the features the owner placed before the cut after them (D418 to D436). The gates are the owner's alone (D372). What comes next is C-12's runs on x64 and on the tablet (`Playtests/C12-RunSheet.md`), then their fixes, then C-82 and C-83 (D470), then the cut, for which no date is set (D390). Both gates are whole in `MvpPlan.md` section 15, G1B's debrief questions with them (N-02).
+
+**Decided (D468). The order from 30 December 2026,** by the owner's choice of that day, so that the work follows the three kinds of fun (D467; `GameDesign.md`, section 1):
+
+1. **New visual work pauses** until the device runs and the first week have been read. Of the fifth phase of `CinematicSovereignty/` only the performance measurements go on, within C-12. A fault the runs find is still mended.
+2. **The device runs and the first week are played,** C-12, and one person who does not know the story plays that week too, C-81 (D469).
+3. **Two things then go in before the cut** (D470): the offers that do nothing, C-82, and discoveries for days 10 to 28, C-83. The cut, C-13, waits for both.
+4. **After the gates,** the rest of the story at the raiders' base and Tessaly Reach, S-04, and growth that shows at Cradle, A-07, come first in their bands. Real height, S-08, comes last, and so does any deeper combat. G-04 can still change this order on what the gates show.
+
+**What it rests on.** The pacing model's simulated player and the leader's reading of the documents, and no play. The first week can overturn it.
+
+**Set aside:** the pillars alone, with the order left until the first week has been played, which the leader recommended.
 
 ## 2. Decided on 14 December 2026
 
@@ -70,7 +81,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 
 ## 4. Band C: before G0's build is cut
 
-None of these changes the save but station work, C-57 to C-60 and C-66, which the owner placed before the cut on 20 December (D377). C-14 to C-27 are the base as a station in 3D, which the owner placed before the cut on 15 December (D299); C-12, the owner's runs, is made within G-01 at G0's day 0 (D339), and C-13, the cut, follows it. The order of the rest is the producer's from the review, and C-01 leads because a week logged without it cannot be split afterwards. C-03 and C-05 change one function and go in one after the other.
+None of these changes the save but station work, C-57 to C-60 and C-66, which the owner placed before the cut on 20 December (D377), and C-82 and C-83, which may (D470). C-14 to C-27 are the base as a station in 3D, which the owner placed before the cut on 15 December (D299); C-12, the owner's runs, is made within G-01 at G0's day 0 (D339), and C-13, the cut, follows it. The order of the rest is the producer's from the review, and C-01 leads because a week logged without it cannot be split afterwards. C-03 and C-05 change one function and go in one after the other.
 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
@@ -154,7 +165,10 @@ None of these changes the save but station work, C-57 to C-60 and C-66, which th
 | C-78 | Low mountain ranges under the leaning station, and the softer terminator on the map | D463; D456, D194 | the renderer, the preview | C-76 | built, `claude/project-thread-rb1z7t` (ADR-041 amended): its cost is the tablet's to measure |
 | C-79 | A sent order, and a refused one, at the site it was given for | D464; D331 | client | C-78 | built, `claude/project-thread-rb1z7t` (ADR-034 amended): not seen on a device |
 | C-80 | The phone's marks in rows under the station, and its queue in single lines | D465; D304, D459 | client | C-79 | built, `claude/project-thread-rb1z7t` (ADR-047 amended): not seen on a device |
-| C-13 | The cut: the build G0 is played on is fixed, and SB.2's fixture is written by it | `MvpPlan.md`, "Paused, 7 December 2026"; D142, D237, D372 | the build | all of band C's code, C-55 to C-67 among it (D377); G0's day 0 and its fixes (D339) | open |
+| C-81 | One person who does not know the story plays the first week, on the build of C-12's runs, with only the game's hints. They are asked what they wanted to find out before anything names the raiders or the first expedition, and then the newcomer's questions 12 and 13 of G0's debrief | D469, D467; D275; `MvpPlan.md` section 15 | the owner, who finds the person | C-12's faults that would stop a first week mended | open |
+| C-82 | The offers that do nothing leave the stream or become leads: a claim, and a survey find met with no research under way. The model is run again for the empty visits, read beside the visits worth making, since taking offers away raises the first without lowering the second (`Reviews/2026-12-14/Challenge/Figures.md`, section 2) | D470; A-06, D287 | the core; the save if a lead needs it | C-12's first week and C-81 read | open |
+| C-83 | A few discoveries between day 10 and day 28, by the rules of `Game/Story.md` section 4. How many, where, and what they say is proposed to the owner first | D470; D274 | the core, the save, screens | C-12's first week and C-81 read; C-82, if offers become leads | open |
+| C-13 | The cut: the build G0 is played on is fixed, and SB.2's fixture is written by it | `MvpPlan.md`, "Paused, 7 December 2026"; D142, D237, D372 | the build | all of band C's code, C-55 to C-67 among it (D377), and C-82 and C-83 (D470); G0's day 0 and its fixes (D339); C-81 | open |
 
 **The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
 
@@ -164,9 +178,9 @@ Nothing goes into the build between G0's first day and G1B's close.
 
 **Decided (D339). The owner's runs are made at G0,** by the owner's choice of 18 December 2026: band C's code is finished first, and C-12's runs and measures are taken at G0, on band C's finished build, as part of G-01, not as a step of band C. The figures C-14, C-30, C-31 and C-33 wait on go into the build at their present values until then.
 
-**Decided (D339). The owner's own sitting is G0's day 0,** on x64 and on the tablet, before the run starts, by the owner's confirmation of 18 December 2026 of the leader's reading. What it finds may still go into the build, and a fix that changes the first week's save means SB.2's fixture is written again. The build is cut, C-13, once day 0's fixes are in. G0's first day, from which nothing goes in, is the first day of the owner's run. **Decided (D390).** No date is set for the cut: it follows station work and its parts, C-57 to C-67, and then C-12's runs (`Game/Station-Work.md` 7.5), by the owner's choice of 20 December 2026. **Decided (D382).** The owner's sitting has been made, by the owner's word of 20 December 2026, and what it found is station work. C-12's runs and measures are owed on the build with station work.
+**Decided (D339). The owner's own sitting is G0's day 0,** on x64 and on the tablet, before the run starts, by the owner's confirmation of 18 December 2026 of the leader's reading. What it finds may still go into the build, and a fix that changes the first week's save means SB.2's fixture is written again. The build is cut, C-13, once day 0's fixes are in. G0's first day, from which nothing goes in, is the first day of the owner's run. **Decided (D390).** No date is set for the cut: it follows station work and its parts, C-57 to C-67, and then C-12's runs (`Game/Station-Work.md` 7.5), by the owner's choice of 20 December 2026. **Amended (D470).** It follows C-82 and C-83 too. **Decided (D382).** The owner's sitting has been made, by the owner's word of 20 December 2026, and what it found is station work. C-12's runs and measures are owed on the build with station work.
 
-**Decided (D372). The gates are played by the owner alone,** by the owner's choice of 20 December 2026. No newcomer is found, so the cut no longer waits for one, and what only a newcomer could answer is dropped: G0's second pass condition, two questions of its debrief, and one of the three answers for the aim (`Game/Stage-A.md`, 2.8).
+**Decided (D372). The gates are played by the owner alone,** by the owner's choice of 20 December 2026. No newcomer is found, so the cut no longer waits for one, and what only a newcomer could answer is dropped: G0's second pass condition, two questions of its debrief, and one of the three answers for the aim (`Game/Stage-A.md`, 2.8). **Amended (D469).** One person who does not know the story plays the first week before the cut (C-81). The gates stay the owner's alone, and no pass criterion rests on that person.
 
 | Item | What | Read for | State |
 |---|---|---|---|
@@ -186,8 +200,8 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-03 | What changed since the last visit: an hour on each line, "Since Wed 19:20", one line on arrival, a mark lit once | P-05 | screens | A-02 | built (D426): one card on return, a ring on the page |
 | A-04 | The chronicle, as one page | P-15; D48 | screens | A-02 | built (D426) |
 | A-05 | The story's discoveries: the rule of a discovery, the first set written, leads drawn on the map | D274 | screens; the core; the save | A-04, N-03 | built, before the cut by the owner's choice of 27 December: the missing radio's five, from Cradle to Marrow (D423, D424), and the old war's five, at Cradle and Splint (D436) |
-| A-06 | The offers that do nothing leave the stream, or become the leads of A-05 | P-02; D266 | the core | G-04 | open |
-| A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `Archive/UIImprovementReview.md:99` | screens | Q-16; after C-12 | open |
+| A-06 | The offers that do nothing leave the stream, or become the leads of A-05 | P-02; D266 | the core | G-04 | brought forward, before the cut, as C-82 (D470) |
+| A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `Archive/UIImprovementReview.md:99` | screens | Q-16; after C-12 | open; first in this band (D468) |
 | A-08 | What fought in a raid, told; a contact drawn on the Outpost | P-06, P-08 | the save | Q-17 | built (D427, ADR-097) |
 | A-09 | The phone's Operations as a sheet behind its bar; the ships panel folded when it says only "NONE" | F2-21; `Archive/UIImprovementReview.md:88` | screens | Q-18; C-03 | open |
 | A-10 | The pass on art direction, with mockups for the owner | D173; D301 | screens | | closed by the owner (D301): the art direction is the design system of 9 December and the station |
@@ -210,11 +224,11 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 | S-01 | The aim, and the gate that tests it. The aim pays the story's promise that the raiders come back stronger (`Game/Story-Arc.md`, section 6) | Q-13; D268, D345 | G-04, N-09 | open; the raiders' base brought forward (D418), built (D418 to D422) |
 | S-02 | The first operation a player drafts: an aim, a force and thrust, an end, dated expectations | D40, D271 | S-01 | built for the strike on the raiders' base (D419) and its report (D420) |
 | S-03 | A row on the send sheet for each thrust researched; the Drive branch returns to the Lab with its rule | P-11; Q-19; D266 | S-01 | built: the Low-thrust and Hard-burn drives (D425), and Running dark on the strike sheet (D434, ADR-101) |
-| S-04 | The story's further rings: the raiders' base and Tessaly Reach, as `Game/Story-Arc.md` section 4 proposes them | D274, D344, D346 | S-01, A-05 | in part: the base's tallies, the door at Tessaly Reach and that it stands open (D430); the rest of rings 3 and 4 is open |
+| S-04 | The story's further rings: the raiders' base and Tessaly Reach, as `Game/Story-Arc.md` section 4 proposes them | D274, D344, D346 | S-01, A-05 | first in this band once the aim is chosen (D468); in part: the base's tallies, the door at Tessaly Reach and that it stands open (D430); the rest of rings 3 and 4 is open |
 | S-05 | A figure for "attendance does not pay" and for absence, printed by the model | Q-14 | N-08 | open |
 | S-06 | Quiet hours, and then whether the game may send one notice | P-22; Q-20 | | open |
 | S-07 | What stage B left out by decision, weighed again: several colonies (D143), upkeep (D161), the escort (D149; its research and standing order are built, D433) | F2-14 | S-01 | open |
-| S-08 | Real height: bodies on orbits inclined 0 to 7°, and ships flying straight lines in three dimensions. Height changes distance, and through it travel time and light delay, and nothing else. It was decided for "after G1", a gate whose play half was put on hold (D87); the leader's reading is that it falls here, since it changes the core and the save, which the cut fixes until G1B closes, and every flight time the stages were tuned on | D59; `GameDesign.md` 3.4 and 4.2 | G-04; the model's flight times run again | open |
+| S-08 | Real height: bodies on orbits inclined 0 to 7°, and ships flying straight lines in three dimensions. Height changes distance, and through it travel time and light delay, and nothing else. It was decided for "after G1", a gate whose play half was put on hold (D87); the leader's reading is that it falls here, since it changes the core and the save, which the cut fixes until G1B closes, and every flight time the stages were tuned on | D59; `GameDesign.md` 3.4 and 4.2 | G-04; the model's flight times run again | open; last in this band (D468) |
 
 ## 8. The decisions still to come
 
@@ -224,7 +238,8 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 | G1B's close | Q-13, the aim and its gate | S-01 to S-04, S-07 |
 | G1B's close | Q-14, the figures for D121 and for absence | S-05 |
 | G1B's close | Q-16, Cradle's day; Q-17, a contact on the Outpost, answered by D427; Q-18, the phone's Outpost | A-07, A-08, A-09 |
-| G1B's close | Whether the hollow offers leave the stream or become leads | A-06 |
+| Before the cut | Whether the hollow offers leave the stream or become leads (D470) | C-82 |
+| Before the cut | Which discoveries come between day 10 and day 28, and their words (D470) | C-83 |
 | G1B's close | The story's open points (`Game/Story.md`, section 9; `Game/Story-Arc.md`, section 10) | A-05, S-04 |
 | The stage after B | Q-20, a notice | S-06 |
 

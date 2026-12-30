@@ -37,6 +37,16 @@ The concept is the owner's, stated on 3 December 2026: a universe that obeys rea
 4. **The game waits for you.** A player never has to act urgently at night, and being at the screen at the right hour buys nothing a standing order could not have bought. A few short visits a day is the best way to play, not the least one can get away with.
 5. **Few rules, each doing several jobs.** A rule stays only if it can be explained in a sentence, creates a decision for the player, and is cheap for the server to work out for everyone.
 
+**Decided (D467). The game stands on three kinds of fun: fantasy, discovery and submission.** They are three of the "eight kinds of fun", a common list of what players enjoy in a game, by the owner's choice of 30 December 2026. The five statements above say what a rule must be; these three say what the player is to enjoy, and new work is judged against them.
+
+- **Fantasy: ruling at a distance.** The player is a ruler who decides in advance and reads later what was done in their name. The five statements describe it.
+- **Discovery.** There is something out there to find: a field read, a body surveyed, a record of the first expedition. The story is written to feed discovery, and is not a kind of its own here.
+- **Submission: a pleasant routine.** Tending the colony over weeks is a pastime worth coming back to, and not a chore.
+
+Work that serves none of the three comes after work that does. The other kinds are not forbidden: something must still be at stake, since a routine that can lose nothing becomes a chore sooner.
+
+**Set aside:** narrative as a pillar in fantasy's place, the owner's first thought, because in this build it and discovery rest on the same 13 records; and leaving the choice until the first week has been played.
+
 What players say to each other is free (D15), so among allies the third statement is a promise about the screen and not about what a player can learn. **Traded against (D374, D375).** Station work trades against the fourth and the fifth statements, for the home station alone: an untended station makes less, and tending is not always a decision. What each trade buys is on `Game/Station-Work.md`, section 1.
 
 **What the game is not.** Not a tactics game: no battle is steered. Not a simulator: physics is kept where it makes a decision. Not a contest of attendance. Not a game of elimination. Not a programming game. And not, today, a massively multiplayer game (D34).
