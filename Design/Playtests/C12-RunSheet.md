@@ -206,6 +206,8 @@ Asked for by `MvpPlan.md`, "Paused, 7 December 2026".
 4. **The ground's view on the device (C-61; D440, D442, D462).** Open it by tapping the Mine, on the tablet in landscape and in portrait, and on x64 full screen and in a window as narrow as a phone. The ground lies on a slant with mountains beyond it, and a panel at the right with the card of the field you tap and a row for each works; in portrait the camera looks from higher up and the card is along the bottom. Judge whether the ground is too dark or the patches too strong; whether a field is hit by a finger the first time, the far ones most of all; whether a tag hides a field you want; whether the five runs fit in the card; and whether a read field's disc and pips tell ore from ice and rich from poor. **‹ Station**, the **Outpost** tab and a pinch out each return to the station. Take `--frame-log` with the ground open, as section 4 does: the terrain now covers the whole screen, and the tablet should stay as smooth as with the station.
 5. **The sky look (C-63).** From a far body's card on the system map, point the Array there, and see the answer come back with its age.
 
+6. **One other player (D469; C-81 of `Plan.md`).** Once the faults that would stop a first week are mended, one person who does not know the story plays the same week on a run of their own, with only the game's hints. Do not tell them what the game is about beyond its name. Ask first "What did you want to find out?", then where they needed help, and whether they understood that a report was hours old when they saw it (`MvpPlan.md` section 15, questions 18, 12 and 13). Send their `G0Report` output and their answers in their own words.
+
 ## 13. What the leader needs back
 
 | What | Where it goes |

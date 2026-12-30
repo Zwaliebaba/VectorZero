@@ -1,6 +1,6 @@
 # Vector:Zero: The Story
 
-**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D423 and D424 of 22 December build the first discoveries and D436 of 27 December five more (section 4); D298 of 15 December and D330 of 17 December amend one of them, and of 18 December, D344 answers the mystery D277 left open and D352 changes the premise's second line. What the story is, worked out from the premise, is on [Story-Arc.md](Story-Arc.md). Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
+**Status.** Four decisions stand on this page, D274, D275, D277 and D288, taken by the owner on 14 December 2026; D423 and D424 of 22 December build the first discoveries and D436 of 27 December five more (section 4); D470 of 30 December places a few more before the cut (section 4); D298 of 15 December and D330 of 17 December amend one of them, and of 18 December, D344 answers the mystery D277 left open and D352 changes the premise's second line. What the story is, worked out from the premise, is on [Story-Arc.md](Story-Arc.md). Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
 
 ## 1. What is decided
 
@@ -132,6 +132,10 @@ Behind it, a first ruler laid a due on everything built under Valen and sent col
 
 **Set aside:** a record found as the first raid arrives, which would come to a player who did nothing, in the middle of a siege; a line on the derelict's offer, which ties the story to a card that pays (section 6); any relic of the war in Valen, since no chart shows the second door (D430) and the war never came here by any record; and the officer's last page, which is ring 3's.
 
+**Decided (D470). A few discoveries more come between day 10 and day 28, before the cut,** by the owner's choice of 30 December 2026 (C-83 of the plan). Which records, what finds them and what they say is still to be proposed to the owner.
+
+**Why.** Discovery is one of the three kinds of fun the game stands on (D467). By the leader's reckoning a keen player can hold all ten records of rings 1 and 2 by about day 9: the model has the survey ship at Marrow on day 8, Splint is on the map from that day, and an inspection takes 30 minutes. The next record waits until the raiders' base falls. Nobody has played it, so the day is a reckoning and not a measure.
+
 ## 5. The arc, by distance
 
 **Proposed.** Distance is time (statement 1), so the story is paced by how far the player has sent something, and not by a clock or by the count of visits. Each ring answers the question before it and asks the next.
@@ -159,7 +163,7 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 
 ## 7. How it is measured
 
-- **At G0.** Not measured. The measure was a newcomer who, unprompted, names the first expedition or what killed it in answer to the debrief's question, with the premise rewritten or its line moved before A-05 if none did. The gates are played by the owner alone (D372), who wrote the premise, so A-05 is built on a premise no reader has been tested on.
+- **At G0.** Not measured. The measure was a newcomer who, unprompted, names the first expedition or what killed it in answer to the debrief's question, with the premise rewritten or its line moved before A-05 if none did. The gates are played by the owner alone (D372), who wrote the premise, so A-05 is built on a premise no reader has been tested on. **Amended (D469).** One person who does not know the story plays the first week before the cut, and is asked the debrief's question then (C-81 of the plan). It is one reader, and no gate's criterion.
 - **After G1B.** Of the discoveries found, how many were opened; visits to the chronicle; and whether a player's own order follows a lead, read from the origin C-01 logs for every order.
 - None of these is a pass criterion of a gate unless the owner makes it one.
 

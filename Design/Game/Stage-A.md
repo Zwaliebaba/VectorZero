@@ -300,6 +300,8 @@ The owner gave no reason, so none is written. `Outpost-Modules.md` 3.1's figures
 
 The scripted newcomer of SA.7 (ADR-042) is then the only evidence that the hints carry a first session.
 
+**Amended (D469).** One person who does not know the story plays the first week before the cut, by the owner's choice of 30 December 2026 (C-81 of `Plan.md`). It is outside the gates, and what follows here still holds of them.
+
 **What it gives up.** No part of the run tests whether someone who has not read the design understands the game. The one player's return on 5 days of 7 is the developer's return to their own build. D174's condition for the tutorial is not tested at G0, and neither is the story's premise on a reader (`Game/Story.md`, section 7).
 
 **A reading.** D50's first session stays provisional on the owner's first sitting at G0, which is the test of it that still exists (D271; `GameDesign.md`, 2.2).
@@ -312,7 +314,7 @@ The tasks for A are in `MvpPlan.md` 2.1 (D124), and those proposed for B in 2.2.
 
 The owner decided these on 7 December 2026, after the model of `Outpost-Modules.md` 3.1 had been run against the first tables.
 
-**Decided (D120). A stream of opportunities fills the quiet visits.** This gives D24's optional opportunities a supply. They arrive steadily from the world: a survey find, a trader's offer, a derelict, a body worth claiming. Each one is optional, quick to decide, and expires. The provisional rate and mix are in `Outpost-Modules.md` 3.1. Through G1B the stream keeps every kind; after G1B, claims, and survey finds met when no research is under way, leave it (D266).
+**Decided (D120). A stream of opportunities fills the quiet visits.** This gives D24's optional opportunities a supply. They arrive steadily from the world: a survey find, a trader's offer, a derelict, a body worth claiming. Each one is optional, quick to decide, and expires. The provisional rate and mix are in `Outpost-Modules.md` 3.1. **Amended (D470).** Claims, and survey finds met when no research is under way, do nothing for the player; before the cut they leave the stream or become leads to a discovery, where D287 had them leave after G1B.
 
 **Why.** The model showed that the quiet visits come from the content ceiling, not the pace. Cradle has nothing left to build from about day 12.
 
